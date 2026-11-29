@@ -20,8 +20,12 @@ from starlette.responses import Response
 import backend.models.adventure_template
 import backend.models.avatar
 import backend.models.chat
+import backend.models.external_identity
 import backend.models.game_session
 import backend.models.mcp_token
+import backend.models.oauth_client
+import backend.models.oauth_key
+import backend.models.oauth_session
 import backend.models.session_state
 import backend.models.user
 import backend.models.world_map
@@ -30,6 +34,7 @@ from backend.api.routes import (
     api_keys_api,
     audio_settings_api,
     auth_api,
+    auth_settings_api,
     avatars,
     catalog_defaults_api,
     characters,
@@ -40,6 +45,7 @@ from backend.api.routes import (
     mcp_settings_api,
     model_discovery_api,
     narrator_voices_api,
+    oauth_api,
     setup_wizard_api,
     stt_api,
     tts_api,
@@ -170,6 +176,8 @@ app.add_middleware(
         "Accept",
         "X-Requested-With",
         "MCP-Protocol-Version",
+        "Mcp-Method",
+        "Mcp-Name",
         "Mcp-Session-Id",
     ],
 )
@@ -225,11 +233,14 @@ app.include_router(users_api.router, prefix="/api")
 app.include_router(leaderboard_api.router, prefix="/api")
 app.include_router(api_keys_api.router, prefix="/api")
 app.include_router(mcp_settings_api.router, prefix="/api")
+app.include_router(auth_settings_api.router, prefix="/api")
 app.include_router(tts_api.router, prefix="/api")
 app.include_router(tts_stream_api.router, prefix="/api")
 app.include_router(tts_voices_api.router, prefix="/api")
 app.include_router(tts_openai_compatible_api.router, prefix="/api")
 app.include_router(stt_api.router, prefix="/api")
+app.include_router(oauth_api.router)
+app.include_router(oauth_api.router, prefix="/api")
 app.include_router(mcp_router)
 
 

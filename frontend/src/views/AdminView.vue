@@ -17,6 +17,7 @@ import AudioSection from '@/components/admin/AudioSection.vue'
 import CatalogSection from '@/components/admin/CatalogSection.vue'
 import NarratorVoicesSection from '@/components/admin/NarratorVoicesSection.vue'
 import UserManagementSection from '@/components/admin/UserManagementSection.vue'
+import AuthSection from '@/components/admin/AuthSection.vue'
 import McpSection from '@/components/admin/McpSection.vue'
 import UserEditModal from '@/components/admin/UserEditModal.vue'
 import CatalogEditModal from '@/components/admin/CatalogEditModal.vue'
@@ -180,6 +181,8 @@ onMounted(() => {
       @remove-user="users.remove"
       @activate-user="users.activate"
     />
+
+    <AuthSection v-if="activeSection === 'auth'" />
 
     <McpSection
       v-if="activeSection === 'mcp'"

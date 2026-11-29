@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { api, type BootstrapStatus } from '@/composables/useApi'
 import { useBackendStatus } from '@/composables/useBackendStatus'
 import { authState, setToken } from '@/store/auth'
@@ -15,6 +15,7 @@ const backgroundImages = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(
 const backgroundMusic = `${import.meta.env.BASE_URL}assets/audio/${encodeURIComponent('Clockwork Tension.mp3')}`
 
 const router = useRouter()
+const route = useRoute()
 const username = ref('')
 const password = ref('')
 const error = ref('')
@@ -22,6 +23,7 @@ const isLoggingIn = ref(false)
 const rememberMe = ref(false)
 const showPassword = ref(false)
 const isRecovering = ref(false)
+const authConfig = ref<BootstrapStatus['auth'] | null>(null)
 
 const { status: backendStatus } = useBackendStatus(handleBackendOnline)
 
@@ -31,21 +33,53 @@ const backendStatusLabels = {
   offline: 'Engine starting up...',
 } as const
 
+const passwordLoginEnabled = computed(() => authConfig.value?.password_login_enabled !== false)
+const oidcEnabled = computed(() => !!authConfig.value?.oidc?.enabled)
+
 function handleBackendOnline(bootstrap: BootstrapStatus | null) {
   if (bootstrap?.app_version) {
     configState.appVersion = bootstrap.app_version
   }
-  // The backend may come up as a fresh install while this page waits for it.
+  if (bootstrap?.auth) authConfig.value = bootstrap.auth
   if (bootstrap && !bootstrap.has_admin) {
     router.push('/setup')
   }
 }
 
-onMounted(() => {
+function startOidcLogin() {
+  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+  window.location.href = `/api/auth/oidc/login?redirect=${encodeURIComponent(redirect)}`
+}
+
+onMounted(async () => {
+  const hash = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : ''
+  if (hash) {
+    const params = new URLSearchParams(hash)
+    const token = params.get('access_token')
+    if (token) {
+      setToken(token, true)
+      window.history.replaceState({}, document.title, window.location.pathname + window.location.search)
+      authState.isAuthenticated = true
+      authState.isInitialized = true
+      await refreshConfig().catch(() => {})
+      router.push('/')
+      return
+    }
+  }
+
   const savedUsername = localStorage.getItem('remembered_username')
   if (savedUsername) {
     username.value = savedUsername
     rememberMe.value = true
+  }
+
+  try {
+    const bootstrap = await api.getBootstrapStatus()
+    if (bootstrap.app_version) configState.appVersion = bootstrap.app_version
+    if (bootstrap.auth) authConfig.value = bootstrap.auth
+    if (!bootstrap.has_admin) router.push('/setup')
+  } catch (err) {
+    console.error('Bootstrap status check failed:', err)
   }
 })
 
@@ -158,7 +192,7 @@ async function handleRecovered(token: string, recoveredUsername: string) {
         @cancel="isRecovering = false"
       />
 
-      <form v-else @submit.prevent="handleLogin" class="space-y-6">
+      <form v-else-if="passwordLoginEnabled" @submit.prevent="handleLogin" class="space-y-6">
         <div class="space-y-2">
           <label class="text-xxs font-black text-slate-500 uppercase tracking-widest ml-1">Username</label>
           <div class="relative">
@@ -236,7 +270,30 @@ async function handleRecovered(token: string, recoveredUsername: string) {
         >
           No account yet? Create one
         </button>
+
+        <button
+          v-if="oidcEnabled"
+          type="button"
+          class="w-full mt-2 border border-white/10 rounded-xl py-3 text-xs font-black uppercase tracking-widest text-slate-300 hover:text-white hover:border-aether-primary/40 transition-all"
+          @click="startOidcLogin"
+        >
+          Sign in with SSO
+        </button>
       </form>
+
+      <div v-else class="space-y-4">
+        <div class="p-4 rounded-xl bg-white/5 border border-white/10 text-slate-300 text-sm text-center">
+          Password login is disabled for this server.
+        </div>
+        <button
+          v-if="oidcEnabled"
+          type="button"
+          class="btn-primary w-full !py-4"
+          @click="startOidcLogin"
+        >
+          Sign in with SSO
+        </button>
+      </div>
 
       <div class="mt-12 text-center">
         <p class="text-xs font-medium text-slate-600 tracking-wide">

@@ -60,6 +60,10 @@ async def averify_password(plain_password: str, hashed_password: Optional[str]) 
     return is_valid and hashed_password is not None
 
 
+def has_local_password(user: User) -> bool:
+    return bool(getattr(user, "hashed_password", None))
+
+
 async def aget_password_hash(password: str) -> str:
     return await asyncio.to_thread(pwd_context.hash, password)
 

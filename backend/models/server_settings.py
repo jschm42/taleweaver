@@ -46,3 +46,5 @@ class ServerSettings(Base, TimestampMixin):
     # MCP server configuration (enabled flag, feature toggles, safety limits);
     # see backend/core/mcp_settings.py.
     mcp_settings: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    # Authentication/OIDC/OAuth configuration; see backend/core/auth_settings.py.
+    auth_settings: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)

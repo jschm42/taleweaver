@@ -14,7 +14,7 @@ Expose TaleWeaver's adventure library, runtime session diagnostics, adventure au
 
 ## 2. Transport & Runtime Architecture
 
-The MCP server runs embedded inside the existing FastAPI application (`backend/main.py`) as a native stateless **Streamable HTTP JSON-RPC 2.0** endpoint at `/mcp` (`POST /mcp`, `405` on `GET /mcp`, `204` on `DELETE /mcp`).
+The MCP server runs embedded inside the existing FastAPI application (`backend/main.py`) as a native stateless **Streamable HTTP JSON-RPC 2.0** endpoint at `/mcp`. It implements protocol revision `2026-07-28` and still accepts legacy `initialize` clients (`2025-11-25` and earlier). `POST /mcp` carries every request; `GET /mcp` and `DELETE /mcp` return `405` because the standalone SSE stream and protocol-level sessions were removed.
 
 - **Endpoint URL**: `https://<taleweaver-host>/mcp` (or `http://localhost:8000/mcp` in local dev).
 - **Embedded lifecycle**: Shares `AsyncSessionLocal`, `ServerSettings`, background job runners, `MediaEngine`, and `WorldGenerator`. Admin updates to settings, feature toggles, or token revocations take effect immediately without a restart.
@@ -139,6 +139,20 @@ Protected by `get_current_admin`:
 - `GET /api/settings/mcp/tokens` — list tokens with status (`active`, `expired`, `revoked`), bound user, and scopes (never hashes or secrets).
 - `POST /api/settings/mcp/tokens` — create a new token and return `{ token, plain_token }` once.
 - `DELETE /api/settings/mcp/tokens/{token_id}` — revoke a token immediately.
+
+### 4.4 Protocol Revision 2026-07-28
+- Modern requests declare the version in `_meta["io.modelcontextprotocol/protocolVersion"]`, `MCP-Protocol-Version`, and mirrored `Mcp-Method` / `Mcp-Name` headers.
+- Header/body or version mismatches return HTTP `400` with JSON-RPC `-32020`; unsupported versions return `400` with `-32022` and `data.supported`.
+- `server/discover` advertises supported versions, capabilities, and server identity. All modern results carry `resultType` and `_meta["io.modelcontextprotocol/serverInfo"]`; cacheable results include `ttlMs` and `cacheScope`.
+- `ping`, per-request SSE streams for ordinary calls, `resources/subscribe`, and protocol-level sessions are removed in modern mode; legacy clients retain the older behavior through `initialize`.
+
+### 4.5 OAuth/OIDC Authentication
+- `ServerSettings.auth_settings` holds password-login policy, external OIDC login settings, and MCP OAuth settings. Administrators manage it through `/api/settings/auth`.
+- `GET /.well-known/oauth-protected-resource`, `GET /.well-known/oauth-authorization-server`, `GET /.well-known/openid-configuration`, `GET /oauth/jwks`, `GET /oauth/userinfo`, `POST /oauth/register`, `GET /oauth/authorize`, `POST /oauth/authorize/decision`, `POST /oauth/token`, and `GET/POST /auth/oidc/login` / callback implement the flows.
+- Internal OAuth access and ID tokens are persistent-key RS256 JWTs published through `/oauth/jwks`; access tokens remain revocable through `oauth_tokens`.
+- Dynamic client registration is opt-in and validated against `application_type`. Public HTTPS Client ID Metadata Documents are supported as an alternative to registered clients.
+- External OIDC login uses auto-discovery, PKCE S256, confidential clients, and verified ID-token signatures. It links `iss`/`sub` through `external_identities` and creates passwordless local users when no link exists.
+- MCP bearer validation accepts static tokens, internal OAuth JWTs, and external issuer JWTs; internal OAuth tokens are bound to the canonical `/mcp` resource and issuer.
 
 ---
 

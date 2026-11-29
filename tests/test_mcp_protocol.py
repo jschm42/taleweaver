@@ -74,6 +74,32 @@ def _auth(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+def _modern_headers(
+    token: str,
+    *,
+    method: str,
+    version: str = "2026-07-28",
+    name: str | None = None,
+) -> dict[str, str]:
+    headers = {
+        **_auth(token),
+        "MCP-Protocol-Version": version,
+        "Mcp-Method": method,
+    }
+    if name is not None:
+        headers["Mcp-Name"] = name
+    return headers
+
+
+def _modern_rpc(method: str, *, req_id: int = 1, name: str | None = None) -> dict:
+    params: dict = {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"}}
+    if method in {"tools/call", "prompts/get"}:
+        params["name"] = name
+    if method == "resources/read":
+        params["uri"] = name
+    return _rpc(method, params, req_id)
+
+
 async def test_mcp_disabled_endpoint_returns_503(client, setup_test_db):
     _, _, plain = await _setup_mcp(enabled=False)
 
@@ -153,10 +179,22 @@ async def test_mcp_initialize_notifications_and_http_methods(client, setup_test_
     assert init_res.status_code == 200
     assert init_res.headers.get("mcp-protocol-version") == "2025-06-18"
     init_body = init_res.json()["result"]
+    assert init_body["protocolVersion"] == "2025-06-18"
     assert init_body["serverInfo"]["name"] == "taleweaver"
     assert "tools" in init_body["capabilities"]
     assert "resources" in init_body["capabilities"]
     assert "prompts" in init_body["capabilities"]
+
+    discover_res = await client.post(
+        "/mcp",
+        json=_modern_rpc("server/discover", req_id=99),
+        headers=_modern_headers(plain, method="server/discover"),
+    )
+    assert discover_res.status_code == 200
+    discover_body = discover_res.json()["result"]
+    assert discover_body["resultType"] == "complete"
+    assert "2026-07-28" in discover_body["supportedVersions"]
+    assert discover_body["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "taleweaver"
 
     notif_res = await client.post(
         "/mcp",
@@ -167,13 +205,13 @@ async def test_mcp_initialize_notifications_and_http_methods(client, setup_test_
 
     ping_res = await client.post("/mcp", json=_rpc("ping"), headers=_auth(plain))
     assert ping_res.status_code == 200
-    assert ping_res.json()["result"] == {}
+    assert ping_res.json()["result"].get("resultType") == "complete"
 
     get_res = await client.get("/mcp")
     assert get_res.status_code == 405
 
     del_res = await client.delete("/mcp", headers=_auth(plain))
-    assert del_res.status_code == 204
+    assert del_res.status_code == 405
 
     bad_json = await client.post("/mcp", content=b"{bad", headers=_auth(plain))
     assert bad_json.status_code == 400
@@ -305,3 +343,99 @@ async def test_mcp_ownership_and_cross_user_scoping(client, setup_test_db):
         a["title"] for a in res_player.json()["result"]["structuredContent"]["adventures"]
     ]
     assert titles_player == ["Other Tale"]
+
+
+async def test_mcp_2026_07_28_discover_and_meta(client, setup_test_db):
+    _, _, plain = await _setup_mcp(enabled=True)
+    res = await client.post(
+        "/mcp",
+        json=_modern_rpc("server/discover", req_id=10),
+        headers=_modern_headers(plain, method="server/discover"),
+    )
+    assert res.status_code == 200
+    assert res.headers.get("mcp-protocol-version") == "2026-07-28"
+    body = res.json()["result"]
+    assert body["resultType"] == "complete"
+    assert "2026-07-28" in body["supportedVersions"]
+    assert "capabilities" in body
+    assert body["ttlMs"] == 0
+    assert body["cacheScope"] == "private"
+    assert body["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "taleweaver"
+
+
+async def test_mcp_2026_07_28_headers_cache_hints_and_removed_ping(client, setup_test_db):
+    _, _, plain = await _setup_mcp(enabled=True)
+
+    list_res = await client.post(
+        "/mcp",
+        json=_modern_rpc("tools/list", req_id=20),
+        headers=_modern_headers(plain, method="tools/list"),
+    )
+    assert list_res.status_code == 200
+    list_body = list_res.json()["result"]
+    assert list_body["ttlMs"] == 0
+    assert list_body["cacheScope"] == "private"
+
+    call_res = await client.post(
+        "/mcp",
+        json=_modern_rpc("tools/call", req_id=21, name="list_adventures"),
+        headers=_modern_headers(plain, method="tools/call", name="list_adventures"),
+    )
+    assert call_res.status_code == 200
+
+    missing_name = await client.post(
+        "/mcp",
+        json=_modern_rpc("tools/call", req_id=22, name="list_adventures"),
+        headers=_modern_headers(plain, method="tools/call"),
+    )
+    assert missing_name.status_code == 400
+    assert missing_name.json()["error"]["code"] == -32020
+
+    ping_res = await client.post(
+        "/mcp",
+        json=_modern_rpc("ping", req_id=23),
+        headers=_modern_headers(plain, method="ping"),
+    )
+    assert ping_res.status_code == 404
+    assert ping_res.json()["error"]["code"] == -32601
+
+
+async def test_mcp_2026_07_28_meta_header_mismatch(client, setup_test_db):
+    _, _, plain = await _setup_mcp(enabled=True)
+    res = await client.post(
+        "/mcp",
+        json=_modern_rpc("tools/list", req_id=11),
+        headers=_modern_headers(plain, method="tools/list", version="2025-06-18"),
+    )
+    assert res.status_code == 400
+    assert res.json()["error"]["code"] == -32020
+
+
+async def test_mcp_unsupported_protocol_version_error(client, setup_test_db):
+    _, _, plain = await _setup_mcp(enabled=True)
+    res = await client.post(
+        "/mcp",
+        json=_rpc(
+            "tools/list",
+            {"_meta": {"io.modelcontextprotocol/protocolVersion": "2099-01-01"}},
+            req_id=12,
+        ),
+        headers={
+            **_auth(plain),
+            "MCP-Protocol-Version": "2099-01-01",
+            "Mcp-Method": "tools/list",
+        },
+    )
+    assert res.status_code == 400
+    err = res.json()["error"]
+    assert err["code"] == -32022
+    assert "2026-07-28" in err["data"]["supported"]
+
+
+async def test_mcp_www_authenticate_on_missing_token(client, setup_test_db):
+    await _setup_mcp(enabled=True)
+    res = await client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+    assert res.status_code == 401
+    www = res.headers.get("www-authenticate", "")
+    assert "Bearer" in www
+    assert "resource_metadata=" in www

@@ -1,0 +1,153 @@
+"""External OIDC login endpoints for the TaleWeaver app."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.api.routes.oauth_api.common import auth_settings, base_url
+from backend.core.auth import create_user_access_token
+from backend.core.database import get_db
+from backend.core.mcp_settings import normalize_utc
+from backend.core.oauth_common import (
+    OIDC_STATE_TTL,
+    discover_oidc,
+    normalize_issuer,
+    pkce_s256,
+    random_token,
+    sha256_hex,
+    utc_now,
+)
+from backend.core.oidc_client import (
+    build_authorization_url,
+    exchange_code,
+    fetch_userinfo,
+    link_or_create_user,
+    verify_id_token,
+)
+from backend.core.security import encryption_util
+from backend.models.oauth_session import ExternalAuthState
+
+router = APIRouter()
+
+
+async def _oidc_config(db: AsyncSession) -> dict[str, Any]:
+    settings_data = await auth_settings(db)
+    oidc = settings_data.get("oidc") or {}
+    if not oidc.get("enabled"):
+        raise HTTPException(status_code=404, detail="OIDC login is not enabled")
+    if not oidc.get("pkce_s256", True):
+        raise HTTPException(status_code=400, detail="PKCE S256 is required")
+    issuer = normalize_issuer(str(oidc.get("issuer_url") or ""))
+    if not issuer:
+        raise HTTPException(status_code=400, detail="OIDC issuer is not configured")
+    return {
+        "settings": settings_data,
+        "oidc": oidc,
+        "meta": await discover_oidc(issuer),
+        "issuer": issuer,
+    }
+
+
+@router.get("/auth/oidc/login")
+async def oidc_login(request: Request, redirect: str = "/", db: AsyncSession = Depends(get_db)):
+    config = await _oidc_config(db)
+    state = random_token(24)
+    nonce = random_token(24)
+    verifier = random_token(64)
+    db.add(
+        ExternalAuthState(
+            state_hash=sha256_hex(state),
+            provider="oidc",
+            nonce=nonce,
+            code_verifier=verifier,
+            redirect_to=redirect,
+            expires_at=utc_now() + OIDC_STATE_TTL,
+            metadata_json={"issuer": config["issuer"]},
+        )
+    )
+    await db.commit()
+    url = build_authorization_url(
+        base_url=base_url(request),
+        oidc=config["oidc"],
+        meta=config["meta"],
+        state=state,
+        nonce=nonce,
+        challenge=pkce_s256(verifier),
+    )
+    return RedirectResponse(url, status_code=302)
+
+
+@router.get("/auth/oidc/callback")
+async def oidc_callback(
+    request: Request, code: str, state: str, db: AsyncSession = Depends(get_db)
+):
+    config = await _oidc_config(db)
+    oidc, meta = config["oidc"], config["meta"]
+    response_issuer = request.query_params.get("iss")
+    if response_issuer and response_issuer.rstrip("/") != config["issuer"]:
+        raise HTTPException(status_code=400, detail="OIDC issuer mismatch")
+    if meta.get("authorization_response_iss_parameter_supported") and not response_issuer:
+        raise HTTPException(status_code=400, detail="Missing authorization response issuer")
+
+    state_row = (
+        await db.execute(
+            select(ExternalAuthState).where(ExternalAuthState.state_hash == sha256_hex(state))
+        )
+    ).scalar_one_or_none()
+    expires_at = normalize_utc(state_row.expires_at) if state_row is not None else None
+    if (
+        state_row is None
+        or state_row.consumed_at is not None
+        or (expires_at and expires_at < utc_now())
+    ):
+        raise HTTPException(status_code=400, detail="Invalid or expired OIDC state")
+    state_row.consumed_at = utc_now()
+
+    token_endpoint = meta.get("token_endpoint")
+    if not token_endpoint:
+        raise HTTPException(status_code=400, detail="OIDC metadata missing token_endpoint")
+    client_secret = (
+        encryption_util.decrypt_key(oidc["client_secret_encrypted"])
+        if oidc.get("client_secret_encrypted")
+        else None
+    )
+    try:
+        token_data = await exchange_code(
+            token_endpoint=str(token_endpoint),
+            client_id=str(oidc.get("client_id") or ""),
+            client_secret=client_secret,
+            code=code,
+            redirect_uri=f"{base_url(request)}/api/auth/oidc/callback",
+            verifier=state_row.code_verifier,
+        )
+        claims: dict[str, Any] = {}
+        if token_data.get("id_token"):
+            claims = await verify_id_token(
+                id_token=str(token_data["id_token"]),
+                meta=meta,
+                client_id=str(oidc.get("client_id") or ""),
+                nonce=state_row.nonce,
+            )
+        if not claims:
+            claims = await fetch_userinfo(str(token_data.get("access_token") or ""), meta)
+        user = await link_or_create_user(db, claims, config["issuer"], oidc)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid OIDC response: {exc}") from exc
+
+    issuer = str(claims.get("iss") or config["issuer"]).rstrip("/")
+    if issuer != config["issuer"]:
+        raise HTTPException(status_code=400, detail="OIDC issuer mismatch")
+    await db.commit()
+    await db.refresh(user)
+    token = create_user_access_token(user)
+    redirect_to = state_row.redirect_to or "/"
+    separator = "#" if "#" not in redirect_to else "&"
+    return RedirectResponse(
+        f"{redirect_to}{separator}access_token={token}&token_type=bearer",
+        status_code=302,
+    )

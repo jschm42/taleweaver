@@ -1,0 +1,327 @@
+import base64
+import json
+from datetime import UTC, datetime
+from urllib.parse import parse_qs, urlparse
+
+import jwt
+import pytest
+from jwt.algorithms import RSAAlgorithm
+
+from backend.core.auth_settings import normalize_auth_settings
+from backend.core.oauth_common import pkce_s256
+from backend.core.security import encryption_util
+from backend.models.external_identity import ExternalIdentity
+from backend.models.user import User
+from tests.conftest import TestSessionLocal
+from tests.server_settings_helpers import seed_server_settings
+
+pytestmark = pytest.mark.asyncio
+
+
+def _b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _make_rsa_jwt(private_key_pem: str, kid: str, claims: dict) -> str:
+    return jwt.encode(claims, private_key_pem, algorithm="RS256", headers={"kid": kid})
+
+
+async def _enable_oidc(db):
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    priv = key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    ).decode()
+    pub = key.public_key().public_numbers()
+    jwk = {
+        "kty": "RSA",
+        "use": "sig",
+        "kid": "kid1",
+        "alg": "RS256",
+        "n": _b64url(pub.n.to_bytes((pub.n.bit_length() + 7) // 8, "big")),
+        "e": _b64url(pub.e.to_bytes((pub.e.bit_length() + 7) // 8, "big")),
+    }
+    auth = normalize_auth_settings(
+        {
+            "password_login_enabled": True,
+            "oidc": {
+                "enabled": True,
+                "issuer_url": "https://issuer.example/realms/tw",
+                "client_id": "tw-client",
+                "client_secret_encrypted": encryption_util.encrypt_key("secret"),
+                "scopes": ["openid", "profile", "email"],
+                "auto_discover": True,
+                "pkce_s256": True,
+                "disable_password_login": False,
+            },
+            "mcp_oauth": {
+                "internal_enabled": True,
+                "allow_dynamic_client_registration": True,
+                "external_enabled": True,
+                "external_issuer_url": "https://issuer.example/realms/tw",
+                "external_audience": "taleweaver-mcp",
+            },
+        }
+    )
+    await seed_server_settings(db, auth_settings=auth)
+    await db.commit()
+    return priv, {"keys": [jwk]}
+
+
+class _Resp:
+    def __init__(self, status_code=200, json_data=None, text=""):
+        self.status_code = status_code
+        self._json = json_data or {}
+        self.text = text or json.dumps(self._json)
+
+    def json(self):
+        return self._json
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(self.text)
+
+
+class _FakeAsyncClient:
+    def __init__(self, *args, **kwargs):
+        pass
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb):
+        return False
+
+    async def get(self, url, headers=None):
+        jwks = getattr(self, "jwks", None)
+        if url.endswith("/.well-known/openid-configuration"):
+            return _Resp(
+                200,
+                {
+                    "issuer": "https://issuer.example/realms/tw",
+                    "authorization_endpoint": "https://issuer.example/realms/tw/protocol/openid-connect/auth",
+                    "token_endpoint": "https://issuer.example/realms/tw/protocol/openid-connect/token",
+                    "jwks_uri": "https://issuer.example/realms/tw/protocol/openid-connect/certs",
+                    "userinfo_endpoint": "https://issuer.example/realms/tw/protocol/openid-connect/userinfo",
+                },
+            )
+        if url.endswith("/certs"):
+            return _Resp(200, jwks)
+        raise AssertionError(url)
+
+    async def post(self, url, data=None, headers=None):
+        if url.endswith("/token"):
+            assert data["code_verifier"]
+            assert data["client_secret"] == "secret"
+            now = int(datetime.now(UTC).timestamp())
+            id_token = _make_rsa_jwt(
+                self.priv,
+                "kid1",
+                {
+                    "iss": "https://issuer.example/realms/tw",
+                    "sub": "sub-123",
+                    "aud": "tw-client",
+                    "exp": now + 300,
+                    "iat": now,
+                    "nonce": data.get("nonce") or self.nonce,
+                    "preferred_username": "oidcuser",
+                    "email": "oidc@example.com",
+                    "name": "OIDC User",
+                },
+            )
+            return _Resp(
+                200, {"access_token": "ext-access", "id_token": id_token, "token_type": "Bearer"}
+            )
+        raise AssertionError(url)
+
+
+async def test_bootstrap_status_includes_auth(client, setup_test_db):
+    async with TestSessionLocal() as db:
+        await seed_server_settings(
+            db, auth_settings=normalize_auth_settings({"password_login_enabled": False})
+        )
+        await db.commit()
+    res = await client.get("/api/auth/bootstrap-status")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["auth"]["password_login_enabled"] is False
+
+
+async def test_password_login_can_be_disabled(client, setup_test_db):
+    async with TestSessionLocal() as db:
+        await seed_server_settings(
+            db, auth_settings=normalize_auth_settings({"password_login_enabled": False})
+        )
+        db.add(User(username="alice", hashed_password=None, role="user"))
+        await db.commit()
+    res = await client.post("/api/auth/token", data={"username": "alice", "password": "pw"})
+    assert res.status_code == 403
+
+
+async def test_oidc_login_creates_passwordless_user(client, setup_test_db, monkeypatch):
+    async with TestSessionLocal() as db:
+        priv, jwks = await _enable_oidc(db)
+    fake = _FakeAsyncClient
+    fake.priv = priv
+    fake.jwks = jwks
+    fake.nonce = None
+    from backend.api.routes import oauth_api
+
+    async def fake_get(url, headers=None):
+        c = _FakeAsyncClient()
+        c.jwks = jwks
+        return await c.get(url, headers=headers)
+
+    class FakeClient(_FakeAsyncClient):
+        pass
+
+    FakeClient.jwks = jwks
+    FakeClient.priv = priv
+    FakeClient.nonce = None
+
+    monkeypatch.setattr(oauth_api.httpx, "AsyncClient", lambda *a, **k: FakeClient())
+
+    login = await client.get("/api/auth/oidc/login", follow_redirects=False)
+    assert login.status_code == 302
+    loc = login.headers["location"]
+    qs = parse_qs(urlparse(loc).query)
+    state = qs["state"][0]
+    async with TestSessionLocal() as db:
+        from backend.models.oauth_session import ExternalAuthState
+
+        st = (
+            (await db.execute(__import__("sqlalchemy").select(ExternalAuthState))).scalars().first()
+        )
+        FakeClient.nonce = st.nonce
+    callback = await client.get(
+        f"/api/auth/oidc/callback?code=abc&state={state}", follow_redirects=False
+    )
+    assert callback.status_code == 302
+    frag = urlparse(callback.headers["location"]).fragment
+    params = parse_qs(frag)
+    assert "access_token" in params
+    async with TestSessionLocal() as db:
+        user = (
+            await db.execute(
+                __import__("sqlalchemy").select(User).where(User.username == "oidcuser")
+            )
+        ).scalar_one()
+        assert user.hashed_password is None
+        ext = (
+            await db.execute(
+                __import__("sqlalchemy")
+                .select(ExternalIdentity)
+                .where(ExternalIdentity.user_id == user.id)
+            )
+        ).scalar_one()
+        assert ext.subject == "sub-123"
+
+
+async def test_mcp_oauth_metadata_and_dcr_and_internal_token(client, setup_test_db):
+    async with TestSessionLocal() as db:
+        await seed_server_settings(
+            db,
+            auth_settings=normalize_auth_settings(
+                {"mcp_oauth": {"internal_enabled": True, "allow_dynamic_client_registration": True}}
+            ),
+            mcp_settings={
+                "enabled": True,
+                "features": {
+                    "read_adventures": True,
+                    "read_sessions": True,
+                    "edit_adventures": False,
+                    "generate_adventures": False,
+                    "generate_media": False,
+                    "diagnostics": True,
+                },
+                "allow_destructive": False,
+                "allow_cross_user_access": False,
+            },
+        )
+        db.add(User(username="admin", hashed_password="x", role="admin"))
+        await db.commit()
+
+    pr = await client.get("/.well-known/oauth-protected-resource")
+    assert pr.status_code == 200
+    assert pr.json()["authorization_servers"]
+
+    as_meta = await client.get("/.well-known/oauth-authorization-server")
+    assert as_meta.status_code == 200
+    assert as_meta.json()["id_token_signing_alg_values_supported"] == ["RS256"]
+    assert as_meta.json()["authorization_response_iss_parameter_supported"] is True
+
+    jwks_res = await client.get(as_meta.json()["jwks_uri"])
+    assert jwks_res.status_code == 200
+    jwks = jwks_res.json()
+    assert len(jwks["keys"]) >= 1
+    assert jwks["keys"][0]["alg"] == "RS256"
+    assert jwks["keys"][0]["kid"]
+
+    reg = await client.post(
+        "/oauth/register",
+        json={
+            "client_name": "Test",
+            "redirect_uris": ["http://127.0.0.1/cb"],
+            "token_endpoint_auth_method": "none",
+        },
+    )
+    assert reg.status_code == 200
+    client_id = reg.json()["client_id"]
+
+    # Create auth code directly by calling authorize decision with logged-in user token
+    from backend.core.auth import create_access_token
+
+    user_token = create_access_token({"sub": "admin"})
+    verifier = "verifier-123456789012345678901234567890"
+    challenge = pkce_s256(verifier)
+    auth = await client.post(
+        "/oauth/authorize/decision",
+        headers={"Authorization": f"Bearer {user_token}"},
+        json={
+            "response_type": "code",
+            "client_id": client_id,
+            "redirect_uri": "http://127.0.0.1/cb",
+            "state": "s",
+            "scope": "mcp:read",
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+        },
+        follow_redirects=False,
+    )
+    assert auth.status_code == 302
+    auth_query = parse_qs(urlparse(auth.headers["location"]).query)
+    code = auth_query["code"][0]
+    assert auth_query["iss"] == ["http://test"]
+    tok = await client.post(
+        "/oauth/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": "http://127.0.0.1/cb",
+            "client_id": client_id,
+            "code_verifier": verifier,
+        },
+    )
+    assert tok.status_code == 200
+    access = tok.json()["access_token"]
+
+    claims = jwt.decode(
+        access,
+        RSAAlgorithm.from_jwk(json.dumps(jwks["keys"][0])),
+        algorithms=["RS256"],
+        audience=pr.json()["resource"],
+        issuer=as_meta.json()["issuer"],
+    )
+    assert claims["scope"] == "mcp:read"
+
+    mcp = await client.post(
+        "/mcp",
+        headers={"Authorization": f"Bearer {access}"},
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+    )
+    assert mcp.status_code == 200
+    names = {t["name"] for t in mcp.json()["result"]["tools"]}
+    assert "list_adventures" in names
+    assert "apply_adventure_changes" not in names

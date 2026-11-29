@@ -41,11 +41,38 @@ export interface PasswordPolicy {
   requires_complexity: boolean
 }
 
+export interface BootstrapAuthConfig {
+  password_login_enabled: boolean
+  oidc: {
+    enabled: boolean
+    issuer_url: string
+    client_id: string
+    scopes: string[]
+    auto_discover: boolean
+    pkce_s256: boolean
+    disable_password_login: boolean
+    username_claim: string
+    email_claim: string
+    name_claim: string
+    client_secret_configured: boolean
+  }
+  mcp_oauth: {
+    internal_enabled: boolean
+    allow_dynamic_client_registration: boolean
+    external_enabled: boolean
+    external_issuer_url: string
+    external_audience: string
+    external_jwks_url: string
+    external_client_id: string
+  }
+}
+
 export interface BootstrapStatus {
   has_admin: boolean
   has_users: boolean
   app_version: string
   password_policy?: PasswordPolicy
+  auth?: BootstrapAuthConfig
 }
 
 export interface SequenceProgress {
