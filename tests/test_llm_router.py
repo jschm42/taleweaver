@@ -3,6 +3,7 @@
 import pytest
 from pydantic import BaseModel
 
+from backend.core.config import settings
 from backend.core.llm_router import GameMasterLLM
 from backend.models.user import User
 
@@ -51,12 +52,15 @@ def test_ollama_simple_task_uses_local_base_without_api_key(monkeypatch):
         return _Resp()
 
     monkeypatch.setattr("backend.core.llm_router.litellm.completion", fake_completion)
+    monkeypatch.setattr(settings, "OLLAMA_NUM_CTX", 16384)
 
     out = router.execute_simple_task(
         system_prompt="sys",
         user_prompt="hello",
         model="llama3.2",
     )
+    assert out == "ok"
+    assert captured["num_ctx"] == 16384
 
     assert out == "ok"
     assert captured["custom_llm_provider"] == "ollama"
@@ -311,6 +315,11 @@ async def test_openrouter_routing_funnel_rejection_retries_without_provider_filt
     assert calls[0]["extra_body"]["provider"]["order"] == ["NonExistentProvider"]
     # Second retry call removed the provider restriction
     assert "provider" not in calls[1].get("extra_body", {})
+    # The fallback is recorded for the admin model test instead of only being logged
+    assert router.route_fallback is not None
+    assert router.route_fallback.fallback == "unrestricted"
+    assert router.route_fallback.requested == ["NonExistentProvider"]
+    assert "does not serve this model" in router.route_fallback.note()
 
 
 def test_thinking_defaults_to_disabled_when_not_configured(monkeypatch):

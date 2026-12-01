@@ -19,8 +19,17 @@ import type {
   GeneratorSurprisePresetPayload,
   GeneratorSurprisePresetResponse,
   TtsVoiceList,
+  VoiceMapFileFormat,
+  VoiceMapImportResult,
+  VoiceMapRow,
+  VoiceMapTable,
+  SpeechModelList,
+  SpeechVoiceList,
   LeaderboardResponse,
   EarnedAward,
+  TravelOptions,
+  RegionSummary,
+  Cutscene,
 } from '@/types'
 import { authState } from '@/store/auth'
 import { configState } from '@/store/config'
@@ -418,6 +427,10 @@ export const GENERATION_SAYINGS: string[] = [
   "Measuring the depth of the rabbit hole..."
 ]
 
+function toVoiceMapCells(items: VoiceMapRow[]): Array<Pick<VoiceMapRow, 'id' | 'google' | 'custom_openai'>> {
+  return items.map(({ id, google, custom_openai }) => ({ id, google, custom_openai }))
+}
+
 export const api = {
   /** Fetches all players ranked by XP, awards and quest outcomes. */
   getLeaderboard(): Promise<LeaderboardResponse> {
@@ -576,6 +589,21 @@ export const api = {
     })
   },
 
+  /** Regions the author built after this session started. */
+  getSessionExpansion(gameId: string): Promise<{ pending: RegionSummary[] }> {
+    return request(`/adventures/${gameId}/expansion`)
+  },
+
+  /** Adds every pending region to the session; progress stays as it is. */
+  applySessionExpansion(gameId: string): Promise<{ added: RegionSummary[] }> {
+    return request(`/adventures/${gameId}/expansion`, { method: 'POST', body: JSON.stringify({}) })
+  },
+
+  /** Unlocked fast travel points with route time, or why travel is blocked. */
+  getTravelOptions(gameId: string): Promise<TravelOptions> {
+    return request(`/adventures/${gameId}/travel/options`)
+  },
+
   /** Moves the player through an unlocked exit to the target scene. */
   traverseExit(gameId: string, exitId: string): Promise<{ status: string; exit_id: string; scene_id: string }> {
     return request(`/adventures/${gameId}/exits/${encodeURIComponent(exitId)}/traverse`, {
@@ -606,6 +634,14 @@ export const api = {
     return request(`/adventures/${gameId}/dialog/choice`, {
       method: 'POST',
       body: JSON.stringify({ dialog_id: dialogId, index, language: language || undefined }),
+    })
+  },
+
+  /** Confirms a shown cut-scene; returns the next queued one (or null). */
+  markCutsceneSeen(gameId: string, token: string): Promise<{ cutscene: Cutscene | null }> {
+    return request(`/adventures/${gameId}/cutscene/seen`, {
+      method: 'POST',
+      body: JSON.stringify({ token }),
     })
   },
 
@@ -689,6 +725,17 @@ export const api = {
     if (options.baseUrl) params.set('base_url', options.baseUrl)
     if (options.refresh) params.set('refresh', 'true')
     return request(`/settings/models?${params.toString()}`, { timeoutMs: 30000 })
+  },
+
+  getLumigenOptions(baseUrl?: string): Promise<{
+    profiles: Array<{ id: number | string; name: string; model?: string | null; aspect_ratio?: string | null }>
+    categories: Array<{ id: number | string; name: string }>
+    error?: string | null
+  }> {
+    const params = new URLSearchParams()
+    if (baseUrl) params.set('base_url', baseUrl)
+    const qs = params.toString()
+    return request(`/settings/models/lumigen-options${qs ? `?${qs}` : ''}`, { timeoutMs: 15000 })
   },
 
   /** Reads the setup wizard state of the current admin. */
@@ -812,7 +859,7 @@ export const api = {
     return request('/tts/generate', { method: 'POST', body: JSON.stringify(payload), timeoutMs: 120000 })
   },
 
-  testTTS(): Promise<{ status: string; audio_url?: string; message?: string }> {
+  testTTS(): Promise<{ status: string; audio_url?: string; message?: string; browser?: boolean }> {
     return request('/tts/test-connection', { method: 'POST', timeoutMs: 60000 })
   },
 
@@ -825,6 +872,49 @@ export const api = {
   getTtsVoices(provider?: string): Promise<TtsVoiceList> {
     const query = provider ? `?provider=${encodeURIComponent(provider)}` : ''
     return request(`/tts/voices${query}`, { method: 'GET' })
+  },
+
+  /** Admin table: Google / OpenAI-compatible voice per voice of the voice list. */
+  getVoiceMap(): Promise<VoiceMapTable> {
+    return request('/settings/voice-map', { method: 'GET' })
+  },
+
+  saveVoiceMap(items: VoiceMapRow[]): Promise<{ status: string; items: VoiceMapRow[] }> {
+    return request('/settings/voice-map', { method: 'PUT', body: JSON.stringify({ items: toVoiceMapCells(items) }) })
+  },
+
+  resetVoiceMap(): Promise<{ status: string; items: VoiceMapRow[] }> {
+    return request('/settings/voice-map', { method: 'DELETE' })
+  },
+
+  /** Lays an import file over the edited table; nothing is saved until `saveVoiceMap`. */
+  importVoiceMap(content: string, format: VoiceMapFileFormat, items: VoiceMapRow[]): Promise<VoiceMapImportResult> {
+    return request('/settings/voice-map/import', {
+      method: 'POST',
+      body: JSON.stringify({ content, format, items: toVoiceMapCells(items) }),
+    })
+  },
+
+  exportVoiceMap(format: VoiceMapFileFormat, items: VoiceMapRow[]): Promise<{ filename: string; content: string }> {
+    return request('/settings/voice-map/export', {
+      method: 'POST',
+      body: JSON.stringify({ format, items: toVoiceMapCells(items) }),
+    })
+  },
+
+  /** Models of the OpenAI-compatible speech server (admin); `baseUrl` checks one before saving. */
+  getSpeechModels(baseUrl?: string): Promise<SpeechModelList> {
+    const query = baseUrl ? `?base_url=${encodeURIComponent(baseUrl)}` : ''
+    return request(`/tts/openai-compatible/models${query}`, { method: 'GET', timeoutMs: 20000 })
+  },
+
+  /** Voices of the OpenAI-compatible speech server for `model` (admin). */
+  getSpeechVoices(baseUrl?: string, model?: string): Promise<SpeechVoiceList> {
+    const params = new URLSearchParams()
+    if (baseUrl) params.set('base_url', baseUrl)
+    if (model) params.set('model', model)
+    const query = params.toString() ? `?${params.toString()}` : ''
+    return request(`/tts/openai-compatible/voices${query}`, { method: 'GET', timeoutMs: 20000 })
   },
 
   getElevenLabsModels(): Promise<Array<{ model_id: string, name: string }>> {
@@ -866,11 +956,28 @@ export const api = {
   testVision(payload: any): Promise<any> {
     const timeoutMs = payload.provider === 'comfyui'
       ? (Math.min(3600, Math.max(1, Number(payload.comfyui_timeout) || 600)) + 30) * 1000
-      : 180000
+      : payload.provider === 'lumigen'
+        ? (Math.min(3600, Math.max(5, Number(payload.lumigen_timeout) || 300)) + 30) * 1000
+        : 180000
     return request('/settings/test-vision', { method: 'POST', body: JSON.stringify(payload), timeoutMs })
   },
 
   /** Catalog */
+  /** Built-in defaults of the styles or tones catalog (admin only). */
+  getCatalogDefaults(type: 'styles' | 'tones'): Promise<{ items: CatalogTile[] }> {
+    return request(`/settings/catalog-defaults/${type}`)
+  },
+
+  /** Suggested image prompt for a catalog tile (small LLM, built-in template as fallback). */
+  suggestCatalogPrompt(payload: {
+    catalog_type: 'styles' | 'tones'
+    name: string
+    description?: string
+    instruction?: string
+  }): Promise<{ prompt: string; source: 'llm' | 'template' }> {
+    return request('/settings/catalog/suggest-prompt', { method: 'POST', body: JSON.stringify(payload), timeoutMs: 60000 })
+  },
+
   generateCatalogImage(payload: any): Promise<any> {
     return request('/settings/catalog/generate', { method: 'POST', body: JSON.stringify(payload), timeoutMs: 180000 })
   },
@@ -925,7 +1032,11 @@ export const api = {
     })
   },
 
-  updateMyPreferences(payload: { default_language?: string | null; tts_preferences?: TtsPreferences }): Promise<any> {
+  updateMyPreferences(payload: {
+    default_language?: string | null
+    tts_preferences?: TtsPreferences
+    clock_format?: 'adventure' | '24h' | '12h'
+  }): Promise<any> {
     return request('/users/me/preferences', { method: 'PUT', body: JSON.stringify(payload) })
   },
 
@@ -1046,7 +1157,7 @@ export const api = {
   },
 
   /** Updates a session note, status, memory turn limit, or compression toggle. */
-  updateSession(gameId: string, payload: { status?: string | null; status_note?: string | null; max_memory_turns?: number; enable_history_compression?: boolean; narration_style?: string; ui_skin?: string; tts_auto_speak?: TtsPreferences }): Promise<GameSession> {
+  updateSession(gameId: string, payload: { status?: string | null; status_note?: string | null; max_memory_turns?: number; enable_history_compression?: boolean; narration_style?: string; ui_skin?: string; tts_auto_speak?: TtsPreferences; npc_chatter?: boolean }): Promise<GameSession> {
     return request(`/adventures/sessions/${gameId}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),

@@ -18,6 +18,12 @@ from backend.utils.path_security import ensure_within_data_dir, safe_data_path
 pytestmark = pytest.mark.asyncio
 
 
+@pytest.fixture(autouse=True)
+def _server_debug_enabled(monkeypatch):
+    """Monkey mode and free walkthroughs are debug-only; don't depend on the local .env."""
+    monkeypatch.setattr(settings, "TALEWEAVER_DEBUG_ENABLED", True)
+
+
 async def test_agent_toggle_commands(auth_client, setup_test_db):
     """Verifies /playagent on and /agent off toggle the state correctly via process_turn."""
     from tests.conftest import TestSessionLocal
@@ -333,7 +339,7 @@ async def test_agent_turn_retry_and_deactivation_on_failure(
         # Attempt 3 - Should deactivate agent
         resp3 = await auth_client.post(f"/api/adventures/{game_id}/agent/turn")
         assert "(Attempt 3/3)" in resp3.text
-        assert "Agent mode has been deactivated" in resp3.text
+        assert "The Play-Agent has stopped" in resp3.text
 
         async with TestSessionLocal() as verify_db:
             state_res = await verify_db.execute(

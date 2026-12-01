@@ -6,38 +6,38 @@
   "files": [
     {
       "path": "SKILL.md",
-      "sha256": "f7f26cb43524869f7cc7de096963273d176faddf211221901b60415a156d539c",
-      "size": 33961
+      "sha256": "04ae8198917900772b0c8a5d9c08b46b9e847ac13cd9625a799e00434ecda46c",
+      "size": 39049
     },
     {
       "path": "docs/scripting-enginge.md",
-      "sha256": "9f909b994d79deadbc913c9954d30bfbf0628216986a3dcb2d8b31118e895578",
-      "size": 123078
+      "sha256": "7940fd4f692b76450e64c142550de980cd9af9bfafe7ce9fd665c0b2925a41cf",
+      "size": 141763
     },
     {
       "path": "docs/scripting_engine.md",
-      "sha256": "9f909b994d79deadbc913c9954d30bfbf0628216986a3dcb2d8b31118e895578",
-      "size": 123078
+      "sha256": "7940fd4f692b76450e64c142550de980cd9af9bfafe7ce9fd665c0b2925a41cf",
+      "size": 141763
     },
     {
       "path": "docs/specs/adventure_format.md",
-      "sha256": "5455f27b621b6b6e9b5db1ee3a0b8872ce5ddd6be4b0e4d6e232bcb08d48edaa",
-      "size": 20862
+      "sha256": "374e0a5b06ec350e41016f618e4ee69d32c33d4b2b4ef2d6af950e5ea5aa3190",
+      "size": 44795
     },
     {
       "path": "docs/world-builder-blueprint-manual.md",
-      "sha256": "bff23cb1754b62e360e473d52078216ddd2de54f79340eb5699f281e9fc1e4e9",
-      "size": 22545
+      "sha256": "8b2134cf78466eeb64c276f8fd7f69b952ad2993eeefaecda9c4a2a317ca277c",
+      "size": 40999
     },
     {
       "path": "docs/world-builder-syntax.md",
-      "sha256": "c7ccaf84bab1e84ecc2a9351f1f5305308445136a314b2aef6021f87ee9c26c8",
-      "size": 23710
+      "sha256": "73396107ef9673db1d7aafd65990b29030b16515e23d846df9c261bd1d8741ed",
+      "size": 43823
     },
     {
       "path": "package.json",
-      "sha256": "455e817fb45e0e2f95e27ea7df71e3b3a9417dca8dcf703357b3fbf5694da36a",
-      "size": 2214
+      "sha256": "ddb73e1cd073409221965307158a4f2fbd9e5d4ea3c63dfc43fe1218a39d4a75",
+      "size": 2157
     }
   ],
   "documentation": [
@@ -69,7 +69,7 @@
     }
   ],
   "compatibility": {
-    "taleweaver": ">=0.7.0-beta",
+    "taleweaver": ">=0.9.0-beta",
     "agents": [
       "claude-code",
       "claude-skills",

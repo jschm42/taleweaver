@@ -13,7 +13,7 @@ export interface ModelPreset {
 }
 
 /** Providers that run locally and need no API key. */
-export const KEYLESS_PROVIDERS = new Set(['ollama', 'stable_diffusion', 'comfyui', 'custom_openai'])
+export const KEYLESS_PROVIDERS = new Set(['ollama', 'stable_diffusion', 'comfyui', 'custom_openai', 'browser'])
 
 export interface KeyProvider {
   id: string
@@ -31,6 +31,7 @@ export const KEY_PROVIDERS: KeyProvider[] = [
   { id: 'kimi', name: 'Kimi (Moonshot)', uses: 'Text' },
   { id: 'minimax', name: 'MiniMax', uses: 'Text' },
   { id: 'black_forest_labs', name: 'Black Forest Labs', uses: 'Images' },
+  { id: 'lumigen', name: 'Lumigen MCP', uses: 'Images' },
   { id: 'elevenlabs', name: 'ElevenLabs', uses: 'Voice' },
 ]
 
@@ -65,6 +66,8 @@ export const TTS_MODELS: Record<string, { id: string; name: string }[]> = {
     { id: 'eleven_v4_turbo', name: 'Eleven v4 Turbo' },
     { id: 'eleven_multilingual_v2', name: 'Multilingual v2' },
   ],
+  // Free model id, entered in OpenAICompatibleTtsFields.
+  custom_openai: [],
 }
 
 /** Returns the preset for a provider, falling back to the first/last listed models. */

@@ -86,6 +86,14 @@ class SettingsService {
     comfyui_timeout: 600,
     simple_comfyui_workflow: 'sdxl',
     advanced_comfyui_workflow: 'sdxl',
+    lumigen_url: 'https://127.0.0.1:7003/mcp',
+    lumigen_timeout: 300,
+    lumigen_profile: '',
+    lumigen_categories: [] as string[],
+    simple_lumigen_profile: '',
+    advanced_lumigen_profile: '',
+    simple_lumigen_categories: [] as string[],
+    advanced_lumigen_categories: [] as string[],
     width: null as number | null,
     height: null as number | null,
     steps: null as number | null,
@@ -111,8 +119,6 @@ class SettingsService {
   })
 
   gameForm = ref({
-    clock_24h: false,
-    date_format: 'DD.MM.YY',
     whisper_model: 'tiny',
   })
 
@@ -121,6 +127,13 @@ class SettingsService {
     provider: 'google',
     selected_model: 'gemini-3.8-flash-tts',
     elevenlabs_voice_id: '',
+    custom_openai_url: '',
+    custom_openai_voice: '',
+    custom_openai_format: 'mp3',
+    custom_openai_instructions: '',
+    /** Browser speech: narrator voice name ('' = automatic) and voices for characters. */
+    browser_voice: '',
+    browser_character_voices: [] as string[],
     use_vocal_tags: true,
     use_streaming: false,
     auto_speak: true,
@@ -329,13 +342,9 @@ class SettingsService {
 
   /**
    * Delete an API key for a provider.
-   * Requires user confirmation before deletion.
+   * The caller (ProviderKeysSection) has already asked the user.
    */
   async deleteApiKey(provider: string) {
-    if (!confirm(`Are you sure you want to remove the API key for ${provider}? This will stop related AI services from functioning.`)) {
-      return
-    }
-
     this.isSubmitting.value = true
 
     try {
@@ -408,6 +417,20 @@ class SettingsService {
       advanced_min_long_edge: cleanNum(payload.advanced_min_long_edge),
       seed: cleanNum(payload.seed),
       image_quality: cleanNum(payload.image_quality),
+      lumigen_url: cleanStr(payload.lumigen_url),
+      lumigen_timeout: cleanNum(payload.lumigen_timeout),
+      lumigen_profile: cleanStr(payload.lumigen_profile) ?? '',
+      lumigen_categories: Array.isArray(payload.lumigen_categories)
+        ? payload.lumigen_categories.map((c: unknown) => String(c).trim()).filter(Boolean)
+        : [],
+      simple_lumigen_profile: cleanStr(payload.simple_lumigen_profile) ?? '',
+      advanced_lumigen_profile: cleanStr(payload.advanced_lumigen_profile) ?? '',
+      simple_lumigen_categories: Array.isArray(payload.simple_lumigen_categories)
+        ? payload.simple_lumigen_categories.map((c: unknown) => String(c).trim()).filter(Boolean)
+        : [],
+      advanced_lumigen_categories: Array.isArray(payload.advanced_lumigen_categories)
+        ? payload.advanced_lumigen_categories.map((c: unknown) => String(c).trim()).filter(Boolean)
+        : [],
     }
 
     this.t2iForm.value = cleanedPayload

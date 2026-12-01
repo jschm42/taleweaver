@@ -4,7 +4,7 @@ Self-registration stores an optional e-mail address and creates accounts inactiv
 administrator activates them. Existing users stay active.
 
 Revision ID: e8c9d1a2b3f4
-Revises: b5e1f8c3a9d2
+Revises: a9c3e7f1b2d4
 Create Date: 2026-11-08 20:00:00.000000
 """
 
@@ -14,7 +14,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "e8c9d1a2b3f4"
-down_revision = "b5e1f8c3a9d2"
+down_revision = "a9c3e7f1b2d4"
 branch_labels = None
 depends_on = None
 

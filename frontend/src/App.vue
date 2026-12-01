@@ -9,6 +9,8 @@ import GlobalHeader from '@/components/GlobalHeader.vue'
 import SetupWizardModal from '@/components/setup-wizard/SetupWizardModal.vue'
 import UserOnboardingWizard from '@/components/onboarding/UserOnboardingWizard.vue'
 import BackendStatusBanner from '@/components/common/BackendStatusBanner.vue'
+import UiDialogHost from '@/components/ui/UiDialogHost.vue'
+import UiToastHost from '@/components/ui/UiToastHost.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -115,6 +117,8 @@ onUnmounted(() => {
     <SetupWizardModal />
     <UserOnboardingWizard />
     <BackendStatusBanner />
+    <UiDialogHost />
+    <UiToastHost />
   </div>
 </template>
 

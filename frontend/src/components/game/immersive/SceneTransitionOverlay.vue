@@ -7,7 +7,7 @@
  * and layered gradient vignettes. Colors and fonts follow the active dialog skin
  * (--tw-overlay-* tokens, see src/skins/overlays.css).
  */
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import handPointingRightUrl from '@/assets/svg/hand-pointing-right.svg'
 
 const props = defineProps<{
@@ -16,10 +16,37 @@ const props = defineProps<{
   exitLabel?: string | null
   statusText?: string | null
   backgroundImageUrl?: string | null
+  isRegionChange?: boolean
+  targetRegionName?: string | null
+  travelMinutes?: number | null
+  travelLabel?: string | null
+  interlude?: {
+    quote: string
+    speaker_name?: string
+    speaker_role?: string
+    speaker?: string
+    image_url?: string | null
+  } | null
 }>()
 
 const imageLoaded = ref(false)
 const imageFailed = ref(false)
+
+const interludeSpeaker = computed((): string => {
+  return (props.interlude?.speaker_name || props.interlude?.speaker || '').trim()
+})
+
+const regionTravelText = computed((): string => {
+  if (!props.isRegionChange) return ''
+  const mins = Number(props.travelMinutes || 0)
+  const label = (props.travelLabel || '').trim()
+  if (mins <= 0) return label
+  const days = Math.floor(mins / 1440)
+  const hours = Math.floor((mins % 1440) / 60)
+  const rem = mins % 60
+  const duration = [days ? `${days} d` : '', hours ? `${hours} h` : '', rem ? `${rem} min` : ''].filter(Boolean).join(' ')
+  return label ? `${label} (${duration})` : `Journey time: ${duration}`
+})
 
 watch(
   () => props.backgroundImageUrl,
@@ -32,6 +59,7 @@ watch(
 function formatSceneTitle(name?: string | null): string {
   if (!name) return ''
   const trimmed = String(name).trim()
+  if (!trimmed || /^DYN(?:_|\s|$)/i.test(trimmed)) return ''
   if (trimmed.includes('_') || trimmed.includes('-') || /^[A-Z0-9\s_-]+$/.test(trimmed)) {
     return trimmed
       .replace(/[_-]+/g, ' ')
@@ -82,8 +110,14 @@ function formatSceneTitle(name?: string | null): string {
 
       <!-- Destination Information -->
       <div class="flex flex-col items-center text-center max-w-md px-4 z-10">
+        <img
+          src="/assets/gif/ranger_wandering.webp"
+          alt=""
+          class="w-40 sm:w-48 h-auto mb-2 pointer-events-none select-none drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)]"
+          aria-hidden="true"
+        />
         <span class="tw-overlay-eyebrow text-[10px] sm:text-xs font-black uppercase tracking-[0.25em] mb-1.5 flex items-center gap-1.5">
-          <span>Traveling to</span>
+          <span>{{ props.targetRegionName ? `Traveling to ${props.targetRegionName}` : 'Traveling to' }}</span>
         </span>
 
         <h2 class="tw-overlay-title text-xl sm:text-3xl font-black tracking-wide">
@@ -106,6 +140,28 @@ function formatSceneTitle(name?: string | null): string {
             <span>The path unfolds into the unknown...</span>
           </template>
         </p>
+
+        <p
+          v-if="regionTravelText"
+          class="tw-overlay-highlight text-xs sm:text-sm font-medium mt-1.5 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]"
+        >
+          {{ regionTravelText }}
+        </p>
+
+        <!-- Atmospheric NPC Interlude Quote (Dynamic Scenes) -->
+        <blockquote
+          v-if="props.interlude?.quote"
+          class="mt-5 px-5 py-4 rounded-2xl border border-white/10 bg-black/50 backdrop-blur-md text-left shadow-xl max-w-md w-full"
+        >
+          <p class="tw-overlay-highlight text-sm sm:text-base italic leading-relaxed">
+            “{{ props.interlude.quote }}”
+          </p>
+          <footer v-if="interludeSpeaker" class="mt-2.5 flex items-baseline justify-end text-right">
+            <cite class="interlude-signature not-italic tw-overlay-ink text-xl sm:text-2xl leading-none">
+              — {{ interludeSpeaker }}
+            </cite>
+          </footer>
+        </blockquote>
 
         <!-- Shimmering Progress Bar -->
         <div class="tw-overlay-progress w-44 sm:w-60 h-1 rounded-full overflow-hidden mt-6 relative">
@@ -203,5 +259,14 @@ function formatSceneTitle(name?: string | null): string {
   .light-sweep {
     animation: none;
   }
+}
+
+.interlude-signature {
+  font-family: 'Caveat', 'Segoe Script', 'Brush Script MT', cursive;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  display: inline-block;
+  transform: rotate(-1.5deg);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
 }
 </style>

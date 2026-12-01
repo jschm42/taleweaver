@@ -14,7 +14,11 @@ from backend.core.adventure_format import CURRENT_VERSION
 from backend.core.adventure_identity import new_origin_id
 from backend.core.config import settings
 from backend.core.manifest_extensions import EXTENSIONS_KEY, manifest_extensions
+from backend.core.npc_extensions import split_npc_extensions
+from backend.engine.conversations.settings import normalize_conversation_settings
+from backend.engine.cutscenes.transfer import localized_cutscenes
 from backend.engine.sessions.start_scene import resolve_initial_scene_id
+from backend.engine.world.sections import normalize_sections
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
@@ -122,6 +126,11 @@ _NPC_ENTITY_KEYS = {
     "on_interact_text",
     "on_receive_item_script",
     "on_receive_item_text",
+    "on_recruit_success_script",
+    "on_recruit_success_text",
+    "on_recruit_failure_script",
+    "on_recruit_failure_text",
+    "reveal_guard_expression",
 }
 
 _SYSTEM_ENTITY_KEYS = {"pk", "session_id", "created_at", "updated_at", "template_id"}
@@ -308,6 +317,8 @@ def _normalize_exported_object_metadata(filtered: dict[str, Any]) -> None:
         metadata.pop("on_read_text", None)
 
     _export_container_metadata(filtered, metadata, item_type in {"CONTAINER", "CONTAINER_SWITCH"})
+    if metadata.pop("quest_item", None) is True:
+        filtered["quest_item"] = True
 
     if item_type == "CONSTRUCTABLE":
         for recipe_key in ("result_item_ids", "kept_ingredients"):
@@ -330,10 +341,14 @@ def _normalize_exported_object_metadata(filtered: dict[str, Any]) -> None:
         filtered.pop("metadata_json", None)
 
 
-def _normalize_exported_npc_metadata(filtered: dict[str, Any]) -> None:
+def _normalize_exported_npc_metadata(filtered: dict[str, Any], raw_metadata: Any) -> None:
     if not isinstance(filtered.get("metadata_json"), dict):
         return
-    metadata = dict(filtered["metadata_json"])
+    # Extension namespaces are exported as stored: `_prune_none` must not drop their nulls.
+    settings, extensions = split_npc_extensions(raw_metadata)
+    pruned = filtered["metadata_json"]
+    metadata = {key: pruned[key] for key in settings if key in pruned}
+    metadata.update(extensions)
     for script_key in (
         "on_defeat_script",
         "on_defeat_text",
@@ -343,6 +358,11 @@ def _normalize_exported_npc_metadata(filtered: dict[str, Any]) -> None:
         "on_interact_text",
         "on_receive_item_script",
         "on_receive_item_text",
+        "on_recruit_success_script",
+        "on_recruit_success_text",
+        "on_recruit_failure_script",
+        "on_recruit_failure_text",
+        "reveal_guard_expression",
     ):
         val = metadata.pop(script_key, None)
         if val:
@@ -382,7 +402,7 @@ def _serialize_world_entity(entity: WorldEntity) -> dict[str, Any]:
         if str(filtered.get("item_type") or "").upper() == "CONSTRUCTABLE":
             filtered.pop("image_url", None)
     elif entity_type == "NPC":
-        _normalize_exported_npc_metadata(filtered)
+        _normalize_exported_npc_metadata(filtered, raw.get("metadata_json"))
 
     return filtered
 
@@ -480,6 +500,8 @@ def _build_adventure_section(adv: AdventureTemplate) -> dict[str, Any]:
         "original_prompt": adv.original_prompt,
         "image_url": adv.image_url,
         "rule_enforcement_mode": adv.rule_enforcement_mode,
+        "sequence_progression_mode": adv.sequence_progression_mode,
+        "dynamic_generation": adv.dynamic_generation,
         "time_per_turn": adv.time_per_turn,
         "pacing_minutes": adv.pacing_minutes,
         "max_time_per_turn": adv.max_time_per_turn,
@@ -489,7 +511,13 @@ def _build_adventure_section(adv: AdventureTemplate) -> dict[str, Any]:
         "selected_tone": adv.selected_tone,
         "narrator_voice": adv.narrator_voice,
         "audio_tracks": deepcopy(adv.audio_tracks or []),
+        "cutscenes": deepcopy(getattr(adv, "cutscenes", None) or []),
+        "intro_cutscene_id": getattr(adv, "intro_cutscene_id", None),
+        "win_cutscene_id": getattr(adv, "win_cutscene_id", None),
+        "game_over_cutscene_id": getattr(adv, "game_over_cutscene_id", None),
         "audio_enabled": bool(getattr(adv, "audio_enabled", True)),
+        "fast_travel_enabled": getattr(adv, "fast_travel_enabled", True) is not False,
+        "world_map_layout": deepcopy(getattr(adv, "world_map_layout", None)),
         "title_track_id": adv.title_track_id,
         "ui_theme": adv.ui_theme,
         "selected_image_styles": adv.selected_image_styles,
@@ -526,6 +554,7 @@ def _build_adventure_section(adv: AdventureTemplate) -> dict[str, Any]:
         "time_system": adv.time_system,
         "time_config": adv.time_config,
         "game_over_rules": adv.game_over_rules,
+        "npc_conversations": normalize_conversation_settings(adv.npc_conversations),
         "allow_dynamic_items": adv.allow_dynamic_items,
         "can_damage_npcs": adv.can_damage_npcs,
         "npcs_can_damage_protagonist": adv.npcs_can_damage_protagonist,
@@ -604,6 +633,12 @@ def _localize_manifest_images(
     adventure["image_url"] = _localize_asset_path(
         adventure.get("image_url"), adventure_dir, asset_mapping
     )
+    for tile in (adventure.get("world_map_layout") or {}).get("tiles") or []:
+        tile["url"] = _localize_asset_path(tile.get("url"), adventure_dir, asset_mapping)
+    adventure["cutscenes"] = localized_cutscenes(
+        adventure.get("cutscenes"),
+        lambda url: _localize_asset_path(url, adventure_dir, asset_mapping),
+    )
     if manifest["protagonist"]:
         manifest["protagonist"]["profile_image"] = _localize_asset_path(
             manifest["protagonist"].get("profile_image"), adventure_dir, asset_mapping
@@ -667,6 +702,8 @@ class AdventureExporter:
             "adventure": {**_build_adventure_section(adv), "start_scene_id": start_scene_id},
             "protagonist": _build_protagonist_section(avatar, inventory, equipment),
             "start_scene_id": start_scene_id,
+            # World sections incl. stubs, so an author can continue a campaign from the file.
+            "sections": normalize_sections(adv.world_sections),
             "scenes": [_record_to_dict(s) for s in scenes],
             "exits": [_record_to_dict(e) for e in exits],
             "npcs": [_serialize_world_entity(ent) for ent in entities if ent.entity_type == "NPC"],
@@ -678,6 +715,7 @@ class AdventureExporter:
             "sequences": adv.sequences or [],
             "scripts": (adv.original_manifest or {}).get("scripts", []),
             "init_script": adv.init_script or "",
+            "dynamic_generation": adv.dynamic_generation,
         }
         # Fork-specific data is passed through untouched (docs/specs/adventure_format.md 2.10).
         extensions = manifest_extensions(adv.original_manifest)

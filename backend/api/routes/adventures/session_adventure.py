@@ -20,6 +20,7 @@ from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
+from backend.engine.world.sections import player_sections, session_manifest
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.session_state import SessionState
 
@@ -56,8 +57,14 @@ def _json_safe(value: Any) -> Any:
 
 
 def template_columns(adventure: AdventureTemplate) -> dict[str, Any]:
-    """Every play-relevant template column as JSON-safe data."""
-    return {key: _json_safe(getattr(adventure, key, None)) for key in _column_keys()}
+    """Every play-relevant template column as JSON-safe data.
+
+    World sections are reduced to the built ones without author fields: stubs never reach a
+    session (docs/specs/world_sections.md).
+    """
+    columns = {key: _json_safe(getattr(adventure, key, None)) for key in _column_keys()}
+    columns["world_sections"] = player_sections(columns.get("world_sections")) or None
+    return columns
 
 
 def build_session_snapshot(adventure: Optional[AdventureTemplate]) -> dict[str, Any]:
@@ -66,7 +73,7 @@ def build_session_snapshot(adventure: Optional[AdventureTemplate]) -> dict[str, 
         return {}
     return {
         "adventure": {**template_columns(adventure), "is_ready": True, "creation_status": "Ready"},
-        "original_manifest": deepcopy(adventure.original_manifest or {}),
+        "original_manifest": session_manifest(adventure.original_manifest),
     }
 
 
@@ -100,7 +107,7 @@ def _backfill(state: SessionState, snapshot: dict[str, Any], template: Adventure
         "adventure": {**template_columns(template), **existing},
         "original_manifest": manifest
         if isinstance(manifest, dict)
-        else deepcopy(template.original_manifest or {}),
+        else session_manifest(template.original_manifest),
     }
     _store_snapshot(state, completed)
     logger.info("[SessionAdventure] Completed adventure snapshot for session %s", state.session_id)
@@ -109,7 +116,11 @@ def _backfill(state: SessionState, snapshot: dict[str, Any], template: Adventure
 
 def _state_fallbacks(state: SessionState) -> dict[str, Any]:
     """Session values for keys an old snapshot of a deleted template does not have."""
-    session = getattr(state, "session", None)
+    session = (
+        state.__dict__.get("session")
+        if isinstance(state, SessionState)
+        else getattr(state, "session", None)
+    )
     return {
         "id": state.template_id or "deleted-template",
         "title": getattr(session, "adventure_title", None) or "Deleted Adventure",
@@ -154,6 +165,16 @@ class SessionAdventure:
     @property
     def init_script(self) -> Optional[str]:
         return self.original_manifest.get("init_script")
+
+    @property
+    def sequence_progression_mode(self) -> str:
+        """'linear' or 'dynamic'. Like ``AdventureTemplate.sequence_progression_mode`` it lives in
+        the manifest, not in a column, so the column snapshot alone would lose it (every session
+        would read 'linear': numbered chapter banners in dynamic adventures)."""
+        manifest = self.original_manifest
+        mode = manifest.get("sequence_progression_mode") or manifest.get("sequence_progression")
+        cleaned = str(mode or "linear").strip().lower()
+        return cleaned if cleaned in {"linear", "dynamic"} else "linear"
 
 
 def session_adventure_from_snapshot(

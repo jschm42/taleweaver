@@ -25,7 +25,14 @@ from backend.api.routes.settings_normalization import (
 from backend.api.routes.settings_normalization import (
     normalize_tts_settings as _normalize_tts_settings,
 )
-from backend.core.api_keys import PersonalKeyRequiredError, has_api_key, resolve_api_key
+from backend.api.routes.tts_api import test_tts_connection_v2
+from backend.core.api_keys import (
+    SPEECH_KEY_PROVIDERS,
+    PersonalKeyRequiredError,
+    has_api_key,
+    personal_key_message,
+    resolve_api_key,
+)
 from backend.core.auth import get_current_admin, get_current_user
 from backend.core.catalog_defaults import DEFAULT_IMAGE_STYLES, DEFAULT_TONES
 from backend.core.comfyui import ComfySettings, ComfyTestOptions, default_edge
@@ -39,6 +46,8 @@ from backend.core.global_settings import (
     shared_game_settings,
 )
 from backend.core.llm_router import GameMasterLLM
+from backend.core.model_capability_probe import run_capability_probes
+from backend.core.model_speed_rating import speed_payload
 from backend.core.models_config import (
     IMAGE_PROVIDERS,
     LLM_PROVIDERS,
@@ -47,10 +56,19 @@ from backend.core.models_config import (
     PREDEFINED_TTS_MODELS,
     TTS_PROVIDERS,
 )
+from backend.core.openrouter_route_report import route_payload
 from backend.core.security import encryption_util
 from backend.core.turn_key_preflight import missing_turn_keys
+from backend.engine.audio.browser_tts import is_browser_provider
+from backend.engine.audio.openai_compatible_tts import OPENAI_COMPATIBLE_PROVIDER
 from backend.engine.audio.tts_engine import TTSEngine, TTSModelSwitchSuggestionError
 from backend.engine.media.asset_naming import asset_filename
+from backend.engine.media.catalog_tile_image import (
+    TileQuality,
+    catalog_tile_model,
+    catalog_tile_options,
+    catalog_tile_prompt,
+)
 from backend.engine.media.media_engine import MediaEngine
 from backend.models.user import User
 from backend.services.model_discovery import clear_cache as clear_model_discovery_cache
@@ -397,18 +415,12 @@ async def _build_available_constants(
 
 
 def _normalize_game_settings(game_settings: Optional[dict]) -> dict:
-    fallback = {
-        "clock_24h": False,
-        "date_format": "DD.MM.YY",
-        "whisper_model": "tiny",
+    # The clock format is a player preference now (User.game_settings["clock_format"]).
+    normalized = {
+        key: value
+        for key, value in (game_settings or {}).items()
+        if key not in ("clock_24h", "date_format")
     }
-    if not game_settings:
-        return fallback
-    normalized = dict(game_settings)
-    if "clock_24h" not in normalized:
-        normalized["clock_24h"] = False
-    if "date_format" not in normalized:
-        normalized["date_format"] = "DD.MM.YY"
     if "whisper_model" not in normalized:
         normalized["whisper_model"] = "tiny"
     return normalized
@@ -528,6 +540,14 @@ class T2ISettingsPayload(ComfySettings):
     provider: str  # Legacy
     ollama_url: Optional[str] = None
     stable_diffusion_url: Optional[str] = None
+    lumigen_url: Optional[str] = None
+    lumigen_timeout: Optional[int] = Field(default=None, ge=5, le=3600)
+    lumigen_profile: Optional[str] = None
+    lumigen_categories: Optional[list[str]] = None
+    simple_lumigen_profile: Optional[str] = None
+    advanced_lumigen_profile: Optional[str] = None
+    simple_lumigen_categories: Optional[list[str]] = None
+    advanced_lumigen_categories: Optional[list[str]] = None
     width: Optional[int] = None
     height: Optional[int] = None
     steps: Optional[int] = None
@@ -553,8 +573,6 @@ class T2ISettingsPayload(ComfySettings):
 
 
 class GameSettingsPayload(BaseModel):
-    clock_24h: bool = False
-    date_format: str = "DD.MM.YY"
     whisper_model: str = "tiny"
 
 
@@ -564,6 +582,12 @@ class TTSSettingsPayload(BaseModel):
     selected_model: str = "gemini-3.8-flash-tts"
     selected_voice: str = "Puck"
     elevenlabs_voice_id: str = ""
+    custom_openai_url: str = Field(default="", max_length=500)
+    custom_openai_voice: str = Field(default="", max_length=200)
+    custom_openai_format: str = Field(default="mp3", max_length=8)
+    custom_openai_instructions: str = Field(default="", max_length=2000)
+    browser_voice: str = Field(default="", max_length=200)
+    browser_character_voices: list[str] = Field(default_factory=list, max_length=40)
     use_vocal_tags: bool = True
     use_streaming: bool = False
     auto_speak: bool = True
@@ -590,6 +614,8 @@ class CatalogGeneratePayload(BaseModel):
     prompt: Optional[str] = None
     name: Optional[str] = None
     description: Optional[str] = None
+    instruction: Optional[str] = None
+    quality: TileQuality = "simple"
 
 
 @router.get("")
@@ -608,6 +634,7 @@ async def get_settings(
             {p["id"] for p in LLM_PROVIDERS}
             | {p["id"] for p in IMAGE_PROVIDERS}
             | {p["id"] for p in TTS_PROVIDERS}
+            | {p["id"] for p in SPEECH_KEY_PROVIDERS}
         )
         for p in all_providers:
             # Check environment first
@@ -887,6 +914,8 @@ class TestLLMPayload(BaseModel):
     custom_openai_timeout: Optional[int] = None
     custom_openai_response_format: Optional[str] = None
     pass_key: Optional[str] = None
+    # Run the pass-specific capability probes instead of the plain connection test.
+    capabilities: bool = False
 
 
 def _build_test_llm_settings(old_settings: dict, payload: TestLLMPayload) -> dict:
@@ -903,29 +932,37 @@ def _build_test_llm_settings(old_settings: dict, payload: TestLLMPayload) -> dic
     return temp
 
 
+WIZARD_PASS_ROLES = {
+    "wizard-llm-story": "complex",
+    "wizard-llm-fast": "small",
+}
+
+
 def _apply_custom_openai_test_overrides(settings_dict: dict, payload: TestLLMPayload) -> None:
     """Apply per-pass and global overrides for a custom OpenAI test probe."""
+    override_keys = [payload.pass_key] if payload.pass_key else []
+    wizard_role = WIZARD_PASS_ROLES.get(payload.pass_key)
+    if wizard_role:
+        override_keys.append(wizard_role)
     if payload.custom_openai_url:
         settings_dict["custom_openai_url"] = payload.custom_openai_url
-        if payload.pass_key:
-            settings_dict[f"{payload.pass_key}_custom_openai_url"] = payload.custom_openai_url
+        for key in override_keys:
+            settings_dict[f"{key}_custom_openai_url"] = payload.custom_openai_url
     if payload.custom_openai_timeout:
         settings_dict["custom_openai_timeout"] = payload.custom_openai_timeout
-        if payload.pass_key:
-            settings_dict[f"{payload.pass_key}_custom_openai_timeout"] = (
-                payload.custom_openai_timeout
-            )
+        for key in override_keys:
+            settings_dict[f"{key}_custom_openai_timeout"] = payload.custom_openai_timeout
     if payload.custom_openai_response_format:
         settings_dict["custom_openai_response_format"] = payload.custom_openai_response_format
-        if payload.pass_key:
-            settings_dict[f"{payload.pass_key}_custom_openai_response_format"] = (
+        for key in override_keys:
+            settings_dict[f"{key}_custom_openai_response_format"] = (
                 payload.custom_openai_response_format
             )
 
 
 async def _execute_test_probe(gm: GameMasterLLM, payload: TestLLMPayload) -> str:
     """Execute a structured test for mechanics passes or a creative prose test for narration passes."""
-    is_prose_pass = payload.pass_key in ("complex", "compression")
+    is_prose_pass = payload.pass_key in ("complex", "compression", "wizard-llm-story")
     if payload.provider == "custom_openai":
         from backend.core.custom_openai import test_connection
 
@@ -956,15 +993,33 @@ async def test_llm_connection(
         model_cat = (
             payload.pass_key
             if payload.pass_key in ("small", "complex", "generator", "play_agent", "compression")
-            else "small"
+            else WIZARD_PASS_ROLES.get(payload.pass_key, "small")
         )
         gm = GameMasterLLM(user, provider=payload.provider, model_category=model_cat)
         test_stage = "request_or_response"
+        if payload.capabilities:
+            return await run_capability_probes(gm, payload.model, model_cat)
         start_time = time.perf_counter()
         response = await _execute_test_probe(gm, payload)
         end_time = time.perf_counter()
         latency = round(end_time - start_time, 2)
-        return {"status": "success", "message": response, "response_time": latency}
+        if not (response or "").strip():
+            return {
+                "status": "error",
+                "message": (
+                    f"Model '{payload.model}' returned no visible text (it likely spent its output "
+                    "budget on internal thinking). Enable Reasoning / Thinking Mode or increase "
+                    "Max Thinking Tokens."
+                ),
+            }
+        speed = speed_payload(model_cat, latency)
+        return {
+            "status": "success",
+            "message": f"{response} · {speed['label']}.",
+            "response_time": latency,
+            "speed": speed,
+            "routing": route_payload(gm),
+        }
     except Exception as exc:
         diag = (
             connection_test_diagnostic(exc, stage=test_stage, model=payload.model)
@@ -984,6 +1039,14 @@ class TestVisionPayload(ComfyTestOptions):
     provider: str
     ollama_url: Optional[str] = None
     stable_diffusion_url: Optional[str] = None
+    lumigen_url: Optional[str] = None
+    lumigen_timeout: Optional[int] = Field(default=None, ge=5, le=3600)
+    lumigen_profile: Optional[str] = None
+    lumigen_categories: Optional[list[str]] = None
+    simple_lumigen_profile: Optional[str] = None
+    advanced_lumigen_profile: Optional[str] = None
+    simple_lumigen_categories: Optional[list[str]] = None
+    advanced_lumigen_categories: Optional[list[str]] = None
     steps: Optional[int] = None
     cfg_scale: Optional[float] = None
     sampler_name: Optional[str] = None
@@ -1005,7 +1068,10 @@ def _resolve_vision_api_key(
     try:
         api_key = resolve_api_key(user.encrypted_api_keys, provider_key)
     except PersonalKeyRequiredError as exc:
-        return None, {"status": "error", "message": str(exc)}
+        return None, {
+            "status": "error",
+            "message": personal_key_message(exc.provider, exc.reason),
+        }
     if not api_key:
         return None, {"status": "error", "message": f"No API key configured for {provider_name}."}
     return api_key, None
@@ -1015,12 +1081,21 @@ def _build_vision_provider_options(payload: "TestVisionPayload", provider_key: s
     options: dict[str, Any] = {}
     if provider_key == "comfyui":
         options.update(ComfyTestOptions.model_validate(payload.model_dump()).model_dump())
-    for key in ("ollama_url", "stable_diffusion_url", "sampler_name", "scheduler"):
+    for key in (
+        "ollama_url",
+        "stable_diffusion_url",
+        "lumigen_url",
+        "lumigen_profile",
+        "sampler_name",
+        "scheduler",
+    ):
         if getattr(payload, key):
             options[key] = getattr(payload, key)
-    for key in ("steps", "cfg_scale"):
+    for key in ("steps", "cfg_scale", "lumigen_timeout", "lumigen_categories"):
         if getattr(payload, key) is not None:
             options[key] = getattr(payload, key)
+    if provider_key == "lumigen":
+        options.setdefault("aspect_ratio", "4:5")
 
     # Test vision generates a wizard portrait (CHARACTER/4:5 aspect ratio)
     if provider_key in _LOCAL_IMAGE_PROVIDERS and not payload.width and not payload.height:
@@ -1083,16 +1158,27 @@ async def test_tts_connection(
     current_user: User = Depends(get_current_user),
 ):
     """Generates a short test sentence to verify TTS configuration."""
-    user = current_user
-    tts_settings = user.tts_settings or {}
+    provider = str((current_user.tts_settings or {}).get("provider", "google")).lower()
+    if provider == OPENAI_COMPATIBLE_PROVIDER:
+        return await test_tts_connection_v2(db=db, current_user=current_user)
+    if is_browser_provider(provider):
+        # The client plays the sample with its own speech synthesis.
+        return {"status": "success", "browser": True, "message": "Browser voice"}
+    return await _test_keyed_tts_provider(current_user, provider)
 
-    provider = tts_settings.get("provider", "google").lower()
+
+async def _test_keyed_tts_provider(user: User, provider: str) -> dict:
+    """Test sentence for the providers that need an API key (Gemini, ElevenLabs)."""
+    tts_settings = user.tts_settings or {}
     api_key = None
     if provider != "qwen":
         try:
             api_key = resolve_api_key(user.encrypted_api_keys, provider)
         except PersonalKeyRequiredError as exc:
-            return {"status": "error", "message": str(exc)}
+            return {
+                "status": "error",
+                "message": personal_key_message(exc.provider, exc.reason),
+            }
 
         if not api_key:
             return {
@@ -1171,13 +1257,13 @@ async def generate_catalog_image(
     user = current_user
 
     t2i = user.t2i_settings or {}
-    provider = (t2i.get("simple_model_provider") or t2i.get("provider", "openai")).lower()
-    model = t2i.get("simple_model")
+    provider, model = catalog_tile_model(t2i, payload.quality)
 
     if not model:
+        label = "High-Fidelity Model" if payload.quality == "advanced" else "Simple Model"
         return {
             "status": "error",
-            "message": "The 'Simple Model' for image generation is not configured. Please set it in Visual Preferences.",
+            "message": f"The '{label}' for image generation is not configured. Please set it in Visual Preferences.",
         }
 
     api_key = _resolve_provider_api_key(provider, user.encrypted_api_keys)
@@ -1193,13 +1279,12 @@ async def generate_catalog_image(
         catalog_dir = _safe_data_path("catalog", catalog_type)
         os.makedirs(catalog_dir, exist_ok=True)
 
-        base_prompt = payload.prompt
-        if not base_prompt:
-            item_name = payload.name or safe_target_id.replace("-", " ")
-            base_prompt = f"A visual representation of the visual style '{item_name}'."
-            if payload.description:
-                base_prompt += f" Context: {payload.description}"
-            base_prompt += " High quality, professional digital art, no text."
+        base_prompt = payload.prompt or catalog_tile_prompt(
+            catalog_type,
+            payload.name or safe_target_id.replace("-", " "),
+            payload.description,
+            payload.instruction,
+        )
 
         img_url = await MediaEngine.generate_image(
             prompt=base_prompt,
@@ -1208,7 +1293,7 @@ async def generate_catalog_image(
             provider=provider,
             target_dir=catalog_dir,
             filename=asset_filename(safe_target_id, t2i.get("image_format")),
-            provider_options=t2i,
+            provider_options=catalog_tile_options(t2i, provider, payload.quality),
         )
 
         logger.info("Catalog generate result for '%s': img_url=%r", payload.target_id, img_url)

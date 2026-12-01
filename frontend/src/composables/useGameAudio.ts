@@ -11,7 +11,7 @@
  */
 import { computed, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue'
 import type { AudioSnapshot } from '@/types'
-import { audioMuted, audioVolume, setAudioVolume } from '@/store/audioPreferences'
+import { audioDuck, audioMuted, audioVolume, setAudioVolume } from '@/store/audioPreferences'
 import { audioService } from '@/services/audioService'
 
 const FADE_STEP_MS = 50
@@ -86,12 +86,15 @@ export interface GameAudioControls {
   stopAll: () => void
 }
 
-export function useGameAudio(audio: Ref<AudioSnapshot | null>): GameAudioControls {
+export function useGameAudio(audio: Readonly<Ref<AudioSnapshot | null>>): GameAudioControls {
   const muted = audioMuted
   const playerVolume = audioVolume
   let current: Channel | null = null
   // URL of the track the player stopped (cleared when another track is due).
   let stoppedUrl = ''
+  // Monotonic sequence & pending URL to prevent overlapping fadeOutCurrent callbacks from opening duplicate channels.
+  let followSeq = 0
+  let pendingUrl = ''
   const isPlaying = ref(false)
   let unlockPending = false
 
@@ -100,9 +103,10 @@ export function useGameAudio(audio: Ref<AudioSnapshot | null>): GameAudioControl
   const isGenerating = computed(() => audio.value?.now?.status === 'pending')
   const lastError = computed(() => audio.value?.now?.error || '')
 
-  // Player volume x script volume (tw.audio.set_volume) x this playback (tw.audio.play(volume=...)).
+  // Player volume x script volume (tw.audio.set_volume) x this playback (tw.audio.play(volume=...))
+  // x ducking (combat dialog open).
   const targetVolume = (): number =>
-    muted.value ? 0 : playerVolume.value * (audio.value?.volume ?? 1) * (audio.value?.now?.volume ?? 1)
+    muted.value ? 0 : playerVolume.value * (audio.value?.volume ?? 1) * (audio.value?.now?.volume ?? 1) * audioDuck.value
 
   function removeUnlock(): void {
     UNLOCK_EVENTS.forEach((evt) => window.removeEventListener(evt, retryPlayback))
@@ -188,6 +192,8 @@ export function useGameAudio(audio: Ref<AudioSnapshot | null>): GameAudioControl
   function follow(snapshot: AudioSnapshot | null): void {
     const now = snapshot?.now ?? null
     if (!now) {
+      followSeq += 1
+      pendingUrl = ''
       stoppedUrl = ''
       fadeOutCurrent(0.5)
       return
@@ -198,17 +204,23 @@ export function useGameAudio(audio: Ref<AudioSnapshot | null>): GameAudioControl
     if (now.url === stoppedUrl) return
     stoppedUrl = ''
     if (current?.url === now.url) {
+      pendingUrl = ''
       current.loop = now.loop
       isPlaying.value = true
       if (!muted.value) fade(current, targetVolume(), 0.5)
       return
     }
+    if (pendingUrl === now.url) return
     // Switching scenes/tracks: fade out previous audio quickly and cleanly before starting new track
+    const seq = ++followSeq
     const targetUrl = now.url
     const targetLoop = now.loop
     const targetFade = Math.min(now.fade, 1.5)
+    pendingUrl = targetUrl
     fadeOutCurrent(0.3, () => {
-      if (audio.value?.now?.url !== targetUrl) return
+      if (seq !== followSeq || audio.value?.now?.url !== targetUrl) return
+      pendingUrl = ''
+      if (current) release(current)
       current = openChannel(targetUrl, targetLoop)
       isPlaying.value = true
       if (!muted.value) startChannel(current, targetFade)
@@ -216,6 +228,8 @@ export function useGameAudio(audio: Ref<AudioSnapshot | null>): GameAudioControl
   }
 
   function stopCurrent(): void {
+    followSeq += 1
+    pendingUrl = ''
     stoppedUrl = current?.url || audio.value?.now?.url || ''
     fadeOutCurrent(0.5)
     for (const ch of Array.from(activeChannels)) {
@@ -248,6 +262,10 @@ export function useGameAudio(audio: Ref<AudioSnapshot | null>): GameAudioControl
   watch(playerVolume, () => {
     if (current && !muted.value && !current.timer) current.audio.volume = targetVolume()
   })
+  // The combat dialog lowers the track under its sound effects and restores it afterwards.
+  watch(audioDuck, () => {
+    if (current && !muted.value) fade(current, targetVolume(), 0.6)
+  })
 
   // tw.audio.stop_speech(): the first snapshot only sets the baseline, so reloading the page
   // never replays an old stop request. Afterwards auto-speech is held until the player acts
@@ -274,6 +292,8 @@ export function useGameAudio(audio: Ref<AudioSnapshot | null>): GameAudioControl
   )
 
   function stopAll(): void {
+    followSeq += 1
+    pendingUrl = ''
     removeUnlock()
     for (const ch of Array.from(activeChannels)) {
       release(ch)

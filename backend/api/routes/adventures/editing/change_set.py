@@ -30,6 +30,12 @@ from backend.api.routes.adventures.editing.schemas import (
     ScriptCreateRequest,
     StartSceneUpdateRequest,
 )
+from backend.api.routes.adventures.editing.section_crud import (
+    SectionAssignRequest,
+    SectionListUpdateRequest,
+    assign_scenes_to_section,
+    update_editor_sections,
+)
 from backend.api.routes.adventures.editing.story_crud import (
     create_editor_award,
     create_editor_quest,
@@ -51,6 +57,10 @@ from backend.api.routes.adventures.editing.world_crud import (
 from backend.api.routes.adventures.editor_npc_combat import (
     NpcCombatUpdateRequest,
     update_npc_combat,
+)
+from backend.api.routes.adventures.editor_npc_companion import (
+    NpcCompanionUpdateRequest,
+    update_npc_companion,
 )
 from backend.api.routes.adventures.schemas import AdventureTemplateUpdate
 from backend.api.routes.adventures.templates import update_adventure
@@ -209,6 +219,14 @@ async def _set_npc_combat(ctx: _OpContext, fields: dict[str, Any]) -> str:
     return f"{npc_id}: {', '.join(changed)}"
 
 
+async def _set_npc_companion(ctx: _OpContext, fields: dict[str, Any]) -> str:
+    """Companion settings of an NPC; ``companion: null`` makes it an ordinary NPC again."""
+    payload = _build(NpcCompanionUpdateRequest, fields)
+    await update_npc_companion(ctx.template_id, payload, db=ctx.db, current_user=ctx.user)
+    state = "companion" if payload.companion else "no companion"
+    return f"{payload.npc_id}: {state}"
+
+
 async def _update_adventure(ctx: _OpContext, fields: dict[str, Any]) -> str:
     payload = _build(AdventureTemplateUpdate, fields)
     await update_adventure(ctx.template_id, payload, db=ctx.db, current_user=ctx.user)
@@ -237,6 +255,7 @@ OPERATIONS: dict[str, _Handler] = {
     "create_entity": _payload_op(EntityCreateRequest, create_editor_entity),
     "update": _update,
     "set_npc_combat": _set_npc_combat,
+    "set_npc_companion": _set_npc_companion,
     "set_script": _payload_op(ScriptCreateRequest, save_editor_script),
     "set_init_script": _init_script_op(append=False),
     "append_init_script": _init_script_op(append=True),
@@ -244,6 +263,8 @@ OPERATIONS: dict[str, _Handler] = {
     "create_award": _payload_op(AwardCreateRequest, create_editor_award),
     "set_start_scene": _payload_op(StartSceneUpdateRequest, update_editor_start_scene),
     "update_adventure": _update_adventure,
+    "set_sections": _payload_op(SectionListUpdateRequest, update_editor_sections),
+    "assign_section": _payload_op(SectionAssignRequest, assign_scenes_to_section),
     "delete_scene": _delete_op(delete_editor_scene, "scene_id"),
     "delete_exit": _delete_op(delete_editor_exit, "exit_id"),
     "delete_entity": _delete_op(delete_editor_entity, "entity_id"),
@@ -259,11 +280,14 @@ OPERATION_MODELS: dict[str, Optional[type[BaseModel]]] = {
     "create_entity": EntityCreateRequest,
     "update": EntityUpdateRequest,
     "set_npc_combat": NpcCombatUpdateRequest,
+    "set_npc_companion": NpcCompanionUpdateRequest,
     "set_script": ScriptCreateRequest,
     "create_quest": QuestCreateRequest,
     "create_award": AwardCreateRequest,
     "set_start_scene": StartSceneUpdateRequest,
     "update_adventure": AdventureTemplateUpdate,
+    "set_sections": SectionListUpdateRequest,
+    "assign_section": SectionAssignRequest,
 }
 
 

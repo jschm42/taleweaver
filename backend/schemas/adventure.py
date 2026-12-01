@@ -39,6 +39,10 @@ class SequenceScriptSchema(BaseModel):
         "on_logic_pass_done",
         "on_narration_done",
         "on_time_reached",
+        "on_respawn",
+        "on_conversation_heard",
+        "on_enter_section",
+        "on_leave_section",
     ]
     target_id: Optional[str] = ""
     code: str = ""
@@ -61,6 +65,8 @@ class SequenceSchema(BaseModel):
     exp_reward: Optional[int] = 50
     on_start_sequence_script: Optional[str] = ""
     on_start_sequence_text: Optional[str] = ""
+    # Cut-scene of the adventure's library shown when the chapter starts (engine/cutscenes).
+    start_cutscene_id: Optional[str] = ""
     on_end_sequence_script: Optional[str] = ""
     on_end_sequence_text: Optional[str] = ""
     # Helper functions/constants (like init_script) available to every script run.
@@ -112,6 +118,7 @@ class AdventureTemplateBase(BaseModel):
     selected_image_styles: Optional[list[dict[str, Any]]] = None
     selected_tone: Optional[dict[str, Any]] = None
     game_over_rules: Optional[dict[str, Any]] = None
+    npc_conversations: Optional[dict[str, Any]] = None
     quests: Optional[list[QuestSchema]] = None
     awards: Optional[list[AwardSchema]] = None
     is_completed: bool = False
@@ -181,6 +188,7 @@ class AdventureTemplateUpdate(BaseModel):
     selected_image_styles: Optional[list[dict[str, Any]]] = None
     selected_tone: Optional[dict[str, Any]] = None
     game_over_rules: Optional[dict[str, Any]] = None
+    npc_conversations: Optional[dict[str, Any]] = None
     min_scenes: Optional[int] = None
     max_scenes: Optional[int] = None
     min_items: Optional[int] = None

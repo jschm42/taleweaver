@@ -1,176 +1,198 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+/**
+ * Narrator personas: tile overview like the style and tone catalogs. Edits, restore and
+ * import change the local draft; the save bar stores the catalog.
+ */
+import { computed, onMounted, ref } from 'vue'
+import { Download, FileUp, Pencil, Plus, RotateCcw, ScrollText, Trash2 } from 'lucide-vue-next'
+import { narratorVoiceService, type NarratorVoice } from '@/services/narratorVoiceService'
+import { confirmDialog } from '@/composables/useDialogs'
+import { useDraft } from '@/composables/useDraft'
+import { useToast } from '@/composables/useToast'
 import {
-  narratorVoiceService,
-  VOICE_INSTRUCTION_MAX,
-  VOICE_SAMPLE_MAX,
-  type NarratorVoice,
-} from '@/services/narratorVoiceService'
+  buildCatalogFile,
+  catalogFileName,
+  downloadJson,
+  mergeCatalog,
+  parseCatalogFile,
+} from '@/components/admin/catalogTransfer'
+import PersonaEditModal from '@/components/admin/PersonaEditModal.vue'
+import PageHeader from '@/components/workbench/PageHeader.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiEmptyState from '@/components/ui/UiEmptyState.vue'
+import UiMenu, { type MenuItem } from '@/components/ui/UiMenu.vue'
+import UiSaveBar from '@/components/ui/UiSaveBar.vue'
+import UiSpinner from '@/components/ui/UiSpinner.vue'
 
-const voices = ref<NarratorVoice[]>([])
+const toast = useToast()
+const saved = ref<NarratorVoice[]>([])
 const defaults = ref<NarratorVoice[]>([])
 const isLoading = ref(true)
-const isSaving = ref(false)
-const status = ref<{ type: 'success' | 'error'; text: string } | null>(null)
+const loadError = ref('')
+const importInput = ref<HTMLInputElement | null>(null)
+const editIndex = ref<number | null>(null)
+const isEditorOpen = ref(false)
 
-const copy = (list: NarratorVoice[]) => list.map((voice) => ({ ...voice }))
+const { draft: voices, isDirty, changedCount, isSaving, reset, commit } = useDraft(() => saved.value)
+
+const copy = (list: NarratorVoice[]): NarratorVoice[] => list.map((voice) => ({ ...voice }))
 
 onMounted(async () => {
   try {
     const catalog = await narratorVoiceService.load()
-    voices.value = copy(catalog.items)
+    saved.value = copy(catalog.items)
     defaults.value = catalog.defaults
   } catch (err) {
-    status.value = { type: 'error', text: (err as Error).message }
+    loadError.value = (err as Error).message
   } finally {
     isLoading.value = false
   }
 })
 
-const addVoice = () => {
-  voices.value.push({ id: '', name: '', description: '', instruction: '', sample: '' })
+const editingVoice = computed(() => (editIndex.value === null ? null : voices.value[editIndex.value]))
+
+function openEditor(index: number | null): void {
+  editIndex.value = index
+  isEditorOpen.value = true
 }
 
-const removeVoice = (index: number) => {
-  voices.value.splice(index, 1)
+function applyVoice(voice: NarratorVoice): void {
+  if (editIndex.value === null) {
+    voices.value.push(voice)
+    return
+  }
+  voices.value[editIndex.value] = voice
 }
 
-const restoreDefaults = () => {
-  voices.value = copy(defaults.value)
-  status.value = null
+async function removeVoice(index: number): Promise<void> {
+  const name = voices.value[index]?.name || 'this persona'
+  const confirmed = await confirmDialog({
+    title: `Remove "${name}"?`,
+    message: 'The persona is removed when you save. Adventures keep their own copy.',
+    confirmLabel: 'Remove',
+    danger: true,
+  })
+  if (confirmed) voices.value.splice(index, 1)
 }
 
-const save = async () => {
-  isSaving.value = true
-  status.value = null
+function mergeIntoDraft(incoming: NarratorVoice[], done: string): void {
+  const result = mergeCatalog(voices.value, incoming)
+  voices.value = result.items
+  toast.success(`${done}: ${result.replaced} updated, ${result.added} added. Review and save.`)
+}
+
+async function restoreDefaults(): Promise<void> {
+  const confirmed = await confirmDialog({
+    title: 'Restore the default personas?',
+    message: 'Built-in personas get their original text back; missing ones are added. Your own personas stay. Nothing is stored until you save.',
+    confirmLabel: 'Restore defaults',
+  })
+  if (confirmed) mergeIntoDraft(copy(defaults.value), 'Defaults restored')
+}
+
+async function onImportFile(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
   try {
-    const complete = voices.value.filter((voice) => voice.name.trim() && voice.instruction.trim())
-    voices.value = copy(await narratorVoiceService.save(complete))
-    status.value = { type: 'success', text: 'Narrator voices saved.' }
+    mergeIntoDraft(parseCatalogFile(await file.text(), 'personas') as NarratorVoice[], 'Imported')
   } catch (err) {
-    status.value = { type: 'error', text: (err as Error).message }
-  } finally {
-    isSaving.value = false
+    toast.error(`Import failed: ${(err as Error).message}`)
+  }
+}
+
+function exportPersonas(): void {
+  downloadJson(catalogFileName('personas'), buildCatalogFile('personas', saved.value))
+  toast.success(isDirty.value ? 'Exported the saved personas (unsaved changes are not included).' : 'Personas exported.')
+}
+
+const pageMenu = computed<MenuItem[]>(() => [
+  { label: 'Import from file…', icon: FileUp, onSelect: () => importInput.value?.click() },
+  { label: 'Export to file', icon: Download, disabled: !saved.value.length, onSelect: exportPersonas },
+  { label: 'Restore defaults…', icon: RotateCcw, separated: true, onSelect: () => void restoreDefaults() },
+])
+
+function tileMenu(index: number): MenuItem[] {
+  return [
+    { label: 'Edit', icon: Pencil, onSelect: () => openEditor(index) },
+    { label: 'Remove', icon: Trash2, tone: 'danger', separated: true, onSelect: () => void removeVoice(index) },
+  ]
+}
+
+const save = async (): Promise<void> => {
+  try {
+    let result: NarratorVoice[] = []
+    await commit(async (list) => {
+      const complete = list.filter((voice) => voice.name.trim() && voice.instruction.trim())
+      result = copy(await narratorVoiceService.save(complete))
+    })
+    saved.value = result
+    toast.success('Narrator personas saved.')
+  } catch (err) {
+    toast.error((err as Error).message)
   }
 }
 </script>
 
 <template>
-  <div class="space-y-6 animate-fade-in max-w-5xl">
-    <!-- Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-      <div>
-        <h1 class="text-3xl font-extrabold text-white tracking-tight">Narrator Voices</h1>
-        <p class="text-slate-400 text-sm mt-1">
-          How the Game Master narrates: word choice, sentence rhythm and attitude. Authors pick a voice
-          per adventure in the editor (Tone tab) or write their own. The narration length stays with the
-          player's narration style.
-        </p>
-      </div>
+  <div class="space-y-6">
+    <PageHeader
+      title="Narrator personas"
+      description="How the Game Master words the narration. Authors pick one per adventure in the editor's Tone page."
+    >
+      <template #actions>
+        <UiMenu :items="pageMenu" label="Import, export and restore personas" />
+        <input ref="importInput" type="file" accept=".json,application/json" class="hidden" @change="onImportFile" />
+        <UiButton variant="primary" :icon="Plus" @click="openEditor(null)">Add persona</UiButton>
+      </template>
+    </PageHeader>
 
-      <button 
-        type="button" 
-        @click="save" 
-        :disabled="isSaving" 
-        class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-lg shadow-indigo-900/30 disabled:opacity-50 flex items-center gap-2 self-start sm:self-auto cursor-pointer shrink-0"
+    <div v-if="isLoading" class="flex justify-center py-10"><UiSpinner label="Loading personas" /></div>
+    <p v-else-if="loadError" class="wb-body text-wb-danger-text" role="alert">{{ loadError }}</p>
+
+    <template v-else>
+      <UiEmptyState
+        v-if="!voices.length"
+        :icon="ScrollText"
+        title="No personas"
+        description="Saving an empty list restores the built-in personas."
       >
-        <i v-if="isSaving" class="ra ra-recycle animate-spin"></i>
-        <i v-else class="ra ra-save"></i>
-        <span>{{ isSaving ? 'Saving...' : 'Save Narrator Voices' }}</span>
-      </button>
-    </div>
+        <template #action>
+          <UiButton variant="primary" :icon="Plus" @click="openEditor(null)">Add persona</UiButton>
+        </template>
+      </UiEmptyState>
 
-    <div v-if="isLoading" class="text-slate-500 text-sm">Loading voices...</div>
-
-    <div v-else class="bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl space-y-6">
-      <div
-        v-for="(voice, index) in voices"
-        :key="index"
-        class="p-6 bg-slate-950/40 border border-slate-800/40 rounded-2xl space-y-4"
-      >
-        <div class="flex items-start gap-4">
-          <div class="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <label class="space-y-1">
-              <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">Name</span>
-              <input
-                v-model="voice.name"
-                maxlength="80"
-                placeholder="e.g. Hardboiled Noir Detective"
-                class="w-full bg-slate-950 border border-slate-800 text-white text-sm rounded-lg p-2.5"
-              />
-            </label>
-            <label class="space-y-1">
-              <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">Short description</span>
-              <input
-                v-model="voice.description"
-                maxlength="300"
-                placeholder="Genre and character of the voice"
-                class="w-full bg-slate-950 border border-slate-800 text-white text-sm rounded-lg p-2.5"
-              />
-            </label>
+      <ul v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <li
+          v-for="(voice, index) in voices"
+          :key="(voice.id || 'new') + '-' + index"
+          class="relative flex flex-col rounded-xl border border-wb-line bg-wb-surface transition-colors hover:border-wb-line-strong"
+        >
+          <div class="absolute right-2 top-2">
+            <UiMenu :items="tileMenu(index)" :label="`Actions for ${voice.name || 'this persona'}`" />
           </div>
           <button
             type="button"
-            @click="removeVoice(index)"
-            class="mt-6 px-3 py-2 text-xs font-bold text-rose-400 hover:text-white hover:bg-rose-600 rounded-lg transition-colors"
-            title="Remove this voice"
+            class="flex flex-1 flex-col gap-2 rounded-xl p-4 pr-12 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wb-accent"
+            @click="openEditor(index)"
           >
-            Remove
+            <span class="flex items-center gap-2">
+              <ScrollText class="h-4 w-4 shrink-0 text-wb-faint" aria-hidden="true" />
+              <span class="wb-label truncate !text-wb-strong">{{ voice.name || 'New persona' }}</span>
+            </span>
+            <span v-if="voice.id" class="wb-mono truncate text-wb-faint">{{ voice.id }}</span>
+            <span class="wb-hint line-clamp-2">{{ voice.description || 'No description.' }}</span>
+            <span v-if="voice.sample" class="wb-body line-clamp-3 border-l-2 border-wb-line-strong pl-3 italic text-wb-muted">
+              {{ voice.sample }}
+            </span>
           </button>
-        </div>
-        <label class="block space-y-1">
-          <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">Instruction for the GM</span>
-          <textarea
-            v-model="voice.instruction"
-            :maxlength="VOICE_INSTRUCTION_MAX"
-            rows="3"
-            placeholder="Narrate like ... Use ... Never ..."
-            class="w-full bg-slate-950 border border-slate-800 text-white text-sm rounded-lg p-2.5"
-          ></textarea>
-        </label>
-        <label class="block space-y-1">
-          <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">Style sample (optional)</span>
-          <textarea
-            v-model="voice.sample"
-            :maxlength="VOICE_SAMPLE_MAX"
-            rows="2"
-            placeholder="One or two sentences in this voice. The GM copies the voice, not the content."
-            class="w-full bg-slate-950 border border-slate-800 text-white text-sm italic rounded-lg p-2.5"
-          ></textarea>
-        </label>
-      </div>
+        </li>
+      </ul>
+    </template>
 
-      <p v-if="!voices.length" class="text-sm text-slate-500">
-        No voices. Saving an empty list restores the built-in defaults.
-      </p>
+    <PersonaEditModal v-model:open="isEditorOpen" :voice="editingVoice" :is-new="editIndex === null" @apply="applyVoice" />
 
-      <div class="flex flex-wrap gap-3">
-        <button
-          type="button"
-          @click="addVoice"
-          class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white text-sm font-bold rounded-xl"
-        >
-          Add voice
-        </button>
-        <button
-          type="button"
-          @click="restoreDefaults"
-          class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-bold rounded-xl"
-          title="Replace the list with the built-in voices (not saved until you click Save)"
-        >
-          Restore defaults
-        </button>
-      </div>
-
-      <p
-        v-if="status"
-        class="text-sm font-bold"
-        :class="status.type === 'success' ? 'text-emerald-400' : 'text-rose-400'"
-      >
-        {{ status.text }}
-      </p>
-
-
-    </div>
+    <UiSaveBar :dirty="isDirty" :count="changedCount" :saving="isSaving" @save="save" @discard="reset" />
   </div>
 </template>

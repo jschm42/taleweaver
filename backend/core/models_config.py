@@ -22,11 +22,14 @@ IMAGE_PROVIDERS = [
     {"id": "ollama", "name": "Ollama (Local)"},
     {"id": "stable_diffusion", "name": "Stable Diffusion (Local)"},
     {"id": "comfyui", "name": "ComfyUI (Local, Experimental)"},
+    {"id": "lumigen", "name": "Lumigen MCP"},
 ]
 
 TTS_PROVIDERS = [
     {"id": "google", "name": "Google Cloud TTS"},
     {"id": "elevenlabs", "name": "ElevenLabs"},
+    {"id": "custom_openai", "name": "OpenAI-Compatible API"},
+    {"id": "browser", "name": "Browser Voice (free, local)"},
 ]
 
 PREDEFINED_LLM_MODELS = {
@@ -71,6 +74,7 @@ PREDEFINED_IMAGE_MODELS = {
     "ollama": ["x/flux2-klein", "stable-diffusion-v1-5"],
     "stable_diffusion": ["default"],
     "comfyui": [],
+    "lumigen": [],
 }
 
 PREDEFINED_TTS_MODELS = {

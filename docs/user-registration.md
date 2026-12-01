@@ -72,5 +72,8 @@ Password recovery still works through the recovery codes issued in the profile s
 ## Database
 
 `alembic/versions/e8c9d1a2b3f4_add_email_and_is_active_to_users.py` (chained from
-`b5e1f8c3a9d2`) adds `users.email` (unique index `ix_users_email`, nullable) and
+`a9c3e7f1b2d4`, the MCP tokens migration) adds `users.email` (unique index `ix_users_email`, nullable) and
 `users.is_active` (not null, server default `1`, so pre-existing accounts stay active).
+
+Deactivated or still pending accounts are also refused by the MCP endpoint
+(`backend/mcp/context.py`), so MCP access tokens issued earlier stop working with the account.

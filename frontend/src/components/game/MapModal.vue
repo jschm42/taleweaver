@@ -14,6 +14,9 @@ import dagre from 'dagre'
 import type { WorldMapData } from '@/types'
 import { getImageUrl } from '@/utils/game_icons'
 import { useDialogSkin } from '@/skins/dialogSkin'
+import MapTravelPanel from '@/components/game/MapTravelPanel.vue'
+import PlayerRegionMap from '@/components/game/PlayerRegionMap.vue'
+import { NO_REGION, filterRegionMap, knownScenesPerRegion } from '@/utils/regionMapView'
 
 const { activeSkin, skinStyle } = useDialogSkin()
 
@@ -22,11 +25,38 @@ const props = defineProps<{
   mapData: WorldMapData | null
   nodes: Record<string, any>
   isDebug?: boolean
+  /** Session id; enables the regions and fast travel strip. */
+  gameId?: string
 }>()
 
-const emit = defineEmits<{ (e: 'close'): void }>()
+const emit = defineEmits<{ (e: 'close'): void; (e: 'travel', sceneId: string, minutes?: number): void }>()
 
 const mapContainer = ref<HTMLDivElement | null>(null)
+
+// World first: with regions the dialog opens on the world map; a region shows its scenes.
+const regionView = ref<string | null>(null)
+const hasRegions = computed(() => (props.mapData?.sections || []).length > 0)
+const showWorld = computed(() => hasRegions.value && !regionView.value)
+const regionCounts = computed(() => knownScenesPerRegion(props.mapData))
+const viewData = computed<WorldMapData | null>(() =>
+  props.mapData && hasRegions.value && regionView.value ? filterRegionMap(props.mapData, regionView.value) : props.mapData,
+)
+const regionTitle = computed(() =>
+  regionView.value === NO_REGION
+    ? 'Other places'
+    : (props.mapData?.sections || []).find((r) => r.id === regionView.value)?.label || '',
+)
+const defaultLocalRegionId = computed(() => {
+  if (props.mapData?.current_section_id) return props.mapData.current_section_id
+  const first = props.mapData?.sections?.[0]?.id
+  return first || NO_REGION
+})
+function openLocalMap(): void {
+  regionView.value = defaultLocalRegionId.value
+}
+watch(() => props.open, (isOpen) => {
+  if (isOpen) regionView.value = null
+})
 
 // Tooltip State
 const hoveredNodeId = ref<string | null>(null)
@@ -39,6 +69,8 @@ const hoveredExit = ref<{
   from: string
   to: string
   isLocked: boolean
+  isDynamic?: boolean
+  dynamicZone?: Record<string, any> | null
 } | null>(null)
 const hoveredExitPos = ref({ x: 0, y: 0 })
 
@@ -80,18 +112,18 @@ const mysteriousSaying = computed(() => {
 function resetView() {
   zoom.value = 1
   offset.value = { x: 0, y: 0 }
-  if (props.mapData?.current_scene_id) {
+  if (viewData.value?.current_scene_id) {
     // Center on current node so the player sees where they are right now
     nextTick(() => {
       focusOnCurrentNode()
-      lastFocusedSceneId.value = props.mapData?.current_scene_id || null
+      lastFocusedSceneId.value = viewData.value?.current_scene_id || null
     })
   }
 }
 
 function focusOnCurrentNode() {
   if (!layoutData.value || !mapContainer.value) return
-  const currentId = props.mapData?.current_scene_id
+  const currentId = viewData.value?.current_scene_id
   const node = currentId
     ? layoutData.value.nodes.find(n => n.id === safeId(currentId))
     : layoutData.value.nodes[0]
@@ -137,6 +169,8 @@ const layoutData = ref<{
     isCurrent: boolean
     isVisited: boolean
     isUnknown: boolean
+    isDynamic: boolean
+    dynamicZone: Record<string, any> | null
     imageUrl: string | null
     description: string
   }>
@@ -148,13 +182,15 @@ const layoutData = ref<{
     isLocked: boolean
     exitType: string
     isBidirectional: boolean
+    isDynamic: boolean
+    dynamicZone: Record<string, any> | null
   }>
   width: number
   height: number
 } | null>(null)
 
 function updateLayout() {
-  if (!props.mapData) {
+  if (!viewData.value) {
     layoutData.value = null
     return
   }
@@ -163,10 +199,10 @@ function updateLayout() {
   g.setGraph({ rankdir: 'LR', nodesep: 64, edgesep: 40, ranksep: 110 })
   g.setDefaultEdgeLabel(() => ({}))
 
-  const visitedIdsList = Object.keys(props.mapData.nodes).sort()
+  const visitedIdsList = Object.keys(viewData.value.nodes).sort()
   const firstId = visitedIdsList[0]
   const visitedIds = new Set(visitedIdsList)
-  const currentId = props.mapData.current_scene_id
+  const currentId = viewData.value.current_scene_id
   if (currentId) visitedIds.add(currentId)
 
   // 1. Set Nodes in graph
@@ -176,7 +212,7 @@ function updateLayout() {
   })
 
   // 2. Set Edges
-  props.mapData.edges.forEach(edge => {
+  viewData.value.edges.forEach(edge => {
     const fromId = safeId(edge.from)
     const toId = safeId(edge.to)
     if (!g.hasNode(fromId) || !g.hasNode(toId)) return
@@ -193,13 +229,17 @@ function updateLayout() {
 
   const nodes = g.nodes().map(id => {
     const node = g.node(id)
-    const sessionNode = props.mapData!.nodes[id]
+    const sessionNode = viewData.value!.nodes[id]
     const isUnknown = !!sessionNode?.is_unknown
     const isCurrent = id === currentId
     // Revealed scenes (a revealed exit leads there) are known, but not visited yet.
     const isRevealed = !!sessionNode?.is_revealed
     const isVisited = !!sessionNode && !isUnknown && !isRevealed
     const dbNode = props.nodes[id] || {}
+    const isDynamic = !!sessionNode?.is_dynamic || id.startsWith('DYN_')
+    const dynamicZone = (sessionNode?.dynamic_zone && typeof sessionNode.dynamic_zone === 'object')
+      ? sessionNode.dynamic_zone
+      : null
 
     return {
       id,
@@ -211,6 +251,8 @@ function updateLayout() {
       isCurrent,
       isVisited,
       isUnknown,
+      isDynamic,
+      dynamicZone,
       imageUrl: isUnknown ? null : (sessionNode?.image_url || dbNode.image_url || null),
       description: isUnknown ? '' : (sessionNode?.description || dbNode.description || '')
     }
@@ -218,19 +260,24 @@ function updateLayout() {
 
   const edges = g.edges().map(e => {
     const edge = g.edge(e)
-    const rawEdge = props.mapData!.edges.find(re => 
+    const rawEdge = viewData.value!.edges.find(re => 
       (safeId(re.from) === e.v && safeId(re.to) === e.w) ||
       (safeId(re.from) === e.w && safeId(re.to) === e.v)
-    ) || {}
-    const exitType = edge.exitType || rawEdge.exit_type || 'one_way'
+    )
+    const exitType = String(edge.exitType || rawEdge?.exit_type || 'one_way')
+    const dynamicZone = (rawEdge?.dynamic_zone && typeof rawEdge.dynamic_zone === 'object')
+      ? (rawEdge.dynamic_zone as Record<string, any>)
+      : null
     return {
       from: e.v,
       to: e.w,
       points: edge.points || [],
-      label: edge.label || rawEdge.label || '',
-      isLocked: edge.isLocked || rawEdge.is_locked || false,
+      label: edge.label || rawEdge?.label || '',
+      isLocked: edge.isLocked || rawEdge?.is_locked || false,
       exitType,
-      isBidirectional: exitType === 'bidirectional'
+      isBidirectional: exitType === 'bidirectional',
+      isDynamic: !!dynamicZone,
+      dynamicZone,
     }
   })
 
@@ -244,9 +291,9 @@ function updateLayout() {
 
 // Image of the scene the player is in, used as the map's blurred backdrop.
 const currentSceneImage = computed(() => {
-  const currentId = props.mapData?.current_scene_id
+  const currentId = viewData.value?.current_scene_id
   if (!currentId) return null
-  const raw = props.mapData?.nodes?.[currentId]?.image_url || props.nodes[currentId]?.image_url
+  const raw = viewData.value?.nodes?.[currentId]?.image_url || props.nodes[currentId]?.image_url
   return raw ? getImageUrl(raw) : null
 })
 
@@ -262,6 +309,8 @@ const exitCircles = computed(() => {
     label: string
     isLocked: boolean
     exitType: string
+    isDynamic: boolean
+    dynamicZone: Record<string, any> | null
   }> = []
 
   layoutData.value.edges.forEach((edge, edgeIdx) => {
@@ -282,7 +331,9 @@ const exitCircles = computed(() => {
       to: toNode?.label || edge.to,
       label: edge.label || `Exit to ${toNode?.label || edge.to}`,
       isLocked: edge.isLocked,
-      exitType: edge.exitType
+      exitType: edge.exitType,
+      isDynamic: edge.isDynamic,
+      dynamicZone: edge.dynamicZone,
     })
 
     // If bidirectional, also add a circle at the start of the edge (pointing back to 'from' scene)
@@ -298,7 +349,9 @@ const exitCircles = computed(() => {
         to: fromNode?.label || edge.from,
         label: edge.label || `Exit to ${fromNode?.label || edge.from}`,
         isLocked: edge.isLocked,
-        exitType: edge.exitType
+        exitType: edge.exitType,
+        isDynamic: edge.isDynamic,
+        dynamicZone: edge.dynamicZone,
       })
     }
   })
@@ -459,7 +512,9 @@ function handleExitMouseEnter(exit: any, event: MouseEvent) {
     label: exit.label,
     from: exit.from,
     to: exit.to,
-    isLocked: exit.isLocked
+    isLocked: exit.isLocked,
+    isDynamic: !!exit.isDynamic,
+    dynamicZone: exit.dynamicZone || null,
   }
   hoveredExitPos.value = { x: event.clientX, y: event.clientY }
 }
@@ -477,14 +532,14 @@ watch(() => props.open, (isOpen) => {
     updateLayout()
     nextTick(() => {
       focusOnCurrentNode()
-      lastFocusedSceneId.value = props.mapData?.current_scene_id || null
+      lastFocusedSceneId.value = viewData.value?.current_scene_id || null
     })
   } else {
     lastFocusedSceneId.value = null
   }
 })
 
-watch(() => props.mapData, (newMapData) => {
+watch(() => viewData.value, (newMapData) => {
   if (props.open) {
     updateLayout()
     if (newMapData && newMapData.current_scene_id !== lastFocusedSceneId.value) {
@@ -501,7 +556,7 @@ onMounted(() => {
     updateLayout()
     nextTick(() => {
       focusOnCurrentNode()
-      lastFocusedSceneId.value = props.mapData?.current_scene_id || null
+      lastFocusedSceneId.value = viewData.value?.current_scene_id || null
     })
   }
 })
@@ -530,7 +585,7 @@ onMounted(() => {
             <div class="flex items-center gap-2 sm:gap-3 min-w-0">
               <i class="ra ra-map tw-dialog-eyebrow text-xl sm:text-2xl shrink-0"></i>
               <div class="min-w-0">
-                <h2 class="tw-dialog-title text-base sm:text-2xl">World Map</h2>
+                <h2 class="tw-dialog-title text-base sm:text-2xl">{{ regionView ? regionTitle || 'World Map' : 'World Map' }}</h2>
                 <p class="tw-muted hidden sm:block text-xs mt-0.5">Tactical Sketch of your journey</p>
               </div>
             </div>
@@ -560,10 +615,43 @@ onMounted(() => {
                   </svg>
                   Two-way
                 </span>
+                <span class="flex items-center gap-1.5">
+                  <span class="inline-block w-3 h-3 rounded-md bg-violet-950/80 border border-dashed border-violet-400"></span> Dynamic Zone
+                </span>
+              </div>
+
+              <div
+                v-if="hasRegions"
+                role="tablist"
+                aria-label="Map view"
+                class="tw-dialog-chip !opacity-100 flex items-center !rounded-full !p-1 gap-1 text-sm border border-white/20 bg-black/40"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="showWorld"
+                  class="px-3.5 py-1.5 rounded-full transition-colors flex items-center gap-1.5 cursor-pointer font-medium whitespace-nowrap"
+                  :class="showWorld ? 'bg-amber-500/25 text-amber-100 border border-amber-400/50 shadow-sm' : 'text-slate-300 hover:text-white hover:bg-white/10 border border-transparent'"
+                  @click="regionView = null"
+                >
+                  <i class="ra ra-map text-base" aria-hidden="true"></i>
+                  <span>World map</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="!showWorld"
+                  class="px-3.5 py-1.5 rounded-full transition-colors flex items-center gap-1.5 cursor-pointer font-medium whitespace-nowrap"
+                  :class="!showWorld ? 'bg-amber-500/25 text-amber-100 border border-amber-400/50 shadow-sm' : 'text-slate-300 hover:text-white hover:bg-white/10 border border-transparent'"
+                  @click="openLocalMap"
+                >
+                  <i class="ra ra-compass text-base" aria-hidden="true"></i>
+                  <span>Local map</span>
+                </button>
               </div>
 
               <!-- Map Controls -->
-              <div class="tw-dialog-chip !opacity-100 flex items-center !rounded-full !px-1.5 !py-1 gap-0.5 sm:gap-1">
+              <div v-if="!showWorld" class="tw-dialog-chip !opacity-100 flex items-center !rounded-full !px-1.5 !py-1 gap-0.5 sm:gap-1">
                 <button
                   @click="zoom = Math.max(0.2, zoom - 0.1)"
                   class="tw-map-tool p-1.5 rounded-full transition-colors"
@@ -620,6 +708,26 @@ onMounted(() => {
               <p class="text-sm mt-1">Start your adventure to reveal the world.</p>
             </div>
 
+            <!-- World map: the regions; a click opens the region's scenes -->
+            <div v-else-if="showWorld" class="w-full h-full flex flex-col gap-3 relative z-10">
+              <PlayerRegionMap
+                class="flex-grow"
+                :regions="mapData.sections || []"
+                :links="mapData.section_links || []"
+                :current-region-id="mapData.current_section_id || null"
+                :layout="mapData.world_map_layout || null"
+                @open="(id) => (regionView = id)"
+              />
+              <button
+                v-if="regionCounts[NO_REGION]"
+                type="button"
+                class="tw-dialog-chip !opacity-100 self-start text-xs"
+                @click="regionView = NO_REGION"
+              >
+                Other places ({{ regionCounts[NO_REGION] }})
+              </button>
+            </div>
+
             <!-- Redesigned view layer -->
             <div
               v-else
@@ -673,6 +781,31 @@ onMounted(() => {
                     >
                       <circle cx="5" cy="5" r="3.5" fill="#ffd97d" />
                     </marker>
+
+                    <!-- Dynamic zone arrowhead and dot -->
+                    <marker
+                      id="arrow-dynamic"
+                      viewBox="0 0 12 12"
+                      refX="10"
+                      refY="6"
+                      markerWidth="7"
+                      markerHeight="7"
+                      orient="auto-start-reverse"
+                    >
+                      <path d="M 0 1 L 11 6 L 0 11 Z" fill="#c084fc" />
+                    </marker>
+
+                    <marker
+                      id="dot-dynamic"
+                      viewBox="0 0 10 10"
+                      refX="5"
+                      refY="5"
+                      markerWidth="5"
+                      markerHeight="5"
+                      orient="auto"
+                    >
+                      <circle cx="5" cy="5" r="3.5" fill="#c084fc" />
+                    </marker>
                   </defs>
 
                   <!-- Draw SVG edge paths -->
@@ -681,14 +814,14 @@ onMounted(() => {
                       v-for="(edge, idx) in layoutData.edges"
                       :key="idx"
                       :d="getEdgePath(edge.points)"
-                      :stroke="edge.isBidirectional ? '#ffd97d' : '#f97316'"
+                      :stroke="edge.isDynamic ? '#c084fc' : (edge.isBidirectional ? '#ffd97d' : '#f97316')"
                       :stroke-width="edge.isLocked ? 2 : 2.5"
-                      :stroke-dasharray="edge.isLocked ? '6,5' : 'none'"
+                      :stroke-dasharray="edge.isLocked ? '6,5' : (edge.isDynamic ? '4,3' : 'none')"
                       fill="none"
                       class="transition-opacity duration-300"
                       :class="{ 'opacity-50': edge.isLocked }"
-                      :marker-end="edge.isBidirectional ? 'url(#dot-bidir)' : 'url(#arrow-oneway)'"
-                      :marker-start="edge.isBidirectional ? 'url(#dot-bidir)' : 'none'"
+                      :marker-end="edge.isDynamic ? (edge.isBidirectional ? 'url(#dot-dynamic)' : 'url(#arrow-dynamic)') : (edge.isBidirectional ? 'url(#dot-bidir)' : 'url(#arrow-oneway)')"
+                      :marker-start="edge.isBidirectional ? (edge.isDynamic ? 'url(#dot-dynamic)' : 'url(#dot-bidir)') : 'none'"
                     />
                   </g>
                 </svg>
@@ -715,15 +848,26 @@ onMounted(() => {
                       :class="[
                         node.isCurrent 
                           ? 'border-emerald-500 shadow-emerald-950/50 shadow-md ring-2 ring-emerald-500/30' 
-                          : node.isUnknown 
-                            ? 'border-slate-800 bg-slate-950/80 border-dashed' 
-                            : 'border-slate-700 hover:border-amber-500/50'
+                          : node.isUnknown && node.isDynamic
+                            ? 'border-violet-500/60 bg-violet-950/30 border-dashed'
+                            : node.isUnknown 
+                              ? 'border-slate-800 bg-slate-950/80 border-dashed' 
+                              : node.isDynamic
+                                ? 'border-violet-500/40 hover:border-violet-400'
+                                : 'border-slate-700 hover:border-amber-500/50'
                       ]"
                     >
                       <!-- Thumbnail area -->
                       <div class="flex-grow relative bg-slate-950 overflow-hidden">
-                        <div v-if="node.isUnknown" class="w-full h-full flex items-center justify-center bg-black/60">
-                          <span class="text-4xl font-extrabold text-slate-750 group-hover:scale-110 group-hover:text-slate-650 transition-all duration-300">?</span>
+                        <div v-if="node.isUnknown" class="w-full h-full flex flex-col items-center justify-center" :class="node.isDynamic ? 'bg-violet-950/40' : 'bg-black/60'">
+                          <span
+                            class="text-4xl font-extrabold group-hover:scale-110 transition-all duration-300"
+                            :class="node.isDynamic ? 'text-violet-300' : 'text-slate-750 group-hover:text-slate-650'"
+                          >{{ node.isDynamic ? '✦ ?' : '?' }}</span>
+                          <span
+                            v-if="node.isDynamic"
+                            class="mt-1 px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider bg-violet-500/20 text-violet-300 border border-violet-500/40"
+                          >Dynamic</span>
                         </div>
                         <template v-else>
                           <img 
@@ -746,6 +890,10 @@ onMounted(() => {
                           >
                             <span class="w-1.5 h-1.5 rounded-full bg-black animate-ping"></span> Here
                           </span>
+                          <span
+                            v-if="node.isDynamic"
+                            class="absolute top-2 left-2 bg-violet-500/25 text-violet-200 border border-violet-400/40 text-[8px] font-black uppercase px-1.5 py-0.5 rounded-full backdrop-blur-sm z-20"
+                          >Dynamic</span>
                         </template>
                       </div>
 
@@ -759,14 +907,17 @@ onMounted(() => {
                           :class="[
                             node.isCurrent 
                               ? 'text-emerald-400' 
-                              : node.isUnknown 
-                                ? 'text-slate-500 italic' 
-                                : 'text-slate-200'
+                              : node.isUnknown && node.isDynamic
+                                ? 'text-violet-300 italic'
+                                : node.isUnknown 
+                                  ? 'text-slate-500 italic' 
+                                  : 'text-slate-200'
                           ]"
                         >
-                          {{ node.label }}
+                          {{ node.isUnknown && node.isDynamic ? (node.dynamicZone?.zone_id || 'Dynamic Zone') : node.label }}
                         </span>
-                        <span v-if="node.isVisited && !node.isCurrent" class="text-[9px] text-slate-500 uppercase font-bold">Visited</span>
+                        <span v-if="node.isUnknown && node.isDynamic" class="text-[8px] text-violet-300 uppercase font-bold">Dynamic</span>
+                        <span v-else-if="node.isVisited && !node.isCurrent" class="text-[9px] text-slate-500 uppercase font-bold">Visited</span>
                       </div>
                     </div>
                   </div>
@@ -793,12 +944,15 @@ onMounted(() => {
                       :class="[
                         exit.isLocked
                           ? 'bg-amber-950 border-amber-500 text-amber-400 hover:bg-amber-900'
-                          : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-emerald-500 hover:text-emerald-400'
+                          : exit.isDynamic
+                            ? 'bg-violet-950 border-violet-400 text-violet-300 hover:bg-violet-900'
+                            : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-emerald-500 hover:text-emerald-400'
                       ]"
                     >
                       <svg v-if="exit.isLocked" xmlns="http://www.w3.org/2050/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                       </svg>
+                      <span v-else-if="exit.isDynamic" class="text-[7px] font-black uppercase font-mono">dyn</span>
                       <span v-else class="text-[7px] font-black uppercase font-mono">exit</span>
                     </button>
                   </div>
@@ -827,8 +981,27 @@ onMounted(() => {
                   :style="{ left: (tooltipPos.x + 20) + 'px', top: (tooltipPos.y - 40) + 'px' }"
                 >
                   <div class="w-72 bg-slate-900/95 border border-slate-700 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] backdrop-blur-xl overflow-hidden flex flex-col animate-tooltip-in">
+                    <!-- Unknown Dynamic Zone Node Content -->
+                    <div v-if="(hoveredNode.isUnknown || hoveredNode.label === '?') && hoveredNode.isDynamic" class="p-6 bg-slate-950 flex flex-col items-center text-center">
+                      <div class="w-14 h-14 rounded-full border-2 border-violet-500/60 bg-violet-950/40 flex items-center justify-center mb-3 animate-pulse">
+                        <span class="text-2xl font-black text-violet-300">✦ ?</span>
+                      </div>
+                      <h3 class="text-base font-bold text-violet-200 mb-1 uppercase tracking-widest">Uncharted Dynamic Zone</h3>
+                      <div v-if="hoveredNode.dynamicZone" class="flex flex-wrap items-center justify-center gap-1.5 mb-2">
+                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30 font-bold uppercase">
+                          {{ hoveredNode.dynamicZone.danger_level || 'medium' }} danger
+                        </span>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-mono">
+                          Max Depth {{ hoveredNode.dynamicZone.max_depth || 3 }}
+                        </span>
+                      </div>
+                      <p class="text-xs text-slate-300 italic leading-relaxed">
+                        "{{ hoveredNode.dynamicZone?.theme || mysteriousSaying }}"
+                      </p>
+                    </div>
+
                     <!-- Unknown Node Content -->
-                    <div v-if="hoveredNode.isUnknown || hoveredNode.label === '?'" class="p-8 bg-black flex flex-col items-center text-center">
+                    <div v-else-if="hoveredNode.isUnknown || hoveredNode.label === '?'" class="p-8 bg-black flex flex-col items-center text-center">
                       <div class="w-16 h-16 rounded-full border-2 border-slate-800 flex items-center justify-center mb-4 animate-pulse">
                         <span class="text-4xl font-black text-slate-600">?</span>
                       </div>
@@ -851,6 +1024,9 @@ onMounted(() => {
                         <div class="flex items-center justify-between mb-2">
                           <span class="text-sm font-bold text-white uppercase tracking-wider">{{ hoveredNode.label || hoveredNode.id }}</span>
                           <div class="flex gap-1.5">
+                            <span v-if="hoveredNode.isDynamic" class="text-xxs px-1.5 py-0.5 rounded border border-violet-500/40 bg-violet-500/15 text-violet-300 font-mono uppercase">
+                              Dynamic
+                            </span>
                             <span class="text-xxs px-1.5 py-0.5 rounded border border-emerald-500/30 text-emerald-400 font-mono uppercase">
                               Room
                             </span>
@@ -877,14 +1053,25 @@ onMounted(() => {
                   <div class="w-64 bg-slate-900/95 border border-slate-700 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] backdrop-blur-xl overflow-hidden flex flex-col p-4 animate-tooltip-in">
                     <div class="flex items-center justify-between mb-2 pb-2 border-b border-slate-800">
                       <span class="text-xs font-black uppercase text-slate-400 tracking-wider">Exit Connection</span>
-                      <span 
-                        class="text-[9px] px-2 py-0.5 rounded-full font-black uppercase tracking-tight"
-                        :class="hoveredExit.isLocked ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'"
-                      >
-                        {{ hoveredExit.isLocked ? 'Locked' : 'Unlocked' }}
-                      </span>
+                      <div class="flex items-center gap-1">
+                        <span
+                          v-if="hoveredExit.isDynamic"
+                          class="text-[9px] px-2 py-0.5 rounded-full font-black uppercase tracking-tight bg-violet-500/20 text-violet-300 border border-violet-500/30"
+                        >
+                          Dynamic Zone
+                        </span>
+                        <span 
+                          class="text-[9px] px-2 py-0.5 rounded-full font-black uppercase tracking-tight"
+                          :class="hoveredExit.isLocked ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'"
+                        >
+                          {{ hoveredExit.isLocked ? 'Locked' : 'Unlocked' }}
+                        </span>
+                      </div>
                     </div>
                     <p class="text-xs font-bold text-white mb-1 uppercase tracking-tight">{{ hoveredExit.label }}</p>
+                    <p v-if="hoveredExit.isDynamic && hoveredExit.dynamicZone" class="text-[10px] text-violet-300 mb-1">
+                      Danger: {{ hoveredExit.dynamicZone.danger_level || 'medium' }} • Max Depth: {{ hoveredExit.dynamicZone.max_depth || 3 }}
+                    </p>
                     <div class="text-[10px] text-slate-400 mt-1 flex items-center gap-1.5">
                       <span>{{ hoveredExit.from }}</span>
                       <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -900,6 +1087,16 @@ onMounted(() => {
               </Transition>
             </Teleport>
           </div>
+
+          <!-- Regions and fast travel points -->
+          <MapTravelPanel
+            v-if="gameId"
+            :open="open"
+            :game-id="gameId"
+            :regions="mapData?.sections || []"
+            :current-region-id="mapData?.current_section_id || null"
+            @travel="(sceneId, minutes) => emit('travel', sceneId, minutes)"
+          />
 
           <!-- Footer hint -->
           <div class="tw-dialog-divider tw-muted px-4 sm:px-8 py-2 sm:py-3 border-t text-[11px] sm:text-xs flex justify-between items-center gap-2 shrink-0">
