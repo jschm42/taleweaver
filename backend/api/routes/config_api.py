@@ -1117,9 +1117,14 @@ def _build_vision_provider_options(payload: "TestVisionPayload", provider_key: s
 async def test_vision_connection(
     payload: TestVisionPayload,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_admin),
 ):
-    """Tests the connection to an image provider by generating a wizard portrait."""
+    """Tests the connection to an image provider by generating a wizard portrait.
+
+    Admin only: the payload may name provider endpoints (``lumigen_url``, ``comfyui_url``,
+    ...) and the request is sent there with the server's API key, so a regular user must
+    not be able to point it at a host of their choice (SSRF / key exfiltration).
+    """
     user = current_user
     provider_key = payload.provider.lower()
     api_key, error_response = _resolve_vision_api_key(user, provider_key, payload.provider)

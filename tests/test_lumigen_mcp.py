@@ -162,3 +162,25 @@ def test_ssl_verify_for_url(url: str, expect_self_signed: bool):
         assert result.check_hostname is False
     else:
         assert result is True
+
+
+@pytest.mark.asyncio
+async def test_test_vision_rejects_non_admin(client):
+    """A regular user must not point the server (and its Lumigen key) at a host of their choice."""
+    from backend.core.auth import create_access_token, get_password_hash
+    from backend.models.user import User
+    from tests.conftest import TestSessionLocal
+
+    async with TestSessionLocal() as session:
+        session.add(
+            User(username="plain_user", hashed_password=get_password_hash("pw"), role="user")
+        )
+        await session.commit()
+    client.headers.update({"Authorization": f"Bearer {create_access_token({'sub': 'plain_user'})}"})
+
+    response = await client.post(
+        "/api/settings/test-vision",
+        json={"provider": "lumigen", "model": "x", "lumigen_url": "https://attacker.example/mcp"},
+    )
+
+    assert response.status_code == 403
