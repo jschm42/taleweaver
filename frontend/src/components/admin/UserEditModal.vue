@@ -5,6 +5,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiField from '@/components/ui/UiField.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
+import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiRadioCards from '@/components/ui/UiRadioCards.vue'
 import UserKeyPolicyEditor from './UserKeyPolicyEditor.vue'
@@ -21,12 +22,15 @@ const emit = defineEmits<{
   (e: 'save', user: any): void
 }>()
 
-const editingUser = ref({ ...props.user })
+// New accounts created by an admin are active unless unchecked.
+const toEditable = (user: any) => ({ ...user, email: user?.email ?? '', is_active: user?.is_active ?? true })
+
+const editingUser = ref(toEditable(props.user))
 const showPassword = ref(false)
 const touched = ref(false)
 
 watch(() => props.user, (newUser) => {
-  editingUser.value = { ...newUser }
+  editingUser.value = toEditable(newUser)
   showPassword.value = false
   touched.value = false
 }, { deep: true })
@@ -50,7 +54,8 @@ const passwordError = computed(() =>
 const handleSubmit = () => {
   touched.value = true
   if (usernameError.value || passwordError.value) return
-  emit('save', editingUser.value)
+  // The backend rejects an empty string as email; null leaves it unchanged.
+  emit('save', { ...editingUser.value, email: editingUser.value.email?.trim() || null })
 }
 
 function handleOpenChange(open: boolean): void {
@@ -69,6 +74,10 @@ function handleOpenChange(open: boolean): void {
     <form id="user-edit-form" class="space-y-5" novalidate @submit.prevent="handleSubmit">
       <UiField label="Username" required :error="usernameError">
         <UiInput v-model="editingUser.username" placeholder="e.g. Jean" autocomplete="off" data-autofocus />
+      </UiField>
+
+      <UiField label="Email" hint="Optional.">
+        <UiInput v-model="editingUser.email" type="email" placeholder="e.g. jean@example.com" autocomplete="off" />
       </UiField>
 
       <UiField
@@ -97,6 +106,12 @@ function handleOpenChange(open: boolean): void {
       <UiField label="Role">
         <UiRadioCards v-model="editingUser.role" :options="ROLE_OPTIONS" label="Role" />
       </UiField>
+
+      <UiCheckbox
+        v-model="editingUser.is_active"
+        label="Account active"
+        description="Inactive accounts cannot log in. Self-registered accounts stay inactive until approved."
+      />
 
       <UserKeyPolicyEditor
         v-if="isEditingExisting && editingUser.id"

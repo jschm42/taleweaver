@@ -42,6 +42,7 @@ tests = [
     "test_password_policy.py",
     "test_personal_api_keys.py",
     "test_users_api.py",
+    "test_user_registration.py",
     "test_sandbox_*.py",
     "test_script_sandbox.py",
     "test_unicode_*.py",
@@ -57,6 +58,7 @@ sources = [
     "backend/api/routes/account_api.py",
     "backend/api/routes/api_keys_api.py",
     "backend/api/routes/users_api.py",
+    "backend/api/routes/user_account_checks.py",
     "backend/engine/scripting/sandbox*.py",
 ]
 

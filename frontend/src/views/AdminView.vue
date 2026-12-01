@@ -178,6 +178,7 @@ onMounted(() => {
       @add-user="users.open()"
       @edit-user="users.open"
       @remove-user="users.remove"
+      @activate-user="users.activate"
     />
 
     <McpSection

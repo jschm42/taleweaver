@@ -90,7 +90,9 @@ export function useUserEditing() {
 
   const remove = (target: any) => userService.deleteUser(target.id, target.username)
 
-  return { isOpen, user, isExisting, open, save, remove }
+  const activate = (target: any) => userService.activateUser(target)
+
+  return { isOpen, user, isExisting, open, save, remove, activate }
 }
 
 export function useCatalogEditing() {
