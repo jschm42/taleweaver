@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Check, Copy, KeyRound, Pencil, Trash2, User, UserPlus, X } from 'lucide-vue-next'
+import { Check, Copy, KeyRound, ShieldCheck, Pencil, Trash2, User, UserPlus, X } from 'lucide-vue-next'
 import { api } from '@/composables/useApi'
 import PageHeader from '@/components/workbench/PageHeader.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
@@ -18,6 +18,7 @@ const emit = defineEmits<{
   (e: 'addUser'): void
   (e: 'editUser', user: any): void
   (e: 'removeUser', user: any): void
+  (e: 'activateUser', user: any): void
 }>()
 
 type ResetLink = { username: string, url: string, expiresInHours: number }
@@ -101,6 +102,7 @@ function overrideCount(user: any): number {
             <tr class="border-b border-wb-line">
               <th scope="col" class="wb-label px-5 py-3 !text-wb-muted">User</th>
               <th scope="col" class="wb-label px-5 py-3 !text-wb-muted">Role</th>
+              <th scope="col" class="wb-label px-5 py-3 !text-wb-muted">Status</th>
               <th scope="col" class="wb-label px-5 py-3 !text-wb-muted">Recovery codes</th>
               <th scope="col" class="wb-label px-5 py-3 !text-wb-muted" title="Personal API keys (names only) and key policy exceptions">Own keys</th>
               <th scope="col" class="px-5 py-3"><span class="sr-only">Actions</span></th>
@@ -114,11 +116,17 @@ function overrideCount(user: any): number {
                     <img v-if="user.profile_image_url" :src="user.profile_image_url" alt="" class="h-full w-full object-cover" />
                     <User v-else class="m-2 h-4 w-4 text-wb-faint" aria-hidden="true" />
                   </div>
-                  <span class="wb-body font-medium text-wb-strong">{{ user.username }}</span>
+                  <div class="min-w-0">
+                    <span class="wb-body block font-medium text-wb-strong">{{ user.username }}</span>
+                    <span v-if="user.email" class="wb-hint block truncate">{{ user.email }}</span>
+                  </div>
                 </div>
               </td>
               <td class="px-5 py-3">
                 <UiBadge :tone="user.role === 'admin' ? 'warn' : 'neutral'">{{ user.role === 'admin' ? 'Admin' : 'Player' }}</UiBadge>
+              </td>
+              <td class="px-5 py-3">
+                <UiBadge :tone="user.is_active === false ? 'warn' : 'neutral'">{{ user.is_active === false ? 'Pending approval' : 'Active' }}</UiBadge>
               </td>
               <td class="px-5 py-3">
                 <span :class="['wb-body', user.recovery_codes_remaining ? 'text-wb-body' : 'text-wb-faint']">
@@ -136,6 +144,13 @@ function overrideCount(user: any): number {
               </td>
               <td class="px-5 py-3">
                 <div class="flex items-center justify-end gap-1">
+                  <UiIconButton
+                    v-if="user.is_active === false"
+                    :icon="ShieldCheck"
+                    :label="`Approve ${user.username}`"
+                    size="sm"
+                    @click="emit('activateUser', user)"
+                  />
                   <UiIconButton :icon="Pencil" :label="`Edit ${user.username}`" size="sm" @click="emit('editUser', user)" />
                   <UiIconButton
                     :icon="KeyRound"

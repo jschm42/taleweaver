@@ -85,6 +85,7 @@ The result is a responsive narrative where player choices carry genuine mechanic
 - **Living NPCs & Companions:** Autonomous movement, memory of interactions, gossip, and recruitable sidekicks.
 - **Milestone Chronicles:** Automatic checkpoints at story beats with full rollback rewind.
 - **Play-Agent (Auto-Play):** AI-driven hero mode for automated testing or guided exploration.
+- **Multi-User Server:** Self-registration with admin approval and a short onboarding wizard on the first login ([details](docs/user-registration.md)).
 
 </td>
 <td width="50%" valign="top">

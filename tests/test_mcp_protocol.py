@@ -127,6 +127,21 @@ async def test_mcp_expired_token_exact_hash_rejected(client, setup_test_db):
     assert res.status_code == 401
 
 
+async def test_mcp_rejects_token_of_deactivated_user(client, setup_test_db):
+    # Arrange
+    user, _, plain = await _setup_mcp(enabled=True, username="u_inactive")
+    async with TestSessionLocal() as db:
+        row = await db.get(User, user.id)
+        row.is_active = False
+        await db.commit()
+
+    # Act
+    res = await client.post("/mcp", json=_rpc("ping"), headers=_auth(plain))
+
+    # Assert
+    assert res.status_code == 401
+
+
 async def test_mcp_initialize_notifications_and_http_methods(client, setup_test_db):
     _, token, plain = await _setup_mcp(enabled=True)
 

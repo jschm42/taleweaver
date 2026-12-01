@@ -117,6 +117,13 @@ async def authenticate_mcp_request(
             detail="Acting user for MCP token no longer exists.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    # Deactivated (or not yet approved) accounts lose MCP access like their login tokens.
+    if acting_user.is_active is False:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Acting user for MCP token is deactivated.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
     await apply_global_settings(db, acting_user)
     row.last_used_at = utc_now()
