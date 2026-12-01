@@ -66,4 +66,14 @@ class ExternalAuthState(Base, TimestampMixin):
     redirect_to: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     consumed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    exchange_code_hash: Mapped[Optional[str]] = mapped_column(
+        String(64), nullable=True, unique=True, index=True
+    )
+    exchange_user_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True, index=True)
+    exchange_expires_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    exchange_consumed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     metadata_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)

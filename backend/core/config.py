@@ -158,6 +158,10 @@ class Settings(BaseSettings):
     STREAM_INITIAL_TIMEOUT: float = 40.0
     WORLDBUILDING_TIMEOUT: int = 600
     TTS_TIMEOUT_SECONDS: int = 120
+
+    # Public base URL used for OAuth/OIDC issuer, resource, and redirect metadata.
+    # Required when running behind a reverse proxy that changes scheme/host.
+    PUBLIC_BASE_URL: str = ""
     TTS_TIMEOUT_PER_1K_CHARS: int = 20
     TTS_TIMEOUT_MAX_SECONDS: int = 300
     TTS_REQUEST_MIN_INTERVAL_MS: int = 650

@@ -1032,6 +1032,18 @@ export const api = {
     })
   },
 
+  exchangeOidcCode(code: string): Promise<{ access_token: string; token_type: string }> {
+    return request('/auth/oidc/exchange', { method: 'POST', body: JSON.stringify({ code }) })
+  },
+
+  getOAuthPending(requestId: string): Promise<any> {
+    return request(`/oauth/authorize/pending/${encodeURIComponent(requestId)}`)
+  },
+
+  decideOAuthPending(payload: { request_id: string; csrf_token: string; approve: boolean }): Promise<{ redirect_to: string }> {
+    return request('/oauth/authorize/decision', { method: 'POST', body: JSON.stringify(payload) })
+  },
+
   register(payload: { username: string; email: string; password: string }): Promise<{ message: string }> {
     return request('/auth/register', { method: 'POST', body: JSON.stringify(payload) })
   },

@@ -116,15 +116,21 @@ _SCOPE_FEATURE_MAP = {
     "mcp:read": {"read_adventures", "read_sessions", "diagnostics"},
     "mcp:write": {"edit_adventures", "generate_adventures", "generate_media"},
 }
+_MCP_READ_FALLBACK = {"read_adventures", "read_sessions", "diagnostics"}
 
 
 def _scoped_features(effective: set[str], scopes: set[str]) -> set[str]:
-    """Intersect effective features with OAuth scopes when scopes are present."""
+    """Intersect effective features with OAuth scopes.
+
+    Tokens with no recognized MCP scope get at most read-only access.
+    """
     scoped: set[str] = set()
     for scope, feats in _SCOPE_FEATURE_MAP.items():
         if scope in scopes:
             scoped |= feats
-    return effective & scoped if scoped else effective
+    if not scoped:
+        scoped = _MCP_READ_FALLBACK & effective
+    return effective & scoped
 
 
 async def _authenticate_static_token(

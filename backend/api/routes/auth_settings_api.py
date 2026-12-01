@@ -40,6 +40,7 @@ class McpOAuthPayload(BaseModel):
     external_audience: str = ""
     external_jwks_url: str = ""
     external_client_id: str = ""
+    external_auto_provision: bool = False
 
 
 class AuthSettingsPayload(BaseModel):
@@ -57,7 +58,7 @@ async def get_auth_settings(
 
 
 @router.post("")
-async def update_auth_settings(
+async def update_auth_settings(  # noqa: C901
     payload: AuthSettingsPayload,
     db: AsyncSession = Depends(get_db),
     _admin=Depends(get_current_admin),
@@ -89,7 +90,24 @@ async def update_auth_settings(
             )
 
     if oidc.get("disable_password_login"):
+        if not oidc.get("enabled"):
+            raise HTTPException(
+                status_code=400,
+                detail="Enable and configure OIDC before disabling password login to avoid admin lockout.",
+            )
         data["password_login_enabled"] = False
+
+    mcp_oauth = data.get("mcp_oauth") or {}
+    if mcp_oauth.get("external_enabled"):
+        if not str(mcp_oauth.get("external_issuer_url") or "").strip():
+            raise HTTPException(
+                status_code=400, detail="External MCP OAuth issuer_url is required when enabled."
+            )
+        if not str(mcp_oauth.get("external_audience") or "").strip():
+            raise HTTPException(
+                status_code=400, detail="External MCP OAuth audience is required when enabled."
+            )
+    data["mcp_oauth"] = mcp_oauth
 
     data["oidc"] = oidc
     server.auth_settings = normalize_auth_settings(data)

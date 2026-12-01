@@ -240,7 +240,7 @@ app.include_router(tts_voices_api.router, prefix="/api")
 app.include_router(tts_openai_compatible_api.router, prefix="/api")
 app.include_router(stt_api.router, prefix="/api")
 app.include_router(oauth_api.router)
-app.include_router(oauth_api.router, prefix="/api")
+app.include_router(oauth_api.app_router, prefix="/api")
 app.include_router(mcp_router)
 
 

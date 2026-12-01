@@ -47,23 +47,25 @@ function handleBackendOnline(bootstrap: BootstrapStatus | null) {
 }
 
 function startOidcLogin() {
-  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+  const redirect = safeRedirectTarget(route.query.redirect)
   window.location.href = `/api/auth/oidc/login?redirect=${encodeURIComponent(redirect)}`
 }
 
 onMounted(async () => {
-  const hash = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : ''
-  if (hash) {
-    const params = new URLSearchParams(hash)
-    const token = params.get('access_token')
-    if (token) {
-      setToken(token, true)
-      window.history.replaceState({}, document.title, window.location.pathname + window.location.search)
+  const oidcCode = typeof route.query.oidc_code === 'string' ? route.query.oidc_code : ''
+  if (oidcCode) {
+    try {
+      const res = await api.exchangeOidcCode(oidcCode)
+      setToken(res.access_token, true)
+      window.history.replaceState({}, document.title, window.location.pathname)
       authState.isAuthenticated = true
       authState.isInitialized = true
       await refreshConfig().catch(() => {})
-      router.push('/')
+      router.push(safeRedirectTarget(route.query.redirect))
       return
+    } catch (err) {
+      console.error('OIDC exchange failed:', err)
+      error.value = 'Single sign-on failed. Please try again.'
     }
   }
 
@@ -111,6 +113,12 @@ function loginErrorMessage(err: any): string {
   return 'Invalid credentials. Please try again.'
 }
 
+function safeRedirectTarget(raw: unknown): string {
+  if (typeof raw !== 'string') return '/'
+  if (!raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) return '/'
+  return raw
+}
+
 async function completeSignIn(token: string) {
   setToken(token, rememberMe.value)
 
@@ -131,7 +139,17 @@ async function completeSignIn(token: string) {
     console.error('Failed to refresh config after login:', confErr)
   }
 
-  router.push('/')
+  const oauthAuthorize = typeof route.query.oauth_authorize === 'string' ? route.query.oauth_authorize : ''
+  if (oauthAuthorize) {
+    try {
+      const u = new URL(oauthAuthorize, window.location.origin)
+      if (u.origin === window.location.origin && u.pathname.startsWith('/oauth/authorize')) {
+        window.location.href = u.pathname + u.search
+        return
+      }
+    } catch {}
+  }
+  router.push(safeRedirectTarget(route.query.redirect))
 }
 
 async function handleRecovered(token: string, recoveredUsername: string) {

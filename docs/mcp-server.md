@@ -66,7 +66,7 @@ The `/mcp` endpoint accepts three bearer credential types in parallel:
 
 1. **Legacy static tokens** (`tw_mcp_...`) created in **Admin → System → MCP Server → Access tokens**. These remain supported for existing clients and are stored only as SHA-256 hashes.
 2. **Internal OAuth 2.1 access tokens** issued by TaleWeaver's built-in authorization server. These are signed RS256 JWTs with a `kid` published at `/oauth/jwks`; revocation, scope, and resource binding are checked in the database on every request.
-3. **External OAuth/OIDC JWTs** from a configured issuer (for example Keycloak). TaleWeaver discovers issuer metadata, validates the signature against the provider JWKS, and verifies issuer and audience before granting scopes.
+3. **External OAuth/OIDC JWTs** from a configured issuer (for example Keycloak). TaleWeaver discovers issuer metadata, validates the signature against the provider JWKS, and verifies issuer and audience before granting scopes. External MCP OAuth requires an audience and only auto-provisions a passwordless local user when explicitly enabled.
 
 The response to an unauthenticated request includes `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource"`, so MCP clients can discover authorization metadata automatically.
 
@@ -76,13 +76,15 @@ Authorization metadata is published at `/.well-known/oauth-authorization-server`
 
 Clients can be pre-registered in the database as static/confidential clients, or registered dynamically at `POST /oauth/register` when **Allow dynamic client registration** is enabled in **Admin → System → Authentication**. Dynamic registration accepts `application_type: "web"` or `"native"` and returns the client credentials once. Alternatively, a client may use a public HTTPS **Client ID Metadata Document** whose URL is the `client_id` and which declares `client_id` and `redirect_uris`.
 
-The authorization response includes RFC 9207 `iss`. Access tokens and ID tokens are signed with the server's persistent RSA key; `/oauth/jwks` lists the active public keys so clients or resource servers can verify them without sharing secrets.
+The authorization endpoint requires an authenticated TaleWeaver user and presents an explicit consent page showing the client name, redirect host, and requested scopes. The consent decision carries a server-side pending-request ID and anti-CSRF token bound to that request. The authorization response includes RFC 9207 `iss`. Access tokens and ID tokens are signed with the server's persistent RSA key; `/oauth/jwks` lists the active public keys so clients or resource servers can verify them without sharing secrets.
 
 ### External OIDC login for TaleWeaver users
 
 Configure **Admin → System → Authentication → OIDC login** with the issuer URL, client ID, and confidential client secret. TaleWeaver auto-discovers the provider metadata, uses authorization code + PKCE S256, verifies the ID token against the provider JWKS, and links the external `iss`/`sub` pair to a local user. Unlinked identities create a passwordless user conservatively; OAuth-created users never receive a PBKDF2 password hash.
 
-Set **Disable password login** to remove the password form from the login screen and reject password grants. Existing sessions and external OIDC login continue to work.
+The browser OIDC callback does **not** place the app JWT in the URL fragment. Instead it redirects to a same-origin path with a short-lived one-time `oidc_code`; the frontend exchanges that code via `POST /api/auth/oidc/exchange` for the session token.
+
+Set **Disable password login** to remove the password form from the login screen and reject password grants. Existing sessions and external OIDC login continue to work. If you run behind a reverse proxy, set `PUBLIC_BASE_URL` so OAuth/OIDC metadata, issuer, resource, and redirect URLs use the externally visible origin.
 
 ---
 

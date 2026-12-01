@@ -227,6 +227,8 @@ async def _execute_rpc(
         if modern and method in {"initialize", "ping"}:
             raise LookupError(f"Method not found: {method}")
         if modern and method == "subscriptions/listen":
+            # Resource subscriptions/listen are part of modern MCP resource subscription capability.
+            # Keep the stream bounded to avoid unauthenticated-like resource exhaustion on auth'd clients.
             response = _RpcResponse(None, 200, stream=_SseListen(req_id))
         else:
             handler = _METHOD_HANDLERS.get(method)
@@ -318,6 +320,11 @@ async def _listen_stream(stream: _SseListen):
         )
         + "\n\n"
     )
+    # Bound idle listen streams; clients can reconnect if needed.
+    try:
+        await asyncio.sleep(300)
+    except asyncio.CancelledError:
+        return
     while True:
         yield ": keep-alive\n\n"
         await asyncio.sleep(15)

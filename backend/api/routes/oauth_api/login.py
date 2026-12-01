@@ -9,12 +9,13 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.oauth_api.common import auth_settings, base_url
+from backend.api.routes.oauth_api.common import auth_settings, base_url, is_safe_redirect_path
 from backend.core.auth import create_user_access_token
 from backend.core.database import get_db
 from backend.core.mcp_settings import normalize_utc
 from backend.core.oauth_common import (
     OIDC_STATE_TTL,
+    build_url,
     discover_oidc,
     normalize_issuer,
     pkce_s256,
@@ -31,6 +32,7 @@ from backend.core.oidc_client import (
 )
 from backend.core.security import encryption_util
 from backend.models.oauth_session import ExternalAuthState
+from backend.models.user import User
 
 router = APIRouter()
 
@@ -59,13 +61,14 @@ async def oidc_login(request: Request, redirect: str = "/", db: AsyncSession = D
     state = random_token(24)
     nonce = random_token(24)
     verifier = random_token(64)
+    redirect_to = is_safe_redirect_path(redirect)
     db.add(
         ExternalAuthState(
             state_hash=sha256_hex(state),
             provider="oidc",
             nonce=nonce,
             code_verifier=verifier,
-            redirect_to=redirect,
+            redirect_to=redirect_to,
             expires_at=utc_now() + OIDC_STATE_TTL,
             metadata_json={"issuer": config["issuer"]},
         )
@@ -144,10 +147,41 @@ async def oidc_callback(
         raise HTTPException(status_code=400, detail="OIDC issuer mismatch")
     await db.commit()
     await db.refresh(user)
-    token = create_user_access_token(user)
-    redirect_to = state_row.redirect_to or "/"
-    separator = "#" if "#" not in redirect_to else "&"
-    return RedirectResponse(
-        f"{redirect_to}{separator}access_token={token}&token_type=bearer",
-        status_code=302,
-    )
+    one_time_code = random_token(32)
+    state_row.exchange_code_hash = sha256_hex(one_time_code)
+    state_row.exchange_user_id = user.id
+    state_row.exchange_expires_at = utc_now() + OIDC_STATE_TTL
+    state_row.exchange_consumed_at = None
+    await db.commit()
+    redirect_to = is_safe_redirect_path(state_row.redirect_to or "/")
+    location = build_url(redirect_to, {"oidc_code": one_time_code})
+    return RedirectResponse(location, status_code=302)
+
+
+@router.post("/auth/oidc/exchange")
+async def oidc_exchange(request: Request, db: AsyncSession = Depends(get_db)):
+    body = await request.json()
+    code = str(body.get("code") or "").strip()
+    if not code:
+        raise HTTPException(status_code=400, detail="Missing code")
+    state_row = (
+        await db.execute(
+            select(ExternalAuthState).where(
+                ExternalAuthState.exchange_code_hash == sha256_hex(code)
+            )
+        )
+    ).scalar_one_or_none()
+    expires_at = normalize_utc(state_row.exchange_expires_at) if state_row else None
+    if (
+        state_row is None
+        or state_row.exchange_consumed_at is not None
+        or not state_row.exchange_user_id
+        or (expires_at and expires_at < utc_now())
+    ):
+        raise HTTPException(status_code=400, detail="Invalid or expired OIDC exchange code")
+    state_row.exchange_consumed_at = utc_now()
+    user = await db.get(User, state_row.exchange_user_id)
+    if user is None or user.is_active is False:
+        raise HTTPException(status_code=401, detail="User unavailable")
+    await db.commit()
+    return {"access_token": create_user_access_token(user), "token_type": "bearer"}

@@ -6,6 +6,7 @@ import base64
 import hashlib
 import logging
 import secrets
+import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode
@@ -61,19 +62,40 @@ def build_url(base: str, params: dict[str, Any]) -> str:
     return f"{base}{sep}{urlencode(clean, doseq=True)}"
 
 
-async def fetch_json(url: str, *, timeout: float = 10.0) -> dict[str, Any]:
-    async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+_JSON_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_JSON_CACHE_TTL = 300
+
+
+async def fetch_json(
+    url: str,
+    *,
+    timeout: float = 10.0,
+    follow_redirects: bool = False,
+    max_bytes: int = 1_000_000,
+    cache_ttl: int | None = None,
+) -> dict[str, Any]:
+    now = time.time()
+    if cache_ttl:
+        cached = _JSON_CACHE.get(url)
+        if cached and now - cached[0] < cache_ttl:
+            return dict(cached[1])
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=follow_redirects) as client:
         res = await client.get(url, headers={"Accept": "application/json"})
         res.raise_for_status()
+        body = res.content
+        if len(body) > max_bytes:
+            raise ValueError(f"Response too large from {url}")
         data = res.json()
         if not isinstance(data, dict):
             raise ValueError(f"Expected JSON object from {url}")
+        if cache_ttl:
+            _JSON_CACHE[url] = (now, dict(data))
         return data
 
 
 async def discover_oidc(issuer: str) -> dict[str, Any]:
     issuer = normalize_issuer(issuer)
-    return await fetch_json(f"{issuer}/.well-known/openid-configuration")
+    return await fetch_json(f"{issuer}/.well-known/openid-configuration", cache_ttl=_JSON_CACHE_TTL)
 
 
 async def discover_oauth_authorization_server(issuer: str) -> dict[str, Any]:
@@ -83,7 +105,7 @@ async def discover_oauth_authorization_server(issuer: str) -> dict[str, Any]:
         f"{issuer}/.well-known/openid-configuration",
     ):
         try:
-            return await fetch_json(url)
+            return await fetch_json(url, cache_ttl=_JSON_CACHE_TTL)
         except Exception as exc:
             logger.debug("OAuth discovery failed for %s: %s", url, exc)
             continue

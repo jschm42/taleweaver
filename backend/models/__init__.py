@@ -11,6 +11,7 @@ from .game_session import GameSession
 from .mcp_token import McpToken
 from .oauth_client import OAuthClient
 from .oauth_key import OAuthSigningKey
+from .oauth_pending import OAuthPendingAuthorization
 from .oauth_session import ExternalAuthState, OAuthAuthorizationCode, OAuthToken
 from .session_checkpoint import SessionCheckpoint
 from .session_state import SessionState
@@ -31,6 +32,7 @@ __all__ = [
     "McpToken",
     "OAuthClient",
     "OAuthSigningKey",
+    "OAuthPendingAuthorization",
     "ExternalAuthState",
     "OAuthAuthorizationCode",
     "OAuthToken",

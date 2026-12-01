@@ -75,6 +75,7 @@ class _Resp:
         self.status_code = status_code
         self._json = json_data or {}
         self.text = text or json.dumps(self._json)
+        self.content = self.text.encode("utf-8")
 
     def json(self):
         return self._json
@@ -163,16 +164,6 @@ async def test_password_login_can_be_disabled(client, setup_test_db):
 async def test_oidc_login_creates_passwordless_user(client, setup_test_db, monkeypatch):
     async with TestSessionLocal() as db:
         priv, jwks = await _enable_oidc(db)
-    fake = _FakeAsyncClient
-    fake.priv = priv
-    fake.jwks = jwks
-    fake.nonce = None
-    from backend.api.routes import oauth_api
-
-    async def fake_get(url, headers=None):
-        c = _FakeAsyncClient()
-        c.jwks = jwks
-        return await c.get(url, headers=headers)
 
     class FakeClient(_FakeAsyncClient):
         pass
@@ -181,9 +172,11 @@ async def test_oidc_login_creates_passwordless_user(client, setup_test_db, monke
     FakeClient.priv = priv
     FakeClient.nonce = None
 
+    from backend.api.routes import oauth_api
+
     monkeypatch.setattr(oauth_api.httpx, "AsyncClient", lambda *a, **k: FakeClient())
 
-    login = await client.get("/api/auth/oidc/login", follow_redirects=False)
+    login = await client.get("/api/auth/oidc/login?redirect=/play", follow_redirects=False)
     assert login.status_code == 302
     loc = login.headers["location"]
     qs = parse_qs(urlparse(loc).query)
@@ -199,9 +192,17 @@ async def test_oidc_login_creates_passwordless_user(client, setup_test_db, monke
         f"/api/auth/oidc/callback?code=abc&state={state}", follow_redirects=False
     )
     assert callback.status_code == 302
-    frag = urlparse(callback.headers["location"]).fragment
-    params = parse_qs(frag)
-    assert "access_token" in params
+    location = callback.headers["location"]
+    parsed = urlparse(location)
+    assert parsed.path == "/play"
+    params = parse_qs(parsed.query)
+    assert "oidc_code" in params
+    assert "access_token" not in location
+
+    exchange = await client.post("/api/auth/oidc/exchange", json={"code": params["oidc_code"][0]})
+    assert exchange.status_code == 200
+    assert "access_token" in exchange.json()
+
     async with TestSessionLocal() as db:
         user = (
             await db.execute(
@@ -217,6 +218,25 @@ async def test_oidc_login_creates_passwordless_user(client, setup_test_db, monke
             )
         ).scalar_one()
         assert ext.subject == "sub-123"
+
+
+async def test_oidc_login_rejects_open_redirect(client, setup_test_db, monkeypatch):
+    async with TestSessionLocal() as db:
+        await _enable_oidc(db)
+    from backend.api.routes import oauth_api
+
+    monkeypatch.setattr(oauth_api.httpx, "AsyncClient", lambda *a, **k: _FakeAsyncClient())
+    login = await client.get(
+        "/api/auth/oidc/login?redirect=https://evil.example", follow_redirects=False
+    )
+    assert login.status_code == 302
+    async with TestSessionLocal() as db:
+        from backend.models.oauth_session import ExternalAuthState
+
+        st = (
+            (await db.execute(__import__("sqlalchemy").select(ExternalAuthState))).scalars().first()
+        )
+        assert st.redirect_to == "/"
 
 
 async def test_mcp_oauth_metadata_and_dcr_and_internal_token(client, setup_test_db):
@@ -276,22 +296,36 @@ async def test_mcp_oauth_metadata_and_dcr_and_internal_token(client, setup_test_
     user_token = create_access_token({"sub": "admin"})
     verifier = "verifier-123456789012345678901234567890"
     challenge = pkce_s256(verifier)
-    auth = await client.post(
-        "/oauth/authorize/decision",
-        headers={"Authorization": f"Bearer {user_token}"},
-        json={
+    authorize = await client.get(
+        "/oauth/authorize",
+        params={
             "response_type": "code",
             "client_id": client_id,
             "redirect_uri": "http://127.0.0.1/cb",
             "state": "s",
-            "scope": "mcp:read",
+            "scope": "mcp:read openid",
             "code_challenge": challenge,
             "code_challenge_method": "S256",
+            "resource": pr.json()["resource"],
         },
+        headers={"Authorization": f"Bearer {user_token}"},
         follow_redirects=False,
     )
-    assert auth.status_code == 302
-    auth_query = parse_qs(urlparse(auth.headers["location"]).query)
+    assert authorize.status_code == 302
+    pending_loc = urlparse(authorize.headers["location"])
+    request_id = parse_qs(pending_loc.query)["request_id"][0]
+    pending = await client.get(
+        f"/oauth/authorize/pending/{request_id}", headers={"Authorization": f"Bearer {user_token}"}
+    )
+    assert pending.status_code == 200
+    csrf = pending.json()["csrf_token"]
+    decision = await client.post(
+        "/oauth/authorize/decision",
+        headers={"Authorization": f"Bearer {user_token}"},
+        json={"request_id": request_id, "csrf_token": csrf, "approve": True},
+    )
+    assert decision.status_code == 200
+    auth_query = parse_qs(urlparse(decision.json()["redirect_to"]).query)
     code = auth_query["code"][0]
     assert auth_query["iss"] == ["http://test"]
     tok = await client.post(
@@ -302,6 +336,7 @@ async def test_mcp_oauth_metadata_and_dcr_and_internal_token(client, setup_test_
             "redirect_uri": "http://127.0.0.1/cb",
             "client_id": client_id,
             "code_verifier": verifier,
+            "resource": pr.json()["resource"],
         },
     )
     assert tok.status_code == 200
@@ -314,7 +349,7 @@ async def test_mcp_oauth_metadata_and_dcr_and_internal_token(client, setup_test_
         audience=pr.json()["resource"],
         issuer=as_meta.json()["issuer"],
     )
-    assert claims["scope"] == "mcp:read"
+    assert "mcp:read" in claims["scope"].split()
 
     mcp = await client.post(
         "/mcp",
@@ -325,3 +360,438 @@ async def test_mcp_oauth_metadata_and_dcr_and_internal_token(client, setup_test_
     names = {t["name"] for t in mcp.json()["result"]["tools"]}
     assert "list_adventures" in names
     assert "apply_adventure_changes" not in names
+
+
+async def test_internal_oauth_endpoints_require_enablement(client, setup_test_db):
+    async with TestSessionLocal() as db:
+        await seed_server_settings(
+            db, auth_settings=normalize_auth_settings({"mcp_oauth": {"internal_enabled": False}})
+        )
+        await db.commit()
+    for path in [
+        "/.well-known/oauth-protected-resource",
+        "/.well-known/oauth-authorization-server",
+        "/.well-known/openid-configuration",
+        "/oauth/jwks",
+    ]:
+        res = await client.get(path)
+        assert res.status_code == 404, path
+    res = await client.post("/oauth/token", data={"grant_type": "authorization_code"})
+    assert res.status_code == 404
+
+
+async def test_external_mcp_jwt_validation_uses_jwks(monkeypatch, setup_test_db):
+    from backend.core import mcp_oauth
+
+    mcp_oauth._JWKS_CACHE.clear()
+    mcp_oauth._META_CACHE.clear()
+
+    priv, jwks = await _enable_oidc.__wrapped__(None) if False else (None, None)
+    # Build local RSA key/JWKS
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    priv_pem = key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    ).decode()
+    pub = key.public_key().public_numbers()
+    jwk = {
+        "kty": "RSA",
+        "use": "sig",
+        "kid": "kid-ext",
+        "alg": "RS256",
+        "n": _b64url(pub.n.to_bytes((pub.n.bit_length() + 7) // 8, "big")),
+        "e": _b64url(pub.e.to_bytes((pub.e.bit_length() + 7) // 8, "big")),
+    }
+
+    class FakeResp:
+        def __init__(self, data):
+            self._data = data
+            self.status_code = 200
+            self.content = json.dumps(data).encode()
+
+        def json(self):
+            return self._data
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url, headers=None):
+            if url.endswith("/.well-known/oauth-authorization-server"):
+                return FakeResp(
+                    {
+                        "issuer": "https://issuer.example/realms/tw",
+                        "jwks_uri": "https://issuer.example/realms/tw/certs",
+                    }
+                )
+            if url.endswith("/certs"):
+                return FakeResp({"keys": [jwk]})
+            raise AssertionError(url)
+
+    import httpx
+
+    monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
+
+    now = int(datetime.now(UTC).timestamp())
+    token = jwt.encode(
+        {
+            "iss": "https://issuer.example/realms/tw",
+            "sub": "external-sub",
+            "aud": "taleweaver-mcp",
+            "exp": now + 300,
+            "iat": now,
+            "scope": "mcp:read",
+        },
+        priv_pem,
+        algorithm="RS256",
+        headers={"kid": "kid-ext"},
+    )
+    async with TestSessionLocal() as db:
+        await seed_server_settings(
+            db,
+            auth_settings=normalize_auth_settings(
+                {
+                    "mcp_oauth": {
+                        "external_enabled": True,
+                        "external_issuer_url": "https://issuer.example/realms/tw",
+                        "external_audience": "taleweaver-mcp",
+                        "external_auto_provision": True,
+                    }
+                }
+            ),
+        )
+        await db.commit()
+        from backend.core.mcp_oauth import validate_external_oauth_token
+
+        principal = await validate_external_oauth_token(
+            db,
+            token,
+            normalize_auth_settings(
+                {
+                    "mcp_oauth": {
+                        "external_enabled": True,
+                        "external_issuer_url": "https://issuer.example/realms/tw",
+                        "external_audience": "taleweaver-mcp",
+                        "external_auto_provision": True,
+                    }
+                }
+            ),
+        )
+        assert principal is not None
+        assert principal.user.username
+
+
+async def test_mcp_oauth_scope_fallback_is_read_only(client, setup_test_db):
+    async with TestSessionLocal() as db:
+        await seed_server_settings(
+            db,
+            auth_settings=normalize_auth_settings(
+                {"mcp_oauth": {"internal_enabled": True, "allow_dynamic_client_registration": True}}
+            ),
+            mcp_settings={
+                "enabled": True,
+                "features": {
+                    "read_adventures": True,
+                    "read_sessions": True,
+                    "edit_adventures": True,
+                    "generate_adventures": True,
+                    "generate_media": True,
+                    "diagnostics": True,
+                },
+                "allow_destructive": False,
+                "allow_cross_user_access": False,
+            },
+        )
+        db.add(User(username="admin2", hashed_password="x", role="admin"))
+        await db.commit()
+    reg = await client.post(
+        "/oauth/register",
+        json={
+            "client_name": "T",
+            "redirect_uris": ["http://127.0.0.1/cb"],
+            "token_endpoint_auth_method": "none",
+        },
+    )
+    client_id = reg.json()["client_id"]
+    from backend.core.auth import create_access_token
+
+    user_token = create_access_token({"sub": "admin2"})
+    verifier = "verifier-123456789012345678901234567890"
+    challenge = pkce_s256(verifier)
+    pr = await client.get("/.well-known/oauth-protected-resource")
+    authorize = await client.get(
+        "/oauth/authorize",
+        params={
+            "response_type": "code",
+            "client_id": client_id,
+            "redirect_uri": "http://127.0.0.1/cb",
+            "state": "s",
+            "scope": "openid",
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+            "resource": pr.json()["resource"],
+        },
+        headers={"Authorization": f"Bearer {user_token}"},
+        follow_redirects=False,
+    )
+    request_id = parse_qs(urlparse(authorize.headers["location"]).query)["request_id"][0]
+    pending = await client.get(
+        f"/oauth/authorize/pending/{request_id}", headers={"Authorization": f"Bearer {user_token}"}
+    )
+    decision = await client.post(
+        "/oauth/authorize/decision",
+        headers={"Authorization": f"Bearer {user_token}"},
+        json={
+            "request_id": request_id,
+            "csrf_token": pending.json()["csrf_token"],
+            "approve": True,
+        },
+    )
+    code = parse_qs(urlparse(decision.json()["redirect_to"]).query)["code"][0]
+    tok = await client.post(
+        "/oauth/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": "http://127.0.0.1/cb",
+            "client_id": client_id,
+            "code_verifier": verifier,
+            "resource": pr.json()["resource"],
+        },
+    )
+    access = tok.json()["access_token"]
+    mcp = await client.post(
+        "/mcp",
+        headers={"Authorization": f"Bearer {access}"},
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+    )
+    names = {t["name"] for t in mcp.json()["result"]["tools"]}
+    assert "list_adventures" in names
+    assert "apply_adventure_changes" not in names
+
+
+async def test_oauth_authorize_requires_consent_and_csrf(client, setup_test_db):
+    async with TestSessionLocal() as db:
+        await seed_server_settings(
+            db,
+            auth_settings=normalize_auth_settings(
+                {"mcp_oauth": {"internal_enabled": True, "allow_dynamic_client_registration": True}}
+            ),
+            mcp_settings={
+                "enabled": True,
+                "features": {
+                    "read_adventures": True,
+                    "read_sessions": True,
+                    "edit_adventures": False,
+                    "generate_adventures": False,
+                    "generate_media": False,
+                    "diagnostics": True,
+                },
+                "allow_destructive": False,
+                "allow_cross_user_access": False,
+            },
+        )
+        db.add(User(username="admin3", hashed_password="x", role="admin"))
+        await db.commit()
+    reg = await client.post(
+        "/oauth/register",
+        json={
+            "client_name": "T",
+            "redirect_uris": ["http://127.0.0.1/cb"],
+            "token_endpoint_auth_method": "none",
+        },
+    )
+    client_id = reg.json()["client_id"]
+    from backend.core.auth import create_access_token
+
+    token = create_access_token({"sub": "admin3"})
+    verifier = "verifier-123456789012345678901234567890"
+    challenge = pkce_s256(verifier)
+    pr = await client.get("/.well-known/oauth-protected-resource")
+    authorize = await client.get(
+        "/oauth/authorize",
+        params={
+            "response_type": "code",
+            "client_id": client_id,
+            "redirect_uri": "http://127.0.0.1/cb",
+            "state": "s",
+            "scope": "mcp:read",
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+            "resource": pr.json()["resource"],
+        },
+        headers={"Authorization": f"Bearer {token}"},
+        follow_redirects=False,
+    )
+    assert authorize.status_code == 302
+    assert "/oauth/consent" in authorize.headers["location"]
+    request_id = parse_qs(urlparse(authorize.headers["location"]).query)["request_id"][0]
+    pending = await client.get(
+        f"/oauth/authorize/pending/{request_id}", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert pending.status_code == 200
+    bad = await client.post(
+        "/oauth/authorize/decision",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"request_id": request_id, "csrf_token": "bad", "approve": True},
+    )
+    assert bad.status_code == 403
+
+
+async def test_external_mcp_requires_audience(client, setup_test_db):
+    from backend.core.auth import create_access_token
+
+    async with TestSessionLocal() as db:
+        db.add(User(username="admin-aud", hashed_password="x", role="admin"))
+        await db.commit()
+
+    token = create_access_token({"sub": "admin-aud"})
+    res = await client.post(
+        "/api/settings/auth",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "password_login_enabled": True,
+            "oidc": {
+                "enabled": False,
+                "issuer_url": "",
+                "client_id": "",
+                "scopes": ["openid", "profile", "email"],
+                "auto_discover": True,
+                "pkce_s256": True,
+                "disable_password_login": False,
+                "username_claim": "preferred_username",
+                "email_claim": "email",
+                "name_claim": "name",
+            },
+            "mcp_oauth": {
+                "internal_enabled": False,
+                "allow_dynamic_client_registration": False,
+                "external_enabled": True,
+                "external_issuer_url": "https://issuer.example",
+                "external_audience": "",
+                "external_jwks_url": "",
+                "external_client_id": "",
+                "external_auto_provision": False,
+            },
+        },
+    )
+    assert res.status_code == 400
+
+
+async def test_disable_password_login_requires_oidc(client, setup_test_db):
+    from backend.core.auth import create_access_token
+
+    async with TestSessionLocal() as db:
+        db.add(User(username="admin-lockout", hashed_password="x", role="admin"))
+        await db.commit()
+
+    token = create_access_token({"sub": "admin-lockout"})
+    res = await client.post(
+        "/api/settings/auth",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "password_login_enabled": True,
+            "oidc": {
+                "enabled": False,
+                "issuer_url": "",
+                "client_id": "",
+                "scopes": ["openid", "profile", "email"],
+                "auto_discover": True,
+                "pkce_s256": True,
+                "disable_password_login": True,
+                "username_claim": "preferred_username",
+                "email_claim": "email",
+                "name_claim": "name",
+            },
+            "mcp_oauth": {
+                "internal_enabled": False,
+                "allow_dynamic_client_registration": False,
+                "external_enabled": False,
+                "external_issuer_url": "",
+                "external_audience": "",
+                "external_jwks_url": "",
+                "external_client_id": "",
+                "external_auto_provision": False,
+            },
+        },
+    )
+    assert res.status_code == 400
+
+
+async def test_authorization_code_single_use(client, setup_test_db):
+    async with TestSessionLocal() as db:
+        await seed_server_settings(
+            db,
+            auth_settings=normalize_auth_settings(
+                {"mcp_oauth": {"internal_enabled": True, "allow_dynamic_client_registration": True}}
+            ),
+        )
+        db.add(User(username="admin4", hashed_password="x", role="admin"))
+        await db.commit()
+    reg = await client.post(
+        "/oauth/register",
+        json={
+            "client_name": "T",
+            "redirect_uris": ["http://127.0.0.1/cb"],
+            "token_endpoint_auth_method": "none",
+        },
+    )
+    client_id = reg.json()["client_id"]
+    from backend.core.auth import create_access_token
+
+    user_token = create_access_token({"sub": "admin4"})
+    verifier = "verifier-123456789012345678901234567890"
+    challenge = pkce_s256(verifier)
+    pr = await client.get("/.well-known/oauth-protected-resource")
+    authorize = await client.get(
+        "/oauth/authorize",
+        params={
+            "response_type": "code",
+            "client_id": client_id,
+            "redirect_uri": "http://127.0.0.1/cb",
+            "state": "s",
+            "scope": "mcp:read",
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+            "resource": pr.json()["resource"],
+        },
+        headers={"Authorization": f"Bearer {user_token}"},
+        follow_redirects=False,
+    )
+    request_id = parse_qs(urlparse(authorize.headers["location"]).query)["request_id"][0]
+    pending = await client.get(
+        f"/oauth/authorize/pending/{request_id}", headers={"Authorization": f"Bearer {user_token}"}
+    )
+    decision = await client.post(
+        "/oauth/authorize/decision",
+        headers={"Authorization": f"Bearer {user_token}"},
+        json={
+            "request_id": request_id,
+            "csrf_token": pending.json()["csrf_token"],
+            "approve": True,
+        },
+    )
+    code = parse_qs(urlparse(decision.json()["redirect_to"]).query)["code"][0]
+    body = {
+        "grant_type": "authorization_code",
+        "code": code,
+        "redirect_uri": "http://127.0.0.1/cb",
+        "client_id": client_id,
+        "code_verifier": verifier,
+        "resource": pr.json()["resource"],
+    }
+    ok = await client.post("/oauth/token", data=body)
+    assert ok.status_code == 200
+    replay = await client.post("/oauth/token", data=body)
+    assert replay.status_code == 400

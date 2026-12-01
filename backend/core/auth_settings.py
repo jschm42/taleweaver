@@ -29,6 +29,7 @@ class McpOAuthSettings(BaseModel):
     external_audience: str = ""
     external_jwks_url: str = ""
     external_client_id: str = ""
+    external_auto_provision: bool = False
 
 
 class AuthSettings(BaseModel):

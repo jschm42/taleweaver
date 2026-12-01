@@ -8,6 +8,7 @@ from typing import Any
 
 import httpx
 import jwt
+from jwt import PyJWK
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,6 +27,8 @@ from backend.models.user import User
 
 _JWKS_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 _JWKS_TTL = 300
+_META_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_META_TTL = 300
 ACCESS_TOKEN_KIND = "access"  # noqa: S105 - OAuth token type, not a secret
 
 
@@ -42,14 +45,24 @@ async def _get_jwks(url: str) -> dict[str, Any]:
     cached = _JWKS_CACHE.get(url)
     if cached and now - cached[0] < _JWKS_TTL:
         return cached[1]
-    async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+    async with httpx.AsyncClient(timeout=10.0, follow_redirects=False) as client:
         res = await client.get(url, headers={"Accept": "application/json"})
         res.raise_for_status()
         data = res.json()
-    if isinstance(data, dict):
-        _JWKS_CACHE[url] = (now, data)
-        return data
-    return {"keys": []}
+    if not isinstance(data, dict):
+        return {"keys": []}
+    _JWKS_CACHE[url] = (now, data)
+    return data
+
+
+async def _discover_meta_cached(issuer: str) -> dict[str, Any]:
+    now = time.time()
+    cached = _META_CACHE.get(issuer)
+    if cached and now - cached[0] < _META_TTL:
+        return cached[1]
+    meta = await discover_oauth_authorization_server(issuer)
+    _META_CACHE[issuer] = (now, meta)
+    return meta
 
 
 def _decode_internal_claims(
@@ -135,44 +148,49 @@ async def validate_internal_oauth_token(
     )
 
 
-async def _external_claims(raw_token: str, auth_settings: dict[str, Any]) -> dict[str, Any] | None:
-    """Verify an external OAuth/OIDC JWT using discovered issuer metadata."""
+def _external_config(auth_settings: dict[str, Any]) -> tuple[str, str] | None:
     cfg = auth_settings.get("mcp_oauth") or {}
     if not cfg.get("external_enabled"):
         return None
     issuer = normalize_issuer(str(cfg.get("external_issuer_url") or ""))
-    if not issuer:
+    audience = str(cfg.get("external_audience") or "").strip()
+    if not issuer or not audience:
         return None
+    return issuer, audience
+
+
+async def _external_claims(raw_token: str, auth_settings: dict[str, Any]) -> dict[str, Any] | None:
+    """Verify an external OAuth/OIDC JWT using discovered issuer metadata."""
+    config = _external_config(auth_settings)
+    if config is None:
+        return None
+    issuer, audience = config
+    cfg = auth_settings.get("mcp_oauth") or {}
     try:
-        meta = await discover_oauth_authorization_server(issuer)
+        meta = await _discover_meta_cached(issuer)
         jwks_uri = str(cfg.get("external_jwks_url") or meta.get("jwks_uri") or "")
         if not jwks_uri:
             return None
         jwks = await _get_jwks(jwks_uri)
-        audience = cfg.get("external_audience") or None
+        header = jwt.get_unverified_header(raw_token)
+        kid = str(header.get("kid") or "")
+        keys = jwks.get("keys") or []
+        key_data = next((k for k in keys if not kid or k.get("kid") == kid), None)
+        if key_data is None:
+            return None
+        jwk = PyJWK.from_dict(key_data)
+        alg = jwk.algorithm_name or str(header.get("alg") or "RS256")
         claims = jwt.decode(
             raw_token,
-            jwks,
-            algorithms=[
-                "RS256",
-                "RS384",
-                "RS512",
-                "ES256",
-                "ES384",
-                "ES512",
-                "PS256",
-                "PS384",
-                "PS512",
-                "EdDSA",
-            ],
+            jwk.key,
+            algorithms=[alg],
             audience=audience,
-            options={"verify_aud": bool(audience)},
+            issuer=issuer,
+            options={"require": ["exp", "iss", "sub"], "verify_aud": True},
         )
     except Exception:
         return None
-    if normalize_issuer(str(claims.get("iss") or "")) != issuer:
-        return None
-    return claims
+    return claims if normalize_issuer(str(claims.get("iss") or "")) == issuer else None
 
 
 async def _provision_external_user(
@@ -231,7 +249,12 @@ async def validate_external_oauth_token(
     ).scalar_one_or_none()
     user = await db.get(User, ext_row.user_id) if ext_row else None
     if not user:
+        cfg = auth_settings.get("mcp_oauth") or {}
+        if not cfg.get("external_auto_provision"):
+            return None
         user = await _provision_external_user(db, issuer=issuer, sub=sub, claims=claims)
+    if user.is_active is False:
+        return None
     return OAuthPrincipal(
         user=user,
         scopes=_claims_scopes(claims),

@@ -22,8 +22,18 @@ from backend.models.oauth_client import OAuthClient
 router = APIRouter()
 
 
+async def _require_internal_oauth_enabled(db: AsyncSession) -> dict[str, Any]:
+    settings_data = await auth_settings(db)
+    if not (settings_data.get("mcp_oauth") or {}).get("internal_enabled"):
+        raise HTTPException(status_code=404, detail="Internal OAuth is not enabled")
+    return settings_data
+
+
 @router.get("/.well-known/oauth-protected-resource")
-async def oauth_protected_resource(request: Request) -> dict[str, Any]:
+async def oauth_protected_resource(
+    request: Request, db: AsyncSession = Depends(get_db)
+) -> dict[str, Any]:
+    await _require_internal_oauth_enabled(db)
     return {
         "resource": canonical_resource(request),
         "authorization_servers": [base_url(request)],
@@ -36,7 +46,7 @@ async def oauth_protected_resource(request: Request) -> dict[str, Any]:
 async def oauth_authorization_server(
     request: Request, db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
-    settings_data = await auth_settings(db)
+    settings_data = await _require_internal_oauth_enabled(db)
     dynamic_registration = (settings_data.get("mcp_oauth") or {}).get(
         "allow_dynamic_client_registration"
     )
@@ -81,12 +91,13 @@ async def openid_configuration(
 
 @router.get("/oauth/jwks")
 async def oauth_jwks(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    await _require_internal_oauth_enabled(db)
     return await get_public_jwks(db)
 
 
 @router.post("/oauth/register")
 async def oauth_register(request: Request, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
-    settings_data = await auth_settings(db)
+    settings_data = await _require_internal_oauth_enabled(db)
     if not (settings_data.get("mcp_oauth") or {}).get("allow_dynamic_client_registration"):
         raise HTTPException(status_code=403, detail="Dynamic client registration is disabled")
     body = await request.json()
@@ -98,9 +109,17 @@ async def oauth_register(request: Request, db: AsyncSession = Depends(get_db)) -
     redirect_uris = body.get("redirect_uris") or []
     if not isinstance(redirect_uris, list) or not redirect_uris:
         raise HTTPException(status_code=400, detail="redirect_uris required")
+    from backend.api.routes.oauth_api.common import _valid_redirect_uri
+
+    if not all(isinstance(u, str) and _valid_redirect_uri(u) for u in redirect_uris):
+        raise HTTPException(status_code=400, detail="invalid_redirect_uri")
     token_auth = str(body.get("token_endpoint_auth_method") or "none")
     confidential = token_auth in {"client_secret_basic", "client_secret_post"}
     client_secret = random_token(32) if confidential else None
+    requested_scope = str(body.get("scope") or "openid profile email mcp:read")
+    scope_set = set(requested_scope.split())
+    if not scope_set.issubset(set(SCOPES_SUPPORTED)):
+        raise HTTPException(status_code=400, detail="invalid_scope")
     client = OAuthClient(
         client_id=random_token(18),
         client_secret_hash=sha256_hex(client_secret) if client_secret else None,
@@ -108,7 +127,7 @@ async def oauth_register(request: Request, db: AsyncSession = Depends(get_db)) -
         redirect_uris=[str(uri) for uri in redirect_uris],
         grant_types=body.get("grant_types") or ["authorization_code", "refresh_token"],
         response_types=body.get("response_types") or ["code"],
-        scope=str(body.get("scope") or "openid profile email mcp:read"),
+        scope=" ".join([s for s in SCOPES_SUPPORTED if s in scope_set]),
         token_endpoint_auth_method=token_auth,
         is_confidential=confidential,
         is_dynamic=True,
@@ -131,6 +150,7 @@ async def oauth_register(request: Request, db: AsyncSession = Depends(get_db)) -
 
 @router.get("/oauth/userinfo")
 async def oauth_userinfo(request: Request, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    await _require_internal_oauth_enabled(db)
     auth = request.headers.get("authorization")
     if not auth or not auth.lower().startswith("bearer "):
         raise HTTPException(

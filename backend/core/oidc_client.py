@@ -119,22 +119,21 @@ async def verify_id_token(
     header = jwt.get_unverified_header(id_token)
     jwks_uri = meta.get("jwks_uri")
     if not jwks_uri:
-        claims = jwt.decode(id_token, options={"verify_signature": False, "verify_aud": False})
-    else:
-        jwks = await _fetch_jwks(str(jwks_uri))
-        key = _key_for_token(jwks, header)
-        algorithm = str(header.get("alg") or "RS256")
-        decode_kwargs: dict[str, Any] = {
-            "algorithms": [algorithm],
-            "audience": client_id,
-            "options": {"verify_at_hash": False},
-        }
-        if meta.get("issuer"):
-            decode_kwargs["issuer"] = str(meta["issuer"])
-        claims = jwt.decode(id_token, key=key, **decode_kwargs)
+        raise ValueError("OIDC provider missing jwks_uri")
+    jwks = await _fetch_jwks(str(jwks_uri))
+    key = _key_for_token(jwks, header)
+    algorithm = str(header.get("alg") or "RS256")
+    decode_kwargs: dict[str, Any] = {
+        "algorithms": [algorithm],
+        "audience": client_id,
+        "options": {"verify_at_hash": False, "require": ["exp", "iss", "sub", "nonce"]},
+    }
+    if meta.get("issuer"):
+        decode_kwargs["issuer"] = str(meta["issuer"])
+    claims = jwt.decode(id_token, key=key, **decode_kwargs)
     if not isinstance(claims, dict):
         raise ValueError("id_token claims were not a JSON object")
-    if claims.get("nonce") and claims.get("nonce") != nonce:
+    if str(claims.get("nonce") or "") != str(nonce or ""):
         raise ValueError("OIDC nonce mismatch")
     return claims
 

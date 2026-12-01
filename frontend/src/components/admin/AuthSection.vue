@@ -38,6 +38,7 @@ interface AuthSettings {
     external_audience: string
     external_jwks_url: string
     external_client_id: string
+    external_auto_provision: boolean
   }
 }
 
@@ -70,6 +71,7 @@ const draft = useDraft<AuthSettings>({
     external_audience: '',
     external_jwks_url: '',
     external_client_id: '',
+    external_auto_provision: false,
   },
 })
 
@@ -146,6 +148,7 @@ onMounted(load)
         <UiField label="External issuer URL"><UiInput v-model="draft.current.value.mcp_oauth.external_issuer_url" placeholder="https://keycloak.example/realms/taleweaver" /></UiField>
         <UiField label="External audience"><UiInput v-model="draft.current.value.mcp_oauth.external_audience" placeholder="taleweaver-mcp" /></UiField>
         <UiField label="External JWKS URL (optional)"><UiInput v-model="draft.current.value.mcp_oauth.external_jwks_url" placeholder="Auto-discovered when empty" /></UiField>
+        <UiToggle v-model="draft.current.value.mcp_oauth.external_auto_provision" label="Auto-provision users for external MCP tokens" description="When enabled, a verified external issuer+subject can create a passwordless local user if no linked identity exists. Keep disabled for shared IdPs unless audience and access are tightly controlled." />
       </div>
     </UiCard>
 

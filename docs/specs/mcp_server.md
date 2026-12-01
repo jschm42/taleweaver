@@ -148,11 +148,13 @@ Protected by `get_current_admin`:
 
 ### 4.5 OAuth/OIDC Authentication
 - `ServerSettings.auth_settings` holds password-login policy, external OIDC login settings, and MCP OAuth settings. Administrators manage it through `/api/settings/auth`.
-- `GET /.well-known/oauth-protected-resource`, `GET /.well-known/oauth-authorization-server`, `GET /.well-known/openid-configuration`, `GET /oauth/jwks`, `GET /oauth/userinfo`, `POST /oauth/register`, `GET /oauth/authorize`, `POST /oauth/authorize/decision`, `POST /oauth/token`, and `GET/POST /auth/oidc/login` / callback implement the flows.
+- `GET /.well-known/oauth-protected-resource`, `GET /.well-known/oauth-authorization-server`, `GET /.well-known/openid-configuration`, `GET /oauth/jwks`, `GET /oauth/userinfo`, `POST /oauth/register`, `GET /oauth/authorize`, `GET /oauth/authorize/pending/{id}`, `POST /oauth/authorize/decision`, `POST /oauth/token`, `GET /api/auth/oidc/login`, `GET /api/auth/oidc/callback`, and `POST /api/auth/oidc/exchange` implement the flows.
+- Internal OAuth endpoints are served only when `mcp_oauth.internal_enabled` is true. The authorization endpoint requires an authenticated user and a browser consent step with a server-side pending request and CSRF token.
 - Internal OAuth access and ID tokens are persistent-key RS256 JWTs published through `/oauth/jwks`; access tokens remain revocable through `oauth_tokens`.
-- Dynamic client registration is opt-in and validated against `application_type`. Public HTTPS Client ID Metadata Documents are supported as an alternative to registered clients.
-- External OIDC login uses auto-discovery, PKCE S256, confidential clients, and verified ID-token signatures. It links `iss`/`sub` through `external_identities` and creates passwordless local users when no link exists.
-- MCP bearer validation accepts static tokens, internal OAuth JWTs, and external issuer JWTs; internal OAuth tokens are bound to the canonical `/mcp` resource and issuer.
+- Dynamic client registration is opt-in and validated against `application_type` and safe redirect URIs. Public HTTPS Client ID Metadata Documents are supported as an alternative to registered clients, with SSRF protections (HTTPS only, no redirects, size limit, private/loopback host rejection).
+- External OIDC login uses auto-discovery, PKCE S256, confidential clients, and verified ID-token signatures. It links `iss`/`sub` through `external_identities`; the callback redirects with a short-lived one-time code exchanged by the frontend, never an app JWT in the URL fragment.
+- MCP bearer validation accepts static tokens, internal OAuth JWTs, and external issuer JWTs. External MCP JWT validation requires audience, verifies JWKS signatures, and only auto-provisions users when explicitly enabled. OAuth scope enforcement is fail-closed: tokens without recognized `mcp:*` scope get read-only MCP access at most.
+- `PUBLIC_BASE_URL` can be configured so OAuth/OIDC metadata, issuer/resource identifiers, and redirect URLs use the externally visible origin behind a reverse proxy.
 
 ---
 

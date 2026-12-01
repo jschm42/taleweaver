@@ -1,7 +1,7 @@
 """add oidc oauth and mcp oauth
 
 Revision ID: a8c1d2e3f4b5
-Revises: f7a1c4e8d2b6
+Revises: e8c9d1a2b3f4
 Create Date: 2026-11-29 00:00:00.000000
 """
 
@@ -13,7 +13,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = "a8c1d2e3f4b5"
-down_revision = "f7a1c4e8d2b6"
+down_revision = "e8c9d1a2b3f4"
 branch_labels = None
 depends_on = None
 
@@ -144,6 +144,41 @@ def upgrade() -> None:
             sa.UniqueConstraint("kid", name="uq_oauth_signing_keys_kid"),
         )
 
+    if "oauth_pending_authorizations" not in tables:
+        op.create_table(
+            "oauth_pending_authorizations",
+            sa.Column("id", sa.String(length=36), nullable=False),
+            sa.Column("request_hash", sa.String(length=64), nullable=False),
+            sa.Column("user_id", sa.String(length=36), nullable=False),
+            sa.Column("client_id", sa.String(length=128), nullable=False),
+            sa.Column("client_name", sa.String(length=200), nullable=False),
+            sa.Column("redirect_uri", sa.Text(), nullable=False),
+            sa.Column("scope", sa.String(length=500), nullable=False),
+            sa.Column("state", sa.Text(), nullable=True),
+            sa.Column("code_challenge", sa.String(length=255), nullable=False),
+            sa.Column("code_challenge_method", sa.String(length=10), nullable=False),
+            sa.Column("resource", sa.Text(), nullable=True),
+            sa.Column("nonce", sa.String(length=255), nullable=True),
+            sa.Column("csrf_token", sa.String(length=64), nullable=False),
+            sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+            sa.Column("consumed_at", sa.DateTime(timezone=True), nullable=True),
+            sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+            sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
+            sa.PrimaryKeyConstraint("id"),
+        )
+        op.create_index(
+            op.f("ix_oauth_pending_authorizations_request_hash"),
+            "oauth_pending_authorizations",
+            ["request_hash"],
+            unique=True,
+        )
+        op.create_index(
+            op.f("ix_oauth_pending_authorizations_user_id"),
+            "oauth_pending_authorizations",
+            ["user_id"],
+            unique=False,
+        )
+
     if "external_auth_states" not in tables:
         op.create_table(
             "external_auth_states",
@@ -155,6 +190,10 @@ def upgrade() -> None:
             sa.Column("redirect_to", sa.Text(), nullable=True),
             sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
             sa.Column("consumed_at", sa.DateTime(timezone=True), nullable=True),
+            sa.Column("exchange_code_hash", sa.String(length=64), nullable=True),
+            sa.Column("exchange_user_id", sa.String(length=36), nullable=True),
+            sa.Column("exchange_expires_at", sa.DateTime(timezone=True), nullable=True),
+            sa.Column("exchange_consumed_at", sa.DateTime(timezone=True), nullable=True),
             sa.Column("metadata_json", sa.JSON(), nullable=True),
             sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
             sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
@@ -166,11 +205,37 @@ def upgrade() -> None:
             ["state_hash"],
             unique=True,
         )
+        op.create_index(
+            op.f("ix_external_auth_states_exchange_code_hash"),
+            "external_auth_states",
+            ["exchange_code_hash"],
+            unique=True,
+        )
+        op.create_index(
+            op.f("ix_external_auth_states_exchange_user_id"),
+            "external_auth_states",
+            ["exchange_user_id"],
+            unique=False,
+        )
 
 
 def downgrade() -> None:
+    op.drop_index(
+        op.f("ix_external_auth_states_exchange_user_id"), table_name="external_auth_states"
+    )
+    op.drop_index(
+        op.f("ix_external_auth_states_exchange_code_hash"), table_name="external_auth_states"
+    )
     op.drop_index(op.f("ix_external_auth_states_state_hash"), table_name="external_auth_states")
     op.drop_table("external_auth_states")
+    op.drop_index(
+        op.f("ix_oauth_pending_authorizations_user_id"), table_name="oauth_pending_authorizations"
+    )
+    op.drop_index(
+        op.f("ix_oauth_pending_authorizations_request_hash"),
+        table_name="oauth_pending_authorizations",
+    )
+    op.drop_table("oauth_pending_authorizations")
     op.drop_index(op.f("ix_oauth_tokens_user_id"), table_name="oauth_tokens")
     op.drop_index(op.f("ix_oauth_tokens_token_hash"), table_name="oauth_tokens")
     op.drop_index(op.f("ix_oauth_tokens_client_id"), table_name="oauth_tokens")
