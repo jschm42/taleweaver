@@ -161,6 +161,14 @@ body carries `{"hero_id": "MIRA"}`; missing = the default hero, an id the advent
 offer answers `400`, and `fixed` mode ignores it. The chosen hero is stored in
 `entity_states["__hero__"] = {id, name, role}` (part of every checkpoint) instead of a
 `GameSession` column. The portal skips the selection screen when fewer than two heroes are offered.
+The screen (`components/portal/HeroSelectModal.vue`, `HeroPickCard.vue`, styles
+`skins/heroSelect.css`) wears the adventure's dialog skin: the endpoint also returns `ui_theme`
+and `adventure_tone`, resolved like the play view's "Auto" skin, since no session skin exists
+yet. Each hero is a poster like the character sheet's Hero tab (portrait, name, role, tags,
+teaser, backstory). Card size follows the hero count: one or two heroes get wide posters
+(portrait left, backstory right), three fill the dialog's height, four and more shrink into
+rows with a shorter backstory. The footer shows the selected hero's vitals and attributes.
+Arrow keys move the selection, Enter starts, Esc closes.
 
 ### 5.2 Selection screen
 

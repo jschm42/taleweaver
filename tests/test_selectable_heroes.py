@@ -293,6 +293,7 @@ async def test_heroes_endpoint_lists_default_hero_and_presets(client, setup_test
     assert body["mode"] == "choose"
     assert [h["id"] for h in body["heroes"]] == ["HERO", "MAGE"]
     assert body["heroes"][0]["tags"] == ["warrior"]
+    assert "ui_theme" in body and "adventure_tone" in body
 
 
 @pytest.mark.asyncio

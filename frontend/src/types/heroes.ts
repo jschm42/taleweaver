@@ -23,6 +23,9 @@ export interface HeroChoices {
   default_hero_id: string
   known_tags: string[]
   heroes: HeroCard[]
+  /** The adventure's dialog skin and tone; the selection screen wears that skin. */
+  ui_theme?: { skin?: string | null; accent?: string | null } | null
+  adventure_tone?: unknown
 }
 
 /** A hero preset of an adventure (the default hero is the protagonist itself, id HERO). */

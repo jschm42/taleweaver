@@ -58,6 +58,9 @@ def hero_choices(adventure: Any, template_avatar: Any) -> dict[str, Any]:
         "default_hero_id": selection["default_hero_id"],
         "known_tags": selection["known_tags"],
         "heroes": heroes,
+        # The selection screen wears the adventure's dialog skin (no session skin exists yet).
+        "ui_theme": getattr(adventure, "ui_theme", None),
+        "adventure_tone": getattr(adventure, "selected_tone", None),
     }
 
 
