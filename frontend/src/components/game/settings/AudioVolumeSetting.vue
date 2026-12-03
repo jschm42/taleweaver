@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { AUDIO_DEFAULT_VOLUME, audioMuted, audioVolume, setAudioVolume } from '@/store/audioPreferences'
+import { musicDisabled } from '@/store/musicPolicy'
 import SettingCard from './SettingCard.vue'
 import SettingToggle from './SettingToggle.vue'
 
@@ -28,6 +29,9 @@ function onInput(event: Event): void {
     <template #control>
       <SettingToggle v-model="audioOn" label="Background audio" />
     </template>
+    <p v-if="musicDisabled" class="mt-3 text-xs text-amber-300">
+      Music is switched off in your profile (or by the server's reduced effects), so no background audio plays.
+    </p>
     <div class="mt-3 flex items-center gap-3" :class="{ 'opacity-40': !audioOn }">
       <input
         type="range"

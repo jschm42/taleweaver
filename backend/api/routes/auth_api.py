@@ -105,6 +105,7 @@ class UserResponse(BaseModel):
     recovery_codes_remaining: int = 0
     tts_preferences: Optional[dict[str, Any]] = None
     clock_format: str = "adventure"
+    music_enabled: bool = True
     # Names only, never the keys themselves.
     personal_key_providers: list[str] = []
     api_key_policy_overrides: Optional[dict[str, str]] = None

@@ -5,6 +5,8 @@
  * new track once its file is rendered, keeps the previous track while the next one is still
  * generating, and fades out on `tw.audio.stop()`. Mute and volume belong to the player
  * (store/audioPreferences, also set in the in-game settings) and apply at once when changed.
+ * With music switched off (profile or reduced effects, store/musicPolicy) nothing plays and the
+ * audio toggle is hidden.
  *
  * Looping tracks are not looped by the audio element: shortly before the end a second copy
  * starts and the two cross-fade, because generated clips rarely have a seamless loop point.
@@ -13,6 +15,7 @@ import { computed, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } fro
 import type { AudioSnapshot } from '@/types'
 import { audioDuck, audioMuted, audioVolume, setAudioVolume } from '@/store/audioPreferences'
 import { audioService } from '@/services/audioService'
+import { musicDisabled } from '@/store/musicPolicy'
 
 const FADE_STEP_MS = 50
 const STOP_FADE_SECONDS = 2
@@ -89,6 +92,8 @@ export interface GameAudioControls {
 export function useGameAudio(audio: Readonly<Ref<AudioSnapshot | null>>): GameAudioControls {
   const muted = audioMuted
   const playerVolume = audioVolume
+  // The player's mute, or music switched off entirely: nothing may be heard.
+  const silenced = computed((): boolean => muted.value || musicDisabled.value)
   let current: Channel | null = null
   // URL of the track the player stopped (cleared when another track is due).
   let stoppedUrl = ''
@@ -99,14 +104,14 @@ export function useGameAudio(audio: Readonly<Ref<AudioSnapshot | null>>): GameAu
   let unlockPending = false
 
   /** True when the session has audio (script, scene or theme); the toggle is shown only then. */
-  const hasAudio = computed(() => !!audio.value)
+  const hasAudio = computed(() => !!audio.value && !musicDisabled.value)
   const isGenerating = computed(() => audio.value?.now?.status === 'pending')
   const lastError = computed(() => audio.value?.now?.error || '')
 
   // Player volume x script volume (tw.audio.set_volume) x this playback (tw.audio.play(volume=...))
   // x ducking (combat dialog open).
   const targetVolume = (): number =>
-    muted.value ? 0 : playerVolume.value * (audio.value?.volume ?? 1) * (audio.value?.now?.volume ?? 1) * audioDuck.value
+    silenced.value ? 0 : playerVolume.value * (audio.value?.volume ?? 1) * (audio.value?.now?.volume ?? 1) * audioDuck.value
 
   function removeUnlock(): void {
     UNLOCK_EVENTS.forEach((evt) => window.removeEventListener(evt, retryPlayback))
@@ -135,7 +140,7 @@ export function useGameAudio(audio: Readonly<Ref<AudioSnapshot | null>>): GameAu
   }
 
   function retryPlayback(): void {
-    if (current && current.audio.paused && !muted.value && !current.cancelled) startChannel(current, 1)
+    if (current && current.audio.paused && !silenced.value && !current.cancelled) startChannel(current, 1)
   }
 
   function fadeOutCurrent(seconds: number, onDone?: () => void): void {
@@ -168,7 +173,7 @@ export function useGameAudio(audio: Readonly<Ref<AudioSnapshot | null>>): GameAu
     const next = openChannel(channel.url, true)
     current = next
     isPlaying.value = true
-    if (!muted.value) startChannel(next, LOOP_OVERLAP_SECONDS)
+    if (!silenced.value) startChannel(next, LOOP_OVERLAP_SECONDS)
     fade(channel, 0, LOOP_OVERLAP_SECONDS, () => release(channel))
   }
 
@@ -207,7 +212,7 @@ export function useGameAudio(audio: Readonly<Ref<AudioSnapshot | null>>): GameAu
       pendingUrl = ''
       current.loop = now.loop
       isPlaying.value = true
-      if (!muted.value) fade(current, targetVolume(), 0.5)
+      if (!silenced.value) fade(current, targetVolume(), 0.5)
       return
     }
     if (pendingUrl === now.url) return
@@ -223,7 +228,7 @@ export function useGameAudio(audio: Readonly<Ref<AudioSnapshot | null>>): GameAu
       if (current) release(current)
       current = openChannel(targetUrl, targetLoop)
       isPlaying.value = true
-      if (!muted.value) startChannel(current, targetFade)
+      if (!silenced.value) startChannel(current, targetFade)
     })
   }
 
@@ -241,7 +246,7 @@ export function useGameAudio(audio: Readonly<Ref<AudioSnapshot | null>>): GameAu
 
   function applyMuted(): void {
     if (!current) return
-    if (muted.value) {
+    if (silenced.value) {
       const channel = current
       fade(channel, 0, 0.8, () => channel.audio.pause())
       return
@@ -258,13 +263,13 @@ export function useGameAudio(audio: Readonly<Ref<AudioSnapshot | null>>): GameAu
   }
 
   // Mute and volume may also change in the in-game settings.
-  watch(muted, applyMuted)
+  watch(silenced, applyMuted)
   watch(playerVolume, () => {
-    if (current && !muted.value && !current.timer) current.audio.volume = targetVolume()
+    if (current && !silenced.value && !current.timer) current.audio.volume = targetVolume()
   })
   // The combat dialog lowers the track under its sound effects and restores it afterwards.
   watch(audioDuck, () => {
-    if (current && !muted.value) fade(current, targetVolume(), 0.6)
+    if (current && !silenced.value) fade(current, targetVolume(), 0.6)
   })
 
   // tw.audio.stop_speech(): the first snapshot only sets the baseline, so reloading the page
