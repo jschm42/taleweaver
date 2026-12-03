@@ -102,7 +102,7 @@ async def stream_tts(token: str):
     except TTSRateLimitError as exc:
         raise _rate_limit_http_exception(exc) from exc
     except TTSTimeoutError as exc:
-        raise HTTPException(status_code=504, detail="TTS generation timed out.") from exc
+        raise HTTPException(status_code=504, detail=f"TTS generation timed out. {exc}") from exc
     except TTSProviderError as exc:
         raise HTTPException(status_code=502, detail=f"TTS Provider error: {exc}") from exc
     return StreamingResponse(chunks, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})

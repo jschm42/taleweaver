@@ -5,7 +5,7 @@ import pytest
 from httpx import AsyncClient
 
 from backend.engine.audio import elevenlabs_stream
-from backend.engine.audio.tts_helpers import TTSProviderError, TTSRateLimitError
+from backend.engine.audio.tts_helpers import TTSProviderError, TTSRateLimitError, TTSTimeoutError
 from tests.test_tts_api import _enable_tts_for_test_user
 
 VOICE = "N" * 20
@@ -66,6 +66,64 @@ async def test_open_stream_reports_provider_errors(monkeypatch):
 
     # Act / Assert
     with pytest.raises(TTSProviderError, match="voice_not_found"):
+        await elevenlabs_stream.open_elevenlabs_stream("Hi.", VOICE, "key")
+
+
+def _raise(exc: Exception):
+    def handler(_request: httpx.Request) -> httpx.Response:
+        raise exc
+
+    return handler
+
+
+class _StalledBody(httpx.AsyncByteStream):
+    """A body that starts, then times out like an upstream that stops sending audio."""
+
+    async def __aiter__(self):
+        yield b"ID3"
+        raise httpx.ReadTimeout("stalled")
+
+
+@pytest.mark.asyncio
+async def test_connect_timeout_points_at_the_server_network(monkeypatch, caplog):
+    # Arrange
+    _mock_elevenlabs(monkeypatch, _raise(httpx.ConnectTimeout("connect")))
+
+    # Act / Assert
+    with pytest.raises(TTSTimeoutError, match="Could not connect to ElevenLabs"):
+        await elevenlabs_stream.open_elevenlabs_stream("Hi.", VOICE, "key", "eleven_v4")
+    assert "connect timeout" in caplog.text
+    assert "model=eleven_v4" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_read_timeout_names_the_model_and_a_faster_one(monkeypatch, caplog):
+    # Arrange
+    _mock_elevenlabs(monkeypatch, _raise(httpx.ReadTimeout("read")))
+
+    # Act / Assert
+    with pytest.raises(TTSTimeoutError, match=r"no audio .*model eleven_v3.*eleven_flash_v2_5"):
+        await elevenlabs_stream.open_elevenlabs_stream("Hi.", VOICE, "key", "eleven_v3")
+    assert "read timeout" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_whole_clip_reports_a_stalled_body_as_read_timeout(monkeypatch):
+    # Arrange
+    _mock_elevenlabs(monkeypatch, lambda _r: httpx.Response(200, stream=_StalledBody()))
+
+    # Act / Assert
+    with pytest.raises(TTSTimeoutError, match="sent no audio"):
+        await elevenlabs_stream.synthesize_elevenlabs_bytes("Hi.", VOICE, "key", "eleven_v4")
+
+
+@pytest.mark.asyncio
+async def test_connection_errors_name_the_error_type(monkeypatch):
+    # Arrange
+    _mock_elevenlabs(monkeypatch, _raise(httpx.ConnectError("refused")))
+
+    # Act / Assert
+    with pytest.raises(TTSProviderError, match="ConnectError"):
         await elevenlabs_stream.open_elevenlabs_stream("Hi.", VOICE, "key")
 
 
