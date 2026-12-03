@@ -338,10 +338,8 @@ async def generate_tts(
             speech_endpoint=speaker.speech_endpoint,
         )
     except TTSTimeoutError as exc:
-        raise HTTPException(
-            status_code=504,
-            detail="TTS generation timed out. Try a shorter narration block or retry.",
-        ) from exc
+        # The message says what timed out (connection or audio) and what to try.
+        raise HTTPException(status_code=504, detail=f"TTS generation timed out. {exc}") from exc
     except TTSModelSwitchSuggestionError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except TTSRateLimitError as exc:
@@ -395,8 +393,8 @@ async def _server_tts_test(config: ResolvedTTSConfig) -> dict[str, Any]:
         }
     except TTSRateLimitError:
         return {"status": "error", "message": "TTS rate limit reached. Please retry in a moment."}
-    except TTSTimeoutError:
-        return {"status": "error", "message": "TTS request timed out. Please retry."}
+    except TTSTimeoutError as exc:
+        return {"status": "error", "message": f"TTS request timed out. {exc}"}
     except TTSProviderError as exc:
         logger.warning(
             "TTS connection test failed (provider=%s, model=%s): %s",

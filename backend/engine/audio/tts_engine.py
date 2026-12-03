@@ -351,7 +351,9 @@ class TTSEngine:
                 len(text or ""),
                 model_name,
             )
-            raise TTSTimeoutError("Timed out while generating speech.") from exc
+            raise TTSTimeoutError(
+                "Google TTS sent no audio in time. Try a shorter narration block or retry."
+            ) from exc
         except (httpx.HTTPError, OSError, ValueError, TypeError):
             logger.exception("Failed to generate speech with Gemini")
             return None
