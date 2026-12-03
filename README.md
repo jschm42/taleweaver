@@ -178,6 +178,8 @@ For hot-reloading during development:
 - Backend: `poetry run taleweaver-dev`
 - Frontend: `cd frontend && npm run dev`
 
+**Reaching the dev instance from your LAN:** by default the Vite dev server only listens on `localhost`. Start it with `cd frontend && npm run dev -- --host` and open `http://<your-LAN-IP>:<FRONTEND_PORT>` on the other device (allow the port in your firewall if needed). The backend can stay on `BACKEND_HOST=127.0.0.1`, because Vite proxies `/api`, `/ws` and `/data` to it locally; `BACKEND_HOST=0.0.0.0` would only expose the API, not the UI. Opening the page via a hostname instead of the IP also needs that hostname in Vite's `server.allowedHosts`.
+
 ---
 
 ## 🐳 Running with Docker
