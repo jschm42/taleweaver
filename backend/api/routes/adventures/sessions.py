@@ -1,9 +1,9 @@
 import logging
 import os
 import shutil
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Body, Depends, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,6 +28,7 @@ from backend.core.auth import get_current_user
 from backend.core.config import settings
 from backend.core.database import get_db
 from backend.engine.adventures.adventure_updates import is_legacy_session
+from backend.engine.characters.hero_choice import UnknownHeroError, resolve_hero_id
 from backend.engine.sessions.session_checkpoint_service import SessionCheckpointService
 from backend.engine.sessions.session_exporter import SessionExporter
 from backend.engine.sessions.session_importer import SessionImporter
@@ -190,6 +191,7 @@ async def start_session_for_template(
     template_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    hero_id: Annotated[str | None, Body(embed=True, max_length=40)] = None,
 ) -> dict:
     """Creates a new active session for a template and returns its identifiers."""
     adv_res = await db.execute(select(AdventureTemplate).where(AdventureTemplate.id == template_id))
@@ -215,7 +217,13 @@ async def start_session_for_template(
             detail="This adventure uses an outdated format and is no longer usable. Please update the adventure first.",
         )
 
-    return await start_session(db, adventure, current_user)
+    try:
+        chosen_hero = resolve_hero_id(adventure, hero_id)
+    except UnknownHeroError:
+        raise HTTPException(
+            status_code=400, detail="This hero is not offered by the adventure."
+        ) from None
+    return await start_session(db, adventure, current_user, chosen_hero)
 
 
 @router.post("/{template_id}/reset")

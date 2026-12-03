@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.api.routes.adventures.editing.hero_preset_target import load_protagonist_target
 from backend.api.routes.adventures.prompt_enhancer import enhance_image_prompt
 from backend.api.routes.adventures.schemas import (
     EnhancePromptRequest,
@@ -225,18 +226,6 @@ class _RegenerateContext:
         return self.t2i.get(quality_key, default) == "advanced"
 
 
-async def _load_first_avatar(db: AsyncSession, template_id: str) -> Any:
-    from backend.models.avatar import Avatar
-
-    av_res = await db.execute(
-        select(Avatar)
-        .where(Avatar.template_id == template_id)
-        .order_by(Avatar.created_at.asc(), Avatar.id.asc())
-        .limit(1)
-    )
-    return av_res.scalars().first()
-
-
 async def _regenerate_cover(db: AsyncSession, ctx: _RegenerateContext) -> Optional[str]:
     adv = ctx.adv
     image_url = await asyncio.wait_for(
@@ -261,7 +250,7 @@ async def _regenerate_cover(db: AsyncSession, ctx: _RegenerateContext) -> Option
 
 
 async def _regenerate_protagonist(db: AsyncSession, ctx: _RegenerateContext) -> Optional[str]:
-    avatar = await _load_first_avatar(db, ctx.template_id)
+    avatar = await load_protagonist_target(db, ctx.template_id, ctx.payload.target_id)
     if not avatar:
         raise HTTPException(status_code=404, detail="Protagonist not found")
 
@@ -457,7 +446,6 @@ async def suggest_prompt(
     current_user: User = Depends(get_current_user),
 ):
     """Generate an AI prompt suggestion based on the asset's description."""
-    from backend.models.avatar import Avatar
     from backend.models.world_entity import WorldEntity, WorldScene
 
     adv = await db.get(AdventureTemplate, template_id)
@@ -480,13 +468,7 @@ async def suggest_prompt(
         description = adv.teaser or adv.original_prompt or ""
         context = appearance_context(adv.cover_appearance) if payload.apply_appearance else ""
     elif payload.target_type == "protagonist":
-        av_res = await db.execute(
-            select(Avatar)
-            .where(Avatar.template_id == template_id)
-            .order_by(Avatar.created_at.asc(), Avatar.id.asc())
-            .limit(1)
-        )
-        avatar = av_res.scalars().first()
+        avatar = await load_protagonist_target(db, template_id, payload.target_id)
         if avatar:
             name = avatar.name
             description = avatar.description
@@ -638,8 +620,8 @@ async def _load_upload_entity(db: AsyncSession, template_id: str, target_id: str
     return en_res.scalars().first()
 
 
-async def _load_upload_protagonist(db: AsyncSession, template_id: str, _target_id: str) -> Any:
-    return await _load_first_avatar(db, template_id)
+async def _load_upload_protagonist(db: AsyncSession, template_id: str, target_id: str) -> Any:
+    return await load_protagonist_target(db, template_id, target_id)
 
 
 # target_type -> (loader, 404 detail); "cover" targets the adventure itself.

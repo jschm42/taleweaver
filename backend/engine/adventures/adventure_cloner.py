@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.adventure_identity import new_origin_id
 from backend.core.config import settings
+from backend.engine.characters.transfer import clone_hero_section
 from backend.engine.conversations.settings import normalize_conversation_settings
 from backend.engine.cutscenes.transfer import cloned_cutscenes
 from backend.engine.media.media_engine import MediaEngine
@@ -179,7 +180,7 @@ def _create_cloned_template_entity(
     cloned_manifest: Optional[dict[str, Any]],
 ) -> AdventureTemplate:
     """Build the new AdventureTemplate model instance from the original."""
-    return AdventureTemplate(
+    template = AdventureTemplate(
         id=new_id,
         owner_id=user_id,
         title=new_title,
@@ -272,6 +273,8 @@ def _create_cloned_template_entity(
         license=original.license,
         license_url=original.license_url,
     )
+    clone_hero_section(original, template, lambda url: rewrite_asset_url(url, original.id, new_id))
+    return template
 
 
 async def _clone_avatars(db: AsyncSession, old_id: str, new_id: str, user_id: str) -> None:

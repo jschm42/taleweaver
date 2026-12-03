@@ -86,6 +86,11 @@ class AdventureTemplate(Base, TimestampMixin):
     # Cut-scene of the library shown on game over (before the ending card).
     game_over_cutscene_id: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
     # World sections (regions) that group the scenes; None = no sections (engine/world/sections.py).
+    # Selectable heroes (docs/specs/selectable_protagonists.md): extra presets next to the
+    # template avatar, the selection settings and the starting kit's tag extras.
+    character_presets: Mapped[Optional[list[dict[str, Any]]]] = mapped_column(JSON, nullable=True)
+    character_selection: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    starting_kit_extras: Mapped[Optional[list[dict[str, Any]]]] = mapped_column(JSON, nullable=True)
     world_sections: Mapped[Optional[list[dict[str, Any]]]] = mapped_column(JSON, nullable=True)
     # The drawn world map as a grid of image tiles (engine/world/world_map_layout.py).
     world_map_layout: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)

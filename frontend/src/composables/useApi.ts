@@ -5,6 +5,7 @@
  * with a simple try/catch.
  */
 import type { TtsPreferences } from '@/types/tts'
+import type { HeroCast, HeroCastUpdate, HeroChoices } from '@/types/heroes'
 import type {
   CreateAdventurePayload,
   GameSession,
@@ -492,9 +493,25 @@ export const api = {
     return request(`/adventures/templates/${templateId}/migrate`, { method: 'POST' })
   },
 
-  /** Starts (or reuses) a session for a template. */
-  startSessionForTemplate(templateId: string): Promise<{ game_id: string; template_id: string; adventure_id: string; avatar_id: string }> {
-    return request(`/adventures/${templateId}/sessions/start`, { method: 'POST' })
+  /** Starts a session for a template, optionally with a chosen hero (see getHeroes). */
+  startSessionForTemplate(templateId: string, heroId?: string | null): Promise<{ game_id: string; template_id: string; adventure_id: string; avatar_id: string }> {
+    return request(`/adventures/${templateId}/sessions/start`, {
+      method: 'POST',
+      ...(heroId ? { body: JSON.stringify({ hero_id: heroId }) } : {}),
+    })
+  },
+
+  /** The heroes a session of this adventure can start with (selection mode and hero cards). */
+  getHeroes(templateId: string): Promise<HeroChoices> {
+    return request(`/adventures/${templateId}/heroes`)
+  },
+
+  /** Stores the adventure's hero presets, selection settings and starting kit extras. */
+  saveHeroCast(templateId: string, payload: HeroCastUpdate): Promise<HeroCast> {
+    return request(`/adventures/${templateId}/editor/heroes`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
   },
 
   /** Deletes one game session but keeps the template. */

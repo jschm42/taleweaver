@@ -24,6 +24,7 @@ from backend.api.routes.adventures.editor_special_actions import (
 from backend.api.routes.adventures.editor_talents import router as editor_talents_router
 from backend.api.routes.adventures.expansion_routes import router as expansion_router
 from backend.api.routes.adventures.gameplay import router as gameplay_router
+from backend.api.routes.adventures.hero_routes import router as hero_router
 from backend.api.routes.adventures.imports import router as imports_router
 from backend.api.routes.adventures.library import router as library_router
 from backend.api.routes.adventures.session_debug_exports import (
@@ -48,6 +49,7 @@ router.include_router(assets_router)
 
 # 3. Sessions (specific paths like /sessions)
 router.include_router(sessions_router)
+router.include_router(hero_router)
 
 # 4. Editor (specific paths like /{template_id}/editor/...)
 router.include_router(editor_router)

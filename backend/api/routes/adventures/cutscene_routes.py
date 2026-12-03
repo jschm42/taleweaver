@@ -19,6 +19,7 @@ from backend.api.routes.adventures.logic import AdventureLogic
 from backend.api.routes.adventures.session_adventure import load_session_adventure
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
+from backend.engine.characters.hero_text import fill_hero_cutscene
 from backend.engine.cutscenes.queue import client_cutscene, drop_unknown, mark_seen
 from backend.models.session_state import SessionState
 from backend.models.user import User
@@ -32,12 +33,13 @@ class CutsceneSeenRequest(BaseModel):
 
 def cutscene_snapshot(state: SessionState, adventure: Any) -> Optional[dict[str, Any]]:
     """The cut-scene the client shows next, or None."""
-    return client_cutscene(
+    cutscene = client_cutscene(
         state.entity_states,
         getattr(adventure, "cutscenes", None),
         getattr(adventure, "audio_tracks", None),
         state.template_id,
     )
+    return fill_hero_cutscene(cutscene, state.entity_states)
 
 
 @router.post("/{game_id}/cutscene/seen")

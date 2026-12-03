@@ -29,6 +29,7 @@ from backend.engine.adventures.adventure_import_support import (
 )
 from backend.engine.audio.audio_assets import map_imported_audio
 from backend.engine.audio.audio_library import normalize_tracks, title_track_or_none
+from backend.engine.characters.transfer import import_hero_section
 from backend.engine.conversations.settings import normalize_conversation_settings
 from backend.engine.cutscenes.library import cutscene_ref_or_none
 from backend.engine.cutscenes.transfer import imported_cutscenes
@@ -117,6 +118,7 @@ def _apply_imported_media(
     template.game_over_cutscene_id = cutscene_ref_or_none(
         adv_data.get("game_over_cutscene_id"), template.cutscenes
     )
+    import_hero_section(template, adv_data, asset_mapping)
 
 
 class AdventureConflictError(Exception):

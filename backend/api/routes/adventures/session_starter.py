@@ -31,6 +31,16 @@ from backend.api.routes.adventures.session_items import (
 from backend.core.config import settings
 from backend.core.tts_preferences import TTS_AUTO_SPEAK_KEY, resolve_tts_preferences
 from backend.engine.audio.audio_state import apply_audio_ops
+from backend.engine.characters.hero_choice import apply_hero
+from backend.engine.characters.hero_kit import KitResult, apply_kit_extras
+from backend.engine.characters.hero_profile import script_avatar_data
+from backend.engine.characters.hero_text import (
+    HERO_STATE_KEY,
+    fill_hero,
+    fill_hero_quests,
+    hero_state,
+)
+from backend.engine.characters.presets import hero_data
 from backend.engine.conversations.ops import apply_conversation_ops
 from backend.engine.conversations.state import CONVERSATIONS_STATE_KEY
 from backend.engine.cutscenes.queue import (
@@ -130,13 +140,16 @@ async def _build_session_avatar(
     adventure: AdventureTemplate,
     user: User,
     template_entities: list[WorldEntity],
-) -> Avatar:
+    hero_id: str,
+) -> tuple[Avatar, KitResult]:
     template_id = adventure.id
     template_avatar = await _template_avatar(db, template_id)
     if template_avatar:
         avatar = clone_avatar(template_avatar, user.id, template_id)
     else:
         avatar = _avatar_from_manifest(adventure, user.id)
+    apply_hero(adventure, avatar, hero_id)
+    kit = apply_kit_extras(avatar, hero_data(adventure)[2], template_entities)
 
     # Repair legacy imported avatars: backfill missing item effects/stats from template entities.
     objects_by_id = {
@@ -146,7 +159,7 @@ async def _build_session_avatar(
         backfill_avatar_items_from_template_entities(avatar, objects_by_id)
     db.add(avatar)
     await db.flush()
-    return avatar
+    return avatar, kit
 
 
 def _initial_lock_state(entity: WorldEntity) -> Optional[dict[str, bool]]:
@@ -245,14 +258,7 @@ def _run_init_scripts(
         return []
 
     init_context = GameContext(
-        avatar_data={
-            "name": avatar.name,
-            "hp": avatar.hp,
-            "mana": avatar.mana,
-            "stamina": avatar.stamina,
-            "inventory": list(avatar.inventory or []),
-            "status_effects": list(avatar.status_effects or []),
-        },
+        avatar_data=script_avatar_data(avatar),
         current_scene_id=first_scene_id,
         entities={ent.id: ent.__dict__.copy() for ent in template_entities if ent.id},
         exit_states={},
@@ -355,17 +361,17 @@ def _build_session_state(
         in_game_time=int(entity_states.pop(_START_MINUTES_KEY, 0) or 0),
         max_memory_turns=memory_turns,
         enable_history_compression=compression,
-        quests=deepcopy(adventure.quests or []),
+        quests=fill_hero_quests(adventure.quests or [], avatar),
         entity_states=entity_states,
         time_system=adventure.time_system or "calendar",
         time_config=deepcopy(adventure.time_config) if adventure.time_config else None,
         start_datetime=AdventureLogic.resolve_start_datetime(
             adventure.original_manifest, time_config=adventure.time_config
         ),
-        plot=adventure.plot,
-        rules=adventure.rules,
-        completed_condition=adventure.completed_condition,
-        gameover_condition=adventure.gameover_condition,
+        plot=fill_hero(adventure.plot, avatar),
+        rules=fill_hero(adventure.rules, avatar),
+        completed_condition=fill_hero(adventure.completed_condition, avatar),
+        gameover_condition=fill_hero(adventure.gameover_condition, avatar),
         completed_guard_expression=adventure.completed_guard_expression,
         gameover_guard_expression=adventure.gameover_guard_expression,
         active_sequence_id=active_seq_id,
@@ -377,7 +383,11 @@ def _build_session_state(
 
 
 async def _add_opening_messages(
-    db: AsyncSession, session_id: str, adventure: AdventureTemplate, script_messages: list[str]
+    db: AsyncSession,
+    session_id: str,
+    adventure: AdventureTemplate,
+    script_messages: list[str],
+    avatar: Avatar,
 ) -> None:
     license_payload = {
         "creator": adventure.creator,
@@ -394,7 +404,7 @@ async def _add_opening_messages(
         db.add(license_msg)
         await db.flush()
 
-    intro_text = (adventure.intro_text or "").strip()
+    intro_text = fill_hero(adventure.intro_text or "", avatar).strip()
     messages = ([intro_text] if intro_text else []) + script_messages
     for content in messages:
         db.add(ChatMessage(session_id=session_id, role="system", content=content))
@@ -424,6 +434,7 @@ async def _clone_template_world(
     template_entities: list[WorldEntity],
     entity_images: dict[str, Optional[str]],
     asset_cache: dict[str, str],
+    kit_overrides: dict[str, dict[str, Any]],
 ) -> None:
     for scene in await _template_rows(db, WorldScene, template_id):
         image = copy_data_asset_to_session(session_id, "scenes", scene.image_url, asset_cache)
@@ -444,8 +455,11 @@ async def _clone_template_world(
                 ent,
                 session_id,
                 image,
-                is_in_inventory=_starts_in_inventory(ent, avatar, npc_item_ids),
-                unlock_rule=ent.unlock_rule,
+                **{
+                    "is_in_inventory": _starts_in_inventory(ent, avatar, npc_item_ids),
+                    "unlock_rule": ent.unlock_rule,
+                    **kit_overrides.get(ent.id, {}),
+                },
             )
         )
 
@@ -461,11 +475,14 @@ def _copy_entity_images(
     }
 
 
-async def start_session(db: AsyncSession, adventure: AdventureTemplate, user: User) -> dict:
-    """Creates the session rows for ``adventure`` and returns its identifiers (commits)."""
+async def start_session(
+    db: AsyncSession, adventure: AdventureTemplate, user: User, hero_id: str
+) -> dict:
+    """Creates the session rows for ``adventure`` with the hero ``hero_id`` (from
+    ``hero_choice.resolve_hero_id``) and returns its identifiers (commits)."""
     template_id = adventure.id
     template_entities = await _template_rows(db, WorldEntity, template_id)
-    avatar = await _build_session_avatar(db, adventure, user, template_entities)
+    avatar, kit = await _build_session_avatar(db, adventure, user, template_entities, hero_id)
     first_scene_id = await AdventureLogic.resolve_initial_scene_id(db, template_id)
 
     new_session = GameSession(
@@ -501,6 +518,7 @@ async def start_session(db: AsyncSession, adventure: AdventureTemplate, user: Us
         },
         template_entities,
     )
+    entity_states[HERO_STATE_KEY] = hero_state(hero_id, avatar)
     seed_starting_party(entity_states, template_entities, first_scene_id)
     # A session that starts at a fast travel point has it unlocked from the start.
     start_scenes = await _template_rows(db, WorldScene, template_id)
@@ -510,9 +528,16 @@ async def start_session(db: AsyncSession, adventure: AdventureTemplate, user: Us
     )
 
     db.add(_build_session_state(adventure, session_id, user, avatar, first_scene_id, entity_states))
-    await _add_opening_messages(db, session_id, adventure, script_messages)
+    await _add_opening_messages(db, session_id, adventure, script_messages, avatar)
     await _clone_template_world(
-        db, template_id, session_id, avatar, template_entities, entity_images, asset_cache
+        db,
+        template_id,
+        session_id,
+        avatar,
+        template_entities,
+        entity_images,
+        asset_cache,
+        kit.entity_overrides,
     )
     await sync_starting_party_rows(db, session_id, entity_states)
     await db.commit()

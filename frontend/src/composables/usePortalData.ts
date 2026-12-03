@@ -42,7 +42,11 @@ export interface UsePortalDataResult {
   migrateAdventure: (templateId: string) => Promise<void>
   updateAllAdventures: () => Promise<void>
   fetchPortalData: () => Promise<void>
-  startSessionForTemplate: (templateId: string, onStarted: (gameId: string) => void | Promise<void>) => Promise<void>
+  startSessionForTemplate: (
+    templateId: string,
+    onStarted: (gameId: string) => void | Promise<void>,
+    heroId?: string | null,
+  ) => Promise<void>
   confirmDeleteSession: (gameId: string, title: string) => void
   executeDeleteSession: () => Promise<void>
   executeDeleteAllSessions: () => Promise<void>
@@ -497,6 +501,7 @@ export function usePortalData(): UsePortalDataResult {
   async function startSessionForTemplate(
     templateId: string,
     onStarted: (gameId: string) => void | Promise<void>,
+    heroId?: string | null,
   ) {
     if (isStartingSession.value) return
     const template = templates.value.find((entry) => entry.template_id === templateId)
@@ -504,7 +509,7 @@ export function usePortalData(): UsePortalDataResult {
     startingSessionTemplateId.value = templateId
     startingSessionTitle.value = template?.title || 'Adventure'
     try {
-      const result = await api.startSessionForTemplate(templateId)
+      const result = await api.startSessionForTemplate(templateId, heroId)
       await fetchPortalData()
       await onStarted(result.game_id)
     } catch (error: any) {

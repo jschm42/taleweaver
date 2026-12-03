@@ -12,6 +12,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from backend.engine.characters.hero_profile import script_avatar_data
 from backend.engine.conversations.state import CONVERSATIONS_STATE_KEY
 from backend.engine.interaction.switch_service import SwitchService
 from backend.engine.party.party_state import PARTY_KEY
@@ -185,13 +186,7 @@ class HardRuleEvaluator:
 
         ctx = script_context
         if ctx is None:
-            avatar_dict = {
-                "name": getattr(avatar, "name", "Protagonist") or "Protagonist",
-                "hp": getattr(avatar, "hp", 100) or 100,
-                "mana": getattr(avatar, "mana", 100) or 100,
-                "stamina": getattr(avatar, "stamina", 100) or 100,
-                "inventory": list(getattr(avatar, "inventory", None) or []),
-            }
+            avatar_dict = script_avatar_data(avatar)
             session_overrides = dict(getattr(state, "entity_states", None) or {})
             script_vars = dict(
                 session_overrides.get("__script_vars__", {})

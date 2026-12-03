@@ -12,6 +12,7 @@ from backend.api.routes.adventures.editing import (
     ai_fix_suggest,
     cutscene_routes,
     generation,
+    hero_cast_routes,
     payload,
     script_assist,
     section_crud,
@@ -56,6 +57,7 @@ for _module in (
     section_discard_routes,
     section_map_routes,
     cutscene_routes,
+    hero_cast_routes,
     entity_update,
     generation,
 ):

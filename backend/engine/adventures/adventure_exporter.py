@@ -15,6 +15,7 @@ from backend.core.adventure_identity import new_origin_id
 from backend.core.config import settings
 from backend.core.manifest_extensions import EXTENSIONS_KEY, manifest_extensions
 from backend.core.npc_extensions import split_npc_extensions
+from backend.engine.characters.transfer import export_hero_section
 from backend.engine.conversations.settings import normalize_conversation_settings
 from backend.engine.cutscenes.transfer import localized_cutscenes
 from backend.engine.sessions.start_scene import resolve_initial_scene_id
@@ -515,6 +516,7 @@ def _build_adventure_section(adv: AdventureTemplate) -> dict[str, Any]:
         "intro_cutscene_id": getattr(adv, "intro_cutscene_id", None),
         "win_cutscene_id": getattr(adv, "win_cutscene_id", None),
         "game_over_cutscene_id": getattr(adv, "game_over_cutscene_id", None),
+        **export_hero_section(adv, lambda url: url),
         "audio_enabled": bool(getattr(adv, "audio_enabled", True)),
         "fast_travel_enabled": getattr(adv, "fast_travel_enabled", True) is not False,
         "world_map_layout": deepcopy(getattr(adv, "world_map_layout", None)),
@@ -639,6 +641,10 @@ def _localize_manifest_images(
         adventure.get("cutscenes"),
         lambda url: _localize_asset_path(url, adventure_dir, asset_mapping),
     )
+    for preset in adventure.get("character_presets") or []:
+        preset["profile_image"] = _localize_asset_path(
+            preset.get("profile_image"), adventure_dir, asset_mapping
+        )
     if manifest["protagonist"]:
         manifest["protagonist"]["profile_image"] = _localize_asset_path(
             manifest["protagonist"].get("profile_image"), adventure_dir, asset_mapping

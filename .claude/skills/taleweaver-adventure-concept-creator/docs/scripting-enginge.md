@@ -403,6 +403,14 @@ Inspects and modifies the avatar's state:
 - `tw.player.transfer_item(item_id: str, target_id: str) -> bool`: Hands a carried item to an NPC or puts it into a container. This also works for quest items (`quest_item: true`), which the player cannot give away themselves; use it for hand-in quests.
 - `tw.player.remove_item(item_id: str)`: Takes an item out of the inventory without placing it anywhere.
 - `tw.player.give_item(item_id: str, name: str = None, description: str = None)`: Adds a *new* inventory entry that is not a world item (no image, no effects). To hand over an item that exists in the world, use `take_item` instead.
+- **Chosen hero** (adventures with [selectable heroes](specs/selectable_protagonists.md)): `tw.player` always is the hero the player picked at session start, so scripts check its properties, never a hero ID.
+  - `tw.player.role`, `tw.player.description`, `tw.player.goal`, `tw.player.personality`, `tw.player.appearance` *(str)*: The hero's profile texts (empty string when unset).
+  - `tw.player.tags` *(list[str])*: The hero's tags (lower case), e.g. `["mage", "elf"]`. `tw.player.has_tag(tag: str) -> bool` checks one, case-insensitively.
+  - `tw.player.attributes` *(dict)*: `strength`, `dexterity`, `intelligence`, `wisdom`, `charisma`, `armor_class`.
+  - `tw.player.max_hp`, `tw.player.max_mana`, `tw.player.max_stamina` *(int)*: The hero's maximum vitals.
+  - `tw.player.talents` *(list[dict])*: Unlocked talents as `{id, name}`. `tw.player.has_talent(id_or_name: str) -> bool`.
+  - Example (`on_interact` of a sealed door): `if tw.player.has_tag('mage'): tw.exits.unlock('HALL', 'VAULT')`.
+  - Texts: `{hero}` and `{hero_role}` in the plot, rules, win/loss conditions, quests, the intro text and cut-scene titles and passages are replaced with the chosen hero's name and role when the session starts (cut-scenes when they are shown).
 - **`tw.inventory` shortcut**: Shorthand namespace delegating to `tw.player` (`tw.inventory.has(item_id)` / `has_item`, `take` / `take_item`, `drop` / `drop_item`, `transfer` / `transfer_item`, `remove` / `remove_item`, `give` / `give_item` / `add` / `add_item`, `items`, `item_ids`, `all()`, `count()`, `'ITEM_ID' in tw.inventory`).
 - To move the protagonist to another scene, use `tw.scene.teleport(scene_id)` (see [`tw.scene`](#twscene)).
 

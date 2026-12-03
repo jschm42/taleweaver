@@ -1,0 +1,72 @@
+/** Selectable heroes (docs/specs/selectable_protagonists.md). */
+
+export type HeroAttributes = Record<
+  'strength' | 'dexterity' | 'intelligence' | 'wisdom' | 'charisma' | 'armor_class',
+  number
+>
+
+/** One selectable hero on the session start screen. */
+export interface HeroCard {
+  id: string
+  name: string
+  role: string
+  teaser: string
+  description: string
+  profile_image: string | null
+  tags: string[]
+  attributes: HeroAttributes
+  vitals: Record<'hp' | 'stamina' | 'mana', number>
+}
+
+export interface HeroChoices {
+  mode: 'fixed' | 'choose'
+  default_hero_id: string
+  known_tags: string[]
+  heroes: HeroCard[]
+}
+
+/** A hero preset of an adventure (the default hero is the protagonist itself, id HERO). */
+export interface HeroPreset extends HeroAttributes {
+  id: string
+  name: string
+  role: string
+  teaser: string
+  description: string
+  goal: string
+  character: string
+  appearance: string
+  voice: string
+  profile_image: string | null
+  tags: string[]
+  hp: number
+  stamina: number
+  mana: number
+  talents: Record<string, unknown>[]
+  special_actions: Record<string, unknown>[]
+}
+
+export interface HeroSelection {
+  mode: 'fixed' | 'choose'
+  default_hero_id: string
+  known_tags: string[]
+  default_tags: string[]
+  default_teaser: string
+}
+
+export interface KitExtra {
+  tag: string
+  inventory: string[]
+  equipment: Record<string, string>
+}
+
+export interface HeroCast {
+  character_presets: HeroPreset[]
+  character_selection: HeroSelection
+  starting_kit_extras: KitExtra[]
+}
+
+export interface HeroCastUpdate {
+  presets?: HeroPreset[]
+  selection?: Partial<HeroSelection>
+  kit_extras?: KitExtra[]
+}

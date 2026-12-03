@@ -8,6 +8,7 @@ import ProtagonistGeneralPanel from '@/components/editor/protagonist/Protagonist
 import ProtagonistInventoryPanel from '@/components/editor/protagonist/ProtagonistInventoryPanel.vue'
 import ProtagonistStatsPanel from '@/components/editor/protagonist/ProtagonistStatsPanel.vue'
 import ProtagonistTriggersPanel from '@/components/editor/protagonist/ProtagonistTriggersPanel.vue'
+import HeroCastPanel from '@/components/editor/protagonist/heroes/HeroCastPanel.vue'
 import type { CreateItemTarget, ProtagonistData, ReferenceOption } from '@/components/editor/protagonist/protagonistTypes'
 import PageHeader from '@/components/workbench/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -39,7 +40,7 @@ const emit = defineEmits<{
   'import-entity': [kind: 'protagonist']
 }>()
 
-type PanelId = 'general' | 'stats' | 'equipment' | 'inventory' | 'combat' | 'triggers'
+type PanelId = 'general' | 'stats' | 'equipment' | 'inventory' | 'combat' | 'triggers' | 'heroes'
 
 const route = useRoute()
 const router = useRouter()
@@ -57,6 +58,7 @@ const tabs = computed(() => [
       ]
     : []),
   { id: 'triggers' as const, label: 'Triggers' },
+  ...(props.adventureId ? [{ id: 'heroes' as const, label: 'Selectable heroes' }] : []),
 ])
 
 const panel = computed<PanelId>({
@@ -167,6 +169,8 @@ function downloadPortrait(): void {
         :is-saving="isSavingText"
         @save-fields="emit('save-field', $event)"
       />
+
+      <HeroCastPanel v-if="adventureId" v-show="panel === 'heroes'" />
     </template>
   </div>
 </template>
