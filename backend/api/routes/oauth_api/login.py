@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import secrets
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse
-from sqlalchemy import select
+from fastapi.responses import JSONResponse, RedirectResponse
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.oauth_api.common import auth_settings, base_url, is_safe_redirect_path
@@ -36,6 +37,10 @@ from backend.models.user import User
 
 router = APIRouter()
 
+# Binds the one-time OIDC exchange code to the browser that started the login.
+_OIDC_LOGIN_COOKIE = "tw_oidc_login"
+_OIDC_COOKIE_PATH = "/api/auth/oidc"
+
 
 async def _oidc_config(db: AsyncSession) -> dict[str, Any]:
     settings_data = await auth_settings(db)
@@ -61,6 +66,7 @@ async def oidc_login(request: Request, redirect: str = "/", db: AsyncSession = D
     state = random_token(24)
     nonce = random_token(24)
     verifier = random_token(64)
+    browser_token = random_token(32)
     redirect_to = is_safe_redirect_path(redirect)
     db.add(
         ExternalAuthState(
@@ -70,6 +76,7 @@ async def oidc_login(request: Request, redirect: str = "/", db: AsyncSession = D
             code_verifier=verifier,
             redirect_to=redirect_to,
             expires_at=utc_now() + OIDC_STATE_TTL,
+            exchange_browser_hash=sha256_hex(browser_token),
             metadata_json={"issuer": config["issuer"]},
         )
     )
@@ -82,7 +89,17 @@ async def oidc_login(request: Request, redirect: str = "/", db: AsyncSession = D
         nonce=nonce,
         challenge=pkce_s256(verifier),
     )
-    return RedirectResponse(url, status_code=302)
+    response = RedirectResponse(url, status_code=302)
+    response.set_cookie(
+        _OIDC_LOGIN_COOKIE,
+        browser_token,
+        max_age=int(OIDC_STATE_TTL.total_seconds()),
+        httponly=True,
+        samesite="lax",
+        secure=base_url(request).startswith("https://"),
+        path=_OIDC_COOKIE_PATH,
+    )
+    return response
 
 
 @router.get("/auth/oidc/callback")
@@ -158,6 +175,28 @@ async def oidc_callback(
     return RedirectResponse(location, status_code=302)
 
 
+def _exchange_browser_ok(request: Request, state_row: ExternalAuthState) -> bool:
+    expected = state_row.exchange_browser_hash
+    if not expected:
+        return True
+    browser_token = request.cookies.get(_OIDC_LOGIN_COOKIE) or ""
+    return bool(browser_token) and secrets.compare_digest(sha256_hex(browser_token), expected)
+
+
+async def _consume_exchange_code(db: AsyncSession, state_row: ExternalAuthState) -> None:
+    consume = await db.execute(
+        update(ExternalAuthState)
+        .where(
+            ExternalAuthState.id == state_row.id,
+            ExternalAuthState.exchange_consumed_at.is_(None),
+        )
+        .values(exchange_consumed_at=utc_now())
+    )
+    if (consume.rowcount or 0) != 1:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail="Invalid or expired OIDC exchange code")
+
+
 @router.post("/auth/oidc/exchange")
 async def oidc_exchange(request: Request, db: AsyncSession = Depends(get_db)):
     body = await request.json()
@@ -179,9 +218,15 @@ async def oidc_exchange(request: Request, db: AsyncSession = Depends(get_db)):
         or (expires_at and expires_at < utc_now())
     ):
         raise HTTPException(status_code=400, detail="Invalid or expired OIDC exchange code")
-    state_row.exchange_consumed_at = utc_now()
+    if not _exchange_browser_ok(request, state_row):
+        raise HTTPException(status_code=400, detail="Invalid or expired OIDC exchange code")
+    await _consume_exchange_code(db, state_row)
     user = await db.get(User, state_row.exchange_user_id)
     if user is None or user.is_active is False:
         raise HTTPException(status_code=401, detail="User unavailable")
     await db.commit()
-    return {"access_token": create_user_access_token(user), "token_type": "bearer"}
+    response = JSONResponse(
+        {"access_token": create_user_access_token(user), "token_type": "bearer"}
+    )
+    response.delete_cookie(_OIDC_LOGIN_COOKIE, path=_OIDC_COOKIE_PATH)
+    return response

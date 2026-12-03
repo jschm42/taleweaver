@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import secrets
 from typing import Any, Optional
 from urllib.parse import urlparse
 
@@ -21,7 +20,6 @@ from backend.api.routes.oauth_api.common import (
     get_client,
     validate_resource,
 )
-from backend.core.auth import get_current_user
 from backend.core.auth_settings import normalize_auth_settings
 from backend.core.database import get_db
 from backend.core.global_settings import read_server_settings
@@ -41,11 +39,6 @@ from backend.models.oauth_client import OAuthClient
 from backend.models.oauth_pending import OAuthPendingAuthorization
 from backend.models.oauth_session import OAuthAuthorizationCode, OAuthToken
 from backend.models.user import User
-
-
-def secrets_compare(a: str, b: str) -> bool:
-    return secrets.compare_digest(a, b)
-
 
 router = APIRouter()
 
@@ -78,7 +71,7 @@ async def _create_pending_authorization(
     *,
     request: Request,
     db: AsyncSession,
-    user: User,
+    user: User | None,
     client: OAuthClient,
     redirect_uri: str,
     state: Optional[str],
@@ -92,7 +85,7 @@ async def _create_pending_authorization(
     pending = OAuthPendingAuthorization(
         id=request_id,
         request_hash=sha256_hex(request_id),
-        user_id=user.id,
+        user_id=user.id if user is not None else None,
         client_id=client.client_id,
         client_name=client.client_name,
         redirect_uri=redirect_uri,
@@ -165,16 +158,6 @@ async def _issue_authorization_code(
     return RedirectResponse(location, status_code=302)
 
 
-async def _get_authenticated_user(request: Request, db: AsyncSession) -> User | None:
-    auth_header = request.headers.get("authorization")
-    if not auth_header or not auth_header.lower().startswith("bearer "):
-        return None
-    try:
-        return await get_current_user(auth_header.split(" ", 1)[1], db)
-    except Exception:
-        return None
-
-
 @router.get("/oauth/authorize")
 async def oauth_authorize(
     request: Request,
@@ -189,12 +172,13 @@ async def oauth_authorize(
     nonce: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
 ):
+    """Validate an authorization request and hand off to the SPA consent page.
+
+    A browser navigation never carries the app's Bearer token, so this endpoint
+    must not require a user. The pending request is created unbound and the
+    authenticated SPA binds it when the consent page loads.
+    """
     await _require_internal_oauth_enabled(db)
-    user = await _get_authenticated_user(request, db)
-    if user is None:
-        return RedirectResponse(
-            build_url("/login", {"oauth_authorize": str(request.url)}), status_code=302
-        )
     if response_type != "code":
         raise HTTPException(status_code=400, detail="unsupported_response_type")
     client = await get_client(db, client_id)
@@ -206,7 +190,7 @@ async def oauth_authorize(
     pending = await _create_pending_authorization(
         request=request,
         db=db,
-        user=user,
+        user=None,
         client=client,
         redirect_uri=redirect_uri,
         state=state,
@@ -218,102 +202,6 @@ async def oauth_authorize(
     return RedirectResponse(
         build_url("/oauth/consent", {"request_id": pending["request_id"]}), status_code=302
     )
-
-
-@router.get("/oauth/authorize/pending/{request_id}")
-async def oauth_authorize_pending(
-    request_id: str,
-    request: Request,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    await _require_internal_oauth_enabled(db)
-    row = (
-        await db.execute(
-            select(OAuthPendingAuthorization).where(
-                OAuthPendingAuthorization.request_hash == sha256_hex(request_id)
-            )
-        )
-    ).scalar_one_or_none()
-    expires_at = normalize_utc(row.expires_at) if row else None
-    if (
-        row is None
-        or row.user_id != current_user.id
-        or row.consumed_at is not None
-        or (expires_at and expires_at < utc_now())
-    ):
-        raise HTTPException(status_code=404, detail="Pending authorization not found")
-    redirect_host = (
-        row.redirect_uri.split("/")[2] if "://" in row.redirect_uri else row.redirect_uri
-    )
-    return {
-        "request_id": request_id,
-        "csrf_token": row.csrf_token,
-        "client_id": row.client_id,
-        "client_name": row.client_name,
-        "redirect_host": redirect_host,
-        "scopes": row.scope.split(),
-        "redirect_uri": row.redirect_uri,
-        "state": row.state,
-    }
-
-
-@router.post("/oauth/authorize/decision")
-async def oauth_authorize_decision(
-    request: Request,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    await _require_internal_oauth_enabled(db)
-    body = await request.json()
-    request_id = str(body.get("request_id") or "")
-    csrf_token = str(body.get("csrf_token") or "")
-    approve = bool(body.get("approve"))
-    if not request_id or not csrf_token:
-        raise HTTPException(status_code=400, detail="invalid_request")
-    row = (
-        await db.execute(
-            select(OAuthPendingAuthorization).where(
-                OAuthPendingAuthorization.request_hash == sha256_hex(request_id)
-            )
-        )
-    ).scalar_one_or_none()
-    expires_at = normalize_utc(row.expires_at) if row else None
-    if (
-        row is None
-        or row.user_id != current_user.id
-        or row.consumed_at is not None
-        or (expires_at and expires_at < utc_now())
-    ):
-        raise HTTPException(status_code=400, detail="invalid_request")
-    if not secrets_compare(row.csrf_token, csrf_token):
-        raise HTTPException(status_code=403, detail="invalid_csrf")
-    row.consumed_at = utc_now()
-    await db.commit()
-    if not approve:
-        location = build_url(
-            row.redirect_uri,
-            {"error": "access_denied", "state": row.state, "iss": base_url(request)},
-        )
-        return {"redirect_to": location}
-    client = await get_client(db, row.client_id)
-    if client is None or row.redirect_uri not in (client.redirect_uris or []):
-        raise HTTPException(status_code=400, detail="invalid_client_or_redirect_uri")
-    response = await _issue_authorization_code(
-        request=request,
-        db=db,
-        user=current_user,
-        response_type="code",
-        client_id=row.client_id,
-        redirect_uri=row.redirect_uri,
-        state=row.state,
-        scope=row.scope,
-        code_challenge=row.code_challenge,
-        code_challenge_method=row.code_challenge_method,
-        resource=row.resource,
-        nonce=row.nonce,
-    )
-    return {"redirect_to": response.headers.get("location")}
 
 
 async def _issue_tokens(

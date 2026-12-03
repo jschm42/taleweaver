@@ -76,4 +76,6 @@ class ExternalAuthState(Base, TimestampMixin):
     exchange_consumed_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Hash of the browser-bound cookie that started this login (login CSRF guard).
+    exchange_browser_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     metadata_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)

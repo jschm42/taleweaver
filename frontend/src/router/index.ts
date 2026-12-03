@@ -99,7 +99,16 @@ const router = createRouter({
   ],
 })
 
-const PUBLIC_ROUTE_NAMES = new Set(['login', 'register', 'setup', 'error', 'reset-password'])
+// The consent view handles its own sign-in redirect so the pending request
+// survives the round trip through the login page.
+const PUBLIC_ROUTE_NAMES = new Set([
+  'login',
+  'register',
+  'setup',
+  'error',
+  'reset-password',
+  'oauth-consent',
+])
 
 export function isPublicRoute(name: unknown): boolean {
   return typeof name === 'string' && PUBLIC_ROUTE_NAMES.has(name)
@@ -119,7 +128,7 @@ router.beforeEach(async (to, _from, next) => {
   }
 
   if (!authState.token) {
-    return next({ name: 'login' })
+    return next({ name: 'login', query: { redirect: to.fullPath } })
   }
 
   if (to.name === 'admin' && authState.user?.role !== 'admin') {

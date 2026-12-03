@@ -2,12 +2,18 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '@/composables/useApi'
+import { consumeOidcCode } from '@/composables/useOidcExchange'
+import { authState } from '@/store/auth'
 
 const route = useRoute()
 const router = useRouter()
 const loading = ref(true)
 const error = ref('')
 const pending = ref<any>(null)
+
+function consentPath(requestId: string): string {
+  return `/oauth/consent?request_id=${encodeURIComponent(requestId)}`
+}
 
 onMounted(async () => {
   const requestId = typeof route.query.request_id === 'string' ? route.query.request_id : ''
@@ -17,8 +23,24 @@ onMounted(async () => {
     return
   }
   try {
+    await consumeOidcCode(route.query)
+  } catch (e) {
+    console.error('OIDC exchange failed:', e)
+    error.value = 'Single sign-on failed. Please try again.'
+    loading.value = false
+    return
+  }
+  if (!authState.token) {
+    await router.replace({ name: 'login', query: { redirect: consentPath(requestId) } })
+    return
+  }
+  try {
     pending.value = await api.getOAuthPending(requestId)
   } catch (e: any) {
+    if (e?.status === 401) {
+      await router.replace({ name: 'login', query: { redirect: consentPath(requestId) } })
+      return
+    }
     error.value = e?.message || 'Authorization request not found or expired.'
   } finally {
     loading.value = false

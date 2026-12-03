@@ -315,12 +315,13 @@ async def test_mcp_oauth_metadata_and_dcr_and_internal_token(client, setup_test_
     pending_loc = urlparse(authorize.headers["location"])
     request_id = parse_qs(pending_loc.query)["request_id"][0]
     pending = await client.get(
-        f"/oauth/authorize/pending/{request_id}", headers={"Authorization": f"Bearer {user_token}"}
+        f"/api/oauth/authorize/pending/{request_id}",
+        headers={"Authorization": f"Bearer {user_token}"},
     )
     assert pending.status_code == 200
     csrf = pending.json()["csrf_token"]
     decision = await client.post(
-        "/oauth/authorize/decision",
+        "/api/oauth/authorize/decision",
         headers={"Authorization": f"Bearer {user_token}"},
         json={"request_id": request_id, "csrf_token": csrf, "approve": True},
     )
@@ -547,10 +548,11 @@ async def test_mcp_oauth_scope_fallback_is_read_only(client, setup_test_db):
     )
     request_id = parse_qs(urlparse(authorize.headers["location"]).query)["request_id"][0]
     pending = await client.get(
-        f"/oauth/authorize/pending/{request_id}", headers={"Authorization": f"Bearer {user_token}"}
+        f"/api/oauth/authorize/pending/{request_id}",
+        headers={"Authorization": f"Bearer {user_token}"},
     )
     decision = await client.post(
-        "/oauth/authorize/decision",
+        "/api/oauth/authorize/decision",
         headers={"Authorization": f"Bearer {user_token}"},
         json={
             "request_id": request_id,
@@ -638,11 +640,11 @@ async def test_oauth_authorize_requires_consent_and_csrf(client, setup_test_db):
     assert "/oauth/consent" in authorize.headers["location"]
     request_id = parse_qs(urlparse(authorize.headers["location"]).query)["request_id"][0]
     pending = await client.get(
-        f"/oauth/authorize/pending/{request_id}", headers={"Authorization": f"Bearer {token}"}
+        f"/api/oauth/authorize/pending/{request_id}", headers={"Authorization": f"Bearer {token}"}
     )
     assert pending.status_code == 200
     bad = await client.post(
-        "/oauth/authorize/decision",
+        "/api/oauth/authorize/decision",
         headers={"Authorization": f"Bearer {token}"},
         json={"request_id": request_id, "csrf_token": "bad", "approve": True},
     )
@@ -771,10 +773,11 @@ async def test_authorization_code_single_use(client, setup_test_db):
     )
     request_id = parse_qs(urlparse(authorize.headers["location"]).query)["request_id"][0]
     pending = await client.get(
-        f"/oauth/authorize/pending/{request_id}", headers={"Authorization": f"Bearer {user_token}"}
+        f"/api/oauth/authorize/pending/{request_id}",
+        headers={"Authorization": f"Bearer {user_token}"},
     )
     decision = await client.post(
-        "/oauth/authorize/decision",
+        "/api/oauth/authorize/decision",
         headers={"Authorization": f"Bearer {user_token}"},
         json={
             "request_id": request_id,
@@ -795,3 +798,240 @@ async def test_authorization_code_single_use(client, setup_test_db):
     assert ok.status_code == 200
     replay = await client.post("/oauth/token", data=body)
     assert replay.status_code == 400
+
+
+async def _seed_internal_oauth(db) -> None:
+    await seed_server_settings(
+        db,
+        auth_settings=normalize_auth_settings(
+            {"mcp_oauth": {"internal_enabled": True, "allow_dynamic_client_registration": True}}
+        ),
+        mcp_settings={
+            "enabled": True,
+            "features": {
+                "read_adventures": True,
+                "read_sessions": True,
+                "edit_adventures": False,
+                "generate_adventures": False,
+                "generate_media": False,
+                "diagnostics": True,
+            },
+            "allow_destructive": False,
+            "allow_cross_user_access": False,
+        },
+    )
+    db.add(User(username="consent-user", hashed_password="x", role="admin"))
+    db.add(User(username="other-user", hashed_password="x", role="user"))
+    await db.commit()
+
+
+async def _register_client(client) -> str:
+    reg = await client.post(
+        "/oauth/register",
+        json={
+            "client_name": "Browser Client",
+            "redirect_uris": ["http://127.0.0.1/cb"],
+            "token_endpoint_auth_method": "none",
+        },
+    )
+    assert reg.status_code == 200
+    return reg.json()["client_id"]
+
+
+def _authorize_params(client_id: str, challenge: str) -> dict:
+    return {
+        "response_type": "code",
+        "client_id": client_id,
+        "redirect_uri": "http://127.0.0.1/cb",
+        "state": "s",
+        "scope": "mcp:read",
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+    }
+
+
+async def test_authorize_without_bearer_binds_consent_to_current_user(client, setup_test_db):
+    """A browser navigation has no Bearer header; the SPA binds the pending request."""
+    async with TestSessionLocal() as db:
+        await _seed_internal_oauth(db)
+    client_id = await _register_client(client)
+    verifier = "verifier-123456789012345678901234567890"
+    params = _authorize_params(client_id, pkce_s256(verifier))
+
+    # 1. Browser navigation without an Authorization header still reaches consent.
+    authorize = await client.get("/oauth/authorize", params=params, follow_redirects=False)
+    assert authorize.status_code == 302
+    consent = urlparse(authorize.headers["location"])
+    assert consent.path == "/oauth/consent"
+    request_id = parse_qs(consent.query)["request_id"][0]
+
+    # 2. The consent data endpoint requires the app token and binds the request.
+    unauthenticated = await client.get(f"/api/oauth/authorize/pending/{request_id}")
+    assert unauthenticated.status_code == 401
+
+    from backend.core.auth import create_access_token
+
+    owner_token = create_access_token({"sub": "consent-user"})
+    other_token = create_access_token({"sub": "other-user"})
+    pending = await client.get(
+        f"/api/oauth/authorize/pending/{request_id}",
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+    assert pending.status_code == 200
+
+    # 3. Another account cannot approve a request bound to someone else.
+    forbidden = await client.get(
+        f"/api/oauth/authorize/pending/{request_id}",
+        headers={"Authorization": f"Bearer {other_token}"},
+    )
+    assert forbidden.status_code == 404
+
+    # 4. A different browser session without the app token is redirected to login.
+    from httpx import ASGITransport
+    from httpx import AsyncClient as HttpxClient
+
+    from backend.main import app
+
+    async with HttpxClient(transport=ASGITransport(app=app), base_url="http://test") as other:
+        other_pending = await other.get(f"/api/oauth/authorize/pending/{request_id}")
+        assert other_pending.status_code == 401
+
+    decision = await client.post(
+        "/api/oauth/authorize/decision",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        json={
+            "request_id": request_id,
+            "csrf_token": pending.json()["csrf_token"],
+            "approve": True,
+        },
+    )
+    assert decision.status_code == 200
+    assert "code=" in decision.json()["redirect_to"]
+
+
+async def test_oidc_exchange_is_bound_to_starting_browser(client, setup_test_db, monkeypatch):
+    async with TestSessionLocal() as db:
+        priv, jwks = await _enable_oidc(db)
+
+    class FakeClient(_FakeAsyncClient):
+        pass
+
+    FakeClient.jwks = jwks
+    FakeClient.priv = priv
+    FakeClient.nonce = None
+
+    from backend.api.routes import oauth_api
+
+    monkeypatch.setattr(oauth_api.httpx, "AsyncClient", lambda *a, **k: FakeClient())
+
+    login = await client.get("/api/auth/oidc/login?redirect=/play", follow_redirects=False)
+    assert login.status_code == 302
+    assert "tw_oidc_login" in client.cookies
+    state = parse_qs(urlparse(login.headers["location"]).query)["state"][0]
+    async with TestSessionLocal() as db:
+        from backend.models.oauth_session import ExternalAuthState
+
+        st = (
+            (await db.execute(__import__("sqlalchemy").select(ExternalAuthState))).scalars().first()
+        )
+        FakeClient.nonce = st.nonce
+    callback = await client.get(
+        f"/api/auth/oidc/callback?code=abc&state={state}", follow_redirects=False
+    )
+    assert callback.status_code == 302
+    code = parse_qs(urlparse(callback.headers["location"]).query)["oidc_code"][0]
+
+    # A different browser (no cookie) cannot redeem the code.
+    browser_cookie = client.cookies.get("tw_oidc_login")
+    client.cookies.clear()
+    stolen = await client.post("/api/auth/oidc/exchange", json={"code": code})
+    assert stolen.status_code == 400
+    client.cookies.set("tw_oidc_login", browser_cookie, path="/api/auth/oidc")
+
+    exchange = await client.post("/api/auth/oidc/exchange", json={"code": code})
+    assert exchange.status_code == 200
+    assert "access_token" in exchange.json()
+
+    replay = await client.post("/api/auth/oidc/exchange", json={"code": code})
+    assert replay.status_code == 400
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "/\t/evil.example",
+        "/\\evil.example",
+        "/%09/evil.example",
+        "/%2F/evil.example",
+        "/%5Cevil.example",
+        "//evil.example",
+        "https://evil.example",
+        "/\n/evil.example",
+    ],
+)
+async def test_is_safe_redirect_path_rejects_obfuscated_hosts(value):
+    from backend.api.routes.oauth_api.common import is_safe_redirect_path
+
+    assert is_safe_redirect_path(value) == "/"
+
+
+async def test_is_safe_redirect_path_allows_relative_paths():
+    from backend.api.routes.oauth_api.common import is_safe_redirect_path
+
+    assert is_safe_redirect_path("/play?x=1#frag") == "/play?x=1#frag"
+    assert is_safe_redirect_path(None) == "/"
+
+
+@pytest.mark.parametrize(
+    ("uri", "expected"),
+    [
+        ("https://selfhosted.lan/cb", True),
+        ("https://192.168.1.10/cb", True),
+        ("http://localhost/cb", True),
+        ("cursor://anysphere.cursor-mcp/oauth/callback", True),
+        ("vscode://example/callback", True),
+        ("io.github.jschm42.taleweaver:/oauth/callback", True),
+        ("io.github.jschm42.taleweaver://oauth/callback", True),
+        ("javascript:alert(1)", False),
+        ("data:text/html,evil", False),
+        ("https://example.com/cb#frag", False),
+        ("http://example.com/cb", False),
+    ],
+)
+async def test_valid_redirect_uri_supports_native_and_private_clients(uri, expected):
+    from backend.api.routes.oauth_api.common import _valid_redirect_uri
+
+    assert _valid_redirect_uri(uri) is expected
+
+
+async def test_public_json_rejects_non_public_urls():
+    from backend.core.oauth_common import fetch_public_json
+
+    for url in ("http://example.com/x", "https://localhost/x", "https://127.0.0.1/x"):
+        with pytest.raises(ValueError):
+            await fetch_public_json(url)
+
+
+async def test_build_url_appends_before_fragment():
+    from backend.core.oauth_common import build_url
+
+    assert build_url("/play?x=1#frag", {"code": "c"}) == "/play?x=1&code=c#frag"
+    assert build_url("/play#frag", {"code": "c"}) == "/play?code=c#frag"
+
+
+async def test_streamed_json_response_enforces_byte_cap():
+    from backend.core.oauth_common import _read_json_response
+
+    class BigResponse:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        async def aiter_bytes(self):
+            yield b'{"value": "'
+            yield b"x" * 64
+            yield b'"}'
+
+    with pytest.raises(ValueError):
+        await _read_json_response(BigResponse(), url="https://example.com", max_bytes=32)

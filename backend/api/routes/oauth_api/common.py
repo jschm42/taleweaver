@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import ipaddress
 import secrets
-import socket
 from typing import Any, Optional
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse, urlsplit
 
 from fastapi import HTTPException, Request
 from sqlalchemy import select
@@ -17,12 +15,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.core.auth_settings import normalize_auth_settings
 from backend.core.config import settings
 from backend.core.global_settings import read_server_settings
-from backend.core.oauth_common import fetch_json
+from backend.core.oauth_common import fetch_public_json
 from backend.models.oauth_client import OAuthClient
 
 SCOPES_SUPPORTED = ["openid", "profile", "email", "mcp:read", "mcp:write"]
 CLIENT_AUTH_NONE = "none"
-_MCP_SCOPE_FALLBACK = {"read_adventures", "read_sessions", "diagnostics"}
+_DANGEROUS_REDIRECT_SCHEMES = {"javascript", "data", "file", "vbscript", "blob", "about"}
 
 
 def base_url(request: Request) -> str:
@@ -38,16 +36,36 @@ def canonical_resource(request: Request) -> str:
     return f"{base_url(request)}/mcp"
 
 
+def _has_control_characters(value: str) -> bool:
+    return any(ord(char) < 0x20 or ord(char) == 0x7F for char in value)
+
+
+def _is_unsafe_redirect_candidate(value: str) -> bool:
+    if not value.startswith("/") or value.startswith("//"):
+        return True
+    if "\\" in value or _has_control_characters(value):
+        return True
+    parsed = urlsplit(value)
+    return bool(parsed.scheme or parsed.netloc)
+
+
 def is_safe_redirect_path(value: str | None) -> str:
-    """Allow only same-origin relative paths for post-login redirects."""
+    """Allow only same-origin relative paths for post-login redirects.
+
+    Checks both the raw and percent-decoded value so encoded control
+    characters, backslashes, and encoded slashes cannot turn a relative
+    path into a protocol-relative redirect.
+    """
     if not value or not isinstance(value, str):
         return "/"
-    value = value.strip()
-    if not value.startswith("/") or value.startswith("//") or value.startswith("/\\"):
+    candidate = value.strip()
+    if not candidate.startswith("/"):
         return "/"
-    if "://" in value or "\n" in value or "\r" in value:
+    if _is_unsafe_redirect_candidate(candidate):
         return "/"
-    return value
+    if _is_unsafe_redirect_candidate(unquote(candidate)):
+        return "/"
+    return candidate
 
 
 def validate_resource(raw: Optional[str], canonical: str) -> str:
@@ -65,80 +83,32 @@ async def auth_settings(db: AsyncSession) -> dict[str, Any]:
     return normalize_auth_settings(server.auth_settings)
 
 
-def _is_disallowed_address(address: ipaddress._BaseAddress) -> bool:
-    return bool(
-        address.is_private
-        or address.is_loopback
-        or address.is_link_local
-        or address.is_reserved
-        or address.is_multicast
-        or address.is_unspecified
-    )
-
-
-def _host_is_public(hostname: str) -> bool:
-    """Resolve a hostname and reject any disallowed target address."""
-    try:
-        ip = ipaddress.ip_address(hostname)
-        return not _is_disallowed_address(ip)
-    except ValueError:
-        pass
-    try:
-        infos = socket.getaddrinfo(hostname, 443, type=socket.SOCK_STREAM)
-    except OSError:
-        return False
-    if not infos:
-        return False
-    for info in infos:
-        sockaddr = info[4]
-        ip_text = sockaddr[0]
-        try:
-            address = ipaddress.ip_address(ip_text.split("%", 1)[0])
-        except ValueError:
-            return False
-        if _is_disallowed_address(address):
-            return False
-    return True
-
-
-def is_public_https_url(value: str) -> bool:
-    """Reject non-HTTPS, local/private, or fragment-bearing CIMD URLs."""
-    parsed = urlparse(value)
-    if parsed.scheme != "https" or not parsed.netloc or parsed.fragment or parsed.username:
-        return False
-    hostname = parsed.hostname or ""
-    if not hostname or hostname.lower() == "localhost" or hostname.endswith(".local"):
-        return False
-    return _host_is_public(hostname)
-
-
 def _valid_redirect_uri(uri: str) -> bool:
+    """Validate a client redirect target.
+
+    The redirect URI is only used as a browser redirect target and is never
+    fetched, so private network addresses are fine (self-hosted clients).
+    RFC 8252 private-use schemes used by native and mobile apps are accepted
+    as well, including reverse-DNS names such as
+    ``io.github.jschm42.taleweaver:/oauth/callback``.
+    """
     parsed = urlparse(uri)
-    if parsed.fragment:
+    if parsed.fragment or not parsed.scheme or parsed.username or parsed.password:
         return False
-    if parsed.scheme == "https":
-        return _host_is_public(parsed.hostname or "")
-    if parsed.scheme == "http":
+    scheme = parsed.scheme.lower()
+    if scheme in _DANGEROUS_REDIRECT_SCHEMES:
+        return False
+    if scheme == "https":
+        return bool(parsed.hostname)
+    if scheme == "http":
         host = (parsed.hostname or "").lower()
         return host in {"localhost", "127.0.0.1", "::1"}
-    return False
+    # Private-use scheme for a native app, e.g. cursor://... or the
+    # reverse-DNS io.github.jschm42.taleweaver:/oauth/callback.
+    return bool(parsed.netloc or parsed.path)
 
 
-async def get_client(db: AsyncSession, client_id: str) -> OAuthClient | None:  # noqa: PLR0911
-    """Resolve a registered client or a Client ID Metadata Document."""
-    row = (
-        await db.execute(select(OAuthClient).where(OAuthClient.client_id == client_id))
-    ).scalar_one_or_none()
-    if row is not None:
-        return row
-    if not is_public_https_url(client_id):
-        return None
-    try:
-        document = await fetch_json(
-            client_id, follow_redirects=False, max_bytes=65536, cache_ttl=300
-        )
-    except Exception:
-        return None
+def _client_from_document(client_id: str, document: dict[str, Any]) -> OAuthClient | None:
     if str(document.get("client_id") or "") != client_id:
         return None
     redirect_uris = document.get("redirect_uris")
@@ -157,6 +127,24 @@ async def get_client(db: AsyncSession, client_id: str) -> OAuthClient | None:  #
         is_confidential=False,
         is_dynamic=False,
     )
+
+
+async def _client_from_metadata_document(client_id: str) -> OAuthClient | None:
+    try:
+        document = await fetch_public_json(client_id, max_bytes=65_536, cache_ttl=300)
+    except Exception:
+        return None
+    return _client_from_document(client_id, document)
+
+
+async def get_client(db: AsyncSession, client_id: str) -> OAuthClient | None:
+    """Resolve a registered client or a Client ID Metadata Document."""
+    row = (
+        await db.execute(select(OAuthClient).where(OAuthClient.client_id == client_id))
+    ).scalar_one_or_none()
+    if row is not None:
+        return row
+    return await _client_from_metadata_document(client_id)
 
 
 def client_secret_ok(client: OAuthClient, secret: Optional[str]) -> bool:

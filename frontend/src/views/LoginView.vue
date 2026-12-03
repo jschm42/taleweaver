@@ -5,6 +5,7 @@ import { api, type BootstrapStatus } from '@/composables/useApi'
 import { useBackendStatus } from '@/composables/useBackendStatus'
 import { authState, setToken } from '@/store/auth'
 import { configState, isAppVersionKnown, refreshConfig } from '@/store/config'
+import { consumeOidcCode } from '@/composables/useOidcExchange'
 import BackgroundSlideshow from '@/components/common/BackgroundSlideshow.vue'
 import BackgroundMusic from '@/components/common/BackgroundMusic.vue'
 import RecoveryCodeForm from '@/components/auth/RecoveryCodeForm.vue'
@@ -52,21 +53,15 @@ function startOidcLogin() {
 }
 
 onMounted(async () => {
-  const oidcCode = typeof route.query.oidc_code === 'string' ? route.query.oidc_code : ''
-  if (oidcCode) {
-    try {
-      const res = await api.exchangeOidcCode(oidcCode)
-      setToken(res.access_token, true)
-      window.history.replaceState({}, document.title, window.location.pathname)
-      authState.isAuthenticated = true
-      authState.isInitialized = true
+  try {
+    if (await consumeOidcCode(route.query)) {
       await refreshConfig().catch(() => {})
       router.push(safeRedirectTarget(route.query.redirect))
       return
-    } catch (err) {
-      console.error('OIDC exchange failed:', err)
-      error.value = 'Single sign-on failed. Please try again.'
     }
+  } catch (err) {
+    console.error('OIDC exchange failed:', err)
+    error.value = 'Single sign-on failed. Please try again.'
   }
 
   const savedUsername = localStorage.getItem('remembered_username')
@@ -115,8 +110,19 @@ function loginErrorMessage(err: any): string {
 
 function safeRedirectTarget(raw: unknown): string {
   if (typeof raw !== 'string') return '/'
-  if (!raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) return '/'
-  return raw
+  const value = raw.trim()
+  if (!value.startsWith('/')) return '/'
+  const candidates = [value]
+  try {
+    candidates.push(decodeURIComponent(value))
+  } catch {
+    return '/'
+  }
+  for (const candidate of candidates) {
+    if (candidate.startsWith('//') || candidate.includes('\\')) return '/'
+    if (/[\u0000-\u001f\u007f]/.test(candidate)) return '/'
+  }
+  return value
 }
 
 async function completeSignIn(token: string) {
@@ -139,16 +145,6 @@ async function completeSignIn(token: string) {
     console.error('Failed to refresh config after login:', confErr)
   }
 
-  const oauthAuthorize = typeof route.query.oauth_authorize === 'string' ? route.query.oauth_authorize : ''
-  if (oauthAuthorize) {
-    try {
-      const u = new URL(oauthAuthorize, window.location.origin)
-      if (u.origin === window.location.origin && u.pathname.startsWith('/oauth/authorize')) {
-        window.location.href = u.pathname + u.search
-        return
-      }
-    } catch {}
-  }
   router.push(safeRedirectTarget(route.query.redirect))
 }
 

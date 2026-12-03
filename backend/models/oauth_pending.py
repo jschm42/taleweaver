@@ -19,7 +19,8 @@ class OAuthPendingAuthorization(Base, TimestampMixin):
         String(36), primary_key=True, default=lambda: str(uuid6.uuid7())
     )
     request_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
-    user_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    # Bound to a user only after an authenticated SPA consent screen fetches it.
+    user_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True, index=True)
     client_id: Mapped[str] = mapped_column(String(128), nullable=False)
     client_name: Mapped[str] = mapped_column(String(200), nullable=False)
     redirect_uri: Mapped[str] = mapped_column(Text, nullable=False)

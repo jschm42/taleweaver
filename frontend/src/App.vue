@@ -52,7 +52,7 @@ async function checkAuth() {
     } else {
       // Only redirect to login if we are not already on a public page
       if (!isPublicRoute(route.name)) {
-        router.push('/login')
+        router.push({ name: 'login', query: { redirect: route.fullPath } })
       }
     }
     authState.isInitialized = true
