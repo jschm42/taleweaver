@@ -51,6 +51,7 @@ export interface BootstrapAuthConfig {
     auto_discover: boolean
     pkce_s256: boolean
     disable_password_login: boolean
+    auto_approve_users: boolean
     username_claim: string
     email_claim: string
     name_claim: string
@@ -64,6 +65,7 @@ export interface BootstrapAuthConfig {
     external_audience: string
     external_jwks_url: string
     external_client_id: string
+    external_auto_provision: boolean
   }
 }
 

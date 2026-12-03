@@ -12,6 +12,7 @@ from jwt import PyJWK
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.core.external_identity import create_linked_user, resolve_linked_user
 from backend.core.mcp_settings import normalize_utc
 from backend.core.oauth_common import (
     discover_oauth_authorization_server,
@@ -20,7 +21,6 @@ from backend.core.oauth_common import (
     utc_now,
 )
 from backend.core.oauth_keys import decode_oauth_jwt
-from backend.models.external_identity import ExternalIdentity
 from backend.models.oauth_key import OAuthSigningKey
 from backend.models.oauth_session import OAuthToken
 from backend.models.user import User
@@ -138,7 +138,7 @@ async def validate_internal_oauth_token(
     if row is None:
         return None
     user = await db.get(User, row.user_id)
-    if user is None:
+    if user is None or user.is_active is False:
         return None
     return OAuthPrincipal(
         user=user,
@@ -159,6 +159,46 @@ def _external_config(auth_settings: dict[str, Any]) -> tuple[str, str] | None:
     return issuer, audience
 
 
+def _external_client_allowed(cfg: dict[str, Any], claims: dict[str, Any]) -> bool:
+    """Enforce the optional ``external_client_id`` restriction.
+
+    Without it any other client of the same issuer could present a token that
+    carries the configured audience.
+    """
+    expected = str(cfg.get("external_client_id") or "").strip()
+    if not expected:
+        return True
+    presented = str(claims.get("azp") or claims.get("client_id") or "")
+    return presented == expected
+
+
+async def _decode_external(
+    raw_token: str, cfg: dict[str, Any], issuer: str, audience: str
+) -> dict[str, Any]:
+    """Verify an external JWT against the issuer JWKS."""
+    meta = await _discover_meta_cached(issuer)
+    jwks_uri = str(cfg.get("external_jwks_url") or meta.get("jwks_uri") or "")
+    if not jwks_uri:
+        raise ValueError("Issuer metadata has no jwks_uri")
+    jwks = await _get_jwks(jwks_uri)
+    header = jwt.get_unverified_header(raw_token)
+    kid = str(header.get("kid") or "")
+    keys = jwks.get("keys") or []
+    key_data = next((key for key in keys if not kid or key.get("kid") == kid), None)
+    if key_data is None:
+        raise ValueError("No matching JWKS key")
+    jwk = PyJWK.from_dict(key_data)
+    algorithm = jwk.algorithm_name or str(header.get("alg") or "RS256")
+    return jwt.decode(
+        raw_token,
+        jwk.key,
+        algorithms=[algorithm],
+        audience=audience,
+        issuer=issuer,
+        options={"require": ["exp", "iss", "sub"], "verify_aud": True},
+    )
+
+
 async def _external_claims(raw_token: str, auth_settings: dict[str, Any]) -> dict[str, Any] | None:
     """Verify an external OAuth/OIDC JWT using discovered issuer metadata."""
     config = _external_config(auth_settings)
@@ -167,55 +207,23 @@ async def _external_claims(raw_token: str, auth_settings: dict[str, Any]) -> dic
     issuer, audience = config
     cfg = auth_settings.get("mcp_oauth") or {}
     try:
-        meta = await _discover_meta_cached(issuer)
-        jwks_uri = str(cfg.get("external_jwks_url") or meta.get("jwks_uri") or "")
-        if not jwks_uri:
-            return None
-        jwks = await _get_jwks(jwks_uri)
-        header = jwt.get_unverified_header(raw_token)
-        kid = str(header.get("kid") or "")
-        keys = jwks.get("keys") or []
-        key_data = next((k for k in keys if not kid or k.get("kid") == kid), None)
-        if key_data is None:
-            return None
-        jwk = PyJWK.from_dict(key_data)
-        alg = jwk.algorithm_name or str(header.get("alg") or "RS256")
-        claims = jwt.decode(
-            raw_token,
-            jwk.key,
-            algorithms=[alg],
-            audience=audience,
-            issuer=issuer,
-            options={"require": ["exp", "iss", "sub"], "verify_aud": True},
-        )
+        claims = await _decode_external(raw_token, cfg, issuer, audience)
     except Exception:
         return None
-    return claims if normalize_issuer(str(claims.get("iss") or "")) == issuer else None
+    if normalize_issuer(str(claims.get("iss") or "")) != issuer:
+        return None
+    return claims if _external_client_allowed(cfg, claims) else None
 
 
 async def _provision_external_user(
     db: AsyncSession, *, issuer: str, sub: str, claims: dict[str, Any]
 ) -> User:
-    """Create a passwordless local user for a verified external identity."""
-    username = str(claims.get("preferred_username") or claims.get("email") or f"mcp-{sub}")[:50]
-    base = username
-    index = 1
-    while (await db.execute(select(User).where(User.username == username))).scalar_one_or_none():
-        suffix = f"-{index}"
-        username = f"{base[: max(1, 50 - len(suffix))]}{suffix}"
-        index += 1
-    user = User(username=username, hashed_password=None, role="user")
-    db.add(user)
-    await db.flush()
-    db.add(
-        ExternalIdentity(
-            user_id=user.id,
-            issuer=issuer,
-            subject=sub,
-            email=claims.get("email"),
-            name=claims.get("name") or claims.get("preferred_username"),
-        )
-    )
+    """Create a passwordless local user for a verified external identity.
+
+    Opt-in only: the admin enabled ``external_auto_provision``, so the account
+    is active right away.
+    """
+    user = await create_linked_user(db, issuer=issuer, subject=sub, claims=claims, is_active=True)
     await db.commit()
     await db.refresh(user)
     return user
@@ -240,15 +248,8 @@ async def validate_external_oauth_token(
     sub = str(claims.get("sub") or "")
     if not sub:
         return None
-    ext_row = (
-        await db.execute(
-            select(ExternalIdentity).where(
-                ExternalIdentity.issuer == issuer, ExternalIdentity.subject == sub
-            )
-        )
-    ).scalar_one_or_none()
-    user = await db.get(User, ext_row.user_id) if ext_row else None
-    if not user:
+    user = await resolve_linked_user(db, issuer, sub)
+    if user is None:
         cfg = auth_settings.get("mcp_oauth") or {}
         if not cfg.get("external_auto_provision"):
             return None

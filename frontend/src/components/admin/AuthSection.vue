@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { Shield } from 'lucide-vue-next'
 import PageHeader from '@/components/workbench/PageHeader.vue'
-import UiButton from '@/components/ui/UiButton.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiField from '@/components/ui/UiField.vue'
 import UiInput from '@/components/ui/UiInput.vue'
@@ -23,6 +21,7 @@ interface AuthSettings {
     auto_discover: boolean
     pkce_s256: boolean
     disable_password_login: boolean
+    auto_approve_users: boolean
     username_claim: string
     email_claim: string
     name_claim: string
@@ -58,6 +57,7 @@ const draft = useDraft<AuthSettings>({
     auto_discover: true,
     pkce_s256: true,
     disable_password_login: false,
+    auto_approve_users: false,
     username_claim: 'preferred_username',
     email_claim: 'email',
     name_claim: 'name',
@@ -135,7 +135,12 @@ onMounted(load)
         <UiToggle v-model="clearClientSecret" label="Clear stored client secret" />
         <UiToggle v-model="draft.current.value.oidc.auto_discover" label="Use OIDC auto-discovery" />
         <UiToggle v-model="draft.current.value.oidc.pkce_s256" label="Require PKCE S256" :disabled="true" description="Required by this implementation." />
-        <UiToggle v-model="draft.current.value.oidc.disable_password_login" label="Disable login form / password login" description="SSO-only mode for interactive login." />
+        <UiToggle
+          v-model="draft.current.value.oidc.auto_approve_users"
+          label="Auto-approve new SSO users"
+          description="Off by default: accounts provisioned on first SSO login stay inactive until an admin approves them."
+        />
+        <UiToggle v-model="draft.current.value.oidc.disable_password_login" label="Disable login form / password login" description="SSO-only mode for interactive login. Requires an admin with a linked SSO account." />
       </div>
     </UiCard>
 
@@ -148,6 +153,9 @@ onMounted(load)
         <UiField label="External issuer URL"><UiInput v-model="draft.current.value.mcp_oauth.external_issuer_url" placeholder="https://keycloak.example/realms/taleweaver" /></UiField>
         <UiField label="External audience"><UiInput v-model="draft.current.value.mcp_oauth.external_audience" placeholder="taleweaver-mcp" /></UiField>
         <UiField label="External JWKS URL (optional)"><UiInput v-model="draft.current.value.mcp_oauth.external_jwks_url" placeholder="Auto-discovered when empty" /></UiField>
+        <UiField label="External client ID (optional)">
+          <UiInput v-model="draft.current.value.mcp_oauth.external_client_id" placeholder="Only accept tokens minted for this client" />
+        </UiField>
         <UiToggle v-model="draft.current.value.mcp_oauth.external_auto_provision" label="Auto-provision users for external MCP tokens" description="When enabled, a verified external issuer+subject can create a passwordless local user if no linked identity exists. Keep disabled for shared IdPs unless audience and access are tightly controlled." />
       </div>
     </UiCard>

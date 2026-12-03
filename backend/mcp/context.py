@@ -20,6 +20,11 @@ from backend.core.mcp_settings import (
     token_status,
     verify_mcp_token_hash,
 )
+from backend.core.public_url import (
+    canonical_mcp_resource,
+    protected_resource_metadata_url,
+    public_base_url,
+)
 from backend.models.base import utc_now
 from backend.models.mcp_token import McpToken
 from backend.models.user import User
@@ -67,10 +72,14 @@ class McpRequestContext:
 
 
 def _mcp_resource_urls(request: Request | None) -> tuple[str | None, str | None]:
+    """Return the public issuer and canonical MCP resource for this request.
+
+    Both must match what the internal OAuth server puts into ``iss``/``aud``,
+    otherwise proxied deployments reject their own tokens.
+    """
     if request is None:
         return None, None
-    base = str(request.base_url).rstrip("/")
-    return base, f"{base}/mcp"
+    return public_base_url(request), canonical_mcp_resource(request)
 
 
 def _www_authenticate(
@@ -79,8 +88,8 @@ def _www_authenticate(
     parts = ["Bearer"]
     _, resource = _mcp_resource_urls(request)
     if request is not None:
-        base = str(request.base_url).rstrip("/")
-        parts.append(f'resource_metadata="{base}/.well-known/oauth-protected-resource"')
+        metadata_url = protected_resource_metadata_url(request)
+        parts.append(f'resource_metadata="{metadata_url}"')
         parts.append('scope="mcp:read"')
     if resource:
         parts.append(f'resource="{resource}"')

@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { authState, clearAuth } from '@/store/auth'
 import { configState, refreshConfig } from '@/store/config'
 import { api } from '@/composables/useApi'
+import { consumeOidcCode, oidcExchangeErrorMessage } from '@/composables/useOidcExchange'
 import { isPublicRoute } from '@/router'
 import GlobalHeader from '@/components/GlobalHeader.vue'
 import SetupWizardModal from '@/components/setup-wizard/SetupWizardModal.vue'
@@ -23,6 +24,18 @@ function updateAppHeight() {
 }
 
 async function checkAuth() {
+  // Redeem a one-time OIDC login code before the auth decision. Otherwise the
+  // guard sends the browser to /login with the code nested inside ?redirect=...
+  // and it is never exchanged.
+  try {
+    await consumeOidcCode()
+  } catch (err) {
+    console.error('OIDC exchange failed:', err)
+    authState.isInitialized = true
+    await router.replace({ name: 'login', query: { auth_error: oidcExchangeErrorMessage(err) } })
+    return
+  }
+
   // Always check bootstrap status first to know if we need setup
   let bootstrap = { has_admin: false, has_users: false, app_version: '' }
   try {

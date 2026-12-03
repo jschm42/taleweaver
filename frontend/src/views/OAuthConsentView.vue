@@ -23,7 +23,7 @@ onMounted(async () => {
     return
   }
   try {
-    await consumeOidcCode(route.query)
+    await consumeOidcCode()
   } catch (e) {
     console.error('OIDC exchange failed:', e)
     error.value = 'Single sign-on failed. Please try again.'

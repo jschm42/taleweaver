@@ -358,6 +358,9 @@ async def _refresh_token_grant(
     expires_at = normalize_utc(row.expires_at)
     if expires_at and expires_at < utc_now():
         raise HTTPException(status_code=400, detail="invalid_grant")
+    user = await db.get(User, row.user_id)
+    if user is None or user.is_active is False:
+        raise HTTPException(status_code=400, detail="invalid_grant")
     requested_resource = form.get("resource") or row.resource
     resource = validate_resource(str(requested_resource) if requested_resource else None, canonical)
     revoke = await db.execute(

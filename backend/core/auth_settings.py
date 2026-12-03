@@ -16,6 +16,9 @@ class OidcSettings(BaseModel):
     auto_discover: bool = True
     pkce_s256: bool = True
     disable_password_login: bool = False
+    # Newly provisioned SSO users stay inactive until an admin approves them,
+    # unless the administrator explicitly opts into auto-approval.
+    auto_approve_users: bool = False
     username_claim: str = "preferred_username"
     email_claim: str = "email"
     name_claim: str = "name"

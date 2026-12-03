@@ -8,21 +8,11 @@ from typing import Any, Optional
 import httpx
 import jwt
 from jwt.algorithms import ECAlgorithm, RSAAlgorithm
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.core.external_identity import create_linked_user, resolve_linked_user
 from backend.core.oauth_common import build_url
-from backend.models.external_identity import ExternalIdentity
 from backend.models.user import User
-
-
-def pick_claim(claims: dict[str, Any], *keys: str) -> Optional[str]:
-    """Return the first non-empty string claim from ``keys``."""
-    for key in keys:
-        value = claims.get(key)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
-    return None
 
 
 def build_authorization_url(
@@ -157,52 +147,25 @@ async def link_or_create_user(
     issuer: str,
     oidc: dict[str, Any],
 ) -> User:
-    """Return the linked user, provisionally creating a passwordless one when needed."""
+    """Return the linked user, provisioning a passwordless one when needed.
+
+    Newly provisioned SSO users start inactive unless the administrator opted
+    into auto-approval, so they join the same approval queue as self-registered
+    accounts.
+    """
     subject = str(claims.get("sub") or "")
     if not subject:
         raise ValueError("OIDC user missing subject")
-    ext = (
-        await db.execute(
-            select(ExternalIdentity).where(
-                ExternalIdentity.issuer == issuer, ExternalIdentity.subject == subject
-            )
-        )
-    ).scalar_one_or_none()
-    if ext is not None:
-        user = await db.get(User, ext.user_id)
-        if user is not None:
-            return user
-
-    username = (
-        pick_claim(
-            claims,
-            str(oidc.get("username_claim") or "preferred_username"),
-            "preferred_username",
-            "email",
-            "name",
-        )
-        or f"oidc_{subject[:12]}"
+    user = await resolve_linked_user(db, issuer, subject)
+    if user is not None:
+        return user
+    return await create_linked_user(
+        db,
+        issuer=issuer,
+        subject=subject,
+        claims=claims,
+        username_claim=str(oidc.get("username_claim") or "preferred_username"),
+        email_claim=str(oidc.get("email_claim") or "email"),
+        name_claim=str(oidc.get("name_claim") or "name"),
+        is_active=bool(oidc.get("auto_approve_users")),
     )
-    base_username = "".join(ch for ch in username if ch.isalnum() or ch in "._- ")[:50].strip()
-    base_username = base_username or f"oidc_{subject[:12]}"
-    candidate = base_username
-    index = 1
-    while (await db.execute(select(User.id).where(User.username == candidate))).first() is not None:
-        suffix = f"-{index}"
-        candidate = f"{base_username[: max(1, 50 - len(suffix))]}{suffix}"
-        index += 1
-    user = User(username=candidate, hashed_password=None, role="user")
-    db.add(user)
-    await db.flush()
-    db.add(
-        ExternalIdentity(
-            provider="oidc",
-            issuer=issuer,
-            subject=subject,
-            email=pick_claim(claims, str(oidc.get("email_claim") or "email"), "email"),
-            name=pick_claim(claims, str(oidc.get("name_claim") or "name"), "name"),
-            username_hint=candidate,
-            user_id=user.id,
-        )
-    )
-    return user

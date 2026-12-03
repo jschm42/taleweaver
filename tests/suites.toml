@@ -44,6 +44,7 @@ tests = [
     "test_users_api.py",
     "test_user_registration.py",
     "test_auth_oidc_mcp_oauth.py",
+    "test_oauth_review_hardening.py",
     "test_sandbox_*.py",
     "test_script_sandbox.py",
     "test_unicode_*.py",
@@ -491,6 +492,7 @@ description = "MCP server settings, access tokens, and protocol handlers"
 tests = [
     "test_mcp_*.py",
     "test_auth_oidc_mcp_oauth.py",
+    "test_oauth_review_hardening.py",
 ]
 sources = [
     "backend/core/auth_settings.py",

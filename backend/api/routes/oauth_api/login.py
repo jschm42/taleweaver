@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import logging
 import secrets
 from typing import Any
 
+import httpx
+import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import select, update
@@ -35,11 +38,19 @@ from backend.core.security import encryption_util
 from backend.models.oauth_session import ExternalAuthState
 from backend.models.user import User
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
 
 # Binds the one-time OIDC exchange code to the browser that started the login.
 _OIDC_LOGIN_COOKIE = "tw_oidc_login"
 _OIDC_COOKIE_PATH = "/api/auth/oidc"
+_LOGIN_ERROR_QUERY = "auth_error"
+
+
+def _login_error(message: str) -> RedirectResponse:
+    """Send the browser back to the login page with a readable SSO error."""
+    return RedirectResponse(build_url("/login", {_LOGIN_ERROR_QUERY: message}), status_code=302)
 
 
 async def _oidc_config(db: AsyncSession) -> dict[str, Any]:
@@ -102,18 +113,22 @@ async def oidc_login(request: Request, redirect: str = "/", db: AsyncSession = D
     return response
 
 
-@router.get("/auth/oidc/callback")
-async def oidc_callback(
-    request: Request, code: str, state: str, db: AsyncSession = Depends(get_db)
-):
-    config = await _oidc_config(db)
-    oidc, meta = config["oidc"], config["meta"]
-    response_issuer = request.query_params.get("iss")
-    if response_issuer and response_issuer.rstrip("/") != config["issuer"]:
-        raise HTTPException(status_code=400, detail="OIDC issuer mismatch")
-    if meta.get("authorization_response_iss_parameter_supported") and not response_issuer:
-        raise HTTPException(status_code=400, detail="Missing authorization response issuer")
+async def _consume_state(db: AsyncSession, state_row: ExternalAuthState) -> None:
+    """Atomically mark an OIDC login state as used."""
+    consume = await db.execute(
+        update(ExternalAuthState)
+        .where(
+            ExternalAuthState.id == state_row.id,
+            ExternalAuthState.consumed_at.is_(None),
+        )
+        .values(consumed_at=utc_now())
+    )
+    if (consume.rowcount or 0) != 1:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail="Invalid or expired OIDC state")
 
+
+async def _load_state(db: AsyncSession, state: str) -> ExternalAuthState:
     state_row = (
         await db.execute(
             select(ExternalAuthState).where(ExternalAuthState.state_hash == sha256_hex(state))
@@ -126,42 +141,83 @@ async def oidc_callback(
         or (expires_at and expires_at < utc_now())
     ):
         raise HTTPException(status_code=400, detail="Invalid or expired OIDC state")
-    state_row.consumed_at = utc_now()
+    return state_row
 
+
+async def _resolve_oidc_claims(
+    *,
+    request: Request,
+    db: AsyncSession,
+    config: dict[str, Any],
+    state_row: ExternalAuthState,
+    code: str,
+) -> tuple[dict[str, Any], User]:
+    """Exchange the authorization code and resolve the local user."""
+    oidc, meta = config["oidc"], config["meta"]
     token_endpoint = meta.get("token_endpoint")
     if not token_endpoint:
-        raise HTTPException(status_code=400, detail="OIDC metadata missing token_endpoint")
+        raise ValueError("OIDC metadata missing token_endpoint")
     client_secret = (
         encryption_util.decrypt_key(oidc["client_secret_encrypted"])
         if oidc.get("client_secret_encrypted")
         else None
     )
-    try:
-        token_data = await exchange_code(
-            token_endpoint=str(token_endpoint),
+    token_data = await exchange_code(
+        token_endpoint=str(token_endpoint),
+        client_id=str(oidc.get("client_id") or ""),
+        client_secret=client_secret,
+        code=code,
+        redirect_uri=f"{base_url(request)}/api/auth/oidc/callback",
+        verifier=state_row.code_verifier,
+    )
+    claims: dict[str, Any] = {}
+    if token_data.get("id_token"):
+        claims = await verify_id_token(
+            id_token=str(token_data["id_token"]),
+            meta=meta,
             client_id=str(oidc.get("client_id") or ""),
-            client_secret=client_secret,
-            code=code,
-            redirect_uri=f"{base_url(request)}/api/auth/oidc/callback",
-            verifier=state_row.code_verifier,
+            nonce=state_row.nonce,
         )
-        claims: dict[str, Any] = {}
-        if token_data.get("id_token"):
-            claims = await verify_id_token(
-                id_token=str(token_data["id_token"]),
-                meta=meta,
-                client_id=str(oidc.get("client_id") or ""),
-                nonce=state_row.nonce,
-            )
-        if not claims:
-            claims = await fetch_userinfo(str(token_data.get("access_token") or ""), meta)
-        user = await link_or_create_user(db, claims, config["issuer"], oidc)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid OIDC response: {exc}") from exc
-
+    if not claims:
+        claims = await fetch_userinfo(str(token_data.get("access_token") or ""), meta)
     issuer = str(claims.get("iss") or config["issuer"]).rstrip("/")
     if issuer != config["issuer"]:
-        raise HTTPException(status_code=400, detail="OIDC issuer mismatch")
+        raise ValueError("OIDC issuer mismatch")
+    user = await link_or_create_user(db, claims, config["issuer"], oidc)
+    return claims, user
+
+
+@router.get("/auth/oidc/callback")
+async def oidc_callback(
+    request: Request,
+    state: str | None = None,
+    code: str | None = None,
+    db: AsyncSession = Depends(get_db),
+):
+    """Handle the provider redirect, including user-facing failures."""
+    config = await _oidc_config(db)
+    provider_error = request.query_params.get("error")
+    if provider_error:
+        description = request.query_params.get("error_description") or provider_error
+        return _login_error(f"Single sign-on failed: {description[:200]}")
+    if not code or not state:
+        return _login_error("Single sign-on response was incomplete. Please try again.")
+
+    response_issuer = request.query_params.get("iss")
+    if response_issuer and response_issuer.rstrip("/") != config["issuer"]:
+        return _login_error("Single sign-on failed: issuer mismatch.")
+    if config["meta"].get("authorization_response_iss_parameter_supported") and not response_issuer:
+        return _login_error("Single sign-on failed: missing issuer in response.")
+
+    state_row = await _load_state(db, state)
+    await _consume_state(db, state_row)
+    try:
+        _, user = await _resolve_oidc_claims(
+            request=request, db=db, config=config, state_row=state_row, code=code
+        )
+    except (ValueError, jwt.PyJWTError, httpx.HTTPError) as exc:
+        logger.warning("OIDC login failed: %s", exc)
+        return _login_error("Single sign-on failed. Please try again or contact an administrator.")
     await db.commit()
     await db.refresh(user)
     one_time_code = random_token(32)
@@ -222,8 +278,13 @@ async def oidc_exchange(request: Request, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=400, detail="Invalid or expired OIDC exchange code")
     await _consume_exchange_code(db, state_row)
     user = await db.get(User, state_row.exchange_user_id)
-    if user is None or user.is_active is False:
+    if user is None:
         raise HTTPException(status_code=401, detail="User unavailable")
+    if user.is_active is False:
+        raise HTTPException(
+            status_code=403,
+            detail="Your account is pending administrator approval.",
+        )
     await db.commit()
     response = JSONResponse(
         {"access_token": create_user_access_token(user), "token_type": "bearer"}

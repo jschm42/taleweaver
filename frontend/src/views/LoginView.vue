@@ -5,7 +5,7 @@ import { api, type BootstrapStatus } from '@/composables/useApi'
 import { useBackendStatus } from '@/composables/useBackendStatus'
 import { authState, setToken } from '@/store/auth'
 import { configState, isAppVersionKnown, refreshConfig } from '@/store/config'
-import { consumeOidcCode } from '@/composables/useOidcExchange'
+import { consumeOidcCode, oidcExchangeErrorMessage } from '@/composables/useOidcExchange'
 import BackgroundSlideshow from '@/components/common/BackgroundSlideshow.vue'
 import BackgroundMusic from '@/components/common/BackgroundMusic.vue'
 import RecoveryCodeForm from '@/components/auth/RecoveryCodeForm.vue'
@@ -53,15 +53,18 @@ function startOidcLogin() {
 }
 
 onMounted(async () => {
+  const authError = typeof route.query.auth_error === 'string' ? route.query.auth_error : ''
+  if (authError) error.value = authError
+
   try {
-    if (await consumeOidcCode(route.query)) {
+    if (await consumeOidcCode()) {
       await refreshConfig().catch(() => {})
       router.push(safeRedirectTarget(route.query.redirect))
       return
     }
   } catch (err) {
     console.error('OIDC exchange failed:', err)
-    error.value = 'Single sign-on failed. Please try again.'
+    error.value = oidcExchangeErrorMessage(err)
   }
 
   const savedUsername = localStorage.getItem('remembered_username')
@@ -120,9 +123,17 @@ function safeRedirectTarget(raw: unknown): string {
   }
   for (const candidate of candidates) {
     if (candidate.startsWith('//') || candidate.includes('\\')) return '/'
-    if (/[\u0000-\u001f\u007f]/.test(candidate)) return '/'
+    if (hasControlCharacter(candidate)) return '/'
   }
   return value
+}
+
+/** Browsers strip control characters from URLs, so reject them before they can reshape a path. */
+function hasControlCharacter(value: string): boolean {
+  return Array.from(value).some((char) => {
+    const code = char.charCodeAt(0)
+    return code < 0x20 || code === 0x7f
+  })
 }
 
 async function completeSignIn(token: string) {

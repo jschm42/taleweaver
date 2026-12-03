@@ -151,6 +151,13 @@ class ResetTokenRequest(BaseModel):
     new_password: str = Field(min_length=1, max_length=256)
 
 
+async def _require_password_login_enabled(db: AsyncSession) -> None:
+    """Reject every password-based flow when the server is SSO-only."""
+    server = await read_server_settings(db)
+    if not public_auth_settings(server.auth_settings).get("password_login_enabled", True):
+        raise HTTPException(status_code=403, detail="Password login is disabled. Use SSO/OIDC.")
+
+
 def _password_policy() -> PasswordPolicy:
     strict = bool(getattr(settings, "STRICT_PASSWORD_POLICY", True))
     return PasswordPolicy(
@@ -164,10 +171,7 @@ async def login_for_access_token(
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: AsyncSession = Depends(get_db),
 ):
-    server = await read_server_settings(db)
-    auth_cfg = public_auth_settings(server.auth_settings)
-    if not auth_cfg.get("password_login_enabled", True):
-        raise HTTPException(status_code=403, detail="Password login is disabled. Use SSO/OIDC.")
+    await _require_password_login_enabled(db)
 
     client_ip = _client_ip(request)
     if login_throttle.is_blocked(client_ip, form_data.username):
@@ -207,6 +211,7 @@ async def register_user(
     db: AsyncSession = Depends(get_db),
 ):
     """Create an inactive user account that an administrator has to activate."""
+    await _require_password_login_enabled(db)
     client_ip = _client_ip(http_request)
     if register_throttle.is_blocked(client_ip, "register"):
         raise HTTPException(
@@ -244,6 +249,7 @@ async def reset_password_with_recovery_code(
     db: AsyncSession = Depends(get_db),
 ):
     """Set a new password using one of the user's one-time recovery codes."""
+    await _require_password_login_enabled(db)
     client_ip = _client_ip(request)
     if recovery_throttle.is_blocked(client_ip, payload.username):
         raise HTTPException(
@@ -272,6 +278,7 @@ async def reset_password_with_token(
     db: AsyncSession = Depends(get_db),
 ):
     """Set a new password using an admin-issued one-time reset link."""
+    await _require_password_login_enabled(db)
     client_ip = _client_ip(request)
     if recovery_throttle.is_blocked(client_ip, "reset-token"):
         raise HTTPException(

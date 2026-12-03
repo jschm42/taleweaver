@@ -66,7 +66,7 @@ The `/mcp` endpoint accepts three bearer credential types in parallel:
 
 1. **Legacy static tokens** (`tw_mcp_...`) created in **Admin → System → MCP Server → Access tokens**. These remain supported for existing clients and are stored only as SHA-256 hashes.
 2. **Internal OAuth 2.1 access tokens** issued by TaleWeaver's built-in authorization server. These are signed RS256 JWTs with a `kid` published at `/oauth/jwks`; revocation, scope, and resource binding are checked in the database on every request.
-3. **External OAuth/OIDC JWTs** from a configured issuer (for example Keycloak). TaleWeaver discovers issuer metadata, validates the signature against the provider JWKS, and verifies issuer and audience before granting scopes. External MCP OAuth requires an audience and only auto-provisions a passwordless local user when explicitly enabled.
+3. **External OAuth/OIDC JWTs** from a configured issuer (for example Keycloak). TaleWeaver discovers issuer metadata, validates the signature against the provider JWKS, and verifies issuer and audience before granting scopes. External MCP OAuth requires an audience and only auto-provisions a passwordless local user when explicitly enabled. Set **External client ID** to require the token's `azp`/`client_id` to match one specific client; without it, every client of that issuer that can mint the configured audience is accepted.
 
 The response to an unauthenticated request includes `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource"`, so MCP clients can discover authorization metadata automatically.
 
@@ -84,7 +84,11 @@ Configure **Admin → System → Authentication → OIDC login** with the issuer
 
 The browser OIDC callback does **not** place the app JWT in the URL fragment. Instead it redirects to a same-origin path with a short-lived one-time `oidc_code`; the frontend exchanges that code via `POST /api/auth/oidc/exchange` for the session token. The exchange code is bound to the browser that started the login through an HttpOnly `SameSite=Lax` cookie and is single-use. Post-login redirect targets are restricted to same-origin relative paths; control characters, backslashes, and encoded separators are rejected so a crafted `redirect` cannot send the code to another host.
 
-Set **Disable password login** to remove the password form from the login screen and reject password grants. Existing sessions and external OIDC login continue to work. If you run behind a reverse proxy, set `PUBLIC_BASE_URL` so OAuth/OIDC metadata, issuer, resource, and redirect URLs use the externally visible origin.
+Accounts provisioned on first SSO login are created **inactive**, so they join the same administrator approval queue as self-registered accounts. Enable **Auto-approve new SSO users** only when the identity provider already restricts access to the people who should use the server. Deactivated accounts lose MCP access immediately, including refresh-token rotation and `/oauth/userinfo`.
+
+Set **Disable password login** to turn off every password-based entry point: the login form, `POST /api/auth/token`, self-registration, recovery-code resets, and admin-issued reset links. The setting is refused unless at least one active admin already has a linked SSO identity, so the server cannot lock itself out; remove or re-point that link in the database if the IdP becomes unusable. Existing sessions and external OIDC login continue to work.
+
+If you run behind a TLS-terminating reverse proxy, set `PUBLIC_BASE_URL` so OAuth/OIDC metadata, issuer, resource, bearer challenges, and redirect URLs use the externally visible origin. Without it the app advertises the internal address and rejects its own access tokens.
 
 ---
 

@@ -453,17 +453,32 @@ async def test_listen_stream_is_time_bounded(monkeypatch):
     assert "stream-user" not in transport._active_listen_streams
 
 
-async def test_listen_stream_per_user_cap(monkeypatch):
+async def test_listen_slot_reservation_respects_cap(monkeypatch):
+    from backend.mcp import transport
+
+    monkeypatch.setattr(transport, "_LISTEN_MAX_PER_USER", 1)
+    transport._active_listen_streams.pop("capped-user", None)
+    try:
+        assert transport._reserve_listen_stream("capped-user") is True
+        assert transport._reserve_listen_stream("capped-user") is False
+        transport._release_listen_stream("capped-user")
+        assert transport._reserve_listen_stream("capped-user") is True
+    finally:
+        transport._active_listen_streams.pop("capped-user", None)
+
+
+async def test_listen_is_rejected_in_jsonrpc_batch():
     from types import SimpleNamespace
 
     from backend.mcp import transport
 
-    monkeypatch.setattr(transport, "_LISTEN_MAX_PER_USER", 1)
-    transport._active_listen_streams["capped-user"] = 1
-    ctx = SimpleNamespace(user=SimpleNamespace(id="capped-user"))
-    try:
-        response = await transport._execute_rpc(ctx, 1, "subscriptions/listen", {}, modern=True)
-        assert response.stream is None
-        assert response.body["error"]["code"] == -32003
-    finally:
-        transport._active_listen_streams.pop("capped-user", None)
+    transport._active_listen_streams.clear()
+    ctx = SimpleNamespace(user=SimpleNamespace(id="batch-user"))
+    headers = {"mcp-protocol-version": "2026-07-28", "mcp-method": "subscriptions/listen"}
+    response = await transport._process_message(
+        ctx, _modern_rpc("subscriptions/listen", req_id=32), headers, allow_stream=False
+    )
+    assert response.stream is None
+    assert response.body["error"]["code"] == -32602
+    # The rejected stream must not consume a subscription slot.
+    assert transport._active_listen_streams == {}

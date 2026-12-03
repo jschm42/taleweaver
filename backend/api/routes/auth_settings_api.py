@@ -6,6 +6,7 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.auth import get_current_admin
@@ -13,6 +14,8 @@ from backend.core.auth_settings import normalize_auth_settings, public_auth_sett
 from backend.core.database import get_db
 from backend.core.global_settings import get_server_settings_for_update, read_server_settings
 from backend.core.security import encryption_util
+from backend.models.external_identity import ExternalIdentity
+from backend.models.user import User
 
 router = APIRouter(prefix="/settings/auth", tags=["Settings"])
 
@@ -27,6 +30,7 @@ class OidcPayload(BaseModel):
     auto_discover: bool = True
     pkce_s256: bool = True
     disable_password_login: bool = False
+    auto_approve_users: bool = False
     username_claim: str = "preferred_username"
     email_claim: str = "email"
     name_claim: str = "name"
@@ -97,6 +101,26 @@ def _apply_password_login(oidc: dict[str, Any], data: dict[str, Any]) -> None:
     data["password_login_enabled"] = False
 
 
+async def _require_sso_admin(db: AsyncSession) -> None:
+    """Keep at least one break-glass path into the admin account.
+
+    SSO-only mode is refused while no active admin has a linked external
+    identity, because that admin could otherwise never sign in again.
+    """
+    linked_admin = (
+        await db.execute(
+            select(User.id)
+            .join(ExternalIdentity, ExternalIdentity.user_id == User.id)
+            .where(User.role == "admin", User.is_active.is_(True))
+            .limit(1)
+        )
+    ).first()
+    _require(
+        linked_admin is not None,
+        "At least one active admin must have signed in through SSO before password login can be disabled.",
+    )
+
+
 def _validate_mcp_oauth(mcp_oauth: dict[str, Any]) -> None:
     if not mcp_oauth.get("external_enabled"):
         return
@@ -121,6 +145,8 @@ async def update_auth_settings(
     data = payload.model_dump()
     oidc = _prepare_oidc(dict(data.get("oidc") or {}), current)
     _apply_password_login(oidc, data)
+    if not data.get("password_login_enabled", True):
+        await _require_sso_admin(db)
     mcp_oauth = data.get("mcp_oauth") or {}
     _validate_mcp_oauth(mcp_oauth)
     data["mcp_oauth"] = mcp_oauth

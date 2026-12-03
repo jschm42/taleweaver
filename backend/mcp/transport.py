@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.config import settings
 from backend.core.database import get_db
+from backend.core.public_url import allowed_browser_origins
 from backend.mcp.context import McpPermissionError, McpRequestContext, authenticate_mcp_request
 from backend.mcp.protocol import (
     LATEST_PROTOCOL_VERSION,
@@ -229,18 +230,19 @@ async def _execute_rpc(
     params: dict[str, Any],
     *,
     modern: bool,
+    allow_stream: bool = True,
 ) -> _RpcResponse:
     try:
         if modern and method in {"initialize", "ping"}:
             raise LookupError(f"Method not found: {method}")
         if modern and method == "subscriptions/listen":
-            # Bound concurrent streams and total lifetime so a client cannot hold
-            # a worker open forever. The client reconnects when the stream ends.
-            user_key = ctx.user.id
-            if _active_listen_streams.get(user_key, 0) >= _LISTEN_MAX_PER_USER:
-                raise McpPermissionError("Too many concurrent subscription streams.")
-            _active_listen_streams[user_key] = _active_listen_streams.get(user_key, 0) + 1
-            response = _RpcResponse(None, 200, stream=_SseListen(req_id, user_key=user_key))
+            if not allow_stream:
+                raise InvalidParamsError(
+                    "subscriptions/listen is not allowed inside a JSON-RPC batch."
+                )
+            # The slot is reserved when the SSE response is created, so a
+            # discarded response can never leak it.
+            response = _RpcResponse(None, 200, stream=_SseListen(req_id, user_key=ctx.user.id))
         else:
             handler = _METHOD_HANDLERS.get(method)
             if handler is None:
@@ -278,7 +280,11 @@ def _invalid_message_response(msg: Any) -> _RpcResponse | None:
 
 
 async def _process_message(
-    ctx: McpRequestContext, msg: Any, headers: dict[str, str]
+    ctx: McpRequestContext,
+    msg: Any,
+    headers: dict[str, str],
+    *,
+    allow_stream: bool = True,
 ) -> _RpcResponse:
     invalid = _invalid_message_response(msg)
     if invalid is not None:
@@ -308,14 +314,21 @@ async def _process_message(
         validate_headers(versions, msg, headers)
     except HeaderMismatchError as exc:
         return _RpcResponse(jsonrpc_error(req_id, -32020, str(exc)), status_code=400)
-    return await _execute_rpc(ctx, req_id, method, params, modern=versions.modern)
+    return await _execute_rpc(
+        ctx, req_id, method, params, modern=versions.modern, allow_stream=allow_stream
+    )
 
 
 def _origin_allowed(origin: str, request: Request) -> bool:
-    allowed = {str(request.base_url).rstrip("/")}
-    for host in ("localhost", "127.0.0.1"):
-        allowed.add(f"http://{host}:{settings.FRONTEND_PORT}")
-    return origin.rstrip("/") in allowed
+    return origin.rstrip("/") in allowed_browser_origins(request)
+
+
+def _reserve_listen_stream(user_key: str) -> bool:
+    """Reserve a subscription slot, returning False when the user is at the cap."""
+    if _active_listen_streams.get(user_key, 0) >= _LISTEN_MAX_PER_USER:
+        return False
+    _active_listen_streams[user_key] = _active_listen_streams.get(user_key, 0) + 1
+    return True
 
 
 def _release_listen_stream(user_key: str | None) -> None:
@@ -392,6 +405,16 @@ def _single_response(request: Request, payload: Any, result: _RpcResponse) -> Re
     """Format a single JSON-RPC response, including subscription SSE streams."""
     response_headers = _response_headers(request, payload, result.body)
     if result.stream is not None:
+        if not _reserve_listen_stream(result.stream.user_key or ""):
+            return JSONResponse(
+                status_code=429,
+                content=jsonrpc_error(
+                    result.stream.req_id,
+                    -32003,
+                    "Too many concurrent subscription streams.",
+                ),
+                headers=response_headers,
+            )
         stream_headers = {
             **response_headers,
             **result.extra_headers,
@@ -439,7 +462,9 @@ async def mcp_post(request: Request, db: AsyncSession = Depends(get_db)) -> Resp
                 content=jsonrpc_error(None, -32600, "Invalid empty JSON-RPC batch."),
                 headers=response_headers,
             )
-        results = [await _process_message(ctx, item, headers) for item in payload]
+        results = [
+            await _process_message(ctx, item, headers, allow_stream=False) for item in payload
+        ]
         return _batch_response(request, payload, results, response_headers)
 
     result = await _process_message(ctx, payload, headers)

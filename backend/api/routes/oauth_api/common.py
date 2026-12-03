@@ -13,9 +13,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.auth_settings import normalize_auth_settings
-from backend.core.config import settings
 from backend.core.global_settings import read_server_settings
 from backend.core.oauth_common import fetch_public_json
+from backend.core.public_url import canonical_mcp_resource, public_base_url
 from backend.models.oauth_client import OAuthClient
 
 SCOPES_SUPPORTED = ["openid", "profile", "email", "mcp:read", "mcp:write"]
@@ -25,15 +25,12 @@ _DANGEROUS_REDIRECT_SCHEMES = {"javascript", "data", "file", "vbscript", "blob",
 
 def base_url(request: Request) -> str:
     """Return the externally visible base URL for this server."""
-    configured = str(getattr(settings, "PUBLIC_BASE_URL", "") or "").strip().rstrip("/")
-    if configured:
-        return configured
-    return str(request.base_url).rstrip("/")
+    return public_base_url(request)
 
 
 def canonical_resource(request: Request) -> str:
     """Return the canonical MCP resource identifier for this server."""
-    return f"{base_url(request)}/mcp"
+    return canonical_mcp_resource(request)
 
 
 def _has_control_characters(value: str) -> bool:

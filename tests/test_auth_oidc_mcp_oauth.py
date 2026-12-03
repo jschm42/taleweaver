@@ -26,7 +26,7 @@ def _make_rsa_jwt(private_key_pem: str, kid: str, claims: dict) -> str:
     return jwt.encode(claims, private_key_pem, algorithm="RS256", headers={"kid": kid})
 
 
-async def _enable_oidc(db):
+async def _enable_oidc(db, *, auto_approve_users: bool = False, **oidc_overrides):
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import rsa
 
@@ -55,6 +55,8 @@ async def _enable_oidc(db):
                 "auto_discover": True,
                 "pkce_s256": True,
                 "disable_password_login": False,
+                "auto_approve_users": auto_approve_users,
+                **oidc_overrides,
             },
             "mcp_oauth": {
                 "internal_enabled": True,
@@ -163,7 +165,7 @@ async def test_password_login_can_be_disabled(client, setup_test_db):
 
 async def test_oidc_login_creates_passwordless_user(client, setup_test_db, monkeypatch):
     async with TestSessionLocal() as db:
-        priv, jwks = await _enable_oidc(db)
+        priv, jwks = await _enable_oidc(db, auto_approve_users=True)
 
     class FakeClient(_FakeAsyncClient):
         pass
@@ -911,7 +913,7 @@ async def test_authorize_without_bearer_binds_consent_to_current_user(client, se
 
 async def test_oidc_exchange_is_bound_to_starting_browser(client, setup_test_db, monkeypatch):
     async with TestSessionLocal() as db:
-        priv, jwks = await _enable_oidc(db)
+        priv, jwks = await _enable_oidc(db, auto_approve_users=True)
 
     class FakeClient(_FakeAsyncClient):
         pass
