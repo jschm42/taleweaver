@@ -23,8 +23,8 @@ services:
     image: nginx:alpine
     container_name: taleweaver-nginx
     ports:
-      - "80:80"
-      - "${FRONTEND_PORT:-443}:443"
+      - "${DOCKER_HTTP_PORT:-80}:80"
+      - "${DOCKER_HTTPS_PORT:-${FRONTEND_PORT:-5173}}:443"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/ssl:/etc/nginx/ssl:ro

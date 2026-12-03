@@ -190,7 +190,9 @@ cd taleweaver
 bash scripts/docker-setup.sh      # Windows: scripts\docker-setup.bat
 ```
 
-Persistent data (`taleweaver.db`, logs, custom assets, and downloaded adventures) is stored in `./data`.
+Persistent data (`taleweaver.db`, logs, custom assets, and downloaded adventures) is stored in `DOCKER_DATA_DIR` (default `./data-docker`).
+
+Docker ports are configured separately from local dev ports in `.env` via `DOCKER_HTTPS_PORT` (default `5173`) and `DOCKER_HTTP_PORT` (default `80`), so you can run a Docker container and a local dev instance (`FRONTEND_PORT` / `BACKEND_PORT`) side by side without port conflicts.
 
 ---
 

@@ -15,12 +15,19 @@ if [ ! -f .env ]; then
     echo "[i] Please edit the .env file and set your ENCRYPTION_KEY and API keys."
 fi
 
-# Read FRONTEND_PORT and DOCKER_DATA_DIR from .env
-FRONTEND_PORT=$(grep FRONTEND_PORT .env | cut -d '=' -f2 | tr -d '\r')
-FRONTEND_PORT=${FRONTEND_PORT:-443}
+# Reads KEY from .env (last occurrence, quotes and trailing comments stripped)
+env_value() {
+    local value=""
+    if [ -f .env ]; then
+        value=$(grep -E "^[[:space:]]*$1[[:space:]]*=" .env | tail -n 1 | cut -d '=' -f 2- | cut -d '#' -f 1 | tr -d "\"' \r\t")
+    fi
+    echo "${value:-$2}"
+}
 
-DOCKER_DATA_DIR=$(grep DOCKER_DATA_DIR .env | cut -d '=' -f2 | tr -d '\r')
-DOCKER_DATA_DIR=${DOCKER_DATA_DIR:-./data-docker}
+# Read Docker port and data directory from .env (falls back to legacy FRONTEND_PORT)
+LEGACY_FRONTEND_PORT=$(env_value FRONTEND_PORT 5173)
+DOCKER_HTTPS_PORT=$(env_value DOCKER_HTTPS_PORT "$LEGACY_FRONTEND_PORT")
+DOCKER_DATA_DIR=$(env_value DOCKER_DATA_DIR ./data-docker)
 
 # Create data directory if it doesn't exist
 mkdir -p "$DOCKER_DATA_DIR"
@@ -61,7 +68,7 @@ fi
 
 echo "--------------------------------"
 echo "[+] TaleWeaver is now running with HTTPS!"
-echo "[+] Access the UI at: https://localhost:$FRONTEND_PORT"
+echo "[+] Access the UI at: https://localhost:$DOCKER_HTTPS_PORT"
 echo "[+] Example adventures are available in the adventure library (portal)"
 echo "[+] (Set TALEWEAVER_PREFETCH_ADVENTURES=1 to pre-download them on first boot)"
 echo "[+] Logs: docker compose logs -f"

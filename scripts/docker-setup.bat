@@ -12,12 +12,14 @@ IF NOT EXIST .env (
     echo [i] Please edit the .env file and set your ENCRYPTION_KEY and API keys.
 )
 
-REM Read FRONTEND_PORT and DOCKER_DATA_DIR from .env
-for /f "tokens=1,2 delims==" %%a in (.env) do (
+REM Read DOCKER_HTTPS_PORT (falling back to legacy FRONTEND_PORT) and DOCKER_DATA_DIR from .env
+for /f "usebackq tokens=1,* delims==" %%a in (".env") do (
+    if "%%a"=="DOCKER_HTTPS_PORT" set DOCKER_HTTPS_PORT=%%b
     if "%%a"=="FRONTEND_PORT" set FRONTEND_PORT=%%b
     if "%%a"=="DOCKER_DATA_DIR" set DOCKER_DATA_DIR=%%b
 )
-IF "%FRONTEND_PORT%"=="" set FRONTEND_PORT=443
+IF "%DOCKER_HTTPS_PORT%"=="" set DOCKER_HTTPS_PORT=%FRONTEND_PORT%
+IF "%DOCKER_HTTPS_PORT%"=="" set DOCKER_HTTPS_PORT=5173
 IF "%DOCKER_DATA_DIR%"=="" set DOCKER_DATA_DIR=./data-docker
 
 IF NOT EXIST "%DOCKER_DATA_DIR%" (
@@ -99,7 +101,7 @@ if %ERRORLEVEL% NEQ 0 (
 
 echo --------------------------------
 echo [+] TaleWeaver is now running with HTTPS!
-echo [+] Access the UI at: https://localhost:%FRONTEND_PORT%
+echo [+] Access the UI at: https://localhost:%DOCKER_HTTPS_PORT%
 echo [+] (Example adventures are being imported automatically)
 echo [+] Logs: docker compose logs -f
 echo --------------------------------
