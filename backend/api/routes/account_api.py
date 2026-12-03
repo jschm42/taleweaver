@@ -15,6 +15,7 @@ from backend.core.auth import (
     averify_password,
     create_user_access_token,
     get_current_user,
+    has_local_password,
     validate_password_strength,
     validate_username,
 )
@@ -76,6 +77,10 @@ def _clean_tts_preferences(raw: dict[str, Any]) -> dict[str, bool]:
 
 
 async def _require_current_password(user: User, current_password: str) -> None:
+    if not has_local_password(user):
+        raise HTTPException(
+            status_code=400, detail="This account uses external login and has no local password."
+        )
     if not await averify_password(current_password, user.hashed_password):
         raise HTTPException(status_code=400, detail="Incorrect current password.")
 

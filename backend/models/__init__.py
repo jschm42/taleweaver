@@ -6,8 +6,13 @@ from .avatar import Avatar
 from .base import Base
 from .character import Character
 from .chat import ChatMessage
+from .external_identity import ExternalIdentity
 from .game_session import GameSession
 from .mcp_token import McpToken
+from .oauth_client import OAuthClient
+from .oauth_key import OAuthSigningKey
+from .oauth_pending import OAuthPendingAuthorization
+from .oauth_session import ExternalAuthState, OAuthAuthorizationCode, OAuthToken
 from .session_checkpoint import SessionCheckpoint
 from .session_state import SessionState
 from .user import User
@@ -22,8 +27,15 @@ __all__ = [
     "Base",
     "Character",
     "ChatMessage",
+    "ExternalIdentity",
     "GameSession",
     "McpToken",
+    "OAuthClient",
+    "OAuthSigningKey",
+    "OAuthPendingAuthorization",
+    "ExternalAuthState",
+    "OAuthAuthorizationCode",
+    "OAuthToken",
     "SessionCheckpoint",
     "SessionState",
     "User",

@@ -31,6 +31,11 @@ POST /api/v1/auth/register
   answers `403` with `"Account is pending administrator approval."`, and an already issued token
   stops working because `get_current_user` rejects inactive users.
 * Self-registration never creates administrators (`role` is always `"user"`).
+* Accounts provisioned on a first SSO login are created the same way: passwordless and
+  `is_active = False`, so they appear in the same approval queue. Enable
+  **Auto-approve new SSO users** in **Admin → System → Authentication** only when the identity
+  provider already limits access to the intended audience. External MCP auto-provisioning is a
+  separate, likewise opt-in switch that creates active accounts.
 
 ## Administrator approval
 

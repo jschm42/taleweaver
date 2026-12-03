@@ -5,11 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.core.auth_settings import normalize_auth_settings
 from backend.core.global_settings import apply_global_settings, read_server_settings
+from backend.core.mcp_oauth import validate_external_oauth_token, validate_internal_oauth_token
 from backend.core.mcp_settings import (
     McpFeature,
     effective_mcp_features,
@@ -17,6 +19,11 @@ from backend.core.mcp_settings import (
     normalize_mcp_settings,
     token_status,
     verify_mcp_token_hash,
+)
+from backend.core.public_url import (
+    canonical_mcp_resource,
+    protected_resource_metadata_url,
+    public_base_url,
 )
 from backend.models.base import utc_now
 from backend.models.mcp_token import McpToken
@@ -33,9 +40,11 @@ class McpRequestContext:
 
     db: AsyncSession
     user: User
-    token: McpToken
+    token: McpToken | None
     settings: dict[str, Any]
     effective_features: set[str]
+    auth_method: str = "static_token"
+    oauth_scopes: set[str] | None = None
 
     @property
     def can_access_all_users(self) -> bool:
@@ -62,73 +71,111 @@ class McpRequestContext:
             )
 
 
-def _extract_bearer(auth_header: Optional[str]) -> str:
+def _mcp_resource_urls(request: Request | None) -> tuple[str | None, str | None]:
+    """Return the public issuer and canonical MCP resource for this request.
+
+    Both must match what the internal OAuth server puts into ``iss``/``aud``,
+    otherwise proxied deployments reject their own tokens.
+    """
+    if request is None:
+        return None, None
+    return public_base_url(request), canonical_mcp_resource(request)
+
+
+def _www_authenticate(
+    request: Request | None, *, error: str | None = None, description: str | None = None
+) -> dict[str, str]:
+    parts = ["Bearer"]
+    _, resource = _mcp_resource_urls(request)
+    if request is not None:
+        metadata_url = protected_resource_metadata_url(request)
+        parts.append(f'resource_metadata="{metadata_url}"')
+        parts.append('scope="mcp:read"')
+    if resource:
+        parts.append(f'resource="{resource}"')
+    if error:
+        parts.append(f'error="{error}"')
+    if description:
+        safe = description.replace('"', "'")
+        parts.append(f'error_description="{safe}"')
+    # RFC6750: params comma-separated; keep simple.
+    if len(parts) > 1:
+        return {"WWW-Authenticate": "Bearer " + ", ".join(parts[1:])}
+    return {"WWW-Authenticate": "Bearer"}
+
+
+def _extract_bearer(auth_header: Optional[str], request: Request | None = None) -> str:
     if not auth_header:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing Authorization Bearer token.",
-            headers={"WWW-Authenticate": "Bearer"},
+            headers=_www_authenticate(request),
         )
     scheme, _, token = auth_header.partition(" ")
     if scheme.lower() != "bearer" or not token.strip():
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid Authorization header; expected Bearer token.",
-            headers={"WWW-Authenticate": "Bearer"},
+            headers=_www_authenticate(request, error="invalid_request"),
         )
     return token.strip()
 
 
-async def authenticate_mcp_request(
-    db: AsyncSession, auth_header: Optional[str]
-) -> McpRequestContext:
-    """Validate server enablement, Bearer token hash, expiry/revocation, and acting user."""
-    server = await read_server_settings(db)
-    mcp_cfg = normalize_mcp_settings(server.mcp_settings)
-    if not mcp_cfg["enabled"]:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="MCP endpoint is disabled by the server administrator.",
-        )
+_SCOPE_FEATURE_MAP = {
+    "mcp:read": {"read_adventures", "read_sessions", "diagnostics"},
+    "mcp:write": {"edit_adventures", "generate_adventures", "generate_media"},
+}
+_MCP_READ_FALLBACK = {"read_adventures", "read_sessions", "diagnostics"}
 
-    raw_token = _extract_bearer(auth_header)
+
+def _scoped_features(effective: set[str], scopes: set[str]) -> set[str]:
+    """Intersect effective features with OAuth scopes.
+
+    Tokens with no recognized MCP scope get at most read-only access.
+    """
+    scoped: set[str] = set()
+    for scope, feats in _SCOPE_FEATURE_MAP.items():
+        if scope in scopes:
+            scoped |= feats
+    if not scoped:
+        scoped = _MCP_READ_FALLBACK & effective
+    return effective & scoped
+
+
+async def _authenticate_static_token(
+    db: AsyncSession, request: Request | None, raw_token: str, mcp_cfg: dict[str, Any]
+) -> McpRequestContext | None:
+    """Authenticate a legacy static MCP token."""
     token_hash = hash_mcp_token(raw_token)
     row = (
         await db.execute(select(McpToken).where(McpToken.token_hash == token_hash))
     ).scalar_one_or_none()
     if row is None or not verify_mcp_token_hash(raw_token, row.token_hash):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid MCP access token.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
+        return None
     if token_status(row.revoked_at, row.expires_at) != "active":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="MCP access token is revoked or expired.",
-            headers={"WWW-Authenticate": "Bearer"},
+            headers=_www_authenticate(request, error="invalid_token"),
         )
-
     acting_user = await db.get(User, row.user_id)
     if acting_user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Acting user for MCP token no longer exists.",
-            headers={"WWW-Authenticate": "Bearer"},
+            headers=_www_authenticate(request, error="invalid_token"),
         )
     # Deactivated (or not yet approved) accounts lose MCP access like their login tokens.
     if acting_user.is_active is False:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Acting user for MCP token is deactivated.",
-            headers={"WWW-Authenticate": "Bearer"},
+            headers=_www_authenticate(request, error="invalid_token"),
         )
 
     await apply_global_settings(db, acting_user)
     row.last_used_at = utc_now()
     await db.commit()
-
     effective = effective_mcp_features(mcp_cfg, row.allowed_features)
     return McpRequestContext(
         db=db,
@@ -136,4 +183,89 @@ async def authenticate_mcp_request(
         token=row,
         settings=mcp_cfg,
         effective_features=effective,
+        auth_method="static_token",
+    )
+
+
+async def _authenticate_oauth_token(
+    db: AsyncSession,
+    request: Request | None,
+    raw_token: str,
+    mcp_cfg: dict[str, Any],
+    auth_cfg: dict[str, Any],
+) -> McpRequestContext | None:
+    """Authenticate internal or external OAuth/OIDC access tokens."""
+    mcp_oauth = auth_cfg.get("mcp_oauth") or {}
+    issuer, resource = _mcp_resource_urls(request)
+    if mcp_oauth.get("internal_enabled"):
+        principal = await validate_internal_oauth_token(
+            db, raw_token, expected_resource=resource, expected_issuer=issuer
+        )
+        if principal is not None:
+            await apply_global_settings(db, principal.user)
+            effective = _scoped_features(effective_mcp_features(mcp_cfg, None), principal.scopes)
+            return McpRequestContext(
+                db=db,
+                user=principal.user,
+                token=None,
+                settings=mcp_cfg,
+                effective_features=effective,
+                auth_method="oauth_internal",
+                oauth_scopes=principal.scopes,
+            )
+    if mcp_oauth.get("external_enabled"):
+        principal = await validate_external_oauth_token(db, raw_token, auth_cfg)
+        if principal is not None:
+            await apply_global_settings(db, principal.user)
+            effective = _scoped_features(effective_mcp_features(mcp_cfg, None), principal.scopes)
+            return McpRequestContext(
+                db=db,
+                user=principal.user,
+                token=None,
+                settings=mcp_cfg,
+                effective_features=effective,
+                auth_method="oauth_external",
+                oauth_scopes=principal.scopes,
+            )
+    return None
+
+
+async def authenticate_mcp_request(
+    db: AsyncSession,
+    auth_header_or_request: Request | Optional[str],
+    maybe_auth_header: Optional[str] = None,
+) -> McpRequestContext:
+    """Validate server enablement and authenticate MCP bearer token."""
+    if isinstance(auth_header_or_request, Request):
+        request = auth_header_or_request
+        auth_header = (
+            maybe_auth_header
+            if maybe_auth_header is not None
+            else request.headers.get("authorization")
+        )
+    else:
+        request = None
+        auth_header = auth_header_or_request
+
+    server = await read_server_settings(db)
+    mcp_cfg = normalize_mcp_settings(server.mcp_settings)
+    auth_cfg = normalize_auth_settings(getattr(server, "auth_settings", None))
+    if not mcp_cfg["enabled"]:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="MCP endpoint is disabled by the server administrator.",
+        )
+
+    raw_token = _extract_bearer(auth_header, request)
+    static_ctx = await _authenticate_static_token(db, request, raw_token, mcp_cfg)
+    if static_ctx is not None:
+        return static_ctx
+    oauth_ctx = await _authenticate_oauth_token(db, request, raw_token, mcp_cfg, auth_cfg)
+    if oauth_ctx is not None:
+        return oauth_ctx
+
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid MCP access token.",
+        headers=_www_authenticate(request, error="invalid_token"),
     )

@@ -25,11 +25,14 @@ from backend.core.auth import (
     averify_password,
     create_user_access_token,
     get_current_user,
+    has_local_password,
     validate_password_strength,
     validate_username,
 )
+from backend.core.auth_settings import public_auth_settings
 from backend.core.config import settings
 from backend.core.database import get_db
+from backend.core.global_settings import read_server_settings
 from backend.core.login_throttle import login_throttle, recovery_throttle, register_throttle
 from backend.crud.crud_profile import build_user_profile_data
 from backend.models.user import User
@@ -135,6 +138,7 @@ class BootstrapStatusResponse(BaseModel):
     has_users: bool
     app_version: str
     password_policy: PasswordPolicy
+    auth: dict[str, Any] = Field(default_factory=dict)
 
 
 class RecoveryCodeResetRequest(BaseModel):
@@ -146,6 +150,13 @@ class RecoveryCodeResetRequest(BaseModel):
 class ResetTokenRequest(BaseModel):
     token: str = Field(min_length=1, max_length=256)
     new_password: str = Field(min_length=1, max_length=256)
+
+
+async def _require_password_login_enabled(db: AsyncSession) -> None:
+    """Reject every password-based flow when the server is SSO-only."""
+    server = await read_server_settings(db)
+    if not public_auth_settings(server.auth_settings).get("password_login_enabled", True):
+        raise HTTPException(status_code=403, detail="Password login is disabled. Use SSO/OIDC.")
 
 
 def _password_policy() -> PasswordPolicy:
@@ -161,6 +172,8 @@ async def login_for_access_token(
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: AsyncSession = Depends(get_db),
 ):
+    await _require_password_login_enabled(db)
+
     client_ip = _client_ip(request)
     if login_throttle.is_blocked(client_ip, form_data.username):
         logger.warning("Login throttled for username %r from %s", form_data.username, client_ip)
@@ -174,7 +187,7 @@ async def login_for_access_token(
 
     # Always run a hash verification so response time does not reveal unknown usernames.
     password_ok = await averify_password(form_data.password, user.hashed_password if user else None)
-    if not user or not password_ok:
+    if not user or not has_local_password(user) or not password_ok:
         login_throttle.record_failure(client_ip, form_data.username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -199,6 +212,7 @@ async def register_user(
     db: AsyncSession = Depends(get_db),
 ):
     """Create an inactive user account that an administrator has to activate."""
+    await _require_password_login_enabled(db)
     client_ip = _client_ip(http_request)
     if register_throttle.is_blocked(client_ip, "register"):
         raise HTTPException(
@@ -236,6 +250,7 @@ async def reset_password_with_recovery_code(
     db: AsyncSession = Depends(get_db),
 ):
     """Set a new password using one of the user's one-time recovery codes."""
+    await _require_password_login_enabled(db)
     client_ip = _client_ip(request)
     if recovery_throttle.is_blocked(client_ip, payload.username):
         raise HTTPException(
@@ -264,6 +279,7 @@ async def reset_password_with_token(
     db: AsyncSession = Depends(get_db),
 ):
     """Set a new password using an admin-issued one-time reset link."""
+    await _require_password_login_enabled(db)
     client_ip = _client_ip(request)
     if recovery_throttle.is_blocked(client_ip, "reset-token"):
         raise HTTPException(
@@ -353,9 +369,11 @@ async def get_bootstrap_status(db: AsyncSession = Depends(get_db)):
     """Public bootstrap status used by frontend to choose setup vs login."""
     admin_result = await db.execute(select(User).filter(User.role == "admin").limit(1))
     user_result = await db.execute(select(User.id).limit(1))
+    server = await read_server_settings(db)
     return BootstrapStatusResponse(
         has_admin=admin_result.scalars().first() is not None,
         has_users=user_result.first() is not None,
         app_version=settings.APP_VERSION,
         password_policy=_password_policy(),
+        auth=public_auth_settings(server.auth_settings),
     )

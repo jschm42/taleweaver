@@ -41,11 +41,40 @@ export interface PasswordPolicy {
   requires_complexity: boolean
 }
 
+export interface BootstrapAuthConfig {
+  password_login_enabled: boolean
+  oidc: {
+    enabled: boolean
+    issuer_url: string
+    client_id: string
+    scopes: string[]
+    auto_discover: boolean
+    pkce_s256: boolean
+    disable_password_login: boolean
+    auto_approve_users: boolean
+    username_claim: string
+    email_claim: string
+    name_claim: string
+    client_secret_configured: boolean
+  }
+  mcp_oauth: {
+    internal_enabled: boolean
+    allow_dynamic_client_registration: boolean
+    external_enabled: boolean
+    external_issuer_url: string
+    external_audience: string
+    external_jwks_url: string
+    external_client_id: string
+    external_auto_provision: boolean
+  }
+}
+
 export interface BootstrapStatus {
   has_admin: boolean
   has_users: boolean
   app_version: string
   password_policy?: PasswordPolicy
+  auth?: BootstrapAuthConfig
 }
 
 export interface SequenceProgress {
@@ -1003,6 +1032,18 @@ export const api = {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: params
     })
+  },
+
+  exchangeOidcCode(code: string): Promise<{ access_token: string; token_type: string }> {
+    return request('/auth/oidc/exchange', { method: 'POST', body: JSON.stringify({ code }) })
+  },
+
+  getOAuthPending(requestId: string): Promise<any> {
+    return request(`/oauth/authorize/pending/${encodeURIComponent(requestId)}`)
+  },
+
+  decideOAuthPending(payload: { request_id: string; csrf_token: string; approve: boolean }): Promise<{ redirect_to: string }> {
+    return request('/oauth/authorize/decision', { method: 'POST', body: JSON.stringify(payload) })
   },
 
   register(payload: { username: string; email: string; password: string }): Promise<{ message: string }> {

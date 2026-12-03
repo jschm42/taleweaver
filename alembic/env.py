@@ -8,8 +8,13 @@ import backend.models.adventure_template  # noqa: F401
 import backend.models.avatar  # noqa: F401
 import backend.models.character  # noqa: F401
 import backend.models.chat  # noqa: F401
+import backend.models.external_identity  # noqa: F401
 import backend.models.game_session  # noqa: F401
 import backend.models.mcp_token  # noqa: F401
+import backend.models.oauth_client  # noqa: F401
+import backend.models.oauth_key  # noqa: F401
+import backend.models.oauth_pending  # noqa: F401
+import backend.models.oauth_session  # noqa: F401
 import backend.models.server_settings  # noqa: F401
 import backend.models.session_state  # noqa: F401
 

@@ -156,9 +156,10 @@ class McpRegistry:
         finally:
             elapsed_ms = (time.perf_counter() - started) * 1000.0
             logger.info(
-                "mcp.tool_call token_id=%s token_name=%s user=%s tool=%s status=%s duration_ms=%.1f",
-                ctx.token.id,
-                ctx.token.name,
+                "mcp.tool_call auth=%s token_id=%s token_name=%s user=%s tool=%s status=%s duration_ms=%.1f",
+                ctx.auth_method,
+                ctx.token.id if ctx.token else None,
+                ctx.token.name if ctx.token else None,
                 ctx.user.username,
                 name,
                 outcome,
@@ -168,6 +169,7 @@ class McpRegistry:
         structured = result if isinstance(result, dict) else {"result": result}
         text_payload = json.dumps(result, indent=2, ensure_ascii=False, default=str)
         return {
+            "resultType": "complete",
             "content": [{"type": "text", "text": text_payload}],
             "structuredContent": structured,
             "isError": False,
