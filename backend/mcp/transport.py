@@ -34,11 +34,18 @@ from backend.mcp.registry import mcp_registry
 router = APIRouter(tags=["MCP"])
 
 
+_LISTEN_MAX_SECONDS = 600.0
+_LISTEN_MAX_PER_USER = 4
+_LISTEN_KEEPALIVE_SECONDS = 15.0
+_active_listen_streams: dict[str, int] = {}
+
+
 @dataclass
 class _SseListen:
     """Marker for a modern ``subscriptions/listen`` response stream."""
 
     req_id: Any
+    user_key: str | None = None
 
 
 @dataclass
@@ -227,9 +234,13 @@ async def _execute_rpc(
         if modern and method in {"initialize", "ping"}:
             raise LookupError(f"Method not found: {method}")
         if modern and method == "subscriptions/listen":
-            # Resource subscriptions/listen are part of modern MCP resource subscription capability.
-            # Keep the stream bounded to avoid unauthenticated-like resource exhaustion on auth'd clients.
-            response = _RpcResponse(None, 200, stream=_SseListen(req_id))
+            # Bound concurrent streams and total lifetime so a client cannot hold
+            # a worker open forever. The client reconnects when the stream ends.
+            user_key = ctx.user.id
+            if _active_listen_streams.get(user_key, 0) >= _LISTEN_MAX_PER_USER:
+                raise McpPermissionError("Too many concurrent subscription streams.")
+            _active_listen_streams[user_key] = _active_listen_streams.get(user_key, 0) + 1
+            response = _RpcResponse(None, 200, stream=_SseListen(req_id, user_key=user_key))
         else:
             handler = _METHOD_HANDLERS.get(method)
             if handler is None:
@@ -307,27 +318,44 @@ def _origin_allowed(origin: str, request: Request) -> bool:
     return origin.rstrip("/") in allowed
 
 
+def _release_listen_stream(user_key: str | None) -> None:
+    if user_key is None:
+        return
+    remaining = _active_listen_streams.get(user_key, 1) - 1
+    if remaining > 0:
+        _active_listen_streams[user_key] = remaining
+    else:
+        _active_listen_streams.pop(user_key, None)
+
+
 async def _listen_stream(stream: _SseListen):
-    yield (
-        "event: message\n"
-        "data: "
-        + json.dumps(
-            {
-                "jsonrpc": "2.0",
-                "method": "notifications/subscriptions/acknowledged",
-                "params": {"filter": {}},
-            }
-        )
-        + "\n\n"
-    )
-    # Bound idle listen streams; clients can reconnect if needed.
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + _LISTEN_MAX_SECONDS
     try:
-        await asyncio.sleep(300)
+        yield (
+            "event: message\n"
+            "data: "
+            + json.dumps(
+                {
+                    "jsonrpc": "2.0",
+                    "method": "notifications/subscriptions/acknowledged",
+                    "params": {"filter": {}},
+                }
+            )
+            + "\n\n"
+        )
+        while True:
+            remaining = deadline - loop.time()
+            if remaining <= 0:
+                return
+            await asyncio.sleep(min(_LISTEN_KEEPALIVE_SECONDS, remaining))
+            if loop.time() >= deadline:
+                return
+            yield ": keep-alive\n\n"
     except asyncio.CancelledError:
         return
-    while True:
-        yield ": keep-alive\n\n"
-        await asyncio.sleep(15)
+    finally:
+        _release_listen_stream(stream.user_key)
 
 
 def _response_headers(request: Request, payload: Any, result: Any = None) -> dict[str, str]:

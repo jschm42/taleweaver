@@ -439,3 +439,31 @@ async def test_mcp_www_authenticate_on_missing_token(client, setup_test_db):
     www = res.headers.get("www-authenticate", "")
     assert "Bearer" in www
     assert "resource_metadata=" in www
+
+
+async def test_listen_stream_is_time_bounded(monkeypatch):
+    from backend.mcp import transport
+
+    monkeypatch.setattr(transport, "_LISTEN_MAX_SECONDS", 0.05)
+    monkeypatch.setattr(transport, "_LISTEN_KEEPALIVE_SECONDS", 0.01)
+    transport._active_listen_streams["stream-user"] = 1
+    stream = transport._SseListen(1, user_key="stream-user")
+    chunks = [chunk async for chunk in transport._listen_stream(stream)]
+    assert chunks
+    assert "stream-user" not in transport._active_listen_streams
+
+
+async def test_listen_stream_per_user_cap(monkeypatch):
+    from types import SimpleNamespace
+
+    from backend.mcp import transport
+
+    monkeypatch.setattr(transport, "_LISTEN_MAX_PER_USER", 1)
+    transport._active_listen_streams["capped-user"] = 1
+    ctx = SimpleNamespace(user=SimpleNamespace(id="capped-user"))
+    try:
+        response = await transport._execute_rpc(ctx, 1, "subscriptions/listen", {}, modern=True)
+        assert response.stream is None
+        assert response.body["error"]["code"] == -32003
+    finally:
+        transport._active_listen_streams.pop("capped-user", None)
