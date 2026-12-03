@@ -8,7 +8,11 @@ from typing import Any, Optional
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.core.tts_preferences import resolve_clock_format, resolve_tts_preferences
+from backend.core.tts_preferences import (
+    resolve_clock_format,
+    resolve_music_enabled,
+    resolve_tts_preferences,
+)
 from backend.models.avatar import Avatar
 from backend.models.game_session import GameSession
 from backend.models.user import User
@@ -69,4 +73,5 @@ async def build_user_profile_data(db: AsyncSession, user: User) -> dict[str, Any
         "recovery_codes_remaining": user.recovery_codes_remaining,
         "tts_preferences": resolve_tts_preferences(user.game_settings),
         "clock_format": resolve_clock_format(user.game_settings),
+        "music_enabled": resolve_music_enabled(user.game_settings),
     }

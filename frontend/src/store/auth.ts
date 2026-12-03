@@ -35,6 +35,8 @@ export interface User {
   tts_preferences?: Partial<TtsPreferences> | null
   /** Clock display in day-clock adventures; "adventure" keeps the adventure's own format. */
   clock_format?: ClockFormat
+  /** False when the player switched background music off in the profile. */
+  music_enabled?: boolean
 }
 
 export type ClockFormat = 'adventure' | '24h' | '12h'

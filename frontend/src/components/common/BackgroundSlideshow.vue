@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { reducedEffects } from '@/utils/reducedEffects'
 
 const props = withDefaults(
   defineProps<{
@@ -46,6 +47,8 @@ function advance() {
 }
 
 onMounted(() => {
+  // Reduced effects: the first image stays, without drift or crossfades (no preloading either).
+  if (reducedEffects) return
   // Preload so the first crossfade never reveals a half-loaded image
   props.images.forEach((src) => {
     const img = new Image()
@@ -64,6 +67,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="slideshow"
+    :class="{ still: reducedEffects }"
     aria-hidden="true"
     :style="{ '--slide-duration': `${interval + FADE_MS}ms`, '--fade-duration': `${FADE_MS}ms` }"
   >
@@ -123,6 +127,16 @@ onBeforeUnmount(() => {
   background:
     radial-gradient(ellipse at center, rgba(2, 6, 12, 0.15) 0%, rgba(2, 6, 12, 0.6) 75%, rgba(2, 6, 12, 0.9) 100%),
     linear-gradient(to bottom, rgba(2, 6, 12, 0.2), rgba(2, 6, 12, 0.5));
+}
+
+.slideshow.still .slide {
+  transition: none;
+  will-change: auto;
+}
+
+.slideshow.still .slide.active {
+  animation: none;
+  transform: scale(1.1);
 }
 
 @media (prefers-reduced-motion: reduce) {

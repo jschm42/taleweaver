@@ -8,10 +8,17 @@ export default defineConfig(({ mode }) => {
 
   const backendPort = frontendEnv.BACKEND_PORT || repoEnv.BACKEND_PORT || '8000'
   const frontendPort = parseInt(frontendEnv.FRONTEND_PORT || repoEnv.FRONTEND_PORT || '5173', 10)
+  // Still login background and no music, e.g. for a dev instance used over Remote Desktop
+  // (src/utils/reducedEffects.ts). Read from frontend/.env*, the repository .env or the shell.
+  const reducedEffects =
+    frontendEnv.VITE_REDUCED_EFFECTS || frontendEnv.REDUCED_EFFECTS || repoEnv.REDUCED_EFFECTS || ''
   const cspHeader = "default-src 'self'; script-src 'self' 'unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https://api.dicebear.com https://raw.githubusercontent.com; font-src 'self' data: https://cdnjs.cloudflare.com; connect-src 'self' ws: wss: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
   return {
     plugins: [vue()],
+    define: {
+      'import.meta.env.VITE_REDUCED_EFFECTS': JSON.stringify(reducedEffects),
+    },
     build: {
       rollupOptions: {
         output: {

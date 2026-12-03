@@ -3,11 +3,13 @@
  *
  * One shared player for all tiles: hovering the next tile replaces the previous preview.
  * A short delay keeps a mouse that only passes over a tile from starting audio, and the player's
- * in-game audio settings (mute, volume; see useGameAudio) apply here too. Browsers only allow
+ * in-game audio settings (mute, volume; see useGameAudio) and the music switch
+ * (store/musicPolicy) apply here too. Browsers only allow
  * audio after the first click or key press on the page, so previews stay silent until then.
  */
 
 import { audioMuted, audioVolume } from '@/store/audioPreferences'
+import { musicDisabled } from '@/store/musicPolicy'
 
 const START_DELAY_MS = 250
 const FADE_MS = 600
@@ -77,7 +79,7 @@ function start(url: string): void {
 /** Start the preview for ``url`` after a short hover delay. */
 export function startHoverAudio(url: string | null | undefined): void {
   if (startTimer) clearTimeout(startTimer)
-  if (!url || audioMuted.value || url === currentUrl) return
+  if (!url || audioMuted.value || musicDisabled.value || url === currentUrl) return
   startTimer = setTimeout(() => start(url), START_DELAY_MS)
 }
 

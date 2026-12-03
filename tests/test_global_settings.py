@@ -159,6 +159,35 @@ async def test_player_clock_format_rejects_unknown_values(client, setup_test_db)
     assert res.status_code == 422
 
 
+async def test_player_music_switch_is_personal(client, setup_test_db):
+    # Arrange
+    await _seed(User(username="player", hashed_password="x", role="user"))
+
+    # Act
+    res = await client.put(
+        "/api/users/me/preferences",
+        json={"music_enabled": False},
+        headers=_headers("player"),
+    )
+
+    # Assert
+    assert res.status_code == 200
+    assert res.json()["music_enabled"] is False
+    assert "music_enabled" not in ((await _server_row()).game_settings or {})
+
+
+async def test_player_music_is_on_by_default(client, setup_test_db):
+    # Arrange
+    await _seed(User(username="player", hashed_password="x", role="user"))
+
+    # Act
+    res = await client.put("/api/users/me/preferences", json={}, headers=_headers("player"))
+
+    # Assert
+    assert res.status_code == 200
+    assert res.json()["music_enabled"] is True
+
+
 async def test_reading_without_a_row_returns_empty_settings(setup_test_db):
     async with TestSessionLocal() as db:
         server = await read_server_settings(db)

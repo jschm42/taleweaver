@@ -220,7 +220,12 @@ still being experimental. Only worth it after Phases 1–2 are used.
   in-game settings (**Sound** tab, *Background Audio*) or the audio toggle; they apply at once
   and also drive the library hover preview (`store/audioPreferences.ts`, localStorage). Speech
   plays at full volume, so the default audio volume of 50% is about half as loud as the voices.
-  Open: storing them in the player-owned `User.game_settings` so they follow the user across
+  The profile's *Music* switch (`User.game_settings["music_enabled"]`, `PUT /users/me/preferences`)
+  turns all background music off for the player: login theme, in-game tracks (the audio toggle is
+  hidden) and library previews; speech and combat sound effects stay. `REDUCED_EFFECTS=true` in
+  `.env` (Vite, `utils/reducedEffects.ts`) does the same for every player of that frontend build and
+  stills the login background. Both meet in `store/musicPolicy.ts`.
+  Open: storing volume and mute in the player-owned `User.game_settings` so they follow the user across
   devices, and ducking the audio while TTS speaks (`speechWait.ts` knows when speech plays).
 * **Security:** downloaded audio is size-limited (96 MiB), file names are generated
   (`uuid4().hex`), all paths go through `backend.utils.path_security`. Provider URLs use

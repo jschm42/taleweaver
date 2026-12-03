@@ -22,8 +22,11 @@ DEFAULT_TTS_PREFERENCES: dict[str, bool] = {
 CLOCK_FORMAT_KEY = "clock_format"
 CLOCK_FORMATS = ("adventure", "24h", "12h")
 
+# Player switch for background music (login theme, in-game audio tracks, library previews).
+MUSIC_ENABLED_KEY = "music_enabled"
+
 # game_settings keys that belong to one player; they stay in User.game_settings, never in ServerSettings.
-USER_SCOPED_GAME_SETTING_KEYS = (TTS_PREFERENCES_KEY, CLOCK_FORMAT_KEY)
+USER_SCOPED_GAME_SETTING_KEYS = (TTS_PREFERENCES_KEY, CLOCK_FORMAT_KEY, MUSIC_ENABLED_KEY)
 
 
 def resolve_tts_preferences(game_settings: Optional[dict[str, Any]]) -> dict[str, Any]:
@@ -36,6 +39,11 @@ def resolve_clock_format(game_settings: Optional[dict[str, Any]]) -> str:
     """The player's clock format, ``"adventure"`` when unset or unknown."""
     value = (game_settings or {}).get(CLOCK_FORMAT_KEY)
     return value if value in CLOCK_FORMATS else "adventure"
+
+
+def resolve_music_enabled(game_settings: Optional[dict[str, Any]]) -> bool:
+    """Whether the player wants background music; on unless switched off."""
+    return (game_settings or {}).get(MUSIC_ENABLED_KEY) is not False
 
 
 def with_user_scoped_settings(

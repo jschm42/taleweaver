@@ -5,6 +5,8 @@ import { api } from '@/composables/useApi'
 import { configState, isAppVersionKnown } from '@/store/config'
 import BackgroundSlideshow from '@/components/common/BackgroundSlideshow.vue'
 import BackgroundMusic from '@/components/common/BackgroundMusic.vue'
+import { musicDisabled } from '@/store/musicPolicy'
+import { reducedEffects } from '@/utils/reducedEffects'
 
 const backgroundImages = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(
   (n) => `${import.meta.env.BASE_URL}assets/background/background${n}.jpg`,
@@ -81,11 +83,11 @@ async function handleRegister(): Promise<void> {
 <template>
   <div class="min-h-screen flex items-center justify-center bg-[#02060c] relative overflow-hidden">
     <BackgroundSlideshow :images="backgroundImages" />
-    <BackgroundMusic :src="backgroundMusic" />
+    <BackgroundMusic v-if="!musicDisabled" :src="backgroundMusic" />
 
-    <!-- Animated Background Orbs -->
-    <div class="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-aether-primary/10 rounded-full blur-[120px] animate-pulse"></div>
-    <div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-purple-500/10 rounded-full blur-[120px] animate-pulse" style="animation-delay: 2s"></div>
+    <!-- Background orbs (still with reduced effects: pulsing large blurs are costly to redraw) -->
+    <div class="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-aether-primary/10 rounded-full blur-[120px]" :class="{ 'animate-pulse': !reducedEffects }"></div>
+    <div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-purple-500/10 rounded-full blur-[120px]" :class="{ 'animate-pulse': !reducedEffects }" style="animation-delay: 2s"></div>
 
     <div class="w-full max-w-md p-8 z-10">
       <div class="text-center mb-10">
