@@ -1,6 +1,6 @@
 # Selectable Protagonists & Character Library
 
-Status: phases 1-3 implemented (presets and selection, character library, library heroes in adventures); phase 4 (generation) proposed.
+Status: implemented (phases 1-4: presets and selection, character library, library heroes in adventures, generation).
 
 Today an adventure has exactly one protagonist. With this feature the player **picks one hero
 when a session starts**: one of the adventure's presets, or a character from their own
@@ -368,24 +368,31 @@ preset (it would read wrong for the others).
   `tags` there.
 - The static GM prompt states: refer to the hero only by the avatar's name; the plot's `{hero}`
   is the same person.
-- World generation (`WORLD_GENERATION_SYSTEM_PROMPT`, `world_schemas.py`): the generator writes
-  1-N presets plus the starting kit; `ProtagonistSchema` becomes the preset schema without item
-  fields, and a `StartingKitSchema` holds the items.
+- World generation (`WORLD_GENERATION_SYSTEM_PROMPT`, `world_schemas.py`,
+  `world_hero_schema.py`): the generated `protagonist` stays the default hero and its starting
+  items the default kit. Only when the story idea asks for a choice of heroes, the generator adds
+  1-3 `character_presets` (`HeroPresetSchema`: profile, tags, stats, talents, no items),
+  `character_selection` (`HeroSelectionSchema`) and `starting_kit_extras` (`KitExtraSchema`:
+  `{tag, inventory}`); all three are null otherwise, so a regenerated world never wipes stored
+  heroes. Kit-extra items start in the `INVENTORY` location (`ObjectPlacement.kit_item_ids` in
+  `manifest_apply/`), so the session start can hand them out by tag (section 4).
 
 ---
 
 ## 10. Blueprint (World-Builder)
 
-- `[Protagonist: ID]` may appear several times; each block is a preset. A block without ID keeps
-  working (id `HERO`). New key `tags`.
-- `[World]` keys: `hero_selection` (`fixed` / `choose`), `library_heroes` (yes/no),
-  `hero_tags` (= `known_tags`), stat rule keys `hero_attributes` (`3-18`), `hero_budget`,
-  `hero_hp` (`60-120`).
-- Starting kit: `[Kit]` block with `inventory`, `equipment` and repeated
-  `extra: <tag> -> ITEM_A, ITEM_B`. Existing `inventory` / `equipment` keys on a single
-  `[Protagonist]` block are moved into the default kit (compatibility).
-
----
+- The first `[Protagonist]` block is the default hero (id `HERO`), as before. Every further
+  `[Protagonist]` block, and every `[Hero: ID] Name` block, is a preset in `character_presets`
+  (`blueprint/hero_field_specs.py`, `hero_blocks.py`). New keys `tags` and `teaser`; on the
+  default hero they go to `character_selection.default_tags` / `default_teaser`.
+- `[World]` keys: `hero_selection` (`fixed` / `choose`; several heroes imply `choose`),
+  `default_hero`, `library_heroes` (yes/no), `portrait_redraw` (yes/no), `hero_tags`
+  (= `known_tags`), stat rule keys `hero_attributes` (`3-18`), `hero_budget`, `hero_hp`,
+  `hero_stamina`, `hero_mana` (`60-120`).
+- Starting kit: `[Kit]` block with `inventory`, `weapon`, `offhand`, `armor` (the default kit)
+  and repeated `extra: <tag> -> ITEM_A, ITEM_B` (inventory items only). `inventory` /
+  `equipment` keys on the `[Protagonist]` block keep working; `[Kit]` wins.
+- Region mode ignores `[Hero]` and `[Kit]` like `[Protagonist]`.
 
 ## 11. Phases
 
@@ -396,7 +403,7 @@ preset (it would read wrong for the others).
    picker, `.twe`.
 3. **Library heroes in adventures** *(done)*: `allow_library`, `stat_rules` clamping, talent filtering,
    portrait redraw at session start.
-4. **Generation**: World-Builder schemas, prompts and blueprint for several presets and the kit.
+4. **Generation** *(done)*: World-Builder schemas, prompts and blueprint for several presets and the kit.
 
 ## 12. Change checklist (AGENTS.md rule 5)
 

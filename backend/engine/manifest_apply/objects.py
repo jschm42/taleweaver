@@ -72,6 +72,8 @@ class ObjectPlacement:
 
     starting: StartingItems = field(default_factory=StartingItems)
     npc_item_ids: set[str] = field(default_factory=set)
+    # Starting-kit extras: held in INVENTORY, handed out by hero tag at session start.
+    kit_item_ids: set[str] = field(default_factory=set)
     avatar: Any = None
 
 
@@ -456,7 +458,9 @@ async def persist_objects(
         if image_url:
             image_cache[obj["id"]] = image_url
         processed.append(obj)
-        held = in_avatar or obj["id"] in placement.npc_item_ids
+        held = (
+            in_avatar or obj["id"] in placement.npc_item_ids or obj["id"] in placement.kit_item_ids
+        )
         hidden = starts_hidden(obj, result_ids)
         ctx.db.add(_object_entity(ctx, obj, image_url, numbers, held, default_scene_id, hidden))
         await ctx.commit_and_refresh()

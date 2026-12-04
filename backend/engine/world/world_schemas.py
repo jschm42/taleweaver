@@ -31,6 +31,11 @@ from backend.engine.world.world_conversation_schema import (
     NpcRelationSchema,
 )
 from backend.engine.world.world_cutscene_schema import CutsceneSchema
+from backend.engine.world.world_hero_schema import (
+    HeroPresetSchema,
+    HeroSelectionSchema,
+    KitExtraSchema,
+)
 from backend.engine.world.world_object_schema import WorldObjectSchema
 from backend.engine.world.world_section_schema import WorldSectionSchema
 
@@ -1045,6 +1050,24 @@ class WorldManifesto(WorldBaseSchema):
         description=(
             "Optional cut-scenes (narrated slide shows) for chapter starts; at most 3. "
             "Use [] for none."
+        ),
+    )
+    character_presets: Optional[list[HeroPresetSchema]] = Field(
+        default=None,
+        description=(
+            "Further selectable heroes (1-3) next to `protagonist`, ONLY when the story idea "
+            "asks for a choice of heroes. Null otherwise."
+        ),
+    )
+    character_selection: Optional[HeroSelectionSchema] = Field(
+        default=None,
+        description="Hero selection settings; only together with `character_presets`. Else null.",
+    )
+    starting_kit_extras: Optional[list[KitExtraSchema]] = Field(
+        default=None,
+        description=(
+            "Items only heroes with a tag start with (e.g. lockpicks for 'thief'); each item is "
+            "a regular entry of `objects`. Null when unused."
         ),
     )
     sections: list[WorldSectionSchema] = Field(

@@ -497,6 +497,38 @@ special_chance: 25
 
 The engine pays the cost and runs `on_use` deterministically; the Game Master then narrates the moment. Gate later content on the flag (`guard: tw.flags.get('CLERK_SECRET_KNOWN')`) so the talent becomes a real solution path.
 
+### Several heroes to choose from
+
+```text
+[World]
+hero_tags: thief, scholar
+library_heroes: yes
+hero_attributes: 3-18
+hero_hp: 60-120
+
+[Protagonist] Mara Voss
+role: Smuggler
+tags: smuggler
+teaser: Knows every canal of the drowned city.
+
+[Hero: QUILL] Quill
+role: Cat burglar
+tags: thief
+dex: 16
+
+[Hero: INES] Ines
+role: Archivist
+tags: scholar
+int: 17
+
+[Kit]
+inventory: LANTERN
+extra: thief -> LOCKPICK
+extra: scholar -> CIPHER_BOOK
+```
+
+Several heroes switch the session start to a selection screen (`hero_selection: choose` is implied). Every hero gets the default kit (`LANTERN`); `LOCKPICK` and `CIPHER_BOOK` are normal `[Item]` blocks that only the tagged hero starts with. Write plot and chapter texts with `{hero}` instead of a name, and give each hero a real path: a locked door that `LOCKPICK` opens can also have a cipher the scholar reads, checked in scripts with `tw.player.has_tag('scholar')`. `library_heroes: yes` also lets players bring their own characters, clamped to the `hero_*` limits.
+
 ### An NPC who leaves the story
 
 ```text

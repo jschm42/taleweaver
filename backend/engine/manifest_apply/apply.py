@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.llm_logger import log_structured_event
 from backend.core.style_catalog import resolve_style_instruction
+from backend.engine.characters.hero_kit import extra_item_ids
+from backend.engine.characters.presets import normalize_kit_extras
 from backend.engine.manifest_apply.adventure_meta import (
     apply_adventure_meta,
     apply_final_adventure_fields,
@@ -165,6 +167,9 @@ async def _persist_world(ctx: ApplyContext) -> None:
     apply_final_adventure_fields(ctx)
 
     placement.npc_item_ids = {item_id for ids in npc_inventories.values() for item_id in ids}
+    placement.kit_item_ids = extra_item_ids(
+        normalize_kit_extras(getattr(ctx.adventure, "starting_kit_extras", None))
+    )
     objects = _objects_with_protagonist_items(ctx.manifest, prot)
     resolved = await persist_objects(ctx, objects, default_scene_id, placement)
     await _assign_npc_inventories(ctx, npc_inventories, resolved)

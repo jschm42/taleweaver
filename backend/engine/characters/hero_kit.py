@@ -62,7 +62,8 @@ def _grant_extra(
     return granted
 
 
-def _extra_item_ids(extras: list[dict[str, Any]]) -> set[str]:
+def extra_item_ids(extras: list[dict[str, Any]]) -> set[str]:
+    """Every item id the tag extras name (inventory and equipment)."""
     ids: set[str] = set()
     for extra in extras:
         ids.update(extra["inventory"])
@@ -74,7 +75,7 @@ def _overrides(
     extras: list[dict[str, Any]], granted: set[str], objects: dict[str, Any]
 ) -> dict[str, dict[str, Any]]:
     overrides: dict[str, dict[str, Any]] = {}
-    for item_id in _extra_item_ids(extras) & set(objects):
+    for item_id in extra_item_ids(extras) & set(objects):
         in_inventory = objects[item_id].current_scene_id == INVENTORY_LOCATION
         if item_id in granted and not in_inventory:
             overrides[item_id] = {"current_scene_id": INVENTORY_LOCATION, "is_in_inventory": True}

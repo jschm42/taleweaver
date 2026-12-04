@@ -13,6 +13,11 @@ from collections.abc import Callable
 from typing import Any
 
 from backend.engine.blueprint.cutscene_blocks import apply_cutscene_blocks, cutscene_from_block
+from backend.engine.blueprint.hero_blocks import (
+    default_hero,
+    hero_choice_implied,
+    move_default_hero_fields,
+)
 from backend.engine.blueprint.models import Blueprint, BlueprintBlock
 from backend.engine.blueprint.prompt import COLLECTIONS
 from backend.engine.world.dynamic_scene_schemas import (
@@ -108,6 +113,7 @@ _INSERTABLE: dict[str, tuple[Callable[[BlueprintBlock], dict[str, Any]], tuple[s
     "audio": (_default_audio, ()),
     "section": (_default_section, ()),
     "cutscene": (cutscene_from_block, ()),
+    "hero": (default_hero, ()),
 }
 _CHILD_COLLECTIONS = {
     "rule": "soft_rules",
@@ -133,6 +139,11 @@ def apply_blueprint(
     if protagonist and isinstance(manifest.get("protagonist"), dict):
         _apply_fixed(manifest["protagonist"], protagonist)
         _apply_children(manifest["protagonist"], protagonist, violations)
+    kit = blueprint.first("kit")
+    if kit:
+        _apply_fixed(manifest, kit)
+    move_default_hero_fields(manifest)
+    hero_choice_implied(manifest, blueprint)
     for kind, collection in COLLECTIONS.items():
         entries = manifest.setdefault(collection, [])
         for block in blueprint.of_kind(kind):

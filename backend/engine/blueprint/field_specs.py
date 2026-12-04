@@ -9,9 +9,6 @@ several fields.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
-from dataclasses import dataclass
-from typing import Any, Literal
 
 from backend.core.style_catalog import build_blueprint_image_styles, build_blueprint_tone
 from backend.engine.blueprint.conversation_converters import (
@@ -48,6 +45,13 @@ from backend.engine.blueprint.converters import (
     weapon_cost,
     weapon_effects,
 )
+from backend.engine.blueprint.field_spec_base import FieldSpec
+from backend.engine.blueprint.hero_field_specs import (
+    HERO_KEYS,
+    HERO_PROFILE_KEYS,
+    HERO_WORLD_KEYS,
+    KIT_KEYS,
+)
 from backend.engine.blueprint.section_converters import (
     section_links,
     section_position,
@@ -57,16 +61,6 @@ from backend.engine.blueprint.section_converters import (
 # Stats a d20 roll can use (attack rolls, saves); "ac" is not one of them.
 _ROLL_STATS = ("strength", "dexterity", "intelligence", "wisdom", "charisma")
 _ROLL_STAT_ALIASES = {k: v for k, v in STAT_ALIASES.items() if v in _ROLL_STATS}
-
-FieldRole = Literal["text", "script", "expr", "ref", "refs", "transition", "outcome"]
-
-
-@dataclass(frozen=True)
-class FieldSpec:
-    target: str
-    convert: Callable[[str], Any] = text
-    role: FieldRole = "text"
-    repeat: bool = False
 
 
 def _script(target: str) -> FieldSpec:
@@ -214,20 +208,12 @@ WORLD_KEYS: dict[str, FieldSpec] = {
 }
 
 PROTAGONIST_KEYS: dict[str, FieldSpec] = {
-    "role": FieldSpec("role"),
-    "goal": FieldSpec("goal"),
-    "character": FieldSpec("character"),
-    "appearance": FieldSpec("appearance"),
-    "hp": FieldSpec("hp", integer),
-    "mana": FieldSpec("mana", integer),
-    "stamina": FieldSpec("stamina", integer),
+    **HERO_PROFILE_KEYS,
     "inventory": _refs("starting_inventory"),
     "weapon": _ref("starting_equipment.MainHand"),
     "offhand": _ref("starting_equipment.OffHand"),
     "armor": _ref("starting_equipment.Chest"),
 }
-for _alias, _stat in STAT_ALIASES.items():
-    PROTAGONIST_KEYS[_alias] = FieldSpec(_stat, integer)
 _hook(PROTAGONIST_KEYS, "on_hp_change", "on_hp_change")
 _hook(PROTAGONIST_KEYS, "on_status_change", "on_status_change")
 
@@ -661,7 +647,10 @@ KEY_TABLES: dict[str, dict[str, FieldSpec]] = {
     "section": SECTION_KEYS,
     "ability": ABILITY_KEYS,
     "talent": TALENT_KEYS,
+    "hero": HERO_KEYS,
+    "kit": KIT_KEYS,
 }
+WORLD_KEYS.update(HERO_WORLD_KEYS)
 
 
 def normalize_key(raw: str) -> str:

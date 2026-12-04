@@ -8,7 +8,8 @@ from functools import cache
 from typing import Any
 
 from backend.engine.blueprint.cutscene_blocks import check_cutscene_blocks
-from backend.engine.blueprint.field_specs import KEY_TABLES, FieldRole
+from backend.engine.blueprint.field_spec_base import FieldRole
+from backend.engine.blueprint.field_specs import KEY_TABLES
 from backend.engine.blueprint.models import Blueprint, BlueprintBlock
 from backend.engine.blueprint.zone_entities import dynamic_exit_zones, zone_of
 from backend.engine.scripting.sandbox import SafeAstInterpreter
@@ -56,7 +57,7 @@ def validate_blueprint(blueprint: Blueprint) -> list[str]:
 def _check_duplicates(blueprint: Blueprint) -> None:
     seen: dict[tuple[str, str], int] = {}
     for block in iter_blocks(blueprint):
-        if not block.ref or block.kind in {"world", "protagonist", "ignored"}:
+        if not block.ref or block.kind in {"world", "protagonist", "kit", "ignored"}:
             continue
         key = ("entity" if block.kind in {"scene", "npc", "item"} else block.kind, block.ref)
         if key in seen:
@@ -100,6 +101,10 @@ def _check_value(role: FieldRole, value: Any, referenced: dict[str, int], line: 
     if role == "refs":
         for ref in value:
             referenced.setdefault(ref, line)
+    if role == "kit":
+        for extra in value:
+            for ref in extra.get("inventory") or []:
+                referenced.setdefault(ref, line)
     if role == "transition":
         return _check_transitions(value, referenced, line)
     return []
@@ -143,6 +148,8 @@ def _check_required_parts(blueprint: Blueprint, block: BlueprintBlock) -> None:
         blueprint.add_issue(block.line, f"{_label(block)} has no 'code:'; it will be ignored.")
     if block.kind == "script" and "trigger" not in block.fields:
         blueprint.add_issue(block.line, f"{_label(block)} needs a 'trigger:'.")
+    if block.kind == "hero" and block.ref == "HERO":
+        blueprint.add_issue(block.line, f"{_label(block)} 'HERO' is the default hero's ID.")
     if block.kind == "rule" and not (block.name or "condition" in block.fields):
         blueprint.add_issue(block.line, f"{_label(block)} needs a condition ('when:').")
 

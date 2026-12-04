@@ -289,6 +289,7 @@ tests = [
     "test_script_validator.py",
     "test_edit_adventure_change_set.py",
     "test_skill_bundle.py",
+    "test_hero_generation.py",
 ]
 sources = [
     "backend/core/generation_*.py",
