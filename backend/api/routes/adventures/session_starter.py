@@ -141,6 +141,7 @@ async def _build_session_avatar(
     user: User,
     template_entities: list[WorldEntity],
     hero_id: str,
+    hero_sheet: Optional[dict[str, Any]] = None,
 ) -> tuple[Avatar, KitResult]:
     template_id = adventure.id
     template_avatar = await _template_avatar(db, template_id)
@@ -148,7 +149,7 @@ async def _build_session_avatar(
         avatar = clone_avatar(template_avatar, user.id, template_id)
     else:
         avatar = _avatar_from_manifest(adventure, user.id)
-    apply_hero(adventure, avatar, hero_id)
+    apply_hero(adventure, avatar, hero_id, hero_sheet)
     kit = apply_kit_extras(avatar, hero_data(adventure)[2], template_entities)
 
     # Repair legacy imported avatars: backfill missing item effects/stats from template entities.
@@ -476,13 +477,21 @@ def _copy_entity_images(
 
 
 async def start_session(
-    db: AsyncSession, adventure: AdventureTemplate, user: User, hero_id: str
+    db: AsyncSession,
+    adventure: AdventureTemplate,
+    user: User,
+    hero_id: str,
+    hero_sheet: Optional[dict[str, Any]] = None,
 ) -> dict:
     """Creates the session rows for ``adventure`` with the hero ``hero_id`` (from
-    ``hero_choice.resolve_hero_id``) and returns its identifiers (commits)."""
+    ``hero_choice.resolve_hero_id``) and returns its identifiers (commits).
+
+    ``hero_sheet`` is the effective sheet of a library hero (``library_hero_flow``)."""
     template_id = adventure.id
     template_entities = await _template_rows(db, WorldEntity, template_id)
-    avatar, kit = await _build_session_avatar(db, adventure, user, template_entities, hero_id)
+    avatar, kit = await _build_session_avatar(
+        db, adventure, user, template_entities, hero_id, hero_sheet
+    )
     first_scene_id = await AdventureLogic.resolve_initial_scene_id(db, template_id)
 
     new_session = GameSession(

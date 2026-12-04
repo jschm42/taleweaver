@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { api } from '@/composables/useApi'
 import type { HeroChoices } from '@/types/heroes'
 
-type StartWithHero = (templateId: string, heroId: string | null) => Promise<void>
+type StartWithHero = (templateId: string, heroId: string | null, redrawPortrait?: boolean) => Promise<void>
 
 /**
  * Hero choice before a session starts (docs/specs/selectable_protagonists.md).
@@ -43,10 +43,11 @@ export function useHeroSelection(start: StartWithHero) {
     templateId.value = null
   }
 
-  async function confirm(heroId: string): Promise<void> {
+  /** `redrawPortrait`: a library hero's portrait is redrawn in the adventure's style. */
+  async function confirm(heroId: string, redrawPortrait = false): Promise<void> {
     const id = templateId.value
     if (!id) return
-    await start(id, heroId)
+    await start(id, heroId, redrawPortrait)
     close()
   }
 

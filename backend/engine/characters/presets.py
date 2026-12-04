@@ -1,8 +1,10 @@
 """Adventure-level hero data: presets, the selection settings and the kit's tag extras.
 
 * ``character_presets``: extra heroes next to the default hero (the template ``Avatar``).
-* ``character_selection``: ``{mode, default_hero_id, known_tags, default_tags, default_teaser}``.
-  ``mode`` ``fixed`` plays the default hero without asking, ``choose`` shows the selection.
+* ``character_selection``: ``{mode, default_hero_id, known_tags, default_tags, default_teaser,
+  allow_library, allow_portrait_redraw, stat_rules}``. ``mode`` ``fixed`` plays the default hero
+  without asking, ``choose`` shows the selection; ``allow_library`` adds the player's own
+  library characters there (clamped by ``stat_rules``, ``stat_rules.py``).
 * ``starting_kit_extras``: ``[{tag, inventory: [item_id], equipment: {slot: item_id}}]``,
   added to the default kit (the template avatar's items) for heroes with that tag.
 """
@@ -19,6 +21,7 @@ from backend.engine.characters.sheet import (
     normalize_tag,
     normalize_tags,
 )
+from backend.engine.characters.stat_rules import normalize_stat_rules
 from backend.engine.party.equipment import normalize_slot
 
 MAX_PRESETS = 8
@@ -51,6 +54,9 @@ def normalize_selection(raw: Any, presets: list[dict[str, Any]]) -> dict[str, An
         "known_tags": normalize_tags(data.get("known_tags")),
         "default_tags": normalize_tags(data.get("default_tags")),
         "default_teaser": str(data.get("default_teaser") or "").strip()[:160],
+        "allow_library": data.get("allow_library") is True,
+        "allow_portrait_redraw": data.get("allow_portrait_redraw") is True,
+        "stat_rules": normalize_stat_rules(data.get("stat_rules")),
     }
 
 

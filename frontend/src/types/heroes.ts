@@ -16,12 +16,21 @@ export interface HeroCard {
   tags: string[]
   attributes: HeroAttributes
   vitals: Record<'hp' | 'stamina' | 'mana', number>
+  /** `library`: one of the player's own characters (id `library:<id>`). */
+  source?: 'adventure' | 'library'
+  /** Library heroes: original values of the stats the adventure's limits changed. */
+  adjusted?: Record<string, number>
+  /** Library heroes: talents that cannot work in this adventure and are left out. */
+  unavailable_talents?: string[]
 }
 
 export interface HeroChoices {
   mode: 'fixed' | 'choose'
   default_hero_id: string
   known_tags: string[]
+  allow_library?: boolean
+  /** Library heroes may get their portrait redrawn in the adventure's style. */
+  portrait_redraw?: boolean
   heroes: HeroCard[]
   /** The adventure's dialog skin and tone; the selection screen wears that skin. */
   ui_theme?: { skin?: string | null; accent?: string | null } | null
@@ -54,6 +63,18 @@ export interface HeroSelection {
   known_tags: string[]
   default_tags: string[]
   default_teaser: string
+  allow_library: boolean
+  allow_portrait_redraw: boolean
+  stat_rules: StatRules | null
+}
+
+/** An adventure's limits for library heroes (spec section 5.3); every part is optional. */
+export interface StatRules {
+  attributes?: { min: number; max: number }
+  attribute_budget?: number
+  hp?: [number, number]
+  stamina?: [number, number]
+  mana?: [number, number]
 }
 
 export interface KitExtra {

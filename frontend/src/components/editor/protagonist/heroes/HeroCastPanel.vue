@@ -24,6 +24,7 @@ import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import HeroPresetForm from './HeroPresetForm.vue'
 import KitExtrasEditor from './KitExtrasEditor.vue'
+import LibraryHeroSettings from './LibraryHeroSettings.vue'
 import { DEFAULT_HERO_ID, MAX_PRESETS, castOf, cleanTags, newPreset, type HeroCastDraft } from './heroCast'
 
 const editor = useEditor()
@@ -169,7 +170,9 @@ async function save(): Promise<void> {
           </span>
         </button>
       </div>
-      <p v-if="!draft.presets.length" class="wb-hint">No presets yet: only the protagonist can be played.</p>
+      <p v-if="!draft.presets.length" class="wb-hint">
+        No presets yet: {{ draft.selection.allow_library ? 'the protagonist and the players\' own characters can be played' : 'only the protagonist can be played' }}.
+      </p>
       <UiButton class="mt-3" size="sm" :icon="Plus" :disabled="draft.presets.length >= MAX_PRESETS" @click="addPreset">New hero</UiButton>
     </UiCard>
 
@@ -182,6 +185,10 @@ async function save(): Promise<void> {
         @upload-portrait="portraitAction('upload')"
         @delete="deletePreset(selectedIndex)"
       />
+    </UiCard>
+
+    <UiCard title="Players' own characters" description="Let players start with a character from their library.">
+      <LibraryHeroSettings v-model="draft.selection" />
     </UiCard>
 
     <UiCard title="Starting kit extras" description="Extra items for heroes with a tag, on top of the default kit.">

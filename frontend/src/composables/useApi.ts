@@ -493,11 +493,15 @@ export const api = {
     return request(`/adventures/templates/${templateId}/migrate`, { method: 'POST' })
   },
 
-  /** Starts a session for a template, optionally with a chosen hero (see getHeroes). */
-  startSessionForTemplate(templateId: string, heroId?: string | null): Promise<{ game_id: string; template_id: string; adventure_id: string; avatar_id: string }> {
+  /**
+   * Starts a session for a template, optionally with a chosen hero (see getHeroes);
+   * `redrawPortrait` redraws a library hero's portrait in the adventure's style.
+   */
+  startSessionForTemplate(templateId: string, heroId?: string | null, redrawPortrait = false): Promise<{ game_id: string; template_id: string; adventure_id: string; avatar_id: string }> {
+    const body = heroId ? { hero_id: heroId, ...(redrawPortrait ? { redraw_portrait: true } : {}) } : null
     return request(`/adventures/${templateId}/sessions/start`, {
       method: 'POST',
-      ...(heroId ? { body: JSON.stringify({ hero_id: heroId }) } : {}),
+      ...(body ? { body: JSON.stringify(body) } : {}),
     })
   },
 

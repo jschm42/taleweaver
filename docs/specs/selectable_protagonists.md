@@ -1,6 +1,6 @@
 # Selectable Protagonists & Character Library
 
-Status: phase 1 implemented (presets, selection, kit extras, `{hero}`, `tw.player`); phase 2 implemented (character library); phases 3-4 proposed.
+Status: phases 1-3 implemented (presets and selection, character library, library heroes in adventures); phase 4 (generation) proposed.
 
 Today an adventure has exactly one protagonist. With this feature the player **picks one hero
 when a session starts**: one of the adventure's presets, or a character from their own
@@ -96,7 +96,7 @@ JSON columns on `AdventureTemplate` (migration `f3b5d7e9a1c2`):
 | `default_tags` | `[]` | Tags of the default hero (the template avatar has no tag field). |
 | `default_teaser` | `""` | Teaser line of the default hero on the selection card. |
 
-Phase 3 adds `allow_library`, `stat_rules` and `allow_portrait_redraw` (sections 5.3-5.5).
+Phase 3 added `allow_library` (default `false`), `allow_portrait_redraw` (default `false`) and `stat_rules` (default `null`, section 5.3) to `character_selection`; like the other keys they travel with the manifest and the editor save.
 
 No data migration is needed: templates without the new columns play as before.
 
@@ -172,10 +172,24 @@ Arrow keys move the selection, Enter starts, Esc closes.
 
 ### 5.2 Selection screen
 
-Cards with portrait, name, role, teaser, tags (matching `known_tags` highlighted) and attribute
-bars. A library card that was clamped shows the effective values and a short "adjusted to this
-adventure" note with the original values on hover. A library card offers the portrait-redraw
-switch when `allow_portrait_redraw` is on and image generation is configured.
+Cards with portrait, name, role, teaser, tags (matching `known_tags` highlighted) and the footer
+with the selected hero's vitals and attributes.
+
+**Phase 3 as built:** with `allow_library` the `/heroes` cards also include the player's library
+characters (id `library:<character id>`, `source: "library"`, last changed first) with the
+**effective** values after clamping, `adjusted` (`{field: original value}`) and
+`unavailable_talents` (names). Such a card is marked "Your character", says "Stats adjusted to
+this adventure's limits" when `adjusted` is not empty and lists the left-out talents; the footer
+shows a clamped value with the original struck through. The response's `portrait_redraw` is true
+when `allow_portrait_redraw` is on and image generation is configured for the player; then a
+library hero offers the checkbox "Redraw portrait in this adventure's style". With library
+characters on offer, `choose` mode works without presets too. The start request carries
+`{"hero_id": "library:<id>", "redraw_portrait": true}`; a library id of another user answers
+`404`, one in an adventure without `allow_library` `400`. Code: `engine/characters/library_heroes.py`,
+`api/routes/adventures/library_hero_flow.py`, `hero_start.py`; the session plays the effective
+sheet and copies the library portrait into the session folder. The library character itself is
+never changed. Editor: Protagonist page, "Selectable heroes", card "Players' own characters"
+(`LibraryHeroSettings.vue`).
 
 ### 5.3 Stat rules (clamping)
 
@@ -187,6 +201,7 @@ switch when `allow_portrait_redraw` is on and image generation is configured.
 }
 ```
 
+Stored in `character_selection.stat_rules`; every part is optional, no part at all is `null`.
 Applied to library characters only (presets are authored for the adventure):
 
 1. Each attribute is clamped to `min`/`max` (`armor_class` included).
@@ -194,24 +209,29 @@ Applied to library characters only (presets are authored for the adventure):
    below `min`).
 3. Vitals are clamped to their ranges.
 
-Clamping happens silently in `engine/characters/stat_rules.py`; the library character itself is
-never changed. In `story` and `chat` mode `stat_rules` are applied the same way, they just matter
-less.
+Clamping happens in `engine/characters/stat_rules.py` and builds an effective copy for the
+selection card and the session; the library character itself is never changed. In `story` and
+`chat` mode `stat_rules` are applied the same way, they just matter less.
 
 ### 5.4 Talents of library characters
 
-Talent scripts may reference IDs the adventure does not have. At session start each library
-talent's scripts are run through `script_validator` plus a reference check against the
-template's scene, entity and quest IDs; talents that fail are left out, and the selection card
-lists them as "not available in this adventure".
+Talent scripts may reference IDs the adventure does not have. A library talent is left out when
+its `on_use_script` or `unlock_guard_expression` does not compile, when an `unlock_required_*`
+field names a scene, item or NPC the adventure lacks, or when its script or guard quotes an
+id-like string (upper case, at least three characters, e.g. `"OLD_KEY"`) that is no id of the
+adventure (scenes, entities, quests, awards, sequences, cut-scenes, presets; the talent's own id
+is fine). The last check is a heuristic, so library talents keep upper-case string literals for
+ids. The selection card lists left-out talents as "Not available here".
 
 ### 5.5 Portrait redraw
 
-With `redraw_portrait: true` the session start queues one image generation through
-`MediaEngine` with the adventure's image style and the sheet's `appearance`
-(`build_protagonist_image_prompt`). The result is stored in the session's media folder and set
-on the session `Avatar` only; until it is ready the original portrait is shown. Failures keep the
-original portrait and are only logged.
+With `redraw_portrait: true` (library hero, `allow_portrait_redraw`, image generation configured)
+the session start schedules one background image generation
+(`api/routes/adventures/portrait_redraw.py`) with the adventure's image style and the hero's
+name, role, description and `appearance` (`build_protagonist_image_prompt`). The start does not
+wait for it. The result is stored in the session's `visuals/protagonist` folder and set on the
+session `Avatar` and the session's asset snapshot only; until it is ready the original portrait
+is shown. Failures keep the original portrait and are only logged.
 
 ---
 
@@ -284,8 +304,8 @@ A Workbench page outside the adventure editor, linked from the portal sidebar ("
   the advanced image model switch). Portrait actions need saved changes first.
 
 State: `composables/useCharacterLibrary.ts`, API: `services/characterLibraryService.ts`.
-Library heroes do not yet appear in adventures (phase 3). The adventure editor's protagonist
-`.twe` import/export is unchanged.
+Adventures with `allow_library` offer library characters at session start (sections 5.2-5.5).
+The adventure editor's protagonist `.twe` import/export is unchanged.
 
 ---
 
@@ -374,7 +394,7 @@ preset (it would read wrong for the others).
    manifest import/export, editor panel.
 2. **Character library** *(done)*: `UserCharacter`, API, My Characters page with the editor and style
    picker, `.twe`.
-3. **Library heroes in adventures**: `allow_library`, `stat_rules` clamping, talent filtering,
+3. **Library heroes in adventures** *(done)*: `allow_library`, `stat_rules` clamping, talent filtering,
    portrait redraw at session start.
 4. **Generation**: World-Builder schemas, prompts and blueprint for several presets and the kit.
 

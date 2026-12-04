@@ -224,8 +224,8 @@ const showEngineOutdatedModal = ref(false)
 const engineOutdatedTemplate = ref<AdventureTemplateSummary | null>(null)
 
 // Adventures in "choose" mode ask for the hero before the session starts.
-const heroSelection = useHeroSelection((templateId, heroId) =>
-  startSessionForTemplate(templateId, playSession, heroId),
+const heroSelection = useHeroSelection((templateId, heroId, redrawPortrait) =>
+  startSessionForTemplate(templateId, playSession, heroId, redrawPortrait),
 )
 
 async function startSession(templateId: string) {

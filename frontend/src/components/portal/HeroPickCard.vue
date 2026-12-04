@@ -30,6 +30,9 @@ const portraitUrl = computed(() => {
   return getImageUrl(props.hero.profile_image) || props.hero.profile_image
 })
 const showDropCap = computed(() => props.size === 'xl')
+const isLibrary = computed(() => props.hero.source === 'library')
+const isAdjusted = computed(() => Object.keys(props.hero.adjusted ?? {}).length > 0)
+const unavailableTalents = computed(() => props.hero.unavailable_talents ?? [])
 </script>
 
 <template>
@@ -66,7 +69,9 @@ const showDropCap = computed(() => props.size === 'xl')
     <div class="tw-hero-pick-copy">
       <div class="tw-hero-pick-identity">
         <h4 class="tw-dialog-title tw-hero-pick-name">{{ props.hero.name }}</h4>
-        <div v-if="props.hero.role" class="tw-dialog-eyebrow text-xs sm:text-sm mt-1">{{ props.hero.role }}</div>
+        <div v-if="props.hero.role || isLibrary" class="tw-dialog-eyebrow text-xs sm:text-sm mt-1">
+          {{ props.hero.role }}<span v-if="isLibrary" class="tw-hero-pick-own">Your character</span>
+        </div>
         <div v-if="props.hero.tags.length" class="flex flex-wrap gap-1.5 mt-2">
           <span
             v-for="tag in props.hero.tags"
@@ -79,6 +84,13 @@ const showDropCap = computed(() => props.size === 'xl')
 
       <p v-if="props.hero.teaser && props.size !== 'xs'" class="tw-hero-pick-teaser tw-muted text-sm">
         {{ props.hero.teaser }}
+      </p>
+
+      <p v-if="isAdjusted" class="tw-hero-pick-note tw-muted text-xs">
+        Stats adjusted to this adventure's limits.
+      </p>
+      <p v-if="unavailableTalents.length" class="tw-hero-pick-note tw-muted text-xs">
+        Not available here: {{ unavailableTalents.join(', ') }}
       </p>
 
       <section v-if="props.hero.description" class="tw-narration">

@@ -351,12 +351,16 @@ tests = [
     "test_map_engine.py",
     "test_selectable_heroes.py",
     "test_character_library.py",
+    "test_library_heroes.py",
 ]
 sources = [
     "backend/engine/characters/*",
     "backend/api/routes/user_character*.py",
     "backend/models/user_character.py",
     "backend/api/routes/adventures/hero_routes.py",
+    "backend/api/routes/adventures/hero_start.py",
+    "backend/api/routes/adventures/library_hero_flow.py",
+    "backend/api/routes/adventures/portrait_redraw.py",
     "backend/api/routes/adventures/editing/hero_*.py",
     "backend/services/adventure_library/*",
     "backend/services/default_adventures.py",

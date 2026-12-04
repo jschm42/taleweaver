@@ -9,6 +9,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.adventures import session_copier
+from backend.api.routes.adventures.hero_start import start_with_hero
 from backend.api.routes.adventures.logic import AdventureLogic
 from backend.api.routes.adventures.schemas import GameSessionResponse
 from backend.api.routes.adventures.session_assets import (
@@ -19,7 +20,6 @@ from backend.api.routes.adventures.session_items import (
     iter_avatar_items,
 )
 from backend.api.routes.adventures.session_sequence_label import active_sequence_title
-from backend.api.routes.adventures.session_starter import start_session
 from backend.api.routes.adventures.session_state_settings import (
     apply_state_settings,
     has_state_settings,
@@ -191,7 +191,8 @@ async def start_session_for_template(
     template_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    hero_id: Annotated[str | None, Body(embed=True, max_length=40)] = None,
+    hero_id: Annotated[str | None, Body(embed=True, max_length=60)] = None,
+    redraw_portrait: Annotated[bool, Body(embed=True)] = False,
 ) -> dict:
     """Creates a new active session for a template and returns its identifiers."""
     adv_res = await db.execute(select(AdventureTemplate).where(AdventureTemplate.id == template_id))
@@ -223,7 +224,7 @@ async def start_session_for_template(
         raise HTTPException(
             status_code=400, detail="This hero is not offered by the adventure."
         ) from None
-    return await start_session(db, adventure, current_user, chosen_hero)
+    return await start_with_hero(db, adventure, current_user, chosen_hero, redraw_portrait)
 
 
 @router.post("/{template_id}/reset")

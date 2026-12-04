@@ -216,3 +216,29 @@
     transform: none;
   }
 }
+
+/* Library heroes: "Your character" mark, adjusted stats, left-out talents, portrait redraw. */
+.tw-hero-pick-own {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--tw-accent) 55%, transparent);
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--tw-accent) 14%, transparent);
+  font-size: 0.7em;
+  letter-spacing: 0.08em;
+}
+
+.tw-hero-pick-note {
+  text-shadow: 0 1px 2px var(--tw-panel-bg), 0 0 8px var(--tw-hero-scrim);
+}
+
+.tw-hero-pick-stat s {
+  margin-left: 0.2rem;
+  font-weight: 400;
+}
+
+.tw-hero-pick-checkbox {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--tw-accent);
+}

@@ -19,7 +19,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'close'): void
-  (e: 'confirm', heroId: string): void
+  (e: 'confirm', heroId: string, redrawPortrait: boolean): void
 }>()
 
 const STATS: { key: keyof HeroAttributes | 'hp' | 'stamina' | 'mana'; label: string }[] = [
@@ -45,9 +45,11 @@ const LAYOUTS: { max: number; size: HeroPickSize; cols: string; fill: boolean }[
 
 const dialogRef = ref<HTMLElement | null>(null)
 const selectedId = ref('')
+const redrawPortrait = ref(false)
 const heroes = computed<HeroCard[]>(() => props.choices?.heroes ?? [])
 const knownTags = computed(() => new Set(props.choices?.known_tags ?? []))
 const selected = computed(() => heroes.value.find((hero) => hero.id === selectedId.value) ?? null)
+const canRedraw = computed(() => Boolean(props.choices?.portrait_redraw && selected.value?.source === 'library'))
 const layout = computed(() => LAYOUTS.find((entry) => heroes.value.length <= entry.max) ?? LAYOUTS[LAYOUTS.length - 1])
 
 const theme = computed(() => (props.choices?.ui_theme ?? null) as AdventureUiTheme | null)
@@ -62,11 +64,18 @@ function statValue(hero: HeroCard, key: (typeof STATS)[number]['key']): number |
   return hero.attributes?.[key] ?? '–'
 }
 
+/** The library value before the adventure's limits, when they changed it. */
+function originalValue(hero: HeroCard, key: string): number | null {
+  const value = hero.adjusted?.[key]
+  return typeof value === 'number' ? value : null
+}
+
 watch(
   () => [props.isOpen, props.choices] as const,
   async ([open, choices]) => {
     if (!open || !choices) return
     selectedId.value = choices.default_hero_id || choices.heroes[0]?.id || ''
+    redrawPortrait.value = false
     await nextTick()
     focusSelected()
   },
@@ -79,7 +88,7 @@ function focusSelected(): void {
 
 function onConfirm(): void {
   if (!selectedId.value || props.isStarting) return
-  emit('confirm', selectedId.value)
+  emit('confirm', selectedId.value, canRedraw.value && redrawPortrait.value)
 }
 
 function moveSelection(step: number): void {
@@ -91,7 +100,9 @@ function moveSelection(step: number): void {
 }
 
 function trapFocus(event: KeyboardEvent): void {
-  const focusable = dialogRef.value?.querySelectorAll<HTMLElement>('button:not([disabled]):not([tabindex="-1"])')
+  const focusable = dialogRef.value?.querySelectorAll<HTMLElement>(
+    'button:not([disabled]):not([tabindex="-1"]), input:not([disabled])',
+  )
   if (!focusable?.length) return
   const first = focusable[0]
   const last = focusable[focusable.length - 1]
@@ -190,9 +201,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             <dl v-if="selected" class="flex flex-wrap gap-2 flex-1" :aria-label="`${selected.name}: vitals and attributes`">
               <div v-for="stat in STATS" :key="stat.key" class="tw-hero-pick-stat">
                 <dt class="tw-muted text-[11px] font-bold">{{ stat.label }}</dt>
-                <dd class="tw-dialog-title text-base">{{ statValue(selected, stat.key) }}</dd>
+                <dd class="tw-dialog-title text-base">
+                  {{ statValue(selected, stat.key) }}
+                  <s v-if="originalValue(selected, stat.key) !== null" class="tw-muted text-xs" :aria-label="`was ${originalValue(selected, stat.key)}`">{{ originalValue(selected, stat.key) }}</s>
+                </dd>
               </div>
             </dl>
+            <label v-if="canRedraw" class="tw-hero-pick-redraw flex items-center gap-2 text-sm shrink-0">
+              <input v-model="redrawPortrait" type="checkbox" class="tw-hero-pick-checkbox" />
+              <span>Redraw portrait in this adventure's style</span>
+            </label>
             <div class="flex gap-3 justify-end shrink-0">
               <button type="button" class="tw-dialog-button tw-dialog-button--ghost" :disabled="props.isStarting" @click="emit('close')">
                 Cancel

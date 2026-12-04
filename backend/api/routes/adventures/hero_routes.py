@@ -1,8 +1,8 @@
 """Heroes a player can start an adventure with.
 
 ``GET /{template_id}/heroes``: selection mode, preselected hero and one card per hero (the
-default hero plus the adventure's presets). The session start takes the chosen id as
-``hero_id``. Spec: docs/specs/selectable_protagonists.md.
+default hero, the adventure's presets and, with ``allow_library``, the player's own library
+characters). The session start takes the chosen id as ``hero_id``. Spec: docs/specs/selectable_protagonists.md.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.api.routes.adventures.library_hero_flow import can_redraw_portrait, library_cards
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.engine.characters.hero_choice import hero_choices
@@ -37,4 +38,9 @@ async def list_heroes(
         .order_by(Avatar.created_at.asc(), Avatar.id.asc())
         .limit(1)
     )
-    return hero_choices(adventure, result.scalars().first())
+    return hero_choices(
+        adventure,
+        result.scalars().first(),
+        await library_cards(db, adventure, current_user),
+        can_redraw_portrait(current_user),
+    )

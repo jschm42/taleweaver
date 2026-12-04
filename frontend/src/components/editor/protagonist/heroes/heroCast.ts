@@ -22,6 +22,9 @@ export function castOf(adventure: AdventureRecord): HeroCastDraft {
       known_tags: [...(selection.known_tags ?? [])],
       default_tags: [...(selection.default_tags ?? [])],
       default_teaser: selection.default_teaser ?? '',
+      allow_library: selection.allow_library === true,
+      allow_portrait_redraw: selection.allow_portrait_redraw === true,
+      stat_rules: selection.stat_rules ? JSON.parse(JSON.stringify(selection.stat_rules)) : null,
     },
     kitExtras: ((adventure?.starting_kit_extras ?? []) as KitExtra[]).map((e) => ({
       tag: e.tag,
