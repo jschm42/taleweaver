@@ -85,6 +85,15 @@ export const characterLibraryService = {
   importBundle(file: File): Promise<LibraryCharacterImport> {
     return call('/import', { method: 'POST', body: fileBody(file) })
   },
+  /** An image prompt from the stored sheet, or `prompt` improved; nothing is stored. */
+  async suggestPortraitPrompt(id: string, prompt: string): Promise<string> {
+    const res = await call<{ prompt: string }>(`/${encodeURIComponent(id)}/portrait/suggest-prompt`, {
+      method: 'POST',
+      body: JSON.stringify({ prompt }),
+      timeoutMs: GENERATE_TIMEOUT_MS,
+    })
+    return res.prompt
+  },
   drawPortrait(id: string, request: PortraitRequest): Promise<LibraryCharacter> {
     return call(`/${encodeURIComponent(id)}/portrait/generate`, {
       method: 'POST',

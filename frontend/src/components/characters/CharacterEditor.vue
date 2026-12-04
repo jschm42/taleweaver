@@ -170,6 +170,7 @@ async function remove(): Promise<void> {
     :style-options="styleOptions"
     :last-style="character.image_style"
     :drawing="drawing"
+    :suggest-prompt="(text: string) => characterLibraryService.suggestPortraitPrompt(character.id, text)"
     @draw="drawPortrait"
   />
   <UiSaveBar :dirty="isDirty" :count="changedCount" :saving="isSaving" @save="save" @discard="reset" />

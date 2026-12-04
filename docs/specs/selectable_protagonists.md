@@ -268,6 +268,7 @@ Routes: `backend/api/routes/user_characters.py` (CRUD, duplicate, `.twe`),
 | `GET/PUT/DELETE /api/characters/{id}` | read / update / delete (owner only, else `404`) |
 | `POST /api/characters/{id}/duplicate` | copy incl. portrait, name gets " (copy)" |
 | `POST /api/characters/{id}/portrait/generate` | draw the portrait with `{image_style?, prompt?, use_advanced_model?}` |
+| `POST /api/characters/{id}/portrait/suggest-prompt` | AI image prompt from the stored sheet, or `{prompt}` improved; returns `{prompt}`, nothing is stored |
 | `POST /api/characters/{id}/portrait/upload` | upload a portrait (Pillow check, PNG/JPEG/WEBP, at most 8 MB) |
 | `GET /api/characters/{id}/export` | `.twe` download |
 | `POST /api/characters/import` | `.twe` upload, creates a new library character; returns `warnings` |
@@ -326,6 +327,12 @@ and `.../heroes/idea`, owner only, `editing/hero_generate_routes.py`) the texts 
 adventure's language and prefer its known tags; the switch **Use the adventure's setting**
 (`use_setting`, default on) adds title, tone, teaser, plot and world rules, so the character
 fits the world. Library characters have no setting and use the language of the description.
+
+The "Draw a portrait" dialog of a library character has the same help for the image prompt:
+"Suggest prompt" writes one from the saved sheet (name, role, description, appearance
+keywords), "Improve prompt" rewrites the text in the field (`user_character_portrait_prompt.py`,
+the editor's visual suggest / enhance prompts). Hero presets in the editor already have this in
+the editor's portrait dialog.
 
 ---
 

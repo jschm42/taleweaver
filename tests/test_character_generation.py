@@ -248,3 +248,38 @@ async def test_generation_failure_is_a_clean_error(client, monkeypatch):
     # Assert
     assert resp.status_code == 500
     assert resp.json()["detail"] == "Failed to generate the character."
+
+
+# --- portrait prompt (library) ----------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_portrait_prompt_from_sheet_improve_and_owner_check(client, monkeypatch):
+    # Arrange
+    await _seed()
+    module = "backend.api.routes.user_character_portrait_prompt"
+    monkeypatch.setattr(f"{module}.GameMasterLLM", _FakeLLM)
+    monkeypatch.setattr(_FakeLLM, "aexecute_simple_task", AsyncMock(return_value='"portrait"'))
+    enhance = AsyncMock(return_value="better prompt")
+    monkeypatch.setattr(f"{module}.enhance_image_prompt", enhance)
+    headers = _headers("gen_stranger")
+    created = await client.post(
+        "/api/characters",
+        json={"sheet": {"name": "Quill", "role": "Thief", "appearance": "dark hood"}},
+        headers=headers,
+    )
+    url = f"/api/characters/{created.json()['id']}/portrait/suggest-prompt"
+
+    # Act
+    fresh = await client.post(url, json={}, headers=headers)
+    improved = await client.post(url, json={"prompt": "a thief"}, headers=headers)
+    foreign = await client.post(url, json={}, headers=_headers("gen_author"))
+
+    # Assert
+    assert fresh.json() == {"prompt": "portrait"}
+    user_prompt = _FakeLLM.aexecute_simple_task.call_args.kwargs["user_prompt"]
+    assert "Quill" in user_prompt
+    assert "dark hood" in user_prompt
+    assert improved.json() == {"prompt": "better prompt"}
+    assert enhance.call_args.kwargs["appearance"] == "dark hood"
+    assert foreign.status_code == 404
