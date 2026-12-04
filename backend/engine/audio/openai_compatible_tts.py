@@ -70,6 +70,28 @@ class SpeechEndpoint:
     instructions: str = ""
 
 
+_AUTH_STATUSES: Final = frozenset({401, 403})
+_KEY_PLACE: Final = "Admin > API keys > OpenAI-Compatible Speech"
+
+
+class SpeechServerAuthError(TTSProviderError):
+    """The speech server refused the request: its API key is missing or wrong."""
+
+    def __init__(self, base: str, status_code: int, api_key: Optional[str]) -> None:
+        self.status_code = status_code
+        if api_key:
+            message = (
+                f"The speech server at {base} rejected the API key ({status_code}). "
+                f"Check the key in {_KEY_PLACE}."
+            )
+        else:
+            message = (
+                f"The speech server at {base} requires an API key ({status_code}), "
+                f"but none is set. Save it in {_KEY_PLACE}."
+            )
+        super().__init__(message)
+
+
 def checked_base_url(base_url: object) -> str:
     """The validated base URL (``.../v1``); ``TTSProviderError`` when the policy rejects it."""
     url = str(base_url or "").strip()
@@ -153,6 +175,9 @@ async def synthesize_speech(text: str, endpoint: SpeechEndpoint) -> tuple[bytes,
         raise TTSTimeoutError("Timed out while generating speech.") from exc
     except httpx.HTTPError as exc:
         raise TTSProviderError(f"Speech server not reachable at {base}.") from exc
+    if response.status_code in _AUTH_STATUSES:
+        logger.warning("Speech server refused the key (%s) at %s", response.status_code, base)
+        raise SpeechServerAuthError(base, response.status_code, endpoint.api_key)
     if response.status_code != 200:
         logger.error("Speech server error %s: %s", response.status_code, response.text[:500])
         raise TTSProviderError(
@@ -200,11 +225,24 @@ async def list_speech_models(base_url: str, api_key: Optional[str]) -> list[str]
     base = checked_base_url(base_url)
     try:
         items = await _speech_model_items(base, api_key)
-    except (httpx.HTTPError, ValueError) as exc:
+    except httpx.HTTPStatusError as exc:
+        raise _discovery_status_error(base, exc.response.status_code, api_key) from exc
+    except httpx.HTTPError as exc:
+        raise TTSProviderError(f"Speech server not reachable at {base}.") from exc
+    except ValueError as exc:
         raise TTSProviderError(
             f"Could not load models from {base}. Enter the model id manually."
         ) from exc
     return sorted({str(item["id"]) for item in items})
+
+
+def _discovery_status_error(base: str, status: int, api_key: Optional[str]) -> TTSProviderError:
+    """A refused key says so; other status codes keep the manual-entry hint."""
+    if status in _AUTH_STATUSES:
+        return SpeechServerAuthError(base, status, api_key)
+    return TTSProviderError(
+        f"Could not load models from {base} ({status}). Enter the model id manually."
+    )
 
 
 def _voice_ids(raw: Any) -> list[str]:
