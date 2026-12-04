@@ -7,7 +7,7 @@ import { computed, ref } from 'vue'
 import { onBeforeRouteUpdate } from 'vue-router'
 import { Copy, Download } from 'lucide-vue-next'
 import type { HeroPreset, LibraryCharacter, PortraitRequest } from '@/types/heroes'
-import { characterLibraryService } from '@/services/characterLibraryService'
+import { characterLibraryService, libraryCharacterGenerator } from '@/services/characterLibraryService'
 import { confirmDialog, useConfirm } from '@/composables/useDialogs'
 import { useDraft } from '@/composables/useDraft'
 import { useToast } from '@/composables/useToast'
@@ -154,6 +154,7 @@ async function remove(): Promise<void> {
       v-model="draft"
       :known-tags="knownTags"
       :is-saved="!isDirty"
+      :generator="libraryCharacterGenerator"
       note="Vitals and attributes are the character's start values; each adventure gives its own starting kit."
       delete-label="Delete character"
       @draw-portrait="portraitOpen = true"

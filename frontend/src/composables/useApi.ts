@@ -5,7 +5,14 @@
  * with a simple try/catch.
  */
 import type { TtsPreferences } from '@/types/tts'
-import type { HeroCast, HeroCastUpdate, HeroChoices } from '@/types/heroes'
+import type {
+  CharacterGenerateRequest,
+  CharacterIdeaRequest,
+  GeneratedCharacter,
+  HeroCast,
+  HeroCastUpdate,
+  HeroChoices,
+} from '@/types/heroes'
 import type {
   CreateAdventurePayload,
   GameSession,
@@ -508,6 +515,25 @@ export const api = {
   /** The heroes a session of this adventure can start with (selection mode and hero cards). */
   getHeroes(templateId: string): Promise<HeroChoices> {
     return request(`/adventures/${templateId}/heroes`)
+  },
+
+  /** AI sheet for a hero preset; nothing is stored. */
+  generateHero(templateId: string, payload: CharacterGenerateRequest): Promise<GeneratedCharacter> {
+    return request(`/adventures/${templateId}/editor/heroes/generate`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      timeoutMs: 120000,
+    })
+  },
+
+  /** AI description idea for a hero preset. */
+  async suggestHeroIdea(templateId: string, payload: CharacterIdeaRequest): Promise<string> {
+    const res = await request<{ text: string }>(`/adventures/${templateId}/editor/heroes/idea`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      timeoutMs: 120000,
+    })
+    return res.text
   },
 
   /** Stores the adventure's hero presets, selection settings and starting kit extras. */

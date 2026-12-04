@@ -3,11 +3,22 @@
  * section 6): heroes kept outside any adventure, their portraits and `.twe` files.
  */
 import { apiFetch } from '@/services/http'
-import type { HeroPreset, LibraryCharacter, LibraryCharacterImport, PortraitRequest } from '@/types/heroes'
+import type {
+  CharacterGenerateRequest,
+  CharacterGenerator,
+  CharacterIdeaRequest,
+  GeneratedCharacter,
+  HeroPreset,
+  LibraryCharacter,
+  LibraryCharacterImport,
+  PortraitRequest,
+} from '@/types/heroes'
 
 const BASE = '/characters'
 // Drawing a portrait waits for the image provider.
 const PORTRAIT_TIMEOUT_MS = 180000
+// AI character sheets wait for the language model.
+export const GENERATE_TIMEOUT_MS = 120000
 
 async function failure(res: Response): Promise<Error> {
   const text = await res.text()
@@ -42,6 +53,17 @@ function downloadName(res: Response): string {
 }
 
 export const characterLibraryService = {
+  generate(request: CharacterGenerateRequest): Promise<GeneratedCharacter> {
+    return call('/generate/sheet', { method: 'POST', body: JSON.stringify(request), timeoutMs: GENERATE_TIMEOUT_MS })
+  },
+  async suggestIdea(request: CharacterIdeaRequest): Promise<string> {
+    const res = await call<{ text: string }>('/generate/idea', {
+      method: 'POST',
+      body: JSON.stringify(request),
+      timeoutMs: GENERATE_TIMEOUT_MS,
+    })
+    return res.text
+  },
   list(): Promise<LibraryCharacter[]> {
     return call('')
   },
@@ -84,4 +106,11 @@ export const characterLibraryService = {
     anchor.click()
     URL.revokeObjectURL(url)
   },
+}
+
+/** AI help for "My characters": no adventure, so no setting switch. */
+export const libraryCharacterGenerator: CharacterGenerator = {
+  withSetting: false,
+  generate: (request) => characterLibraryService.generate(request),
+  suggest: (request) => characterLibraryService.suggestIdea(request),
 }

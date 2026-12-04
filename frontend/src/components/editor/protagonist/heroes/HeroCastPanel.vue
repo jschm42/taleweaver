@@ -13,6 +13,7 @@ import { useConfirm, usePrompt } from '@/composables/useDialogs'
 import { useDraft } from '@/composables/useDraft'
 import { useToast } from '@/composables/useToast'
 import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
+import type { CharacterGenerator } from '@/types/heroes'
 import { getImageUrl } from '@/utils/game_icons'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCard from '@/components/ui/UiCard.vue'
@@ -43,6 +44,13 @@ const defaultHeroName = computed(() => String(editor.debugData?.protagonist?.nam
 const itemIds = computed(() =>
   ((editor.debugData?.objects ?? []) as { id?: string }[]).map((o) => String(o.id || '')).filter(Boolean),
 )
+
+/** AI presets for this adventure; its known tags and (switchable) setting shape them. */
+const heroGenerator: CharacterGenerator = {
+  withSetting: true,
+  generate: (request) => api.generateHero(editor.adventureId, request),
+  suggest: (request) => api.suggestHeroIdea(editor.adventureId, request),
+}
 
 const modeOptions = [
   { value: 'fixed' as const, label: 'Fixed hero' },
@@ -181,6 +189,7 @@ async function save(): Promise<void> {
         v-model="draft.presets[selectedIndex]"
         :known-tags="draft.selection.known_tags"
         :is-saved="savedIds.has(draft.presets[selectedIndex].id) && !isDirty"
+        :generator="heroGenerator"
         @draw-portrait="portraitAction('draw')"
         @upload-portrait="portraitAction('upload')"
         @delete="deletePreset(selectedIndex)"

@@ -57,6 +57,45 @@ export interface HeroPreset extends HeroAttributes {
   special_actions: Record<string, unknown>[]
 }
 
+/** Sheet fields an AI generation fills in; the form keeps id, portrait, voice and talents. */
+export type GeneratedCharacter = Pick<
+  HeroPreset,
+  | 'name'
+  | 'role'
+  | 'teaser'
+  | 'description'
+  | 'goal'
+  | 'character'
+  | 'appearance'
+  | 'tags'
+  | 'hp'
+  | 'stamina'
+  | 'mana'
+  | keyof HeroAttributes
+>
+
+export interface CharacterGenerateRequest {
+  prompt: string
+  name: string
+  /** Editor only: let the adventure's setting shape the character. */
+  use_setting?: boolean
+}
+
+export interface CharacterIdeaRequest {
+  prompt: string
+  /** The form's current name; the idea uses it. */
+  name: string
+  use_setting?: boolean
+}
+
+/** Where a character form sends its AI requests (library or the adventure editor). */
+export interface CharacterGenerator {
+  /** Show the "use the adventure's setting" switch (inside an adventure only). */
+  withSetting: boolean
+  generate(request: CharacterGenerateRequest): Promise<GeneratedCharacter>
+  suggest(request: CharacterIdeaRequest): Promise<string>
+}
+
 export interface HeroSelection {
   mode: 'fixed' | 'choose'
   default_hero_id: string

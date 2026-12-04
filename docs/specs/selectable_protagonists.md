@@ -271,6 +271,8 @@ Routes: `backend/api/routes/user_characters.py` (CRUD, duplicate, `.twe`),
 | `POST /api/characters/{id}/portrait/upload` | upload a portrait (Pillow check, PNG/JPEG/WEBP, at most 8 MB) |
 | `GET /api/characters/{id}/export` | `.twe` download |
 | `POST /api/characters/import` | `.twe` upload, creates a new library character; returns `warnings` |
+| `POST /api/characters/generate/sheet` | AI sheet from `{prompt, name}` (section 6.5); nothing is stored |
+| `POST /api/characters/generate/idea` | AI description idea, or an improved `{prompt}`; returns `{text}` |
 
 The client never sets `profile_image`: `PUT` keeps the stored portrait, which changes only
 through the portrait endpoints, duplicate and import. The style resolves like an adventure's
@@ -306,6 +308,24 @@ A Workbench page outside the adventure editor, linked from the portal sidebar ("
 State: `composables/useCharacterLibrary.ts`, API: `services/characterLibraryService.ts`.
 Adventures with `allow_library` offer library characters at session start (sections 5.2-5.5).
 The adventure editor's protagonist `.twe` import/export is unchanged.
+
+### 6.5 AI character generation
+
+Every hero form (library characters and the editor's presets) has a collapsed **Generate with
+AI** block (`components/characters/CharacterGenerator.vue`, open on a form without role and
+description): the author describes the character, "Suggest an idea" / "Improve description"
+writes or enriches that text, and "Generate character" fills name (an existing name is kept),
+role, teaser, description, goal, personality, appearance keywords, tags, vitals and attributes
+into the draft. A filled profile is replaced only after a confirmation; nothing is stored until
+the save bar saves. Id, portrait, voice and talents stay.
+
+Both tasks run on the small model (`engine/characters/sheet_generator.py`: `CharacterDraftSchema`,
+prompts; `api/routes/character_generation_flow.py`). Without a configured model the endpoints
+answer `400`. Inside an adventure (`POST /api/adventures/{template_id}/editor/heroes/generate`
+and `.../heroes/idea`, owner only, `editing/hero_generate_routes.py`) the texts use the
+adventure's language and prefer its known tags; the switch **Use the adventure's setting**
+(`use_setting`, default on) adds title, tone, teaser, plot and world rules, so the character
+fits the world. Library characters have no setting and use the language of the description.
 
 ---
 

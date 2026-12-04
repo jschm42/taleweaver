@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes import user_character_portrait
+from backend.api.routes import user_character_generate, user_character_portrait
 from backend.api.routes.user_character_access import owned_character
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
@@ -47,6 +47,7 @@ from backend.models.user_character import UserCharacter
 
 router = APIRouter(prefix="/characters", tags=["Characters"])
 router.include_router(user_character_portrait.router)
+router.include_router(user_character_generate.router)
 
 _FILENAME_UNSAFE = re.compile(r"[^A-Za-z0-9_-]+")
 

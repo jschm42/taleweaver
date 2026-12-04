@@ -1,8 +1,8 @@
 <script setup lang="ts">
-/** One hero preset: profile, portrait, tags, vitals and attributes. */
+/** One hero preset: profile, portrait, tags, vitals and attributes, optionally AI generated. */
 import { computed } from 'vue'
 import { ImagePlus, Trash2, Upload, UserRound } from 'lucide-vue-next'
-import type { HeroPreset } from '@/types/heroes'
+import type { CharacterGenerator as Generator, GeneratedCharacter, HeroPreset } from '@/types/heroes'
 import { getImageUrl } from '@/utils/game_icons'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiField from '@/components/ui/UiField.vue'
@@ -10,6 +10,7 @@ import UiInput from '@/components/ui/UiInput.vue'
 import UiMultiCombobox from '@/components/ui/UiMultiCombobox.vue'
 import UiSection from '@/components/ui/UiSection.vue'
 import UiTextarea from '@/components/ui/UiTextarea.vue'
+import CharacterGenerator from '@/components/characters/CharacterGenerator.vue'
 import { cleanTags } from './heroCast'
 
 const preset = defineModel<HeroPreset>({ required: true })
@@ -22,10 +23,13 @@ const props = withDefaults(
     /** Hint under the vitals; the library has its own. */
     note?: string
     deleteLabel?: string
+    /** AI generation of the sheet; omitted = no generator on this form. */
+    generator?: Generator
   }>(),
   {
     note: 'Talents and special actions of a preset come from an imported manifest; the starting kit is shared by all heroes.',
     deleteLabel: 'Delete hero',
+    generator: undefined,
   },
 )
 
@@ -56,6 +60,13 @@ const tags = computed({
 
 const portrait = computed(() => getImageUrl(preset.value.profile_image) || preset.value.profile_image || '')
 
+const hasProfile = computed(() => Boolean(preset.value.role.trim() || preset.value.description.trim()))
+
+/** The generated fields replace the form's; id, portrait, voice and talents stay. */
+function applyGenerated(sheet: GeneratedCharacter): void {
+  Object.assign(preset.value, sheet, { name: sheet.name || preset.value.name, tags: cleanTags(sheet.tags) })
+}
+
 function setNumber(key: (typeof NUMBER_FIELDS)[number]['key'], raw: string): void {
   const value = Number.parseInt(raw, 10)
   preset.value[key] = Number.isFinite(value) ? value : 0
@@ -64,6 +75,14 @@ function setNumber(key: (typeof NUMBER_FIELDS)[number]['key'], raw: string): voi
 
 <template>
   <div class="space-y-6">
+    <CharacterGenerator
+      v-if="props.generator"
+      :key="preset.id"
+      :generator="props.generator"
+      :name="preset.name"
+      :has-profile="hasProfile"
+      @generated="applyGenerated"
+    />
     <div class="flex flex-col gap-4 sm:flex-row">
       <div class="flex shrink-0 flex-col items-center gap-2">
         <span class="flex h-40 w-28 items-center justify-center overflow-hidden rounded-xl bg-wb-sunken">

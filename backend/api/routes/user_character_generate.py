@@ -1,0 +1,36 @@
+"""AI help for a library character (no adventure, so no setting): a sheet from a description
+and a description idea. Nothing is stored; the "My characters" editor puts the result into
+its draft."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Depends
+
+from backend.api.routes.character_generation_flow import (
+    CharacterGenerateRequest,
+    CharacterIdeaRequest,
+    CharacterIdeaResponse,
+    GenerationContext,
+    generate_sheet,
+    suggest_idea,
+)
+from backend.core.auth import get_current_user
+from backend.models.user import User
+
+router = APIRouter()
+
+
+@router.post("/generate/sheet")
+async def generate_character_sheet(
+    payload: CharacterGenerateRequest, current_user: User = Depends(get_current_user)
+) -> dict[str, Any]:
+    return await generate_sheet(current_user, payload, GenerationContext())
+
+
+@router.post("/generate/idea", response_model=CharacterIdeaResponse)
+async def suggest_character_idea(
+    payload: CharacterIdeaRequest, current_user: User = Depends(get_current_user)
+) -> CharacterIdeaResponse:
+    return await suggest_idea(current_user, payload, GenerationContext())
