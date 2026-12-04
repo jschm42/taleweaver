@@ -30,7 +30,7 @@ def _legacy_table_is_empty() -> bool:
     return not bind.execute(sa.text("SELECT 1 FROM characters LIMIT 1")).first()
 
 
-def upgrade() -> None:
+def _create_user_characters() -> None:
     op.create_table(
         "user_characters",
         sa.Column("id", sa.String(length=36), nullable=False),
@@ -47,7 +47,18 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name="pk_user_characters"),
     )
-    op.create_index("ix_user_characters_user_id", "user_characters", ["user_id"])
+
+
+def upgrade() -> None:
+    # SQLite runs this DDL outside a transaction: an interrupted earlier run may have left the
+    # table or the index behind without stamping the revision, so only missing parts are made.
+    inspector = sa.inspect(op.get_bind())
+    if "user_characters" not in inspector.get_table_names():
+        _create_user_characters()
+        inspector = sa.inspect(op.get_bind())
+    indexes = {index["name"] for index in inspector.get_indexes("user_characters")}
+    if "ix_user_characters_user_id" not in indexes:
+        op.create_index("ix_user_characters_user_id", "user_characters", ["user_id"])
     if _legacy_table_is_empty():
         op.drop_table("characters")
 
