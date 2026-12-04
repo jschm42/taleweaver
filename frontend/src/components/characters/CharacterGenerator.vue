@@ -6,7 +6,7 @@
  * form's draft (reviewed and saved through the save bar); a filled profile is replaced only
  * after a confirmation.
  */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Lightbulb, Sparkles } from 'lucide-vue-next'
 import type { CharacterGenerator, GeneratedCharacter } from '@/types/heroes'
 import { useConfirm } from '@/composables/useDialogs'
@@ -27,7 +27,11 @@ const props = defineProps<{
   hasProfile: boolean
 }>()
 
-const emit = defineEmits<{ generated: [sheet: GeneratedCharacter] }>()
+const emit = defineEmits<{
+  generated: [sheet: GeneratedCharacter]
+  /** True while a request runs; the form locks its fields meanwhile. */
+  busy: [busy: boolean]
+}>()
 
 const confirm = useConfirm()
 const toast = useToast()
@@ -38,6 +42,7 @@ const useSetting = ref(true)
 const suggesting = ref(false)
 const generating = ref(false)
 const busy = computed(() => suggesting.value || generating.value)
+watch(busy, (value) => emit('busy', value))
 const ideaLabel = computed(() => (prompt.value.trim() ? 'Improve description' : 'Suggest an idea'))
 
 function errorText(error: unknown, fallback: string): string {
@@ -94,11 +99,12 @@ async function generate(): Promise<void> {
         :count="prompt.length"
         :max-length="MAX_PROMPT"
       >
-        <UiTextarea v-model="prompt" :rows="3" auto-grow :maxlength="MAX_PROMPT" placeholder="e.g. A retired smuggler with a wooden leg who still owes the harbor guild money" />
+        <UiTextarea v-model="prompt" :disabled="busy" :rows="3" auto-grow :maxlength="MAX_PROMPT" placeholder="e.g. A retired smuggler with a wooden leg who still owes the harbor guild money" />
       </UiField>
       <UiToggle
         v-if="props.generator.withSetting"
         v-model="useSetting"
+        :disabled="busy"
         label="Use the adventure's setting"
         description="The adventure's world, tone and plot shape the character."
       />

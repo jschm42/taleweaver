@@ -33,6 +33,8 @@ const prompt = ref('')
 const advanced = ref(false)
 const suggesting = ref(false)
 const toast = useToast()
+/** A request runs: the inputs stay as they are until it is done. */
+const locked = computed(() => suggesting.value || props.drawing)
 const suggestLabel = computed(() => (prompt.value.trim() ? 'Improve prompt' : 'Suggest prompt'))
 
 async function suggest(): Promise<void> {
@@ -65,13 +67,13 @@ function draw(): void {
   <UiModal v-model:open="open" :title="`Draw a portrait of ${props.name}`" :persistent="props.drawing" size="lg">
     <div class="space-y-4">
       <UiField label="Image style" hint="Pick a style from the catalog or describe one.">
-        <UiCombobox v-model="style" :options="props.styleOptions" placeholder="e.g. Oil painting" />
+        <UiCombobox v-model="style" :disabled="locked" :options="props.styleOptions" placeholder="e.g. Oil painting" />
       </UiField>
       <UiField label="Prompt" hint="Leave empty to describe the character from the sheet.">
-        <UiTextarea v-model="prompt" :rows="4" auto-grow placeholder="Name, role and appearance are used by default." />
+        <UiTextarea v-model="prompt" :disabled="locked" :rows="4" auto-grow placeholder="Name, role and appearance are used by default." />
       </UiField>
       <UiButton size="sm" variant="ai" :icon="Wand2" :loading="suggesting" :disabled="props.drawing" @click="suggest">{{ suggestLabel }}</UiButton>
-      <UiToggle v-model="advanced" label="Advanced image model" description="Better detail; slower and more expensive." />
+      <UiToggle v-model="advanced" :disabled="locked" label="Advanced image model" description="Better detail; slower and more expensive." />
     </div>
     <template #footer>
       <UiButton :disabled="props.drawing" @click="open = false">Cancel</UiButton>
