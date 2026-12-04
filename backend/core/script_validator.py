@@ -408,22 +408,21 @@ def _check_conversation_topics(entities: list[dict[str, Any]]) -> list[Validatio
     return findings
 
 
-def _check_protagonist(protagonist: Optional[dict[str, Any]]) -> list[ValidationFinding]:
-    if not isinstance(protagonist, dict):
-        return []
+def _check_characters(adventure: dict[str, Any], protagonist: Any) -> list[ValidationFinding]:
+    """The trigger scripts of every character (an older payload: its protagonist)."""
+    from backend.core.world_validation.heroes import payload_characters
+
     findings: list[ValidationFinding] = []
-    stats = protagonist.get("stats")
-    stats_dict = stats if isinstance(stats, dict) else {}
-    for field in ("on_hp_change_script", "on_status_change_script"):
-        code = protagonist.get(field) or stats_dict.get(field)
-        findings.extend(
-            _validate_script_code(
-                code,
-                field,
-                location="protagonist",
-                extra_context={"scope": "protagonist"},
+    for character in payload_characters(adventure, protagonist)[0]:
+        for field in ("on_hp_change_script", "on_status_change_script"):
+            findings.extend(
+                _validate_script_code(
+                    character.get(field),
+                    field,
+                    location=f"character:{character['id']}",
+                    extra_context={"scope": "character", "character_id": character["id"]},
+                )
             )
-        )
     return findings
 
 
@@ -571,7 +570,7 @@ def check_scripts_and_guards(
     findings.extend(_check_exits(exs))
     findings.extend(_check_entities(ents))
     findings.extend(_check_conversation_topics(ents))
-    findings.extend(_check_protagonist(protagonist))
+    findings.extend(_check_characters(adv, protagonist))
     findings.extend(_check_sequences(sequences))
     findings.extend(_check_quests(quests))
     findings.extend(_check_awards(awards))

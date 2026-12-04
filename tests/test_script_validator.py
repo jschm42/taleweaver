@@ -238,7 +238,8 @@ def test_protagonist_scripts():
         }
     }
     findings = check_scripts_and_guards(payload)
-    prot_errs = [f for f in findings if f.location == "protagonist"]
+    # An older payload's protagonist is checked as character HERO.
+    prot_errs = [f for f in findings if f.location == "character:HERO"]
     assert len(prot_errs) == 1
     assert prot_errs[0].code == "script_syntax_error"
 

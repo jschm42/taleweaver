@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { notificationService } from '@/services/notificationService'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -628,6 +629,7 @@ async function handlePlayNow() {
     }
   } catch (err: any) {
     console.error('Failed to start session:', err)
+    notificationService.error(err?.message || 'The adventure could not be started.')
     router.push({ name: 'portal' })
   }
 }

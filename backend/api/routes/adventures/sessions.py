@@ -28,7 +28,12 @@ from backend.core.auth import get_current_user
 from backend.core.config import settings
 from backend.core.database import get_db
 from backend.engine.adventures.adventure_updates import is_legacy_session
-from backend.engine.characters.hero_choice import UnknownHeroError, resolve_hero_id
+from backend.engine.characters.hero_choice import (
+    NoCharactersError,
+    UnknownHeroError,
+    resolve_hero_id,
+)
+from backend.engine.characters.roster import load_roster
 from backend.engine.sessions.session_checkpoint_service import SessionCheckpointService
 from backend.engine.sessions.session_exporter import SessionExporter
 from backend.engine.sessions.session_importer import SessionImporter
@@ -219,7 +224,9 @@ async def start_session_for_template(
         )
 
     try:
-        chosen_hero = resolve_hero_id(adventure, hero_id)
+        chosen_hero = resolve_hero_id(*await load_roster(db, adventure), hero_id)
+    except NoCharactersError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
     except UnknownHeroError:
         raise HTTPException(
             status_code=400, detail="This hero is not offered by the adventure."

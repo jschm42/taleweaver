@@ -167,13 +167,12 @@ def _collect_visual_jobs(
         if not (only_missing and has_cover):
             jobs.append(("cover", template_id, adv.get("title") or "Cover"))
 
-    protag = assets.get("protagonist") or {}
-    if (
-        "protagonist" in allowed_types
-        and protag.get("id")
-        and not (only_missing and protag.get("profile_image"))
-    ):
-        jobs.append(("protagonist", str(protag["id"]), protag.get("name") or "Protagonist"))
+    # Every playable character has its own portrait (target id = character id).
+    characters = assets.get("characters") or [assets.get("protagonist") or {}]
+    for character in characters if "protagonist" in allowed_types else []:
+        if not character.get("id") or (only_missing and character.get("profile_image")):
+            continue
+        jobs.append(("protagonist", str(character["id"]), character.get("name") or "Character"))
 
     if "scene" in allowed_types:
         for scene in assets.get("scenes") or []:

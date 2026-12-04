@@ -261,7 +261,10 @@ class AdventureTemplate(AdventureTemplateInDBBase):
 
 class AdventureTemplateDebugResponse(BaseModel):
     adventure: dict[str, Any]
+    # Read-only view of the preselected character (older editor code reads it).
     protagonist: Optional[dict[str, Any]] = None
+    # The adventure's characters (full sheets, items as ids); the roster in editing order.
+    characters: list[dict[str, Any]] = Field(default_factory=list)
     scenes: list[dict[str, Any]]
     npcs: list[dict[str, Any]]
     objects: list[dict[str, Any]]

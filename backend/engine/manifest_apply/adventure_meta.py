@@ -10,7 +10,6 @@ from sqlalchemy import select
 
 from backend.core.ui_theme import normalize_ui_theme
 from backend.engine.audio.audio_library import normalize_tracks, title_track_or_none
-from backend.engine.characters.transfer import apply_manifest_hero_section
 from backend.engine.conversations.settings import normalize_conversation_settings
 from backend.engine.cutscenes.library import cutscene_ref_or_none
 from backend.engine.cutscenes.transfer import merged_cutscenes
@@ -185,7 +184,6 @@ def _apply_narrative(ctx: ApplyContext, adventure: AdventureTemplate) -> None:
         ref = cutscene_ref_or_none(adventure_field(ctx.manifest, field), adventure.cutscenes)
         if ref:
             setattr(adventure, field, ref)
-    apply_manifest_hero_section(adventure, lambda key: adventure_field(ctx.manifest, key))
     _apply_sections(ctx, adventure)
     adventure.cover_appearance = clean_appearance(adventure.cover_appearance)  # type: ignore[assignment]
 

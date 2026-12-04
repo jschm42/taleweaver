@@ -242,3 +242,12 @@
   height: 1rem;
   accent-color: var(--tw-accent);
 }
+
+/* An adventure without characters: the reason above the Ghost card. */
+.tw-hero-pick-alert {
+  max-width: 40rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid color-mix(in srgb, #ef4444 55%, transparent);
+  border-radius: var(--tw-tab-radius);
+  background: color-mix(in srgb, #ef4444 12%, transparent);
+}

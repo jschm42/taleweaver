@@ -20,12 +20,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.adventure_identity import new_origin_id
 from backend.core.config import settings
+from backend.engine.characters.roster import load_roster
 from backend.engine.characters.transfer import clone_hero_section
 from backend.engine.conversations.settings import normalize_conversation_settings
 from backend.engine.cutscenes.transfer import cloned_cutscenes
 from backend.engine.media.media_engine import MediaEngine
 from backend.models.adventure_template import AdventureTemplate
-from backend.models.avatar import Avatar
 from backend.models.user import User
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 from backend.models.world_map import WorldMap
@@ -273,44 +273,19 @@ def _create_cloned_template_entity(
         license=original.license,
         license_url=original.license_url,
     )
-    clone_hero_section(original, template, lambda url: rewrite_asset_url(url, original.id, new_id))
     return template
 
 
-async def _clone_avatars(db: AsyncSession, old_id: str, new_id: str, user_id: str) -> None:
-    avatars_query = select(Avatar).where(Avatar.template_id == old_id)
-    avatars = (await db.scalars(avatars_query)).all()
-    for orig in avatars:
-        cloned = Avatar(
-            user_id=user_id,
-            template_id=new_id,
-            name=orig.name,
-            role=orig.role,
-            description=orig.description,
-            character=orig.character,
-            appearance=orig.appearance,
-            voice=orig.voice,
-            goal=orig.goal,
-            profile_image=rewrite_asset_url(orig.profile_image, old_id, new_id),
-            hp=orig.hp,
-            max_hp=orig.max_hp,
-            stamina=orig.stamina,
-            max_stamina=orig.max_stamina,
-            mana=orig.mana,
-            max_mana=orig.max_mana,
-            exp=orig.exp,
-            strength=orig.strength,
-            dexterity=orig.dexterity,
-            intelligence=orig.intelligence,
-            wisdom=orig.wisdom,
-            charisma=orig.charisma,
-            armor_class=orig.armor_class,
-            stats=deepcopy(orig.stats) if orig.stats else {},
-            inventory=deepcopy(orig.inventory) if orig.inventory else [],
-            equipment=deepcopy(orig.equipment) if orig.equipment else {},
-            status_effects=(deepcopy(orig.status_effects) if orig.status_effects else []),
-        )
-        db.add(cloned)
+async def _clone_characters(db: AsyncSession, original: Any, template: Any) -> None:
+    """Copies the characters (an older adventure's protagonist included) with their portraits
+    rewritten to the clone's folder."""
+    characters, selection = await load_roster(db, original)
+    clone_hero_section(
+        characters,
+        selection,
+        template,
+        lambda url: rewrite_asset_url(url, original.id, template.id),
+    )
 
 
 async def _clone_scenes(db: AsyncSession, old_id: str, new_id: str) -> None:
@@ -530,7 +505,7 @@ class AdventureCloner:
         db.add(cloned_template)
         await db.flush()
 
-        await _clone_avatars(db, original.id, new_id, current_user.id)
+        await _clone_characters(db, original, cloned_template)
         await _clone_scenes(db, original.id, new_id)
         await _clone_exits(db, original.id, new_id)
         await _clone_entities(db, original.id, new_id)

@@ -66,7 +66,8 @@ const editEntityContext = ref<{ type: string; id: string } | null>(null)
 const isCreateEntityMode = ref(false)
 const createEntitySceneId = ref<string | null>(null)
 const createEntityType = ref<'npc' | 'object' | null>(null)
-const pendingProtagonistAssignment = ref<{ type: 'equipment' | 'inventory'; key?: string; index?: number } | null>(null)
+/** A character page waits for a new item: it gets the created item's id (it saves it itself). */
+const pendingProtagonistAssignment = ref<{ type: 'equipment' | 'inventory'; key?: string; index?: number; onCreated: (itemId: string) => void } | null>(null)
 const showItemTypeSelector = ref(false)
 const showAddExistingItemModal = ref(false)
 const addExistingItemKind = ref<'items' | 'switch' | 'container' | 'text-log' | 'npc'>('items')
@@ -310,13 +311,14 @@ function openCreateNpc(targetSceneId?: string) {
   showEditModal.value = true
 }
 
-function createNewItemForProtagonist(target: { type: 'equipment' | 'inventory'; key?: string; index?: number }) {
+/** Opens the item creator for a character's slot or inventory; `onCreated` receives the new id. */
+function createItemForCharacter(target: { type: 'equipment' | 'inventory'; key?: string; index?: number }, onCreated: (itemId: string) => void) {
   const startSceneId = debugData.value?.adventure?.start_scene_id || (debugData.value?.scenes?.[0]?.id)
   if (!startSceneId) {
     addNotification('No scenes exist in the chronicle to associate the item with.', 'error')
     return
   }
-  pendingProtagonistAssignment.value = target
+  pendingProtagonistAssignment.value = { ...target, onCreated }
   createEntitySceneId.value = startSceneId
   createEntityType.value = 'object'
   
@@ -1446,30 +1448,7 @@ async function saveEntityText(data: any) {
         await entityService.createEntity(props.adventureId, createPayload)
       }
 
-      if (pendingProtagonistAssignment.value) {
-        const target = pendingProtagonistAssignment.value
-        const p = debugData.value?.protagonist
-        if (p) {
-          if (target.type === 'equipment' && target.key) {
-            const currentEquipment = p.equipment || {}
-            const updatedEquipment = Object.entries(currentEquipment).reduce((acc: any, [k, v]: [string, any]) => {
-              acc[k] = v ? (typeof v === 'string' ? v : (v?.id || null)) : null
-              return acc
-            }, {})
-            updatedEquipment[target.key] = candidateId
-            await saveProtagonistField('equipment', updatedEquipment)
-          } else if (target.type === 'inventory') {
-            const currentInventory = p.inventory || []
-            const idsList = currentInventory.map((i: any) => typeof i === 'string' ? i : (i?.id || ''))
-            if (target.index !== undefined && target.index >= 0 && target.index < idsList.length) {
-              idsList[target.index] = candidateId
-            } else {
-              idsList.push(candidateId)
-            }
-            await saveProtagonistField('inventory', idsList)
-          }
-        }
-      }
+      pendingProtagonistAssignment.value?.onCreated(candidateId)
 
       closeEditEntityModal()
       await fetchDebugInfo()
@@ -1733,53 +1712,6 @@ async function onSpecialAttacksSaved() {
     specialAttacksNpc.value = refreshed ?? null
   }
   addNotification('Combat & talent settings saved.', 'success')
-}
-
-/** Saves one protagonist field, or several at once when `field` is a map of field -> value. */
-async function saveProtagonistField(field: string | Record<string, any>, newValue?: any) {
-  const p = debugData.value?.protagonist
-  if (!p) return
-  const changes: Record<string, any> = typeof field === 'string' ? { [field]: newValue } : field
-  isSavingText.value = true
-  try {
-    const updatePayload = {
-      target_type: 'protagonist',
-      target_id: p.id,
-      name: 'name' in changes ? String(changes.name).trim() : p.name,
-      description: 'description' in changes ? String(changes.description).trim() : p.description,
-      hp: 'hp' in changes ? Number(changes.hp) : p.hp,
-      stamina: 'stamina' in changes ? Number(changes.stamina) : p.stamina,
-      mana: 'mana' in changes ? Number(changes.mana) : p.mana,
-      goal: 'goal' in changes ? String(changes.goal).trim() : p.goal,
-      character: 'character' in changes ? String(changes.character).trim() : p.character,
-      appearance: 'appearance' in changes ? String(changes.appearance || '').trim() : p.appearance,
-      voice: 'voice' in changes ? String(changes.voice || '') : (p.voice ?? undefined),
-      strength: 'strength' in changes ? Number(changes.strength) : p.strength,
-      intelligence: 'intelligence' in changes ? Number(changes.intelligence) : p.intelligence,
-      wisdom: 'wisdom' in changes ? Number(changes.wisdom) : p.wisdom,
-      dexterity: 'dexterity' in changes ? Number(changes.dexterity) : p.dexterity,
-      charisma: 'charisma' in changes ? Number(changes.charisma) : p.charisma,
-      armor_class: 'armor_class' in changes ? Number(changes.armor_class) : p.armor_class,
-      exp: 'exp' in changes ? Number(changes.exp) : p.exp,
-      inventory: 'inventory' in changes ? changes.inventory : (p.inventory ? p.inventory.map((i: any) => typeof i === 'string' ? i : (i?.id || '')) : []),
-      equipment: 'equipment' in changes ? changes.equipment : (p.equipment ? Object.entries(p.equipment).reduce((acc: any, [k, v]: [string, any]) => {
-        acc[k] = v ? (typeof v === 'string' ? v : (v?.id || null)) : null
-        return acc
-      }, {}) : {}),
-      on_hp_change_script: 'on_hp_change_script' in changes ? String(changes.on_hp_change_script || '') : p.on_hp_change_script,
-      on_hp_change_text: 'on_hp_change_text' in changes ? String(changes.on_hp_change_text || '') : p.on_hp_change_text,
-      on_status_change_script: 'on_status_change_script' in changes ? String(changes.on_status_change_script || '') : p.on_status_change_script,
-      on_status_change_text: 'on_status_change_text' in changes ? String(changes.on_status_change_text || '') : p.on_status_change_text,
-    }
-
-    await entityService.saveEntityText(props.adventureId, updatePayload as any)
-    await Promise.all([fetchAdventure(), fetchDebugInfo()])
-    addNotification('Protagonist updated successfully.', 'success')
-  } catch (error: any) {
-    addNotification(error?.message || 'Failed to update protagonist.', 'error')
-  } finally {
-    isSavingText.value = false
-  }
 }
 
 function buildVisualImageUrl(imagePath?: string | null) {
@@ -2210,6 +2142,10 @@ async function handleUpdateAwards(newAwards: any[]) {
 const TRIGGER_OWNER_TABS = { global: 'scripts', protagonist: 'protagonist', sequence: 'sequences', exit: 'map' } as const
 
 function handleTriggerTreeEdit(node: TriggerTreeNode): void {
+  if (node.kind === 'protagonist' && node.id) {
+    void router.push({ name: 'adventure-editor-hero', params: { adventureId: props.adventureId, heroId: node.id }, query: { panel: 'triggers' } })
+    return
+  }
   const tab = TRIGGER_OWNER_TABS[node.kind as keyof typeof TRIGGER_OWNER_TABS]
   if (tab) {
     activeTab.value = tab
@@ -2902,7 +2838,7 @@ watch(
     handleAddExistingItemSelected,
     openCreateItem,
     openCreateNpc,
-    createNewItemForProtagonist,
+    createItemForCharacter,
     handleItemTypeSelected,
     closeExitEditModal,
     adventure,
@@ -2997,7 +2933,6 @@ watch(
     saveChanges,
     specialAttacksNpc,
     onSpecialAttacksSaved,
-    saveProtagonistField,
     buildVisualImageUrl,
     downloadVisualAsset,
     getVisualAppearance,

@@ -13,6 +13,8 @@ from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.user import User
 from backend.models.world_entity import WorldEntity, WorldScene
+from backend.engine.characters.character_view import character_avatar
+from tests.character_helpers import template_character
 from tests.conftest import TestSessionLocal
 
 pytestmark = pytest.mark.asyncio
@@ -163,11 +165,7 @@ async def test_protagonist_import_replaces_profile_but_keeps_inventory(
     source_id = await _seed_template("Source", "CAVE", with_entities=True)
     target_id = await _seed_template("Target", "HALL", with_entities=False)
     async with TestSessionLocal() as db:
-        avatar = (
-            (await db.execute(select(Avatar).where(Avatar.template_id == source_id)))
-            .scalars()
-            .one()
-        )
+        avatar = await character_avatar(db, await db.get(AdventureTemplate, source_id))
         avatar.name = "Aria"
         avatar.strength = 17
         await db.commit()
@@ -179,18 +177,14 @@ async def test_protagonist_import_replaces_profile_but_keeps_inventory(
     # Assert
     assert resp.status_code == 200, resp.text
     async with TestSessionLocal() as db:
-        avatar = (
-            (await db.execute(select(Avatar).where(Avatar.template_id == target_id)))
-            .scalars()
-            .one()
-        )
+        avatar = await template_character(db, target_id)
         adv = await db.get(AdventureTemplate, target_id)
     assert avatar.name == "Aria"
     assert avatar.strength == 17
     assert avatar.inventory == ["SWORD"]
     assert avatar.profile_image.startswith(f"/data/adventures/library/{target_id}/")
     assert adv.original_manifest["protagonist"]["name"] == "Aria"
-    assert adv.original_manifest["protagonist"]["special_actions"] == [{"id": "INSULT"}]
+    assert [a["id"] for a in adv.original_manifest["protagonist"]["special_actions"]] == ["INSULT"]
 
 
 async def test_import_rejects_kind_mismatch(auth_client, setup_test_db, data_dir):

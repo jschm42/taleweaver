@@ -13,8 +13,17 @@ from backend.engine.characters.sheet_generator import (
     clean_idea,
     draft_to_sheet,
 )
+from backend.engine.characters.sheet_parts import (
+    CharacterCombatDraft,
+    CharacterItemsDraft,
+    carriable_items,
+    items_to_sheet,
+    wanted_parts,
+)
+from backend.engine.world.world_schemas import EquipmentSchema
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User
+from backend.models.world_entity import WorldEntity
 from tests.conftest import TestSessionLocal
 
 DRAFT = CharacterDraftSchema(
@@ -283,3 +292,173 @@ async def test_portrait_prompt_from_sheet_improve_and_owner_check(client, monkey
     assert improved.json() == {"prompt": "better prompt"}
     assert enhance.call_args.kwargs["appearance"] == "dark hood"
     assert foreign.status_code == 404
+
+
+# --- parts: profile, stats, items, combat ---------------------------------------------------
+
+
+async def _seed_items(template_id: str) -> None:
+    async with TestSessionLocal() as db:
+        db.add_all(
+            [
+                WorldEntity(
+                    id="DAGGER",
+                    template_id=template_id,
+                    entity_type="OBJECT",
+                    description="",
+                    current_scene_id="INVENTORY",
+                    name="Dagger",
+                    item_type="WEAPON",
+                ),
+                WorldEntity(
+                    id="CLOAK",
+                    template_id=template_id,
+                    entity_type="OBJECT",
+                    description="",
+                    current_scene_id="INVENTORY",
+                    name="Cloak",
+                    item_type="WEARABLE",
+                    wearable_slots=["Chest"],
+                ),
+                WorldEntity(
+                    id="ROPE",
+                    template_id=template_id,
+                    entity_type="OBJECT",
+                    description="",
+                    current_scene_id="INVENTORY",
+                    name="Rope",
+                    item_type="CONSUMABLE",
+                ),
+                WorldEntity(
+                    id="CROWN",
+                    template_id=template_id,
+                    entity_type="OBJECT",
+                    description="",
+                    current_scene_id="INVENTORY",
+                    name="Crown",
+                    item_type="KEY",
+                    metadata_json={"quest_item": True},
+                ),
+                WorldEntity(
+                    id="CHEST",
+                    template_id=template_id,
+                    entity_type="OBJECT",
+                    description="",
+                    current_scene_id="INVENTORY",
+                    name="Chest",
+                    item_type="CONTAINER",
+                ),
+            ]
+        )
+        await db.commit()
+
+
+ITEMS = CharacterItemsDraft(
+    starting_inventory=["ROPE", "INVENTED", "CROWN", "DAGGER"],
+    starting_equipment=EquipmentSchema(MainHand="DAGGER", Chest="CLOAK", Head="ROPE"),
+)
+COMBAT = CharacterCombatDraft.model_validate(
+    {
+        "special_actions": [
+            {
+                "id": "BACKSTAB",
+                "name": "Backstab",
+                "description": "A stab.",
+                "action_type": "ATTACK",
+            }
+        ],
+        "talents": [{"id": "PICK_LOCKS", "name": "Pick Locks", "description": "Opens locks."}],
+    }
+)
+
+
+def test_wanted_parts_keep_order_and_drop_what_the_caller_cannot_do():
+    # Act / Assert
+    assert wanted_parts(["combat", "profile"], ["profile", "stats", "combat"]) == [
+        "profile",
+        "combat",
+    ]
+    assert wanted_parts(["items"], ["profile", "stats"]) == ["profile", "stats"]
+
+
+def test_items_keep_known_non_quest_ids_in_fitting_slots():
+    # Arrange
+    catalog = [
+        {"id": "DAGGER", "name": "Dagger", "type": "WEAPON", "slots": [], "quest": False},
+        {"id": "CLOAK", "name": "Cloak", "type": "WEARABLE", "slots": ["Chest"], "quest": False},
+        {"id": "ROPE", "name": "Rope", "type": "CONSUMABLE", "slots": [], "quest": False},
+        {"id": "CROWN", "name": "Crown", "type": "KEY", "slots": [], "quest": True},
+    ]
+
+    # Act
+    sheet = items_to_sheet(ITEMS, catalog)
+
+    # Assert
+    assert sheet["starting_equipment"] == {"MainHand": "DAGGER", "Chest": "CLOAK"}
+    assert sheet["starting_inventory"] == ["ROPE"]
+
+
+def test_carriable_items_leave_containers_out():
+    # Arrange
+    objects = [
+        WorldEntity(id="ROPE", name="Rope", item_type="CONSUMABLE", metadata_json={}),
+        WorldEntity(id="CHEST", name="Chest", item_type="CONTAINER", metadata_json={}),
+    ]
+
+    # Act
+    catalog = carriable_items(objects)
+
+    # Assert
+    assert [item["id"] for item in catalog] == ["ROPE"]
+
+
+@pytest.mark.asyncio
+async def test_editor_generates_only_the_requested_parts(client, monkeypatch):
+    # Arrange
+    template_id = await _seed()
+    await _seed_items(template_id)
+    structured = AsyncMock(side_effect=[DRAFT, ITEMS, COMBAT])
+    monkeypatch.setattr(_FakeLLM, "aexecute_complex_task", structured)
+    url = f"/api/adventures/{template_id}/editor/heroes/generate"
+    body = {
+        "prompt": "",
+        "name": "Quill",
+        "parts": ["stats", "items", "combat"],
+        "sheet": {"name": "Quill", "role": "Thief"},
+    }
+
+    # Act
+    response = await client.post(url, json=body, headers=_headers("gen_author"))
+
+    # Assert
+    assert response.status_code == 200, response.text
+    sheet = response.json()
+    assert sheet["dexterity"] == 17
+    assert "role" not in sheet and "description" not in sheet
+    assert sheet["starting_equipment"] == {"MainHand": "DAGGER", "Chest": "CLOAK"}
+    assert sheet["starting_inventory"] == ["ROPE"]
+    assert sheet["special_actions"][0]["id"] == "BACKSTAB"
+    assert sheet["talents"][0]["id"] == "PICK_LOCKS"
+    items_prompt = structured.call_args_list[1].args[1]
+    assert "DAGGER: Dagger (WEAPON)" in items_prompt and "CHEST" not in items_prompt
+    assert "Role: Thief" in structured.call_args_list[0].args[1]
+
+
+@pytest.mark.asyncio
+async def test_library_generation_ignores_items_and_combat(client, monkeypatch):
+    # Arrange
+    await _seed()
+    structured = AsyncMock(return_value=DRAFT)
+    monkeypatch.setattr(_FakeLLM, "aexecute_complex_task", structured)
+
+    # Act
+    response = await client.post(
+        "/api/characters/generate/sheet",
+        json={"prompt": "a thief", "parts": ["items", "combat"]},
+        headers=_headers("gen_author"),
+    )
+
+    # Assert
+    assert response.status_code == 200, response.text
+    assert structured.await_count == 1
+    assert response.json()["name"] == "Quill"

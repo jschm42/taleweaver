@@ -383,20 +383,16 @@ async def _load_cover_source_assets(
 ) -> Optional[dict[str, Any]]:
     from sqlalchemy import select  # noqa: PLC0415
 
-    from backend.models.avatar import Avatar  # noqa: PLC0415
+    from backend.engine.characters.presets import find_preset  # noqa: PLC0415
+    from backend.engine.characters.roster import load_roster  # noqa: PLC0415
     from backend.models.world_entity import WorldEntity, WorldScene  # noqa: PLC0415
 
     src_adv = await db.get(AdventureTemplate, cover_source_adventure_id)
     if not src_adv:
         return None
 
-    src_avatar_res = await db.execute(
-        select(Avatar)
-        .where(Avatar.template_id == cover_source_adventure_id)
-        .order_by(Avatar.created_at.asc(), Avatar.id.asc())
-        .limit(1)
-    )
-    src_avatar = src_avatar_res.scalars().first()
+    characters, selection = await load_roster(db, src_adv)
+    src_hero = find_preset(characters, selection["default_hero_id"]) or {}
     src_scene_res = await db.execute(
         select(WorldScene).where(WorldScene.template_id == cover_source_adventure_id)
     )
@@ -413,8 +409,8 @@ async def _load_cover_source_assets(
         "cover": src_adv.image_url,
         "protagonist": {
             "id": "PROTAGONIST",
-            "name": (src_avatar.name if src_avatar else ""),
-            "image_url": (src_avatar.profile_image if src_avatar else None),
+            "name": src_hero.get("name") or "",
+            "image_url": src_hero.get("profile_image"),
         },
         "scenes": [{"id": s.id, "name": s.label, "image_url": s.image_url} for s in src_scenes],
         "npcs": [

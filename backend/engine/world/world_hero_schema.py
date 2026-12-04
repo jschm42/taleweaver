@@ -1,25 +1,32 @@
-"""World generation schema for selectable heroes (spec ``docs/specs/selectable_protagonists.md``).
+"""World generation schema for the adventure's characters (spec ``docs/specs/selectable_protagonists.md``).
 
-The generated ``protagonist`` stays the default hero and its starting items the default kit.
-These optional parts add further heroes (``character_presets``), the selection settings and
-items for heroes with a tag (``starting_kit_extras``). The manifest applier reads them through
-``engine/characters/transfer.py``; kit-extra items start in the player's inventory slot
-(``manifest_apply/apply.py``) and the session start hands them out by tag.
+The generated ``protagonist`` becomes character ``HERO``; ``character_presets`` add further
+heroes, each with its own starting items, special actions and triggers (a hero that names no
+items gets a copy of the protagonist's). The manifest applier turns them into the adventure's
+characters (``manifest_apply/roster_apply.py``); their items start in the player's inventory
+slot and the session start hands the chosen hero's items out.
+
+``EquipmentSchema`` and ``SpecialActionSchema`` live in ``world_schemas``, which imports this
+module; ``world_schemas`` resolves them with ``HeroPresetSchema.model_rebuild``.
 """
 
 from __future__ import annotations
 
-from typing import Literal, Optional
+from typing import TYPE_CHECKING, Literal, Optional
 
 from pydantic import Field
 
 from backend.engine.world.combat_profile_schemas import TalentSchema
 from backend.engine.world.schema_base import WorldBaseSchema
 
+if TYPE_CHECKING:
+    from backend.engine.world.world_schemas import EquipmentSchema, SpecialActionSchema
+
 
 class HeroPresetSchema(WorldBaseSchema):
     id: str = Field(
-        ..., description="Upper-case slug of the hero, e.g. 'THIEF'. Never 'HERO' (reserved)."
+        ...,
+        description="Upper-case slug of the hero, e.g. 'THIEF'. Never 'HERO' or 'GHOST' (reserved).",
     )
     name: str = Field(..., description="The hero's name.")
     role: str = Field(..., description="Class or narrative role, e.g. 'Cat burglar'.")
@@ -36,8 +43,8 @@ class HeroPresetSchema(WorldBaseSchema):
     tags: list[str] = Field(
         default=[],
         description=(
-            "Lower-case tags the adventure reacts to (e.g. 'thief', 'mage'); they pick the "
-            "starting-kit extras and scripts read them with tw.player.has_tag(tag)."
+            "Lower-case tags the adventure reacts to (e.g. 'thief', 'mage'); scripts read them "
+            "with tw.player.has_tag(tag)."
         ),
     )
     strength: int = Field(10, description="Strength (1-99)")
@@ -55,6 +62,34 @@ class HeroPresetSchema(WorldBaseSchema):
     talents: list[TalentSchema] = Field(
         default=[], description="Up to 4 non-combat talents of this hero. Use [] for none."
     )
+    starting_inventory: list[str] = Field(
+        default=[],
+        description=(
+            "Ids of existing `objects` this hero starts with. Use [] to give the hero the "
+            "protagonist's starting items."
+        ),
+    )
+    starting_equipment: Optional[EquipmentSchema] = Field(
+        default=None,
+        description="This hero's equipped items (ids of `objects`); null for the protagonist's.",
+    )
+    special_actions: list[SpecialActionSchema] = Field(
+        default=[], description="Up to 5 special combat actions of this hero. Use [] for none."
+    )
+    on_hp_change_script: str = Field(
+        default="", description="Optional script run when this hero's HP change. '' for none."
+    )
+    on_hp_change_text: str = Field(
+        default="", description="Optional text shown when this hero's HP change. '' for none."
+    )
+    on_status_change_script: str = Field(
+        default="",
+        description="Optional script run when this hero's status or stats change. '' for none.",
+    )
+    on_status_change_text: str = Field(
+        default="",
+        description="Optional text shown when this hero's status or stats change. '' for none.",
+    )
 
     model_config = {"extra": "forbid"}
 
@@ -62,29 +97,14 @@ class HeroPresetSchema(WorldBaseSchema):
 class HeroSelectionSchema(WorldBaseSchema):
     mode: Literal["fixed", "choose"] = Field(
         "choose",
-        description="'choose' shows the hero selection at session start; 'fixed' plays the default hero.",
+        description="'choose' shows the hero selection at session start; 'fixed' plays the preselected hero.",
     )
     default_hero_id: str = Field(
         default="HERO",
         description="Hero preselected on the selection screen: 'HERO' (the protagonist) or a preset id.",
     )
     known_tags: list[str] = Field(
-        default=[], description="All hero tags the adventure reacts to (kit extras, scripts)."
-    )
-    default_tags: list[str] = Field(
-        default=[], description="Tags of the protagonist (default hero)."
-    )
-    default_teaser: str = Field(
-        default="", description="Selection-card line for the protagonist, max 160 characters."
-    )
-
-    model_config = {"extra": "forbid"}
-
-
-class KitExtraSchema(WorldBaseSchema):
-    tag: str = Field(..., description="Hero tag that receives these items, e.g. 'thief'.")
-    inventory: list[str] = Field(
-        default=[], description="Ids of existing `objects` this hero starts with."
+        default=[], description="All hero tags the adventure's scripts react to."
     )
 
     model_config = {"extra": "forbid"}

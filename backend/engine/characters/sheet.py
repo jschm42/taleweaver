@@ -1,8 +1,8 @@
 """Character sheets: who a hero is (profile, portrait, vitals, attributes, talents, tags).
 
-A sheet carries no items; what the hero starts with is the adventure's starting kit
-(``hero_kit.py``). Presets of an adventure are stored as normalized sheets in
-``AdventureTemplate.character_presets``.
+``normalize_sheet`` is the item-free sheet of a player's library character. The adventure's
+characters are full sheets on top of it (``character.normalize_character``: starting items, EXP,
+triggers), stored in ``AdventureTemplate.character_presets`` (``roster.py``).
 """
 
 from __future__ import annotations
@@ -13,6 +13,8 @@ from typing import Any, Optional
 from backend.engine.rules.talents import normalize_talents
 
 DEFAULT_HERO_ID = "HERO"
+# The stand-in protagonist of an adventure without characters (``roster.ghost_sheet``).
+GHOST_HERO_ID = "GHOST"
 MAX_TAGS = 12
 ATTRIBUTES = ("strength", "dexterity", "intelligence", "wisdom", "charisma", "armor_class")
 VITALS = ("hp", "stamina", "mana")
@@ -51,14 +53,14 @@ def normalize_tags(raw: Any) -> list[str]:
 
 
 def normalize_preset_id(raw: Any) -> Optional[str]:
-    """Upper-case preset id; ``HERO`` is reserved for the adventure's default hero."""
+    """Upper-case character id; ``GHOST`` is reserved for the stand-in protagonist."""
     preset_id = re.sub(r"[\s-]+", "_", str(raw or "").strip().upper())
-    if not _ID_RE.match(preset_id) or preset_id == DEFAULT_HERO_ID:
+    if not _ID_RE.match(preset_id) or preset_id == GHOST_HERO_ID:
         return None
     return preset_id
 
 
-def _int_in(raw: Any, default: int, low: int, high: int) -> int:
+def int_in(raw: Any, default: int, low: int, high: int) -> int:
     try:
         value = int(raw)
     except (TypeError, ValueError):
@@ -96,9 +98,9 @@ def normalize_sheet(raw: Any, sheet_id: Optional[str] = None) -> Optional[dict[s
     sheet["profile_image"] = _image(raw.get("profile_image"))
     sheet["tags"] = normalize_tags(raw.get("tags"))
     sheet.update(
-        {key: _int_in(raw.get(key), _DEFAULT_ATTRIBUTE, 1, _MAX_ATTRIBUTE) for key in ATTRIBUTES}
+        {key: int_in(raw.get(key), _DEFAULT_ATTRIBUTE, 1, _MAX_ATTRIBUTE) for key in ATTRIBUTES}
     )
-    sheet.update({key: _int_in(raw.get(key), _DEFAULT_VITAL, 0, _MAX_VITAL) for key in VITALS})
+    sheet.update({key: int_in(raw.get(key), _DEFAULT_VITAL, 0, _MAX_VITAL) for key in VITALS})
     sheet["talents"] = normalize_talents(raw.get("talents"))
     sheet["special_actions"] = _actions(raw.get("special_actions"))
     return sheet

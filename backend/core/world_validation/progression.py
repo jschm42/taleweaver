@@ -23,9 +23,9 @@ from backend.core.world_validation.context import (
     entity_id,
     finding,
     item_type,
-    ref_id,
     ref_ids,
 )
+from backend.core.world_validation.heroes import common_starting_items
 from backend.core.world_validation.topology import build_adjacency, reachable_scenes
 from backend.engine.rules.reveal_policy import has_discoverable_reveal_rule
 from backend.schemas.validation import ValidationFinding
@@ -114,10 +114,8 @@ def _craft_only(ctx: ValidationContext, results: set[str]) -> set[str]:
 
 
 def _starting_items(ctx: ValidationContext) -> set[str]:
-    equipment = ctx.protagonist.get("equipment")
-    entries = list(ctx.protagonist.get("inventory") or [])
-    entries += list(equipment.values()) if isinstance(equipment, dict) else []
-    return {rid for rid in (ref_id(e) for e in entries) if rid}
+    """Only items every playable character starts with: the walk must work for each of them."""
+    return common_starting_items(ctx)
 
 
 def _explore(ctx: ValidationContext) -> _World:

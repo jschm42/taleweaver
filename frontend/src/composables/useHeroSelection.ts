@@ -8,8 +8,9 @@ type StartWithHero = (templateId: string, heroId: string | null, redrawPortrait?
  * Hero choice before a session starts (docs/specs/selectable_protagonists.md).
  *
  * `begin` loads the adventure's heroes: in "choose" mode with more than one hero it opens the
- * selection, otherwise it starts right away with the default hero. When the heroes cannot be
- * loaded the session starts with the default hero too, so a start never gets stuck.
+ * selection, otherwise it starts right away with the default hero. An adventure without any
+ * character always opens the selection, which explains that and offers the Ghost. When the
+ * heroes cannot be loaded the session start is tried anyway; its error is shown by the caller.
  */
 export function useHeroSelection(start: StartWithHero) {
   const isOpen = ref(false)
@@ -28,7 +29,8 @@ export function useHeroSelection(start: StartWithHero) {
 
   async function begin(id: string, title: string): Promise<void> {
     const loaded = await loadChoices(id)
-    if (!loaded || loaded.mode !== 'choose' || loaded.heroes.length < 2) {
+    const mustAsk = loaded?.playable === false || (loaded?.mode === 'choose' && loaded.heroes.length > 1)
+    if (!loaded || !mustAsk) {
       await start(id, null)
       return
     }

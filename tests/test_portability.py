@@ -13,6 +13,7 @@ from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.user import User
 from backend.models.world_entity import WorldScene
+from tests.character_helpers import template_character
 
 _ADVENTURE_ID = "portability-test-999"
 _ASSET_FILES = ["cover.jpg", "hero.jpg", "start.jpg"]
@@ -194,12 +195,11 @@ async def _assert_restored(db) -> None:
     assert restored_adv.init_script == _INIT_SCRIPT
     assert restored_adv.original_manifest["scripts"][0]["id"] == "SCRIPT_GREETING"
 
-    av_res = await db.execute(select(Avatar).where(Avatar.template_id == restored_adv.id))
-    restored_avatar = av_res.scalars().first()
+    restored_avatar = await template_character(db, restored_adv.id)
     assert restored_avatar is not None
     assert restored_avatar.goal == "Survive the test."
     assert restored_avatar.strength == 15
-    assert restored_avatar.status_effects == ["Test Buff"]
+    # Characters carry no starting status effects (session avatars still do).
     # Image should be re-mapped to the new library path
     assert restored_avatar.profile_image.startswith("/data/adventures/library/")
     assert "hero.jpg" in restored_avatar.profile_image

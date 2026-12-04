@@ -22,6 +22,10 @@ from backend.core.config import settings
 from backend.core.narration_styles import DEFAULT_NARRATION_STYLE
 from backend.core.tts_preferences import TTS_AUTO_SPEAK_KEY
 from backend.core.ui_theme import UI_SKIN_AUTO, normalize_ui_theme
+from backend.engine.characters.hero_text import HERO_STATE_KEY
+from backend.engine.characters.presets import find_preset
+from backend.engine.characters.roster import load_roster
+from backend.engine.characters.sheet import GHOST_HERO_ID
 from backend.engine.conversations.settings import chatter_sheet_fields
 from backend.engine.rules.item_logic import get_item_slot, normalize_equipment_keys
 from backend.engine.rules.quest_items import mark_carried_quest_items
@@ -32,7 +36,6 @@ from backend.models.world_entity import WorldEntity, WorldScene
 from backend.utils.path_security import data_url_to_local_path
 
 _FALLBACK_CLOCK_START = "2026-04-17T08:00:00"
-_PROFILE_IMAGE_CANDIDATES = 10
 _STAT_KEYS = ("strength", "dexterity", "intelligence", "wisdom", "charisma", "armor_class")
 _STAT_MODIFIERS = tuple(f"stat_modifier_{key}" for key in _STAT_KEYS)
 # Agent flag in the sheet -> (key in entity_states["__agent__"], default).
@@ -231,37 +234,29 @@ async def _current_scene(db: AsyncSession, state: SessionState) -> Optional[Worl
     return None
 
 
-async def _template_avatar_image(db: AsyncSession, template_id: str) -> Optional[str]:
-    result = await db.execute(
-        select(Avatar.profile_image)
-        .where(
-            Avatar.template_id == template_id,
-            Avatar.profile_image.is_not(None),
-            Avatar.profile_image != "",
-        )
-        .order_by(Avatar.updated_at.desc())
-        .limit(_PROFILE_IMAGE_CANDIDATES)
-    )
-    resolved = (resolve_existing_data_asset_url(c) for c in result.scalars().all())
-    return next((url for url in resolved if url), None)
+async def _hero_portrait(db: AsyncSession, state: SessionState) -> Optional[str]:
+    """The portrait of the character the session plays (the preselected one for older
+    sessions); ``None`` for the Ghost."""
+    hero = (state.entity_states or {}).get(HERO_STATE_KEY)
+    hero_id = str(hero.get("id") or "") if isinstance(hero, dict) else ""
+    adventure = await db.get(AdventureTemplate, state.template_id) if state.template_id else None
+    if hero_id == GHOST_HERO_ID or adventure is None:
+        return None
+    characters, selection = await load_roster(db, adventure)
+    character = find_preset(characters, hero_id or selection["default_hero_id"])
+    return resolve_existing_data_asset_url(character["profile_image"]) if character else None
 
 
 async def _profile_image(
-    db: AsyncSession, state: SessionState, manifest: dict, session_image: Any
+    db: AsyncSession, state: SessionState, session_image: Any
 ) -> Optional[str]:
-    """Session asset, healed library image, manifest protagonist image, then template avatars."""
+    """Session asset, healed library image, then the played character's portrait."""
     image = session_image
     if image and "/adventures/sessions/" in image:
         abs_path = data_url_to_local_path(image)
         if not abs_path or not os.path.isfile(abs_path):
             image = heal_template_avatar_profile_image(state.template_id, image)
-    if not image:
-        protagonist = manifest.get("protagonist") if isinstance(manifest, dict) else None
-        if isinstance(protagonist, dict):
-            image = resolve_existing_data_asset_url(protagonist.get("profile_image"))
-    if not image and state.template_id:
-        image = await _template_avatar_image(db, state.template_id)
-    return image
+    return image or await _hero_portrait(db, state)
 
 
 def _agent_fields(state: SessionState) -> dict[str, Any]:
@@ -357,7 +352,7 @@ async def build_sheet_snapshot(
     await mark_carried_quest_items(db, state.session_id, inventory)
     return {
         **_avatar_fields(avatar, calculate_total_stats(avatar)),
-        "profile_image": await _profile_image(db, state, session_manifest, session_profile_image),
+        "profile_image": await _profile_image(db, state, session_profile_image),
         "inventory": inventory,
         "equipment": _sync_equipment(avatar, entity_lookup, image_map),
         # The hero dialog's switch to the active companion (None without one).

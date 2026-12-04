@@ -1,10 +1,12 @@
 """Blueprint keys of selectable heroes (spec ``docs/specs/selectable_protagonists.md``, 10).
 
-* ``HERO_PROFILE_KEYS``: who a hero is; shared by ``[Protagonist]`` (the default hero) and
-  ``[Hero]`` (a further preset, written to ``character_presets``).
-* ``KIT_KEYS``: the ``[Kit]`` block. ``inventory`` / weapon slots are the default kit (the
-  protagonist's starting items); repeated ``extra: tag -> ITEM_A, ITEM_B`` lines become
-  ``starting_kit_extras``. Its targets address the manifest root.
+* ``HERO_PROFILE_KEYS``: who a hero is; shared by ``[Protagonist]`` (the first character,
+  ``HERO``) and ``[Hero]`` (a further character, written to ``character_presets``).
+* ``HERO_KEYS``: a ``[Hero]`` block, with its own starting items (``inventory``, ``weapon``,
+  ``offhand``, ``armor``) and the ``on_hp_change`` / ``on_status_change`` hooks.
+* ``KIT_KEYS``: the ``[Kit]`` block, the protagonist's starting items. Its targets address the
+  manifest root. The former ``extra: tag -> ITEMS`` key is an error: every hero has its own
+  items now.
 * ``HERO_WORLD_KEYS``: ``[World]`` keys of ``character_selection``.
 """
 
@@ -17,12 +19,13 @@ from backend.engine.blueprint.converters import (
     ident,
     ident_list,
     integer,
+    text,
 )
 from backend.engine.blueprint.field_spec_base import FieldSpec
 from backend.engine.blueprint.hero_converters import (
     attribute_range,
     hero_tags,
-    kit_extra,
+    removed_kit_extra,
     stat_range,
 )
 
@@ -39,8 +42,26 @@ HERO_PROFILE_KEYS: dict[str, FieldSpec] = {
     **{alias: FieldSpec(stat, integer) for alias, stat in STAT_ALIASES.items()},
 }
 
+# A hero's starting items; ``[Protagonist]`` has the same keys (``field_specs``).
+HERO_ITEM_KEYS: dict[str, FieldSpec] = {
+    "inventory": FieldSpec("starting_inventory", ident_list, "refs"),
+    "weapon": FieldSpec("starting_equipment.MainHand", ident, "ref"),
+    "offhand": FieldSpec("starting_equipment.OffHand", ident, "ref"),
+    "armor": FieldSpec("starting_equipment.Chest", ident, "ref"),
+}
+HERO_HOOK_KEYS: dict[str, FieldSpec] = {
+    key: spec
+    for hook in ("on_hp_change", "on_status_change")
+    for key, spec in (
+        (hook, FieldSpec(f"{hook}_script", text, "script")),
+        (f"{hook}_text", FieldSpec(f"{hook}_text")),
+    )
+}
+
 HERO_KEYS: dict[str, FieldSpec] = {
     **HERO_PROFILE_KEYS,
+    **HERO_ITEM_KEYS,
+    **HERO_HOOK_KEYS,
     "description": FieldSpec("description"),
     "voice": FieldSpec("voice"),
 }
@@ -50,7 +71,7 @@ KIT_KEYS: dict[str, FieldSpec] = {
     "weapon": FieldSpec("protagonist.starting_equipment.MainHand", ident, "ref"),
     "offhand": FieldSpec("protagonist.starting_equipment.OffHand", ident, "ref"),
     "armor": FieldSpec("protagonist.starting_equipment.Chest", ident, "ref"),
-    "extra": FieldSpec("starting_kit_extras", kit_extra, "kit", repeat=True),
+    "extra": FieldSpec("starting_kit_extras", removed_kit_extra, "kit", repeat=True),
 }
 
 HERO_WORLD_KEYS: dict[str, FieldSpec] = {

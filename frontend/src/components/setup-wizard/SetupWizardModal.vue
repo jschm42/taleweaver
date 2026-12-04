@@ -113,7 +113,7 @@ async function playDefaultAdventure(): Promise<void> {
     await router.push({ name: 'game', params: { id: session.game_id }, query: { title: template.title, is_new: 'true' } })
   } catch (error) {
     console.error('[SetupWizard] Starting the default adventure failed:', error)
-    playError.value = 'The adventure could not be started.'
+    playError.value = error instanceof Error && error.message ? error.message : 'The adventure could not be started.'
   } finally {
     isStarting.value = false
   }

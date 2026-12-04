@@ -14,6 +14,7 @@ from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User
 from backend.models.validation_run import ValidationRun
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
+from tests.character_helpers import template_character
 from tests.conftest import TestSessionLocal
 from tests.server_settings_helpers import seed_server_settings
 
@@ -1540,10 +1541,7 @@ async def test_apply_fix_to_protagonist(client, setup_test_db):
     assert payload["applied_targets"] == ["protagonist:"]
 
     async with TestSessionLocal() as db:
-        av_res = await db.execute(
-            __import__("sqlalchemy").select(Avatar).where(Avatar.template_id == tpl_id)
-        )
-        av = av_res.scalars().first()
+        av = await template_character(db, tpl_id)
         assert av is not None
         assert av.hp == 150
         assert av.max_hp == 150

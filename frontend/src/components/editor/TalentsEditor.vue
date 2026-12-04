@@ -20,6 +20,8 @@ const SCHEMA_KEYS: Array<keyof Talent> = [
 
 const props = defineProps<{
   adventureId: string
+  /** The character whose talents these are. */
+  characterId: string
   ownerName: string
   talents: Talent[]
   referenceOptions?: Array<{ id: string; name?: string; type?: string }>
@@ -138,7 +140,7 @@ async function save(): Promise<void> {
   error.value = ''
   savedNote.value = ''
   try {
-    const saved = await specialAttackService.saveTalents(props.adventureId, drafts.value.map(serialize))
+    const saved = await specialAttackService.saveTalents(props.adventureId, props.characterId, drafts.value.map(serialize))
     savedNote.value = 'Saved.'
     emit('saved', saved)
   } catch (err) {

@@ -16,8 +16,8 @@ export interface HeroCard {
   tags: string[]
   attributes: HeroAttributes
   vitals: Record<'hp' | 'stamina' | 'mana', number>
-  /** `library`: one of the player's own characters (id `library:<id>`). */
-  source?: 'adventure' | 'library'
+  /** `library`: one of the player's own characters (id `library:<id>`); `ghost`: the stand-in. */
+  source?: 'adventure' | 'library' | 'ghost'
   /** Library heroes: original values of the stats the adventure's limits changed. */
   adjusted?: Record<string, number>
   /** Library heroes: talents that cannot work in this adventure and are left out. */
@@ -32,12 +32,15 @@ export interface HeroChoices {
   /** Library heroes may get their portrait redrawn in the adventure's style. */
   portrait_redraw?: boolean
   heroes: HeroCard[]
+  /** False when the adventure has no character: only the Ghost (and own characters) can play. */
+  playable?: boolean
+  no_characters_message?: string
   /** The adventure's dialog skin and tone; the selection screen wears that skin. */
   ui_theme?: { skin?: string | null; accent?: string | null } | null
   adventure_tone?: unknown
 }
 
-/** A hero preset of an adventure (the default hero is the protagonist itself, id HERO). */
+/** A character sheet: a library character, and the base of an adventure's characters. */
 export interface HeroPreset extends HeroAttributes {
   id: string
   name: string
@@ -57,21 +60,52 @@ export interface HeroPreset extends HeroAttributes {
   special_actions: Record<string, unknown>[]
 }
 
-/** Sheet fields an AI generation fills in; the form keeps id, portrait, voice and talents. */
-export type GeneratedCharacter = Pick<
-  HeroPreset,
-  | 'name'
-  | 'role'
-  | 'teaser'
-  | 'description'
-  | 'goal'
-  | 'character'
-  | 'appearance'
-  | 'tags'
-  | 'hp'
-  | 'stamina'
-  | 'mana'
-  | keyof HeroAttributes
+/** The protagonist triggers of a character. */
+export type CharacterTriggerKey =
+  | 'on_hp_change_script'
+  | 'on_hp_change_text'
+  | 'on_status_change_script'
+  | 'on_status_change_text'
+
+/** One playable character of an adventure: a full sheet with its own starting items. */
+export interface AdventureCharacter extends HeroPreset, Record<CharacterTriggerKey, string> {
+  exp: number
+  /** Item ids carried at the start. */
+  starting_inventory: string[]
+  /** Slot (Head, MainHand, Ring_1, ...) -> item id. */
+  starting_equipment: Record<string, string>
+}
+
+/** Starting items (the adventure's kit for players' own library characters). */
+export interface CharacterKit {
+  inventory: string[]
+  equipment: Record<string, string>
+}
+
+/** What an AI generation can fill in: profile, stats, starting items, combat skills. */
+export type GenerationPart = 'profile' | 'stats' | 'items' | 'combat'
+
+/** The sheet fields an AI generation returns: only those of the requested parts. */
+export type GeneratedCharacter = Partial<
+  Pick<
+    AdventureCharacter,
+    | 'name'
+    | 'role'
+    | 'teaser'
+    | 'description'
+    | 'goal'
+    | 'character'
+    | 'appearance'
+    | 'tags'
+    | 'hp'
+    | 'stamina'
+    | 'mana'
+    | keyof HeroAttributes
+    | 'starting_inventory'
+    | 'starting_equipment'
+    | 'talents'
+    | 'special_actions'
+  >
 >
 
 export interface CharacterGenerateRequest {
@@ -79,6 +113,10 @@ export interface CharacterGenerateRequest {
   name: string
   /** Editor only: let the adventure's setting shape the character. */
   use_setting?: boolean
+  /** What to generate; default profile and stats. */
+  parts?: GenerationPart[]
+  /** The form's current sheet: the other parts build on it. */
+  sheet?: Record<string, unknown>
 }
 
 export interface CharacterIdeaRequest {
@@ -92,6 +130,8 @@ export interface CharacterIdeaRequest {
 export interface CharacterGenerator {
   /** Show the "use the adventure's setting" switch (inside an adventure only). */
   withSetting: boolean
+  /** The parts the author may pick; omitted = profile and stats together. */
+  parts?: GenerationPart[]
   generate(request: CharacterGenerateRequest): Promise<GeneratedCharacter>
   suggest(request: CharacterIdeaRequest): Promise<string>
 }
@@ -100,11 +140,11 @@ export interface HeroSelection {
   mode: 'fixed' | 'choose'
   default_hero_id: string
   known_tags: string[]
-  default_tags: string[]
-  default_teaser: string
   allow_library: boolean
   allow_portrait_redraw: boolean
   stat_rules: StatRules | null
+  /** What players' own library characters start with. */
+  library_kit: CharacterKit
 }
 
 /** An adventure's limits for library heroes (spec section 5.3); every part is optional. */
@@ -116,22 +156,15 @@ export interface StatRules {
   mana?: [number, number]
 }
 
-export interface KitExtra {
-  tag: string
-  inventory: string[]
-  equipment: Record<string, string>
-}
-
 export interface HeroCast {
-  character_presets: HeroPreset[]
+  character_presets: AdventureCharacter[]
   character_selection: HeroSelection
-  starting_kit_extras: KitExtra[]
 }
 
+/** `PUT .../editor/heroes`: the whole character list and/or the selection settings. */
 export interface HeroCastUpdate {
-  presets?: HeroPreset[]
+  presets?: AdventureCharacter[]
   selection?: Partial<HeroSelection>
-  kit_extras?: KitExtra[]
 }
 
 /** A character of the player's library; `sheet` has the shape of a hero preset. */

@@ -1,8 +1,8 @@
-"""Selectable heroes in the blueprint merge: ``[Hero]`` presets, ``[Kit]`` and the default hero.
+"""Selectable heroes in the blueprint merge: ``[Hero]`` characters and the hero choice.
 
 ``[Hero]`` blocks (every ``[Protagonist]`` after the first) go to ``character_presets`` like other
-collections; this module supplies the entry for a hero the LLM dropped and applies the two
-blocks that address the manifest root.
+collections; this module supplies the entry for a hero the LLM dropped. The protagonist keeps
+its ``tags`` and ``teaser`` (it becomes character ``HERO``).
 """
 
 from __future__ import annotations
@@ -10,9 +10,6 @@ from __future__ import annotations
 from typing import Any
 
 from backend.engine.blueprint.models import Blueprint, BlueprintBlock
-
-# Default-hero keys of ``[Protagonist]`` that live in ``character_selection``.
-_DEFAULT_HERO_FIELDS = {"tags": "default_tags", "teaser": "default_teaser"}
 
 
 def default_hero(block: BlueprintBlock) -> dict[str, Any]:
@@ -22,25 +19,6 @@ def default_hero(block: BlueprintBlock) -> dict[str, Any]:
         "name": block.name or block.ref.replace("_", " ").title(),
         "description": block.description,
     }
-
-
-def move_default_hero_fields(manifest: dict[str, Any]) -> None:
-    """``tags`` / ``teaser`` of the default hero go into ``character_selection``."""
-    protagonist = manifest.get("protagonist")
-    if not isinstance(protagonist, dict):
-        return
-    moved = {
-        target: protagonist.pop(source)
-        for source, target in _DEFAULT_HERO_FIELDS.items()
-        if source in protagonist
-    }
-    if not moved:
-        return
-    selection = manifest.get("character_selection")
-    if not isinstance(selection, dict):
-        selection = {}
-        manifest["character_selection"] = selection
-    selection.update(moved)
 
 
 def hero_choice_implied(manifest: dict[str, Any], blueprint: Blueprint) -> None:

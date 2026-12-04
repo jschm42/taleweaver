@@ -142,22 +142,25 @@ async def resolve_voice_setup(db: AsyncSession) -> VoiceSetup:
 
 async def load_protagonist(
     db: AsyncSession, template_id: Optional[str], session_id: Optional[str]
-) -> Optional[Avatar]:
-    """The session's avatar, else the adventure's template avatar (the first one created)."""
+) -> Optional[Any]:
+    """The session's avatar, else the adventure's preselected character (as an avatar view)."""
     if session_id:
         avatar_id = (
             await db.execute(select(GameSession.avatar_id).where(GameSession.id == session_id))
         ).scalar_one_or_none()
         return await db.get(Avatar, avatar_id) if avatar_id else None
-    if not template_id:
+    # Imported here: the character modules import the voice helpers of this package.
+    from backend.engine.characters.character_view import CharacterAvatar
+    from backend.engine.characters.presets import find_preset
+    from backend.engine.characters.roster import load_roster
+    from backend.models.adventure_template import AdventureTemplate
+
+    adventure = await db.get(AdventureTemplate, template_id) if template_id else None
+    if adventure is None:
         return None
-    query = (
-        select(Avatar)
-        .where(Avatar.template_id == template_id)
-        .order_by(Avatar.created_at.asc())
-        .limit(1)
-    )
-    return (await db.execute(query)).scalars().first()
+    characters, selection = await load_roster(db, adventure)
+    character = find_preset(characters, selection["default_hero_id"])
+    return CharacterAvatar(adventure, character) if character else None
 
 
 def protagonist_candidate(avatar: Avatar) -> CastingCandidate:

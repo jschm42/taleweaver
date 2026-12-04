@@ -14,6 +14,7 @@ from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
 from backend.models.user import User
 from backend.models.world_entity import WorldEntity, WorldScene
+from tests.character_helpers import template_character
 from tests.conftest import TestSessionLocal
 
 
@@ -114,7 +115,7 @@ async def test_editor_inventory_to_scene_sync(client, setup_test_db):
     # 2. Assert: Entity is now in ROOM_A with is_in_inventory=False, and removed from avatar
     async with TestSessionLocal() as db_session:
         ent = await db_session.get(WorldEntity, entity_pk)
-        av = await db_session.get(Avatar, avatar_id)
+        av = await template_character(db_session, template_id)
         assert ent.current_scene_id == "ROOM_A"
         assert ent.is_in_inventory is False
         assert not any(

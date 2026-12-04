@@ -1,6 +1,6 @@
 /**
  * Builds the editor's trigger overview: one tree of every place that can hold a script,
- * text or guard (global, protagonist, sequences, scenes with their exits, NPCs, items),
+ * text or guard (global, characters, sequences, scenes with their exits, NPCs, items),
  * with the configured triggers as leaves.
  *
  * Global and sequence scripts that target an entity are also listed under that entity as
@@ -34,7 +34,8 @@ export interface TriggerTreeNode {
 
 export interface TriggerTreeInput {
   adventure?: any
-  protagonist?: any
+  /** The adventure's characters (full sheets). */
+  characters?: any[]
   scenes?: any[]
   exits?: any[]
   npcs?: any[]
@@ -282,17 +283,19 @@ export function buildTriggerTree(input: TriggerTreeInput): TriggerTreeNode[] {
   const npcNodes = (input.npcs || []).filter((n) => n?.id).map((n) => entityNode('npc', n, NPC_FIELDS)).sort(byName)
   const objectNodes = (input.objects || []).filter((o) => o?.id).map((o) => entityNode('object', o, OBJECT_FIELDS)).sort(byName)
 
-  const protagonist: TriggerTreeNode = {
-    key: 'protagonist',
-    label: input.protagonist?.name || 'Protagonist',
-    kind: 'protagonist',
+  const characterNodes: TriggerTreeNode[] = (input.characters || []).filter((c) => c?.id).map((character) => ({
+    key: `protagonist:${character.id}`,
+    label: character.name || character.id,
+    kind: 'protagonist' as const,
+    id: String(character.id),
+    subtitle: character.role || undefined,
     children: [],
-    leaves: fieldLeaves('protagonist', input.protagonist, PROTAGONIST_FIELDS),
-  }
+    leaves: fieldLeaves(`protagonist:${character.id}`, character, PROTAGONIST_FIELDS),
+  }))
 
   const tree = [
     global,
-    protagonist,
+    group('group:characters', 'Characters', characterNodes),
     group('group:sequences', 'Sequences', sequences),
     group('group:scenes', 'Scenes & Exits', sceneNodes),
     group('group:npcs', 'NPCs', npcNodes),

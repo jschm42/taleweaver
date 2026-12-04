@@ -5,7 +5,6 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.adventures.editing.common import _get_template_avatar
 from backend.api.routes.adventures.editing.entity_update.fields import (
     apply_vitals,
     copy_given,
@@ -16,8 +15,10 @@ from backend.api.routes.adventures.editing.entity_update.fields import (
     validated_new_id,
 )
 from backend.api.routes.adventures.editing.schemas import EntityUpdateRequest
+from backend.engine.characters.roster_items import rename_roster_item
 from backend.engine.media.image_prompt_context import clean_appearance
 from backend.engine.rules.crafting_recipes import KEPT_FIELD, RESULT_FIELD
+from backend.models.adventure_template import AdventureTemplate
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 
 _MAX_ENTITY_ID_LENGTH = 30
@@ -64,15 +65,10 @@ def _rename_entity_refs(other: WorldEntity, old_id: str, new_id: str) -> None:
 
 
 async def _rename_avatar_refs(db: AsyncSession, template_id: str, old_id: str, new_id: str) -> None:
-    avatar = await _get_template_avatar(db, template_id)
-    if not avatar:
-        return
-    renamed_inventory = _renamed_list(list(avatar.inventory or []), old_id, new_id)
-    if renamed_inventory is not None:
-        avatar.inventory = renamed_inventory
-    equipment = dict(avatar.equipment or {})
-    if any(ref_id(v) == old_id for v in equipment.values()):
-        avatar.equipment = {slot: _renamed_ref(v, old_id, new_id) for slot, v in equipment.items()}
+    """Every character's kit (and the library kit) follows the item's new id."""
+    adventure = await db.get(AdventureTemplate, template_id)
+    if adventure is not None:
+        await rename_roster_item(db, adventure, old_id, new_id)
 
 
 async def rename_entity(db: AsyncSession, template_id: str, ent: WorldEntity, raw_id: str) -> None:

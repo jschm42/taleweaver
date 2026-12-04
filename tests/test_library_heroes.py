@@ -334,27 +334,27 @@ async def test_redraw_stores_the_new_portrait_on_the_session_only(client, monkey
 
 def test_library_settings_survive_the_manifest_round_trip():
     # Arrange
-    from types import SimpleNamespace
-
     from backend.engine.characters.transfer import export_hero_section, import_hero_section
+    from backend.engine.manifest_apply.roster_apply import incoming_roster
 
-    source = SimpleNamespace(
-        character_presets=None,
-        character_selection={
-            "mode": "choose",
-            "allow_library": True,
-            "allow_portrait_redraw": True,
-            "stat_rules": RULES,
-        },
-        starting_kit_extras=None,
-    )
-    target = SimpleNamespace()
+    characters = [{"id": "HERO", "name": "Mara"}]
+    selection = {
+        "mode": "choose",
+        "allow_library": True,
+        "allow_portrait_redraw": True,
+        "stat_rules": RULES,
+        "library_kit": {"inventory": ["LANTERN"]},
+        "roster_version": 2,
+    }
 
     # Act
-    block = export_hero_section(source, lambda url: url)
-    import_hero_section(target, block, {})
+    block = export_hero_section(characters, selection, lambda url: url)
+    roster = incoming_roster({"adventure": import_hero_section(block, {})})
 
     # Assert
-    assert target.character_selection["allow_library"] is True
-    assert target.character_selection["allow_portrait_redraw"] is True
-    assert target.character_selection["stat_rules"]["hp"] == [60, 120]
+    assert roster is not None
+    _characters, imported = roster
+    assert imported["allow_library"] is True
+    assert imported["allow_portrait_redraw"] is True
+    assert imported["stat_rules"]["hp"] == [60, 120]
+    assert imported["library_kit"]["inventory"] == ["LANTERN"]

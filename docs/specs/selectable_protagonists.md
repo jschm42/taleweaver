@@ -1,11 +1,13 @@
 # Selectable Protagonists & Character Library
 
-Status: implemented (phases 1-4: presets and selection, character library, library heroes in adventures, generation).
+Status: implemented (phases 1-5: presets and selection, character library, library heroes in adventures, generation, characters).
 
-Today an adventure has exactly one protagonist. With this feature the player **picks one hero
-when a session starts**: one of the adventure's presets, or a character from their own
-**character library**. Only one hero plays per session; companions stay a separate feature.
-The chosen hero gets the adventure's **starting kit** (inventory and equipment).
+An adventure has one or more **characters**; the player **picks one when a session starts**,
+or plays a character from their own **character library**. Only one hero plays per session;
+companions stay a separate feature. Every character of an adventure is a full sheet with its
+own stats, starting items, combat skills and triggers; there is no separate default
+protagonist any more. An adventure without any character is invalid: it cannot be started,
+and the player is offered to play as the **Ghost**, a plain stand-in.
 
 The library and its **character editor** live outside the adventure editor, so players build
 characters once and bring them into any adventure that allows it.
@@ -16,21 +18,20 @@ characters once and bring them into any adventure that allows it.
 
 | Term | Meaning |
 | --- | --- |
-| **Character sheet** | Who the hero is: profile, portrait, voice, vitals, attributes, talents, tags. No items. One schema (`CharacterSheet`) for presets, the library and `.twe`. |
-| **Preset** | A character sheet shipped with an adventure (`character_presets`). |
-| **Library character** | A character sheet owned by a user (`UserCharacter`), usable in every adventure with `allow_library`. |
-| **Starting kit** | What the hero starts with. Belongs to the adventure: one default kit plus optional extras per tag. |
-| **Session hero** | The `Avatar` row of a session, built from the chosen sheet + the kit at session start. |
+| **Character sheet** | Who a hero is: profile, portrait, voice, vitals, attributes, talents, tags. The shape of library characters and `.twe` (`engine/characters/sheet.py`). |
+| **Character** | One playable hero of an adventure: a character sheet plus its starting items, EXP and triggers (`engine/characters/character.py`), stored in `character_presets`. |
+| **Library character** | A character sheet owned by a user (`UserCharacter`), usable in every adventure with `allow_library`. It brings no items; the adventure's **library kit** equips it. |
+| **Ghost** | The stand-in protagonist (id `GHOST`, `roster.ghost_sheet`): attributes 10, 100 HP and stamina, 0 mana, no items, no portrait. Offered only while the adventure has no character. |
+| **Session hero** | The `Avatar` row of a session, built from the chosen character (or library sheet plus library kit) at session start. |
 
-Splitting identity (sheet) from equipment (kit) is the core of the design: item IDs only exist
-inside one adventure, so they never travel with a character.
+Item ids only exist inside one adventure, so library characters never carry items.
 
 ---
 
-## 2. Character sheet (`CharacterSheet`)
+## 2. Character sheet
 
-Pydantic schema in `backend/engine/characters/sheet.py`, used by presets, `UserCharacter`,
-`.twe` and the session start.
+Normalized by `engine/characters/sheet.normalize_sheet`; an adventure character adds the fields
+of `character.normalize_character`.
 
 ```json
 {
@@ -49,97 +50,129 @@ Pydantic schema in `backend/engine/characters/sheet.py`, used by presets, `UserC
   "strength": 9, "dexterity": 16, "intelligence": 12,
   "wisdom": 10, "charisma": 14, "armor_class": 12,
   "talents": [{"id": "LOCKPICK", "name": "Lockpicking", "...": "..."}],
-  "special_actions": []
+  "special_actions": [],
+  "exp": 0,
+  "starting_inventory": ["LANTERN", "LOCKPICKS"],
+  "starting_equipment": {"MainHand": "DAGGER", "Chest": "LEATHER_COAT"},
+  "on_hp_change_script": "", "on_hp_change_text": "",
+  "on_status_change_script": "", "on_status_change_text": ""
 }
 ```
 
 | Field | Rules |
 | --- | --- |
-| `id` | Presets: upper case `A-Z 0-9 _`, max 40, unique in the adventure. Library: UUID (not shown to authors). |
+| `id` | Characters: upper case `A-Z 0-9 _`, max 40, unique in the adventure; `GHOST` is reserved. Library: UUID (not shown to authors). |
 | `name` | Required, max 100. |
 | `teaser` | One line for the selection card, max 160. |
-| `description`, `goal`, `character` | As on today's protagonist (max 1000 each). |
+| `description`, `goal`, `character` | Max 1000 each. |
 | `appearance` | English image keywords, max 100. |
 | `profile_image` | `assets/...` in `.adz` / `.twe`, `/data/...` in the database. |
-| `voice` | Voice-list id or `custom:<ElevenLabs id>`, as today. |
-| `tags` | 0-12 tags, each `^[a-z0-9_-]{1,32}$`, stored lower case and unique. Scripts and kits branch on them (section 7). |
+| `voice` | Voice-list id or `custom:<ElevenLabs id>`. |
+| `tags` | 0-12 tags, each `^[a-z0-9_-]{1,32}$`, stored lower case and unique. Scripts branch on them (section 7). |
 | vitals | `hp`, `stamina`, `mana` (start = max). |
 | attributes | `strength`, `dexterity`, `intelligence`, `wisdom`, `charisma`, `armor_class` (1-99). |
-| `talents`, `special_actions` | Same shape as today (`engine/rules/talents.py`). |
-
-No `starting_inventory` / `starting_equipment`: those belong to the kit.
+| `talents`, `special_actions` | As on NPCs and the old protagonist (`engine/rules/talents.py`, `engine/combat/special_attacks.py`). |
+| `exp` | Starting experience (characters only). |
+| `starting_inventory`, `starting_equipment` | Item ids of the adventure's objects, at most 40; equipment slots `Head`, `Neck`, `Chest`, `Arms`, `Hands`, `Legs`, `Feet`, `Ring_1`, `Ring_2`, `MainHand`, `OffHand` (characters only). |
+| triggers | `on_hp_change_script/_text`, `on_status_change_script/_text`, run while this character is played (characters only). |
 
 ---
 
 ## 3. Adventure data
 
-### 3.1 Hybrid storage
+### 3.1 Storage (the roster)
 
-The template `Avatar` row stays as it is and is the **default hero** (id `HERO`); its
-`starting_inventory` / `starting_equipment` are the **default kit** every hero gets. About 25
-code paths read the template avatar, so it is not moved into JSON. Only the additions are new
-JSON columns on `AdventureTemplate` (migration `f3b5d7e9a1c2`):
+All characters live in `AdventureTemplate.character_presets` (max 8), the settings in
+`character_selection`; `character_selection.roster_version = 2` marks this model. The only way to
+read them is `engine/characters/roster.py`:
 
-| Column | Content |
-| --- | --- |
-| `character_presets` | Additional heroes, max 8 (`engine/characters/presets.normalize_presets`, sheet fields in section 2). Ids are upper case; `HERO` is reserved. |
-| `character_selection` | `{mode, default_hero_id, known_tags, default_tags, default_teaser}` |
-| `starting_kit_extras` | `[{tag, inventory: [item_id], equipment: {slot: item_id}}]` |
+- `load_roster(db, adventure)` returns `(characters, selection)`. An unmarked adventure (an old
+  database row or file) is read as a **legacy** adventure: its template protagonist (the oldest
+  template `Avatar` row, else the manifest's `protagonist` block, else a plain default) becomes
+  character `HERO` and goes through `legacy_roster.upgrade_legacy_roster`.
+- `upgrade_legacy_roster` is the one conversion, shared by the migration, the importer and the
+  manifest applier: the protagonist becomes `HERO` with the old `default_tags` / `default_teaser`;
+  a preset without items gets a copy of the protagonist's kit; the old tag-based
+  `starting_kit_extras` are folded into every character with the tag; the marker is set.
+- `ensure_roster` stores a legacy adventure as a roster (the editor does this on its first write);
+  `store_roster` normalizes, stores and mirrors the roster into `original_manifest` (its
+  `protagonist` block is a copy of the preselected character, so older TaleWeaver versions can
+  still read the file).
+- Migration `c2e4a6b8d0f1` converts every stored adventure and deletes its template `Avatar` row
+  unless a session still points at it. It is idempotent and resumes after an interruption.
+
+The editor reaches a character through `character_view.CharacterAvatar`, an `Avatar`-shaped view
+whose attribute assignments write straight into the roster.
 
 `character_selection`:
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `mode` | `fixed` | `fixed`: no selection screen, the default hero plays (old behavior). `choose`: the player picks. Without presets the mode is always `fixed`. |
-| `default_hero_id` | `HERO` | Hero for `fixed` mode and the preselected card. |
+| `mode` | `fixed` | `fixed`: no selection screen, the preselected character plays. `choose`: the player picks. With one hero on offer the mode is always `fixed`. |
+| `default_hero_id` | first character | Character for `fixed` mode and the preselected card. |
 | `known_tags` | `[]` | Tags the adventure reacts to. The editor suggests them; the selection card marks matching tags. Informational only. |
-| `default_tags` | `[]` | Tags of the default hero (the template avatar has no tag field). |
-| `default_teaser` | `""` | Teaser line of the default hero on the selection card. |
-
-Phase 3 added `allow_library` (default `false`), `allow_portrait_redraw` (default `false`) and `stat_rules` (default `null`, section 5.3) to `character_selection`; like the other keys they travel with the manifest and the editor save.
-
-No data migration is needed: templates without the new columns play as before.
+| `allow_library` | `false` | Players may start with their own library characters (section 5.2). |
+| `allow_portrait_redraw` | `false` | Library heroes may get their portrait redrawn (section 5.5). |
+| `stat_rules` | `null` | Limits for library characters (section 5.3). |
+| `library_kit` | empty | `{inventory: [item_id], equipment: {slot: item_id}}`: what library characters start with. |
+| `roster_version` | `2` | Marks the roster model. |
 
 ### 3.2 Manifest (`.adv` / `.adz`)
 
-The three keys live in the `adventure` block, like `cutscenes` (spec version unchanged; a
-manifest without them imports as a fixed-hero adventure). Preset portraits are stored in
-`assets/` like every other image. Export, import, cloning and the manifest applier go through
-`engine/characters/transfer.py`; the applier keeps stored portraits of presets with the same id,
-and keys the manifest lacks leave the stored values unchanged.
+Format 1.6.0 (`docs/specs/adventure_format.md`): `character_presets` (full character sheets) and
+`character_selection` live in the `adventure` block; the top-level `protagonist` block is kept as
+a copy of the preselected character for older readers. Character portraits are stored in
+`assets/`. Export, import, cloning and the manifest applier go through
+`engine/characters/transfer.py` and `manifest_apply/roster_apply.py`; the applier keeps stored
+portraits of characters with the same id, and a manifest without character keys leaves the stored
+roster unchanged. A 1.5.0 file (protagonist, item-free presets, `starting_kit_extras`) imports
+through `upgrade_legacy_roster`. Every character's starting items (and the library kit) are held
+in the `INVENTORY` location.
 
-The `.twe` bundle stays the exchange format for single library characters (section 6.3).
+The `.twe` bundle stays the exchange format for a single character (section 6.3).
 
 ### 3.3 Editor
 
-Protagonist page, panel **Selectable heroes** (`components/editor/protagonist/heroes/`): the mode,
-preselected hero, the protagonist's tags and teaser, known tags, the preset list and the kit
-extras; saved through the save bar with `PUT /api/adventures/{template_id}/editor/heroes`
-(`editing/hero_cast_routes.py`, all three parts optional). A preset card opens the hero's own
-page (route `adventure-editor-hero`, `/adventures/{id}/editor/heroes/{hero_id}`,
-`components/editor/pages/HeroDetailPage.vue`) with breadcrumb, previous / next, the hero form,
-its own save bar and delete; it saves only `presets`. "New hero" asks for a name, stores the
-preset at once and opens its page. Preset portraits use the protagonist visual endpoints
-(regenerate, upload, suggest prompt) with `target_id` = preset id
-(`editing/hero_preset_target.py`); the draw dialog shows the preset's description and
-appearance, and unsaved changes must be saved before a portrait can be drawn.
+**Protagonist page** (nav "Protagonist", `components/editor/pages/ProtagonistPage.vue`, title
+"Characters"): a tile per character (portrait, name, role, a "Preselected" mark) and a "New
+character" tile (asks for a name, stores the character at once and opens it). Without any
+character a danger notice says that the adventure cannot be started. Below, one draft saved
+through the save bar: the **Selection** card (mode, preselected character, known tags) and
+**Players' own characters** (`LibraryHeroSettings.vue`: allow, stat rules, portrait redraw, and
+the library kit's inventory and equipment). Saves use `PUT /api/adventures/{template_id}/editor/heroes`
+(`editing/hero_cast_routes.py`, `{presets, selection}`, both optional), which also moves the
+items the characters start with into `INVENTORY` and puts items no character carries any more
+back into the start scene (`editing/roster_item_sync.py`).
+
+**Character page** (route `adventure-editor-hero`, `/adventures/{id}/editor/heroes/{hero_id}`,
+`components/editor/pages/CharacterDetailPage.vue`): breadcrumb, previous / next, `.twe` import and
+export of this character, and tabs in `?panel=`: **General** (the AI generator, profile, portrait,
+tags, voice, delete), **Stats** (vitals, attributes, EXP), **Equipment**, **Inventory** (both can
+create a new item for a slot or row), **Combat** (special attacks and talents) and **Triggers**
+(HP and status change). Stats, Equipment, Inventory and Combat are hidden in chat mode. The
+character is one draft saved through the save bar; the combat editors also save on their own
+(they check their scripts, `PUT .../editor/special-actions` with `target_id` and
+`PUT .../editor/talents` with `character_id`). Portraits use the protagonist visual endpoints
+(regenerate, upload, suggest prompt) with `target_id` = character id
+(`editing/hero_preset_target.py`); unsaved changes must be saved before a portrait can be drawn.
+Every other editor write for the protagonist (entity update, AI fix patches, item renames and
+deletes) names the character with `target_id`; without one it means the preselected character.
+The Triggers page shows a "Characters" group with one node per character.
 
 ---
 
-## 4. Starting kit
+## 4. Starting items
 
-- The default kit (`inventory`, `equipment`) always applies.
-- `extras` apply in list order when the hero has the entry's `tag`. Their inventory items are
-  added; an equipment slot already filled by the default kit or an earlier extra is left alone
-  (the validator warns about such collisions).
-- An item is either carried or equipped, never both (existing rule).
-- Kit items are template world items held by the player. Every extra item in the `INVENTORY`
-  location that the chosen hero does **not** receive is moved to `__DESTROYED__` at session
-  start; a granted extra placed elsewhere in the world moves to `INVENTORY`, so each item stays
-  in exactly one holder (`ItemMover` rule, `engine/characters/hero_kit.py`). Default-kit items
-  are never touched.
-- Validator: every kit item exists, no item appears in two kit entries, tags of `extras` should
-  appear in `known_tags` (warning).
+- Each character starts with its own `starting_inventory` and `starting_equipment`; a library
+  character starts with `character_selection.library_kit`; the Ghost starts with nothing.
+- An item is either carried or equipped, never both.
+- Starting items are template world items held in `INVENTORY`. At session start the chosen
+  hero's items stay there; every other character's item in `INVENTORY` moves to `__DESTROYED__`,
+  so each item stays in exactly one holder (`ItemMover` rule, `engine/characters/hero_kit.py`).
+- Validator (`core/world_validation/heroes.py`): `no_characters` (error, roster payloads), and
+  `character_item_missing` for an item id no object has (location `character:<id>`). The
+  `INVENTORY` holders are the items of all characters; the progression check counts only the
+  items **every** playable hero starts with (plus the library kit with `allow_library`).
 
 ---
 
@@ -147,33 +180,34 @@ appearance, and unsaved changes must be saved before a portrait can be drawn.
 
 ### 5.1 Flow
 
-1. The client asks `GET /api/adventures/{template_id}/characters/choices`, which returns presets
-   and (with `allow_library`) the user's library characters, each with the **effective** sheet
-   after clamping and a list of the clamped fields.
-2. In `choose` mode the start dialog shows the selection screen; in `fixed` mode it is skipped.
-3. The start request carries `hero: {source: "preset" | "library", id, redraw_portrait: bool}`.
-   Missing `hero` = the default preset (old clients, `fixed` mode).
-4. `session_starter._build_session_avatar` builds the session `Avatar` from the effective sheet
-   and the kit (section 4), then removes the kit items that were not granted.
-5. `GameSession.hero` (JSON) stores `{source, id, name}` for display and session export.
+`GET /api/adventures/{template_id}/heroes` (owner or published adventure, else `404`,
+`hero_routes.py`, `hero_choice.hero_choices`) returns `{mode, default_hero_id, known_tags,
+allow_library, portrait_redraw, playable, no_characters_message, heroes: [cards], ui_theme,
+adventure_tone}`. `playable` is false when the adventure has no character; the cards then hold
+the Ghost (`source: "ghost"`) and, with `allow_library`, the player's library characters.
 
-A library `id` is loaded with `user_id == current_user.id`; another user's character answers
-`404` (same rule as session ownership).
+`POST /api/adventures/{template_id}/sessions/start` takes `{"hero_id": "MIRA"}`
+(`hero_choice.resolve_hero_id`): missing = the preselected character; `fixed` mode ignores the id;
+an id the adventure does not offer answers `400`. Without any character the start answers `409`
+with a message saying so, unless `hero_id` is `GHOST`; `GHOST` is refused (`400`) while the
+adventure has characters. `session_starter` builds the session `Avatar` from the chosen sheet
+(`roster.sheet_to_session_avatar`), hands out its items and removes the other characters' items
+(section 4). The chosen hero is stored in `entity_states["__hero__"] = {id, name, role}` (part of
+every checkpoint). The first session of a new adventure (`session_materializer.py`) uses the
+preselected character, or the Ghost without one.
 
-**Phase 1 as built:** `GET /api/adventures/{template_id}/heroes` (owner or published adventure,
-else `404`) returns `{mode, default_hero_id, known_tags, heroes: [cards]}`. The start request
-body carries `{"hero_id": "MIRA"}`; missing = the default hero, an id the adventure does not
-offer answers `400`, and `fixed` mode ignores it. The chosen hero is stored in
-`entity_states["__hero__"] = {id, name, role}` (part of every checkpoint) instead of a
-`GameSession` column. The portal skips the selection screen when fewer than two heroes are offered.
-The screen (`components/portal/HeroSelectModal.vue`, `HeroPickCard.vue`, styles
-`skins/heroSelect.css`) wears the adventure's dialog skin: the endpoint also returns `ui_theme`
-and `adventure_tone`, resolved like the play view's "Auto" skin, since no session skin exists
-yet. Each hero is a poster like the character sheet's Hero tab (portrait, name, role, tags,
-teaser, backstory). Card size follows the hero count: one or two heroes get wide posters
-(portrait left, backstory right), three fill the dialog's height, four and more shrink into
-rows with a shorter backstory. The footer shows the selected hero's vitals and attributes.
-Arrow keys move the selection, Enter starts, Esc closes.
+The portal (`composables/useHeroSelection.ts`) skips the selection screen when fewer than two
+heroes are offered, except for an adventure that is not playable: then the screen opens with the
+title "No playable character", the message and the Ghost card. Every failed start is shown as a
+toast (portal, adventure generator) or inline (setup wizard). The screen
+(`components/portal/HeroSelectModal.vue`, `HeroPickCard.vue`, styles `skins/heroSelect.css`)
+wears the adventure's dialog skin: the endpoint also returns `ui_theme` and `adventure_tone`,
+resolved like the play view's "Auto" skin, since no session skin exists yet. Each hero is a
+poster like the character sheet's Hero tab (portrait, name, role, tags, teaser, backstory). Card
+size follows the hero count: one or two heroes get wide posters (portrait left, backstory right),
+three fill the dialog's height, four and more shrink into rows with a shorter backstory. The
+footer shows the selected hero's vitals and attributes. Arrow keys move the selection, Enter
+starts, Esc closes.
 
 ### 5.2 Selection screen
 
@@ -193,8 +227,8 @@ characters on offer, `choose` mode works without presets too. The start request 
 `404`, one in an adventure without `allow_library` `400`. Code: `engine/characters/library_heroes.py`,
 `api/routes/adventures/library_hero_flow.py`, `hero_start.py`; the session plays the effective
 sheet and copies the library portrait into the session folder. The library character itself is
-never changed. Editor: Protagonist page, "Selectable heroes", card "Players' own characters"
-(`LibraryHeroSettings.vue`).
+never changed. A library hero starts with the adventure's `library_kit`. Editor: Protagonist
+page, card "Players' own characters" (`LibraryHeroSettings.vue` and the library kit).
 
 ### 5.3 Stat rules (clamping)
 
@@ -296,7 +330,10 @@ taken from the request. A replaced or deleted portrait is removed only when it l
 `profile_image`; the portrait is the bundle image). Older protagonist bundles import too:
 talents and special actions inside `stats` move up, `max_hp` / `max_stamina` / `max_mana`
 become the start vitals, and `starting_inventory` / `starting_equipment` are dropped with a
-warning (an adventure's starting kit gives the items). Other bundle kinds are rejected. Format:
+warning (library characters bring no items). In the adventure editor a bundle replaces the
+profile, stats, talents and portrait of the character it is imported into and keeps its items
+(`entity_transfer_service.import_protagonist_bundle`, `character_id`); the export takes
+`?character_id=`. Other bundle kinds are rejected. Format:
 `docs/specs/entity_bundle_format.md`.
 
 ### 6.4 "My characters" pages
@@ -313,26 +350,36 @@ A Workbench page outside the adventure editor, linked from the portal sidebar ("
 
 State: `composables/useCharacterLibrary.ts`, API: `services/characterLibraryService.ts`.
 Adventures with `allow_library` offer library characters at session start (sections 5.2-5.5).
-The adventure editor's protagonist `.twe` import/export is unchanged.
+The adventure editor imports and exports `.twe` per character (section 3.3).
 
 ### 6.5 AI character generation
 
-Every hero form (library characters and the editor's presets) starts with a **Generate with AI**
-block (`components/characters/CharacterGenerator.vue`, always in view; on an editor preset with
-the switch "Use the adventure's setting"): the author describes the character, "Suggest an idea" / "Improve description"
-writes or enriches that text, and "Generate character" fills name (an existing name is kept),
-role, teaser, description, goal, personality, appearance keywords, tags, vitals and attributes
-into the draft. A filled profile is replaced only after a confirmation; nothing is stored until
-the save bar saves. Id, portrait, voice and talents stay. While a request runs, the form's fields are
-locked; a click on the portrait shows it in full size.
+Every character form (library characters and the editor's characters) starts with a **Generate
+with AI** block (`components/characters/CharacterGenerator.vue`, always in view; in the editor
+with the switch "Use the adventure's setting"): the author describes the character, "Suggest an
+idea" / "Improve description" writes or enriches that text, and "Generate" fills the draft. In
+the editor the author picks the parts: **Profile** (name, kept when the form has one, role,
+teaser, description, goal, personality, appearance keywords, tags), **Stats** (vitals and
+attributes), **Equipment & inventory** and **Combat** (special attacks and talents); chat-mode
+adventures offer the profile only. Library characters always get profile and stats. Filled
+parts are replaced only after a confirmation; nothing is stored until the save bar saves. Id,
+portrait and voice stay. While a request runs, the form's fields are locked; a click on the
+portrait shows it in full size.
 
-Both tasks run on the small model (`engine/characters/sheet_generator.py`: `CharacterDraftSchema`,
-prompts; `api/routes/character_generation_flow.py`). Without a configured model the endpoints
-answer `400`. Inside an adventure (`POST /api/adventures/{template_id}/editor/heroes/generate`
-and `.../heroes/idea`, owner only, `editing/hero_generate_routes.py`) the texts use the
-adventure's language and prefer its known tags; the switch **Use the adventure's setting**
-(`use_setting`, default on) adds title, tone, teaser, plot and world rules, so the character
-fits the world. Library characters have no setting and use the language of the description.
+All tasks run on the small model and store nothing (`engine/characters/sheet_generator.py`:
+`CharacterDraftSchema` for profile and stats; `sheet_parts.py`: `CharacterItemsDraft` and
+`CharacterCombatDraft`; `api/routes/character_generation_flow.py`). The request carries `parts`
+and the form's current `sheet`; stats alone are balanced for the character the form holds, and
+items and combat build on the (generated or current) profile. Items are picked from the
+adventure's carriable objects (`WEAPON`, `WEARABLE`, `CONSUMABLE`, `KEY`, `READABLE`, quest items
+excluded); ids the model invents or puts into a slot they do not fit are dropped. The response
+holds only the keys of the requested parts. Without a configured model the endpoints answer
+`400`. Inside an adventure (`POST /api/adventures/{template_id}/editor/heroes/generate` and
+`.../heroes/idea`, owner only, `editing/hero_generate_routes.py`) the texts use the adventure's
+language and prefer its known tags; the switch **Use the adventure's setting** (`use_setting`,
+default on) adds title, tone, teaser, plot and world rules, so the character fits the world.
+Library characters have no setting, use the language of the description and ignore `items` /
+`combat`.
 
 The "Draw a portrait" dialog of a library character has the same help for the image prompt:
 "Suggest prompt" writes one from the saved sheet (name, role, description, appearance
@@ -402,41 +449,46 @@ preset (it would read wrong for the others).
 - The static GM prompt states: refer to the hero only by the avatar's name; the plot's `{hero}`
   is the same person.
 - World generation (`WORLD_GENERATION_SYSTEM_PROMPT`, `world_schemas.py`,
-  `world_hero_schema.py`): the generated `protagonist` stays the default hero and its starting
-  items the default kit. Only when the story idea asks for a choice of heroes, the generator adds
-  1-3 `character_presets` (`HeroPresetSchema`: profile, tags, stats, talents, no items),
-  `character_selection` (`HeroSelectionSchema`) and `starting_kit_extras` (`KitExtraSchema`:
-  `{tag, inventory}`); all three are null otherwise, so a regenerated world never wipes stored
-  heroes. Kit-extra items start in the `INVENTORY` location (`ObjectPlacement.kit_item_ids` in
-  `manifest_apply/`), so the session start can hand them out by tag (section 4).
+  `world_hero_schema.py`): the generated `protagonist` (with optional `tags` / `teaser`) becomes
+  the first character. Only when the story idea asks for a choice of heroes, the generator adds
+  1-3 `character_presets` (`HeroPresetSchema`: profile, tags, stats, talents, special actions,
+  their own `starting_inventory` / `starting_equipment` and triggers) and `character_selection`
+  (`HeroSelectionSchema`); both are null otherwise. The manifest applier turns the result into
+  the roster (`roster_apply.persist_roster`) and holds every character's items in `INVENTORY`.
 
 ---
 
 ## 10. Blueprint (World-Builder)
 
-- The first `[Protagonist]` block is the default hero (id `HERO`), as before. Every further
-  `[Protagonist]` block, and every `[Hero: ID] Name` block, is a preset in `character_presets`
-  (`blueprint/hero_field_specs.py`, `hero_blocks.py`). New keys `tags` and `teaser`; on the
-  default hero they go to `character_selection.default_tags` / `default_teaser`.
+- The first `[Protagonist]` block is the first character (id `HERO`). Every further
+  `[Protagonist]` block, and every `[Hero: ID] Name` block, is another character in
+  `character_presets` (`blueprint/hero_field_specs.py`, `hero_blocks.py`). Keys `tags` and
+  `teaser` on every hero.
+- Each `[Hero]` block (and further `[Protagonist]` blocks) has its own starting items:
+  `inventory`, `weapon`, `offhand`, `armor`, and the hooks `on_hp_change`, `on_status_change`.
 - `[World]` keys: `hero_selection` (`fixed` / `choose`; several heroes imply `choose`),
   `default_hero`, `library_heroes` (yes/no), `portrait_redraw` (yes/no), `hero_tags`
   (= `known_tags`), stat rule keys `hero_attributes` (`3-18`), `hero_budget`, `hero_hp`,
   `hero_stamina`, `hero_mana` (`60-120`).
-- Starting kit: `[Kit]` block with `inventory`, `weapon`, `offhand`, `armor` (the default kit)
-  and repeated `extra: <tag> -> ITEM_A, ITEM_B` (inventory items only). `inventory` /
-  `equipment` keys on the `[Protagonist]` block keep working; `[Kit]` wins.
+- `[Kit]` with `inventory`, `weapon`, `offhand`, `armor` sets the first character's items
+  (`inventory` / `equipment` keys on the `[Protagonist]` block keep working; `[Kit]` wins). Its
+  old `extra: <tag> -> ITEMS` key is an error: every hero lists its own items.
 - Region mode ignores `[Hero]` and `[Kit]` like `[Protagonist]`.
 
 ## 11. Phases
 
-1. **Presets & selection** *(done)*: hybrid columns (section 3.1), `CharacterSheet`, starting kit
-   tag extras, `choose` mode, selection screen, `{hero}` placeholders, new `tw.player` members,
+1. **Presets & selection** *(done)*: hybrid columns (replaced in phase 5), `CharacterSheet`,
+   starting kit tag extras (removed in phase 5), `choose` mode, selection screen, `{hero}` placeholders, new `tw.player` members,
    manifest import/export, editor panel.
 2. **Character library** *(done)*: `UserCharacter`, API, My Characters page with the editor and style
    picker, `.twe`.
 3. **Library heroes in adventures** *(done)*: `allow_library`, `stat_rules` clamping, talent filtering,
    portrait redraw at session start.
 4. **Generation** *(done)*: World-Builder schemas, prompts and blueprint for several presets and the kit.
+5. **Characters** *(done)*: every hero is a full character with its own items, combat and
+   triggers (roster, migration `c2e4a6b8d0f1`, format 1.6.0); kit extras removed; library kit;
+   Ghost and the `no_characters` error; editor tiles and character pages with per-part AI
+   generation.
 
 ## 12. Change checklist (AGENTS.md rule 5)
 
@@ -445,7 +497,7 @@ Each phase reports every item as updated / not affected:
 1. World generation schemas and prompts (`world_schemas.py`, `prompts.py`,
    `world_scripting_prompt.py` `TW_API_REFERENCE`, `world_prompt_builder.py`).
 2. Blueprint (`field_specs.py`, `parser.py`, `converters.py`, `prompt.py`).
-3. Manifest import/export (`manifest_apply/avatar.py`, `adventure_importer.py`,
+3. Manifest import/export (`manifest_apply/roster_apply.py`, `adventure_importer.py`,
    `adventure_import_support.py`, `adventure_exporter.py`, `entity_bundle.py`), round-trip test.
 4. Editor AI fix (`world_builder_prompts.py`, `validators_prompts.py`, `ai_fix_*.py`).
 5. Validators (`core/world_validation/`, `script_validator.py`).
@@ -453,7 +505,7 @@ Each phase reports every item as updated / not affected:
    `world-builder-syntax.md`, `world-builder-blueprint-manual.md`, affected skills, then
    `scripts/bundle_skill.py`.
 7. `frontend/src/utils/twScriptApiDefinitions.ts`.
-8. Tests: sheet → session avatar, kit extras and removal of ungranted kit items, clamping,
+8. Tests: sheet → session avatar, each character's items and removal of the others' items, clamping,
    library ownership (`test_session_ownership.py` style), path security for portraits
    (`tests/test_security_hardening.py`), manifest and `.twe` compatibility, `tw.player` members.
 

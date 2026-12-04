@@ -8,7 +8,7 @@ const editor = useEditor()
 <template>
   <TriggerTreeTab
     :adventure="{ ...(editor.debugData?.adventure || {}), ...(editor.adventure || {}) }"
-    :protagonist="editor.debugData?.protagonist"
+    :characters="editor.debugData?.characters ?? []"
     :scenes="editor.editorScenes"
     :exits="editor.debugData?.exits || []"
     :npcs="editor.editorNpcs"

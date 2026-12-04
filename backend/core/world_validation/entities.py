@@ -15,6 +15,7 @@ from backend.core.world_validation.context import (
     ref_id,
     ref_ids,
 )
+from backend.engine.characters.presets import is_roster
 from backend.engine.combat.npc_attack import ATTACK_DICE_RX, normalize_main_attack
 from backend.engine.interaction.switch_states import (
     STATE_ID_MAX,
@@ -359,7 +360,13 @@ def _protagonist_item_refs(protagonist: dict[str, Any]) -> list[str]:
 
 
 def check_protagonist_items(ctx: ValidationContext) -> list[ValidationFinding]:
-    """Starting inventory and equipment must reference existing items."""
+    """Starting inventory and equipment must reference existing items.
+
+    Only for an older payload: a roster's ``protagonist`` block mirrors the preselected
+    character, whose items ``heroes.check_character_items`` checks.
+    """
+    if is_roster(ctx.adventure.get("character_selection")):
+        return []
     refs = _protagonist_item_refs(ctx.protagonist)
     return [
         finding(

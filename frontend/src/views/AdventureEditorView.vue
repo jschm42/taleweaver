@@ -7,7 +7,7 @@ import { useEditorFormDraft } from '@/composables/editor/useEditorFormDraft'
 import { EDITOR_PAGES, useEditorNavigation } from '@/components/editor/editorNavigation'
 import EditorModals from '@/components/editor/EditorModals.vue'
 import EntityDetailPage from '@/components/editor/pages/EntityDetailPage.vue'
-import HeroDetailPage from '@/components/editor/pages/HeroDetailPage.vue'
+import CharacterDetailPage from '@/components/editor/pages/CharacterDetailPage.vue'
 import RegionBuilderPage from '@/components/editor/pages/RegionBuilderPage.vue'
 import WorldBuilderDrawer from '@/components/editor/WorldBuilderDrawer.vue'
 import WorkbenchNav from '@/components/workbench/WorkbenchNav.vue'
@@ -42,7 +42,7 @@ const isSubPage = computed(() => isEntityPage.value || isRegionBuilder.value || 
 const page = computed(() => {
   if (isEntityPage.value) return EntityDetailPage
   if (isRegionBuilder.value) return RegionBuilderPage
-  if (isHeroPage.value) return HeroDetailPage
+  if (isHeroPage.value) return CharacterDetailPage
   return EDITOR_PAGES[editor.activeTab] ?? EDITOR_PAGES.world
 })
 const pageKey = computed(() => {

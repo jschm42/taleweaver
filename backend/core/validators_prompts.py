@@ -148,7 +148,7 @@ For each option, emit a JSON object matching this exact schema:
       "patches": [
         {
           "target_type": "scene" | "object" | "npc" | "exit" | "protagonist" | "adventure" | "sequence",
-          "target_id": "<id of the target, null for adventure/protagonist>",
+          "target_id": "<id of the target; for protagonist the character id (e.g. HERO), null for adventure>",
           "description": "<what this individual patch does, 1 sentence>",
           "field_updates": {
             "<field_name>": <new value>,

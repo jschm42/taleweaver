@@ -1,23 +1,21 @@
 """Item (OBJECT) updates: placement, type change, and type-specific configuration."""
 
-from copy import deepcopy
-from typing import Any, Optional
+from typing import Optional
 
 from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.editing.common import _get_template_avatar
 from backend.api.routes.adventures.editing.entity_update import item_metadata
 from backend.api.routes.adventures.editing.entity_update.fields import (
     clipped_or_none,
     copy_given,
     given,
-    ref_id,
     validated_scene_ref,
 )
 from backend.api.routes.adventures.editing.schemas import ITEM_STAT_MODIFIERS, EntityUpdateRequest
+from backend.engine.characters.roster_items import remove_roster_item
 from backend.engine.rules.crafting_recipes import is_recipe, recipe_results
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.world_entity import WorldEntity
@@ -39,47 +37,9 @@ SWITCH_ITEM_TYPES = {"SWITCH", "CONTAINER_SWITCH"}
 _MAX_READABLE_DESCRIPTION = 200
 
 
-def _without_item(entries: list[Any], item_id: str) -> list[Any]:
-    return [e for e in entries if ref_id(e) != item_id]
-
-
-def _drop_from_manifest_inventory(adv: AdventureTemplate, item_id: str) -> None:
-    if not isinstance(adv.original_manifest, dict):
-        return
-    manifest = deepcopy(adv.original_manifest)
-    protagonist = manifest.get("protagonist")
-    if not isinstance(protagonist, dict):
-        return
-    start_inv = protagonist.get("starting_inventory") or protagonist.get("inventory") or []
-    if not isinstance(start_inv, list):
-        return
-    protagonist["starting_inventory"] = _without_item(start_inv, item_id)
-    adv.original_manifest = manifest
-    flag_modified(adv, "original_manifest")
-
-
-async def _take_from_protagonist(
-    db: AsyncSession, template_id: str, adv: AdventureTemplate, item_id: str
-) -> None:
-    """An item placed in a scene is no longer carried or equipped by the protagonist."""
-    avatar = await _get_template_avatar(db, template_id)
-    if not avatar:
-        return
-    changed = False
-    inventory = list(avatar.inventory or [])
-    if inventory and len(_without_item(inventory, item_id)) != len(inventory):
-        avatar.inventory = _without_item(inventory, item_id)
-        flag_modified(avatar, "inventory")
-        changed = True
-    equipment = dict(avatar.equipment or {})
-    if any(ref_id(v) == item_id for v in equipment.values()):
-        avatar.equipment = {
-            slot: (None if ref_id(v) == item_id else v) for slot, v in equipment.items()
-        }
-        flag_modified(avatar, "equipment")
-        changed = True
-    if changed:
-        _drop_from_manifest_inventory(adv, item_id)
+async def _take_from_protagonist(db: AsyncSession, adv: AdventureTemplate, item_id: str) -> None:
+    """An item placed in a scene is no longer carried or equipped by any character."""
+    await remove_roster_item(db, adv, item_id)
 
 
 async def _update_placement(
@@ -94,7 +54,7 @@ async def _update_placement(
         item.current_scene_id = scene_id
         if scene_id != INVENTORY_LOCATION:
             item.is_in_inventory = False
-            await _take_from_protagonist(db, template_id, adv, item.id)
+            await _take_from_protagonist(db, adv, item.id)
     if given(payload, "is_in_inventory"):
         item.is_in_inventory = bool(payload.is_in_inventory)
 

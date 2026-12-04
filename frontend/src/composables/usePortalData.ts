@@ -516,6 +516,7 @@ export function usePortalData(): UsePortalDataResult {
       await onStarted(result.game_id)
     } catch (error: any) {
       errorMsg.value = error?.message || 'Session could not be started.'
+      notificationService.error(errorMsg.value)
     } finally {
       isStartingSession.value = false
       startingSessionTemplateId.value = null

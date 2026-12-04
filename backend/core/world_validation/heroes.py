@@ -1,7 +1,10 @@
-"""Selectable-hero checks (see docs/specs/selectable_protagonists.md).
+"""Character checks (see docs/specs/selectable_protagonists.md).
 
-Kit extras must name existing items, and in ``choose`` mode the author texts should say
-``{hero}`` instead of one hero's literal name, which would read wrong for the others.
+An adventure needs at least one character to be started. A roster payload's characters must
+start with existing items; an older payload (a ``protagonist`` block plus item-free presets and
+``starting_kit_extras``, e.g. a freshly generated manifest) is checked through its protagonist
+(``entities.check_protagonist_items``) and its kit extras. In ``choose`` mode the author texts
+should say ``{hero}`` instead of one hero's literal name, which would read wrong for the others.
 """
 
 from __future__ import annotations
@@ -9,52 +12,129 @@ from __future__ import annotations
 from typing import Any
 
 from backend.core.world_validation.context import ValidationContext, finding
-from backend.engine.characters.presets import hero_data
+from backend.engine.characters.character import character_item_ids, kit_item_ids
+from backend.engine.characters.legacy_roster import upgrade_legacy_roster
+from backend.engine.characters.presets import is_roster, normalize_presets, normalize_selection
 from backend.schemas.validation import ValidationFinding
 
 _TEXT_FIELDS = ("plot", "rules", "intro_text", "completed_condition", "gameover_condition")
 
 
-class _AdventureView:
-    """Attribute view of the payload's adventure dict for ``hero_data``."""
-
-    def __init__(self, adventure: dict[str, Any]) -> None:
-        self.character_presets = adventure.get("character_presets")
-        self.character_selection = adventure.get("character_selection")
-        self.starting_kit_extras = adventure.get("starting_kit_extras")
+def is_roster_payload(ctx: ValidationContext) -> bool:
+    return is_roster(ctx.adventure.get("character_selection"))
 
 
-def _kit_item_ids(extra: dict[str, Any]) -> list[str]:
-    return [*extra.get("inventory", []), *extra.get("equipment", {}).values()]
+def payload_characters(
+    adventure: dict[str, Any], protagonist: Any
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """A validation payload's characters and selection, an older payload converted."""
+    if is_roster(adventure.get("character_selection")):
+        characters = normalize_presets(adventure.get("character_presets"))
+        return characters, normalize_selection(adventure.get("character_selection"), characters)
+    return upgrade_legacy_roster(
+        protagonist if isinstance(protagonist, dict) and protagonist else None,
+        adventure.get("character_presets"),
+        adventure.get("character_selection"),
+        adventure.get("starting_kit_extras"),
+    )
+
+
+def payload_roster(ctx: ValidationContext) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    return payload_characters(ctx.adventure, ctx.protagonist)
+
+
+def common_starting_items(ctx: ValidationContext) -> set[str]:
+    """Items every playable character starts with (the library kit counts when allowed)."""
+    characters, selection = payload_roster(ctx)
+    kits = [character_item_ids(c) for c in characters]
+    if selection.get("allow_library"):
+        kits.append(kit_item_ids(selection.get("library_kit") or {}, "inventory", "equipment"))
+    return set.intersection(*kits) if kits else set()
+
+
+def check_has_characters(ctx: ValidationContext) -> list[ValidationFinding]:
+    """Only a roster payload can lack characters: an older one without a protagonist keeps the
+    stored characters (generated manifests) or plays a stand-in (old adventures)."""
+    if not is_roster_payload(ctx) or payload_roster(ctx)[0]:
+        return []
+    return [
+        finding(
+            "error",
+            "no_characters",
+            "The adventure has no playable character, so it cannot be started. "
+            "Add one on the Protagonist page.",
+            location="adventure:character_presets",
+        )
+    ]
+
+
+def _missing_character_items(
+    ctx: ValidationContext, character: dict[str, Any]
+) -> list[ValidationFinding]:
+    return [
+        finding(
+            "error",
+            "character_item_missing",
+            f"Character '{character['name']}' starts with item '{item_id}', which does not exist.",
+            location=f"character:{character['id']}",
+            character_id=character["id"],
+            missing_ref=item_id,
+        )
+        for item_id in sorted(character_item_ids(character))
+        if item_id not in ctx.object_ids
+    ]
+
+
+def check_character_items(ctx: ValidationContext) -> list[ValidationFinding]:
+    if not is_roster_payload(ctx):
+        return []
+    characters, selection = payload_roster(ctx)
+    findings = [f for c in characters for f in _missing_character_items(ctx, c)]
+    library_kit = {"id": "library_kit", "name": "Library kit", **_kit(selection)}
+    return findings + _missing_character_items(ctx, library_kit)
+
+
+def _kit(selection: dict[str, Any]) -> dict[str, Any]:
+    kit = selection.get("library_kit") or {}
+    return {
+        "starting_inventory": list(kit.get("inventory") or []),
+        "starting_equipment": dict(kit.get("equipment") or {}),
+    }
+
+
+def _extra_item_ids(extra: Any) -> list[str]:
+    if not isinstance(extra, dict):
+        return []
+    equipment = extra.get("equipment") if isinstance(extra.get("equipment"), dict) else {}
+    entries = [*(extra.get("inventory") or []), *equipment.values()]
+    return [str(e) for e in entries if isinstance(e, str) and e]
 
 
 def check_kit_extra_items(ctx: ValidationContext) -> list[ValidationFinding]:
-    _, _, extras = hero_data(_AdventureView(ctx.adventure))
+    """An older payload's ``starting_kit_extras`` must name existing items."""
+    if is_roster_payload(ctx):
+        return []
+    extras = ctx.adventure.get("starting_kit_extras") or []
     return [
         finding(
             "error",
             "kit_extra_item_missing",
-            f"The starting-kit extra for tag '{extra['tag']}' names item '{item_id}', "
+            f"The starting-kit extra for tag '{extra.get('tag')}' names item '{item_id}', "
             "which does not exist.",
             location="adventure:starting_kit_extras",
             item_id=item_id,
         )
         for extra in extras
-        for item_id in _kit_item_ids(extra)
+        for item_id in _extra_item_ids(extra)
         if item_id not in ctx.object_ids
     ]
 
 
-def _hero_names(ctx: ValidationContext, presets: list[dict[str, Any]]) -> list[str]:
-    names = [str(ctx.protagonist.get("name") or ""), *(str(p.get("name") or "") for p in presets)]
-    return [name for name in names if len(name.strip()) >= 3]
-
-
 def check_literal_hero_names(ctx: ValidationContext) -> list[ValidationFinding]:
-    presets, selection, _ = hero_data(_AdventureView(ctx.adventure))
-    if selection["mode"] != "choose" or not presets:
+    characters, selection = payload_roster(ctx)
+    if selection["mode"] != "choose" or len(characters) < 2:
         return []
-    names = _hero_names(ctx, presets)
+    names = [c["name"] for c in characters if len(c["name"].strip()) >= 3]
     hits = [
         (field, name)
         for field in _TEXT_FIELDS

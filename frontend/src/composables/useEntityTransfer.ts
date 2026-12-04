@@ -8,18 +8,21 @@ import { makeSafeFilename } from '@/utils/editor_utils'
 
 const BUNDLE_EXTENSION = 'twe'
 const KIND_LABELS: Record<EntityBundleKind, string> = {
-  protagonist: 'Protagonist',
+  protagonist: 'Character',
   npc: 'NPC',
   item: 'Item',
 }
 const PROTAGONIST_IMPORT_MESSAGE =
-  'Importing replaces the current protagonist profile, stats, and portrait. Inventory and equipment are kept.'
+  "Importing replaces this character's profile, stats, and portrait. Its inventory and equipment are kept."
 
 export interface UseEntityTransferResult {
   isTransferring: Ref<boolean>
   exportEntity: (kind: EntityBundleKind, entityId: string | null, label: string) => Promise<void>
-  /** ``sceneId`` places an imported NPC or item in that scene (scene editor). */
-  importEntity: (kind: EntityBundleKind, sceneId?: string) => Promise<void>
+  /**
+   * ``sceneId`` places an imported NPC or item in that scene (scene editor); ``characterId``
+   * names the character a protagonist bundle replaces.
+   */
+  importEntity: (kind: EntityBundleKind, sceneId?: string, characterId?: string) => Promise<void>
 }
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -57,10 +60,10 @@ export function useEntityTransfer(
     }
   }
 
-  async function runImport(kind: EntityBundleKind, file: File, sceneId?: string): Promise<void> {
+  async function runImport(kind: EntityBundleKind, file: File, sceneId?: string, characterId?: string): Promise<void> {
     isTransferring.value = true
     try {
-      const result = await entityService.importEntityBundle(adventureId(), file, kind, sceneId)
+      const result = await entityService.importEntityBundle(adventureId(), file, kind, sceneId, characterId)
       await onImported()
       const idSuffix = kind === 'protagonist' ? '' : ` as ${result.entity_id}`
       notificationService.add(`${KIND_LABELS[kind]} "${result.name}" imported${idSuffix}.`, 'success')
@@ -72,11 +75,11 @@ export function useEntityTransfer(
     }
   }
 
-  async function importEntity(kind: EntityBundleKind, sceneId?: string): Promise<void> {
+  async function importEntity(kind: EntityBundleKind, sceneId?: string, characterId?: string): Promise<void> {
     const confirmed =
       kind !== 'protagonist' ||
       (await confirmDialog({
-        title: 'Replace the protagonist?',
+        title: 'Replace this character?',
         message: PROTAGONIST_IMPORT_MESSAGE,
         confirmLabel: 'Choose file',
       }))
@@ -91,7 +94,7 @@ export function useEntityTransfer(
       if (!file) {
         return
       }
-      void runImport(kind, file, sceneId)
+      void runImport(kind, file, sceneId, characterId)
     }
     input.click()
   }

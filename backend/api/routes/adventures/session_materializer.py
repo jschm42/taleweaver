@@ -1,7 +1,8 @@
 """Builds the first game session of a freshly generated adventure from its template.
 
-The session gets its own copy of the protagonist, world (scenes, exits, entities)
-and visuals so that later template edits never leak into running sessions.
+The session plays the adventure's preselected character (the Ghost when it has none) and gets
+its own copy of the world (scenes, exits, entities) and visuals, so later template edits never
+leak into running sessions.
 """
 
 import logging
@@ -11,14 +12,15 @@ from typing import Any, Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.adventures.editing.entity_update.loadout import resolve_loadout
 from backend.api.routes.adventures.logic import AdventureLogic
 from backend.api.routes.adventures.session_assets import copy_data_asset_to_session
 from backend.api.routes.adventures.session_cloning import clone_entity
 from backend.api.routes.adventures.session_items import (
     backfill_avatar_items_from_template_entities,
 )
-from backend.engine.rules.item_logic import normalize_equipment_keys
+from backend.engine.characters.hero_kit import kit_overrides, roster_item_ids
+from backend.engine.characters.presets import find_preset
+from backend.engine.characters.roster import ghost_sheet, load_roster, sheet_to_session_avatar
 from backend.engine.world.scene_fields import scene_content
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
@@ -28,29 +30,6 @@ from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 
 logger = logging.getLogger(__name__)
 
-_AVATAR_COPY_FIELDS = (
-    "user_id",
-    "name",
-    "role",
-    "description",
-    "goal",
-    "character",
-    "appearance",
-    "profile_image",
-    "voice",
-    "hp",
-    "max_hp",
-    "stamina",
-    "max_stamina",
-    "mana",
-    "max_mana",
-    "strength",
-    "dexterity",
-    "intelligence",
-    "wisdom",
-    "charisma",
-    "armor_class",
-)
 _EXIT_COPY_FIELDS = (
     "from_scene_id",
     "to_scene_id",
@@ -80,62 +59,49 @@ async def _template_rows(db: AsyncSession, model: Any, template_id: str) -> list
     return list(result.scalars().all())
 
 
-async def _clone_session_avatar(
+async def _session_avatar_from_roster(
     db: AsyncSession,
-    template_id: str,
+    template: AdventureTemplate,
+    user_id: str,
     session_id: str,
-    avatar: Avatar,
     asset_cache: dict[str, str],
-) -> Avatar:
-    """Clone the template avatar so the session never mutates the template's protagonist."""
-    healed_image = AdventureLogic.heal_template_avatar_profile_image(
-        template_id, avatar.profile_image
+) -> tuple[Avatar, dict[str, dict[str, Any]]]:
+    """The session avatar of the preselected character (the Ghost without any) and the entity
+    overrides that hand it its starting items."""
+    characters, selection = await load_roster(db, template)
+    sheet = find_preset(characters, selection["default_hero_id"]) or ghost_sheet()
+    session_avatar = sheet_to_session_avatar(sheet, user_id, template.id)
+    session_avatar.profile_image = AdventureLogic.heal_template_avatar_profile_image(
+        template.id, session_avatar.profile_image
     )
-    if healed_image != avatar.profile_image:
-        avatar.profile_image = healed_image
-        db.add(avatar)
-        await db.flush()
-
-    # Older templates may list an equipped item in the backpack too; the slot wins.
-    inventory, equipment = resolve_loadout(
-        avatar.inventory,
-        avatar.equipment,
-        deepcopy(avatar.inventory or []),
-        normalize_equipment_keys(avatar.equipment),
-    )
-    session_avatar = Avatar(
-        template_id=template_id,
-        **{field: getattr(avatar, field) for field in _AVATAR_COPY_FIELDS},
-        stats=deepcopy(avatar.stats or {}),
-        inventory=inventory,
-        equipment=equipment,
-        status_effects=deepcopy(avatar.status_effects or []),
-    )
-    db.add(session_avatar)
-    await db.flush()
-
-    # Template avatars store equipment as ID references (e.g. "MainHand": "LONGSWORD");
-    # expand them to full item dicts so the character sheet renders them.
     template_objects = [
         e
-        for e in await _template_rows(db, WorldEntity, template_id)
+        for e in await _template_rows(db, WorldEntity, template.id)
         if e.entity_type == "OBJECT" and e.id
     ]
+    chosen = {str(i) for i in session_avatar.inventory}
+    chosen |= {str(i) for i in session_avatar.equipment.values() if i}
+    overrides = kit_overrides(chosen, roster_item_ids(characters, selection), template_objects)
     if template_objects:
         backfill_avatar_items_from_template_entities(
             session_avatar, {e.id: e for e in template_objects}
         )
-
+    db.add(session_avatar)
+    await db.flush()
     copied_protagonist = copy_data_asset_to_session(
         session_id, "protagonist", session_avatar.profile_image, asset_cache
     )
     if copied_protagonist:
         session_avatar.profile_image = copied_protagonist
-    return session_avatar
+    return session_avatar, overrides
 
 
 async def _copy_world_to_session(
-    db: AsyncSession, template_id: str, session_id: str, asset_cache: dict[str, str]
+    db: AsyncSession,
+    template_id: str,
+    session_id: str,
+    asset_cache: dict[str, str],
+    item_overrides: dict[str, dict[str, Any]],
 ) -> None:
     """Copy template scenes, exits and entities into the session (skipped if already present)."""
     existing = await db.execute(
@@ -171,8 +137,11 @@ async def _copy_world_to_session(
                 entity,
                 session_id,
                 image,
-                is_in_inventory=entity.is_in_inventory,
-                unlock_rule=entity.unlock_rule,
+                **{
+                    "is_in_inventory": entity.is_in_inventory,
+                    "unlock_rule": entity.unlock_rule,
+                    **item_overrides.get(entity.id, {}),
+                },
             )
         )
 
@@ -214,7 +183,6 @@ async def materialize_initial_session_from_template(
     if not game_session:
         return
 
-    avatar = await _first(db, select(Avatar).where(Avatar.id == game_session.avatar_id))
     session_state = await _first(
         db, select(SessionState).where(SessionState.session_id == session_id)
     )
@@ -229,17 +197,18 @@ async def materialize_initial_session_from_template(
     if copied_cover:
         game_session.adventure_image_url = copied_cover
 
-    protagonist_image = avatar.profile_image if avatar else None
-    if avatar:
-        session_avatar = await _clone_session_avatar(
-            db, template_id, session_id, avatar, asset_cache
+    protagonist_image = None
+    item_overrides: dict[str, dict[str, Any]] = {}
+    if template:
+        session_avatar, item_overrides = await _session_avatar_from_roster(
+            db, template, game_session.user_id, session_id, asset_cache
         )
         game_session.avatar_id = session_avatar.id
         if session_state:
             session_state.avatar_id = session_avatar.id
         protagonist_image = session_avatar.profile_image
 
-    await _copy_world_to_session(db, template_id, session_id, asset_cache)
+    await _copy_world_to_session(db, template_id, session_id, asset_cache, item_overrides)
 
     if session_state:
         await _store_asset_snapshot(
@@ -249,6 +218,6 @@ async def materialize_initial_session_from_template(
             session_state,
             game_session.adventure_image_url,
             protagonist_image,
-            avatar is not None,
+            template is not None,
             asset_cache,
         )

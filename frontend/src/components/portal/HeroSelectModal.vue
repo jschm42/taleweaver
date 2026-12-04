@@ -49,6 +49,7 @@ const redrawPortrait = ref(false)
 const heroes = computed<HeroCard[]>(() => props.choices?.heroes ?? [])
 const knownTags = computed(() => new Set(props.choices?.known_tags ?? []))
 const selected = computed(() => heroes.value.find((hero) => hero.id === selectedId.value) ?? null)
+const playable = computed(() => props.choices?.playable !== false)
 const canRedraw = computed(() => Boolean(props.choices?.portrait_redraw && selected.value?.source === 'library'))
 const layout = computed(() => LAYOUTS.find((entry) => heroes.value.length <= entry.max) ?? LAYOUTS[LAYOUTS.length - 1])
 
@@ -168,8 +169,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <div class="tw-dialog-header shrink-0 px-5 py-4 sm:px-6 sm:py-5 flex items-start justify-between gap-4">
             <div class="min-w-0">
               <div class="tw-dialog-eyebrow text-xs truncate">{{ props.adventureTitle }}</div>
-              <h3 id="hero-select-title" class="tw-dialog-title text-2xl sm:text-3xl mt-1">Choose your hero</h3>
-              <p class="tw-muted text-sm mt-1">Every hero starts with the adventure's starting kit.</p>
+              <h3 id="hero-select-title" class="tw-dialog-title text-2xl sm:text-3xl mt-1">{{ playable ? 'Choose your hero' : 'No playable character' }}</h3>
+              <p v-if="playable" class="tw-muted text-sm mt-1">Every hero brings their own equipment and skills.</p>
+              <p v-else class="tw-hero-pick-alert text-sm mt-2" role="alert">{{ props.choices.no_characters_message }}</p>
             </div>
             <button type="button" class="tw-dialog-icon-button p-2 shrink-0" aria-label="Close" @click="emit('close')">
               <X class="w-5 h-5" />

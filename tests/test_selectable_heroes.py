@@ -1,4 +1,4 @@
-"""Selectable heroes: presets, the hero choice at session start, kit extras, ``{hero}`` and tw.player.
+"""Characters: the roster, the hero choice at session start, the Ghost, ``{hero}`` and tw.player.
 
 Spec: docs/specs/selectable_protagonists.md.
 """
@@ -9,19 +9,17 @@ import pytest
 from sqlalchemy import select
 
 from backend.core.auth import create_access_token
-from backend.engine.characters.hero_choice import UnknownHeroError, resolve_hero_id
-from backend.engine.characters.hero_kit import apply_kit_extras
+from backend.engine.characters.hero_choice import (
+    NoCharactersError,
+    UnknownHeroError,
+    resolve_hero_id,
+)
+from backend.engine.characters.hero_kit import kit_overrides, roster_item_ids
 from backend.engine.characters.hero_text import fill_hero, fill_hero_cutscene
-from backend.engine.characters.presets import (
-    normalize_kit_extras,
-    normalize_presets,
-    normalize_selection,
-)
-from backend.engine.characters.transfer import (
-    apply_manifest_hero_section,
-    export_hero_section,
-    import_hero_section,
-)
+from backend.engine.characters.legacy_roster import upgrade_legacy_roster
+from backend.engine.characters.presets import hero_data, normalize_presets, normalize_selection
+from backend.engine.characters.transfer import export_hero_section, import_hero_section
+from backend.engine.manifest_apply.roster_apply import incoming_roster
 from backend.engine.scripting.context import GameContext
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
@@ -42,6 +40,13 @@ MAGE = {
     "intelligence": 17,
     "talents": [{"id": "FIREBOLT", "name": "Firebolt"}],
 }
+KNIGHT = {
+    "id": "HERO",
+    "name": "Bram",
+    "role": "Knight",
+    "tags": ["warrior"],
+    "starting_inventory": ["SWORD"],
+}
 KIT_EXTRAS = [
     {"tag": "mage", "inventory": ["STAFF"]},
     {"tag": "warrior", "inventory": ["SWORD"]},
@@ -51,85 +56,93 @@ KIT_EXTRAS = [
 # --- normalization ----------------------------------------------------------------------------
 
 
-def test_presets_are_normalized_and_hero_id_is_reserved():
+def test_characters_are_normalized_and_ghost_is_reserved():
     # Arrange
-    raw = [MAGE, {"id": "HERO", "name": "Clash"}, {"id": "MAGE", "name": "Dup"}, {"id": "X"}]
+    raw = [MAGE, {"id": "GHOST", "name": "Boo"}, {"id": "MAGE", "name": "Dup"}, {"id": "X"}]
 
     # Act
-    presets = normalize_presets(raw)
+    characters = normalize_presets(raw)
 
     # Assert
-    assert [p["id"] for p in presets] == ["MAGE"]
-    assert presets[0]["tags"] == ["mage", "elf"]
-    assert presets[0]["hp"] == 70
-    assert presets[0]["strength"] == 10
+    assert [c["id"] for c in characters] == ["MAGE"]
+    assert characters[0]["tags"] == ["mage", "elf"]
+    assert characters[0]["hp"] == 70
+    assert characters[0]["strength"] == 10
+    assert characters[0]["starting_inventory"] == []
 
 
-def test_selection_falls_back_to_fixed_and_default_hero():
+def test_selection_falls_back_to_fixed_and_the_first_character():
     # Arrange
-    presets = normalize_presets([MAGE])
+    characters = normalize_presets([MAGE, KNIGHT])
 
     # Act
-    unknown = normalize_selection({"mode": "random", "default_hero_id": "NOBODY"}, presets)
-    chosen = normalize_selection({"mode": "choose", "default_hero_id": "mage"}, presets)
+    unknown = normalize_selection({"mode": "random", "default_hero_id": "NOBODY"}, characters)
+    chosen = normalize_selection({"mode": "choose", "default_hero_id": "hero"}, characters)
 
     # Assert
     assert unknown["mode"] == "fixed"
-    assert unknown["default_hero_id"] == "HERO"
-    assert chosen == {**chosen, "mode": "choose", "default_hero_id": "MAGE"}
+    assert unknown["default_hero_id"] == "MAGE"
+    assert (chosen["mode"], chosen["default_hero_id"]) == ("choose", "HERO")
 
 
-def test_kit_extras_need_a_tag_and_items():
-    # Act
-    extras = normalize_kit_extras(
-        [
-            {"tag": "Mage", "inventory": ["STAFF", "STAFF"], "equipment": {"main_hand": "WAND"}},
-            {"tag": "", "inventory": ["X"]},
-            {"tag": "rogue"},
-        ]
-    )
-
-    # Assert
-    assert extras == [{"tag": "mage", "inventory": ["STAFF"], "equipment": {"MainHand": "WAND"}}]
-
-
-def test_resolve_hero_id_respects_mode():
+def test_resolve_hero_id_respects_mode_and_the_ghost():
     # Arrange
-    fixed = SimpleNamespace(character_presets=[MAGE], character_selection={"mode": "fixed"})
-    choose = SimpleNamespace(character_presets=[MAGE], character_selection={"mode": "choose"})
+    characters = normalize_presets([KNIGHT, MAGE])
+    fixed = normalize_selection({"mode": "fixed"}, characters)
+    choose = normalize_selection({"mode": "choose"}, characters)
 
     # Act / Assert
-    assert resolve_hero_id(fixed, "MAGE") == "HERO"
-    assert resolve_hero_id(choose, "mage") == "MAGE"
-    assert resolve_hero_id(choose, None) == "HERO"
+    assert resolve_hero_id(characters, fixed, "MAGE") == "HERO"
+    assert resolve_hero_id(characters, choose, "mage") == "MAGE"
+    assert resolve_hero_id(characters, choose, None) == "HERO"
     with pytest.raises(UnknownHeroError):
-        resolve_hero_id(choose, "GHOST")
+        resolve_hero_id(characters, choose, "GHOST")
+    with pytest.raises(NoCharactersError):
+        resolve_hero_id([], normalize_selection({}, []), None)
+    assert resolve_hero_id([], normalize_selection({}, []), "ghost") == "GHOST"
 
 
-# --- kit extras -------------------------------------------------------------------------------
+# --- the old hero model -----------------------------------------------------------------------
+
+
+def test_legacy_protagonist_presets_and_kit_extras_become_characters():
+    # Arrange
+    protagonist = {"name": "Bram", "role": "Knight", "starting_inventory": ["TORCH"]}
+    selection = {"mode": "choose", "default_tags": ["warrior"], "default_teaser": "Brave."}
+
+    # Act
+    characters, result = upgrade_legacy_roster(protagonist, [MAGE], selection, KIT_EXTRAS)
+
+    # Assert
+    hero, mage = characters
+    assert (hero["id"], hero["tags"], hero["teaser"]) == ("HERO", ["warrior"], "Brave.")
+    assert hero["starting_inventory"] == ["TORCH", "SWORD"]
+    assert mage["starting_inventory"] == ["TORCH", "STAFF"]
+    assert result["roster_version"] == 2
+    assert "default_tags" not in result
+
+
+# --- starting items ---------------------------------------------------------------------------
 
 
 def _item(item_id: str, scene: str = "INVENTORY") -> SimpleNamespace:
     return SimpleNamespace(id=item_id, entity_type="OBJECT", current_scene_id=scene)
 
 
-def test_kit_extras_grant_matching_items_and_remove_the_rest():
+def test_kit_overrides_move_the_chosen_items_and_remove_the_rest():
     # Arrange
-    avatar = SimpleNamespace(
-        stats={"tags": ["mage"]}, inventory=["TORCH"], equipment={"MainHand": None}
-    )
-    entities = [_item("TORCH"), _item("STAFF", scene="HALL"), _item("SWORD")]
-    extras = normalize_kit_extras(KIT_EXTRAS + [{"tag": "mage", "inventory": ["TORCH"]}])
+    characters = normalize_presets([KNIGHT, {**MAGE, "starting_inventory": ["TORCH", "STAFF"]}])
+    selection = normalize_selection({"library_kit": {"inventory": ["MAP"]}}, characters)
+    entities = [_item("TORCH"), _item("STAFF", scene="HALL"), _item("SWORD"), _item("MAP")]
 
     # Act
-    result = apply_kit_extras(avatar, extras, entities)
+    overrides = kit_overrides({"TORCH", "STAFF"}, roster_item_ids(characters, selection), entities)
 
     # Assert
-    assert avatar.inventory == ["TORCH", "STAFF"]
-    assert result.granted == {"STAFF"}
-    assert result.entity_overrides["STAFF"]["current_scene_id"] == "INVENTORY"
-    assert result.entity_overrides["SWORD"]["current_scene_id"] == "__DESTROYED__"
-    assert "TORCH" not in result.entity_overrides
+    assert overrides["STAFF"]["current_scene_id"] == "INVENTORY"
+    assert overrides["SWORD"]["current_scene_id"] == "__DESTROYED__"
+    assert overrides["MAP"]["current_scene_id"] == "__DESTROYED__"
+    assert "TORCH" not in overrides
 
 
 # --- placeholders and tw.player ---------------------------------------------------------------
@@ -182,43 +195,32 @@ def test_tw_player_exposes_the_hero_profile():
 # --- manifest transfer ------------------------------------------------------------------------
 
 
-def test_export_import_round_trip_keeps_presets_and_portraits():
+def test_export_import_round_trip_keeps_characters_and_portraits():
     # Arrange
-    source = SimpleNamespace(
-        character_presets=[{**MAGE, "profile_image": "/data/adventures/library/a/mage.png"}],
-        character_selection={"mode": "choose", "known_tags": ["mage"]},
-        starting_kit_extras=KIT_EXTRAS,
+    characters = normalize_presets(
+        [KNIGHT, {**MAGE, "profile_image": "/data/adventures/library/a/mage.png"}]
     )
-    block = export_hero_section(source, lambda url: "assets/mage.png")
-    target = SimpleNamespace()
+    selection = normalize_selection({"mode": "choose", "known_tags": ["mage"]}, characters)
+    block = export_hero_section(characters, {**selection, "roster_version": 2}, lambda u: "m.png")
 
     # Act
-    import_hero_section(target, block, {"assets/mage.png": "/data/adventures/library/b/mage.png"})
+    section = import_hero_section(block, {"m.png": "/data/adventures/library/b/mage.png"})
+    imported, imported_selection = incoming_roster({"adventure": section})
 
     # Assert
-    assert target.character_presets[0]["profile_image"] == "/data/adventures/library/b/mage.png"
-    assert target.character_selection["mode"] == "choose"
-    assert target.character_selection["known_tags"] == ["mage"]
-    assert len(target.starting_kit_extras) == 2
+    assert [c["id"] for c in imported] == ["HERO", "MAGE"]
+    assert imported[0]["starting_inventory"] == ["SWORD"]
+    assert imported[1]["profile_image"] == "/data/adventures/library/b/mage.png"
+    assert imported_selection["mode"] == "choose"
+    assert imported_selection["known_tags"] == ["mage"]
 
 
-def test_manifest_apply_keeps_stored_portraits_and_untouched_keys():
-    # Arrange
-    adventure = SimpleNamespace(
-        character_presets=[{**MAGE, "profile_image": "/data/x/mage.png"}],
-        character_selection={"mode": "choose"},
-        starting_kit_extras=KIT_EXTRAS,
-    )
-    manifest = {"character_presets": [{**MAGE, "name": "Ilva the Wise"}]}
-
+def test_a_manifest_without_characters_keeps_the_stored_ones():
     # Act
-    apply_manifest_hero_section(adventure, manifest.get)
+    roster = incoming_roster({"scenes": []})
 
     # Assert
-    assert adventure.character_presets[0]["name"] == "Ilva the Wise"
-    assert adventure.character_presets[0]["profile_image"] == "/data/x/mage.png"
-    assert adventure.character_selection["mode"] == "choose"
-    assert adventure.starting_kit_extras == KIT_EXTRAS
+    assert roster is None
 
 
 # --- session start (API) ----------------------------------------------------------------------
@@ -228,7 +230,10 @@ def _headers(username: str) -> dict:
     return {"Authorization": f"Bearer {create_access_token(data={'sub': username})}"}
 
 
-async def _seed_adventure(mode: str = "choose") -> str:
+async def _seed_adventure(
+    mode: str = "choose", roster: bool = False, characters: list | None = None
+) -> str:
+    """An old-model adventure (avatar row, presets, kit extras) or a roster adventure."""
     async with TestSessionLocal() as db:
         user = User(username="heroes", hashed_password="x", role="admin")
         db.add(user)
@@ -242,10 +247,18 @@ async def _seed_adventure(mode: str = "choose") -> str:
             original_manifest={"version": "2.0.0", "start_scene_id": "HALL"},
             plot="{hero} must find the {hero_role}'s lost book.",
             intro_text="Welcome, {hero}.",
-            character_presets=[MAGE],
-            character_selection={"mode": mode, "default_tags": ["warrior"]},
-            starting_kit_extras=KIT_EXTRAS,
         )
+        if roster:
+            template.character_presets = (
+                characters
+                if characters is not None
+                else [KNIGHT, {**MAGE, "starting_inventory": ["STAFF"]}]
+            )
+            template.character_selection = {"mode": mode, "roster_version": 2}
+        else:
+            template.character_presets = [MAGE]
+            template.character_selection = {"mode": mode, "default_tags": ["warrior"]}
+            template.starting_kit_extras = KIT_EXTRAS
         db.add(template)
         await db.flush()
         db.add(WorldScene(id="HALL", template_id=template.id, label="Hall", description="A hall."))
@@ -261,7 +274,8 @@ async def _seed_adventure(mode: str = "choose") -> str:
                     is_in_inventory=True,
                 )
             )
-        db.add(Avatar(user_id=user.id, template_id=template.id, name="Bram", role="Knight"))
+        if not roster:
+            db.add(Avatar(user_id=user.id, template_id=template.id, name="Bram", role="Knight"))
         await db.commit()
         return template.id
 
@@ -280,9 +294,10 @@ async def _session_rows(game_id: str) -> tuple[Avatar, SessionState, dict[str, W
 
 
 @pytest.mark.asyncio
-async def test_heroes_endpoint_lists_default_hero_and_presets(client, setup_test_db):
+@pytest.mark.parametrize("roster", [False, True])
+async def test_heroes_endpoint_lists_the_characters(client, setup_test_db, roster):
     # Arrange
-    template_id = await _seed_adventure()
+    template_id = await _seed_adventure(roster=roster)
 
     # Act
     resp = await client.get(f"/api/adventures/{template_id}/heroes", headers=_headers("heroes"))
@@ -291,15 +306,17 @@ async def test_heroes_endpoint_lists_default_hero_and_presets(client, setup_test
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["mode"] == "choose"
+    assert body["playable"] is True
     assert [h["id"] for h in body["heroes"]] == ["HERO", "MAGE"]
     assert body["heroes"][0]["tags"] == ["warrior"]
     assert "ui_theme" in body and "adventure_tone" in body
 
 
 @pytest.mark.asyncio
-async def test_session_starts_with_chosen_preset_and_its_kit(client, setup_test_db):
+@pytest.mark.parametrize("roster", [False, True])
+async def test_session_starts_with_the_chosen_character_and_its_kit(client, setup_test_db, roster):
     # Arrange
-    template_id = await _seed_adventure()
+    template_id = await _seed_adventure(roster=roster)
 
     # Act
     resp = await client.post(
@@ -321,7 +338,7 @@ async def test_session_starts_with_chosen_preset_and_its_kit(client, setup_test_
 
 
 @pytest.mark.asyncio
-async def test_default_hero_gets_the_default_tags_kit(client, setup_test_db):
+async def test_old_protagonist_plays_with_its_tag_kit(client, setup_test_db):
     # Arrange
     template_id = await _seed_adventure()
 
@@ -339,12 +356,19 @@ async def test_default_hero_gets_the_default_tags_kit(client, setup_test_db):
 
 
 @pytest.mark.asyncio
-async def test_unknown_hero_is_rejected_and_fixed_mode_ignores_the_choice(client, setup_test_db):
+async def test_unknown_hero_and_the_ghost_are_rejected_while_characters_exist(
+    client, setup_test_db
+):
     # Arrange
-    choose_id = await _seed_adventure("choose")
+    choose_id = await _seed_adventure("choose", roster=True)
 
     # Act
     unknown = await client.post(
+        f"/api/adventures/{choose_id}/sessions/start",
+        json={"hero_id": "NOBODY"},
+        headers=_headers("heroes"),
+    )
+    ghost = await client.post(
         f"/api/adventures/{choose_id}/sessions/start",
         json={"hero_id": "GHOST"},
         headers=_headers("heroes"),
@@ -352,12 +376,13 @@ async def test_unknown_hero_is_rejected_and_fixed_mode_ignores_the_choice(client
 
     # Assert
     assert unknown.status_code == 400
+    assert ghost.status_code == 400
 
 
 @pytest.mark.asyncio
-async def test_fixed_mode_plays_the_default_hero(client, setup_test_db):
+async def test_fixed_mode_plays_the_preselected_character(client, setup_test_db):
     # Arrange
-    template_id = await _seed_adventure("fixed")
+    template_id = await _seed_adventure("fixed", roster=True)
 
     # Act
     resp = await client.post(
@@ -373,14 +398,45 @@ async def test_fixed_mode_plays_the_default_hero(client, setup_test_db):
 
 
 @pytest.mark.asyncio
-async def test_editor_saves_the_cast_into_the_manifest(client, setup_test_db):
+async def test_without_characters_the_start_fails_unless_the_ghost_plays(client, setup_test_db):
+    # Arrange
+    template_id = await _seed_adventure(roster=True, characters=[])
+
+    # Act
+    heroes = await client.get(f"/api/adventures/{template_id}/heroes", headers=_headers("heroes"))
+    refused = await client.post(
+        f"/api/adventures/{template_id}/sessions/start", headers=_headers("heroes")
+    )
+    ghost = await client.post(
+        f"/api/adventures/{template_id}/sessions/start",
+        json={"hero_id": "GHOST"},
+        headers=_headers("heroes"),
+    )
+
+    # Assert
+    assert heroes.json()["playable"] is False
+    assert heroes.json()["no_characters_message"]
+    assert [(h["id"], h["source"]) for h in heroes.json()["heroes"]] == [("GHOST", "ghost")]
+    assert heroes.json()["default_hero_id"] == "GHOST"
+    assert refused.status_code == 409
+    assert "no playable character" in refused.json()["detail"]
+    assert ghost.status_code == 201, ghost.text
+    avatar, state, rows = await _session_rows(ghost.json()["game_id"])
+    assert (avatar.name, avatar.max_hp, avatar.max_mana, avatar.strength) == ("Ghost", 100, 0, 10)
+    assert avatar.inventory == []
+    assert state.entity_states["__hero__"]["id"] == "GHOST"
+    assert rows["STAFF"].current_scene_id == "INVENTORY"
+
+
+@pytest.mark.asyncio
+async def test_editor_stores_an_old_adventure_as_its_characters(client, setup_test_db):
     # Arrange
     template_id = await _seed_adventure()
 
     # Act
     resp = await client.put(
         f"/api/adventures/{template_id}/editor/heroes",
-        json={"selection": {"mode": "choose", "known_tags": ["Mage"]}, "kit_extras": []},
+        json={"selection": {"mode": "choose", "known_tags": ["Mage"]}},
         headers=_headers("heroes"),
     )
 
@@ -388,30 +444,38 @@ async def test_editor_saves_the_cast_into_the_manifest(client, setup_test_db):
     assert resp.status_code == 200, resp.text
     async with TestSessionLocal() as db:
         template = await db.get(AdventureTemplate, template_id)
-        assert template.character_selection["known_tags"] == ["mage"]
+        characters, selection = hero_data(template)
+        assert [c["id"] for c in characters] == ["HERO", "MAGE"]
+        assert selection["known_tags"] == ["mage"]
         assert template.starting_kit_extras is None
-        assert template.original_manifest["character_presets"][0]["id"] == "MAGE"
+        manifest = template.original_manifest
+        assert [c["id"] for c in manifest["character_presets"]] == ["HERO", "MAGE"]
+        assert manifest["protagonist"]["name"] == "Bram"
 
 
-def test_validator_flags_missing_kit_items_and_literal_hero_names():
+def test_validator_checks_characters_and_literal_hero_names():
     from backend.core.world_validator import validate_adventure
 
     payload = {
         "adventure": {
             "plot": "Mira Vex must find the relic.",
-            "character_presets": [{"id": "MIRA", "name": "Mira Vex"}],
-            "character_selection": {"mode": "choose"},
-            "starting_kit_extras": [{"tag": "mage", "inventory": ["WAND", "MISSING_ORB"]}],
+            "character_presets": [
+                {"id": "MIRA", "name": "Mira Vex", "starting_inventory": ["WAND", "MISSING_ORB"]},
+                {"id": "ALDRIC", "name": "Aldric"},
+            ],
+            "character_selection": {"mode": "choose", "roster_version": 2},
         },
-        "protagonist": {"name": "Aldric"},
         "objects": [{"id": "WAND", "entity_type": "OBJECT", "item_type": "WEAPON"}],
     }
+    empty = {"adventure": {"character_selection": {"roster_version": 2}}}
 
     codes = {
-        (f.code, (f.context or {}).get("item_id") or (f.context or {}).get("hero_name"))
+        (f.code, (f.context or {}).get("missing_ref") or (f.context or {}).get("hero_name"))
         for f in validate_adventure(payload)
     }
+    empty_codes = {f.code for f in validate_adventure(empty)}
 
-    assert ("kit_extra_item_missing", "MISSING_ORB") in codes
-    assert ("kit_extra_item_missing", "WAND") not in codes
+    assert ("character_item_missing", "MISSING_ORB") in codes
+    assert ("character_item_missing", "WAND") not in codes
     assert ("literal_hero_name", "Mira Vex") in codes
+    assert "no_characters" in empty_codes

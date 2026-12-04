@@ -1,8 +1,10 @@
-"""AI help for the editor's hero presets: a sheet from a description and a description idea.
+"""AI help for the editor's characters: sheet parts from a description, and a description idea.
 
-``use_setting`` lets the adventure's title, tone, teaser, plot and rules shape the character;
-the adventure's language and known tags apply in any case. Nothing is stored: the Selectable
-heroes panel puts the result into its draft. Prompts: ``engine/characters/sheet_generator.py``.
+``parts`` picks what to generate: profile, stats, starting items (from the adventure's
+carriable items) and combat skills. ``use_setting`` lets the adventure's title, tone, teaser,
+plot and rules shape the character; the adventure's language and known tags apply in any case.
+Nothing is stored: the character page puts the result into its draft. Prompts:
+``engine/characters/sheet_generator.py`` and ``sheet_parts.py``.
 """
 
 from __future__ import annotations
@@ -10,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.adventures.editing.common import _get_owned_adventure_or_404
@@ -25,7 +28,9 @@ from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.engine.characters.presets import hero_data
 from backend.engine.characters.sheet_generator import adventure_setting
+from backend.engine.characters.sheet_parts import carriable_items
 from backend.models.user import User
+from backend.models.world_entity import WorldEntity
 
 router = APIRouter(tags=["Editor"])
 
@@ -38,15 +43,27 @@ class HeroIdeaRequest(CharacterIdeaRequest):
     use_setting: bool = True
 
 
+async def _item_catalog(db: AsyncSession, template_id: str) -> list[dict[str, Any]]:
+    rows = await db.execute(
+        select(WorldEntity)
+        .where(WorldEntity.template_id == template_id, WorldEntity.entity_type == "OBJECT")
+        .order_by(WorldEntity.id)
+    )
+    return carriable_items(rows.scalars().all())
+
+
 async def _context(
-    db: AsyncSession, template_id: str, user: User, use_setting: bool
+    db: AsyncSession, template_id: str, user: User, use_setting: bool, with_parts: bool = False
 ) -> GenerationContext:
     adventure = await _get_owned_adventure_or_404(db, template_id, user.id)
-    _, selection, _ = hero_data(adventure)
+    _, selection = hero_data(adventure)
+    rules = adventure.rule_enforcement_mode != "chat"
     return GenerationContext(
         language=adventure.language or "English",
         setting=adventure_setting(adventure) if use_setting else "",
         known_tags=selection["known_tags"],
+        item_catalog=await _item_catalog(db, template_id) if with_parts and rules else None,
+        allow_combat=with_parts and rules,
     )
 
 
@@ -57,7 +74,7 @@ async def generate_hero_sheet(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    context = await _context(db, template_id, current_user, payload.use_setting)
+    context = await _context(db, template_id, current_user, payload.use_setting, with_parts=True)
     return await generate_sheet(current_user, payload, context)
 
 

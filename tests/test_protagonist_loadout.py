@@ -9,6 +9,7 @@ from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.user import User
 from backend.models.world_entity import WorldEntity
+from tests.character_helpers import template_character
 from tests.conftest import TestSessionLocal
 
 
@@ -138,7 +139,7 @@ async def test_editor_equip_removes_item_from_starting_inventory(client, setup_t
     # Assert
     assert res.status_code == 200, res.text
     async with TestSessionLocal() as db:
-        av = await db.get(Avatar, avatar_id)
+        av = await template_character(db, template_id)
         adv = await db.get(AdventureTemplate, template_id)
         assert av.inventory == ["VIAL"]
         assert av.equipment["MainHand"] == "SWORD"

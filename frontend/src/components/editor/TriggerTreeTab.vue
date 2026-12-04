@@ -29,7 +29,7 @@ import {
 
 const props = defineProps<{
   adventure: any
-  protagonist?: any
+  characters?: any[]
   scenes?: any[]
   exits?: any[]
   npcs?: any[]
@@ -51,7 +51,7 @@ const selected = ref<{ leaf: TriggerLeaf; owner: TriggerTreeNode } | null>(null)
 
 const fullTree = computed(() => buildTriggerTree({
   adventure: props.adventure,
-  protagonist: props.protagonist,
+  characters: props.characters,
   scenes: props.scenes,
   exits: props.exits,
   npcs: props.npcs,

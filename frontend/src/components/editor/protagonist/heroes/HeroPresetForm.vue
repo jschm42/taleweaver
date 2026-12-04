@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** One hero preset: profile, portrait, tags, vitals and attributes, optionally AI generated. */
+/** One character sheet: profile, portrait, tags, vitals and attributes, optionally AI generated. */
 import { computed, ref } from 'vue'
 import { ImagePlus, Trash2, Upload, UserRound } from 'lucide-vue-next'
 import type { CharacterGenerator as Generator, GeneratedCharacter, HeroPreset } from '@/types/heroes'
@@ -26,11 +26,14 @@ const props = withDefaults(
     deleteLabel?: string
     /** AI generation of the sheet; omitted = no generator on this form. */
     generator?: Generator
+    /** Vitals and attributes on this form (an adventure character has a Stats tab instead). */
+    showStats?: boolean
   }>(),
   {
-    note: 'Talents and special actions of a preset come from an imported manifest; the starting kit is shared by all heroes.',
+    note: '',
     deleteLabel: 'Delete hero',
     generator: undefined,
+    showStats: true,
   },
 )
 
@@ -67,9 +70,12 @@ const enlarged = ref<string | null>(null)
 
 const hasProfile = computed(() => Boolean(preset.value.role.trim() || preset.value.description.trim()))
 
-/** The generated fields replace the form's; id, portrait, voice and talents stay. */
+/** The generated fields replace the form's; id, portrait and voice stay. */
 function applyGenerated(sheet: GeneratedCharacter): void {
-  Object.assign(preset.value, sheet, { name: sheet.name || preset.value.name, tags: cleanTags(sheet.tags) })
+  Object.assign(preset.value, sheet, {
+    name: sheet.name || preset.value.name,
+    tags: sheet.tags ? cleanTags(sheet.tags) : preset.value.tags,
+  })
 }
 
 function setNumber(key: (typeof NUMBER_FIELDS)[number]['key'], raw: string): void {
@@ -86,6 +92,7 @@ function setNumber(key: (typeof NUMBER_FIELDS)[number]['key'], raw: string): voi
       :generator="props.generator"
       :name="preset.name"
       :has-profile="hasProfile"
+      :sheet="preset as unknown as Record<string, unknown>"
       @generated="applyGenerated"
       @busy="generating = $event"
     />
@@ -118,7 +125,7 @@ function setNumber(key: (typeof NUMBER_FIELDS)[number]['key'], raw: string): voi
           <UiField label="Teaser" hint="One line on the selection card." class="md:col-span-2" :count="preset.teaser.length" :max-length="160">
             <UiInput v-model="preset.teaser" />
           </UiField>
-          <UiField label="Tags" hint="Scripts and kit extras check these, e.g. mage, elf." class="md:col-span-2">
+          <UiField label="Tags" hint="Scripts check these, e.g. mage, elf." class="md:col-span-2">
             <UiMultiCombobox v-model="tags" :options="props.knownTags" placeholder="Add tags..." />
           </UiField>
         </div>
@@ -141,13 +148,13 @@ function setNumber(key: (typeof NUMBER_FIELDS)[number]['key'], raw: string): voi
         </div>
       </UiSection>
 
-      <UiSection title="Vitals and attributes">
+      <UiSection v-if="props.showStats" title="Vitals and attributes">
         <div class="grid grid-cols-3 gap-3 xl:grid-cols-9">
           <UiField v-for="field in NUMBER_FIELDS" :key="field.key" :label="field.label">
             <UiInput type="number" size="sm" :model-value="String(preset[field.key])" @update:model-value="setNumber(field.key, String($event))" />
           </UiField>
         </div>
-        <p class="wb-hint mt-2">{{ props.note }}</p>
+        <p v-if="props.note" class="wb-hint mt-2">{{ props.note }}</p>
       </UiSection>
 
       <div class="flex items-center justify-between">

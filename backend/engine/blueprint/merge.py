@@ -16,7 +16,6 @@ from backend.engine.blueprint.cutscene_blocks import apply_cutscene_blocks, cuts
 from backend.engine.blueprint.hero_blocks import (
     default_hero,
     hero_choice_implied,
-    move_default_hero_fields,
 )
 from backend.engine.blueprint.models import Blueprint, BlueprintBlock
 from backend.engine.blueprint.prompt import COLLECTIONS
@@ -142,7 +141,6 @@ def apply_blueprint(
     kit = blueprint.first("kit")
     if kit:
         _apply_fixed(manifest, kit)
-    move_default_hero_fields(manifest)
     hero_choice_implied(manifest, blueprint)
     for kind, collection in COLLECTIONS.items():
         entries = manifest.setdefault(collection, [])

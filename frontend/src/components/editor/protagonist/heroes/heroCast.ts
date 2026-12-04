@@ -1,48 +1,71 @@
-/** Draft helpers for the Protagonist page's "Selectable heroes" tab. */
-import type { HeroPreset, HeroSelection, KitExtra } from '@/types/heroes'
+/** Draft helpers for the adventure's characters (Protagonist page and character pages). */
+import type { AdventureCharacter, CharacterKit, HeroSelection } from '@/types/heroes'
 
-export const DEFAULT_HERO_ID = 'HERO'
+/** Reserved for the stand-in protagonist of an adventure without characters. */
+export const GHOST_HERO_ID = 'GHOST'
 export const MAX_PRESETS = 8
 
 export interface HeroCastDraft {
-  presets: HeroPreset[]
+  characters: AdventureCharacter[]
   selection: HeroSelection
-  kitExtras: KitExtra[]
 }
 
 type AdventureRecord = Record<string, unknown> | undefined
 
-export function castOf(adventure: AdventureRecord): HeroCastDraft {
-  const selection = (adventure?.character_selection ?? {}) as Partial<HeroSelection>
+export const EQUIPMENT_SLOTS = [
+  { key: 'Head', label: 'Head' },
+  { key: 'Neck', label: 'Necklace / amulet' },
+  { key: 'Chest', label: 'Armor / chest' },
+  { key: 'Arms', label: 'Bracers / arms' },
+  { key: 'Hands', label: 'Gloves / hands' },
+  { key: 'Legs', label: 'Greaves / legs' },
+  { key: 'Feet', label: 'Boots / feet' },
+  { key: 'Ring_1', label: 'Left ring' },
+  { key: 'Ring_2', label: 'Right ring' },
+  { key: 'MainHand', label: 'Main hand weapon' },
+  { key: 'OffHand', label: 'Off hand shield / weapon' },
+] as const
+
+function copyKit(raw: Partial<CharacterKit> | undefined): CharacterKit {
+  return { inventory: [...(raw?.inventory ?? [])], equipment: { ...(raw?.equipment ?? {}) } }
+}
+
+/** A complete character as the editor edits it (missing fields get their defaults). */
+export function characterOf(raw: Partial<AdventureCharacter>): AdventureCharacter {
   return {
-    presets: ((adventure?.character_presets ?? []) as HeroPreset[]).map((p) => ({ ...p })),
-    selection: {
-      mode: selection.mode === 'choose' ? 'choose' : 'fixed',
-      default_hero_id: selection.default_hero_id || DEFAULT_HERO_ID,
-      known_tags: [...(selection.known_tags ?? [])],
-      default_tags: [...(selection.default_tags ?? [])],
-      default_teaser: selection.default_teaser ?? '',
-      allow_library: selection.allow_library === true,
-      allow_portrait_redraw: selection.allow_portrait_redraw === true,
-      stat_rules: selection.stat_rules ? JSON.parse(JSON.stringify(selection.stat_rules)) : null,
-    },
-    kitExtras: ((adventure?.starting_kit_extras ?? []) as KitExtra[]).map((e) => ({
-      tag: e.tag,
-      inventory: [...e.inventory],
-      equipment: { ...e.equipment },
-    })),
+    ...newCharacter(raw.name ?? '', new Set()),
+    ...JSON.parse(JSON.stringify(raw)),
+    starting_inventory: [...(raw.starting_inventory ?? [])],
+    starting_equipment: { ...(raw.starting_equipment ?? {}) },
   }
 }
 
-/** An upper-case preset id from a name, unique among `taken` (HERO is reserved). */
+export function castOf(adventure: AdventureRecord): HeroCastDraft {
+  const selection = (adventure?.character_selection ?? {}) as Partial<HeroSelection>
+  const characters = ((adventure?.character_presets ?? []) as Partial<AdventureCharacter>[]).map(characterOf)
+  return {
+    characters,
+    selection: {
+      mode: selection.mode === 'choose' ? 'choose' : 'fixed',
+      default_hero_id: selection.default_hero_id || characters[0]?.id || '',
+      known_tags: [...(selection.known_tags ?? [])],
+      allow_library: selection.allow_library === true,
+      allow_portrait_redraw: selection.allow_portrait_redraw === true,
+      stat_rules: selection.stat_rules ? JSON.parse(JSON.stringify(selection.stat_rules)) : null,
+      library_kit: copyKit(selection.library_kit),
+    },
+  }
+}
+
+/** An upper-case character id from a name, unique among `taken` (GHOST is reserved). */
 export function presetIdFor(name: string, taken: Set<string>): string {
-  const base = name.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 34) || 'HERO_PRESET'
-  let id = base === DEFAULT_HERO_ID ? `${base}_2` : base
+  const base = name.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 34) || 'HERO'
+  let id = base === GHOST_HERO_ID ? `${base}_2` : base
   for (let n = 2; taken.has(id); n += 1) id = `${base}_${n}`
   return id
 }
 
-export function newPreset(name: string, taken: Set<string>): HeroPreset {
+export function newCharacter(name: string, taken: Set<string>): AdventureCharacter {
   return {
     id: presetIdFor(name, taken),
     name,
@@ -64,8 +87,15 @@ export function newPreset(name: string, taken: Set<string>): HeroPreset {
     wisdom: 10,
     charisma: 10,
     armor_class: 10,
+    exp: 0,
     talents: [],
     special_actions: [],
+    starting_inventory: [],
+    starting_equipment: {},
+    on_hp_change_script: '',
+    on_hp_change_text: '',
+    on_status_change_script: '',
+    on_status_change_text: '',
   }
 }
 
@@ -77,7 +107,7 @@ export function cleanTags(tags: string[]): string[] {
   return [...new Set(clean)].slice(0, 12)
 }
 
-/** The hero preset `id` of the adventure, if it is one (the portrait dialog shows its texts). */
-export function findPreset(adventure: AdventureRecord, id: string): HeroPreset | undefined {
-  return ((adventure?.character_presets ?? []) as HeroPreset[]).find((p) => p.id === id)
+/** The character `id` of the adventure, if there is one (the portrait dialog shows its texts). */
+export function findPreset(adventure: AdventureRecord, id: string): AdventureCharacter | undefined {
+  return castOf(adventure).characters.find((p) => p.id === id)
 }

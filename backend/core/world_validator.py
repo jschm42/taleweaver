@@ -65,6 +65,8 @@ CHECKS: tuple[Check, ...] = (
     conversations.check_topic_ids,
     cutscenes.check_cutscene_refs,
     entities.check_protagonist_items,
+    heroes.check_has_characters,
+    heroes.check_character_items,
     heroes.check_kit_extra_items,
     heroes.check_literal_hero_names,
     story.check_image_coverage,

@@ -1,4 +1,4 @@
-"""Selectable heroes in world generation: blueprint blocks, schema and manifest apply (phase 4)."""
+"""Characters in world generation: blueprint blocks, schema and manifest apply."""
 
 from unittest.mock import AsyncMock
 
@@ -8,7 +8,8 @@ from sqlalchemy import select
 from backend.engine.blueprint import analyze_blueprint, apply_blueprint, prepare_blueprint
 from backend.engine.blueprint.prompt import blueprint_payload
 from backend.engine.blueprint.region_mode import RegionWorld, analyze_region_blueprint
-from backend.engine.world.world_hero_schema import HeroPresetSchema, KitExtraSchema
+from backend.engine.characters.presets import hero_data
+from backend.engine.world.world_hero_schema import HeroPresetSchema
 from backend.engine.world.world_manifest_applier import apply_manifest
 from backend.engine.world.world_schemas import WorldManifesto
 from backend.models.adventure_template import AdventureTemplate
@@ -36,6 +37,9 @@ role: Cat burglar
 tags: thief
 dex: 16
 hp: 80
+inventory: LANTERN, LOCKPICK
+weapon: KNIFE
+on_hp_change: tw.send('A close call.')
   [Talent: SHADOW_STEP] Shadow Step
   Slip past a guard unseen.
 
@@ -43,12 +47,11 @@ hp: 80
 role: Archivist
 tags: scholar
 int: 17
+inventory: CIPHER_BOOK, QUILL_PEN
 
 [Kit]
 inventory: LANTERN
 weapon: KNIFE
-extra: thief -> LOCKPICK
-extra: scholar -> CIPHER_BOOK, QUILL_PEN
 
 [Scene: DOCKS] The Docks
 """
@@ -93,28 +96,28 @@ def test_blueprint_heroes_and_kit_reach_the_manifest():
     assert thief["dexterity"] == 16
     assert thief["tags"] == ["thief"]
     assert thief["talents"][0]["id"] == "SHADOW_STEP"
+    assert thief["starting_inventory"] == ["LANTERN", "LOCKPICK"]
+    assert thief["starting_equipment"]["MainHand"] == "KNIFE"
+    assert thief["on_hp_change_script"] == "tw.send('A close call.')"
     assert scholar["name"] == "Ines"
     assert scholar["intelligence"] == 17
+    assert scholar["starting_inventory"] == ["CIPHER_BOOK", "QUILL_PEN"]
     protagonist = manifest["protagonist"]
     assert protagonist["name"] == "Mara Voss"
     assert protagonist["starting_inventory"] == ["LANTERN"]
     assert protagonist["starting_equipment"]["MainHand"] == "KNIFE"
-    assert "tags" not in protagonist
+    assert protagonist["tags"] == ["smuggler"]
+    assert protagonist["teaser"] == "Knows every canal."
     selection = manifest["character_selection"]
     assert selection["mode"] == "choose"
     assert selection["known_tags"] == ["thief", "scholar"]
-    assert selection["default_tags"] == ["smuggler"]
-    assert selection["default_teaser"] == "Knows every canal."
     assert selection["allow_library"] is True
     assert selection["stat_rules"] == {
         "attributes": {"min": 3, "max": 18},
         "attribute_budget": 70,
         "hp": [60, 120],
     }
-    assert manifest["starting_kit_extras"] == [
-        {"tag": "thief", "inventory": ["LOCKPICK"], "equipment": {}},
-        {"tag": "scholar", "inventory": ["CIPHER_BOOK", "QUILL_PEN"], "equipment": {}},
-    ]
+    assert "starting_kit_extras" not in manifest
 
 
 def test_explicit_fixed_mode_wins_over_several_protagonists():
@@ -130,14 +133,14 @@ def test_explicit_fixed_mode_wins_over_several_protagonists():
     assert manifest["character_presets"][0]["id"] == "B"
 
 
-def test_reserved_hero_id_and_bad_kit_line_are_errors():
+def test_reserved_hero_id_and_the_removed_kit_extra_are_errors():
     # Act
     blueprint, _ = analyze_blueprint("[Protagonist] A\n[Hero: HERO] Bo\n[Kit]\nextra: thief\n")
 
     # Assert
     messages = [issue.message for issue in blueprint.errors]
     assert any("'HERO' is the default hero" in m for m in messages)
-    assert any("tag -> ITEM_A" in m for m in messages)
+    assert any("every hero has its own starting items" in m for m in messages)
 
 
 def test_region_mode_ignores_hero_and_kit_blocks():
@@ -153,7 +156,7 @@ def test_region_mode_ignores_hero_and_kit_blocks():
     assert "kit" not in result.kinds()
 
 
-def test_generation_schema_accepts_heroes():
+def test_generation_schema_accepts_heroes_with_their_own_kit():
     # Act
     preset = HeroPresetSchema.model_validate(
         {
@@ -162,15 +165,21 @@ def test_generation_schema_accepts_heroes():
             "role": "Thief",
             "description": "Quick.",
             "tags": ["thief"],
+            "starting_inventory": ["LOCKPICK"],
+            "starting_equipment": {"MainHand": "KNIFE"},
+            "on_hp_change_script": "tw.send('Ouch.')",
         }
     )
-    extra = KitExtraSchema.model_validate({"tag": "thief", "inventory": ["LOCKPICK"]})
 
     # Assert
     assert preset.talents == []
-    assert extra.inventory == ["LOCKPICK"]
+    assert preset.special_actions == []
+    assert preset.starting_inventory == ["LOCKPICK"]
+    assert preset.starting_equipment is not None
+    assert preset.starting_equipment.MainHand == "KNIFE"
     fields = WorldManifesto.model_fields
-    assert {"character_presets", "character_selection", "starting_kit_extras"} <= set(fields)
+    assert {"character_presets", "character_selection"} <= set(fields)
+    assert "starting_kit_extras" not in fields
     assert fields["character_presets"].default is None
 
 
@@ -189,7 +198,9 @@ async def test_manifest_apply_stores_heroes_and_holds_kit_items(
         await db.commit()
         manifest = {
             "protagonist": {"name": "Mara", "role": "Smuggler", "starting_inventory": ["LANTERN"]},
-            "character_presets": [{"id": "thief", "name": "Quill", "role": "Thief"}],
+            "character_presets": [
+                {"id": "thief", "name": "Quill", "role": "Thief", "tags": ["thief"]}
+            ],
             "character_selection": {"mode": "choose", "known_tags": ["thief"]},
             "starting_kit_extras": [{"tag": "thief", "inventory": ["LOCKPICK"]}],
             "scenes": [{"id": "DOCKS", "label": "Docks", "description": "Wet."}],
@@ -215,9 +226,14 @@ async def test_manifest_apply_stores_heroes_and_holds_kit_items(
     # Assert
     async with TestSessionLocal() as db:
         adventure = await db.get(AdventureTemplate, "hero-gen-tpl")
-        assert adventure.character_presets[0]["id"] == "THIEF"
-        assert adventure.character_selection["mode"] == "choose"
-        assert adventure.starting_kit_extras[0]["inventory"] == ["LOCKPICK"]
+        characters, selection = hero_data(adventure)
+        # The protagonist becomes HERO; the item-free preset gets its kit plus the tag extra.
+        assert [c["id"] for c in characters] == ["HERO", "THIEF"]
+        assert characters[0]["starting_inventory"] == ["LANTERN"]
+        assert characters[1]["starting_inventory"] == ["LANTERN", "LOCKPICK"]
+        assert selection["mode"] == "choose"
+        assert selection["roster_version"] == 2
+        assert adventure.starting_kit_extras is None
         lockpick = (
             (
                 await db.execute(
@@ -230,10 +246,9 @@ async def test_manifest_apply_stores_heroes_and_holds_kit_items(
             .first()
         )
         assert lockpick.current_scene_id == "INVENTORY"
-        avatar = (
+        avatars = (
             (await db.execute(select(Avatar).where(Avatar.template_id == "hero-gen-tpl")))
             .scalars()
-            .first()
+            .all()
         )
-        assert "LOCKPICK" not in avatar.inventory
-        assert "LANTERN" in avatar.inventory
+        assert avatars == []

@@ -8,8 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from backend.engine.blueprint.converters import ident_list
-from backend.engine.characters.sheet import normalize_tag, normalize_tags
+from backend.engine.characters.sheet import normalize_tags
 
 _RANGE_RE = re.compile(r"^\s*(\d+)\s*(?:-|\.\.|to)\s*(\d+)\s*$")
 
@@ -37,11 +36,9 @@ def attribute_range(raw: str) -> dict[str, int]:
     return {"min": low, "max": high}
 
 
-def kit_extra(raw: str) -> dict[str, Any]:
-    """``thief -> LOCKPICK, ROPE`` -> ``{"tag": "thief", "inventory": [...], "equipment": {}}``."""
-    tag_raw, arrow, items_raw = raw.partition("->")
-    tag = normalize_tag(tag_raw)
-    items = ident_list(items_raw)
-    if not arrow or not tag or not items:
-        raise ValueError(f"expected 'tag -> ITEM_A, ITEM_B', got '{raw.strip()}'")
-    return {"tag": tag, "inventory": items, "equipment": {}}
+def removed_kit_extra(raw: str) -> dict[str, Any]:
+    """``[Kit] extra:`` is gone: every hero lists its own starting items."""
+    raise ValueError(
+        f"'{raw.strip()}' is no longer supported: every hero has its own starting "
+        "items; list them in that [Hero] block's 'inventory:' (and weapon/offhand/armor)"
+    )

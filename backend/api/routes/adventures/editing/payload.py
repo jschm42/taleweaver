@@ -10,11 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.adventures.editing.common import (
     _get_owned_adventure_or_404,
-    _get_template_avatar,
     _is_npc_entity,
     _is_object_entity,
     _resolve_library_image_url,
-    _restore_missing_template_avatar,
 )
 from backend.api.routes.adventures.logic import AdventureLogic
 from backend.api.routes.adventures.schemas import (
@@ -24,13 +22,17 @@ from backend.api.routes.adventures.session_items import backfill_avatar_items_fr
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.core.global_settings import apply_global_settings
+from backend.engine.characters.character import TRIGGER_LIMITS
+from backend.engine.characters.character_view import CharacterAvatar
+from backend.engine.characters.presets import find_preset
+from backend.engine.characters.roster import load_roster
+from backend.engine.characters.storage import protagonist_block
 from backend.engine.conversations.npc_fields import conversation_fields
 from backend.engine.interaction.location_context import normalize_npc_type
 from backend.engine.media.media_engine import MediaEngine
 from backend.engine.rules.npc_memory import memory_slots
 from backend.engine.world.scene_fields import SCENE_SCRIPT_FIELDS
 from backend.models.adventure_template import AdventureTemplate
-from backend.models.avatar import Avatar
 from backend.models.user import User
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 
@@ -48,12 +50,6 @@ _EXIT_SCRIPT_FIELDS = (
     "on_open_exit_text",
     "on_exit_used_script",
     "on_exit_used_text",
-)
-_AVATAR_STATS_SCRIPT_FIELDS = (
-    "on_hp_change_script",
-    "on_hp_change_text",
-    "on_status_change_script",
-    "on_status_change_text",
 )
 # Object metadata keys flattened onto the payload as strings for the editor UI.
 _OBJECT_METADATA_FIELDS = (
@@ -131,10 +127,6 @@ def _exit_extras(world_exit: WorldExit, _data: dict[str, Any]) -> dict[str, Any]
     }
 
 
-def _avatar_extras(avatar: Avatar, _data: dict[str, Any]) -> dict[str, Any]:
-    return _text_fields(dict(avatar.stats or {}), _AVATAR_STATS_SCRIPT_FIELDS)
-
-
 def _adventure_extras(adventure: AdventureTemplate, _data: dict[str, Any]) -> dict[str, Any]:
     return {
         "scripts": list(getattr(adventure, "scripts", []) or []),
@@ -199,7 +191,6 @@ def _entity_extras(entity: WorldEntity, _data: dict[str, Any]) -> dict[str, Any]
 _EXTRAS_BY_TYPE = (
     (WorldScene, _scene_extras),
     (WorldExit, _exit_extras),
-    (Avatar, _avatar_extras),
     (AdventureTemplate, _adventure_extras),
     (WorldEntity, _entity_extras),
 )
@@ -215,21 +206,21 @@ def _serialize_model(obj):
     return data
 
 
-def _serialize_protagonist_with_items(
-    avatar: Optional[Avatar], entities: list[WorldEntity]
+def _protagonist_view(
+    character: Optional[dict[str, Any]], entities: list[WorldEntity]
 ) -> Optional[dict[str, Any]]:
-    """Serialize the avatar with inventory/equipment backfilled as full item dicts.
-
-    Works on a detached copy: mutating the ORM row would be autoflushed and persisted by any
-    later commit (e.g. the validation run), rewriting the stored ID-list inventory.
-    """
-    if not avatar:
+    """The preselected character in the old avatar payload shape, items as full item dicts."""
+    if not character:
         return None
-    payload = _serialize_model(avatar)
+    view = CharacterAvatar(None, character)
+    payload: dict[str, Any] = {
+        **protagonist_block(character),
+        "id": character["id"],
+        "stats": view.stats,
+        **{key: character[key] for key in TRIGGER_LIMITS},
+    }
     entities_by_id = {ent.id: ent for ent in entities if getattr(ent, "id", None)}
-    items_view = SimpleNamespace(
-        inventory=list(avatar.inventory or []), equipment=dict(avatar.equipment or {})
-    )
+    items_view = SimpleNamespace(inventory=view.inventory, equipment=view.equipment)
     if entities_by_id:
         backfill_avatar_items_from_template_entities(items_view, entities_by_id)
     payload["inventory"] = items_view.inventory
@@ -333,11 +324,11 @@ async def _build_adventure_editor_assets(
     for ent in entities:
         ent.image_url = _resolve_library_image_url(getattr(ent, "image_url", None))
 
-    avatar = await _get_template_avatar(db, template_id)
-    if not avatar:
-        avatar = await _restore_missing_template_avatar(db, template_id, adventure)
-
-    protagonist_payload = _serialize_protagonist_with_items(avatar, entities)
+    # Read only: an adventure of the old hero model is shown as its characters, not stored.
+    characters, selection = await load_roster(db, adventure)
+    protagonist_payload = _protagonist_view(
+        find_preset(characters, selection["default_hero_id"]), list(entities)
+    )
 
     db_scenes = [
         _serialize_model(s)
@@ -349,6 +340,9 @@ async def _build_adventure_editor_assets(
     db_exits = [_serialize_model(ex) for ex in exits]
 
     adventure_payload = _serialize_model(adventure) or {}
+    adventure_payload["character_presets"] = characters
+    adventure_payload["character_selection"] = selection
+    adventure_payload.pop("starting_kit_extras", None)
     adventure_payload["start_scene_id"] = await AdventureLogic.resolve_initial_scene_id(
         db, template_id
     )
@@ -356,6 +350,7 @@ async def _build_adventure_editor_assets(
     return AdventureTemplateDebugResponse(
         adventure=adventure_payload,
         protagonist=protagonist_payload,
+        characters=characters,
         scenes=db_scenes,
         npcs=db_npcs,
         objects=db_objects,

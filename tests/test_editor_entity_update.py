@@ -7,6 +7,7 @@ from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.user import User
 from backend.models.world_entity import WorldEntity, WorldScene
+from tests.character_helpers import template_character
 from tests.conftest import TestSessionLocal
 
 pytestmark = pytest.mark.asyncio
@@ -86,11 +87,7 @@ async def test_protagonist_scripts_save_without_inventory(auth_client, setup_tes
     # Assert
     assert resp.status_code == 200, resp.text
     async with TestSessionLocal() as db:
-        avatar = (
-            (await db.execute(select(Avatar).where(Avatar.template_id == template_id)))
-            .scalars()
-            .one()
-        )
+        avatar = await template_character(db, template_id)
         adv = await db.get(AdventureTemplate, template_id)
     assert avatar.stats["on_hp_change_script"] == "set_flag('hurt', True)"
     assert adv.original_manifest["protagonist"]["on_hp_change_script"] == "set_flag('hurt', True)"

@@ -18,6 +18,7 @@ from backend.models.avatar import Avatar
 from backend.models.chat import ChatMessage
 from backend.models.user import User
 from backend.models.world_entity import WorldEntity
+from tests.character_helpers import template_character
 from tests.conftest import TestSessionLocal
 from tests.test_game_loop import _seed_game_context
 
@@ -277,11 +278,7 @@ async def test_editor_saves_talents_on_avatar_and_manifest(auth_client, setup_te
     # Assert
     assert resp.status_code == 200
     async with TestSessionLocal() as db:
-        avatar = (
-            (await db.execute(select(Avatar).where(Avatar.template_id == template_id)))
-            .scalars()
-            .first()
-        )
+        avatar = await template_character(db, template_id)
         adv = await db.get(AdventureTemplate, template_id)
     assert [t["id"] for t in avatar.stats["talents"]] == ["MIND_READING", "GOSSIP_ATTACK"]
     assert avatar.stats["unlocked_talents"] == ["MIND_READING"]
@@ -364,5 +361,6 @@ def test_talent_tag_outside_the_protagonist_is_an_error():
 
     # Assert
     assert any(
-        "[Talent] must be placed inside a protagonist" in e.message for e in blueprint.errors
+        "[Talent] must be placed inside a hero or protagonist" in e.message
+        for e in blueprint.errors
     )

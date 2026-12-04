@@ -20,7 +20,6 @@ from backend.api.routes.adventures.session_assets import (
     ensure_session_dir,
 )
 from backend.api.routes.adventures.session_cloning import (
-    clone_avatar,
     clone_entity,
     clone_exit,
     clone_scene,
@@ -31,8 +30,8 @@ from backend.api.routes.adventures.session_items import (
 from backend.core.config import settings
 from backend.core.tts_preferences import TTS_AUTO_SPEAK_KEY, resolve_tts_preferences
 from backend.engine.audio.audio_state import apply_audio_ops
-from backend.engine.characters.hero_choice import apply_hero
-from backend.engine.characters.hero_kit import KitResult, apply_kit_extras
+from backend.engine.characters.hero_choice import UnknownHeroError
+from backend.engine.characters.hero_kit import kit_overrides, roster_item_ids
 from backend.engine.characters.hero_profile import script_avatar_data
 from backend.engine.characters.hero_text import (
     HERO_STATE_KEY,
@@ -40,7 +39,9 @@ from backend.engine.characters.hero_text import (
     fill_hero_quests,
     hero_state,
 )
-from backend.engine.characters.presets import hero_data
+from backend.engine.characters.presets import find_preset
+from backend.engine.characters.roster import ghost_sheet, load_roster, sheet_to_session_avatar
+from backend.engine.characters.sheet import GHOST_HERO_ID
 from backend.engine.conversations.ops import apply_conversation_ops
 from backend.engine.conversations.state import CONVERSATIONS_STATE_KEY
 from backend.engine.cutscenes.queue import (
@@ -53,7 +54,6 @@ from backend.engine.party.party_start import seed_starting_party, sync_starting_
 from backend.engine.party.party_state import PARTY_KEY
 from backend.engine.rules.fast_travel import TRAVEL_KEY, apply_travel_ops, unlock_on_visit
 from backend.engine.rules.game_clock import apply_changeset_clock, clock_view
-from backend.engine.rules.item_logic import normalize_equipment_keys
 from backend.engine.rules.npc_memory import NPC_MEMORY_STATE_KEY, apply_npc_memory_ops
 from backend.engine.rules.respawn import RESPAWN_KEY, apply_respawn_point
 from backend.engine.scripting.context import GameContext
@@ -71,8 +71,6 @@ from backend.models.user import User
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 from backend.utils.text_utils import generate_session_id
 
-_DEFAULT_PROTAGONIST_POOL = 200
-_DEFAULT_PROTAGONIST_STAT = 10
 _DEFAULT_MEMORY_TURNS = 10
 _LOCK_KEYS = ("code_to_unlock", "item_to_unlock", "rule_to_unlock")
 # Start time set by the init script (tw.time.set); moved into SessionState.in_game_time.
@@ -86,53 +84,21 @@ async def _template_rows(db: AsyncSession, model: Any, template_id: str) -> list
     return list(result.scalars().all())
 
 
-def _avatar_from_manifest(adventure: AdventureTemplate, user_id: str) -> Avatar:
-    """Fallback for legacy/imported templates without a template avatar."""
-    prot = (adventure.original_manifest or {}).get("protagonist", {})
-    pool = {key: prot.get(key, _DEFAULT_PROTAGONIST_POOL) for key in ("hp", "stamina", "mana")}
-    stats = {
-        key: prot.get(key, _DEFAULT_PROTAGONIST_STAT)
-        for key in ("strength", "dexterity", "intelligence", "wisdom", "charisma", "armor_class")
-    }
-    return Avatar(
-        user_id=user_id,
-        template_id=adventure.id,
-        name=prot.get("name", "You"),
-        role=prot.get("role"),
-        description=prot.get("description"),
-        voice=prot.get("voice"),
-        profile_image=prot.get("profile_image"),
-        **pool,
-        max_hp=pool["hp"],
-        max_stamina=pool["stamina"],
-        max_mana=pool["mana"],
-        **stats,
-        stats=prot.get("stats", {}),
-        inventory=deepcopy(prot.get("starting_inventory") or prot.get("inventory", [])),
-        equipment=normalize_equipment_keys(prot.get("starting_equipment")),
-        status_effects=deepcopy(prot.get("status_effects", [])),
-    )
-
-
-async def _template_avatar(db: AsyncSession, template_id: str) -> Optional[Avatar]:
-    result = await db.execute(
-        select(Avatar)
-        .where(Avatar.template_id == template_id)
-        .order_by(Avatar.created_at.asc())
-        .limit(1)
-    )
-    template_avatar = result.scalars().first()
-    if not template_avatar:
-        return None
-    # Heal the template avatar image on the fly if it points to a deleted session path.
-    healed_image = AdventureLogic.heal_template_avatar_profile_image(
-        template_id, template_avatar.profile_image
-    )
-    if healed_image != template_avatar.profile_image:
-        template_avatar.profile_image = healed_image
-        db.add(template_avatar)
-        await db.flush()
-    return template_avatar
+def _hero_sheet(
+    characters: list[dict[str, Any]],
+    selection: dict[str, Any],
+    hero_id: str,
+    library_sheet: Optional[dict[str, Any]],
+) -> tuple[dict[str, Any], Optional[dict[str, Any]]]:
+    """The sheet the session plays and the kit replacing its items (library heroes only)."""
+    if library_sheet:
+        return library_sheet, selection["library_kit"]
+    if hero_id == GHOST_HERO_ID:
+        return ghost_sheet(), None
+    character = find_preset(characters, hero_id)
+    if character is None:
+        raise UnknownHeroError(hero_id)
+    return character, None
 
 
 async def _build_session_avatar(
@@ -142,17 +108,17 @@ async def _build_session_avatar(
     template_entities: list[WorldEntity],
     hero_id: str,
     hero_sheet: Optional[dict[str, Any]] = None,
-) -> tuple[Avatar, KitResult]:
-    template_id = adventure.id
-    template_avatar = await _template_avatar(db, template_id)
-    if template_avatar:
-        avatar = clone_avatar(template_avatar, user.id, template_id)
-    else:
-        avatar = _avatar_from_manifest(adventure, user.id)
-    apply_hero(adventure, avatar, hero_id, hero_sheet)
-    kit = apply_kit_extras(avatar, hero_data(adventure)[2], template_entities)
-
-    # Repair legacy imported avatars: backfill missing item effects/stats from template entities.
+) -> tuple[Avatar, dict[str, dict[str, Any]]]:
+    """The session avatar of the chosen hero and the entity overrides of the starting items."""
+    characters, selection = await load_roster(db, adventure)
+    sheet, kit = _hero_sheet(characters, selection, hero_id, hero_sheet)
+    avatar = sheet_to_session_avatar(sheet, user.id, adventure.id, kit)
+    # Heal the portrait on the fly if it points to a deleted session path.
+    avatar.profile_image = AdventureLogic.heal_template_avatar_profile_image(
+        adventure.id, avatar.profile_image
+    )
+    chosen = {str(i) for i in avatar.inventory} | {str(i) for i in avatar.equipment.values() if i}
+    overrides = kit_overrides(chosen, roster_item_ids(characters, selection), template_entities)
     objects_by_id = {
         ent.id: ent for ent in template_entities if ent.entity_type == "OBJECT" and ent.id
     }
@@ -160,7 +126,7 @@ async def _build_session_avatar(
         backfill_avatar_items_from_template_entities(avatar, objects_by_id)
     db.add(avatar)
     await db.flush()
-    return avatar, kit
+    return avatar, overrides
 
 
 def _initial_lock_state(entity: WorldEntity) -> Optional[dict[str, bool]]:
@@ -489,7 +455,7 @@ async def start_session(
     ``hero_sheet`` is the effective sheet of a library hero (``library_hero_flow``)."""
     template_id = adventure.id
     template_entities = await _template_rows(db, WorldEntity, template_id)
-    avatar, kit = await _build_session_avatar(
+    avatar, kit_entity_overrides = await _build_session_avatar(
         db, adventure, user, template_entities, hero_id, hero_sheet
     )
     first_scene_id = await AdventureLogic.resolve_initial_scene_id(db, template_id)
@@ -546,7 +512,7 @@ async def start_session(
         template_entities,
         entity_images,
         asset_cache,
-        kit.entity_overrides,
+        kit_entity_overrides,
     )
     await sync_starting_party_rows(db, session_id, entity_states)
     await db.commit()

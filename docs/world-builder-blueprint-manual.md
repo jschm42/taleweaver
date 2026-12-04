@@ -511,23 +511,22 @@ role: Smuggler
 tags: smuggler
 teaser: Knows every canal of the drowned city.
 
+inventory: LANTERN
+
 [Hero: QUILL] Quill
 role: Cat burglar
 tags: thief
 dex: 16
+inventory: LANTERN, LOCKPICK
 
 [Hero: INES] Ines
 role: Archivist
 tags: scholar
 int: 17
-
-[Kit]
-inventory: LANTERN
-extra: thief -> LOCKPICK
-extra: scholar -> CIPHER_BOOK
+inventory: LANTERN, CIPHER_BOOK
 ```
 
-Several heroes switch the session start to a selection screen (`hero_selection: choose` is implied). Every hero gets the default kit (`LANTERN`); `LOCKPICK` and `CIPHER_BOOK` are normal `[Item]` blocks that only the tagged hero starts with. Write plot and chapter texts with `{hero}` instead of a name, and give each hero a real path: a locked door that `LOCKPICK` opens can also have a cipher the scholar reads, checked in scripts with `tw.player.has_tag('scholar')`. `library_heroes: yes` also lets players bring their own characters, clamped to the `hero_*` limits.
+Several heroes switch the session start to a selection screen (`hero_selection: choose` is implied). Each hero starts with its own items, stats and abilities; `LANTERN`, `LOCKPICK` and `CIPHER_BOOK` are normal `[Item]` blocks, and the items of the heroes not chosen leave the game at session start. Write plot and chapter texts with `{hero}` instead of a name, and give each hero a real path: a locked door that `LOCKPICK` opens can also have a cipher the scholar reads, checked in scripts with `tw.player.has_tag('scholar')`. `library_heroes: yes` also lets players bring their own characters, clamped to the `hero_*` limits.
 
 ### An NPC who leaves the story
 

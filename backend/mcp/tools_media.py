@@ -19,11 +19,11 @@ from backend.api.routes.adventures import editor_audio
 from backend.api.routes.adventures.editing import cutscene_routes
 from backend.api.routes.adventures.editing.payload import _build_adventure_editor_assets
 from backend.core.global_settings import apply_global_settings
+from backend.engine.characters.roster import load_roster
 from backend.engine.media.media_engine import MediaEngine
 from backend.mcp.context import McpRequestContext
 from backend.mcp.registry import ToolSpec, mcp_registry
 from backend.models.adventure_template import AdventureTemplate
-from backend.models.avatar import Avatar
 from backend.models.user import User
 from backend.services.inspection_service import resolve_adventure_template
 from backend.utils.path_security import sanitize_path_component
@@ -133,21 +133,10 @@ async def _resolve_visual_target_id(
     if target_type == "protagonist":
         if clean:
             return clean
-        avatar = (
-            (
-                await ctx.db.execute(
-                    select(Avatar)
-                    .where(Avatar.template_id == tpl.id)
-                    .order_by(Avatar.created_at.asc(), Avatar.id.asc())
-                    .limit(1)
-                )
-            )
-            .scalars()
-            .first()
-        )
-        if avatar is None:
-            raise LookupError("Protagonist avatar not found for this adventure.")
-        return avatar.id
+        characters, selection = await load_roster(ctx.db, tpl)
+        if not characters:
+            raise LookupError("The adventure has no character.")
+        return selection["default_hero_id"]
     if not clean:
         raise ValueError(f"target_id is required when target_type is '{target_type}'.")
     return clean

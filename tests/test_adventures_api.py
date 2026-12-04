@@ -31,6 +31,7 @@ from backend.models.session_state import SessionState
 from backend.models.session_state import SessionState as GameState
 from backend.models.user import User
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
+from tests.character_helpers import template_character
 from tests.conftest import TestSessionLocal
 
 pytestmark = pytest.mark.asyncio
@@ -510,7 +511,8 @@ async def test_debug_includes_protagonist_profile_image(client: AsyncClient):
     debug_resp = await client.get(f"/api/adventures/{ids['adventure_id']}/debug")
     assert debug_resp.status_code == 200
     debug_data = debug_resp.json()
-    assert debug_data["protagonist"]["id"] == ids["avatar_id"]
+    # The adventure's only character (its old avatar row) is shown as character HERO.
+    assert debug_data["protagonist"]["id"] == "HERO"
     assert debug_data["protagonist"]["profile_image"] == "/data/adventures/example/protagonist.png"
 
 
@@ -543,13 +545,8 @@ async def test_editor_assets_recovers_missing_protagonist_from_manifest(client: 
     assert assets_data["protagonist"]["name"] == "Recovered Hero"
     assert assets_data["protagonist"]["role"] == "Archivist"
 
-    async with TestSessionLocal() as session:
-        avatar_res = await session.execute(
-            select(Avatar).where(Avatar.template_id == adv_id).limit(1)
-        )
-        restored = avatar_res.scalars().first()
-        assert restored is not None
-        assert restored.name == "Recovered Hero"
+    # The editor lists the recovered protagonist as the adventure's only character.
+    assert [c["name"] for c in assets_data["characters"]] == ["Recovered Hero"]
 
 
 async def test_debug_award_grants_all_adventure_awards():
@@ -926,14 +923,15 @@ async def test_regenerate_visual_updates_protagonist_image(client: AsyncClient, 
     assert resp.status_code == 200, resp.text
     data = resp.json()
     assert data["image_url"] == "/data/adventures/generated/protagonist.png"
-    assert captured["entity_id"] == ids["avatar_id"]
+    # An unknown target id draws the preselected character (the old avatar row: HERO).
+    assert captured["entity_id"] == "HERO"
     assert captured["entity_type"] == "PROTAGONIST"
     assert "Portrait of character" in captured["prompt"]
 
     async with TestSessionLocal() as session:
-        avatar = await session.get(Avatar, ids["avatar_id"])
-        assert avatar is not None
-        assert avatar.profile_image == "/data/adventures/generated/protagonist.png"
+        hero = await template_character(session, ids["adventure_id"])
+        assert hero is not None
+        assert hero.profile_image == "/data/adventures/generated/protagonist.png"
 
 
 async def test_regenerate_visual_injects_style_and_tone(client: AsyncClient, monkeypatch):
@@ -1115,7 +1113,7 @@ async def test_upload_visual_updates_protagonist_image(client: AsyncClient):
     data = resp.json()
     assert data["status"] == "uploaded"
     assert data["target_type"] == "protagonist"
-    assert f"/protagonist/{ids['avatar_id']}_" in data["image_url"]
+    assert "/protagonist/HERO_" in data["image_url"]
     assert data["image_url"].endswith(".png")
 
     debug_resp = await client.get(f"/api/adventures/{ids['adventure_id']}/debug")

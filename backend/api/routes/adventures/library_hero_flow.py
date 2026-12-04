@@ -47,7 +47,7 @@ def can_redraw_portrait(user: User) -> bool:
 
 async def library_cards(db: AsyncSession, adventure: Any, user: User) -> list[dict[str, Any]]:
     """The user's library characters as selection cards, or ``[]`` without ``allow_library``."""
-    _presets, selection, _extras = hero_data(adventure)
+    _characters, selection = hero_data(adventure)
     if not selection["allow_library"]:
         return []
     result = await db.execute(
@@ -79,7 +79,7 @@ async def library_start_sheet(
     stored = normalize_sheet(character.sheet, sheet_id=character.id) if character else None
     if not stored:
         raise HTTPException(status_code=404, detail="Character not found.")
-    _presets, selection, _extras = hero_data(adventure)
+    _characters, selection = hero_data(adventure)
     sheet, _adjusted, _dropped = effective_library_sheet(
         stored, selection, await reference_ids(db, adventure)
     )
