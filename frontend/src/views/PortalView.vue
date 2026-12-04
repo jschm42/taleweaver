@@ -409,6 +409,7 @@ onUnmounted(() => {
       :is-mobile-open="isMobileSidebarOpen"
       @section="pushSection($event)"
       @admin="router.push('/admin')"
+      @characters="router.push({ name: 'characters' })"
       @about="showAboutModal = true"
       @close-mobile="closeMobileSidebar"
     />

@@ -1,6 +1,6 @@
 # Selectable Protagonists & Character Library
 
-Status: phase 1 implemented (presets, selection, kit extras, `{hero}`, `tw.player`); phases 2-4 proposed.
+Status: phase 1 implemented (presets, selection, kit extras, `{hero}`, `tw.player`); phase 2 implemented (character library); phases 3-4 proposed.
 
 Today an adventure has exactly one protagonist. With this feature the player **picks one hero
 when a session starts**: one of the adventure's presets, or a character from their own
@@ -217,55 +217,75 @@ original portrait and are only logged.
 
 ## 6. Character library
 
+Implemented in phase 2. A player keeps up to 50 heroes of their own outside any adventure.
+
 ### 6.1 Model
 
-`UserCharacter` replaces the unused legacy `Character` model (`backend/models/character.py`,
-`backend/api/routes/characters.py`, no frontend user):
+`UserCharacter` (`backend/models/user_character.py`, table `user_characters`) replaces the
+unused legacy `Character` model (`backend/models/character.py`, `backend/api/routes/characters.py`,
+both removed; they had no frontend user):
 
 | Column | Content |
 | --- | --- |
-| `id` | UUID v7 |
-| `user_id` | owner |
-| `sheet` | JSON, a `CharacterSheet` |
-| `image_style` | last style used for the portrait (catalog id or free text) |
+| `id` | UUID v7; also the sheet's `id` |
+| `user_id` | owner (cascade delete) |
+| `sheet` | JSON, a `CharacterSheet` (the hero preset shape, `engine/characters/sheet.py`) |
+| `image_style` | last style used for the portrait (catalog name/id or free text) |
 | timestamps | |
 
-The migration drops the `characters` table (it has no frontend and no known data worth keeping;
-verify before dropping).
+Migration `a7c9e1b3d5f7` creates `user_characters` and drops the legacy `characters` table only
+when it is empty; a table with rows is left alone.
 
-### 6.2 API (`backend/api/routes/user_characters.py`)
+### 6.2 API
+
+Routes: `backend/api/routes/user_characters.py` (CRUD, duplicate, `.twe`),
+`user_character_portrait.py` (portraits), `user_character_access.py` (owner check). Domain logic:
+`backend/engine/characters/library.py`.
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET/POST /api/characters` | list / create |
+| `GET/POST /api/characters` | list (last changed first) / create (`{sheet}`, a name is required) |
 | `GET/PUT/DELETE /api/characters/{id}` | read / update / delete (owner only, else `404`) |
-| `POST /api/characters/{id}/portrait/generate` | draw the portrait with `{image_style, prompt?}` |
-| `POST /api/characters/{id}/portrait/upload` | upload a portrait (Pillow check, PNG/JPEG/WEBP) |
+| `POST /api/characters/{id}/duplicate` | copy incl. portrait, name gets " (copy)" |
+| `POST /api/characters/{id}/portrait/generate` | draw the portrait with `{image_style?, prompt?, use_advanced_model?}` |
+| `POST /api/characters/{id}/portrait/upload` | upload a portrait (Pillow check, PNG/JPEG/WEBP, at most 8 MB) |
 | `GET /api/characters/{id}/export` | `.twe` download |
-| `POST /api/characters/import` | `.twe` upload, creates a new library character |
+| `POST /api/characters/import` | `.twe` upload, creates a new library character; returns `warnings` |
+
+The client never sets `profile_image`: `PUT` keeps the stored portrait, which changes only
+through the portrait endpoints, duplicate and import. The style resolves like an adventure's
+(`resolve_style_instruction`: catalog entry by name or id, else the text itself). Without a
+prompt, the portrait prompt is built from name, role and appearance (or description).
 
 Portraits are stored under `data/characters/<user_id>/<uuid>.<ext>`, built only with
-`backend.utils.path_security.safe_data_path`; the user id is never taken from the request.
+`backend.utils.path_security.safe_data_path`; the user id is the authenticated user's, never
+taken from the request. A replaced or deleted portrait is removed only when it lies in that folder.
+`MediaEngine.generate_entity_image` takes a `target_dir` for this.
 
 ### 6.3 `.twe`
 
-`kind: "protagonist"` bundles carry a `CharacterSheet` in `entity`. Older protagonist bundles
-(with `starting_inventory` etc.) import fine; item fields are dropped with a warning. The
-adventure editor's protagonist import/export becomes preset import/export.
+`kind: "protagonist"` bundles carry a `CharacterSheet` in `entity` (without `id` and
+`profile_image`; the portrait is the bundle image). Older protagonist bundles import too:
+talents and special actions inside `stats` move up, `max_hp` / `max_stamina` / `max_mana`
+become the start vitals, and `starting_inventory` / `starting_equipment` are dropped with a
+warning (an adventure's starting kit gives the items). Other bundle kinds are rejected. Format:
+`docs/specs/entity_bundle_format.md`.
 
-### 6.4 Character editor
+### 6.4 "My characters" pages
 
-`frontend/src/components/characters/CharacterSheetEditor.vue`, used in:
+A Workbench page outside the adventure editor, linked from the portal sidebar ("My characters"):
 
-- **My Characters** (new top-level route, outside the adventure editor): list, create,
-  duplicate, delete, `.twe` import/export, portrait generation with a **style picker** (the
-  admin style catalog plus free text) and an editable prompt, upload.
-- **Adventure editor → Cast page** (replaces the protagonist page): presets, `character_selection`
-  settings, starting kit with tag extras, `known_tags`. Portraits there use the adventure's
-  style, as today.
-- The selection screen (read-only card view).
+- `/characters` (`views/CharacterLibraryView.vue`, `components/characters/CharacterOverview.vue`):
+  cards with portrait, role, teaser and tags; "New character" (name prompt) and "Import .twe".
+- `/characters/:characterId` (`components/characters/CharacterEditor.vue`): the hero form of the
+  adventure editor (`HeroPresetForm.vue`) as a draft saved through the save bar; "Export .twe",
+  "Duplicate", "Delete character"; portrait upload and "Draw" with the style picker
+  (`CharacterPortraitModal.vue`: the admin style catalog plus free text, an optional prompt and
+  the advanced image model switch). Portrait actions need saved changes first.
 
-The editor follows the Workbench UI rules (`.claude/rules/frontend-ui.md`).
+State: `composables/useCharacterLibrary.ts`, API: `services/characterLibraryService.ts`.
+Library heroes do not yet appear in adventures (phase 3). The adventure editor's protagonist
+`.twe` import/export is unchanged.
 
 ---
 
@@ -352,7 +372,7 @@ preset (it would read wrong for the others).
 1. **Presets & selection** *(done)*: hybrid columns (section 3.1), `CharacterSheet`, starting kit
    tag extras, `choose` mode, selection screen, `{hero}` placeholders, new `tw.player` members,
    manifest import/export, editor panel.
-2. **Character library**: `UserCharacter`, API, My Characters page with the editor and style
+2. **Character library** *(done)*: `UserCharacter`, API, My Characters page with the editor and style
    picker, `.twe`.
 3. **Library heroes in adventures**: `allow_library`, `stat_rules` clamping, talent filtering,
    portrait redraw at session start.

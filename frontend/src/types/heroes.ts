@@ -73,3 +73,23 @@ export interface HeroCastUpdate {
   selection?: Partial<HeroSelection>
   kit_extras?: KitExtra[]
 }
+
+/** A character of the player's library; `sheet` has the shape of a hero preset. */
+export interface LibraryCharacter {
+  id: string
+  sheet: HeroPreset
+  /** The image style of the last drawn portrait (catalog name or free text). */
+  image_style: string | null
+  updated_at: string
+}
+
+export interface LibraryCharacterImport extends LibraryCharacter {
+  /** Data of an older bundle that was dropped (e.g. starting items). */
+  warnings: string[]
+}
+
+export interface PortraitRequest {
+  image_style?: string
+  prompt?: string
+  use_advanced_model?: boolean
+}

@@ -350,9 +350,12 @@ tests = [
     "test_debug_map_navigation.py",
     "test_map_engine.py",
     "test_selectable_heroes.py",
+    "test_character_library.py",
 ]
 sources = [
     "backend/engine/characters/*",
+    "backend/api/routes/user_character*.py",
+    "backend/models/user_character.py",
     "backend/api/routes/adventures/hero_routes.py",
     "backend/api/routes/adventures/editing/hero_*.py",
     "backend/services/adventure_library/*",
@@ -431,7 +434,6 @@ sources = [
     "backend/api/routes/settings_normalization.py",
     "backend/api/routes/narrator_voices_api.py",
     "backend/api/routes/avatars.py",
-    "backend/api/routes/characters.py",
     "backend/static/*",
 ]
 

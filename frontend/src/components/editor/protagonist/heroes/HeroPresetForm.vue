@@ -14,11 +14,20 @@ import { cleanTags } from './heroCast'
 
 const preset = defineModel<HeroPreset>({ required: true })
 
-const props = defineProps<{
-  knownTags: string[]
-  /** Portrait actions need the preset saved on the server first. */
-  isSaved: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    knownTags: string[]
+    /** Portrait actions need the preset saved on the server first. */
+    isSaved: boolean
+    /** Hint under the vitals; the library has its own. */
+    note?: string
+    deleteLabel?: string
+  }>(),
+  {
+    note: 'Talents and special actions of a preset come from an imported manifest; the starting kit is shared by all heroes.',
+    deleteLabel: 'Delete hero',
+  },
+)
 
 const emit = defineEmits<{
   'draw-portrait': []
@@ -63,7 +72,7 @@ function setNumber(key: (typeof NUMBER_FIELDS)[number]['key'], raw: string): voi
         </span>
         <UiButton size="sm" variant="ai" :icon="ImagePlus" :disabled="!props.isSaved" @click="emit('draw-portrait')">Draw</UiButton>
         <UiButton size="sm" :icon="Upload" :disabled="!props.isSaved" @click="emit('upload-portrait')">Upload</UiButton>
-        <p v-if="!props.isSaved" class="wb-hint max-w-28 text-center">Save the hero first.</p>
+        <p v-if="!props.isSaved" class="wb-hint max-w-28 text-center">Save your changes first.</p>
       </div>
       <div class="grid flex-1 gap-4 md:grid-cols-2">
         <UiField label="Name" required>
@@ -104,12 +113,12 @@ function setNumber(key: (typeof NUMBER_FIELDS)[number]['key'], raw: string): voi
           <UiInput type="number" size="sm" :model-value="String(preset[field.key])" @update:model-value="setNumber(field.key, String($event))" />
         </UiField>
       </div>
-      <p class="wb-hint mt-2">Talents and special actions of a preset come from an imported manifest; the starting kit is shared by all heroes.</p>
+      <p class="wb-hint mt-2">{{ props.note }}</p>
     </UiSection>
 
     <div class="flex items-center justify-between">
       <span class="wb-mono text-wb-muted">{{ preset.id }}</span>
-      <UiButton size="sm" variant="danger" :icon="Trash2" @click="emit('delete')">Delete hero</UiButton>
+      <UiButton size="sm" variant="danger" :icon="Trash2" @click="emit('delete')">{{ props.deleteLabel }}</UiButton>
     </div>
   </div>
 </template>

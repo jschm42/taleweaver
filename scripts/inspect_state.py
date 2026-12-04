@@ -22,6 +22,7 @@ Usage:
 
 import argparse
 import asyncio
+import contextlib
 import json
 import os
 import sys
@@ -34,11 +35,10 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 if sys.platform == "win32":
-    try:
+    # Older consoles may lack reconfigure(); the default encoding then stays.
+    with contextlib.suppress(AttributeError, OSError):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
 
 from sqlalchemy import desc, func, select, text
 
@@ -47,12 +47,12 @@ from backend.core.database import AsyncSessionLocal
 from backend.engine.adventures.adventure_importer import AdventureTemplateImporter
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
-from backend.models.character import Character
 from backend.models.chat import ChatMessage
 from backend.models.game_session import GameSession
 from backend.models.session_checkpoint import SessionCheckpoint
 from backend.models.session_state import SessionState
 from backend.models.user import User
+from backend.models.user_character import UserCharacter
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 
 
@@ -133,7 +133,7 @@ async def cmd_db_status(args):
             ("game_sessions", GameSession),
             ("session_states", SessionState),
             ("avatars", Avatar),
-            ("characters", Character),
+            ("user_characters", UserCharacter),
             ("chat_messages", ChatMessage),
             ("session_checkpoints", SessionCheckpoint),
             ("world_scenes", WorldScene),

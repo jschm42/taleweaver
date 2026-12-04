@@ -13,6 +13,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'section', section: Section): void
   (e: 'admin'): void
+  (e: 'characters'): void
   (e: 'about'): void
   (e: 'close-mobile'): void
 }>()
@@ -96,6 +97,14 @@ function itemClass(active: boolean): string {
         >
           <i :class="['ra', item.icon]" class="text-lg w-5 text-center"></i>
           <span class="font-fantasy font-bold text-[15px] tracking-wider" :class="isCollapsed ? 'lg:hidden' : ''">{{ item.label }}</span>
+        </button>
+        <button
+          :class="[itemClass(false), isCollapsed ? 'lg:justify-center lg:px-0' : '']"
+          :title="isCollapsed ? 'My characters' : undefined"
+          @click="emit('characters'); emit('close-mobile')"
+        >
+          <i class="ra ra-player text-lg w-5 text-center"></i>
+          <span class="font-fantasy font-bold text-[15px] tracking-wider" :class="isCollapsed ? 'lg:hidden' : ''">My characters</span>
         </button>
         <button
           v-if="props.isAdmin"

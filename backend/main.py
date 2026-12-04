@@ -32,7 +32,6 @@ from backend.api.routes import (
     auth_api,
     avatars,
     catalog_defaults_api,
-    characters,
     config_api,
     data,
     leaderboard_api,
@@ -46,6 +45,7 @@ from backend.api.routes import (
     tts_openai_compatible_api,
     tts_stream_api,
     tts_voices_api,
+    user_characters,
     users_api,
     voice_map_api,
 )
@@ -217,7 +217,7 @@ app.include_router(setup_wizard_api.router, prefix="/api")
 app.include_router(model_discovery_api.router, prefix="/api")
 app.include_router(adventures.router, prefix="/api")
 app.include_router(avatars.router, prefix="/api")
-app.include_router(characters.router, prefix="/api")
+app.include_router(user_characters.router, prefix="/api")
 app.include_router(data.router, prefix="/api")
 app.include_router(map_api.router, prefix="/api")
 app.include_router(auth_api.router, prefix="/api")
