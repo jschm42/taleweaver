@@ -76,3 +76,8 @@ export function cleanTags(tags: string[]): string[] {
     .filter((tag) => /^[a-z0-9_-]{1,32}$/.test(tag))
   return [...new Set(clean)].slice(0, 12)
 }
+
+/** The hero preset `id` of the adventure, if it is one (the portrait dialog shows its texts). */
+export function findPreset(adventure: AdventureRecord, id: string): HeroPreset | undefined {
+  return ((adventure?.character_presets ?? []) as HeroPreset[]).find((p) => p.id === id)
+}

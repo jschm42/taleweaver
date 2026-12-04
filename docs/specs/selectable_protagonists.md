@@ -113,11 +113,16 @@ The `.twe` bundle stays the exchange format for single library characters (secti
 ### 3.3 Editor
 
 Protagonist page, panel **Selectable heroes** (`components/editor/protagonist/heroes/`): the mode,
-preselected hero, the protagonist's tags and teaser, known tags, the preset list and form, and the
-kit extras; saved through the save bar with `PUT /api/adventures/{template_id}/editor/heroes`
-(`editing/hero_cast_routes.py`, all three parts optional). Preset portraits use the protagonist
-visual endpoints (regenerate, upload, suggest prompt) with `target_id` = preset id
-(`editing/hero_preset_target.py`); a preset must be saved before its portrait can be drawn.
+preselected hero, the protagonist's tags and teaser, known tags, the preset list and the kit
+extras; saved through the save bar with `PUT /api/adventures/{template_id}/editor/heroes`
+(`editing/hero_cast_routes.py`, all three parts optional). A preset card opens the hero's own
+page (route `adventure-editor-hero`, `/adventures/{id}/editor/heroes/{hero_id}`,
+`components/editor/pages/HeroDetailPage.vue`) with breadcrumb, previous / next, the hero form,
+its own save bar and delete; it saves only `presets`. "New hero" asks for a name, stores the
+preset at once and opens its page. Preset portraits use the protagonist visual endpoints
+(regenerate, upload, suggest prompt) with `target_id` = preset id
+(`editing/hero_preset_target.py`); the draw dialog shows the preset's description and
+appearance, and unsaved changes must be saved before a portrait can be drawn.
 
 ---
 
@@ -312,13 +317,14 @@ The adventure editor's protagonist `.twe` import/export is unchanged.
 
 ### 6.5 AI character generation
 
-Every hero form (library characters and the editor's presets) has a collapsed **Generate with
-AI** block (`components/characters/CharacterGenerator.vue`, open on a form without role and
-description): the author describes the character, "Suggest an idea" / "Improve description"
+Every hero form (library characters and the editor's presets) starts with a **Generate with AI**
+block (`components/characters/CharacterGenerator.vue`, always in view; on an editor preset with
+the switch "Use the adventure's setting"): the author describes the character, "Suggest an idea" / "Improve description"
 writes or enriches that text, and "Generate character" fills name (an existing name is kept),
 role, teaser, description, goal, personality, appearance keywords, tags, vitals and attributes
 into the draft. A filled profile is replaced only after a confirmation; nothing is stored until
-the save bar saves. Id, portrait, voice and talents stay.
+the save bar saves. Id, portrait, voice and talents stay. While a request runs, the form's fields are
+locked; a click on the portrait shows it in full size.
 
 Both tasks run on the small model (`engine/characters/sheet_generator.py`: `CharacterDraftSchema`,
 prompts; `api/routes/character_generation_flow.py`). Without a configured model the endpoints

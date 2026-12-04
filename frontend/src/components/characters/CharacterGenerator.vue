@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * AI help on a hero form: the author describes the character, may let the AI suggest or
+ * AI help on a hero form, always in view: the author describes the character, may let the AI suggest or
  * improve that description, and generates a full sheet from it. Inside an adventure a switch
  * decides whether the adventure's setting shapes the character. The sheet goes into the
  * form's draft (reviewed and saved through the save bar); a filled profile is replaced only
@@ -12,7 +12,6 @@ import type { CharacterGenerator, GeneratedCharacter } from '@/types/heroes'
 import { useConfirm } from '@/composables/useDialogs'
 import { useToast } from '@/composables/useToast'
 import UiButton from '@/components/ui/UiButton.vue'
-import UiDisclosure from '@/components/ui/UiDisclosure.vue'
 import UiField from '@/components/ui/UiField.vue'
 import UiTextarea from '@/components/ui/UiTextarea.vue'
 import UiToggle from '@/components/ui/UiToggle.vue'
@@ -36,7 +35,6 @@ const emit = defineEmits<{
 const confirm = useConfirm()
 const toast = useToast()
 
-const open = ref(!props.hasProfile)
 const prompt = ref('')
 const useSetting = ref(true)
 const suggesting = ref(false)
@@ -91,27 +89,29 @@ async function generate(): Promise<void> {
 </script>
 
 <template>
-  <UiDisclosure v-model:open="open" label="Generate with AI" hint="Describe the character, the AI fills in the form">
-    <div class="space-y-3 rounded-xl border border-wb-line bg-wb-sunken p-4">
-      <UiField
-        label="Character description"
-        hint="Who they are, origin, strengths, flaws. Leave empty for a surprise."
-        :count="prompt.length"
-        :max-length="MAX_PROMPT"
-      >
-        <UiTextarea v-model="prompt" :disabled="busy" :rows="3" auto-grow :maxlength="MAX_PROMPT" placeholder="e.g. A retired smuggler with a wooden leg who still owes the harbor guild money" />
-      </UiField>
-      <UiToggle
-        v-if="props.generator.withSetting"
-        v-model="useSetting"
-        :disabled="busy"
-        label="Use the adventure's setting"
-        description="The adventure's world, tone and plot shape the character."
-      />
-      <div class="flex flex-wrap gap-2">
-        <UiButton size="sm" variant="ai" :icon="Lightbulb" :loading="suggesting" :disabled="busy" @click="suggest">{{ ideaLabel }}</UiButton>
-        <UiButton size="sm" variant="ai" :icon="Sparkles" :loading="generating" :disabled="busy" @click="generate">Generate character</UiButton>
-      </div>
+  <section class="space-y-3 rounded-xl border border-wb-line bg-wb-sunken p-4" aria-label="Generate with AI">
+    <div>
+      <h3 class="wb-subheading">Generate with AI</h3>
+      <p class="wb-hint">Describe the character, the AI fills in the form.</p>
     </div>
-  </UiDisclosure>
+    <UiField
+      label="Character description"
+      hint="Who they are, origin, strengths, flaws. Leave empty for a surprise."
+      :count="prompt.length"
+      :max-length="MAX_PROMPT"
+    >
+      <UiTextarea v-model="prompt" :disabled="busy" :rows="3" auto-grow :maxlength="MAX_PROMPT" placeholder="e.g. A retired smuggler with a wooden leg who still owes the harbor guild money" />
+    </UiField>
+    <UiToggle
+      v-if="props.generator.withSetting"
+      v-model="useSetting"
+      :disabled="busy"
+      label="Use the adventure's setting"
+      description="The adventure's world, tone and plot shape the character."
+    />
+    <div class="flex flex-wrap gap-2">
+      <UiButton size="sm" variant="ai" :icon="Lightbulb" :loading="suggesting" :disabled="busy" @click="suggest">{{ ideaLabel }}</UiButton>
+      <UiButton size="sm" variant="ai" :icon="Sparkles" :loading="generating" :disabled="busy" @click="generate">Generate character</UiButton>
+    </div>
+  </section>
 </template>

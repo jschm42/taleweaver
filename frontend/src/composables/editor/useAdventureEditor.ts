@@ -36,6 +36,7 @@ import {
   isValidEditorId,
 } from '@/utils/editor_utils'
 import type { DynamicGenerationConfig } from '@/components/editor/DynamicGenerationSection.vue'
+import { findPreset } from '@/components/editor/protagonist/heroes/heroCast'
 
 export interface AdventureEditorProps {
   adventureId: string
@@ -1803,7 +1804,7 @@ function downloadVisualAsset(imagePath: string | null | undefined, filenameLabel
 
 function getVisualAppearance(kind: any, id: string): string {
   if (!debugData.value) return ''
-  if (kind === 'protagonist') return debugData.value.protagonist?.appearance || ''
+  if (kind === 'protagonist') return (findPreset(debugData.value.adventure, id) ?? debugData.value.protagonist)?.appearance || ''
   if (kind === 'npc') return (debugData.value.npcs || []).find((n: any) => n.id === id)?.appearance || ''
   if (kind === 'cover') return debugData.value.adventure?.cover_appearance || ''
   if (kind === 'object') return (debugData.value.objects || []).find((o: any) => o.id === id)?.appearance || ''
@@ -1827,7 +1828,7 @@ function getVisualDescription(kind: any, id: string) {
   if (!debugData.value) return ''
   if (kind === 'cover') return debugData.value.adventure?.plot || debugData.value.adventure?.original_prompt || ''
   if (kind === 'protagonist') {
-    const base = debugData.value.protagonist?.description || ''
+    const base = (findPreset(debugData.value.adventure, id) ?? debugData.value.protagonist)?.description || ''
     const plot = debugData.value.adventure?.plot || ''
     return plot ? `${base}\n\nNarrative context: ${plot}` : base
   }

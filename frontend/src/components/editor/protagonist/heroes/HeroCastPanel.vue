@@ -1,19 +1,20 @@
 <script setup lang="ts">
 /**
  * "Selectable heroes" tab of the Protagonist page: whether the player picks a hero at session
- * start, the hero presets next to the protagonist (the default hero) and the starting kit's tag
- * extras. Edited as one draft, saved through the save bar.
+ * start, the list of hero presets next to the protagonist (the default hero; each preset is
+ * edited on its own page, HeroDetailPage) and the starting kit's tag extras. Selection and kit
+ * are one draft, saved through the save bar; "New hero" stores the preset at once.
  * Spec: docs/specs/selectable_protagonists.md.
  */
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { Plus, UserRound } from 'lucide-vue-next'
 import { api } from '@/composables/useApi'
 import { useEditor } from '@/composables/editor/editorContext'
-import { useConfirm, usePrompt } from '@/composables/useDialogs'
+import { usePrompt } from '@/composables/useDialogs'
 import { useDraft } from '@/composables/useDraft'
 import { useToast } from '@/composables/useToast'
 import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
-import type { CharacterGenerator } from '@/types/heroes'
 import { getImageUrl } from '@/utils/game_icons'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCard from '@/components/ui/UiCard.vue'
@@ -23,34 +24,26 @@ import UiMultiCombobox from '@/components/ui/UiMultiCombobox.vue'
 import UiSaveBar from '@/components/ui/UiSaveBar.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
-import HeroPresetForm from './HeroPresetForm.vue'
 import KitExtrasEditor from './KitExtrasEditor.vue'
 import LibraryHeroSettings from './LibraryHeroSettings.vue'
-import { DEFAULT_HERO_ID, MAX_PRESETS, castOf, cleanTags, newPreset, type HeroCastDraft } from './heroCast'
+import { DEFAULT_HERO_ID, MAX_PRESETS, castOf, cleanTags, newPreset } from './heroCast'
 
 const editor = useEditor()
-const confirm = useConfirm()
+const router = useRouter()
 const prompt = usePrompt()
 const toast = useToast()
 
 const adventure = computed(() => editor.debugData?.adventure as Record<string, unknown> | undefined)
-const { draft, isDirty, changedCount, isSaving, reset, commit } = useDraft<HeroCastDraft>(() => castOf(adventure.value))
+const presets = computed(() => castOf(adventure.value).presets)
+const { draft, isDirty, changedCount, isSaving, reset, commit } = useDraft(() => {
+  const { selection, kitExtras } = castOf(adventure.value)
+  return { selection, kitExtras }
+})
 useUnsavedGuard(isDirty)
-
-const selectedId = ref('')
-const savedIds = computed(() => new Set(castOf(adventure.value).presets.map((p) => p.id)))
-const selectedIndex = computed(() => draft.value.presets.findIndex((p) => p.id === selectedId.value))
 const defaultHeroName = computed(() => String(editor.debugData?.protagonist?.name || 'Protagonist'))
 const itemIds = computed(() =>
   ((editor.debugData?.objects ?? []) as { id?: string }[]).map((o) => String(o.id || '')).filter(Boolean),
 )
-
-/** AI presets for this adventure; its known tags and (switchable) setting shape them. */
-const heroGenerator: CharacterGenerator = {
-  withSetting: true,
-  generate: (request) => api.generateHero(editor.adventureId, request),
-  suggest: (request) => api.suggestHeroIdea(editor.adventureId, request),
-}
 
 const modeOptions = [
   { value: 'fixed' as const, label: 'Fixed hero' },
@@ -58,7 +51,7 @@ const modeOptions = [
 ]
 const defaultHeroOptions = computed(() => [
   { value: DEFAULT_HERO_ID, label: `${defaultHeroName.value} (protagonist)` },
-  ...draft.value.presets.map((p) => ({ value: p.id, label: p.name || p.id })),
+  ...presets.value.map((p) => ({ value: p.id, label: p.name || p.id })),
 ])
 const knownTags = computed({
   get: () => draft.value.selection.known_tags,
@@ -73,6 +66,11 @@ const defaultTags = computed({
   },
 })
 
+function openHero(id: string): void {
+  void router.push({ name: 'adventure-editor-hero', params: { adventureId: editor.adventureId, heroId: id } })
+}
+
+/** Stores the new preset right away (selection and kit edits stay in the draft) and opens it. */
 async function addPreset(): Promise<void> {
   const name = await prompt({
     title: 'New hero',
@@ -81,42 +79,21 @@ async function addPreset(): Promise<void> {
     validate: (v) => (v.trim() ? null : 'Enter a name.'),
   })
   if (!name) return
-  const taken = new Set(draft.value.presets.map((p) => p.id))
-  const preset = newPreset(name.trim(), taken)
-  draft.value.presets.push(preset)
-  selectedId.value = preset.id
-}
-
-async function deletePreset(index: number): Promise<void> {
-  const preset = draft.value.presets[index]
-  const ok = await confirm({
-    title: `Delete ${preset.name || preset.id}?`,
-    message: 'The hero is removed when you save. Running sessions keep playing it.',
-    confirmLabel: 'Delete hero',
-    danger: true,
-  })
-  if (!ok) return
-  draft.value.presets.splice(index, 1)
-  if (draft.value.selection.default_hero_id === preset.id) draft.value.selection.default_hero_id = DEFAULT_HERO_ID
-  selectedId.value = ''
-}
-
-function portraitAction(kind: 'draw' | 'upload'): void {
-  const preset = draft.value.presets[selectedIndex.value]
-  if (!preset) return
-  if (kind === 'draw') editor.openRegenerateDialog('protagonist', preset.id, preset.name)
-  else editor.openUploadPicker('protagonist', preset.id, preset.name)
+  const preset = newPreset(name.trim(), new Set(presets.value.map((p) => p.id)))
+  try {
+    await api.saveHeroCast(editor.adventureId, { presets: [...presets.value, preset] })
+    await editor.fetchDebugInfo()
+  } catch (error: unknown) {
+    toast.error(error instanceof Error ? error.message : 'Failed to add the hero.')
+    return
+  }
+  openHero(preset.id)
 }
 
 async function save(): Promise<void> {
-  if (draft.value.presets.some((p) => !p.name.trim())) {
-    toast.warn('Every hero needs a name.')
-    return
-  }
   try {
     await commit(async (value) => {
       await api.saveHeroCast(editor.adventureId, {
-        presets: value.presets,
         selection: value.selection,
         kit_extras: value.kitExtras.map((e) => ({ ...e, tag: cleanTags([e.tag])[0] ?? '' })),
       })
@@ -159,14 +136,11 @@ async function save(): Promise<void> {
     <UiCard title="Heroes" description="Presets the player can pick besides the protagonist.">
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <button
-          v-for="preset in draft.presets"
+          v-for="preset in presets"
           :key="preset.id"
           type="button"
-          :class="[
-            'flex items-center gap-3 rounded-md border bg-wb-surface p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wb-accent',
-            preset.id === selectedId ? 'border-wb-accent' : 'border-wb-line hover:border-wb-line-strong',
-          ]"
-          @click="selectedId = preset.id"
+          class="flex items-center gap-3 rounded-md border border-wb-line bg-wb-surface p-2 text-left hover:border-wb-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wb-accent"
+          @click="openHero(preset.id)"
         >
           <span class="flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-wb-sunken">
             <img v-if="preset.profile_image" :src="getImageUrl(preset.profile_image) || preset.profile_image" alt="" class="h-full w-full object-cover" />
@@ -178,22 +152,10 @@ async function save(): Promise<void> {
           </span>
         </button>
       </div>
-      <p v-if="!draft.presets.length" class="wb-hint">
+      <p v-if="!presets.length" class="wb-hint">
         No presets yet: {{ draft.selection.allow_library ? 'the protagonist and the players\' own characters can be played' : 'only the protagonist can be played' }}.
       </p>
-      <UiButton class="mt-3" size="sm" :icon="Plus" :disabled="draft.presets.length >= MAX_PRESETS" @click="addPreset">New hero</UiButton>
-    </UiCard>
-
-    <UiCard v-if="selectedIndex >= 0" :title="draft.presets[selectedIndex].name || draft.presets[selectedIndex].id">
-      <HeroPresetForm
-        v-model="draft.presets[selectedIndex]"
-        :known-tags="draft.selection.known_tags"
-        :is-saved="savedIds.has(draft.presets[selectedIndex].id) && !isDirty"
-        :generator="heroGenerator"
-        @draw-portrait="portraitAction('draw')"
-        @upload-portrait="portraitAction('upload')"
-        @delete="deletePreset(selectedIndex)"
-      />
+      <UiButton class="mt-3" size="sm" :icon="Plus" :disabled="presets.length >= MAX_PRESETS" @click="addPreset">New hero</UiButton>
     </UiCard>
 
     <UiCard title="Players' own characters" description="Let players start with a character from their library.">

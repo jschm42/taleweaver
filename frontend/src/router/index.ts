@@ -57,6 +57,13 @@ const router = createRouter({
       props: true,
     },
     {
+      // Detail page of a selectable hero preset (docs/specs/selectable_protagonists.md).
+      path: '/adventures/:adventureId/editor/heroes/:heroId',
+      name: 'adventure-editor-hero',
+      component: () => import('@/views/AdventureEditorView.vue'),
+      props: true,
+    },
+    {
       path: '/adventures/:adventureId/editor/exits/:exitId',
       name: 'adventure-editor-exit',
       component: () => import('@/views/AdventureEditorView.vue'),
