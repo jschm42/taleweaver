@@ -24,8 +24,20 @@ export interface HeroCard {
   unavailable_talents?: string[]
 }
 
+/**
+ * What players may play: the adventure's prepared characters, their own library characters
+ * (or one they create at the start), or both (the player picks the kind first).
+ */
+export type HeroSources = 'adventure' | 'library' | 'both'
+
 export interface HeroChoices {
+  hero_sources?: HeroSources
+  /** Applies to the prepared characters: `fixed` offers only the preselected one. */
   mode: 'fixed' | 'choose'
+  /** The start opens the selection instead of playing the preselected hero right away. */
+  ask?: boolean
+  /** The player may create a new own character on the selection screen. */
+  can_create?: boolean
   default_hero_id: string
   known_tags: string[]
   allow_library?: boolean
@@ -137,9 +149,11 @@ export interface CharacterGenerator {
 }
 
 export interface HeroSelection {
+  hero_sources: HeroSources
   mode: 'fixed' | 'choose'
   default_hero_id: string
   known_tags: string[]
+  /** Derived by the server from `hero_sources` (true unless `adventure`). */
   allow_library: boolean
   allow_portrait_redraw: boolean
   stat_rules: StatRules | null

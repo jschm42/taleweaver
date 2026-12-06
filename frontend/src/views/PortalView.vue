@@ -223,7 +223,7 @@ async function playSession(gameId: string) {
 const showEngineOutdatedModal = ref(false)
 const engineOutdatedTemplate = ref<AdventureTemplateSummary | null>(null)
 
-// Adventures in "choose" mode ask for the hero before the session starts.
+// Adventures that offer a choice of heroes (or own characters) ask before the session starts.
 const heroSelection = useHeroSelection((templateId, heroId, redrawPortrait) =>
   startSessionForTemplate(templateId, playSession, heroId, redrawPortrait),
 )
@@ -724,9 +724,11 @@ onUnmounted(() => {
         :is-open="heroSelection.isOpen.value"
         :adventure-title="heroSelection.adventureTitle.value"
         :choices="heroSelection.choices.value"
-        :is-starting="isStartingSession"
+        :template-id="heroSelection.templateId.value"
+        :is-starting="isStartingSession || heroSelection.isSavingNew.value"
         @close="heroSelection.close"
         @confirm="heroSelection.confirm"
+        @create="heroSelection.confirmNew"
       />
 
       <div

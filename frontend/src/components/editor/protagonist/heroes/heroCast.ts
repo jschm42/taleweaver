@@ -1,5 +1,5 @@
 /** Draft helpers for the adventure's characters (Protagonist page and character pages). */
-import type { AdventureCharacter, CharacterKit, HeroSelection } from '@/types/heroes'
+import type { AdventureCharacter, CharacterKit, HeroSelection, HeroSources } from '@/types/heroes'
 
 /** Reserved for the stand-in protagonist of an adventure without characters. */
 export const GHOST_HERO_ID = 'GHOST'
@@ -40,16 +40,25 @@ export function characterOf(raw: Partial<AdventureCharacter>): AdventureCharacte
   }
 }
 
+const HERO_SOURCES: HeroSources[] = ['adventure', 'library', 'both']
+
+/** What players may play; older data with only `allow_library` reads as both. */
+export function heroSourcesOf(selection: Partial<HeroSelection>): HeroSources {
+  if (selection.hero_sources && HERO_SOURCES.includes(selection.hero_sources)) return selection.hero_sources
+  return selection.allow_library === true ? 'both' : 'adventure'
+}
+
 export function castOf(adventure: AdventureRecord): HeroCastDraft {
   const selection = (adventure?.character_selection ?? {}) as Partial<HeroSelection>
   const characters = ((adventure?.character_presets ?? []) as Partial<AdventureCharacter>[]).map(characterOf)
   return {
     characters,
     selection: {
+      hero_sources: heroSourcesOf(selection),
       mode: selection.mode === 'choose' ? 'choose' : 'fixed',
       default_hero_id: selection.default_hero_id || characters[0]?.id || '',
       known_tags: [...(selection.known_tags ?? [])],
-      allow_library: selection.allow_library === true,
+      allow_library: heroSourcesOf(selection) !== 'adventure',
       allow_portrait_redraw: selection.allow_portrait_redraw === true,
       stat_rules: selection.stat_rules ? JSON.parse(JSON.stringify(selection.stat_rules)) : null,
       library_kit: copyKit(selection.library_kit),

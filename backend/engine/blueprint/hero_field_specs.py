@@ -81,6 +81,15 @@ HERO_WORLD_KEYS: dict[str, FieldSpec] = {
     ),
     "default_hero": FieldSpec("character_selection.default_hero_id", ident),
     "hero_tags": FieldSpec("character_selection.known_tags", hero_tags),
+    "hero_sources": FieldSpec(
+        "character_selection.hero_sources",
+        choice(
+            "adventure",
+            "library",
+            "both",
+            aliases={"prepared": "adventure", "own": "library", "players": "library"},
+        ),
+    ),
     "library_heroes": FieldSpec("character_selection.allow_library", boolean),
     "portrait_redraw": FieldSpec("character_selection.allow_portrait_redraw", boolean),
     "hero_attributes": FieldSpec("character_selection.stat_rules.attributes", attribute_range),

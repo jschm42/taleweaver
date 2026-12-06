@@ -88,6 +88,18 @@ def adventure_setting(adventure: Any) -> str:
     return "\n".join(line for line in lines if line)
 
 
+def player_setting(adventure: Any) -> str:
+    """What a player may know of the adventure (title, tone, teaser): no plot, no rules."""
+    tone = getattr(adventure, "selected_tone", None)
+    tone_name = tone.get("name") or tone.get("id") if isinstance(tone, dict) else ""
+    lines = [
+        f"Title: {adventure.title}",
+        f"Tone: {tone_name}" if tone_name else "",
+        f"Teaser: {clip(adventure.teaser, 600)}" if (adventure.teaser or "").strip() else "",
+    ]
+    return "\n".join(line for line in lines if line)
+
+
 def _language_line(language: Optional[str]) -> str:
     return language or "the language of the player's description (English if unclear)"
 

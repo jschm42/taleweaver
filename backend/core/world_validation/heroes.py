@@ -5,6 +5,8 @@ start with existing items; an older payload (a ``protagonist`` block plus item-f
 ``starting_kit_extras``, e.g. a freshly generated manifest) is checked through its protagonist
 (``entities.check_protagonist_items``) and its kit extras. In ``choose`` mode the author texts
 should say ``{hero}`` instead of one hero's literal name, which would read wrong for the others.
+An adventure played with own characters only (``hero_sources`` ``library``) needs no character of
+its own, and only the library kit counts as a starting kit there.
 """
 
 from __future__ import annotations
@@ -14,7 +16,12 @@ from typing import Any
 from backend.core.world_validation.context import ValidationContext, finding
 from backend.engine.characters.character import character_item_ids, kit_item_ids
 from backend.engine.characters.legacy_roster import upgrade_legacy_roster
-from backend.engine.characters.presets import is_roster, normalize_presets, normalize_selection
+from backend.engine.characters.presets import (
+    is_roster,
+    normalize_presets,
+    normalize_selection,
+    offers_prepared,
+)
 from backend.schemas.validation import ValidationFinding
 
 _TEXT_FIELDS = ("plot", "rules", "intro_text", "completed_condition", "gameover_condition")
@@ -46,7 +53,7 @@ def payload_roster(ctx: ValidationContext) -> tuple[list[dict[str, Any]], dict[s
 def common_starting_items(ctx: ValidationContext) -> set[str]:
     """Items every playable character starts with (the library kit counts when allowed)."""
     characters, selection = payload_roster(ctx)
-    kits = [character_item_ids(c) for c in characters]
+    kits = [character_item_ids(c) for c in characters] if offers_prepared(selection) else []
     if selection.get("allow_library"):
         kits.append(kit_item_ids(selection.get("library_kit") or {}, "inventory", "equipment"))
     return set.intersection(*kits) if kits else set()
@@ -55,7 +62,10 @@ def common_starting_items(ctx: ValidationContext) -> set[str]:
 def check_has_characters(ctx: ValidationContext) -> list[ValidationFinding]:
     """Only a roster payload can lack characters: an older one without a protagonist keeps the
     stored characters (generated manifests) or plays a stand-in (old adventures)."""
-    if not is_roster_payload(ctx) or payload_roster(ctx)[0]:
+    if not is_roster_payload(ctx):
+        return []
+    characters, selection = payload_roster(ctx)
+    if characters or not offers_prepared(selection):
         return []
     return [
         finding(
@@ -132,7 +142,8 @@ def check_kit_extra_items(ctx: ValidationContext) -> list[ValidationFinding]:
 
 def check_literal_hero_names(ctx: ValidationContext) -> list[ValidationFinding]:
     characters, selection = payload_roster(ctx)
-    if selection["mode"] != "choose" or len(characters) < 2:
+    several = selection["mode"] == "choose" and len(characters) > 1
+    if not several and not selection.get("allow_library"):
         return []
     names = [c["name"] for c in characters if len(c["name"].strip()) >= 3]
     hits = [
@@ -145,7 +156,7 @@ def check_literal_hero_names(ctx: ValidationContext) -> list[ValidationFinding]:
         finding(
             "warn",
             "literal_hero_name",
-            f"The adventure's {field} names the hero '{name}'; the player may pick "
+            f"The adventure's {field} names the hero '{name}'; the player may play "
             "another hero. Write {hero} instead.",
             location=f"adventure:{field}",
             hero_name=name,

@@ -526,7 +526,7 @@ int: 17
 inventory: LANTERN, CIPHER_BOOK
 ```
 
-Several heroes switch the session start to a selection screen (`hero_selection: choose` is implied). Each hero starts with its own items, stats and abilities; `LANTERN`, `LOCKPICK` and `CIPHER_BOOK` are normal `[Item]` blocks, and the items of the heroes not chosen leave the game at session start. Write plot and chapter texts with `{hero}` instead of a name, and give each hero a real path: a locked door that `LOCKPICK` opens can also have a cipher the scholar reads, checked in scripts with `tw.player.has_tag('scholar')`. `library_heroes: yes` also lets players bring their own characters, clamped to the `hero_*` limits.
+Several heroes switch the session start to a selection screen (`hero_selection: choose` is implied). Each hero starts with its own items, stats and abilities; `LANTERN`, `LOCKPICK` and `CIPHER_BOOK` are normal `[Item]` blocks, and the items of the heroes not chosen leave the game at session start. Write plot and chapter texts with `{hero}` instead of a name, and give each hero a real path: a locked door that `LOCKPICK` opens can also have a cipher the scholar reads, checked in scripts with `tw.player.has_tag('scholar')`. `library_heroes: yes` (the same as `hero_sources: both`) also lets players bring their own characters or create one at the start, clamped to the `hero_*` limits; `hero_sources: own` offers only those, and the `[Protagonist]` and `[Hero]` blocks are then not offered to players.
 
 ### An NPC who leaves the story
 

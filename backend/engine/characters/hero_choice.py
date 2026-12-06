@@ -1,10 +1,12 @@
 """Which heroes a session can start with.
 
-The adventure's characters come from ``roster.load_roster``; with ``allow_library`` the player's
-own library characters join as ``library:<id>`` (``library_heroes.py``). An adventure without
-characters is not playable: the selection says so (``playable``) and offers the Ghost
-(``GHOST``, ``roster.ghost_sheet``) as a card, and a start without a hero raises
-``NoCharactersError``.
+``character_selection.hero_sources`` decides the kinds: the adventure's prepared characters
+(``roster.load_roster``; in ``fixed`` mode only the preselected one), the player's own library
+characters as ``library:<id>`` (``library_heroes.py``, plus a new one the player creates at the
+start), or both, picked kind first. An adventure that offers prepared characters but has none
+is not playable: the selection says so (``playable``) and offers the Ghost (``GHOST``,
+``roster.ghost_sheet``) as a card, and a start without a hero raises ``NoCharactersError``. An
+adventure played with own characters only always needs a choice (``HeroChoiceRequiredError``).
 """
 
 from __future__ import annotations
@@ -12,7 +14,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from backend.engine.characters.library_heroes import library_character_id
-from backend.engine.characters.presets import find_preset
+from backend.engine.characters.presets import find_preset, offers_prepared
 from backend.engine.characters.roster import ghost_sheet
 from backend.engine.characters.sheet import ATTRIBUTES, GHOST_HERO_ID, VITALS
 
@@ -26,8 +28,18 @@ class UnknownHeroError(ValueError):
     """The requested hero is not offered by the adventure."""
 
 
+HERO_CHOICE_REQUIRED_MESSAGE = (
+    "This adventure is played with your own characters. Choose or create one when you start it "
+    "from the adventure list."
+)
+
+
 class NoCharactersError(ValueError):
     """The adventure has no character and the player did not choose the Ghost."""
+
+
+class HeroChoiceRequiredError(ValueError):
+    """Own characters only, and the start named none."""
 
 
 def character_card(character: dict[str, Any], source: str = "adventure") -> dict[str, Any]:
@@ -45,6 +57,22 @@ def character_card(character: dict[str, Any], source: str = "adventure") -> dict
     }
 
 
+def _prepared_cards(characters: list[dict[str, Any]], selection: dict[str, Any]) -> list[dict]:
+    """The adventure's characters on offer: none, the preselected one (``fixed``) or all."""
+    if not offers_prepared(selection):
+        return []
+    if not characters:
+        return [character_card(ghost_sheet(), source="ghost")]
+    if selection["mode"] == "fixed":
+        characters = [find_preset(characters, selection["default_hero_id"]) or characters[0]]
+    return [character_card(c) for c in characters]
+
+
+def _must_ask(selection: dict[str, Any], playable: bool, prepared: list[dict]) -> bool:
+    """The start shows the selection instead of playing the preselected hero right away."""
+    return not playable or selection["allow_library"] or len(prepared) > 1
+
+
 def hero_choices(
     adventure: Any,
     characters: list[dict[str, Any]],
@@ -52,23 +80,28 @@ def hero_choices(
     library_cards: Optional[list[dict[str, Any]]] = None,
     can_redraw: bool = False,
 ) -> dict[str, Any]:
-    """Selection payload: mode, preselected hero and one card per hero.
+    """Selection payload: the kinds on offer, the preselected hero and one card per hero.
 
     ``library_cards`` come from ``library_heroes.library_card`` (only with ``allow_library``);
-    ``can_redraw`` says whether image generation is ready for the portrait redraw.
+    ``can_redraw`` says whether image generation is ready for the portrait redraw. ``ask``
+    tells the client to open the selection (``can_create``: it may offer a new character).
     """
-    library_cards = library_cards or []
-    heroes = [character_card(c) for c in characters] + library_cards
-    if not characters:
-        heroes.append(character_card(ghost_sheet(), source="ghost"))
+    prepared = _prepared_cards(characters, selection)
+    library_cards = library_cards if selection["allow_library"] else []
+    heroes = prepared + library_cards
+    playable = bool(characters) or not offers_prepared(selection)
+    default_id = selection["default_hero_id"] if prepared and characters else ""
     return {
-        "mode": selection["mode"] if len(heroes) > 1 else "fixed",
-        "default_hero_id": selection["default_hero_id"] if characters else heroes[0]["id"],
+        "hero_sources": selection["hero_sources"],
+        "mode": selection["mode"] if len(prepared) > 1 else "fixed",
+        "ask": _must_ask(selection, playable, prepared),
+        "can_create": selection["allow_library"],
+        "default_hero_id": default_id or (heroes[0]["id"] if heroes else ""),
         "known_tags": selection["known_tags"],
         "allow_library": selection["allow_library"],
         "portrait_redraw": bool(selection["allow_portrait_redraw"] and can_redraw),
-        "playable": bool(characters),
-        "no_characters_message": "" if characters else NO_CHARACTERS_MESSAGE,
+        "playable": playable,
+        "no_characters_message": "" if playable else NO_CHARACTERS_MESSAGE,
         "heroes": heroes,
         # The selection screen wears the adventure's dialog skin (no session skin exists yet).
         "ui_theme": getattr(adventure, "ui_theme", None),
@@ -89,12 +122,17 @@ def resolve_hero_id(
 
     ``fixed`` mode (or no request) plays the preselected character; a library hero id is
     returned as given (the caller loads it for the current user only). ``GHOST`` is offered only
-    while the adventure has no character. Raises ``UnknownHeroError`` for an id not offered and
-    ``NoCharactersError`` when there is nothing to play.
+    while an adventure with prepared characters has none. Raises ``UnknownHeroError`` for an id
+    not offered, ``HeroChoiceRequiredError`` when only own characters are played and none was
+    named, and ``NoCharactersError`` when there is nothing to play.
     """
     wanted = str(requested or "").strip()
     if library_character_id(wanted):
         return _requested_library(selection, wanted)
+    if not offers_prepared(selection):
+        if wanted:
+            raise UnknownHeroError(wanted)
+        raise HeroChoiceRequiredError(HERO_CHOICE_REQUIRED_MESSAGE)
     if wanted.upper() == GHOST_HERO_ID:
         if characters:
             raise UnknownHeroError(wanted)

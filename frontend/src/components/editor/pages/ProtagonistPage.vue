@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
  * Characters page (nav "Protagonist"): a tile per playable character of the adventure, each
- * edited on its own page (CharacterDetailPage), plus the selection settings and the settings for
- * players' own library characters with their kit. Selection and library settings are one draft,
- * saved through the save bar; "New character" stores the character at once.
- * Without any character the adventure cannot be started (players may still play as Ghost).
+ * edited on its own page (CharacterDetailPage), plus who players may play (the prepared
+ * characters, their own characters, or both), the selection settings and the settings for
+ * players' own characters with their kit. These settings are one draft, saved through the save
+ * bar; "New character" stores the character at once. An adventure that offers prepared
+ * characters cannot be started without one (players may still play as Ghost).
  * Spec: docs/specs/selectable_protagonists.md.
  */
 import { computed } from 'vue'
@@ -23,6 +24,7 @@ import UiCard from '@/components/ui/UiCard.vue'
 import UiField from '@/components/ui/UiField.vue'
 import UiMultiCombobox from '@/components/ui/UiMultiCombobox.vue'
 import UiNotice from '@/components/ui/UiNotice.vue'
+import UiRadioCards from '@/components/ui/UiRadioCards.vue'
 import UiSaveBar from '@/components/ui/UiSaveBar.vue'
 import UiSection from '@/components/ui/UiSection.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
@@ -31,6 +33,7 @@ import ProtagonistEquipmentPanel from '@/components/editor/protagonist/Protagoni
 import ProtagonistInventoryPanel from '@/components/editor/protagonist/ProtagonistInventoryPanel.vue'
 import LibraryHeroSettings from '@/components/editor/protagonist/heroes/LibraryHeroSettings.vue'
 import { MAX_PRESETS, castOf, cleanTags, newCharacter } from '@/components/editor/protagonist/heroes/heroCast'
+import type { HeroSources } from '@/types/heroes'
 
 const editor = useEditor()
 const router = useRouter()
@@ -42,6 +45,14 @@ const characters = computed(() => castOf(adventure.value).characters)
 const hasRules = computed(() => editor.form.rule_enforcement_mode !== 'chat')
 const { draft, isDirty, changedCount, isSaving, reset, commit } = useDraft(() => castOf(adventure.value).selection)
 useUnsavedGuard(isDirty)
+
+const sourceOptions: { value: HeroSources; label: string; description: string }[] = [
+  { value: 'adventure', label: 'Prepared characters', description: 'Players play the characters below.' },
+  { value: 'library', label: 'Own characters', description: 'Players bring or create their own character.' },
+  { value: 'both', label: 'Both', description: 'Players pick prepared or own at the start.' },
+]
+const offersPrepared = computed(() => draft.value.hero_sources !== 'library')
+const offersOwn = computed(() => draft.value.hero_sources !== 'adventure')
 
 const modeOptions = [
   { value: 'fixed' as const, label: 'Fixed character' },
@@ -103,9 +114,16 @@ async function save(): Promise<void> {
       description="Who the player can play: each character has its own profile, stats, items, combat skills and triggers."
     />
 
-    <UiNotice v-if="!characters.length" tone="danger" title="The adventure cannot be started without a character">
+    <UiNotice v-if="!characters.length && offersPrepared" tone="danger" title="The adventure cannot be started without a character">
       Add a character below. Until then players only get the choice to play as Ghost, a plain stand-in protagonist.
     </UiNotice>
+    <UiNotice v-else-if="!offersPrepared" tone="info" title="Players play their own characters">
+      The characters below are not offered at the start. Players pick one of their own characters or create a new one.
+    </UiNotice>
+
+    <UiCard title="Who players can play" description="Prepared characters, players' own characters, or both.">
+      <UiRadioCards v-model="draft.hero_sources" :options="sourceOptions" label="Who players can play" :columns="3" />
+    </UiCard>
 
     <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
       <button
@@ -138,9 +156,12 @@ async function save(): Promise<void> {
       </button>
     </div>
 
-    <UiCard v-if="characters.length" title="Selection" description="Which character plays when a session starts.">
+    <UiCard v-if="characters.length && offersPrepared" title="Selection" description="Which prepared character plays when a session starts.">
       <div class="grid gap-4 md:grid-cols-2">
-        <UiField label="Mode" :hint="characters.length < 2 ? 'With one character there is nothing to choose.' : undefined">
+        <UiField
+          label="Mode"
+          :hint="characters.length < 2 ? 'With one character there is nothing to choose.' : offersOwn ? 'Fixed offers only the preselected character next to own ones.' : undefined"
+        >
           <UiSegmented v-model="draft.mode" :options="modeOptions" label="Character selection mode" />
         </UiField>
         <UiField label="Preselected character" hint="Plays in fixed mode; preselected when the player chooses.">
@@ -157,10 +178,10 @@ async function save(): Promise<void> {
       </div>
     </UiCard>
 
-    <UiCard title="Players' own characters" description="Let players start with a character from their library.">
+    <UiCard v-if="offersOwn" title="Players' own characters" description="Limits and starting items for characters from the players' libraries.">
       <LibraryHeroSettings v-model="draft" />
       <UiSection
-        v-if="draft.allow_library && hasRules"
+        v-if="hasRules"
         title="Starting items of own characters"
         description="Library characters bring no items; they start with these."
         class="mt-6 border-t border-wb-line pt-6"

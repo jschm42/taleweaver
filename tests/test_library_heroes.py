@@ -185,14 +185,17 @@ async def test_heroes_endpoint_offers_clamped_library_characters(client):
     # Assert
     body = resp.json()
     card = body["heroes"][1]
-    assert body["mode"] == "choose"
+    assert body["hero_sources"] == "both"
+    assert body["ask"] is True
     assert card["id"] == f"library:{character_id}"
     assert card["source"] == "library"
     assert card["vitals"]["hp"] == 120
     assert card["adjusted"]["hp"] == 300
     assert card["unavailable_talents"] == ["Old Key", "Broken"]
     assert body["portrait_redraw"] is False
-    assert author_view.json()["mode"] == "fixed"
+    # The author has no library characters, but may still create one at the start.
+    assert author_view.json()["ask"] is True
+    assert author_view.json()["can_create"] is True
 
 
 @pytest.mark.asyncio

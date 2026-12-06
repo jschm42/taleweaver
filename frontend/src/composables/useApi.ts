@@ -525,6 +525,25 @@ export const api = {
     return request(`/adventures/${templateId}/heroes`)
   },
 
+  /** AI sheet (profile and stats) for a new own character created on the selection screen. */
+  generateNewHero(templateId: string, payload: CharacterGenerateRequest): Promise<GeneratedCharacter> {
+    return request(`/adventures/${templateId}/heroes/generate`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      timeoutMs: 120000,
+    })
+  },
+
+  /** AI description idea for a new own character on the selection screen. */
+  async suggestNewHeroIdea(templateId: string, payload: CharacterIdeaRequest): Promise<string> {
+    const res = await request<{ text: string }>(`/adventures/${templateId}/heroes/idea`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      timeoutMs: 120000,
+    })
+    return res.text
+  },
+
   /** AI sheet for a hero preset; nothing is stored. */
   generateHero(templateId: string, payload: CharacterGenerateRequest): Promise<GeneratedCharacter> {
     return request(`/adventures/${templateId}/editor/heroes/generate`, {

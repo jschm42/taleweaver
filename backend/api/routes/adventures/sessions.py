@@ -29,6 +29,7 @@ from backend.core.config import settings
 from backend.core.database import get_db
 from backend.engine.adventures.adventure_updates import is_legacy_session
 from backend.engine.characters.hero_choice import (
+    HeroChoiceRequiredError,
     NoCharactersError,
     UnknownHeroError,
     resolve_hero_id,
@@ -225,7 +226,7 @@ async def start_session_for_template(
 
     try:
         chosen_hero = resolve_hero_id(*await load_roster(db, adventure), hero_id)
-    except NoCharactersError as exc:
+    except (NoCharactersError, HeroChoiceRequiredError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except UnknownHeroError:
         raise HTTPException(

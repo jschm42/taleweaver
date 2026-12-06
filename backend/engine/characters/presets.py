@@ -2,11 +2,14 @@
 
 * ``character_presets``: the adventure's playable characters, full sheets
   (``character.normalize_character``). An adventure needs at least one to be started.
-* ``character_selection``: ``{mode, default_hero_id, known_tags, allow_library,
-  allow_portrait_redraw, stat_rules, library_kit, roster_version}``. ``mode`` ``fixed`` plays the
-  preselected character without asking, ``choose`` shows the selection (only with more than one
-  hero to pick); ``allow_library`` adds the player's own library characters there (clamped by
-  ``stat_rules``, ``stat_rules.py``), who start with ``library_kit``. ``roster_version`` 2 marks
+* ``character_selection``: ``{hero_sources, mode, default_hero_id, known_tags, allow_library,
+  allow_portrait_redraw, stat_rules, library_kit, roster_version}``. ``hero_sources`` says what
+  players may play: ``adventure`` (the prepared characters only), ``library`` (only their own
+  library characters, or one they create at the start) or ``both`` (they pick the kind first).
+  ``allow_library`` is derived from it (true unless ``adventure``); older data that only has
+  ``allow_library`` reads as ``both``. ``mode`` applies to the prepared characters: ``fixed``
+  offers only the preselected one, ``choose`` all of them. Own characters are clamped by
+  ``stat_rules`` (``stat_rules.py``) and start with ``library_kit``. ``roster_version`` 2 marks
   an adventure whose characters are stored here only; older adventures still have a template
   protagonist (``roster.py`` reads them as a one-character adventure).
 """
@@ -21,6 +24,7 @@ from backend.engine.characters.stat_rules import normalize_stat_rules
 
 MAX_PRESETS = 12
 SELECTION_MODES = ("fixed", "choose")
+HERO_SOURCES = ("adventure", "library", "both")
 ROSTER_VERSION = 2
 
 
@@ -41,16 +45,31 @@ def is_roster(raw_selection: Any) -> bool:
     return isinstance(raw_selection, dict) and raw_selection.get("roster_version") == ROSTER_VERSION
 
 
+def hero_sources(data: dict[str, Any]) -> str:
+    """``adventure``, ``library`` or ``both``; data with only ``allow_library`` reads as both."""
+    value = str(data.get("hero_sources") or "").strip().lower()
+    if value in HERO_SOURCES:
+        return value
+    return "both" if data.get("allow_library") is True else "adventure"
+
+
+def offers_prepared(selection: dict[str, Any]) -> bool:
+    """Players may play the adventure's own characters."""
+    return selection.get("hero_sources", "adventure") != "library"
+
+
 def normalize_selection(raw: Any, presets: list[dict[str, Any]]) -> dict[str, Any]:
     data = raw if isinstance(raw, dict) else {}
+    sources = hero_sources(data)
     mode = str(data.get("mode") or "fixed").strip().lower()
     ids = [preset["id"] for preset in presets]
     default_id = normalize_preset_id(data.get("default_hero_id"))
     selection = {
+        "hero_sources": sources,
         "mode": mode if mode in SELECTION_MODES else "fixed",
         "default_hero_id": default_id if default_id in ids else (ids[0] if ids else ""),
         "known_tags": normalize_tags(data.get("known_tags")),
-        "allow_library": data.get("allow_library") is True,
+        "allow_library": sources != "adventure",
         "allow_portrait_redraw": data.get("allow_portrait_redraw") is True,
         "stat_rules": normalize_stat_rules(data.get("stat_rules")),
         "library_kit": normalize_kit(data.get("library_kit")),

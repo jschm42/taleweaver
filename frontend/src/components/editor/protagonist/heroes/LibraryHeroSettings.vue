@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Whether players may start with characters from their own library, the limits those characters
- * are clamped to (stat rules) and the optional portrait redraw. Spec sections 5.3-5.5.
+ * Settings for players' own characters (shown while the adventure offers them): the limits those
+ * characters are clamped to (stat rules) and the optional portrait redraw. Spec sections 5.3-5.5.
  */
 import { computed } from 'vue'
 import type { HeroSelection, StatRules } from '@/types/heroes'
@@ -68,18 +68,12 @@ function shown(value: number | undefined, unlimited: number): string {
 <template>
   <div class="space-y-4">
     <UiToggle
-      v-model="selection.allow_library"
-      label="Players may bring their own characters"
-      description="Characters from 'My characters' join the selection, limited by the rules below."
-    />
-    <UiToggle
       v-model="selection.allow_portrait_redraw"
-      :disabled="!selection.allow_library"
       label="Offer a portrait redraw"
-      description="The player may redraw their character's portrait in this adventure's image style."
+      description="The player may redraw their character's portrait in this adventure's image style; a new character gets one drawn."
     />
 
-    <UiSection v-if="selection.allow_library" title="Limits for own characters">
+    <UiSection title="Limits for own characters">
       <p class="wb-hint mb-3">Empty fields set no limit. Presets are not limited.</p>
       <div class="grid gap-3 sm:grid-cols-3">
         <UiField label="Lowest attribute">

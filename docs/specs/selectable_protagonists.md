@@ -20,7 +20,7 @@ characters once and bring them into any adventure that allows it.
 | --- | --- |
 | **Character sheet** | Who a hero is: profile, portrait, voice, vitals, attributes, talents, tags. The shape of library characters and `.twe` (`engine/characters/sheet.py`). |
 | **Character** | One playable hero of an adventure: a character sheet plus its starting items, EXP and triggers (`engine/characters/character.py`), stored in `character_presets`. |
-| **Library character** | A character sheet owned by a user (`UserCharacter`), usable in every adventure with `allow_library`. It brings no items; the adventure's **library kit** equips it. |
+| **Library character** | A character sheet owned by a user (`UserCharacter`), usable in every adventure that offers own characters (`hero_sources` `library` or `both`). It brings no items; the adventure's **library kit** equips it. |
 | **Ghost** | The stand-in protagonist (id `GHOST`, `roster.ghost_sheet`): attributes 10, 100 HP and stamina, 0 mana, no items, no portrait. Offered only while the adventure has no character. |
 | **Session hero** | The `Avatar` row of a session, built from the chosen character (or library sheet plus library kit) at session start. |
 
@@ -108,10 +108,11 @@ whose attribute assignments write straight into the roster.
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `mode` | `fixed` | `fixed`: no selection screen, the preselected character plays. `choose`: the player picks. With one hero on offer the mode is always `fixed`. |
+| `hero_sources` | `adventure` | What players may play: `adventure` = the prepared characters only, `library` = only their own characters (from their library, or one they create at the start), `both` = the player first picks prepared or own (section 5.1). Data with only `allow_library: true` reads as `both`. |
+| `mode` | `fixed` | Applies to the prepared characters. `fixed`: the preselected character plays (next to own characters it is the only prepared card). `choose`: the player picks. With one prepared character the mode is always `fixed`. |
 | `default_hero_id` | first character | Character for `fixed` mode and the preselected card. |
 | `known_tags` | `[]` | Tags the adventure reacts to. The editor suggests them; the selection card marks matching tags. Informational only. |
-| `allow_library` | `false` | Players may start with their own library characters (section 5.2). |
+| `allow_library` | `false` | Derived from `hero_sources` (true unless `adventure`); kept for older readers. |
 | `allow_portrait_redraw` | `false` | Library heroes may get their portrait redrawn (section 5.5). |
 | `stat_rules` | `null` | Limits for library characters (section 5.3). |
 | `library_kit` | empty | `{inventory: [item_id], equipment: {slot: item_id}}`: what library characters start with. |
@@ -169,10 +170,13 @@ The Triggers page shows a "Characters" group with one node per character.
 - Starting items are template world items held in `INVENTORY`. At session start the chosen
   hero's items stay there; every other character's item in `INVENTORY` moves to `__DESTROYED__`,
   so each item stays in exactly one holder (`ItemMover` rule, `engine/characters/hero_kit.py`).
-- Validator (`core/world_validation/heroes.py`): `no_characters` (error, roster payloads), and
+- Validator (`core/world_validation/heroes.py`): `no_characters` (error, roster payloads that offer
+  prepared characters; an adventure played with own characters only needs none), and
   `character_item_missing` for an item id no object has (location `character:<id>`). The
   `INVENTORY` holders are the items of all characters; the progression check counts only the
-  items **every** playable hero starts with (plus the library kit with `allow_library`).
+  items **every** playable hero starts with: the prepared characters' unless `hero_sources` is
+  `library`, plus the library kit when own characters are offered. With own characters offered,
+  `literal_hero_name` warns even for a single prepared character.
 
 ---
 
@@ -181,24 +185,49 @@ The Triggers page shows a "Characters" group with one node per character.
 ### 5.1 Flow
 
 `GET /api/adventures/{template_id}/heroes` (owner or published adventure, else `404`,
-`hero_routes.py`, `hero_choice.hero_choices`) returns `{mode, default_hero_id, known_tags,
-allow_library, portrait_redraw, playable, no_characters_message, heroes: [cards], ui_theme,
-adventure_tone}`. `playable` is false when the adventure has no character; the cards then hold
-the Ghost (`source: "ghost"`) and, with `allow_library`, the player's library characters.
+`hero_routes.py`, `hero_choice.hero_choices`) returns `{hero_sources, mode, ask, can_create,
+default_hero_id, known_tags, allow_library, portrait_redraw, playable, no_characters_message,
+heroes: [cards], ui_theme, adventure_tone}`. The cards are the prepared characters (none with
+`hero_sources: library`, only the preselected one in `fixed` mode) followed by the player's
+library characters (with own characters offered). `ask` tells the client to open the selection:
+always when own characters are offered (the player may create one), else with more than one
+prepared card or when the adventure is not playable. `can_create` offers a new character.
+`playable` is false when an adventure that offers prepared characters has none; the prepared
+cards then hold the Ghost (`source: "ghost"`). An adventure played with own characters only is
+always playable and never offers the Ghost.
 
 `POST /api/adventures/{template_id}/sessions/start` takes `{"hero_id": "MIRA"}`
 (`hero_choice.resolve_hero_id`): missing = the preselected character; `fixed` mode ignores the id;
 an id the adventure does not offer answers `400`. Without any character the start answers `409`
 with a message saying so, unless `hero_id` is `GHOST`; `GHOST` is refused (`400`) while the
-adventure has characters. `session_starter` builds the session `Avatar` from the chosen sheet
+adventure has characters or plays own characters only. With `hero_sources: library` a start
+without a `library:<id>` hero answers `409` (`HeroChoiceRequiredError`: "choose or create one
+from the adventure list"), and a prepared character's id `400`. `session_starter` builds the session `Avatar` from the chosen sheet
 (`roster.sheet_to_session_avatar`), hands out its items and removes the other characters' items
 (section 4). The chosen hero is stored in `entity_states["__hero__"] = {id, name, role}` (part of
 every checkpoint). The first session of a new adventure (`session_materializer.py`) uses the
 preselected character, or the Ghost without one.
 
-The portal (`composables/useHeroSelection.ts`) skips the selection screen when fewer than two
-heroes are offered, except for an adventure that is not playable: then the screen opens with the
-title "No playable character", the message and the Ghost card. Every failed start is shown as a
+The portal (`composables/useHeroSelection.ts`) opens the selection screen when `ask` is true and
+otherwise starts with the preselected character. An adventure that is not playable opens with the
+title "No playable character", the message and the Ghost card. The screen has steps:
+
+- **Kind** (`HeroSourceStep.vue`, only with `hero_sources: both`): two tiles, "Prepared heroes"
+  (count and fanned portraits) and "My characters" ("Create your own hero" while the player has
+  none, which leads straight to the new character).
+- **Prepared heroes** / **Your characters**: the hero grid of that kind; own characters end with a
+  "New character" tile. With `hero_sources: library` the screen opens here (or on the new
+  character when the player has none).
+- **Create your hero** (`HeroCreateStep.vue`): name (optional), a description with "Suggest an
+  idea" / "Improve description", "Fit the hero to this adventure" (on by default) and "Generate
+  hero" (profile and stats, small model) via `POST /{template_id}/heroes/generate` and
+  `/heroes/idea`. These need the adventure to offer own characters (else `403`) and use only
+  what a player may know: title, tone and teaser (`sheet_generator.player_setting`, no plot, no
+  rules), the adventure's language and known tags. The result shows as a hero card; "Create and
+  play" saves it to "My characters" (`POST /api/characters`) and starts with `library:<id>`. With
+  the portrait redraw available, "Draw a portrait in this adventure's style" is on by default.
+
+A back arrow in the title (or Esc) returns to the previous step. Every failed start is shown as a
 toast (portal, adventure generator) or inline (setup wizard). The screen
 (`components/portal/HeroSelectModal.vue`, `HeroPickCard.vue`, styles `skins/heroSelect.css`)
 wears the adventure's dialog skin: the endpoint also returns `ui_theme` and `adventure_tone`,
@@ -214,7 +243,7 @@ starts, Esc closes.
 Cards with portrait, name, role, teaser, tags (matching `known_tags` highlighted) and the footer
 with the selected hero's vitals and attributes.
 
-**Phase 3 as built:** with `allow_library` the `/heroes` cards also include the player's library
+**Phase 3 as built:** with own characters offered the `/heroes` cards also include the player's library
 characters (id `library:<character id>`, `source: "library"`, last changed first) with the
 **effective** values after clamping, `adjusted` (`{field: original value}`) and
 `unavailable_talents` (names). Such a card is marked "Your character", says "Stats adjusted to
@@ -222,13 +251,17 @@ this adventure's limits" when `adjusted` is not empty and lists the left-out tal
 shows a clamped value with the original struck through. The response's `portrait_redraw` is true
 when `allow_portrait_redraw` is on and image generation is configured for the player; then a
 library hero offers the checkbox "Redraw portrait in this adventure's style". With library
-characters on offer, `choose` mode works without presets too. The start request carries
+characters on offer the selection opens without presets too. The start request carries
 `{"hero_id": "library:<id>", "redraw_portrait": true}`; a library id of another user answers
-`404`, one in an adventure without `allow_library` `400`. Code: `engine/characters/library_heroes.py`,
+`404`, one in an adventure that offers no own characters `400`. Code: `engine/characters/library_heroes.py`,
 `api/routes/adventures/library_hero_flow.py`, `hero_start.py`; the session plays the effective
 sheet and copies the library portrait into the session folder. The library character itself is
 never changed. A library hero starts with the adventure's `library_kit`. Editor: Protagonist
-page, card "Players' own characters" (`LibraryHeroSettings.vue` and the library kit).
+page, card "Who players can play" (`hero_sources` as Prepared characters / Own characters /
+Both); the "Selection" card shows only while prepared characters are offered, the card "Players'
+own characters" (`LibraryHeroSettings.vue`: portrait redraw, limits, and the library kit) only
+while own characters are. With own characters only, a notice says the characters on the page are
+not offered at the start.
 
 ### 5.3 Stat rules (clamping)
 
@@ -349,7 +382,8 @@ A Workbench page outside the adventure editor, linked from the portal sidebar ("
   the advanced image model switch). Portrait actions need saved changes first.
 
 State: `composables/useCharacterLibrary.ts`, API: `services/characterLibraryService.ts`.
-Adventures with `allow_library` offer library characters at session start (sections 5.2-5.5).
+Adventures with `hero_sources` `library` or `both` offer library characters at session start
+(sections 5.1-5.5).
 The adventure editor imports and exports `.twe` per character (section 3.3).
 
 ### 6.5 AI character generation
@@ -467,7 +501,8 @@ preset (it would read wrong for the others).
 - Each `[Hero]` block (and further `[Protagonist]` blocks) has its own starting items:
   `inventory`, `weapon`, `offhand`, `armor`, and the hooks `on_hp_change`, `on_status_change`.
 - `[World]` keys: `hero_selection` (`fixed` / `choose`; several heroes imply `choose`),
-  `default_hero`, `library_heroes` (yes/no), `portrait_redraw` (yes/no), `hero_tags`
+  `default_hero`, `hero_sources` (`adventure` / `library` / `both`, also `prepared` / `own`),
+  `library_heroes` (yes/no, yes = `both`), `portrait_redraw` (yes/no), `hero_tags`
   (= `known_tags`), stat rule keys `hero_attributes` (`3-18`), `hero_budget`, `hero_hp`,
   `hero_stamina`, `hero_mana` (`60-120`).
 - `[Kit]` with `inventory`, `weapon`, `offhand`, `armor` sets the first character's items
