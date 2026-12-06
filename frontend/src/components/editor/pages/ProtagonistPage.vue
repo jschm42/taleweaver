@@ -97,7 +97,9 @@ async function addCharacter(): Promise<void> {
 async function save(): Promise<void> {
   try {
     await commit(async (value) => {
-      await api.saveHeroCast(editor.adventureId, { selection: value })
+      // allow_library follows the sources (servers before hero_sources only read the flag).
+      const selection = { ...value, allow_library: value.hero_sources !== 'adventure' }
+      await api.saveHeroCast(editor.adventureId, { selection })
       await editor.fetchDebugInfo()
     })
     toast.success('Character settings saved.')
