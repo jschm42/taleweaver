@@ -351,6 +351,7 @@ tests = [
     "test_debug_map_navigation.py",
     "test_map_engine.py",
     "test_selectable_heroes.py",
+    "test_format_upgrade.py",
     "test_character_library.py",
     "test_library_heroes.py",
     "test_character_generation.py",

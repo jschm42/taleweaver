@@ -44,6 +44,14 @@ import { configState } from '@/store/config'
 import { apiFetch, buildApiUrl } from '@/services/http'
 import type { ApiFetchInit } from '@/services/http'
 
+/** Response of an adventure file import; `converted_from` is set when the file was older. */
+export interface ImportResult {
+  status?: string
+  adventure_id?: string
+  converted_from?: string
+  format_version?: string
+}
+
 export interface PasswordPolicy {
   min_length: number
   requires_complexity: boolean
@@ -841,7 +849,7 @@ export const api = {
   },
 
   /** Import an ADZ file via FormData. */
-  async importAdz(file: File, overwrite: boolean = false): Promise<{ status: string; adventure_id: string }> {
+  async importAdz(file: File, overwrite: boolean = false): Promise<ImportResult> {
     const formData = new FormData()
     formData.append('file', file)
 
@@ -854,7 +862,7 @@ export const api = {
   },
 
   /** Import an ADV blueprint file via FormData. */
-  async importAdv(file: File, overwrite: boolean = false): Promise<{ status: string; adventure_id: string }> {
+  async importAdv(file: File, overwrite: boolean = false): Promise<ImportResult> {
     const formData = new FormData()
     formData.append('file', file)
 

@@ -1,5 +1,5 @@
 import { ref, computed, type ComputedRef, type Ref } from 'vue'
-import { api } from '@/composables/useApi'
+import { api, type ImportResult } from '@/composables/useApi'
 import { adventureLibraryService } from '@/services/adventureLibrary'
 import { withLibraryUpdates } from '@/utils/libraryUpdates'
 import { notificationService } from '@/services/notificationService'
@@ -630,10 +630,19 @@ export function usePortalData(): UsePortalDataResult {
     }
   }
 
+  /** An older file was converted while importing; the file itself stays old until exported. */
+  function notifyConversion(result: ImportResult | undefined): void {
+    if (!result?.converted_from) return
+    notificationService.info(
+      `Converted from format ${result.converted_from} to ${result.format_version}. ` +
+        'Export the adventure to save it in the new format.',
+    )
+  }
+
   async function executeFileImport(
     file: File,
     kind: ImportKind,
-    importFn: (input: File, overwrite?: boolean) => Promise<unknown>,
+    importFn: (input: File, overwrite?: boolean) => Promise<ImportResult>,
     fallbackError: string,
     overwrite: boolean = false,
   ) {
@@ -646,7 +655,8 @@ export function usePortalData(): UsePortalDataResult {
     }
 
     try {
-      await importFn(file, overwrite)
+      const result = await importFn(file, overwrite)
+      notifyConversion(result)
       if (!overwrite) {
         removePendingImportCard(tempId)
       }

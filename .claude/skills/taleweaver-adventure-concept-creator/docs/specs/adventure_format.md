@@ -51,6 +51,8 @@ first 512 bytes of each `adventure.adv` without downloading the whole file.
 | `1.0` up to below `1.3` | **Legacy**: importable, but must be migrated before it can be played (*Migrate adventure*). Only the version decides: an adventure without sequences stays playable. |
 | below `1.0` | Rejected on import. |
 
+**Converting files.** Importing an older file converts it in the database, but the file itself stays old; the portal then shows *Converted from format X to 1.6.0. Export the adventure to save it in the new format.* (the import responses carry `converted_from` and `format_version`). To convert a file without importing it, run `poetry run python scripts/convert_adventure.py <file.adz|file.adv> [-o out | --in-place | --check]` (`backend/engine/adventures/format_upgrade.py`): it applies the same character conversion as the importer, sets the current version and copies every other bundle file unchanged. Files below `1.3.1` and session bundles are refused; import and export them instead.
+
 ---
 
 ### 2.1 Adventure Metadata (`adventure`)

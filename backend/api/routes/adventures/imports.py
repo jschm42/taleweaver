@@ -20,6 +20,7 @@ from backend.engine.adventures.adventure_importer import (
     AdventureConflictError,
     AdventureTemplateImporter,
 )
+from backend.engine.adventures.format_upgrade import import_notice, read_file_manifest
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User
 from backend.services.default_adventures import (
@@ -50,6 +51,15 @@ def require_legacy_examples() -> None:
     if settings.ADVENTURE_LEGACY_EXAMPLES_ENABLED:
         return
     raise HTTPException(status.HTTP_410_GONE, LEGACY_EXAMPLES_GONE_DETAIL)
+
+
+def _adz_import_notice(content: bytes) -> dict[str, Any]:
+    """``import_notice`` of an imported bundle; empty when its manifest cannot be read again."""
+    try:
+        return import_notice(read_file_manifest(content, is_adz=True))
+    except (ValueError, zipfile.BadZipFile) as exc:
+        logger.warning("Could not read the imported bundle's version: %s", exc)
+        return {}
 
 
 def _read_import_identity(file_path: str) -> tuple[Any, Any]:
@@ -229,11 +239,18 @@ async def import_adventure(
             )
             tmpl = res.scalars().first()
             if tmpl:
-                return JSONResponse(status_code=201, content={"adventure_id": tmpl.id})
+                return JSONResponse(
+                    status_code=201,
+                    content={"adventure_id": tmpl.id, **import_notice(manifest_payload)},
+                )
 
         return JSONResponse(
             status_code=201,
-            content={"status": "success", "message": "Adventure imported successfully."},
+            content={
+                "status": "success",
+                "message": "Adventure imported successfully.",
+                **import_notice(manifest_payload),
+            },
         )
     except AdventureConflictError as e:
         return JSONResponse(
@@ -331,7 +348,11 @@ async def import_adventure_adz(
             raise HTTPException(
                 status_code=400, detail="The ADZ file is invalid or could not be processed."
             )
-        return {"status": "success", "message": "Adventure imported successfully."}
+        return {
+            "status": "success",
+            "message": "Adventure imported successfully.",
+            **_adz_import_notice(content),
+        }
     except AdventureConflictError as e:
         return JSONResponse(
             status_code=409,
@@ -368,7 +389,11 @@ async def import_adventure_adv(
         )
         if not success:
             raise HTTPException(status_code=400, detail="The ADV manifest is invalid.")
-        return {"status": "success", "message": "Adventure imported successfully."}
+        return {
+            "status": "success",
+            "message": "Adventure imported successfully.",
+            **import_notice(payload),
+        }
     except AdventureConflictError as e:
         return JSONResponse(
             status_code=409,

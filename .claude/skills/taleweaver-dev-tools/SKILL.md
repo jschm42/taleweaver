@@ -1,6 +1,6 @@
 ---
 name: taleweaver-dev-tools
-description: Developer toolkit for TaleWeaver administration, security key generation, admin credential resets, catalog management, media thumbnail regeneration, ADZ archive extraction, and agent skill bundling.
+description: Developer toolkit for TaleWeaver administration, security key generation, admin credential resets, catalog management, media thumbnail regeneration, ADZ archive extraction, adventure file format conversion, and agent skill bundling.
 ---
 
 # TaleWeaver Developer & Administration Tools
@@ -89,6 +89,22 @@ Script: [scripts/extract_adz_assets.py](file:///c:/Users/jean/DEV/repositories/t
 ```bash
 # Extract assets from a source directory of .adz files
 poetry run python scripts/extract_adz_assets.py --source adventures/samples --target data/extracted_assets --json data/extracted_assets/index.json
+```
+
+### Converting adventure files to the current format
+
+The importer reads older `.adv` / `.adz` files on the fly, but the file itself stays old. `convert_adventure.py` writes the converted file without a database or server: the old `protagonist`, presets and `starting_kit_extras` become characters (format 1.6.0), the version becomes the current one, and every other bundle file is copied unchanged. Files older than 1.3.1 and session bundles are refused (import and export them instead).
+
+Script: [scripts/convert_adventure.py](../../../scripts/convert_adventure.py)
+
+```bash
+# Report the format of each file; exit code 1 when any is outdated
+poetry run python scripts/convert_adventure.py adventures/default/*.adz --check
+
+# Write old-converted.adz next to the file, or a chosen output, or overwrite in place
+poetry run python scripts/convert_adventure.py old.adz
+poetry run python scripts/convert_adventure.py old.adz -o new.adz
+poetry run python scripts/convert_adventure.py adventures/default/*.adz --in-place
 ```
 
 ---
