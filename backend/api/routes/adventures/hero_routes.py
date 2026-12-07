@@ -49,7 +49,7 @@ class NewHeroIdeaRequest(CharacterIdeaRequest):
     use_setting: bool = True
 
 
-async def _playable_adventure(db: AsyncSession, template_id: str, user: User) -> AdventureTemplate:
+async def playable_adventure(db: AsyncSession, template_id: str, user: User) -> AdventureTemplate:
     adventure = await db.get(AdventureTemplate, template_id)
     # Same access rule as the session start: the owner, or anyone once the adventure is ready.
     if not adventure or (adventure.owner_id != user.id and not adventure.is_ready):
@@ -60,7 +60,7 @@ async def _playable_adventure(db: AsyncSession, template_id: str, user: User) ->
 async def _new_hero_context(
     db: AsyncSession, template_id: str, user: User, use_setting: bool
 ) -> GenerationContext:
-    adventure = await _playable_adventure(db, template_id, user)
+    adventure = await playable_adventure(db, template_id, user)
     _, selection = hero_data(adventure)
     if not selection["allow_library"]:
         raise HTTPException(status_code=403, detail="This adventure offers no own characters.")
@@ -77,7 +77,7 @@ async def list_heroes(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict:
-    adventure = await _playable_adventure(db, template_id, current_user)
+    adventure = await playable_adventure(db, template_id, current_user)
     characters, selection = await load_roster(db, adventure)
     return hero_choices(
         adventure,

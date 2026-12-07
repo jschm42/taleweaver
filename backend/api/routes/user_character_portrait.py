@@ -44,28 +44,33 @@ class PortraitRequest(BaseModel):
     use_advanced_model: bool = False
 
 
-def _replace_portrait(character: UserCharacter, user: User, url: str) -> None:
+def replace_portrait(character: UserCharacter, user: User, url: str) -> None:
+    """Puts ``url`` on the character and deletes its previous portrait file."""
     sheet = dict(character.sheet or {})
     remove_portrait(user.id, sheet.get("profile_image"))
     sheet["profile_image"] = url
     character.sheet = sheet
 
 
-async def _draw(character: UserCharacter, user: User, payload: PortraitRequest) -> Optional[str]:
-    style = (payload.image_style or "").strip()
-    style_instruction = (
-        resolve_style_instruction([style], user.image_styles_catalog) if style else None
-    )
+async def draw_portrait(
+    character: UserCharacter,
+    user: User,
+    *,
+    style_instruction: Optional[str],
+    prompt: Optional[str] = None,
+    use_advanced_model: bool = False,
+) -> Optional[str]:
+    """Draws a portrait of the character into the user's portrait folder; returns its URL."""
     return await asyncio.wait_for(
         MediaEngine.generate_entity_image(
-            prompt=portrait_prompt(character.sheet or {}, payload.prompt),
+            prompt=portrait_prompt(character.sheet or {}, prompt),
             adventure_id=character.id,
             entity_id=character.id,
             entity_type="PROTAGONIST",
             user_config={"t2i_settings": user.t2i_settings},
             api_keys=user.encrypted_api_keys,
             style_instruction=style_instruction,
-            use_advanced_model=payload.use_advanced_model,
+            use_advanced_model=use_advanced_model,
             target_dir=portrait_dir(user.id),
         ),
         timeout=float(settings.VISUAL_TIMEOUT),
@@ -80,8 +85,18 @@ async def generate_portrait(
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     character = await owned_character(db, character_id, current_user)
+    style = (payload.image_style or "").strip()
+    style_instruction = (
+        resolve_style_instruction([style], current_user.image_styles_catalog) if style else None
+    )
     try:
-        url = await _draw(character, current_user, payload)
+        url = await draw_portrait(
+            character,
+            current_user,
+            style_instruction=style_instruction,
+            prompt=payload.prompt,
+            use_advanced_model=payload.use_advanced_model,
+        )
     except TimeoutError as exc:
         raise HTTPException(status_code=504, detail="Drawing the portrait timed out.") from exc
     except ValueError as exc:
@@ -89,7 +104,7 @@ async def generate_portrait(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not url:
         raise HTTPException(status_code=502, detail="The image provider returned no portrait.")
-    _replace_portrait(character, current_user, url)
+    replace_portrait(character, current_user, url)
     character.image_style = (payload.image_style or "").strip() or None
     await db.commit()
     await db.refresh(character)
@@ -109,7 +124,7 @@ async def upload_portrait(
         url = store_portrait(current_user.id, data, ext)
     except PortraitError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    _replace_portrait(character, current_user, url)
+    replace_portrait(character, current_user, url)
     await db.commit()
     await db.refresh(character)
     return library_card(character)

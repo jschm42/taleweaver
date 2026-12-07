@@ -84,7 +84,8 @@ def hero_choices(
 
     ``library_cards`` come from ``library_heroes.library_card`` (only with ``allow_library``);
     ``can_redraw`` says whether image generation is ready for the portrait redraw. ``ask``
-    tells the client to open the selection (``can_create``: it may offer a new character).
+    tells the client to open the selection (``can_create``: it may offer a new character;
+    ``can_draw_portrait``: it may draw that character's portrait).
     """
     prepared = _prepared_cards(characters, selection)
     library_cards = library_cards if selection["allow_library"] else []
@@ -100,6 +101,7 @@ def hero_choices(
         "known_tags": selection["known_tags"],
         "allow_library": selection["allow_library"],
         "portrait_redraw": bool(selection["allow_portrait_redraw"] and can_redraw),
+        "can_draw_portrait": bool(selection["allow_library"] and can_redraw),
         "playable": playable,
         "no_characters_message": "" if playable else NO_CHARACTERS_MESSAGE,
         "heroes": heroes,

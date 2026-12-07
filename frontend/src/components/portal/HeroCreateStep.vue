@@ -3,14 +3,16 @@
  * A new own character on the hero selection: the player names and describes a hero, may let the
  * AI suggest or improve the description, and generates the profile and stats, shaped by what a
  * player knows of the adventure (title, tone, teaser). The result is shown as a hero card; the
- * dialog saves it to "My characters" and starts with it. Nothing is stored before that.
+ * dialog saves it to "My characters", draws its portrait in the adventure's style when the
+ * player asks for one (standard or high quality image model) and starts with it. Nothing is
+ * stored before that.
  * Styles: skins/heroSelect.css.
  */
 import { computed, ref, watch } from 'vue'
 import { Lightbulb, Sparkles } from 'lucide-vue-next'
 import { api } from '@/composables/useApi'
 import { notificationService } from '@/services/notificationService'
-import type { GeneratedCharacter, HeroCard, HeroPreset } from '@/types/heroes'
+import type { GeneratedCharacter, HeroCard, HeroPreset, PortraitQuality } from '@/types/heroes'
 import HeroPickCard from './HeroPickCard.vue'
 
 const MAX_PROMPT = 2000
@@ -20,6 +22,8 @@ const props = defineProps<{
   knownTags: Set<string>
   /** Locks the form while the dialog saves and starts. */
   locked?: boolean
+  /** Image generation is ready: the player may have a portrait drawn. */
+  canDrawPortrait?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -31,6 +35,14 @@ const emit = defineEmits<{
 const name = ref('')
 const prompt = ref('')
 const useSetting = ref(true)
+const drawPortrait = ref(true)
+const quality = ref<PortraitQuality>('standard')
+const QUALITIES: { value: PortraitQuality; label: string }[] = [
+  { value: 'standard', label: 'Standard' },
+  { value: 'high', label: 'High quality' },
+]
+/** The portrait to draw when the hero is saved, or null for none. */
+const portrait = computed<PortraitQuality | null>(() => (props.canDrawPortrait && drawPortrait.value ? quality.value : null))
 const suggesting = ref(false)
 const generating = ref(false)
 const sheet = ref<GeneratedCharacter | null>(null)
@@ -106,7 +118,7 @@ const card = computed<HeroCard | null>(() => {
   }
 })
 
-defineExpose({ card })
+defineExpose({ card, portrait })
 </script>
 
 <template>
@@ -136,6 +148,19 @@ defineExpose({ card })
         <input v-model="useSetting" type="checkbox" class="tw-hero-pick-checkbox" :disabled="disabled" />
         <span>Fit the hero to this adventure</span>
       </label>
+      <fieldset v-if="props.canDrawPortrait" class="tw-hero-create-portrait">
+        <legend class="sr-only">Portrait</legend>
+        <label class="flex items-center gap-2 text-sm">
+          <input v-model="drawPortrait" type="checkbox" class="tw-hero-pick-checkbox" :disabled="props.locked" />
+          <span>Draw a portrait in this adventure's style</span>
+        </label>
+        <div v-if="drawPortrait" class="tw-hero-create-quality" role="radiogroup" aria-label="Portrait quality">
+          <label v-for="option in QUALITIES" :key="option.value" class="flex items-center gap-2 text-sm">
+            <input v-model="quality" type="radio" name="hero-portrait-quality" :value="option.value" :disabled="props.locked" />
+            <span>{{ option.label }}</span>
+          </label>
+        </div>
+      </fieldset>
       <div class="flex flex-wrap gap-3">
         <button type="button" class="tw-dialog-button tw-dialog-button--ghost" :disabled="disabled" @click="suggest">
           <span v-if="suggesting" class="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin"></span>
@@ -148,7 +173,9 @@ defineExpose({ card })
           <span>{{ generating ? 'Writing...' : sheet ? 'Generate again' : 'Generate hero' }}</span>
         </button>
       </div>
-      <p class="tw-muted text-xs">The hero is saved to "My characters" when you start.</p>
+      <p class="tw-muted text-xs">
+        The hero is saved to "My characters" when you start{{ portrait ? ', after the portrait is drawn' : '' }}.
+      </p>
     </form>
 
     <div class="tw-hero-create-preview" aria-live="polite">

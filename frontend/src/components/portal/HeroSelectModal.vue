@@ -9,7 +9,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, Plus, X } from 'lucide-vue-next'
-import type { HeroAttributes, HeroCard, HeroChoices, HeroPreset } from '@/types/heroes'
+import type { HeroAttributes, HeroCard, HeroChoices, HeroPreset, PortraitQuality } from '@/types/heroes'
 import { resolveAccent, resolveSkin, type AdventureUiTheme } from '@/skins/skinRegistry'
 import HeroCreateStep from './HeroCreateStep.vue'
 import HeroPickCard, { type HeroPickSize } from './HeroPickCard.vue'
@@ -24,13 +24,15 @@ const props = defineProps<{
   isStarting?: boolean
   /** Needed for the AI help when the player creates a new character. */
   templateId?: string | null
+  /** What the start is doing right now (saving the new hero, drawing its portrait, ...). */
+  progressLabel?: string
 }>()
 
 const emit = defineEmits<{
   (e: 'close'): void
   (e: 'confirm', heroId: string, redrawPortrait: boolean): void
-  /** A new own character: save it to the library, then start with it. */
-  (e: 'create', sheet: Partial<HeroPreset>, redrawPortrait: boolean): void
+  /** A new own character: save it to the library, draw its portrait if asked, then start with it. */
+  (e: 'create', sheet: Partial<HeroPreset>, portrait: PortraitQuality | null): void
 }>()
 
 const STATS: { key: keyof HeroAttributes | 'hp' | 'stamina' | 'mana'; label: string }[] = [
@@ -80,9 +82,7 @@ const selected = computed(() =>
   isCreating.value ? (createRef.value?.card ?? null) : (heroes.value.find((hero) => hero.id === selectedId.value) ?? null),
 )
 const playable = computed(() => props.choices?.playable !== false)
-const canRedraw = computed(() =>
-  Boolean(props.choices?.portrait_redraw && (isCreating.value ? newSheet.value : selected.value?.source === 'library')),
-)
+const canRedraw = computed(() => Boolean(props.choices?.portrait_redraw && !isCreating.value && selected.value?.source === 'library'))
 const showNewTile = computed(() => step.value === 'library' && canCreate.value)
 const tileCount = computed(() => heroes.value.length + (showNewTile.value ? 1 : 0))
 const layout = computed(() => LAYOUTS.find((entry) => tileCount.value <= entry.max) ?? LAYOUTS[LAYOUTS.length - 1])
@@ -93,7 +93,7 @@ const firstStep = computed<Step>(() => {
 })
 const canGoBack = computed(() => step.value !== firstStep.value)
 const confirmLabel = computed(() => {
-  if (props.isStarting) return 'Starting...'
+  if (props.isStarting) return props.progressLabel || 'Starting...'
   if (isCreating.value) return `Create and play${newSheet.value?.name ? ` as ${newSheet.value.name}` : ''}`
   return `Play as ${selected.value?.name ?? 'hero'}`
 })
@@ -121,7 +121,7 @@ function originalValue(hero: HeroCard, key: string): number | null {
 async function goTo(next: Step): Promise<void> {
   step.value = next
   newSheet.value = null
-  redrawPortrait.value = next === 'create'
+  redrawPortrait.value = false
   const list = next === 'library' ? own.value : next === 'adventure' ? prepared.value : []
   const preferred = list.find((hero) => hero.id === props.choices?.default_hero_id)
   selectedId.value = (preferred ?? list[0])?.id ?? ''
@@ -155,7 +155,7 @@ function focusSelected(): void {
 function onConfirm(): void {
   if (!canConfirm.value) return
   const redraw = canRedraw.value && redrawPortrait.value
-  if (isCreating.value && newSheet.value) emit('create', newSheet.value, redraw)
+  if (isCreating.value && newSheet.value) emit('create', newSheet.value, createRef.value?.portrait ?? null)
   else emit('confirm', selectedId.value, redraw)
 }
 
@@ -264,6 +264,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
               :template-id="templateId"
               :known-tags="knownTags"
               :locked="props.isStarting"
+              :can-draw-portrait="Boolean(props.choices?.can_draw_portrait)"
               @change="newSheet = $event"
               @busy="creating = $event"
             />
@@ -305,7 +306,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             </dl>
             <label v-if="canRedraw" class="tw-hero-pick-redraw flex items-center gap-2 text-sm shrink-0">
               <input v-model="redrawPortrait" type="checkbox" class="tw-hero-pick-checkbox" />
-              <span>{{ isCreating ? "Draw a portrait in this adventure's style" : "Redraw portrait in this adventure's style" }}</span>
+              <span>Redraw portrait in this adventure's style</span>
             </label>
             <div class="flex gap-3 justify-end shrink-0">
               <button type="button" class="tw-dialog-button tw-dialog-button--ghost" :disabled="props.isStarting" @click="emit('close')">

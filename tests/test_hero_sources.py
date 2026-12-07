@@ -269,3 +269,62 @@ async def _seed_closed() -> tuple[str, None]:
 async def _user_id(db, username: str) -> str:
     result = await db.execute(select(User.id).where(User.username == username))
     return result.scalar_one()
+
+
+@pytest.mark.asyncio
+async def test_new_hero_portrait_is_drawn_in_the_adventure_style(client, monkeypatch) -> None:
+    # Arrange
+    template_id, character_id = await _seed("both")
+    calls: list = []
+
+    async def fake_draw(
+        character, user, *, style_instruction, prompt=None, use_advanced_model=False
+    ):
+        calls.append((character.id, style_instruction, use_advanced_model))
+        return "/data/characters/x/portrait.png"
+
+    module = "backend.api.routes.adventures.new_hero_portrait"
+    monkeypatch.setattr(f"{module}.draw_portrait", fake_draw)
+    monkeypatch.setattr(f"{module}.can_redraw_portrait", lambda user: True)
+    monkeypatch.setattr(f"{module}._style_instruction", lambda *args, **kwargs: "ink wash")
+    url = f"/api/adventures/{template_id}/heroes/portrait"
+
+    # Act
+    resp = await client.post(
+        url, json={"character_id": character_id, "quality": "high"}, headers=_headers("src_player")
+    )
+    foreign = await client.post(
+        url, json={"character_id": character_id}, headers=_headers("src_author")
+    )
+
+    # Assert
+    assert resp.status_code == 200, resp.text
+    assert calls == [(character_id, "ink wash", True)]
+    assert foreign.status_code == 404
+    async with TestSessionLocal() as db:
+        stored = await db.get(UserCharacter, character_id)
+        assert stored.sheet["profile_image"] == "/data/characters/x/portrait.png"
+
+
+@pytest.mark.asyncio
+async def test_new_hero_portrait_needs_own_characters_and_image_generation(
+    client, monkeypatch
+) -> None:
+    # Arrange
+    template_id, character_id = await _seed("both")
+    closed_id, _ = await _seed_closed()
+    module = "backend.api.routes.adventures.new_hero_portrait"
+    body = {"character_id": character_id}
+
+    # Act
+    no_images = await client.post(
+        f"/api/adventures/{template_id}/heroes/portrait", json=body, headers=_headers("src_player")
+    )
+    monkeypatch.setattr(f"{module}.can_redraw_portrait", lambda user: True)
+    closed = await client.post(
+        f"/api/adventures/{closed_id}/heroes/portrait", json=body, headers=_headers("src_player")
+    )
+
+    # Assert
+    assert no_images.status_code == 400
+    assert closed.status_code == 403

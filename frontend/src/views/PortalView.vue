@@ -726,6 +726,7 @@ onUnmounted(() => {
         :choices="heroSelection.choices.value"
         :template-id="heroSelection.templateId.value"
         :is-starting="isStartingSession || heroSelection.isSavingNew.value"
+        :progress-label="heroSelection.progressLabel.value"
         @close="heroSelection.close"
         @confirm="heroSelection.confirm"
         @create="heroSelection.confirmNew"

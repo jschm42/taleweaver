@@ -394,6 +394,25 @@
   box-shadow: 0 0 0 1px var(--tw-accent);
 }
 
+.tw-hero-create-portrait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tw-hero-create-quality {
+  display: flex;
+  gap: 1rem;
+}
+
+.tw-hero-create-quality input {
+  accent-color: var(--tw-accent);
+}
+
 .tw-hero-create-preview {
   display: flex;
   flex-direction: column;

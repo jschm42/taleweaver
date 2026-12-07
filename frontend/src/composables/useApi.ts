@@ -12,6 +12,8 @@ import type {
   HeroCast,
   HeroCastUpdate,
   HeroChoices,
+  LibraryCharacter,
+  PortraitQuality,
 } from '@/types/heroes'
 import type {
   CreateAdventurePayload,
@@ -531,6 +533,15 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
       timeoutMs: 120000,
+    })
+  },
+
+  /** Draws the portrait of a new own character in the adventure's image style. */
+  drawNewHeroPortrait(templateId: string, characterId: string, quality: PortraitQuality): Promise<LibraryCharacter> {
+    return request(`/adventures/${templateId}/heroes/portrait`, {
+      method: 'POST',
+      body: JSON.stringify({ character_id: characterId, quality }),
+      timeoutMs: 180000,
     })
   },
 

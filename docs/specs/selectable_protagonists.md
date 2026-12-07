@@ -186,12 +186,14 @@ The Triggers page shows a "Characters" group with one node per character.
 
 `GET /api/adventures/{template_id}/heroes` (owner or published adventure, else `404`,
 `hero_routes.py`, `hero_choice.hero_choices`) returns `{hero_sources, mode, ask, can_create,
-default_hero_id, known_tags, allow_library, portrait_redraw, playable, no_characters_message,
+default_hero_id, known_tags, allow_library, portrait_redraw, can_draw_portrait, playable,
+no_characters_message,
 heroes: [cards], ui_theme, adventure_tone}`. The cards are the prepared characters (none with
 `hero_sources: library`, only the preselected one in `fixed` mode) followed by the player's
 library characters (with own characters offered). `ask` tells the client to open the selection:
 always when own characters are offered (the player may create one), else with more than one
-prepared card or when the adventure is not playable. `can_create` offers a new character.
+prepared card or when the adventure is not playable. `can_create` offers a new character;
+`can_draw_portrait` (own characters offered and image generation ready) lets it get a portrait.
 `playable` is false when an adventure that offers prepared characters has none; the prepared
 cards then hold the Ghost (`source: "ghost"`). An adventure played with own characters only is
 always playable and never offers the Ghost.
@@ -223,9 +225,17 @@ title "No playable character", the message and the Ghost card. The screen has st
   hero" (profile and stats, small model) via `POST /{template_id}/heroes/generate` and
   `/heroes/idea`. These need the adventure to offer own characters (else `403`) and use only
   what a player may know: title, tone and teaser (`sheet_generator.player_setting`, no plot, no
-  rules), the adventure's language and known tags. The result shows as a hero card; "Create and
-  play" saves it to "My characters" (`POST /api/characters`) and starts with `library:<id>`. With
-  the portrait redraw available, "Draw a portrait in this adventure's style" is on by default.
+  rules), the adventure's language and known tags. The result shows as a hero card. With
+  `can_draw_portrait`, "Draw a portrait in this adventure's style" (on by default) and its quality
+  ("Standard" = simple image model, default; "High quality" = advanced image model) follow. "Create
+  and play" saves the hero to "My characters" (`POST /api/characters`), then, if asked, draws its
+  portrait with `POST /{template_id}/heroes/portrait {character_id, quality}`
+  (`new_hero_portrait.py`: the player's own library character, adventure offering own
+  characters, else `404` / `403`; `400` without image generation; the adventure's
+  `selected_image_styles`; stored on the library character in `data/characters/<user_id>/`), and
+  starts with `library:<id>`. The button shows "Saving hero...", "Drawing portrait..." and
+  "Starting..."; a failed portrait is reported and the hero starts without one. The session-only
+  portrait redraw is not offered for a new hero.
 
 A back arrow in the title (or Esc) returns to the previous step. Every failed start is shown as a
 toast (portal, adventure generator) or inline (setup wizard). The screen

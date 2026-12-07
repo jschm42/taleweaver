@@ -43,6 +43,8 @@ export interface HeroChoices {
   allow_library?: boolean
   /** Library heroes may get their portrait redrawn in the adventure's style. */
   portrait_redraw?: boolean
+  /** A new own character may get a portrait drawn in the adventure's style. */
+  can_draw_portrait?: boolean
   heroes: HeroCard[]
   /** False when the adventure has no character: only the Ghost (and own characters) can play. */
   playable?: boolean
@@ -200,3 +202,6 @@ export interface PortraitRequest {
   prompt?: string
   use_advanced_model?: boolean
 }
+
+/** Image model for a new hero's portrait: the simple (standard) or the advanced (high) one. */
+export type PortraitQuality = 'standard' | 'high'
