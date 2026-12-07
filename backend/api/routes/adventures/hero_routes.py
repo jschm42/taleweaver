@@ -2,7 +2,8 @@
 
 ``GET /{template_id}/heroes``: the kinds on offer (``hero_sources``), preselected hero and one
 card per hero (the adventure's characters and, with own characters allowed, the player's
-library characters). ``playable`` is false for an adventure without the characters it offers;
+library characters) with the detail view's profile texts, talents, special actions and starting
+items (``hero_details.py``, ``hero_card_items.py``). ``playable`` is false for an adventure without the characters it offers;
 the player may then start as the Ghost (``hero_id`` ``GHOST``). The session start takes the
 chosen id as ``hero_id``.
 
@@ -20,6 +21,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.api.routes.adventures.hero_card_items import attach_hero_items
 from backend.api.routes.adventures.library_hero_flow import can_redraw_portrait, library_cards
 from backend.api.routes.character_generation_flow import (
     CharacterGenerateRequest,
@@ -79,13 +81,14 @@ async def list_heroes(
 ) -> dict:
     adventure = await playable_adventure(db, template_id, current_user)
     characters, selection = await load_roster(db, adventure)
-    return hero_choices(
+    choices = hero_choices(
         adventure,
         characters,
         selection,
         await library_cards(db, adventure, current_user),
         can_redraw_portrait(current_user),
     )
+    return await attach_hero_items(db, adventure.id, choices, characters, selection)
 
 
 @router.post("/{template_id}/heroes/generate")
