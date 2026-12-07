@@ -29,7 +29,7 @@ The key is optional, so local servers need nothing. TaleWeaver uses the same rul
 2. otherwise, for `openrouter.ai` URLs, the **OpenRouter** key;
 3. otherwise no `Authorization` header.
 
-The key is sent as `Authorization: Bearer <key>`. The speech key is a vault entry of its own (`custom_openai_tts`), separate from the **OpenAI-Compatible LLM** key: the LLM key is never sent to the speech server, so a local server such as Piper or Kokoro needs no key at all. Installations that used the shared key for a hosted speech service (e.g. OpenAI TTS) enter it again under **OpenAI-Compatible Speech**.
+The key is sent as `Authorization: Bearer <key>`. The speech key is a vault entry of its own (`custom_openai_tts`), separate from the **OpenAI-Compatible LLM** key: the LLM key is never sent to the speech server, so a local server such as Piper or Kokoro needs no key unless it was set up with one. When the server refuses the request (401/403), loading the models, the connection test and speech generation say so: *requires an API key, but none is set* (save it under **Admin → API keys → OpenAI-Compatible Speech**) or *rejected the API key* (the saved key is wrong). An unreachable server is reported as *not reachable*. Installations that used the shared key for a hosted speech service (e.g. OpenAI TTS) enter it again under **OpenAI-Compatible Speech**.
 
 ## Model and voice discovery
 

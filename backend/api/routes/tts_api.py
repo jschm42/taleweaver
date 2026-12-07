@@ -18,6 +18,7 @@ from backend.engine.audio.browser_tts import NO_SERVER_AUDIO_DETAIL, is_browser_
 from backend.engine.audio.openai_compatible_tts import (
     OPENAI_COMPATIBLE_PROVIDER,
     SpeechEndpoint,
+    SpeechServerAuthError,
     normalize_response_format,
     resolve_speech_api_key,
 )
@@ -386,29 +387,33 @@ async def _server_tts_test(config: ResolvedTTSConfig) -> dict[str, Any]:
             model_name=config.model,
             speech_endpoint=config.speech_endpoint,
         )
-    except TTSModelSwitchSuggestionError:
-        return {
-            "status": "error",
-            "message": "The selected TTS model is currently unavailable. Please choose a different model and try again.",
-        }
-    except TTSRateLimitError:
-        return {"status": "error", "message": "TTS rate limit reached. Please retry in a moment."}
-    except TTSTimeoutError as exc:
-        return {"status": "error", "message": f"TTS request timed out. {exc}"}
-    except TTSProviderError as exc:
-        logger.warning(
-            "TTS connection test failed (provider=%s, model=%s): %s",
-            config.provider,
-            config.model,
-            exc,
-        )
-        diag = diagnose_provider_error(
-            exc, provider=config.provider, model=config.model, context="tts"
-        )
-        return {
-            "status": "error",
-            "message": diag,
-        }
+    except (
+        TTSModelSwitchSuggestionError,
+        TTSRateLimitError,
+        TTSTimeoutError,
+        TTSProviderError,
+    ) as exc:
+        return {"status": "error", "message": _test_failure_message(exc, config)}
     if not audio_url:
         return {"status": "error", "message": "Failed to generate test audio."}
     return {"status": "success", "audio_url": audio_url}
+
+
+def _test_failure_message(exc: Exception, config: ResolvedTTSConfig) -> str:
+    """What the admin reads when the connection test fails."""
+    if isinstance(exc, TTSModelSwitchSuggestionError):
+        return "The selected TTS model is currently unavailable. Please choose a different model and try again."
+    if isinstance(exc, TTSRateLimitError):
+        return "TTS rate limit reached. Please retry in a moment."
+    if isinstance(exc, TTSTimeoutError):
+        return f"TTS request timed out. {exc}"
+    if isinstance(exc, SpeechServerAuthError):
+        # Already names the server, the status and where the key goes.
+        return str(exc)
+    logger.warning(
+        "TTS connection test failed (provider=%s, model=%s): %s",
+        config.provider,
+        config.model,
+        exc,
+    )
+    return diagnose_provider_error(exc, provider=config.provider, model=config.model, context="tts")

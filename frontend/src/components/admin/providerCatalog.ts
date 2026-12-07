@@ -22,7 +22,7 @@ export const PROVIDERS: ProviderMeta[] = [
     name: 'OpenAI-Compatible Speech',
     category: 'specialized',
     capabilities: ['TTS'],
-    description: 'API key for the OpenAI-compatible speech server (e.g. OpenAI TTS). Leave empty for local servers like Piper or Kokoro; the LLM key is never sent there.',
+    description: 'API key for the OpenAI-compatible speech server (e.g. OpenAI TTS). Leave empty for local servers without authentication; set it when the server asks for a key. The LLM key is never sent there.',
   },
   {
     id: 'openai',

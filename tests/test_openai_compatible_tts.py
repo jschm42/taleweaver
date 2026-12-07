@@ -223,6 +223,39 @@ async def test_models_keep_only_speech_entries_when_the_server_marks_them(
     assert seen[0].url.params["output_modalities"] == "speech"
 
 
+_UNAUTHORIZED = {"detail": {"error": "unauthorized", "message": "A valid API key is required"}}
+
+
+@pytest.mark.parametrize(
+    ("api_key", "expected"),
+    [(None, "requires an API key \\(401\\), but none is set"), ("old", "rejected the API key")],
+)
+async def test_model_discovery_names_a_refused_key(monkeypatch, local_policy, api_key, expected):
+    # Arrange
+    _mock_http(monkeypatch, lambda _r: httpx.Response(401, json=_UNAUTHORIZED))
+
+    # Act / Assert
+    with pytest.raises(compat.SpeechServerAuthError, match=expected):
+        await list_speech_models(LOCAL, api_key)
+
+
+async def test_model_discovery_reports_an_unreachable_server(monkeypatch, local_policy):
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+
+    _mock_http(monkeypatch, refuse)
+
+    with pytest.raises(TTSProviderError, match="not reachable"):
+        await list_speech_models(LOCAL, None)
+
+
+async def test_speech_without_key_says_where_the_key_goes(monkeypatch, local_policy):
+    _mock_http(monkeypatch, lambda _r: httpx.Response(401, json=_UNAUTHORIZED))
+
+    with pytest.raises(compat.SpeechServerAuthError, match="OpenAI-Compatible Speech"):
+        await synthesize_speech("Hi", _endpoint())
+
+
 async def test_voices_from_server_list(monkeypatch, local_policy):
     _mock_http(
         monkeypatch,
@@ -427,3 +460,22 @@ async def test_vault_has_a_separate_speech_key(auth_client: AsyncClient):
     assert saved.status_code == 200
     assert "custom_openai_tts" in keys
     assert "custom_openai" not in keys
+
+
+async def test_connection_test_shows_the_missing_key(auth_client: AsyncClient, monkeypatch):
+    # Arrange
+    await _enable_compatible_tts()
+
+    async def refuse(**_kwargs):
+        raise compat.SpeechServerAuthError(LOCAL, 401, None)
+
+    monkeypatch.setattr("backend.api.routes.tts_api.TTSEngine.generate_speech", refuse)
+
+    # Act
+    resp = await auth_client.post("/api/tts/test-connection")
+
+    # Assert
+    body = resp.json()
+    assert body["status"] == "error"
+    assert "requires an API key (401), but none is set" in body["message"]
+    assert "OpenAI-Compatible Speech" in body["message"]
