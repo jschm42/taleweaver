@@ -110,7 +110,7 @@ def apply_narration_tick(manager: Any) -> int:
     return elapsed
 
 
-async def stream_time_events(manager: Any, game_event: Any = None) -> AsyncGenerator[str, None]:
+async def stream_time_events(manager: Any, game_event: Any = None) -> AsyncGenerator[str]:
     """Fires due time events and streams their messages; a game over ends the session."""
     try:
         for message in await run_due_time_events(manager):
@@ -119,7 +119,7 @@ async def stream_time_events(manager: Any, game_event: Any = None) -> AsyncGener
         await end_or_respawn(manager, goe, game_event)
 
 
-async def tick_after_narration(manager: Any, game_event: Any = None) -> AsyncGenerator[str, None]:
+async def tick_after_narration(manager: Any, game_event: Any = None) -> AsyncGenerator[str]:
     """The player message's narration tick plus its time events (once per player message).
 
     A journey through an exit with travel time already moved the clock and replaces the tick

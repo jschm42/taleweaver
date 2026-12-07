@@ -823,7 +823,7 @@ class GameTurnManager:
 
     async def process_turn(
         self, message: str, auto_visualize: bool = False, language: str | None = None
-    ) -> AsyncGenerator[str, None]:
+    ) -> AsyncGenerator[str]:
         """Runs one turn and applies post-turn hooks (special unlocks, NPC attacks) before its final event."""
         hooks = PostTurnHooks(self)
         try:
@@ -857,7 +857,7 @@ class GameTurnManager:
 
     async def _process_turn_inner(
         self, message: str, auto_visualize: bool = False, language: str | None = None
-    ) -> AsyncGenerator[str, None]:
+    ) -> AsyncGenerator[str]:
         self.turn_language = language
         if not await self.initialize():
             yield f"event: error\ndata: {json.dumps({'detail': 'Game session not found.'})}\n\n"
@@ -1260,7 +1260,7 @@ class GameTurnManager:
         auto_visualize: bool,
         language: str | None = None,
         narration_only: bool = False,
-    ) -> AsyncGenerator[str, None]:
+    ) -> AsyncGenerator[str]:
         """Runs Pass 1 (mechanics/progression), Pass 1.5 (guardrails), and Pass 2 (narration).
 
         `narration_only` skips Pass 1 for pure reaction narrations that must not change state.
@@ -2420,7 +2420,7 @@ class GameTurnManager:
         if pending_generator_proposal:
             yield f"event: adventure_generator_proposal\ndata: {json.dumps(pending_generator_proposal)}\n\n"
 
-    async def _compress_history_if_needed(self) -> AsyncGenerator[str, None]:
+    async def _compress_history_if_needed(self) -> AsyncGenerator[str]:
         """
         Automatically compresses turns that have fallen outside max_memory_turns
         into self.state.compressed_history using the configured compression model.
@@ -2683,7 +2683,7 @@ class GameTurnManager:
     def _get_last_ag_generation_error(self, *args, **kwargs) -> str | None:
         return self.adventure_gen.get_last_ag_generation_error(*args, **kwargs)
 
-    async def _stream_adventure_generator_tools(self, *args, **kwargs) -> AsyncGenerator[str, None]:
+    async def _stream_adventure_generator_tools(self, *args, **kwargs) -> AsyncGenerator[str]:
         async for item in self.adventure_gen.stream_adventure_generator_tools(*args, **kwargs):
             yield item
 
@@ -2736,14 +2736,14 @@ class GameTurnManager:
     def _emit_combat_final(self, *args, **kwargs) -> Any:
         return self.combat._emit_combat_final(*args, **kwargs)
 
-    async def _emit_combat_aftermath_narration(self, *args, **kwargs) -> AsyncGenerator[str, None]:
+    async def _emit_combat_aftermath_narration(self, *args, **kwargs) -> AsyncGenerator[str]:
         async for item in self.combat._emit_combat_aftermath_narration(*args, **kwargs):
             yield item
 
     def _calculate_npc_total_stats(self, *args, **kwargs) -> dict[str, int]:
         return self.combat._calculate_npc_total_stats(*args, **kwargs)
 
-    async def _handle_fight_start(self, *args, **kwargs) -> AsyncGenerator[str, None]:
+    async def _handle_fight_start(self, *args, **kwargs) -> AsyncGenerator[str]:
         async for item in self.combat._handle_fight_start(*args, **kwargs):
             yield item
 
@@ -2798,7 +2798,7 @@ class GameTurnManager:
     def _award_combat_victory_xp(self, *args, **kwargs) -> int:
         return self.combat._award_combat_victory_xp(*args, **kwargs)
 
-    async def _handle_combat_turn(self, *args, **kwargs) -> AsyncGenerator[str, None]:
+    async def _handle_combat_turn(self, *args, **kwargs) -> AsyncGenerator[str]:
         async for item in self.combat._handle_combat_turn(*args, **kwargs):
             yield item
 
@@ -2875,15 +2875,15 @@ class GameTurnManager:
         return await self.guardrails._check_special_action_unlocks(*args, **kwargs)
 
     # --- Interactions ---
-    async def _handle_traverse_exit(self, *args, **kwargs) -> AsyncGenerator[str, None]:
+    async def _handle_traverse_exit(self, *args, **kwargs) -> AsyncGenerator[str]:
         async for item in self.interactions._handle_traverse_exit(*args, **kwargs):
             yield item
 
-    async def _handle_debug(self, *args, **kwargs) -> AsyncGenerator[str, None]:
+    async def _handle_debug(self, *args, **kwargs) -> AsyncGenerator[str]:
         async for item in self.interactions._handle_debug(*args, **kwargs):
             yield item
 
-    async def _handle_debug_gen_item(self, *args, **kwargs) -> AsyncGenerator[str, None]:
+    async def _handle_debug_gen_item(self, *args, **kwargs) -> AsyncGenerator[str]:
         async for item in self.interactions._handle_debug_gen_item(*args, **kwargs):
             yield item
 
@@ -2914,11 +2914,11 @@ class GameTurnManager:
     async def _apply_switch_outcomes(self, *args, **kwargs) -> list[str]:
         return await self.interactions._apply_switch_outcomes(*args, **kwargs)
 
-    async def _execute_switch_command(self, *args, **kwargs) -> AsyncGenerator[str, None]:
+    async def _execute_switch_command(self, *args, **kwargs) -> AsyncGenerator[str]:
         async for item in self.interactions._execute_switch_command(*args, **kwargs):
             yield item
 
-    async def _handle_slash(self, *args, **kwargs) -> AsyncGenerator[str, None]:
+    async def _handle_slash(self, *args, **kwargs) -> AsyncGenerator[str]:
         async for item in self.interactions._handle_slash(*args, **kwargs):
             yield item
 

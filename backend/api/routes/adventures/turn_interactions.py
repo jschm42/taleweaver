@@ -329,7 +329,7 @@ class TurnInteractionsManager:
 
     async def _handle_traverse_exit(
         self, exit_ref: str, language: str | None = None
-    ) -> AsyncGenerator[str, None]:
+    ) -> AsyncGenerator[str]:
         """Performs scene exit traversal and triggers an LLM narration pass for the new scene."""
         import json
 
@@ -454,7 +454,7 @@ class TurnInteractionsManager:
         async for chunk in narrate_arrival(self, scene, narration_prompt, language):
             yield chunk
 
-    async def _handle_debug(self, user_msg: str) -> AsyncGenerator[str, None]:
+    async def _handle_debug(self, user_msg: str) -> AsyncGenerator[str]:
         cmd_args = user_msg[7:].strip()
         debug_info = await DebugEngine.handle_debug_command(
             self.db,
@@ -624,7 +624,7 @@ class TurnInteractionsManager:
         )
         yield f"event: final\ndata: {json.dumps(final_data)}\n\n"
 
-    async def _handle_debug_gen_item(self, prompt: str) -> AsyncGenerator[str, None]:
+    async def _handle_debug_gen_item(self, prompt: str) -> AsyncGenerator[str]:
         """Debug helper to force-generate an item based on a prompt."""
         instruction = (
             f"DEBUG COMMAND: The user wants you to generate an item now. Instruction: {prompt}"
@@ -1038,7 +1038,7 @@ class TurnInteractionsManager:
             message = f"{message} {' '.join(outcome_notes)}"
         return message
 
-    async def _handle_slash(self, user_msg: str, response: str) -> AsyncGenerator[str, None]:
+    async def _handle_slash(self, user_msg: str, response: str) -> AsyncGenerator[str]:
         # Set when a take_direct picked up an item configured with a pickup trigger.
         self.pending_pickup_trigger: dict[str, Any] | None = None
         # Set when the command completed a sequence: the caller narrates the new chapter.

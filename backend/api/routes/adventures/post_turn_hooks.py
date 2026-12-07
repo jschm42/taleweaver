@@ -65,7 +65,7 @@ class PostTurnHooks:
             return []
         return await self._collect_messages()
 
-    async def process_final(self, chunk: str) -> AsyncGenerator[str, None]:
+    async def process_final(self, chunk: str) -> AsyncGenerator[str]:
         """Yields hook messages followed by the (possibly refreshed) final event."""
         data = _parse_final(chunk)
         if data is None or not self._ready():

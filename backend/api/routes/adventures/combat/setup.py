@@ -146,7 +146,7 @@ class CombatSetupMixin:
 
     async def _handle_fight_start(
         self, user_msg: str, initiated_by_enemy: bool = False
-    ) -> AsyncGenerator[str, None]:
+    ) -> AsyncGenerator[str]:
         reason = self._combat_blocked_reason(initiated_by_enemy)
         target_hint = user_msg.split(" ", 1)[1].strip() if " " in user_msg else ""
         companion = await self._companion_named(target_hint)

@@ -253,7 +253,7 @@ def resolve_playagent_message(manager: Any, cmd_args: str) -> tuple[str, bool]:
     return USAGE_TEXT, False
 
 
-async def handle_playagent_command(manager: Any, cmd_args: str) -> AsyncGenerator[str, None]:
+async def handle_playagent_command(manager: Any, cmd_args: str) -> AsyncGenerator[str]:
     """Runs a `/playagent` sub-command and streams the resulting system message."""
     msg, changed = resolve_playagent_message(manager, cmd_args)
     if changed:

@@ -30,7 +30,7 @@ def continuation_due(entity_states: Any) -> bool:
     return bool(pending_after_narration(entity_states)) and not pending_dialog(entity_states)
 
 
-async def continue_story(manager: Any, language: str | None) -> AsyncGenerator[str, None]:
+async def continue_story(manager: Any, language: str | None) -> AsyncGenerator[str]:
     """Narration-only turn that runs the waiting ``after=`` callbacks; a no-op otherwise."""
     if not continuation_due(manager.state.entity_states):
         yield await manager._command_final_event()

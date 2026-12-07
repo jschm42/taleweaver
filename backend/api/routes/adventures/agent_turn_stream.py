@@ -122,7 +122,7 @@ def _issue_message(state: Any, description: str, decision_failed: bool, failures
 
 async def _agent_issue_events(
     db, game_id: str, manager: GameTurnManager, decision: Any, decision_failed: bool
-) -> AsyncGenerator[str, None]:
+) -> AsyncGenerator[str]:
     """Logs a stuck/failed agent turn, counts the failure, and ends the turn."""
     state = manager.state
     description = _issue_description(decision, decision_failed)
@@ -159,7 +159,7 @@ async def _final_event(db, manager: GameTurnManager) -> str:
 
 async def _change_log_events(
     db, manager: GameTurnManager, before: WorldSnapshot | None = None
-) -> AsyncGenerator[str, None]:
+) -> AsyncGenerator[str]:
     """Posts what the agent's turn changed (items, switches, locks, location) as a system note."""
     if before is None:
         return
@@ -172,7 +172,7 @@ async def _change_log_events(
 
 async def _agent_action_events(
     db, manager: GameTurnManager, decision: Any, before: WorldSnapshot
-) -> AsyncGenerator[str, None]:
+) -> AsyncGenerator[str]:
     """Announces the agent's decision and plays it as a regular turn."""
     yield _sse("thought", {"content": decision.thoughts})
     await asyncio.sleep(0.5)
@@ -219,7 +219,7 @@ async def _agent_dialog_events(
     manager: GameTurnManager,
     dialog: dict[str, Any],
     before: WorldSnapshot | None = None,
-) -> AsyncGenerator[str, None]:
+) -> AsyncGenerator[str]:
     """Answers an open choice dialog instead of playing a free-text turn."""
     thoughts, option = await decide_dialog_option(manager, dialog)
     yield _sse("thought", {"content": thoughts})
@@ -239,7 +239,7 @@ async def _agent_dialog_events(
         yield event
 
 
-async def _agent_finish_events(db, manager: GameTurnManager) -> AsyncGenerator[str, None]:
+async def _agent_finish_events(db, manager: GameTurnManager) -> AsyncGenerator[str]:
     """Deactivates the agent once the adventure has been won or lost."""
     flags = manager._build_terminal_flags_payload()
     if not (flags.get("game_over") or flags.get("game_completed")):
@@ -267,7 +267,7 @@ async def _user_in_session(db, current_user: User) -> User:
     return user
 
 
-async def stream_agent_turn(game_id: str, current_user: User) -> AsyncGenerator[str, None]:
+async def stream_agent_turn(game_id: str, current_user: User) -> AsyncGenerator[str]:
     yield _sse("status", {"content": "Agent is thinking..."})
 
     async with core_database.AsyncSessionLocal() as db:

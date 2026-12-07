@@ -28,7 +28,7 @@ def _user_safe_error(exc: Exception) -> str:
 
 async def narrate_arrival(
     interactions: Any, scene: Any, narration_prompt: str, language: str | None
-) -> AsyncGenerator[str, None]:
+) -> AsyncGenerator[str]:
     """Streams the scene transition event and the arrival narration of ``scene``."""
     manager = interactions.manager
     transition = {

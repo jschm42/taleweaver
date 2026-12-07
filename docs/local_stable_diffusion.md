@@ -14,7 +14,7 @@ TaleWeaver talks to the local daemon over the standard SD WebUI HTTP API
 
 ## 1. Prerequisites
 
-- A working Python 3.10+ TaleWeaver install (see the top-level `README.md`).
+- A working Python 3.13 TaleWeaver install (see the top-level `README.md`).
 - An NVIDIA GPU with at least **8 GB VRAM** for SD 1.5 / SDXL,
   **12 GB+** strongly recommended for FLUX. FLUX NF4 (4-bit) checkpoints are
   designed to fit in 8-12 GB and are the recommended entry point.

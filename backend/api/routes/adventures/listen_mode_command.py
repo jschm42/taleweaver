@@ -26,7 +26,7 @@ def is_listen_mode_command(user_msg: str) -> bool:
     return bool(parts) and parts[0].lower() == LISTEN_MODE_COMMAND
 
 
-async def handle_listen_mode_command(manager: Any, user_msg: str) -> AsyncGenerator[str, None]:
+async def handle_listen_mode_command(manager: Any, user_msg: str) -> AsyncGenerator[str]:
     """Saves and streams the system message of a listening-mode switch (unknown code: nothing)."""
     parts = user_msg.strip().split()
     code = parts[1].lower() if len(parts) > 1 else ""

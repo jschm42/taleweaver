@@ -145,9 +145,7 @@ def _store(manager: Any, data: dict[str, Any]) -> None:
     flag_modified(manager.state, "entity_states")
 
 
-async def plan_conversation_beat(
-    manager: Any, interacted_ids: list[str]
-) -> AsyncGenerator[str, None]:
+async def plan_conversation_beat(manager: Any, interacted_ids: list[str]) -> AsyncGenerator[str]:
     """Decides this message's conversation beat; yields the messages of topic hooks."""
     data = read_conversations(manager.state.entity_states)
     scene_id = str(manager.state.current_scene_id or "")
@@ -209,7 +207,7 @@ def _remember_topic(manager: Any, topic: ConversationTopic) -> None:
         flag_modified(manager.state, "world_memories")
 
 
-async def _topic_heard(manager: Any, topic: ConversationTopic) -> AsyncGenerator[str, None]:
+async def _topic_heard(manager: Any, topic: ConversationTopic) -> AsyncGenerator[str]:
     """Consequences of an overheard topic: world memory, inline hooks, trigger scripts."""
     logger.info("[Turn %s] Conversation topic heard: %s", manager.game_id, topic.id)
     _remember_topic(manager, topic)

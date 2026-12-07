@@ -30,7 +30,7 @@ async def _load_scene(manager: Any, scene_id: str) -> WorldScene | None:
     return res.scalars().first()
 
 
-async def stream_debug_arrival(manager: Any, scene_id: str) -> AsyncGenerator[str, None]:
+async def stream_debug_arrival(manager: Any, scene_id: str) -> AsyncGenerator[str]:
     """Fires the scene's and the global ``on_enter_scene`` scripts, without the arrival narration."""
     scene = await _load_scene(manager, scene_id)
     if scene is None:

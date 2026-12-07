@@ -46,7 +46,7 @@ def _carried(manager: Any, item_ids: set[str]) -> list[dict[str, Any]]:
     ]
 
 
-async def apply_item_handovers(manager: Any, game_event: Any) -> AsyncGenerator[str, None]:
+async def apply_item_handovers(manager: Any, game_event: Any) -> AsyncGenerator[str]:
     """Hands the validated items over and streams the handover notes and trigger output."""
     handovers = list(getattr(game_event, "given_items", None) or [])
     for npc_id, item_ids in _items_by_npc(handovers).items():

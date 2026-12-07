@@ -49,7 +49,7 @@ async def run_guardrail_chain(
     user_msg: str,
     rule_violations: list[str],
     script_ctx: Any = None,
-) -> AsyncGenerator[str, None]:
+) -> AsyncGenerator[str]:
     """Runs Pass 1.5 (deterministic rule enforcement) and applies the validated event.
 
     Violations are appended to `rule_violations` so Pass 2 narrates the failure.
@@ -121,9 +121,7 @@ def crossed_turn_boundary(state: Any, anchor: tuple[Any, Any] | None) -> bool:
     return turn_anchor(state) != anchor
 
 
-async def _run_turn_script(
-    manager: Any, script_runner: Any, trigger: str
-) -> AsyncGenerator[str, None]:
+async def _run_turn_script(manager: Any, script_runner: Any, trigger: str) -> AsyncGenerator[str]:
     script_ctx = await manager._build_script_context()
     changeset = script_runner.run_trigger(trigger, script_ctx)
     if not changeset.has_changes:
@@ -134,7 +132,7 @@ async def _run_turn_script(
 
 async def advance_in_game_turn(
     manager: Any, script_runner: Any, game_event: Any = None
-) -> AsyncGenerator[str, None]:
+) -> AsyncGenerator[str]:
     """Closes the current in-game turn and opens the next one.
 
     Order: `on_turn_end` (old turn) -> status ticks -> `on_turn_start` (new turn).

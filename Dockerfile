@@ -11,14 +11,14 @@ COPY frontend/ ./
 RUN npm run build
 
 # Stage 2: Final image
-FROM python:3.11-slim
+FROM python:3.13-slim
 WORKDIR /app
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
     build-essential \
     curl \
-    && rm -rf /var/lib/lists/*
+    && rm -rf /var/lib/apt/lists/*
 
 # Install poetry
 ENV POETRY_VIRTUALENVS_CREATE=false \
