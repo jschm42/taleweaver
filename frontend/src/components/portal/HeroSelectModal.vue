@@ -4,16 +4,19 @@
  * adventure's dialog skin (no session skin exists yet) and sizes the hero posters by how many
  * heroes are offered. When the adventure offers both prepared heroes and the player's own
  * characters, the player first picks the kind (HeroSourceStep); own characters come with a
- * "New character" tile that opens HeroCreateStep. Arrow keys move the selection, Enter starts,
- * Esc closes.
+ * "New character" tile that opens HeroCreateStep. A tile's Details button opens the full view of
+ * that hero (HeroDetailView: backstory, items, abilities); the player may also pick a tile
+ * straight away. Arrow keys move the selection, Enter starts, Esc goes back or closes.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, Plus, X } from 'lucide-vue-next'
-import type { HeroAttributes, HeroCard, HeroChoices, HeroPreset } from '@/types/heroes'
+import type { HeroCard, HeroChoices, HeroPreset } from '@/types/heroes'
 import { resolveAccent, resolveSkin, type AdventureUiTheme } from '@/skins/skinRegistry'
 import HeroCreateStep from './HeroCreateStep.vue'
+import HeroDetailView from './HeroDetailView.vue'
 import HeroPickCard, { type HeroPickSize } from './HeroPickCard.vue'
 import HeroSourceStep, { type HeroSourceKind } from './HeroSourceStep.vue'
+import { HERO_STATS, originalValue, statValue } from './heroStats'
 
 type Step = 'sources' | HeroSourceKind | 'create'
 
@@ -34,18 +37,6 @@ const emit = defineEmits<{
   /** A new own character: save it to the library with its drawn portrait, then start with it. */
   (e: 'create', sheet: Partial<HeroPreset>, portrait: string | null): void
 }>()
-
-const STATS: { key: keyof HeroAttributes | 'hp' | 'stamina' | 'mana'; label: string }[] = [
-  { key: 'hp', label: 'HP' },
-  { key: 'stamina', label: 'STA' },
-  { key: 'mana', label: 'MP' },
-  { key: 'strength', label: 'STR' },
-  { key: 'dexterity', label: 'DEX' },
-  { key: 'intelligence', label: 'INT' },
-  { key: 'wisdom', label: 'WIS' },
-  { key: 'charisma', label: 'CHA' },
-  { key: 'armor_class', label: 'AC' },
-]
 
 /** Few heroes get big posters; the grid fills two rows before the cards shrink further. */
 const LAYOUTS: { max: number; size: HeroPickSize; cols: string; fill: boolean }[] = [
@@ -70,6 +61,8 @@ const redrawPortrait = ref(false)
 const step = ref<Step>('adventure')
 const newSheet = ref<Partial<HeroPreset> | null>(null)
 const creating = ref(false)
+/** The Details view of the selected hero is open (over the tiles of the current step). */
+const showDetails = ref(false)
 const allHeroes = computed<HeroCard[]>(() => props.choices?.heroes ?? [])
 const prepared = computed(() => allHeroes.value.filter((hero) => hero.source !== 'library'))
 const own = computed(() => allHeroes.value.filter((hero) => hero.source === 'library'))
@@ -91,7 +84,7 @@ const firstStep = computed<Step>(() => {
   if (sources.value === 'library') return own.value.length || !canCreate.value ? 'library' : 'create'
   return 'adventure'
 })
-const canGoBack = computed(() => step.value !== firstStep.value)
+const canGoBack = computed(() => showDetails.value || step.value !== firstStep.value)
 const confirmLabel = computed(() => {
   if (props.isStarting) return props.progressLabel || 'Starting...'
   if (isCreating.value) return `Create and play${newSheet.value?.name ? ` as ${newSheet.value.name}` : ''}`
@@ -106,20 +99,10 @@ const skinStyle = computed((): Record<string, string> => {
   return accent ? { '--tw-accent': accent, '--tw-accent-soft': accent } : {}
 })
 
-function statValue(hero: HeroCard, key: (typeof STATS)[number]['key']): number | string {
-  if (key === 'hp' || key === 'stamina' || key === 'mana') return hero.vitals?.[key] ?? '–'
-  return hero.attributes?.[key] ?? '–'
-}
-
-/** The library value before the adventure's limits, when they changed it. */
-function originalValue(hero: HeroCard, key: string): number | null {
-  const value = hero.adjusted?.[key]
-  return typeof value === 'number' ? value : null
-}
-
 /** Shows a step and preselects its hero (the adventure's preselected one, else the first). */
 async function goTo(next: Step): Promise<void> {
   step.value = next
+  showDetails.value = false
   newSheet.value = null
   redrawPortrait.value = false
   const list = next === 'library' ? own.value : next === 'adventure' ? prepared.value : []
@@ -134,7 +117,23 @@ function pickSource(kind: HeroSourceKind): void {
   void goTo(kind === 'library' && !own.value.length && canCreate.value ? 'create' : kind)
 }
 
+/** Selects the hero and shows everything about it; Play stays available. */
+function openDetails(heroId: string): void {
+  selectedId.value = heroId
+  showDetails.value = true
+}
+
+async function closeDetails(): Promise<void> {
+  showDetails.value = false
+  await nextTick()
+  focusSelected()
+}
+
 function goBack(): void {
+  if (showDetails.value) {
+    void closeDetails()
+    return
+  }
   void goTo(step.value === 'create' && own.value.length ? 'library' : firstStep.value)
 }
 
@@ -245,9 +244,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                 <button v-if="canGoBack" type="button" class="tw-dialog-icon-button p-1" aria-label="Back" @click="goBack">
                   <ArrowLeft class="w-5 h-5" />
                 </button>
-                <span>{{ playable || step !== 'adventure' ? TITLES[step] : 'No playable character' }}</span>
+                <span>{{ showDetails && selected ? selected.name : playable || step !== 'adventure' ? TITLES[step] : 'No playable character' }}</span>
               </h3>
-              <p v-if="!playable && step !== 'library' && step !== 'create'" class="tw-hero-pick-alert text-sm mt-2" role="alert">{{ props.choices.no_characters_message }}</p>
+              <p v-if="showDetails" class="tw-muted text-sm mt-1">Everything this hero brings into the adventure.</p>
+              <p v-else-if="!playable && step !== 'library' && step !== 'create'" class="tw-hero-pick-alert text-sm mt-2" role="alert">{{ props.choices.no_characters_message }}</p>
               <p v-else-if="step === 'adventure'" class="tw-muted text-sm mt-1">Every hero brings their own equipment and skills.</p>
               <p v-else-if="step === 'library'" class="tw-muted text-sm mt-1">Your own characters, fitted to this adventure's limits.</p>
             </div>
@@ -268,6 +268,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
               @change="newSheet = $event"
               @busy="creating = $event"
             />
+            <HeroDetailView v-else-if="showDetails && selected" :hero="selected" :known-tags="knownTags" />
             <div
               v-else
               class="tw-hero-pick-grid grid-cols-1"
@@ -285,6 +286,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                 :known-tags="knownTags"
                 @select="selectedId = hero.id"
                 @confirm="onConfirm"
+                @details="openDetails(hero.id)"
               />
               <button v-if="showNewTile" type="button" class="tw-hero-pick tw-hero-pick-new" :data-size="layout.size" @click="goTo('create')">
                 <Plus class="w-8 h-8" aria-hidden="true" />
@@ -295,8 +297,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           </div>
 
           <div v-if="step !== 'sources'" class="tw-dialog-header tw-dialog-divider shrink-0 border-t px-5 py-4 sm:px-6 flex flex-col lg:flex-row lg:items-center gap-4">
-            <dl v-if="selected" class="flex flex-wrap gap-2 flex-1" :aria-label="`${selected.name}: vitals and attributes`">
-              <div v-for="stat in STATS" :key="stat.key" class="tw-hero-pick-stat">
+            <dl v-if="selected && !showDetails && !isCreating" class="flex flex-wrap gap-2 flex-1" :aria-label="`${selected.name}: vitals and attributes`">
+              <div v-for="stat in HERO_STATS" :key="stat.key" class="tw-hero-pick-stat">
                 <dt class="tw-muted text-[11px] font-bold">{{ stat.label }}</dt>
                 <dd class="tw-dialog-title text-base">
                   {{ statValue(selected, stat.key) }}

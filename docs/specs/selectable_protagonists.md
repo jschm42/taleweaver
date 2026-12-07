@@ -109,7 +109,7 @@ whose attribute assignments write straight into the roster.
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `hero_sources` | `adventure` | What players may play: `adventure` = the prepared characters only, `library` = only their own characters (from their library, or one they create at the start), `both` = the player first picks prepared or own (section 5.1). Data with only `allow_library: true` reads as `both`. |
-| `mode` | `fixed` | Applies to the prepared characters. `fixed`: the preselected character plays (next to own characters it is the only prepared card). `choose`: the player picks. With one prepared character the mode is always `fixed`. |
+| `mode` | `fixed` | Applies to the prepared characters. `fixed`: the preselected character plays (next to own characters it is the only prepared card). `choose`: the player picks. With one prepared character the mode is always `fixed`. The editor switches the mode to `choose` when the author picks `both` with two or more characters; the author may set it back to `fixed`. |
 | `default_hero_id` | first character | Character for `fixed` mode and the preselected card. |
 | `known_tags` | `[]` | Tags the adventure reacts to. The editor suggests them; the selection card marks matching tags. Informational only. |
 | `allow_library` | `false` | Derived from `hero_sources` (true unless `adventure`); kept for older readers. |
@@ -247,14 +247,26 @@ title "No playable character", the message and the Ghost card. The screen has st
 
 A back arrow in the title (or Esc) returns to the previous step. Every failed start is shown as a
 toast (portal, adventure generator) or inline (setup wizard). The screen
-(`components/portal/HeroSelectModal.vue`, `HeroPickCard.vue`, styles `skins/heroSelect.css`)
-wears the adventure's dialog skin: the endpoint also returns `ui_theme` and `adventure_tone`,
-resolved like the play view's "Auto" skin, since no session skin exists yet. Each hero is a
-poster like the character sheet's Hero tab (portrait, name, role, tags, teaser, backstory). Card
-size follows the hero count: one or two heroes get wide posters (portrait left, backstory right),
-three fill the dialog's height, four and more shrink into rows with a shorter backstory. The
-footer shows the selected hero's vitals and attributes. Arrow keys move the selection, Enter
-starts, Esc closes.
+(`components/portal/HeroSelectModal.vue`, `HeroPickCard.vue`, `HeroDetailView.vue`, styles
+`skins/heroSelect.css`) wears the adventure's dialog skin: the endpoint also returns `ui_theme`
+and `adventure_tone`, resolved like the play view's "Auto" skin, since no session skin exists
+yet. Each hero is a poster tile like the character sheet's Hero tab (portrait, name, role, tags,
+teaser; no backstory). Tile size follows the hero count: one or two heroes get wide posters,
+three fill the dialog's height, four and more shrink into rows. Clicking a tile selects the hero
+(double-click plays it); its **Details** button selects it and opens the detail view in place of
+the tiles: portrait, identity, vitals and attributes, backstory, goal, personality, starting items
+(worn ones with their slot, picture and description) and talents and special actions with their
+cost. The footer's Play button stays available there; the back arrow or Esc returns to the tiles.
+The footer shows the selected hero's vitals and attributes on the tile view. Arrow keys move the
+selection, Enter starts, Esc goes back or closes. The new character preview (`HeroCreateStep`)
+uses the same detail view.
+
+For the detail view every `/heroes` card also carries `goal`, `personality` (the sheet's
+`character` text), `appearance`, `talents` and `special_actions` (`{name, description, cost,
+cost_type, max_uses}`, `characters/hero_details.py`) and `items` (`{id, name, description,
+image_url, item_type, slot}`): a prepared character's own starting items, the library kit for a
+library character, none for the Ghost; ids the adventure lacks are left out
+(`api/routes/adventures/hero_card_items.py`).
 
 ### 5.2 Selection screen
 

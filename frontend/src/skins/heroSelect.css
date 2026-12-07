@@ -1,9 +1,10 @@
 /*
  * Hero selection at session start (components/portal/HeroSelectModal.vue). Each hero is a
- * poster in the style of the character sheet's Hero tab: the portrait fills the card, name,
- * role and backstory are laid over it. Only the shared skin tokens are used, so the screen
- * wears the adventure's skin. Card size follows the hero count (data-size), the layout the
- * card's own width (container query), not the viewport.
+ * poster tile in the style of the character sheet's Hero tab: the portrait fills the tile, name,
+ * role, tags and teaser are laid over it; a Details button opens the full view (HeroDetailView).
+ * Only the shared skin tokens are used, so the screen wears the adventure's skin. Tile size
+ * follows the hero count (data-size), the layout the tile's own width (container query), not the
+ * viewport.
  */
 
 .tw-hero-pick-frame {
@@ -23,14 +24,35 @@
   min-height: 24rem;
 }
 
-.tw-hero-pick-grid[data-fill] .tw-hero-pick {
+.tw-hero-pick-grid[data-fill] .tw-hero-pick,
+.tw-hero-pick-grid[data-fill] .tw-hero-pick-wrap {
   --tw-hero-pick-height: 100%;
+  height: 100%;
+}
+
+/* A tile plus its Details button (a sibling: no button inside the radio button). */
+.tw-hero-pick-wrap {
+  position: relative;
+}
+
+.tw-hero-pick-wrap > .tw-hero-pick {
+  width: 100%;
+}
+
+.tw-hero-pick-wrap .tw-hero-pick-details {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 2;
+  gap: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  background: color-mix(in srgb, var(--tw-panel-bg) 78%, transparent);
+  backdrop-filter: blur(4px);
 }
 
 .tw-hero-pick {
   --tw-hero-scrim: color-mix(in srgb, var(--tw-panel-bg) 92%, transparent);
   --tw-hero-pick-height: 30rem;
-  --tw-hero-pick-lines: 6;
   position: relative;
   container-type: inline-size;
   height: var(--tw-hero-pick-height);
@@ -45,7 +67,7 @@
   transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease, filter 0.25s ease;
 }
 
-.tw-hero-pick-grid:has(.tw-hero-pick.is-selected) .tw-hero-pick:not(.is-selected):not(.tw-hero-pick-new) {
+.tw-hero-pick-grid:has(.tw-hero-pick.is-selected) .tw-hero-pick:not(.is-selected):not(.tw-hero-pick-new):not(:hover) {
   filter: saturate(0.75) brightness(0.82);
 }
 
@@ -67,11 +89,9 @@
 }
 
 /* Size by hero count: few heroes get big posters, many get compact tiles. */
-.tw-hero-pick[data-size='xl'] { --tw-hero-pick-lines: 10; }
-.tw-hero-pick[data-size='lg'] { --tw-hero-pick-lines: 7; }
-.tw-hero-pick[data-size='md'] { --tw-hero-pick-height: min(58vh, 32rem); --tw-hero-pick-lines: 5; }
-.tw-hero-pick[data-size='sm'] { --tw-hero-pick-height: min(40vh, 24rem); --tw-hero-pick-lines: 3; }
-.tw-hero-pick[data-size='xs'] { --tw-hero-pick-height: min(34vh, 20rem); --tw-hero-pick-lines: 2; }
+.tw-hero-pick[data-size='md'] { --tw-hero-pick-height: min(58vh, 32rem); }
+.tw-hero-pick[data-size='sm'] { --tw-hero-pick-height: min(40vh, 24rem); }
+.tw-hero-pick[data-size='xs'] { --tw-hero-pick-height: min(34vh, 20rem); }
 
 /* Phones: one column, every poster scrolls past at the same height. */
 @media (max-width: 639px) {
@@ -141,19 +161,6 @@
 .tw-hero-pick-teaser {
   font-style: italic;
   text-shadow: 0 1px 2px var(--tw-panel-bg), 0 0 8px var(--tw-hero-scrim);
-}
-
-.tw-hero-pick .tw-narration-text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--tw-hero-pick-lines);
-  overflow: hidden;
-  white-space: pre-line;
-  text-shadow: 0 1px 2px var(--tw-panel-bg), 0 0 8px var(--tw-hero-scrim);
-}
-
-.tw-hero-pick[data-size='xs'] .tw-narration {
-  display: none;
 }
 
 .tw-hero-pick-check {
@@ -418,22 +425,6 @@
   min-height: 22rem;
 }
 
-.tw-hero-create-preview .tw-hero-pick {
-  --tw-hero-pick-height: 100%;
-  flex: 1;
-  cursor: default;
-}
-
-.tw-hero-create-preview .tw-hero-pick:hover {
-  transform: none;
-}
-
-/* A generated hero has no portrait yet and often a long backstory: start at the top, scroll. */
-.tw-hero-create-preview .tw-hero-pick-copy {
-  justify-content: flex-start;
-  overflow-y: auto;
-}
-
 .tw-hero-create-empty {
   display: flex;
   flex: 1;
@@ -452,4 +443,100 @@
   .tw-hero-source:focus-visible {
     transform: none;
   }
+}
+
+/* Details of one hero (HeroDetailView): portrait beside the text, stacked in narrow places. */
+.tw-hero-detail {
+  display: grid;
+  grid-template-columns: minmax(12rem, 22rem) 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.tw-hero-detail-portrait {
+  position: sticky;
+  top: 0;
+  margin: 0;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border: 2px solid var(--tw-card-border);
+  border-radius: var(--tw-card-radius);
+  background: var(--tw-card-bg);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+}
+
+.tw-hero-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.tw-hero-detail-name {
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  line-height: 1.1;
+  overflow-wrap: break-word;
+}
+
+.tw-hero-detail .tw-narration-text {
+  white-space: pre-line;
+}
+
+.tw-hero-detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.tw-hero-detail-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.5rem;
+}
+
+.tw-hero-detail-item,
+.tw-hero-detail-ability {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--tw-dialog-divider);
+  border-radius: var(--tw-tab-radius);
+  background: color-mix(in srgb, var(--tw-accent) 6%, transparent);
+}
+
+.tw-hero-detail-item {
+  align-items: center;
+}
+
+.tw-hero-detail-item-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  overflow: hidden;
+  border-radius: var(--tw-tab-radius);
+  background: var(--tw-card-bg);
+}
+
+@media (max-width: 767px) {
+  .tw-hero-detail {
+    grid-template-columns: 1fr;
+  }
+
+  .tw-hero-detail-portrait {
+    position: static;
+    max-width: 16rem;
+  }
+}
+
+/* The new character preview is half the dialog wide: stack portrait and text there too. */
+.tw-hero-create-preview .tw-hero-detail {
+  grid-template-columns: 1fr;
+}
+
+.tw-hero-create-preview .tw-hero-detail-portrait {
+  position: static;
+  max-width: 14rem;
 }

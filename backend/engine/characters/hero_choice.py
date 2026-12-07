@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from backend.engine.characters.hero_details import profile_details
 from backend.engine.characters.library_heroes import library_character_id
 from backend.engine.characters.presets import find_preset, offers_prepared
 from backend.engine.characters.roster import ghost_sheet
@@ -54,6 +55,7 @@ def character_card(character: dict[str, Any], source: str = "adventure") -> dict
         "tags": list(character["tags"]),
         "attributes": {key: character[key] for key in ATTRIBUTES},
         "vitals": {key: character[key] for key in VITALS},
+        **profile_details(character),
     }
 
 
