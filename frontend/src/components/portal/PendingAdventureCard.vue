@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { X } from 'lucide-vue-next'
 import { GENERATION_SAYINGS } from '@/composables/useApi'
 
@@ -19,6 +19,9 @@ const emit = defineEmits<{
   (e: 'cancel', adventureId: string): void
   (e: 'click'): void
 }>()
+
+// Only a creation has a generation log to open; an import is a single request.
+const isCreation = computed(() => props.pending.kind === 'creation')
 
 const currentSaying = ref(GENERATION_SAYINGS[Math.floor(Math.random() * GENERATION_SAYINGS.length)])
 let sayingTimer: number | null = null
@@ -41,10 +44,10 @@ onUnmounted(() => {
 
 <template>
   <div 
-    class="adventure-card flex flex-col rounded-2xl border bg-aether-surface/30 relative overflow-hidden group cursor-pointer transition-all duration-200 h-full w-full min-h-[260px]"
-    :class="props.pending.hasError 
+    class="adventure-card flex flex-col rounded-2xl border bg-aether-surface/30 relative overflow-hidden group transition-all duration-200 h-full w-full min-h-[260px]"
+    :class="[isCreation ? 'cursor-pointer' : '', props.pending.hasError 
       ? 'border-red-500/30 hover:border-red-500/50 hover:shadow-[0_0_20px_rgba(239,68,68,0.1)]' 
-      : 'border-white/10 hover:border-aether-primary/40 hover:shadow-[0_0_20px_rgba(56,189,248,0.05)]'"
+      : 'border-white/10 hover:border-aether-primary/40 hover:shadow-[0_0_20px_rgba(56,189,248,0.05)]']"
     @click="emit('click')"
   >
     <div class="absolute inset-0 animate-shimmer opacity-30 pointer-events-none"></div>
@@ -97,19 +100,19 @@ onUnmounted(() => {
             ]"
             :title="props.pending.hasError ? props.pending.status : undefined"
           >
-            {{ props.pending.hasError ? props.pending.status : currentSaying }}
+            {{ props.pending.hasError || !isCreation ? props.pending.status : currentSaying }}
           </p>
         </div>
         
         <span
-          v-if="!props.pending.hasError"
+          v-if="isCreation && !props.pending.hasError"
           class="hidden sm:flex text-[10px] font-bold text-sky-400/80 uppercase tracking-widest items-center gap-1.5 mt-1 animate-pulse"
         >
           <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
           Click for details
         </span>
         <span
-          v-else
+          v-else-if="isCreation"
           class="hidden sm:flex text-[10px] font-bold text-red-400/80 uppercase tracking-widest items-center gap-1.5 mt-1"
         >
           <span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>
