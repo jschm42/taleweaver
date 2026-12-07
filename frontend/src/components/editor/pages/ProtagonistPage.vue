@@ -54,6 +54,19 @@ const sourceOptions: { value: HeroSources; label: string; description: string }[
 const offersPrepared = computed(() => draft.value.hero_sources !== 'library')
 const offersOwn = computed(() => draft.value.hero_sources !== 'adventure')
 
+// "Both" is read as "all prepared characters plus own ones": picking it with several characters
+// lets the player choose. Only the author's pick switches (not a reload of the draft); the mode
+// may be set back to fixed afterwards.
+const heroSources = computed({
+  get: () => draft.value.hero_sources,
+  set: (value: HeroSources) => {
+    if (value === 'both' && draft.value.hero_sources !== 'both' && characters.value.length > 1) {
+      draft.value.mode = 'choose'
+    }
+    draft.value.hero_sources = value
+  },
+})
+
 const modeOptions = [
   { value: 'fixed' as const, label: 'Fixed character' },
   { value: 'choose' as const, label: 'Player chooses' },
@@ -124,7 +137,7 @@ async function save(): Promise<void> {
     </UiNotice>
 
     <UiCard title="Who players can play" description="Prepared characters, players' own characters, or both.">
-      <UiRadioCards v-model="draft.hero_sources" :options="sourceOptions" label="Who players can play" :columns="3" />
+      <UiRadioCards v-model="heroSources" :options="sourceOptions" label="Who players can play" :columns="3" />
     </UiCard>
 
     <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
@@ -162,7 +175,7 @@ async function save(): Promise<void> {
       <div class="grid gap-4 md:grid-cols-2">
         <UiField
           label="Mode"
-          :hint="characters.length < 2 ? 'With one character there is nothing to choose.' : offersOwn ? 'Fixed offers only the preselected character next to own ones.' : undefined"
+          :hint="characters.length < 2 ? 'With one character there is nothing to choose.' : offersOwn ? 'Fixed offers only the preselected character next to own ones. Choosing Both switches to Player chooses.' : undefined"
         >
           <UiSegmented v-model="draft.mode" :options="modeOptions" label="Character selection mode" />
         </UiField>
