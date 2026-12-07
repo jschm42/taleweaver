@@ -48,6 +48,7 @@ class ApplyContext:
     style_instruction: str = ""
     status_callback: Optional[StatusCallback] = None
     image_counters: dict[str, int] = field(default_factory=new_image_counters)
+    image_skip_reason: Optional[str] = None
     seen_scene_ids: set[str] = field(default_factory=set)
     seen_entity_ids: set[str] = field(default_factory=set)
 
