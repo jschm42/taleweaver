@@ -14,7 +14,7 @@ Expose TaleWeaver's adventure library, runtime session diagnostics, adventure au
 
 ## 2. Transport & Runtime Architecture
 
-The MCP server runs embedded inside the existing FastAPI application (`backend/main.py`) as a native stateless **Streamable HTTP JSON-RPC 2.0** endpoint at `/mcp` (`POST /mcp`, `405` on `GET /mcp`, `204` on `DELETE /mcp`).
+The MCP server runs embedded inside the existing FastAPI application (`backend/main.py`) as a native stateless **Streamable HTTP JSON-RPC 2.0** endpoint at `/mcp`. It implements protocol revision `2026-07-28` and still accepts legacy `initialize` clients (`2025-11-25` and earlier). `POST /mcp` carries every request; `GET /mcp` and `DELETE /mcp` return `405` because the standalone SSE stream and protocol-level sessions were removed.
 
 - **Endpoint URL**: `https://<taleweaver-host>/mcp` (or `http://localhost:8000/mcp` in local dev).
 - **Embedded lifecycle**: Shares `AsyncSessionLocal`, `ServerSettings`, background job runners, `MediaEngine`, and `WorldGenerator`. Admin updates to settings, feature toggles, or token revocations take effect immediately without a restart.
@@ -139,6 +139,25 @@ Protected by `get_current_admin`:
 - `GET /api/settings/mcp/tokens` — list tokens with status (`active`, `expired`, `revoked`), bound user, and scopes (never hashes or secrets).
 - `POST /api/settings/mcp/tokens` — create a new token and return `{ token, plain_token }` once.
 - `DELETE /api/settings/mcp/tokens/{token_id}` — revoke a token immediately.
+
+### 4.4 Protocol Revision 2026-07-28
+- Modern requests declare the version in `_meta["io.modelcontextprotocol/protocolVersion"]`, `MCP-Protocol-Version`, and mirrored `Mcp-Method` / `Mcp-Name` headers.
+- Header/body or version mismatches return HTTP `400` with JSON-RPC `-32020`; unsupported versions return `400` with `-32022` and `data.supported`.
+- `server/discover` advertises supported versions, capabilities, and server identity. All modern results carry `resultType` and `_meta["io.modelcontextprotocol/serverInfo"]`; cacheable results include `ttlMs` and `cacheScope`.
+- `ping`, per-request SSE streams for ordinary calls, `resources/subscribe`, and protocol-level sessions are removed in modern mode; legacy clients retain the older behavior through `initialize`.
+- `subscriptions/listen` streams are bounded: each stream ends after a maximum lifetime (clients reconnect), sends periodic keep-alives, and a per-user cap limits concurrent open streams.
+
+### 4.5 OAuth/OIDC Authentication
+- `ServerSettings.auth_settings` holds password-login policy, external OIDC login settings, and MCP OAuth settings. Administrators manage it through `/api/settings/auth`.
+- `GET /.well-known/oauth-protected-resource`, `GET /.well-known/oauth-authorization-server`, `GET /.well-known/openid-configuration`, `GET /oauth/jwks`, `GET /oauth/userinfo`, `POST /oauth/register`, `GET /oauth/authorize`, `POST /oauth/token`, `GET /api/oauth/authorize/pending/{id}`, `POST /api/oauth/authorize/decision`, `GET /api/auth/oidc/login`, `GET /api/auth/oidc/callback`, and `POST /api/auth/oidc/exchange` implement the flows.
+- Internal OAuth endpoints are served only when `mcp_oauth.internal_enabled` is true. `GET /oauth/authorize` validates the client, redirect URI, PKCE, and scopes and then redirects to the SPA consent page; the authenticated app-facing pending/decision endpoints bind the request to the current user and require a server-side CSRF token.
+- Internal OAuth access and ID tokens are persistent-key RS256 JWTs published through `/oauth/jwks`; access tokens remain revocable through `oauth_tokens`.
+- Dynamic client registration is opt-in and validated against `application_type` and safe redirect URIs. Redirect URIs may use private-use schemes for native apps, including reverse-DNS names such as `io.github.jschm42.taleweaver:/oauth/callback`, and self-hosted HTTPS hosts; dangerous schemes are rejected. Public HTTPS Client ID Metadata Documents are supported as an alternative to registered clients, with SSRF protections: HTTPS only, no redirects, streamed size limit, async public-address resolution, and connection pinning to the validated address so DNS rebinding cannot reach a private host.
+- External OIDC login uses auto-discovery, PKCE S256, confidential clients, and verified ID-token signatures. It links `iss`/`sub` through `external_identities`; the callback redirects with a short-lived, single-use, browser-bound code exchanged by the frontend, never an app JWT in the URL fragment. Redirect targets are same-origin relative paths and reject control characters, backslashes, and encoded separators. Provisioned accounts start inactive unless `oidc.auto_approve_users` is enabled, so they join the same admin approval queue as self-registration; provider errors and invalid ID tokens redirect to `/login?auth_error=...` instead of surfacing as 500/422 responses. Orphaned `external_identities` rows (SQLite does not enforce `ON DELETE CASCADE`) are removed and re-provisioned on the next login instead of colliding with the unique constraint.
+- MCP bearer validation accepts static tokens, internal OAuth JWTs, and external issuer JWTs. External MCP JWT validation requires audience, verifies JWKS signatures, optionally requires `mcp_oauth.external_client_id` to match `azp`/`client_id`, and only auto-provisions users when explicitly enabled. OAuth scope enforcement is fail-closed: tokens without recognized `mcp:*` scope get read-only MCP access at most. Deactivated users are rejected for static tokens, internal OAuth tokens, refresh-token rotation, and `/oauth/userinfo`.
+- `PUBLIC_BASE_URL` can be configured so OAuth/OIDC metadata, issuer/resource identifiers, bearer challenges, browser origin checks, and redirect URLs use the externally visible origin behind a reverse proxy.
+- `disable_password_login` covers `POST /api/auth/token`, `/auth/register`, `/auth/recover`, and `/auth/reset-password`, and is refused unless an active admin already has a linked SSO identity.
+- `subscriptions/listen` is rejected inside JSON-RPC batches, and its per-user slot is reserved only when the SSE response is created, so a discarded response cannot leak a slot.
 
 ---
 

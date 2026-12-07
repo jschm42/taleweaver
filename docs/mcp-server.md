@@ -3,7 +3,7 @@
 TaleWeaver embeds a stateless **Streamable HTTP [Model Context Protocol (MCP)](https://modelcontextprotocol.io/)** server directly at `/mcp` inside the FastAPI backend. External AI coding assistants and agents — such as Claude Code, Claude Desktop, Cursor, Antigravity, or Codex — can inspect your adventure library and game sessions, author or import templates safely, and trigger world or media generation without touching the SQLite database directly or maintaining separate CLI scripts.
 
 > [!NOTE]
-> The MCP endpoint is **disabled by default** (`enabled: false`). Requests to `/mcp` return `503 Service Unavailable` until an administrator enables it and issues a bearer token.
+> The MCP endpoint is **disabled by default** (`enabled: false`). Requests to `/mcp` return `503 Service Unavailable` until an administrator enables it and configures at least one accepted bearer credential: a legacy static token, an internal OAuth access token, or an external OAuth/OIDC JWT.
 
 ---
 
@@ -21,7 +21,9 @@ Changes to MCP settings, feature toggles, and token revocations take effect on t
 
 ## Connecting MCP Clients
 
-TaleWeaver implements **Streamable HTTP JSON-RPC 2.0** (`POST /mcp`, returning `405` on `GET /mcp` and `204` on `DELETE /mcp`).
+TaleWeaver implements **Streamable HTTP JSON-RPC 2.0** with protocol revision `2026-07-28` support and legacy compatibility for `2025-11-25` and earlier. All JSON-RPC messages are sent with `POST /mcp`; the standalone GET stream and protocol-level DELETE session endpoint return `405 Method Not Allowed`.
+
+Modern requests carry the version in both `_meta["io.modelcontextprotocol/protocolVersion"]` and the `MCP-Protocol-Version` header, plus `Mcp-Method` and, where applicable, `Mcp-Name` headers. A mismatch returns `400 Bad Request` with JSON-RPC error `-32020`; an unsupported version returns `400` with `-32022` and the list of supported versions. Results include `resultType`, server identity in `_meta["io.modelcontextprotocol/serverInfo"]`, and cache hints (`ttlMs`, `cacheScope`) on cacheable list/read results. Clients may call `server/discover` to learn supported versions and capabilities before making other requests.
 
 ### Generic Streamable HTTP Configuration
 
@@ -53,6 +55,40 @@ claude mcp add --transport http taleweaver http://127.0.0.1:8000/mcp \
 The bundled [`nginx/nginx.conf`](../nginx/nginx.conf) already routes `/mcp` with `proxy_buffering off;` and a `600s` read timeout. Point your client at `https://<your-taleweaver-host>/mcp`. If you deploy behind another reverse proxy, forward `Authorization` headers and avoid response buffering on `/mcp`.
 
 If your Docker or LAN deployment uses a self-signed TLS certificate that your MCP client does not trust, select **Self-signed HTTPS (mcp-remote)** in **Admin → System → MCP Server → Client configuration snippet** to copy a stdio bridge configuration (`npx -y mcp-remote` with `NODE_TLS_REJECT_UNAUTHORIZED=0`).
+
+---
+
+## Authentication
+
+### Accepted MCP bearer credentials
+
+The `/mcp` endpoint accepts three bearer credential types in parallel:
+
+1. **Legacy static tokens** (`tw_mcp_...`) created in **Admin → System → MCP Server → Access tokens**. These remain supported for existing clients and are stored only as SHA-256 hashes.
+2. **Internal OAuth 2.1 access tokens** issued by TaleWeaver's built-in authorization server. These are signed RS256 JWTs with a `kid` published at `/oauth/jwks`; revocation, scope, and resource binding are checked in the database on every request.
+3. **External OAuth/OIDC JWTs** from a configured issuer (for example Keycloak). TaleWeaver discovers issuer metadata, validates the signature against the provider JWKS, and verifies issuer and audience before granting scopes. External MCP OAuth requires an audience and only auto-provisions a passwordless local user when explicitly enabled. Set **External client ID** to require the token's `azp`/`client_id` to match one specific client; without it, every client of that issuer that can mint the configured audience is accepted.
+
+The response to an unauthenticated request includes `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource"`, so MCP clients can discover authorization metadata automatically.
+
+### Internal OAuth clients
+
+Authorization metadata is published at `/.well-known/oauth-authorization-server` (and `/.well-known/openid-configuration`). The authorization code flow requires PKCE S256 and RFC 8707 resource binding to the canonical `/mcp` resource.
+
+Clients can be pre-registered in the database as static/confidential clients, or registered dynamically at `POST /oauth/register` when **Allow dynamic client registration** is enabled in **Admin → System → Authentication**. Dynamic registration accepts `application_type: "web"` or `"native"` and returns the client credentials once. Native and mobile clients may use a private-use redirect scheme, including a reverse-DNS name such as `io.github.jschm42.taleweaver:/oauth/callback`, as well as `https://` redirect URIs. Alternatively, a client may use a public HTTPS **Client ID Metadata Document** whose URL is the `client_id` and which declares `client_id` and `redirect_uris`.
+
+The authorization endpoint validates the client, redirect URI, PKCE, and scopes, then redirects the browser to the SPA consent page. A plain browser navigation never carries the app Bearer token, so the pending request is created unbound; the authenticated consent page binds it to the current user through `/api/oauth/authorize/pending/{id}`. The page shows the client name, redirect host, and requested scopes, and the decision endpoint (`/api/oauth/authorize/decision`) requires the server-side pending-request ID plus an anti-CSRF token bound to that request. The authorization response includes RFC 9207 `iss`. Access tokens and ID tokens are signed with the server's persistent RSA key; `/oauth/jwks` lists the active public keys so clients or resource servers can verify them without sharing secrets.
+
+### External OIDC login for TaleWeaver users
+
+Configure **Admin → System → Authentication → OIDC login** with the issuer URL, client ID, and confidential client secret. TaleWeaver auto-discovers the provider metadata, uses authorization code + PKCE S256, verifies the ID token against the provider JWKS, and links the external `iss`/`sub` pair to a local user. Unlinked identities create a passwordless user conservatively; OAuth-created users never receive a PBKDF2 password hash.
+
+The browser OIDC callback does **not** place the app JWT in the URL fragment. Instead it redirects to a same-origin path with a short-lived one-time `oidc_code`; the frontend exchanges that code via `POST /api/auth/oidc/exchange` for the session token. The exchange code is bound to the browser that started the login through an HttpOnly `SameSite=Lax` cookie and is single-use. Post-login redirect targets are restricted to same-origin relative paths; control characters, backslashes, and encoded separators are rejected so a crafted `redirect` cannot send the code to another host.
+
+Accounts provisioned on first SSO login are created **inactive**, so they join the same administrator approval queue as self-registered accounts. Enable **Auto-approve new SSO users** only when the identity provider already restricts access to the people who should use the server. Deactivated accounts lose MCP access immediately, including refresh-token rotation and `/oauth/userinfo`.
+
+Set **Disable password login** to turn off every password-based entry point: the login form, `POST /api/auth/token`, self-registration, recovery-code resets, and admin-issued reset links. The setting is refused unless at least one active admin already has a linked SSO identity, so the server cannot lock itself out; remove or re-point that link in the database if the IdP becomes unusable. Existing sessions and external OIDC login continue to work.
+
+If you run behind a TLS-terminating reverse proxy, set `PUBLIC_BASE_URL` so OAuth/OIDC metadata, issuer, resource, bearer challenges, and redirect URLs use the externally visible origin. Without it the app advertises the internal address and rejects its own access tokens.
 
 ---
 

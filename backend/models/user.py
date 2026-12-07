@@ -20,7 +20,8 @@ class User(Base, TimestampMixin):
     email: Mapped[Optional[str]] = mapped_column(
         String(255), nullable=True, unique=True, index=True
     )
-    hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
+    # Nullable for users created via external OIDC/OAuth login (no local password).
+    hashed_password: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     # Self-registered accounts start inactive and cannot log in until an admin activates them.
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default="1"
