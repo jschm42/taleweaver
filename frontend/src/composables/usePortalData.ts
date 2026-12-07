@@ -696,10 +696,15 @@ export function usePortalData(): UsePortalDataResult {
           errorMsg.value = error?.message || 'Overwrite failed'
         }
       } else {
+        // A proxy in front of the server (nginx) rejects large uploads with an HTML page.
+        const message =
+          status === 413
+            ? `The file is too large for the server's upload limit (client_max_body_size in nginx/nginx.conf).`
+            : error?.message || fallbackError
         if (!overwrite) {
-          updatePendingImportStatus(tempId, error?.message || fallbackError, true)
+          updatePendingImportStatus(tempId, message, true)
         } else {
-          errorMsg.value = error?.message || 'Overwrite failed'
+          errorMsg.value = status === 413 ? message : error?.message || 'Overwrite failed'
         }
       }
     } finally {

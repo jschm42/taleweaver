@@ -57,6 +57,8 @@ const isResuming = ref(false)
 const activeProgressAdventure = ref<{ id: string; title: string } | null>(null)
 
 function openProgressModal(pending: any) {
+  // An import runs in one request and writes no generation log; only creations have one.
+  if (pending.kind === 'import') return
   activeProgressAdventure.value = {
     id: pending.adventureId,
     title: pending.title
