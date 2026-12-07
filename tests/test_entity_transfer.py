@@ -9,11 +9,11 @@ from PIL import Image
 from sqlalchemy import select
 
 from backend.core.config import settings
+from backend.engine.characters.character_view import character_avatar
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.user import User
 from backend.models.world_entity import WorldEntity, WorldScene
-from backend.engine.characters.character_view import character_avatar
 from tests.character_helpers import template_character
 from tests.conftest import TestSessionLocal
 
