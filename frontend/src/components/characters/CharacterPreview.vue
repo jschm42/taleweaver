@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * The larger look at a library character while its tile is hovered or focused: a bigger
- * portrait with a fade, name, role, tags, the vitals and the bio cut to `BIO_LIMIT` characters.
+ * The larger look at a library character while its tile is hovered or focused: a fixed-size
+ * portrait card whose lower part carries, over a fade, name, role, tags, the vitals and the bio
+ * (cut to `BIO_LIMIT` characters and to six lines).
  * It floats beside the tile (right if there is room, else left) and never takes the pointer, so
  * the tile stays clickable. Shown only after a short delay, so sweeping across the grid stays calm.
  */
@@ -18,6 +19,8 @@ const props = defineProps<{
 }>()
 
 const WIDTH = 352
+/** A fixed 3:4 card: the text lies over the lower part of the portrait. */
+const HEIGHT = Math.round((WIDTH * 4) / 3)
 const GAP = 12
 const MARGIN = 12
 const DELAY_MS = 250
@@ -41,9 +44,7 @@ function place(anchor: HTMLElement): void {
   const rect = anchor.getBoundingClientRect()
   const fitsRight = rect.right + GAP + WIDTH <= window.innerWidth - MARGIN
   const left = fitsRight ? rect.right + GAP : Math.max(MARGIN, rect.left - GAP - WIDTH)
-  // The preview is at most 80vh tall; keep it inside the window.
-  const height = Math.min(window.innerHeight * 0.8, 640)
-  const top = Math.min(Math.max(MARGIN, rect.top), window.innerHeight - height - MARGIN)
+  const top = Math.min(Math.max(MARGIN, rect.top), window.innerHeight - HEIGHT - MARGIN)
   position.value = { left, top: Math.max(MARGIN, top) }
 }
 
@@ -81,19 +82,17 @@ onBeforeUnmount(() => {
     >
       <div
         v-if="visible && props.character"
-        class="wb-root pointer-events-none fixed z-50 flex max-h-[80vh] flex-col overflow-hidden rounded-xl border border-wb-line bg-wb-overlay shadow-wb-float"
-        :style="{ left: `${position.left}px`, top: `${position.top}px`, width: `${WIDTH}px` }"
+        class="wb-root pointer-events-none fixed z-50 overflow-hidden rounded-xl border border-wb-line bg-wb-raised shadow-wb-float"
+        :style="{ left: `${position.left}px`, top: `${position.top}px`, width: `${WIDTH}px`, height: `${HEIGHT}px` }"
         aria-hidden="true"
       >
-        <div class="relative aspect-[4/5] w-full shrink-0 bg-wb-raised">
-          <img v-if="props.portrait" :src="props.portrait" alt="" class="h-full w-full object-cover object-top" />
-          <span v-else class="flex h-full items-center justify-center"><UserRound class="h-16 w-16 text-wb-faint" /></span>
-          <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-wb-overlay via-wb-overlay/80 to-transparent px-4 pb-3 pt-20">
+        <img v-if="props.portrait" :src="props.portrait" alt="" class="absolute inset-0 h-full w-full object-cover object-top" />
+        <span v-else class="absolute inset-0 flex items-start justify-center pt-[20%]"><UserRound class="h-16 w-16 text-wb-faint" /></span>
+        <div class="absolute inset-x-0 bottom-0 space-y-2 bg-gradient-to-t from-wb-canvas via-wb-canvas/90 to-transparent px-4 pb-4 pt-24">
+          <div>
             <p class="wb-title truncate text-wb-strong">{{ props.character.sheet.name || 'Unnamed' }}</p>
             <p class="wb-body text-wb-muted">{{ props.character.sheet.role || 'No role' }}</p>
           </div>
-        </div>
-        <div class="min-h-0 space-y-3 overflow-hidden px-4 pb-4 pt-1">
           <div v-if="props.character.sheet.tags.length" class="flex flex-wrap gap-1">
             <UiBadge v-for="tag in props.character.sheet.tags" :key="tag">{{ tag }}</UiBadge>
           </div>
@@ -103,7 +102,7 @@ onBeforeUnmount(() => {
               <dd class="wb-body tabular-nums text-wb-strong">{{ vital.value }}</dd>
             </div>
           </dl>
-          <p v-if="bio" class="wb-body text-wb-body">{{ bio }}</p>
+          <p v-if="bio" class="wb-body line-clamp-6 text-wb-body">{{ bio }}</p>
           <p v-else class="wb-hint">No backstory yet.</p>
         </div>
       </div>

@@ -394,9 +394,9 @@ A Workbench page outside the adventure editor, linked from the portal sidebar ("
 - `/characters` (`views/CharacterLibraryView.vue`, `components/characters/CharacterOverview.vue`):
   "New character" (name prompt) and "Import .twe". Two views, the last one remembered in the
   browser: portrait tiles (`CharacterTile.vue`: the portrait fills the tile, a fade carries name,
-  role and tags; hovering or focusing a tile shows `CharacterPreview.vue` beside it with a larger
-  portrait, all tags, the vitals and the bio, the backstory or else the teaser cut to 320
-  characters at a word) and a table (`CharacterTable.vue`: portrait, name and role, tags, vitals,
+  role and tags; hovering or focusing a tile shows `CharacterPreview.vue` beside it, a fixed 3:4
+  portrait card whose lower part carries, over a fade, all tags, the vitals and the bio (the
+  backstory or else the teaser, cut to 320 characters at a word and to six lines)) and a table (`CharacterTable.vue`: portrait, name and role, tags, vitals,
   attributes, last change; sorted by name or last change). Filters: part of the name and tags a
   character must all carry (`characterFilter.ts`).
 - `/characters/:characterId` (`components/characters/CharacterEditor.vue`): the hero form of the
