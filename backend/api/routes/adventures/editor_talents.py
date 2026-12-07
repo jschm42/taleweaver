@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-from copy import deepcopy
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm.attributes import flag_modified
 
 from backend.api.routes.adventures.editor import (
     _get_owned_adventure_or_404,
@@ -17,10 +15,10 @@ from backend.api.routes.adventures.editor import (
 )
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
+from backend.engine.characters.character_view import mark_modified
 from backend.engine.rules.talents import MAX_TALENTS
 from backend.engine.scripting.sandbox import SafeAstInterpreter
 from backend.engine.world.combat_profile_schemas import TalentSchema
-from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User
 
 router = APIRouter(tags=["Editor"])
@@ -33,6 +31,8 @@ _REF_FIELDS = (
 
 
 class TalentsUpdateRequest(BaseModel):
+    # The character whose talents these are; empty or unknown: the preselected character.
+    character_id: str = Field(default="", max_length=64)
     talents: list[TalentSchema] = Field(default_factory=list, max_length=MAX_TALENTS)
 
 
@@ -73,16 +73,6 @@ def serialize_talents(talents: list[TalentSchema]) -> list[dict[str, Any]]:
     return serialized
 
 
-def _update_manifest(adv: AdventureTemplate, talents: list[dict[str, Any]]) -> None:
-    if not isinstance(adv.original_manifest, dict):
-        return
-    manifest = deepcopy(adv.original_manifest)
-    if isinstance(manifest.get("protagonist"), dict):
-        manifest["protagonist"]["talents"] = talents
-    adv.original_manifest = manifest
-    flag_modified(adv, "original_manifest")
-
-
 @router.put("/{template_id}/editor/talents")
 async def update_talents(
     template_id: str,
@@ -90,9 +80,9 @@ async def update_talents(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict:
-    """Replaces the protagonist's talents; unlocked ones are available from the start."""
-    adv = await _get_owned_adventure_or_404(db, template_id, current_user.id)
-    avatar = await _get_template_avatar(db, template_id)
+    """Replaces a character's talents; unlocked ones are available from the start."""
+    await _get_owned_adventure_or_404(db, template_id, current_user.id)
+    avatar = await _get_template_avatar(db, template_id, payload.character_id.strip() or None)
     if not avatar:
         raise HTTPException(status_code=404, detail="Protagonist not found")
     talents = serialize_talents(payload.talents)
@@ -102,7 +92,6 @@ async def update_talents(
     stats["unlocked_talents"] = [t["id"] for t in talents if not t.get("is_locked")]
     stats.pop("talent_uses", None)
     avatar.stats = stats
-    flag_modified(avatar, "stats")
-    _update_manifest(adv, talents)
+    mark_modified(avatar, "stats")
     await db.commit()
     return {"status": "success", "talents": talents}

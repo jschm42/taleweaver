@@ -68,11 +68,13 @@ _TEXT_LOG_FORMATS = {"DOCUMENT", "SCROLL", "BOOK", "SIGN"}
 
 @dataclass
 class ObjectPlacement:
-    """Where objects start: protagonist inventory/equipment, NPC inventories or a scene."""
+    """Where objects start: a character's starting items, NPC inventories or a scene."""
 
+    # Inline item definitions of the characters' starting items (numbers, effects).
     starting: StartingItems = field(default_factory=StartingItems)
     npc_item_ids: set[str] = field(default_factory=set)
-    avatar: Any = None
+    # Starting items of the characters: held in INVENTORY, handed to the chosen hero.
+    roster_item_ids: set[str] = field(default_factory=set)
 
 
 def _dict_at(source: dict[str, Any], key: str) -> dict[str, Any]:
@@ -379,17 +381,6 @@ def starts_hidden(obj: dict[str, Any], result_ids: set[str]) -> bool:
     return bool(obj.get("is_hidden", False))
 
 
-def _give_to_avatar(placement: ObjectPlacement, item_id: str) -> None:
-    avatar = placement.avatar
-    if not avatar:
-        return
-    if item_id in placement.starting.inventory_ids:
-        avatar.inventory = [*list(avatar.inventory), item_id]
-    slot = placement.starting.equipped_ids.get(item_id)
-    if slot:
-        avatar.equipment = {**dict(avatar.equipment), slot: item_id}
-
-
 def _object_entity(
     ctx: ApplyContext,
     obj: dict[str, Any],
@@ -447,16 +438,10 @@ async def persist_objects(
         image_url = await _object_image(ctx, obj, processed, image_cache, (idx, total))
         resolved[obj["id"]] = resolved_item(obj, image_url, numbers)
 
-        in_avatar = (
-            obj["id"] in placement.starting.inventory_ids
-            or obj["id"] in placement.starting.equipped_ids
-        )
-        if in_avatar:
-            _give_to_avatar(placement, obj["id"])
         if image_url:
             image_cache[obj["id"]] = image_url
         processed.append(obj)
-        held = in_avatar or obj["id"] in placement.npc_item_ids
+        held = obj["id"] in placement.npc_item_ids or obj["id"] in placement.roster_item_ids
         hidden = starts_hidden(obj, result_ids)
         ctx.db.add(_object_entity(ctx, obj, image_url, numbers, held, default_scene_id, hidden))
         await ctx.commit_and_refresh()

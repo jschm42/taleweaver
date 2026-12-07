@@ -40,6 +40,8 @@ import ExportProgressModal from '@/components/portal/ExportProgressModal.vue'
 import GenerationProgressModal from '@/components/portal/GenerationProgressModal.vue'
 import MigrateAdventureModal from '@/components/portal/MigrateAdventureModal.vue'
 import EngineOutdatedModal from '@/components/portal/EngineOutdatedModal.vue'
+import HeroSelectModal from '@/components/portal/HeroSelectModal.vue'
+import { useHeroSelection } from '@/composables/useHeroSelection'
 import AdventureLibraryDialog from '@/components/portal/AdventureLibraryDialog.vue'
 import { useAdventureLibrary } from '@/composables/useAdventureLibrary'
 import type { AdventureTemplateSummary } from '@/types'
@@ -221,6 +223,11 @@ async function playSession(gameId: string) {
 const showEngineOutdatedModal = ref(false)
 const engineOutdatedTemplate = ref<AdventureTemplateSummary | null>(null)
 
+// Adventures that offer a choice of heroes (or own characters) ask before the session starts.
+const heroSelection = useHeroSelection((templateId, heroId, redrawPortrait) =>
+  startSessionForTemplate(templateId, playSession, heroId, redrawPortrait),
+)
+
 async function startSession(templateId: string) {
   if (isStartingSession.value) return
   const template = templates.value.find((t) => t.template_id === templateId)
@@ -229,7 +236,7 @@ async function startSession(templateId: string) {
     showEngineOutdatedModal.value = true
     return
   }
-  await startSessionForTemplate(templateId, playSession)
+  await heroSelection.begin(templateId, template?.title || 'Adventure')
 }
 
 function closeEngineOutdatedModal() {
@@ -239,7 +246,8 @@ function closeEngineOutdatedModal() {
 
 async function confirmEngineOutdatedStart(templateId: string) {
   closeEngineOutdatedModal()
-  await startSessionForTemplate(templateId, playSession)
+  const template = templates.value.find((t) => t.template_id === templateId)
+  await heroSelection.begin(templateId, template?.title || 'Adventure')
 }
 
 function editAdventure(templateId: string) {
@@ -401,6 +409,7 @@ onUnmounted(() => {
       :is-mobile-open="isMobileSidebarOpen"
       @section="pushSection($event)"
       @admin="router.push('/admin')"
+      @characters="router.push({ name: 'characters' })"
       @about="showAboutModal = true"
       @close-mobile="closeMobileSidebar"
     />
@@ -709,6 +718,18 @@ onUnmounted(() => {
         :is-starting="isStartingSession"
         @close="closeEngineOutdatedModal"
         @confirm="confirmEngineOutdatedStart"
+      />
+
+      <HeroSelectModal
+        :is-open="heroSelection.isOpen.value"
+        :adventure-title="heroSelection.adventureTitle.value"
+        :choices="heroSelection.choices.value"
+        :template-id="heroSelection.templateId.value"
+        :is-starting="isStartingSession || heroSelection.isSavingNew.value"
+        :progress-label="heroSelection.progressLabel.value"
+        @close="heroSelection.close"
+        @confirm="heroSelection.confirm"
+        @create="heroSelection.confirmNew"
       />
 
       <div

@@ -71,12 +71,12 @@ export const specialAttackService = {
     return data as NpcCombatSettings
   },
 
-  /** Replaces the protagonist's non-combat talents. */
-  async saveTalents(adventureId: string, talents: Talent[]): Promise<Talent[]> {
+  /** Replaces one character's non-combat talents. */
+  async saveTalents(adventureId: string, characterId: string, talents: Talent[]): Promise<Talent[]> {
     const res = await fetch(`${API_BASE}/adventures/${adventureId}/editor/talents`, {
       method: 'PUT',
       headers: authHeaders(true),
-      body: JSON.stringify({ talents }),
+      body: JSON.stringify({ character_id: characterId, talents }),
     })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) {

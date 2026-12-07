@@ -20,6 +20,7 @@ COLLECTIONS = {
     "audio": "audio_tracks",
     "section": "sections",
     "cutscene": "cutscenes",
+    "hero": "character_presets",
 }
 _CHILD_COLLECTIONS = {
     "rule": "soft_rules",
@@ -33,8 +34,11 @@ _RULES = (
     "(scenes -> `scenes`, NPCs -> `npcs`, items -> `objects`, sidequests -> `quests`, "
     "awards -> `awards` with `key` = id, scripts -> `scripts`, audio -> `audio_tracks`, "
     "cut-scenes -> `cutscenes` (their notes are the slide texts in order), "
-    "sections -> `sections`). Exits are identified by "
+    "sections -> `sections`, further heroes -> `character_presets`). Exits are identified by "
     "`from_scene_id` + `to_scene_id`. Sequences are identified by `order`.\n"
+    "- `protagonist` is the first hero (id HERO); `kit` paths address the manifest root "
+    "(`protagonist.starting_inventory`). Every hero in `character_presets` has its own "
+    "`starting_inventory` / `starting_equipment`; all of them are real `objects`.\n"
     "- `fixed` values are FINAL: copy them verbatim. They are re-applied after generation.\n"
     "- `hints` are suggestions: use them unless they break coherence.\n"
     "- `open` fields and every field that is not listed are yours to fill so the world is "
@@ -64,7 +68,7 @@ _CREATIVE_TEXT = (
 
 def block_payload(block: BlueprintBlock) -> dict[str, Any]:
     payload: dict[str, Any] = {}
-    if block.ref and block.kind not in {"world", "protagonist", "exit"}:
+    if block.ref and block.kind not in {"world", "protagonist", "kit", "exit"}:
         payload["order" if block.kind == "sequence" else "id"] = (
             int(block.ref) if block.kind == "sequence" else block.ref
         )
@@ -87,7 +91,7 @@ def block_payload(block: BlueprintBlock) -> dict[str, Any]:
 
 def blueprint_payload(blueprint: Blueprint) -> dict[str, Any]:
     payload: dict[str, Any] = {}
-    for kind in ("world", "protagonist"):
+    for kind in ("world", "protagonist", "kit"):
         block = blueprint.first(kind)
         if block:
             payload[kind] = block_payload(block)

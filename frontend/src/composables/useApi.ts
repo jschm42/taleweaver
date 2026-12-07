@@ -6,6 +6,16 @@
  */
 import type { TtsPreferences } from '@/types/tts'
 import type {
+  CharacterGenerateRequest,
+  CharacterIdeaRequest,
+  GeneratedCharacter,
+  HeroCast,
+  HeroCastUpdate,
+  HeroChoices,
+  LibraryCharacter,
+  PortraitDraftRequest,
+} from '@/types/heroes'
+import type {
   CreateAdventurePayload,
   GameSession,
   SessionCheckpoint,
@@ -35,6 +45,14 @@ import { authState } from '@/store/auth'
 import { configState } from '@/store/config'
 import { apiFetch, buildApiUrl } from '@/services/http'
 import type { ApiFetchInit } from '@/services/http'
+
+/** Response of an adventure file import; `converted_from` is set when the file was older. */
+export interface ImportResult {
+  status?: string
+  adventure_id?: string
+  converted_from?: string
+  format_version?: string
+}
 
 export interface PasswordPolicy {
   min_length: number
@@ -521,9 +539,93 @@ export const api = {
     return request(`/adventures/templates/${templateId}/migrate`, { method: 'POST' })
   },
 
-  /** Starts (or reuses) a session for a template. */
-  startSessionForTemplate(templateId: string): Promise<{ game_id: string; template_id: string; adventure_id: string; avatar_id: string }> {
-    return request(`/adventures/${templateId}/sessions/start`, { method: 'POST' })
+  /**
+   * Starts a session for a template, optionally with a chosen hero (see getHeroes);
+   * `redrawPortrait` redraws a library hero's portrait in the adventure's style.
+   */
+  startSessionForTemplate(templateId: string, heroId?: string | null, redrawPortrait = false): Promise<{ game_id: string; template_id: string; adventure_id: string; avatar_id: string }> {
+    const body = heroId ? { hero_id: heroId, ...(redrawPortrait ? { redraw_portrait: true } : {}) } : null
+    return request(`/adventures/${templateId}/sessions/start`, {
+      method: 'POST',
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    })
+  },
+
+  /** The heroes a session of this adventure can start with (selection mode and hero cards). */
+  getHeroes(templateId: string): Promise<HeroChoices> {
+    return request(`/adventures/${templateId}/heroes`)
+  },
+
+  /** AI sheet (profile and stats) for a new own character created on the selection screen. */
+  generateNewHero(templateId: string, payload: CharacterGenerateRequest): Promise<GeneratedCharacter> {
+    return request(`/adventures/${templateId}/heroes/generate`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      timeoutMs: 120000,
+    })
+  },
+
+  /** Draws a draft portrait of an unsaved new hero in the adventure's style; `replace` is deleted. */
+  async drawHeroPortraitDraft(templateId: string, payload: PortraitDraftRequest): Promise<string> {
+    const res = await request<{ profile_image: string }>(`/adventures/${templateId}/heroes/portrait`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      timeoutMs: 180000,
+    })
+    return res.profile_image
+  },
+
+  /** Moves a draft portrait onto the library character the player just saved. */
+  keepHeroPortraitDraft(templateId: string, characterId: string, profileImage: string): Promise<LibraryCharacter> {
+    return request(`/adventures/${templateId}/heroes/portrait/keep`, {
+      method: 'POST',
+      body: JSON.stringify({ character_id: characterId, profile_image: profileImage }),
+    })
+  },
+
+  /** Deletes a draft portrait nobody kept. */
+  async discardHeroPortraitDraft(templateId: string, profileImage: string): Promise<void> {
+    await request(`/adventures/${templateId}/heroes/portrait/discard`, {
+      method: 'POST',
+      body: JSON.stringify({ profile_image: profileImage }),
+    })
+  },
+
+  /** AI description idea for a new own character on the selection screen. */
+  async suggestNewHeroIdea(templateId: string, payload: CharacterIdeaRequest): Promise<string> {
+    const res = await request<{ text: string }>(`/adventures/${templateId}/heroes/idea`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      timeoutMs: 120000,
+    })
+    return res.text
+  },
+
+  /** AI sheet for a hero preset; nothing is stored. */
+  generateHero(templateId: string, payload: CharacterGenerateRequest): Promise<GeneratedCharacter> {
+    return request(`/adventures/${templateId}/editor/heroes/generate`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      timeoutMs: 120000,
+    })
+  },
+
+  /** AI description idea for a hero preset. */
+  async suggestHeroIdea(templateId: string, payload: CharacterIdeaRequest): Promise<string> {
+    const res = await request<{ text: string }>(`/adventures/${templateId}/editor/heroes/idea`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      timeoutMs: 120000,
+    })
+    return res.text
+  },
+
+  /** Stores the adventure's hero presets, selection settings and starting kit extras. */
+  saveHeroCast(templateId: string, payload: HeroCastUpdate): Promise<HeroCast> {
+    return request(`/adventures/${templateId}/editor/heroes`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
   },
 
   /** Deletes one game session but keeps the template. */
@@ -823,7 +925,7 @@ export const api = {
   },
 
   /** Import an ADZ file via FormData. */
-  async importAdz(file: File, overwrite: boolean = false): Promise<{ status: string; adventure_id: string }> {
+  async importAdz(file: File, overwrite: boolean = false): Promise<ImportResult> {
     const formData = new FormData()
     formData.append('file', file)
 
@@ -836,7 +938,7 @@ export const api = {
   },
 
   /** Import an ADV blueprint file via FormData. */
-  async importAdv(file: File, overwrite: boolean = false): Promise<{ status: string; adventure_id: string }> {
+  async importAdv(file: File, overwrite: boolean = false): Promise<ImportResult> {
     const formData = new FormData()
     formData.append('file', file)
 

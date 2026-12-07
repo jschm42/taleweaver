@@ -37,7 +37,6 @@ from backend.api.routes.adventures.editing.common import (
     _ensure_template_scene_exists,
     _get_template_avatar,
     _normalize_lock_fields,
-    _restore_missing_template_avatar,
 )
 from backend.api.routes.adventures.editing.entity_update.protagonist import (
     update_protagonist_scripts,
@@ -117,11 +116,14 @@ async def _patch_adventure(adv: AdventureTemplate, updates: dict[str, Any]) -> N
 
 
 async def _patch_protagonist(
-    db: AsyncSession, template_id: str, adv: AdventureTemplate, updates: dict[str, Any]
+    db: AsyncSession,
+    template_id: str,
+    adv: AdventureTemplate,
+    updates: dict[str, Any],
+    character_id: Optional[str] = None,
 ) -> None:
-    avatar = await _get_template_avatar(db, template_id)
-    if not avatar:
-        avatar = await _restore_missing_template_avatar(db, template_id, adv)
+    """Patches a character; ``character_id`` names it (else the preselected one)."""
+    avatar = await _get_template_avatar(db, template_id, (character_id or "").strip() or None)
     if not avatar:
         raise HTTPException(status_code=400, detail="Protagonist not found for AI fix")
     scripts = {f: str(v) for f, v in updates.items() if f in PROTAGONIST_SCRIPT_FIELDS}
@@ -396,7 +398,7 @@ async def _apply_proposal_patch(
         await _patch_adventure(adv, updates)
         return target_tag
     if patch.target_type == "protagonist":
-        await _patch_protagonist(db, template_id, adv, updates)
+        await _patch_protagonist(db, template_id, adv, updates, patch.target_id)
         return target_tag
 
     raw_target_id = str(patch.target_id or "").strip()

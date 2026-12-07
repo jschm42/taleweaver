@@ -37,6 +37,7 @@ from backend.engine.scripting.npc_visibility import NPCVisibilityManagerMixin, N
 from backend.engine.scripting.npc_vitals import NPCVitalsManagerMixin, NPCVitalsMixin
 from backend.engine.scripting.party_proxy import PartyProxy
 from backend.engine.scripting.player_inventory import InventoryProxy, PlayerInventoryMixin
+from backend.engine.scripting.player_profile import PlayerProfileMixin
 from backend.engine.scripting.switch_proxy import SwitchesProxy, SwitchProxy
 from backend.engine.scripting.time_proxy import TimeProxy, default_clock_view
 from backend.engine.scripting.travel_proxy import FastTravelMixin
@@ -220,7 +221,7 @@ class ScriptChangeset:
         )
 
 
-class PlayerProxy(PlayerInventoryMixin):
+class PlayerProxy(PlayerInventoryMixin, PlayerProfileMixin):
     """Safe proxy for inspecting and mutating the player character."""
 
     def __init__(self, avatar_data: dict[str, Any], changeset: ScriptChangeset):

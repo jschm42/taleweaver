@@ -6,7 +6,7 @@ import io
 import re
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -51,12 +51,16 @@ def _bundle_response(data: bytes, kind: str, label: str) -> StreamingResponse:
 @router.get("/{template_id}/editor/transfer/protagonist")
 async def export_protagonist(
     template_id: str,
+    character_id: str = Query(default="", max_length=64),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> StreamingResponse:
-    """Downloads the protagonist (profile, stats, portrait) as a .twe bundle."""
+    """Downloads a character (profile, stats, portrait) as a .twe protagonist bundle.
+
+    ``character_id`` names it; without one, the preselected character.
+    """
     adv = await _get_owned_adventure_or_404(db, template_id, current_user.id)
-    avatar = await _get_template_avatar(db, template_id)
+    avatar = await _get_template_avatar(db, template_id, character_id or None)
     if not avatar:
         raise HTTPException(status_code=404, detail="Protagonist not found")
     return _bundle_response(export_protagonist_bundle(adv, avatar), "protagonist", avatar.name)
@@ -95,6 +99,7 @@ async def import_entity(
     template_id: str,
     expected_kind: Optional[Literal["protagonist", "npc", "item"]] = Form(default=None),
     target_scene_id: Optional[str] = Form(default=None),
+    character_id: Optional[str] = Form(default=None, max_length=64),
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -118,7 +123,7 @@ async def import_entity(
 
     try:
         if bundle.kind == "protagonist":
-            result = await import_protagonist_bundle(db, adv, bundle)
+            result = await import_protagonist_bundle(db, adv, bundle, character_id)
         else:
             result = await import_entity_bundle(db, adv, bundle, target_scene_id or None)
     except EntityBundleError as exc:

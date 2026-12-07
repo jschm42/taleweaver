@@ -14,11 +14,11 @@ from backend.engine.manifest_apply.adventure_meta import (
     apply_adventure_meta,
     apply_final_adventure_fields,
 )
-from backend.engine.manifest_apply.avatar import StartingItems, persist_avatar
 from backend.engine.manifest_apply.context import ApplyContext, StatusCallback, generator_module
 from backend.engine.manifest_apply.cutscene_media import draw_cutscene_images
 from backend.engine.manifest_apply.npcs import persist_npcs
 from backend.engine.manifest_apply.objects import ObjectPlacement, persist_objects
+from backend.engine.manifest_apply.roster_apply import inline_item_definitions, persist_roster
 from backend.engine.manifest_apply.scenes import persist_exits, persist_scenes
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User
@@ -48,17 +48,13 @@ def _manifest_counts(manifest: dict[str, Any]) -> dict[str, int]:
     }
 
 
-def _objects_with_protagonist_items(
-    manifest: dict[str, Any], prot: dict[str, Any]
+def _objects_with_character_items(
+    manifest: dict[str, Any], inline_defs: dict[str, dict[str, Any]]
 ) -> list[dict[str, Any]]:
-    """Adds inline item definitions from the protagonist's inventory/equipment."""
+    """Adds item definitions written inline in the characters' starting items."""
     objects = list(manifest.get("objects", []))
     seen = {o.get("id") for o in objects if isinstance(o, dict) and "id" in o}
-    inline = [
-        *(prot.get("starting_inventory") or []),
-        *(prot.get("starting_equipment") or {}).values(),
-    ]
-    for item in inline:
+    for item in inline_defs.values():
         if isinstance(item, dict) and "id" in item and item["id"] not in seen:
             objects.append(item)
             seen.add(item["id"])
@@ -155,11 +151,9 @@ async def _prepare_context(
 
 
 async def _persist_world(ctx: ApplyContext) -> None:
-    prot = ctx.manifest.get("protagonist", {})
-    placement = ObjectPlacement(starting=StartingItems())
-    if prot and ctx.adventure:
-        placement.avatar, placement.starting = await persist_avatar(ctx, prot)
-        await ctx.commit_and_refresh(refresh_user=False)
+    placement = ObjectPlacement(starting=inline_item_definitions(ctx.manifest))
+    placement.roster_item_ids = await persist_roster(ctx)
+    await ctx.commit_and_refresh(refresh_user=False)
 
     scenes = [
         scene
@@ -180,7 +174,7 @@ async def _persist_world(ctx: ApplyContext) -> None:
     apply_final_adventure_fields(ctx)
 
     placement.npc_item_ids = {item_id for ids in npc_inventories.values() for item_id in ids}
-    objects = _objects_with_protagonist_items(ctx.manifest, prot)
+    objects = _objects_with_character_items(ctx.manifest, placement.starting.item_defs)
     resolved = await persist_objects(ctx, objects, default_scene_id, placement)
     await _assign_npc_inventories(ctx, npc_inventories, resolved)
     await ctx.db.commit()

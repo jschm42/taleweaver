@@ -57,9 +57,27 @@ const router = createRouter({
       props: true,
     },
     {
+      // Detail page of one character of the adventure (docs/specs/selectable_protagonists.md).
+      path: '/adventures/:adventureId/editor/heroes/:heroId',
+      name: 'adventure-editor-hero',
+      component: () => import('@/views/AdventureEditorView.vue'),
+      props: true,
+    },
+    {
       path: '/adventures/:adventureId/editor/exits/:exitId',
       name: 'adventure-editor-exit',
       component: () => import('@/views/AdventureEditorView.vue'),
+      props: true,
+    },
+    {
+      path: '/characters',
+      name: 'characters',
+      component: () => import('@/views/CharacterLibraryView.vue'),
+    },
+    {
+      path: '/characters/:characterId',
+      name: 'character-edit',
+      component: () => import('@/views/CharacterLibraryView.vue'),
       props: true,
     },
     // Workbench component showcase (docs/specs/workbench_ui.md); dev server only.

@@ -16,7 +16,6 @@ from typing import Any, Optional
 
 from sqlalchemy import JSON, Boolean, Column, Integer, String, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm.attributes import flag_modified
 
 from backend.api.routes.adventures.assets import _build_uploaded_visual_path
 from backend.api.routes.adventures.editor import _get_template_avatar
@@ -28,6 +27,10 @@ from backend.engine.adventures.entity_bundle import (
     EntityBundleError,
     pack_entity_bundle,
 )
+from backend.engine.characters.character_view import CharacterAvatar
+from backend.engine.characters.roster import ensure_roster
+from backend.engine.characters.sheet import DEFAULT_HERO_ID
+from backend.engine.characters.storage import store_roster
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.world_entity import WorldEntity, WorldScene
@@ -73,15 +76,6 @@ _AVATAR_FIELDS = (
     "status_effects",
 )
 _AVATAR_IMPORT_COLUMNS = {name: Avatar.__table__.columns[name] for name in _AVATAR_FIELDS}
-# Values kept in avatar.stats that the editor mirrors as top-level manifest keys.
-_PROTAGONIST_STATS_MANIFEST_KEYS = (
-    "on_hp_change_script",
-    "on_hp_change_text",
-    "on_status_change_script",
-    "on_status_change_text",
-    "special_actions",
-    "talents",
-)
 
 _ID_MAX_LENGTH = 30
 _ID_INVALID_CHARS = re.compile(r"[^A-Z0-9_]+")
@@ -124,7 +118,8 @@ def export_entity_bundle(adv: AdventureTemplate, entity: WorldEntity) -> bytes:
     )
 
 
-def export_protagonist_bundle(adv: AdventureTemplate, avatar: Avatar) -> bytes:
+def export_protagonist_bundle(adv: AdventureTemplate, avatar: Any) -> bytes:
+    """A character (``CharacterAvatar``) as a protagonist bundle; its items stay behind."""
     data = {name: deepcopy(getattr(avatar, name)) for name in _AVATAR_FIELDS}
     image_bytes, image_ext = _read_local_image(avatar.profile_image)
     return pack_entity_bundle(
@@ -197,48 +192,44 @@ async def import_entity_bundle(
     return ImportResult(bundle.kind, new_id, name, warnings)
 
 
+async def _import_target(
+    db: AsyncSession, adv: AdventureTemplate, character_id: Optional[str]
+) -> CharacterAvatar:
+    """The character the bundle replaces; a new one when the adventure has none."""
+    avatar = await _get_template_avatar(db, adv.id, character_id)
+    if avatar is not None:
+        return avatar
+    characters, selection = await ensure_roster(db, adv)
+    store_roster(adv, [*characters, {"id": DEFAULT_HERO_ID, "name": "Hero"}], selection)
+    created = await _get_template_avatar(db, adv.id, DEFAULT_HERO_ID)
+    if created is None:
+        raise EntityBundleError("The adventure has no room for another character.")
+    return created
+
+
 async def import_protagonist_bundle(
-    db: AsyncSession, adv: AdventureTemplate, bundle: EntityBundle
+    db: AsyncSession,
+    adv: AdventureTemplate,
+    bundle: EntityBundle,
+    character_id: Optional[str] = None,
 ) -> ImportResult:
-    """Replace the adventure protagonist's profile, stats, and portrait with the bundle."""
+    """Replace a character's profile, stats and portrait with the bundle.
+
+    ``character_id`` names the character (else the preselected one); its items stay.
+    """
     if bundle.kind != "protagonist":
         raise EntityBundleError(f"Bundle kind '{bundle.kind}' is not a protagonist.")
 
-    avatar = await _get_template_avatar(db, adv.id)
-    if avatar is None:
-        avatar = Avatar(user_id=adv.owner_id, template_id=adv.id, name="Hero")
-        db.add(avatar)
-
+    avatar = await _import_target(db, adv, character_id)
     for name, value in _coerce_values(bundle.entity, _AVATAR_IMPORT_COLUMNS).items():
         setattr(avatar, name, value)
     avatar.name = str(avatar.name or "").strip() or "Hero"
-    flag_modified(avatar, "stats")
-    flag_modified(avatar, "status_effects")
 
-    image_url = _store_image(adv.id, bundle, "protagonist")
+    image_url = _store_image(adv.id, bundle, avatar.id.lower())
     if image_url:
         avatar.profile_image = image_url
-
-    _sync_protagonist_manifest(adv, avatar)
     await db.commit()
     return ImportResult("protagonist", str(avatar.id), avatar.name)
-
-
-def _sync_protagonist_manifest(adv: AdventureTemplate, avatar: Avatar) -> None:
-    if not isinstance(adv.original_manifest, dict):
-        return
-    manifest = deepcopy(adv.original_manifest)
-    protagonist = manifest.get("protagonist")
-    if not isinstance(protagonist, dict):
-        protagonist = {}
-    protagonist.update({name: deepcopy(getattr(avatar, name)) for name in _AVATAR_FIELDS})
-    protagonist["profile_image"] = avatar.profile_image
-    stats = avatar.stats if isinstance(avatar.stats, dict) else {}
-    for key in _PROTAGONIST_STATS_MANIFEST_KEYS:
-        protagonist[key] = deepcopy(stats.get(key))
-    manifest["protagonist"] = protagonist
-    adv.original_manifest = manifest
-    flag_modified(adv, "original_manifest")
 
 
 async def _load_template_ids(db: AsyncSession, template_id: str) -> _TemplateIds:

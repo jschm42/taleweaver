@@ -1,0 +1,455 @@
+/*
+ * Hero selection at session start (components/portal/HeroSelectModal.vue). Each hero is a
+ * poster in the style of the character sheet's Hero tab: the portrait fills the card, name,
+ * role and backstory are laid over it. Only the shared skin tokens are used, so the screen
+ * wears the adventure's skin. Card size follows the hero count (data-size), the layout the
+ * card's own width (container query), not the viewport.
+ */
+
+.tw-hero-pick-frame {
+  width: 100%;
+  max-width: 80rem;
+  height: min(94vh, 62rem);
+}
+
+.tw-hero-pick-grid {
+  display: grid;
+  gap: 1.25rem;
+}
+
+/* One row of heroes (up to four): the posters fill the dialog's height. */
+.tw-hero-pick-grid[data-fill] {
+  height: 100%;
+  min-height: 24rem;
+}
+
+.tw-hero-pick-grid[data-fill] .tw-hero-pick {
+  --tw-hero-pick-height: 100%;
+}
+
+.tw-hero-pick {
+  --tw-hero-scrim: color-mix(in srgb, var(--tw-panel-bg) 92%, transparent);
+  --tw-hero-pick-height: 30rem;
+  --tw-hero-pick-lines: 6;
+  position: relative;
+  container-type: inline-size;
+  height: var(--tw-hero-pick-height);
+  overflow: hidden;
+  isolation: isolate;
+  text-align: left;
+  background: var(--tw-card-bg);
+  border: 2px solid var(--tw-card-border);
+  border-radius: var(--tw-card-radius);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease, filter 0.25s ease;
+}
+
+.tw-hero-pick-grid:has(.tw-hero-pick.is-selected) .tw-hero-pick:not(.is-selected):not(.tw-hero-pick-new) {
+  filter: saturate(0.75) brightness(0.82);
+}
+
+.tw-hero-pick:hover {
+  filter: none !important;
+  transform: translateY(-3px);
+}
+
+.tw-hero-pick.is-selected {
+  border-color: var(--tw-accent);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--tw-accent) 35%, transparent),
+    0 18px 45px rgba(0, 0, 0, 0.6);
+}
+
+.tw-hero-pick:focus-visible {
+  outline: 3px solid var(--tw-accent-soft);
+  outline-offset: 3px;
+}
+
+/* Size by hero count: few heroes get big posters, many get compact tiles. */
+.tw-hero-pick[data-size='xl'] { --tw-hero-pick-lines: 10; }
+.tw-hero-pick[data-size='lg'] { --tw-hero-pick-lines: 7; }
+.tw-hero-pick[data-size='md'] { --tw-hero-pick-height: min(58vh, 32rem); --tw-hero-pick-lines: 5; }
+.tw-hero-pick[data-size='sm'] { --tw-hero-pick-height: min(40vh, 24rem); --tw-hero-pick-lines: 3; }
+.tw-hero-pick[data-size='xs'] { --tw-hero-pick-height: min(34vh, 20rem); --tw-hero-pick-lines: 2; }
+
+/* Phones: one column, every poster scrolls past at the same height. */
+@media (max-width: 639px) {
+  .tw-hero-pick-grid[data-fill] { height: auto; }
+  .tw-hero-pick-grid .tw-hero-pick { --tw-hero-pick-height: 26rem; }
+}
+
+.tw-hero-pick-ambient {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(28px) saturate(1.2);
+  opacity: 0.45;
+  transform: scale(1.2);
+  pointer-events: none;
+}
+
+.tw-hero-pick-portrait {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  transition: transform 0.6s ease;
+}
+
+.tw-hero-pick:hover .tw-hero-pick-portrait,
+.tw-hero-pick.is-selected .tw-hero-pick-portrait {
+  transform: scale(1.03);
+}
+
+/* Scrim in the skin's panel color keeps the ink readable over the portrait. */
+.tw-hero-pick::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--tw-hero-scrim) 0%, var(--tw-hero-scrim) 32%, transparent 72%);
+  pointer-events: none;
+}
+
+.tw-hero-pick-copy {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 1.25rem;
+}
+
+.tw-hero-pick-identity {
+  text-shadow:
+    0 1px 2px var(--tw-panel-bg),
+    0 0 4px var(--tw-panel-bg),
+    0 2px 10px var(--tw-panel-bg),
+    0 0 24px var(--tw-panel-bg);
+}
+
+/* The name scales with the card width, so narrow posters do not break it mid-word. */
+.tw-hero-pick-name {
+  font-size: clamp(1.125rem, 10cqi, 2.25rem);
+  line-height: 1.1;
+  overflow-wrap: break-word;
+}
+
+.tw-hero-pick-teaser {
+  font-style: italic;
+  text-shadow: 0 1px 2px var(--tw-panel-bg), 0 0 8px var(--tw-hero-scrim);
+}
+
+.tw-hero-pick .tw-narration-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--tw-hero-pick-lines);
+  overflow: hidden;
+  white-space: pre-line;
+  text-shadow: 0 1px 2px var(--tw-panel-bg), 0 0 8px var(--tw-hero-scrim);
+}
+
+.tw-hero-pick[data-size='xs'] .tw-narration {
+  display: none;
+}
+
+.tw-hero-pick-check {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9999px;
+  background: var(--tw-accent);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+/* Wide cards (one or two heroes): portrait on the left, text on the right, like the Hero tab. */
+@container (min-width: 34rem) {
+  .tw-hero-pick-portrait {
+    right: auto;
+    width: 62%;
+    mask-image: linear-gradient(to right, #000 55%, transparent 100%);
+  }
+
+  .tw-hero-pick::after {
+    background: linear-gradient(to right, transparent 35%, var(--tw-hero-scrim) 72%);
+  }
+
+  .tw-hero-pick-name {
+    font-size: clamp(1.75rem, 6cqi, 2.75rem);
+  }
+
+  .tw-hero-pick-copy {
+    justify-content: center;
+    padding: 2rem 2rem 2rem 46%;
+  }
+}
+
+/* Footer stat strip of the selected hero. */
+.tw-hero-pick-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 3.25rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--tw-dialog-divider);
+  border-radius: var(--tw-tab-radius);
+  background: color-mix(in srgb, var(--tw-accent) 8%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-hero-pick,
+  .tw-hero-pick-portrait {
+    transition: none;
+  }
+
+  .tw-hero-pick:hover {
+    transform: none;
+  }
+}
+
+/* Library heroes: "Your character" mark, adjusted stats, left-out talents, portrait redraw. */
+.tw-hero-pick-own {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--tw-accent) 55%, transparent);
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--tw-accent) 14%, transparent);
+  font-size: 0.7em;
+  letter-spacing: 0.08em;
+}
+
+.tw-hero-pick-note {
+  text-shadow: 0 1px 2px var(--tw-panel-bg), 0 0 8px var(--tw-hero-scrim);
+}
+
+.tw-hero-pick-stat s {
+  margin-left: 0.2rem;
+  font-weight: 400;
+}
+
+.tw-hero-pick-checkbox {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--tw-accent);
+}
+
+/* An adventure without characters: the reason above the Ghost card. */
+.tw-hero-pick-alert {
+  max-width: 40rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid color-mix(in srgb, #ef4444 55%, transparent);
+  border-radius: var(--tw-tab-radius);
+  background: color-mix(in srgb, #ef4444 12%, transparent);
+}
+
+/* Both kinds of heroes offered: the first step picks prepared heroes or own characters. */
+.tw-hero-source-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1.25rem;
+  height: 100%;
+  min-height: 20rem;
+}
+
+.tw-hero-source {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  overflow: hidden;
+  text-align: left;
+  background: var(--tw-card-bg);
+  border: 2px solid var(--tw-card-border);
+  border-radius: var(--tw-card-radius);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  transition: transform 0.25s ease, border-color 0.25s ease;
+}
+
+.tw-hero-source:hover,
+.tw-hero-source:focus-visible {
+  border-color: var(--tw-accent);
+  transform: translateY(-3px);
+  outline: none;
+}
+
+.tw-hero-source:focus-visible {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--tw-accent) 35%, transparent);
+}
+
+.tw-hero-source-portraits {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 12rem;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--tw-accent) 8%, transparent);
+}
+
+.tw-hero-source-portraits img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(55%, 15rem);
+  max-height: 85%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  object-position: top;
+  border: 2px solid var(--tw-card-border);
+  border-radius: var(--tw-card-radius);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  /* Fanned around the centre: --o runs from -1 to 1 (0 for a single portrait). */
+  transform: translate(calc(-50% + var(--o) * 55%), -50%) rotate(calc(var(--o) * 6deg));
+}
+
+.tw-hero-source-portraits img:nth-child(2) {
+  z-index: 1;
+}
+
+.tw-hero-source-icon {
+  width: 3.5rem;
+  height: 3.5rem;
+  color: var(--tw-accent);
+}
+
+.tw-hero-source-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-height: 8rem;
+  padding: 1.25rem 1.5rem 1.5rem;
+}
+
+.tw-hero-source-title {
+  font-size: 1.6rem;
+}
+
+/* The "New character" tile among own characters. */
+.tw-hero-pick-new {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1.5rem;
+  text-align: center;
+  color: var(--tw-accent);
+  border-style: dashed;
+  background: color-mix(in srgb, var(--tw-accent) 6%, var(--tw-card-bg));
+}
+
+/* A new own character: the form left, the generated hero card right. */
+.tw-hero-create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  height: 100%;
+}
+
+@media (min-width: 900px) {
+  .tw-hero-create {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+}
+
+.tw-hero-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.tw-hero-create-label {
+  font-family: var(--tw-font-label);
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+}
+
+.tw-hero-create-field {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--tw-narration-ink) 22%, transparent);
+  border-radius: var(--tw-tab-radius);
+  background: color-mix(in srgb, var(--tw-narration-ink) 4%, transparent);
+  color: var(--tw-narration-ink);
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.tw-hero-create-field::placeholder {
+  color: color-mix(in srgb, var(--tw-narration-ink) 40%, transparent);
+}
+
+.tw-hero-create-field:focus {
+  border-color: var(--tw-accent);
+  box-shadow: 0 0 0 1px var(--tw-accent);
+}
+
+.tw-hero-create-portrait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  margin-top: 0.75rem;
+}
+
+.tw-hero-create-quality {
+  display: flex;
+  gap: 1rem;
+}
+
+.tw-hero-create-quality input {
+  accent-color: var(--tw-accent);
+}
+
+.tw-hero-create-preview {
+  display: flex;
+  flex-direction: column;
+  min-height: 22rem;
+}
+
+.tw-hero-create-preview .tw-hero-pick {
+  --tw-hero-pick-height: 100%;
+  flex: 1;
+  cursor: default;
+}
+
+.tw-hero-create-preview .tw-hero-pick:hover {
+  transform: none;
+}
+
+/* A generated hero has no portrait yet and often a long backstory: start at the top, scroll. */
+.tw-hero-create-preview .tw-hero-pick-copy {
+  justify-content: flex-start;
+  overflow-y: auto;
+}
+
+.tw-hero-create-empty {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--tw-card-border);
+  border-radius: var(--tw-card-radius);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-hero-source {
+    transition: none;
+  }
+
+  .tw-hero-source:hover,
+  .tw-hero-source:focus-visible {
+    transform: none;
+  }
+}

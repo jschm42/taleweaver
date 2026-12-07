@@ -148,7 +148,8 @@ INLINE_TRIGGERS: dict[str, tuple[tuple[str, str], ...]] = {
 # `tw` API reference. Only members that exist in engine/scripting/context.py.
 TW_API_REFERENCE = (
     "AVAILABLE `tw` API (use ONLY these members, scripts run in a sandbox):\n"
-    "- tw.player: hp, mana, stamina, xp, name | damage(n), heal(n), modify_hp/mana/stamina/xp(delta), "
+    "- tw.player: hp, mana, stamina, xp, name, role, tags, attributes, max_hp | has_tag(tag), "
+    "has_talent(id_or_name), damage(n), heal(n), modify_hp/mana/stamina/xp(delta), "
     "give_item(item_id, name=None, description=None), remove_item(item_id), has_item(item_id), "
     "add_status_effect(name), remove_status_effect(name), has_status_effect(name) | "
     "inventory (list of item dicts), item_ids, take_item(item_id) (moves an existing item from "

@@ -46,6 +46,9 @@ _KIND_ALIASES: dict[str, tuple[str, str]] = {
     "world": ("world", ""),
     "protagonist": ("protagonist", ""),
     "player": ("protagonist", ""),
+    "hero": ("hero", ""),
+    "kit": ("kit", ""),
+    "starting_kit": ("kit", ""),
     "scene": ("scene", ""),
     "dynamic_scene": ("scene", "DYNAMIC"),
     "dynamicscene": ("scene", "DYNAMIC"),
@@ -85,6 +88,7 @@ _KIND_ALIASES: dict[str, tuple[str, str]] = {
 }
 _NAME_FIELDS = {
     "protagonist": "name",
+    "hero": "name",
     "scene": "name",
     "npc": "name",
     "item": "name",
@@ -100,7 +104,7 @@ _NAME_FIELDS = {
     "rule": "condition",
     "exit": "label",
 }
-_SINGLETON_KINDS = {"world", "protagonist"}
+_SINGLETON_KINDS = {"world", "protagonist", "kit"}
 # Child tags of an entity (abilities, talents) or of the latest sequence (rules).
 _ENTITY_CHILD_KINDS = {"ability", "talent"}
 _CHILD_KINDS = {"rule", *_ENTITY_CHILD_KINDS}
@@ -341,6 +345,9 @@ def _open_block(
         return
     state.child = None
     state.parent_heading_level = heading_level
+    if kind == "protagonist" and blueprint.first(kind):
+        # Every further protagonist is a selectable hero (a preset), not a duplicate.
+        kind = "hero"
     if kind in _SINGLETON_KINDS and blueprint.first(kind):
         blueprint.add_issue(line_no, f"[{kind.title()}] may only appear once.")
     if kind == "sequence":
@@ -365,8 +372,8 @@ def _open_child(state: _ParseState, line_no: int, kind: str, raw_ref: str, rest:
     parent_kinds = {
         "rule": {"sequence"},
         "script": {"sequence"},
-        "ability": {"npc", "protagonist"},
-        "talent": {"protagonist"},
+        "ability": {"npc", "protagonist", "hero"},
+        "talent": {"protagonist", "hero"},
     }
     parent = state.current
     if kind not in _ENTITY_CHILD_KINDS:

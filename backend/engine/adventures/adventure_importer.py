@@ -29,6 +29,7 @@ from backend.engine.adventures.adventure_import_support import (
 )
 from backend.engine.audio.audio_assets import map_imported_audio
 from backend.engine.audio.audio_library import normalize_tracks, title_track_or_none
+from backend.engine.characters.transfer import import_hero_section
 from backend.engine.conversations.settings import normalize_conversation_settings
 from backend.engine.cutscenes.library import cutscene_ref_or_none
 from backend.engine.cutscenes.transfer import imported_cutscenes
@@ -117,6 +118,21 @@ def _apply_imported_media(
     template.game_over_cutscene_id = cutscene_ref_or_none(
         adv_data.get("game_over_cutscene_id"), template.cutscenes
     )
+
+
+def _imported_characters(
+    manifest_data: dict, adv_data: dict, asset_mapping: dict
+) -> dict[str, Any]:
+    """The file's characters for ``apply_manifest``: the roster keys (portraits mapped) and,
+    for an older file, its ``protagonist`` block (its portrait maps via ``PROTAGONIST``)."""
+    section: dict[str, Any] = import_hero_section(adv_data, asset_mapping)
+    prot = manifest_data.get("protagonist")
+    if isinstance(prot, dict) and prot:
+        legacy = dict(prot)
+        legacy.setdefault("starting_inventory", prot.get("inventory", []))
+        legacy.setdefault("starting_equipment", prot.get("equipment", {}))
+        section["protagonist"] = legacy
+    return section
 
 
 class AdventureConflictError(Exception):
@@ -508,44 +524,8 @@ class AdventureTemplateImporter:
                 )
 
                 # Reconstruct world
-                prot = manifest_data.get("protagonist")
                 world_manifest = {
-                    "protagonist": {
-                        "name": prot.get("name", "You") if prot else "You",
-                        "role": prot.get("role", "Hero") if prot else "Hero",
-                        "description": prot.get("description", "") if prot else "",
-                        "profile_image": prot.get("profile_image") if prot else None,
-                        "hp": prot.get("hp", 200) if prot else 200,
-                        "max_hp": prot.get("max_hp", prot.get("hp", 200)) if prot else 200,
-                        "stamina": prot.get("stamina", 200) if prot else 200,
-                        "max_stamina": prot.get("max_stamina", prot.get("stamina", 200))
-                        if prot
-                        else 200,
-                        "mana": prot.get("mana", 200) if prot else 200,
-                        "max_mana": prot.get("max_mana", prot.get("mana", 200)) if prot else 200,
-                        "strength": prot.get("strength", 10) if prot else 10,
-                        "dexterity": prot.get("dexterity", 10) if prot else 10,
-                        "intelligence": prot.get("intelligence", 10) if prot else 10,
-                        "wisdom": prot.get("wisdom", 10) if prot else 10,
-                        "charisma": prot.get("charisma", 10) if prot else 10,
-                        "armor_class": prot.get("armor_class", 10) if prot else 10,
-                        "exp": prot.get("exp", 0) if prot else 0,
-                        "goal": prot.get("goal", "") if prot else "",
-                        "character": prot.get("character", "") if prot else "",
-                        "appearance": prot.get("appearance") if prot else None,
-                        "status_effects": prot.get("status_effects", []) if prot else [],
-                        "stats": prot.get("stats", {}) if prot else {},
-                        "starting_inventory": prot.get(
-                            "starting_inventory", prot.get("inventory", [])
-                        )
-                        if prot
-                        else [],
-                        "starting_equipment": prot.get(
-                            "starting_equipment", prot.get("equipment", {})
-                        )
-                        if prot
-                        else {},
-                    },
+                    **_imported_characters(manifest_data, adv_data, existing_images_mapping),
                     "sections": manifest_sections(manifest_data),
                     "fast_travel_enabled": adv_data.get("fast_travel_enabled"),
                     "scenes": manifest_data.get("scenes", []),

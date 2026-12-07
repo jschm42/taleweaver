@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.engine.adventures.adventure_exporter import AdventureExporter
 from backend.engine.adventures.adventure_importer import AdventureTemplateImporter
+from backend.engine.characters.presets import hero_data
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.user import User
@@ -357,15 +358,16 @@ async def test_adventure_import_restores_protagonist(auth_client, setup_test_db,
         assert new_adv.intro_text == "Import intro text"
         assert new_adv.completed_condition == "Win if..."
 
-        # Check Avatar
-        av_res = await db.execute(select(Avatar).where(Avatar.template_id == new_adv.id))
-        avatar = av_res.scalars().first()
-        assert avatar is not None
-        assert avatar.name == "Imported Hero"
-        assert avatar.hp == 150
-        assert avatar.stats["str"] == 12
-        assert avatar.profile_image.startswith("/data/adventures/")
-        assert "hero.jpg" in avatar.profile_image
+        # The older file's protagonist becomes the adventure's only character.
+        characters, selection = hero_data(new_adv)
+        assert [c["id"] for c in characters] == ["HERO"]
+        assert selection["roster_version"] == 2
+        hero = characters[0]
+        assert hero["name"] == "Imported Hero"
+        assert hero["role"] == "Wanderer"
+        assert hero["hp"] == 150
+        assert hero["profile_image"].startswith("/data/adventures/")
+        assert "hero.jpg" in hero["profile_image"]
 
 
 async def test_build_full_manifest_is_read_only(auth_client, setup_test_db):

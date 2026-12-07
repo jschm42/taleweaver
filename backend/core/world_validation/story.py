@@ -11,6 +11,7 @@ from backend.core.world_validation.context import (
     metadata,
     scene_id,
 )
+from backend.core.world_validation.heroes import payload_roster
 from backend.schemas.validation import ValidationFinding
 
 DECORATIVE_OBJECTS_CAP = 7
@@ -176,13 +177,12 @@ def _rule_owners(ctx: ValidationContext) -> list[tuple[str, str, str, dict[str, 
             oid = str(entry.get(id_field) or f"{kind}_{index + 1}")
             owners.append((kind, oid, str(entry.get("title") or oid), entry, ""))
 
-    stats = ctx.protagonist.get("stats")
-    actions = stats.get("special_actions") if isinstance(stats, dict) else None
-    for action in actions if isinstance(actions, list) else []:
-        if isinstance(action, dict) and action.get("is_locked"):
-            aid = str(action.get("id") or "?")
-            title = str(action.get("name") or aid)
-            owners.append(("special_action", aid, title, action, _SPECIAL_ACTION_PREFIX))
+    for character in payload_roster(ctx)[0]:
+        for action in character["special_actions"]:
+            if isinstance(action, dict) and action.get("is_locked"):
+                aid = str(action.get("id") or "?")
+                title = str(action.get("name") or aid)
+                owners.append(("special_action", aid, title, action, _SPECIAL_ACTION_PREFIX))
 
     for npc in ctx.entities_of("NPC"):
         trigger = metadata(npc).get("attack_trigger")
@@ -194,7 +194,7 @@ def _rule_owners(ctx: ValidationContext) -> list[tuple[str, str, str, dict[str, 
 
 def _owner_location(kind: str, oid: str) -> str:
     if kind == "special_action":
-        return "protagonist"
+        return "characters"
     if kind == "npc_attack_trigger":
         return f"entity:{oid}"
     return f"{kind}:{oid}"

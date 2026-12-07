@@ -15,12 +15,15 @@ from backend.core.adventure_identity import new_origin_id
 from backend.core.config import settings
 from backend.core.manifest_extensions import EXTENSIONS_KEY, manifest_extensions
 from backend.core.npc_extensions import split_npc_extensions
+from backend.engine.characters.presets import find_preset
+from backend.engine.characters.roster import load_roster
+from backend.engine.characters.storage import protagonist_block
+from backend.engine.characters.transfer import export_hero_section
 from backend.engine.conversations.settings import normalize_conversation_settings
 from backend.engine.cutscenes.transfer import localized_cutscenes
 from backend.engine.sessions.start_scene import resolve_initial_scene_id
 from backend.engine.world.sections import normalize_sections
 from backend.models.adventure_template import AdventureTemplate
-from backend.models.avatar import Avatar
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 from backend.utils.path_security import data_url_to_local_path
 
@@ -407,59 +410,6 @@ def _serialize_world_entity(entity: WorldEntity) -> dict[str, Any]:
     return filtered
 
 
-def _normalize_loadout_item(item: Any) -> str | None:
-    if isinstance(item, dict):
-        return item.get("id")
-    return item
-
-
-def _normalize_avatar_loadout(
-    avatar: Avatar, entities: list[WorldEntity]
-) -> tuple[list[str], dict[str, str]]:
-    """Normalize legacy avatar inventory/equipment to ID references for the manifest.
-
-    NOTE: This must NOT mutate the database — exporting is a read-only operation.
-    Mutating during export causes "database is locked" errors on SQLite when
-    background tasks (e.g. world generation) hold a write lock. We compute
-    the cleaned values locally and use them when building the manifest.
-    """
-    cleaned_inventory = [
-        item_id
-        for item_id in (_normalize_loadout_item(item) for item in avatar.inventory or [])
-        if item_id
-    ]
-    cleaned_equipment: dict[str, str] = {}
-    for slot, item in (avatar.equipment or {}).items():
-        item_id = _normalize_loadout_item(item)
-        if item_id:
-            cleaned_equipment[slot] = item_id
-
-    # Priority deduplication: Scene > Inventory > Equipped
-    items_in_scene = {
-        ent.id
-        for ent in entities
-        if ent.entity_type == "OBJECT"
-        and ent.current_scene_id
-        and ent.current_scene_id != "INVENTORY"
-    }
-
-    final_inventory: list[str] = []
-    for item_id in cleaned_inventory:
-        if item_id in items_in_scene or item_id in final_inventory:
-            continue
-        final_inventory.append(item_id)
-
-    final_equipment: dict[str, str] = {}
-    for slot, item_id in cleaned_equipment.items():
-        if item_id in items_in_scene or item_id in final_inventory:
-            continue
-        if item_id in final_equipment.values():
-            continue
-        final_equipment[slot] = item_id
-
-    return final_inventory, final_equipment
-
-
 def _record_to_dict(obj: Any) -> dict[str, Any] | None:
     if not obj:
         return None
@@ -565,38 +515,6 @@ def _build_adventure_section(adv: AdventureTemplate) -> dict[str, Any]:
     }
 
 
-def _build_protagonist_section(
-    avatar: Avatar | None, inventory: list[str], equipment: dict[str, str]
-) -> dict[str, Any]:
-    return {
-        "name": avatar.name if avatar else "Hero",
-        "role": avatar.role if avatar else "Protagonist",
-        "description": avatar.description if avatar else "",
-        "goal": avatar.goal if avatar else "",
-        "character": avatar.character if avatar else "",
-        "appearance": avatar.appearance if avatar else None,
-        "voice": avatar.voice if avatar else None,
-        "profile_image": avatar.profile_image if avatar else None,
-        "hp": avatar.hp if avatar else 200,
-        "max_hp": avatar.max_hp if avatar else 200,
-        "stamina": avatar.stamina if avatar else 200,
-        "max_stamina": avatar.max_stamina if avatar else 200,
-        "mana": avatar.mana if avatar else 200,
-        "max_mana": avatar.max_mana if avatar else 200,
-        "exp": avatar.exp if avatar else 0,
-        "strength": avatar.strength if avatar else 10,
-        "dexterity": avatar.dexterity if avatar else 10,
-        "intelligence": avatar.intelligence if avatar else 10,
-        "wisdom": avatar.wisdom if avatar else 10,
-        "charisma": avatar.charisma if avatar else 10,
-        "armor_class": avatar.armor_class if avatar else 10,
-        "stats": avatar.stats if avatar else {},
-        "status_effects": avatar.status_effects if avatar else [],
-        "starting_inventory": list(inventory) if avatar else [],
-        "starting_equipment": dict(equipment) if avatar else {},
-    }
-
-
 def _localize_asset_path(path: Any, adventure_dir: str, asset_mapping: dict[str, str]) -> Any:
     """Map a /data/ URL to an assets/ zip path, recording the local file to bundle."""
     if not path or not path.startswith("/data/"):
@@ -639,6 +557,10 @@ def _localize_manifest_images(
         adventure.get("cutscenes"),
         lambda url: _localize_asset_path(url, adventure_dir, asset_mapping),
     )
+    for preset in adventure.get("character_presets") or []:
+        preset["profile_image"] = _localize_asset_path(
+            preset.get("profile_image"), adventure_dir, asset_mapping
+        )
     if manifest["protagonist"]:
         manifest["protagonist"]["profile_image"] = _localize_asset_path(
             manifest["protagonist"].get("profile_image"), adventure_dir, asset_mapping
@@ -684,23 +606,23 @@ class AdventureExporter:
         )
         entities = entity_res.scalars().all()
 
-        avatar_res = await db.execute(
-            select(Avatar)
-            .where(Avatar.template_id == template_id)
-            .order_by(Avatar.created_at.asc(), Avatar.id.asc())
-            .limit(1)
-        )
-        avatar = avatar_res.scalars().first()
-
-        inventory, equipment = _normalize_avatar_loadout(avatar, entities) if avatar else ([], {})
+        characters, selection = await load_roster(db, adv)
+        hero_section = export_hero_section(characters, selection, lambda url: url)
+        default_character = find_preset(characters, selection["default_hero_id"])
 
         # Build standard manifest structure according to docs/specs/adventure_format.md
         manifest = {
             "format": "TaleWeaver",
             "version": CURRENT_VERSION,
             # Top level for session start, inside "adventure" for the editor and world validation.
-            "adventure": {**_build_adventure_section(adv), "start_scene_id": start_scene_id},
-            "protagonist": _build_protagonist_section(avatar, inventory, equipment),
+            "adventure": {
+                **_build_adventure_section(adv),
+                **hero_section,
+                "start_scene_id": start_scene_id,
+            },
+            # A copy of the preselected character for older TaleWeaver versions; the roster in
+            # ``adventure.character_presets`` is what counts.
+            "protagonist": protagonist_block(default_character),
             "start_scene_id": start_scene_id,
             # World sections incl. stubs, so an author can continue a campaign from the file.
             "sections": normalize_sections(adv.world_sections),

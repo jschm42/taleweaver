@@ -14,7 +14,6 @@ from backend.engine.manifest_apply.objects import (
 from backend.engine.media.image_prompt_context import clean_appearance
 from backend.engine.world.scene_fields import scene_content_from_dict
 from backend.models.adventure_template import AdventureTemplate
-from backend.models.avatar import Avatar
 from backend.models.world_entity import WorldEntity, WorldScene
 from backend.utils.text_utils import slugify
 
@@ -107,27 +106,6 @@ async def _image_urls(db: AsyncSession, model: Any, template_id: str) -> dict[st
     return {row.id: row.image_url for row in rows.scalars().all()}
 
 
-async def _restore_protagonist(
-    db: AsyncSession, template_id: str, prot_def: dict[str, Any]
-) -> None:
-    """Restore static protagonist fields; keep the generated profile image."""
-    if not prot_def:
-        return
-    av_res = await db.execute(
-        select(Avatar)
-        .where(Avatar.template_id == template_id)
-        .order_by(Avatar.created_at.asc(), Avatar.id.asc())
-        .limit(1)
-    )
-    avatar = av_res.scalars().first()
-    if not avatar:
-        return
-    avatar.name = prot_def.get("name") or avatar.name
-    avatar.role = prot_def.get("role") or avatar.role
-    avatar.description = prot_def.get("description") or avatar.description
-    avatar.appearance = clean_appearance(prot_def.get("appearance")) or avatar.appearance
-
-
 def _with_ids(definitions: list[Any]) -> list[dict[str, Any]]:
     return [d for d in definitions if isinstance(d, dict) and d.get("id")]
 
@@ -150,5 +128,3 @@ async def rebuild_template_world(db: AsyncSession, adv: AdventureTemplate) -> No
     result_ids = recipe_result_ids(objects)
     for obj_def in objects:
         db.add(_object_from_def(obj_def, template_id, entity_images, result_ids))
-
-    await _restore_protagonist(db, template_id, manifest.get("protagonist", {}))

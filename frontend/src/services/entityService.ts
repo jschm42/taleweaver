@@ -281,10 +281,10 @@ export const entityService = {
     return { new_id: payload.new_id, source_id: payload.source_id }
   },
 
-  /** Downloads a protagonist, NPC, or item (including its image) as a .twe bundle. */
+  /** Downloads a character (`entityId` = character id), NPC, or item incl. its image as a .twe bundle. */
   async exportEntityBundle(adventureId: string, kind: EntityBundleKind, entityId?: string): Promise<Blob> {
     const path = kind === 'protagonist'
-      ? 'protagonist'
+      ? `protagonist${entityId ? `?character_id=${encodeURIComponent(entityId)}` : ''}`
       : `entity/${encodeURIComponent(entityId || '')}`
     const res = await fetch(`${API_BASE}/adventures/${adventureId}/editor/transfer/${path}`, {
       headers: authHeaders(),
@@ -297,14 +297,15 @@ export const entityService = {
   },
 
   /**
-   * Imports a .twe bundle. NPCs/items are added; a protagonist replaces the current one.
-   * `targetSceneId` places an NPC or item in that scene instead of its original one.
+   * Imports a .twe bundle. NPCs/items are added; a protagonist bundle replaces the profile of
+   * the character `characterId`. `targetSceneId` places an NPC or item in that scene.
    */
-  async importEntityBundle(adventureId: string, file: File, expectedKind: EntityBundleKind, targetSceneId?: string): Promise<EntityBundleImportResult> {
+  async importEntityBundle(adventureId: string, file: File, expectedKind: EntityBundleKind, targetSceneId?: string, characterId?: string): Promise<EntityBundleImportResult> {
     const formData = new FormData()
     formData.append('file', file)
     formData.append('expected_kind', expectedKind)
     if (targetSceneId) formData.append('target_scene_id', targetSceneId)
+    if (characterId) formData.append('character_id', characterId)
     const res = await fetch(`${API_BASE}/adventures/${adventureId}/editor/transfer/import`, {
       method: 'POST',
       headers: authHeaders(),

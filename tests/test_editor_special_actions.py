@@ -7,6 +7,7 @@ from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.user import User
 from backend.models.world_entity import WorldEntity
+from tests.character_helpers import template_character
 from tests.conftest import TestSessionLocal
 
 pytestmark = pytest.mark.asyncio
@@ -68,11 +69,7 @@ async def test_save_protagonist_special_actions(auth_client, setup_test_db):
     # Assert
     assert resp.status_code == 200
     async with TestSessionLocal() as db:
-        avatar = (
-            (await db.execute(select(Avatar).where(Avatar.template_id == template_id)))
-            .scalars()
-            .first()
-        )
+        avatar = await template_character(db, template_id)
         adv = await db.get(AdventureTemplate, template_id)
         assert avatar.stats["special_actions"][0]["id"] == "INSULT"
         assert avatar.stats["unlocked_actions"] == ["INSULT"]

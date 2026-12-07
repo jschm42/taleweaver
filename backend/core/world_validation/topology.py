@@ -16,6 +16,8 @@ from backend.core.world_validation.context import (
     ref_ids,
     scene_id,
 )
+from backend.core.world_validation.heroes import payload_roster
+from backend.engine.characters.hero_kit import roster_item_ids
 from backend.engine.world.dynamic_scene_schemas import is_dynamic_exit_dict
 from backend.schemas.validation import ValidationFinding
 
@@ -202,8 +204,10 @@ def check_duplicate_ids(ctx: ValidationContext) -> list[ValidationFinding]:
 
 
 def _inventory_holders(ctx: ValidationContext) -> set[str]:
-    """IDs of all items held by the protagonist or carried in an NPC/container inventory."""
-    held = set(ref_ids(ctx.protagonist.get("inventory")))
+    """IDs of all items a character starts with or carried in an NPC/container inventory."""
+    characters, selection = payload_roster(ctx)
+    held = roster_item_ids(characters, selection)
+    held.update(ref_ids(ctx.protagonist.get("inventory")))
     equipment = ctx.protagonist.get("equipment")
     if isinstance(equipment, dict):
         held.update(ref_ids(list(equipment.values())))
@@ -227,7 +231,7 @@ def check_entity_placement(ctx: ValidationContext) -> list[ValidationFinding]:
                     finding(
                         "warn",
                         "inventory_item_without_owner",
-                        f"Item '{eid}' is marked as carried, but neither the protagonist nor "
+                        f"Item '{eid}' is marked as carried, but neither a character nor "
                         "any NPC/container holds it.",
                         location=f"entity:{eid}",
                         entity_id=eid,

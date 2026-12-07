@@ -9,6 +9,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from backend.core.config import settings
 from backend.engine.audio.audio_state import apply_audio_ops, read_audio_state
+from backend.engine.characters.hero_profile import script_avatar_data
 from backend.engine.conversations.ops import apply_conversation_ops
 from backend.engine.conversations.state import CONVERSATIONS_STATE_KEY
 from backend.engine.cutscenes.queue import apply_cutscene_ops
@@ -60,14 +61,11 @@ class TriggerService:
     ) -> GameContext:
         """Builds a GameContext instance from session database state."""
         avatar = await cls._load_avatar(db, state)
-        avatar_dict = {
-            "name": avatar.name if avatar else "Protagonist",
-            "hp": avatar.hp if avatar else 100,
-            "mana": avatar.mana if avatar else 100,
-            "stamina": avatar.stamina if avatar else 100,
-            "inventory": list(avatar.inventory or []) if avatar else [],
-            "status_effects": list(avatar.status_effects or []) if avatar else [],
-        }
+        avatar_dict = (
+            script_avatar_data(avatar)
+            if avatar
+            else {"name": "Protagonist", "hp": 100, "mana": 100, "stamina": 100}
+        )
 
         ents_res = await db.execute(
             select(WorldEntity).where(WorldEntity.session_id == state.session_id)

@@ -18,6 +18,7 @@ from backend.api.routes.adventures.editor import (
 )
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
+from backend.engine.characters.character_view import mark_modified
 from backend.engine.scripting.sandbox import SafeAstInterpreter
 from backend.engine.world.world_schemas import SpecialActionSchema
 from backend.models.adventure_template import AdventureTemplate
@@ -97,8 +98,6 @@ def _update_manifest(
     if not isinstance(adv.original_manifest, dict):
         return
     manifest = deepcopy(adv.original_manifest)
-    if target_type == "protagonist" and isinstance(manifest.get("protagonist"), dict):
-        manifest["protagonist"]["special_actions"] = actions
     for npc in manifest.get("npcs") or []:
         if target_type == "npc" and isinstance(npc, dict) and npc.get("id") == target_id:
             npc["special_actions"] = actions
@@ -107,16 +106,17 @@ def _update_manifest(
 
 
 async def _save_protagonist_actions(
-    db: AsyncSession, template_id: str, actions: list[dict[str, Any]]
+    db: AsyncSession, template_id: str, character_id: str, actions: list[dict[str, Any]]
 ) -> None:
-    avatar = await _get_template_avatar(db, template_id)
+    """A character's actions; ``character_id`` names it (an unknown id: the preselected one)."""
+    avatar = await _get_template_avatar(db, template_id, character_id)
     if not avatar:
         raise HTTPException(status_code=404, detail="Protagonist not found")
     stats = dict(avatar.stats or {})
     stats["special_actions"] = actions
     stats["unlocked_actions"] = [a["id"] for a in actions if not a.get("is_locked")]
     avatar.stats = stats
-    flag_modified(avatar, "stats")
+    mark_modified(avatar, "stats")
 
 
 async def _save_npc_actions(
@@ -152,9 +152,10 @@ async def update_special_actions(
     actions = _serialize_actions(payload.special_actions, payload.target_type)
 
     if payload.target_type == "protagonist":
-        await _save_protagonist_actions(db, template_id, actions)
+        # The roster mirrors characters into the manifest itself.
+        await _save_protagonist_actions(db, template_id, target_id, actions)
     else:
         await _save_npc_actions(db, template_id, target_id, actions)
-    _update_manifest(adv, payload.target_type, target_id, actions)
+        _update_manifest(adv, payload.target_type, target_id, actions)
     await db.commit()
     return {"status": "success", "special_actions": actions}

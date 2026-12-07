@@ -11,6 +11,7 @@ from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.user import User
 from backend.models.world_entity import WorldEntity, WorldScene
+from tests.character_helpers import template_character
 from tests.conftest import TestSessionLocal
 
 pytestmark = pytest.mark.asyncio
@@ -111,11 +112,7 @@ async def test_combat_data_survives_export_and_import(auth_client, setup_test_db
 
     # Assert
     async with TestSessionLocal() as db:
-        avatar = (
-            (await db.execute(select(Avatar).where(Avatar.template_id == TARGET_ID)))
-            .scalars()
-            .first()
-        )
+        avatar = await template_character(db, TARGET_ID)
         troll = (
             (
                 await db.execute(
@@ -183,11 +180,7 @@ async def test_generated_npc_fields_are_persisted(auth_client, setup_test_db, mo
             .scalars()
             .first()
         )
-        avatar = (
-            (await db.execute(select(Avatar).where(Avatar.template_id == TARGET_ID)))
-            .scalars()
-            .first()
-        )
+        avatar = await template_character(db, TARGET_ID)
         assert guard.metadata_json["attack_trigger"] == {"required_item_id": "IDOL"}
         assert guard.metadata_json["special_chance"] == 55
         assert guard.metadata_json["attack_mode"] == "PASSIVE"

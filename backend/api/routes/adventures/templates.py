@@ -42,10 +42,11 @@ from backend.core.prompts import (
     TEMPLATE_FIELD_GENERATION_SYSTEM_PROMPT,
     TEMPLATE_FIELD_GENERATION_USER_PROMPT_TEMPLATE,
 )
+from backend.engine.characters.presets import find_preset
+from backend.engine.characters.roster import load_roster
 from backend.engine.rules.item_logic import normalize_equipment_keys
 from backend.engine.world.world_generator import WorldGenerator
 from backend.models.adventure_template import AdventureTemplate
-from backend.models.avatar import Avatar
 from backend.models.game_session import GameSession
 from backend.models.session_state import SessionState
 from backend.models.user import User
@@ -834,7 +835,6 @@ async def get_adventure_status(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    from backend.models.avatar import Avatar
     from backend.models.world_entity import WorldEntity, WorldScene
 
     """Retrieves the generation status and potential errors for an adventure."""
@@ -849,8 +849,7 @@ async def get_adventure_status(
 
     stats = None
     if adv.is_ready:
-        avatar = await db.execute(select(Avatar).where(Avatar.template_id == template_id))
-        avatar = avatar.scalars().first()
+        characters, _selection = await load_roster(db, adv)
 
         scenes = await db.execute(
             select(WorldScene).where(
@@ -871,10 +870,8 @@ async def get_adventure_status(
                 "generated": 1 if not adv.cover_source_adventure_id else 0,
                 "reused": 1 if adv.cover_source_adventure_id else 0,
             },
-            "protagonist": {
-                "generated": 1 if avatar and not getattr(avatar, "source_asset_id", None) else 0,
-                "reused": 1 if avatar and getattr(avatar, "source_asset_id", None) else 0,
-            },
+            # Character portraits are drawn per character; reuse is not tracked for them.
+            "protagonist": {"generated": len(characters), "reused": 0},
             "scene": {
                 "generated": len([s for s in scenes if not getattr(s, "source_asset_id", None)]),
                 "reused": len([s for s in scenes if getattr(s, "source_asset_id", None)]),
@@ -1173,27 +1170,24 @@ async def export_adventure_session(
     current_user: User = Depends(get_current_user),
 ):
     """Exports a minimal session payload for the template (useful for import/preview)."""
-    # Find template-level avatar if present
-    av_res = await db.execute(
-        select(Avatar)
-        .where(Avatar.template_id == template_id)
-        .order_by(Avatar.created_at.asc(), Avatar.id.asc())
-        .limit(1)
-    )
-    avatar = av_res.scalars().first()
-    if not avatar:
-        raise HTTPException(status_code=404, detail="Avatar not found for template.")
+    adventure = await db.get(AdventureTemplate, template_id)
+    if adventure is None or adventure.owner_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Adventure not found.")
+    characters, selection = await load_roster(db, adventure)
+    character = find_preset(characters, selection["default_hero_id"])
+    if not character:
+        raise HTTPException(status_code=404, detail="The adventure has no character.")
 
     avatar_payload = {
-        "name": avatar.name,
-        "role": avatar.role,
-        "description": avatar.description,
-        "profile_image": avatar.profile_image,
-        "hp": avatar.hp,
-        "stamina": avatar.stamina,
-        "mana": avatar.mana,
-        "inventory": avatar.inventory or [],
-        "equipment": normalize_equipment_keys(avatar.equipment),
+        "name": character["name"],
+        "role": character["role"],
+        "description": character["description"],
+        "profile_image": character["profile_image"],
+        "hp": character["hp"],
+        "stamina": character["stamina"],
+        "mana": character["mana"],
+        "inventory": list(character["starting_inventory"]),
+        "equipment": normalize_equipment_keys(character["starting_equipment"]),
     }
 
     return {"avatar": avatar_payload}

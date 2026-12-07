@@ -1093,8 +1093,13 @@ class MediaEngine:
         api_keys: dict,
         style_instruction: Optional[str] = None,
         use_advanced_model: bool = False,
+        target_dir: Optional[str] = None,
     ) -> Optional[str]:
-        """High-level wrapper for NPC/Object generation (uses Simple Model by default)."""
+        """High-level wrapper for NPC/Object generation (uses Simple Model by default).
+
+        ``target_dir`` (a validated DATA_DIR folder) replaces the adventure's entity folder,
+        e.g. for library character portraits.
+        """
         t2i = user_config.get("t2i_settings")
         if not t2i:
             logger.warning("No T2I settings found in user_config")
@@ -1121,7 +1126,9 @@ class MediaEngine:
                 f"Missing image configuration or API key for {provider} (Simple Model). Please check your Visual Preferences in Admin settings."
             )
 
-        target_dir = _safe_data_path("adventures", "library", adventure_id, "entities")
+        target_dir = target_dir or _safe_data_path(
+            "adventures", "library", adventure_id, "entities"
+        )
         # The folder already identifies the adventure: short ID prefix + entity label only.
         filename = asset_filename(entity_id, t2i.get("image_format"))
 

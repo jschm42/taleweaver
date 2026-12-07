@@ -7,6 +7,7 @@ import { useEditorFormDraft } from '@/composables/editor/useEditorFormDraft'
 import { EDITOR_PAGES, useEditorNavigation } from '@/components/editor/editorNavigation'
 import EditorModals from '@/components/editor/EditorModals.vue'
 import EntityDetailPage from '@/components/editor/pages/EntityDetailPage.vue'
+import CharacterDetailPage from '@/components/editor/pages/CharacterDetailPage.vue'
 import RegionBuilderPage from '@/components/editor/pages/RegionBuilderPage.vue'
 import WorldBuilderDrawer from '@/components/editor/WorldBuilderDrawer.vue'
 import WorkbenchNav from '@/components/workbench/WorkbenchNav.vue'
@@ -35,19 +36,26 @@ const formDraft = useEditorFormDraft(editor)
 const WIDE_PAGES = new Set(['map', 'scenes', 'scripts', 'triggers', 'validation'])
 const isEntityPage = computed(() => route.name === 'adventure-editor-entity')
 const isRegionBuilder = computed(() => route.name === 'adventure-editor-region-build')
+const isHeroPage = computed(() => route.name === 'adventure-editor-hero')
 // Sub-pages with their own route and save model: no shell save bar, the nav marks their parent.
-const isSubPage = computed(() => isEntityPage.value || isRegionBuilder.value)
+const isSubPage = computed(() => isEntityPage.value || isRegionBuilder.value || isHeroPage.value)
 const page = computed(() => {
   if (isEntityPage.value) return EntityDetailPage
   if (isRegionBuilder.value) return RegionBuilderPage
+  if (isHeroPage.value) return CharacterDetailPage
   return EDITOR_PAGES[editor.activeTab] ?? EDITOR_PAGES.world
 })
 const pageKey = computed(() => {
   if (isEntityPage.value) return `entity-${String(route.params.entityId)}`
   if (isRegionBuilder.value) return `region-build-${String(route.params.sectionId)}`
+  if (isHeroPage.value) return `hero-${String(route.params.heroId)}`
   return editor.activeTab
 })
-const activeNav = computed(() => (isRegionBuilder.value ? 'regions' : editor.activeTab))
+const activeNav = computed(() => {
+  if (isRegionBuilder.value) return 'regions'
+  if (isHeroPage.value) return 'protagonist'
+  return editor.activeTab
+})
 
 function selectPage(key: string): void {
   if (!(key in EDITOR_PAGES)) return

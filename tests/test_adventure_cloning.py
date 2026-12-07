@@ -5,6 +5,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
 from backend.core.config import settings
+from backend.engine.characters.presets import hero_data
 from backend.main import app
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
@@ -193,13 +194,14 @@ async def test_duplicate_adventure_success(setup_test_db, setup_adventure_data, 
             assert cloned_template is not None
             assert cloned_template.owner_id == data["user_id"]
 
-            # Check cloned avatar
-            cloned_avatars = (
+            # The protagonist travels as the clone's character, its portrait in the new folder.
+            characters, _selection = hero_data(cloned_template)
+            assert [c["name"] for c in characters] == ["Explorer"]
+            assert characters[0]["profile_image"] == f"/data/adventures/library/{new_id}/hero.png"
+            avatar_rows = (
                 await db.scalars(select(Avatar).where(Avatar.template_id == new_id))
             ).all()
-            assert len(cloned_avatars) == 1
-            assert cloned_avatars[0].name == "Explorer"
-            assert cloned_avatars[0].profile_image == f"/data/adventures/library/{new_id}/hero.png"
+            assert avatar_rows == []
 
             # Check cloned scenes
             cloned_scenes = (

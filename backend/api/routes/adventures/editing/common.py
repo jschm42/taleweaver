@@ -9,10 +9,8 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.adventures.logic import AdventureLogic
-from backend.engine.media.image_prompt_context import clean_appearance
+from backend.engine.characters.character_view import CharacterAvatar, character_avatar
 from backend.models.adventure_template import AdventureTemplate
-from backend.models.avatar import Avatar
 from backend.models.world_entity import WorldScene
 from backend.utils.path_security import (
     data_url_to_local_path,
@@ -132,73 +130,11 @@ def _resolve_library_image_url(image_url: Optional[str]) -> Optional[str]:
     return image_url
 
 
-async def _get_template_avatar(db: AsyncSession, template_id: str) -> Optional[Avatar]:
-    avatar_res = await db.execute(
-        select(Avatar)
-        .where(Avatar.template_id == template_id)
-        .order_by(Avatar.created_at.asc(), Avatar.id.asc())
-        .limit(1)
-    )
-    return avatar_res.scalars().first()
+async def _get_template_avatar(
+    db: AsyncSession, template_id: str, character_id: Optional[str] = None
+) -> Optional[CharacterAvatar]:
+    """The character ``character_id`` (else the preselected one) as an avatar view.
 
-
-async def _restore_missing_template_avatar(
-    db: AsyncSession,
-    template_id: str,
-    adventure: AdventureTemplate,
-) -> Optional[Avatar]:
-    manifest = adventure.original_manifest if isinstance(adventure.original_manifest, dict) else {}
-    prot = manifest.get("protagonist") if isinstance(manifest, dict) else None
-    if not isinstance(prot, dict):
-        return None
-
-    image_url = str(prot.get("profile_image") or "").strip() or None
-    if image_url:
-        image_url = AdventureLogic.resolve_existing_data_asset_url(image_url) or image_url
-
-    avatar = Avatar(
-        user_id=adventure.owner_id,
-        template_id=template_id,
-        name=str(prot.get("name") or "Hero"),
-        role=(str(prot.get("role") or "").strip() or "Protagonist"),
-        description=(str(prot.get("description") or "").strip() or None),
-        goal=(str(prot.get("goal") or "").strip() or None),
-        character=(str(prot.get("character") or "").strip() or None),
-        appearance=clean_appearance(prot.get("appearance")),
-        profile_image=image_url,
-        hp=int(prot.get("hp") or 200),
-        max_hp=int(prot.get("hp") or 200),
-        stamina=int(prot.get("stamina") or 200),
-        max_stamina=int(prot.get("stamina") or 200),
-        mana=int(prot.get("mana") or 200),
-        max_mana=int(prot.get("mana") or 200),
-        strength=int(prot.get("strength") or 10),
-        dexterity=int(prot.get("dexterity") or 10),
-        intelligence=int(prot.get("intelligence") or 10),
-        wisdom=int(prot.get("wisdom") or 10),
-        charisma=int(prot.get("charisma") or 10),
-        armor_class=int(prot.get("armor_class") or 10),
-        exp=int(prot.get("exp") or 0),
-        stats=dict(prot.get("stats") or {}),
-        inventory=list(prot.get("starting_inventory") or prot.get("inventory") or []),
-        equipment=dict(
-            prot.get("starting_equipment")
-            or {
-                "Head": None,
-                "Chest": None,
-                "Arms": None,
-                "Legs": None,
-                "Hands": None,
-                "Feet": None,
-                "Ring_1": None,
-                "Ring_2": None,
-                "Neck": None,
-                "MainHand": None,
-                "OffHand": None,
-            }
-        ),
-        status_effects=list(prot.get("status_effects") or []),
-    )
-    db.add(avatar)
-    await db.commit()
-    return avatar
+    The adventure has no template ``Avatar`` row any more; see ``characters/character_view``.
+    """
+    return await character_avatar(db, await db.get(AdventureTemplate, template_id), character_id)

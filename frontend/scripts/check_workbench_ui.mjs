@@ -24,6 +24,9 @@ export const MIGRATED = [
   'src/views/dev',
   'src/components/admin',
   'src/views/AdminView.vue',
+  // Character library ("My characters")
+  'src/views/CharacterLibraryView.vue',
+  'src/components/characters',
   // Creation (phase 5)
   'src/views/CreateAdventureView.vue',
   'src/components/create-adventure',

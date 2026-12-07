@@ -15,13 +15,13 @@ from backend.core.config import PROJECT_ROOT, settings
 from backend.engine.adventures.adventure_exporter import AdventureExporter
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
-from backend.models.character import Character
 from backend.models.chat import ChatMessage
 from backend.models.game_session import GameSession
 from backend.models.mcp_token import McpToken
 from backend.models.session_checkpoint import SessionCheckpoint
 from backend.models.session_state import SessionState
 from backend.models.user import User
+from backend.models.user_character import UserCharacter
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 from backend.services.session_inspection_service import (
     check_session_integrity,
@@ -135,7 +135,7 @@ async def _collect_table_counts(db: AsyncSession) -> dict[str, Any]:
         ("game_sessions", GameSession),
         ("session_states", SessionState),
         ("avatars", Avatar),
-        ("characters", Character),
+        ("user_characters", UserCharacter),
         ("chat_messages", ChatMessage),
         ("session_checkpoints", SessionCheckpoint),
         ("world_scenes", WorldScene),

@@ -1,5 +1,5 @@
 import { ref, computed, type ComputedRef, type Ref } from 'vue'
-import { api } from '@/composables/useApi'
+import { api, type ImportResult } from '@/composables/useApi'
 import { adventureLibraryService } from '@/services/adventureLibrary'
 import { withLibraryUpdates } from '@/utils/libraryUpdates'
 import { notificationService } from '@/services/notificationService'
@@ -42,7 +42,12 @@ export interface UsePortalDataResult {
   migrateAdventure: (templateId: string) => Promise<void>
   updateAllAdventures: () => Promise<void>
   fetchPortalData: () => Promise<void>
-  startSessionForTemplate: (templateId: string, onStarted: (gameId: string) => void | Promise<void>) => Promise<void>
+  startSessionForTemplate: (
+    templateId: string,
+    onStarted: (gameId: string) => void | Promise<void>,
+    heroId?: string | null,
+    redrawPortrait?: boolean,
+  ) => Promise<void>
   confirmDeleteSession: (gameId: string, title: string) => void
   executeDeleteSession: () => Promise<void>
   executeDeleteAllSessions: () => Promise<void>
@@ -497,6 +502,8 @@ export function usePortalData(): UsePortalDataResult {
   async function startSessionForTemplate(
     templateId: string,
     onStarted: (gameId: string) => void | Promise<void>,
+    heroId?: string | null,
+    redrawPortrait = false,
   ) {
     if (isStartingSession.value) return
     const template = templates.value.find((entry) => entry.template_id === templateId)
@@ -504,11 +511,12 @@ export function usePortalData(): UsePortalDataResult {
     startingSessionTemplateId.value = templateId
     startingSessionTitle.value = template?.title || 'Adventure'
     try {
-      const result = await api.startSessionForTemplate(templateId)
+      const result = await api.startSessionForTemplate(templateId, heroId, redrawPortrait)
       await fetchPortalData()
       await onStarted(result.game_id)
     } catch (error: any) {
       errorMsg.value = error?.message || 'Session could not be started.'
+      notificationService.error(errorMsg.value)
     } finally {
       isStartingSession.value = false
       startingSessionTemplateId.value = null
@@ -622,10 +630,19 @@ export function usePortalData(): UsePortalDataResult {
     }
   }
 
+  /** An older file was converted while importing; the file itself stays old until exported. */
+  function notifyConversion(result: ImportResult | undefined): void {
+    if (!result?.converted_from) return
+    notificationService.info(
+      `Converted from format ${result.converted_from} to ${result.format_version}. ` +
+        'Export the adventure to save it in the new format.',
+    )
+  }
+
   async function executeFileImport(
     file: File,
     kind: ImportKind,
-    importFn: (input: File, overwrite?: boolean) => Promise<unknown>,
+    importFn: (input: File, overwrite?: boolean) => Promise<ImportResult>,
     fallbackError: string,
     overwrite: boolean = false,
   ) {
@@ -638,7 +655,8 @@ export function usePortalData(): UsePortalDataResult {
     }
 
     try {
-      await importFn(file, overwrite)
+      const result = await importFn(file, overwrite)
+      notifyConversion(result)
       if (!overwrite) {
         removePendingImportCard(tempId)
       }

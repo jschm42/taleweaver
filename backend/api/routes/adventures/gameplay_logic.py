@@ -53,6 +53,7 @@ from backend.core.narration_styles import (
 from backend.core.narrator_voices import narrator_voice_rules
 from backend.core.prose_craft import PROSE_CRAFT_RULES
 from backend.core.voice_tags import vocal_tag_reminder
+from backend.engine.characters.hero_profile import script_avatar_data
 from backend.engine.cutscenes.queue import apply_cutscene_ops, queue_cutscene
 from backend.engine.rules.fast_travel import TRAVEL_KEY, apply_travel_ops
 from backend.engine.rules.dice_command import handle_roll_command, is_roll_command
@@ -3021,15 +3022,7 @@ class GameTurnManager:
         script_vars = dict(session_overrides.get("__script_vars__", {}))
         story_flags = dict(session_overrides.get("__switch_story_flags__", {}))
 
-        avatar_dict = {
-            "name": self.avatar.name,
-            "hp": self.avatar.hp,
-            "mana": self.avatar.mana,
-            "stamina": self.avatar.stamina,
-            "xp": self.avatar.exp or 0,
-            "inventory": list(self.avatar.inventory or []),
-            "status_effects": list(self.avatar.status_effects or []),
-        }
+        avatar_dict = script_avatar_data(self.avatar)
 
         is_debug = bool(
             settings.TALEWEAVER_DEBUG_ENABLED

@@ -31,6 +31,10 @@ from backend.engine.world.world_conversation_schema import (
     NpcRelationSchema,
 )
 from backend.engine.world.world_cutscene_schema import CutsceneSchema
+from backend.engine.world.world_hero_schema import (
+    HeroPresetSchema,
+    HeroSelectionSchema,
+)
 from backend.engine.world.world_object_schema import WorldObjectSchema
 from backend.engine.world.world_section_schema import WorldSectionSchema
 
@@ -863,6 +867,16 @@ class ProtagonistSchema(WorldBaseSchema):
         default_factory=list, description="List of object IDs in player's pocket. Use [] if none."
     )
     starting_equipment: EquipmentSchema = Field(..., description="Initial equipment setup.")
+    tags: list[str] = Field(
+        default=[],
+        description=(
+            "Lower-case hero tags (e.g. 'warrior'); only with `character_presets`. Use [] else."
+        ),
+    )
+    teaser: str = Field(
+        default="",
+        description="Selection-card line, max 160 characters; only with `character_presets`.",
+    )
     hp: int = Field(..., description="Base health points (60-120)")
     mana: int = Field(..., description="Base mana points (0-300)")
     stamina: int = Field(..., description="Base stamina points (60-100)")
@@ -899,6 +913,15 @@ class ProtagonistSchema(WorldBaseSchema):
     )
 
     model_config = {"extra": "forbid"}
+
+
+# The hero presets name these schemas, which are defined in this module.
+HeroPresetSchema.model_rebuild(
+    _types_namespace={
+        "EquipmentSchema": EquipmentSchema,
+        "SpecialActionSchema": SpecialActionSchema,
+    }
+)
 
 
 class WorldScriptSchema(WorldBaseSchema):
@@ -1046,6 +1069,17 @@ class WorldManifesto(WorldBaseSchema):
             "Optional cut-scenes (narrated slide shows) for chapter starts; at most 3. "
             "Use [] for none."
         ),
+    )
+    character_presets: Optional[list[HeroPresetSchema]] = Field(
+        default=None,
+        description=(
+            "Further selectable heroes (1-3) next to `protagonist`, each with its own starting "
+            "items, ONLY when the story idea asks for a choice of heroes. Null otherwise."
+        ),
+    )
+    character_selection: Optional[HeroSelectionSchema] = Field(
+        default=None,
+        description="Hero selection settings; only together with `character_presets`. Else null.",
     )
     sections: list[WorldSectionSchema] = Field(
         default=[],

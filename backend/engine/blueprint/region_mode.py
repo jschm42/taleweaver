@@ -2,7 +2,8 @@
 
 A region only adds content to an existing adventure (docs/specs/region_builder.md, 6):
 
-* ``World``, ``Protagonist`` and ``Audio`` blocks are global; they are dropped with a warning.
+* ``World``, ``Protagonist``, ``Hero``, ``Kit`` and ``Audio`` blocks are global; they are dropped
+  with a warning.
 * ``Section`` blocks are dropped too (the region is edited in the builder's Region card).
 * A block may not declare an id that already exists in the adventure (error).
 * Ids of the adventure may be referenced (exit ends, keys, requirements); they are not
@@ -22,7 +23,7 @@ from backend.engine.blueprint.parser import has_blueprint_tags, parse_blueprint
 from backend.engine.blueprint.prompt import render_blueprint_prompt
 from backend.engine.blueprint.validator import validate_blueprint
 
-GLOBAL_KINDS = {"world", "protagonist", "audio"}
+GLOBAL_KINDS = {"world", "protagonist", "hero", "kit", "audio"}
 _ID_KINDS = {"scene", "npc", "item", "sidequest", "award", "script"}
 _REFERENCED_PREFIX = "is referenced but not declared"
 _REGION_RULES = (
