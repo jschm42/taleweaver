@@ -205,7 +205,7 @@ async def use_talent(manager: Any, request: TalentRequest) -> TalentOutcome:
 
 async def stream_talent_turn(
     manager: Any, user_input: str, request: TalentRequest, language: Optional[str]
-) -> AsyncGenerator[str, None]:
+) -> AsyncGenerator[str]:
     """Streams a talent use: engine messages, then the Game Master's narration."""
     if user_input and not user_input.lower().startswith(TALENT_COMMAND):
         await manager._save_chat_message("user", user_input)

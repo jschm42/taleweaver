@@ -86,7 +86,7 @@ async def _run(manager: Any, code: str) -> tuple[list[Any], str | None, list[str
     return applied, result, errors
 
 
-async def handle_script_command(manager: Any, user_msg: str) -> AsyncGenerator[str, None]:
+async def handle_script_command(manager: Any, user_msg: str) -> AsyncGenerator[str]:
     """Runs ``/script <code>`` and streams its messages plus one debug report."""
     code = _command_code(user_msg)
     if not script_debug_allowed(manager):

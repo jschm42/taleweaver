@@ -166,7 +166,7 @@ class CombatContextMixin:
 
     # --- Stream helpers -----------------------------------------------------------
 
-    async def _emit_combat_final(self, status_note: str | None = None) -> AsyncGenerator[str, None]:
+    async def _emit_combat_final(self, status_note: str | None = None) -> AsyncGenerator[str]:
         await self.db.commit()
         combat_snap = AdventureLogic.get_combat_snapshot(self.state)
         # Never send a zombie combat object that has no active phase.
@@ -193,7 +193,7 @@ class CombatContextMixin:
         )
         yield f"event: final\ndata: {json.dumps(final_data)}\n\n"
 
-    async def _reply(self, text: str) -> AsyncGenerator[str, None]:
+    async def _reply(self, text: str) -> AsyncGenerator[str]:
         """Emits a system message followed by the final combat payload."""
         yield system_event(text)
         async for chunk in self._emit_combat_final(text):

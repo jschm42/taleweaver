@@ -247,8 +247,8 @@ async def post_chat_message(
         turn_id = uuid4().hex
 
         async def _stream_with_turn_id(
-            source: AsyncGenerator[str, None],
-        ) -> AsyncGenerator[str, None]:
+            source: AsyncGenerator[str],
+        ) -> AsyncGenerator[str]:
             try:
                 async for chunk in source:
                     if isinstance(chunk, str) and chunk.startswith("event:"):

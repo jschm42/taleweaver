@@ -70,7 +70,7 @@ class TurnCombatManager(
 
     async def _handle_loot_phase(
         self, user_msg: str, combat: dict[str, Any]
-    ) -> AsyncGenerator[str, None]:
+    ) -> AsyncGenerator[str]:
         pre_resolve_outcome = combat.get("outcome")
         loot_msg = await self._resolve_loot_command(user_msg, combat)
         if not loot_msg:
@@ -93,7 +93,7 @@ class TurnCombatManager(
 
     async def _resolve_casualties(
         self, combat: dict[str, Any], target_id: str | None
-    ) -> AsyncGenerator[str, None]:
+    ) -> AsyncGenerator[str]:
         """Processes defeated enemies and lets a badly wounded target flee."""
         for enemy in list(combat.get("enemies") or []):
             if (
@@ -115,7 +115,7 @@ class TurnCombatManager(
             async for chunk in self._on_enemy_out(combat, target, fled=True):
                 yield chunk
 
-    async def _finish_escape(self, combat: dict[str, Any]) -> AsyncGenerator[str, None]:
+    async def _finish_escape(self, combat: dict[str, Any]) -> AsyncGenerator[str]:
         combat["active"] = False
         combat["outcome"] = "escaped"
         combat["status_note"] = f"{self.avatar.name} escapes from combat."
@@ -127,9 +127,7 @@ class TurnCombatManager(
         async for chunk in self._emit_combat_final(combat["status_note"]):
             yield chunk
 
-    async def _player_turn(
-        self, combat: dict[str, Any], user_msg: str
-    ) -> AsyncGenerator[str, None]:
+    async def _player_turn(self, combat: dict[str, Any], user_msg: str) -> AsyncGenerator[str]:
         verb, arg = parse_combat_command(user_msg)
         handler = self._player_action_handler(verb)
         result = await handler(combat, arg) if handler else {"error": INVALID_ACTION_MSG}
@@ -160,7 +158,7 @@ class TurnCombatManager(
 
     async def _after_player_action(
         self, combat: dict[str, Any], result: dict[str, Any]
-    ) -> AsyncGenerator[str, None]:
+    ) -> AsyncGenerator[str]:
         async for chunk in self._resolve_casualties(
             combat, (result.get("data") or {}).get("target")
         ):
@@ -185,7 +183,7 @@ class TurnCombatManager(
         self._set_combat_state(combat)
         return "The opponent is gone. The fight is over."
 
-    async def _handle_combat_turn(self, user_msg: str) -> AsyncGenerator[str, None]:
+    async def _handle_combat_turn(self, user_msg: str) -> AsyncGenerator[str]:
         combat = self._read_combat_state()
         if not combat.get("active") and (combat.get("loot_pending") or combat.get("outcome")):
             async for chunk in self._handle_loot_phase(user_msg, combat):
@@ -240,7 +238,7 @@ class TurnCombatManager(
         self._set_combat_state(combat)
         return int(combat.get("xp_gained") or 0)
 
-    async def handle_debug_victory(self) -> AsyncGenerator[str, None]:
+    async def handle_debug_victory(self) -> AsyncGenerator[str]:
         """Handles ``/debug win_fight``: wins the fight and opens the loot phase."""
         xp_gained = await self.force_victory()
         msg = (

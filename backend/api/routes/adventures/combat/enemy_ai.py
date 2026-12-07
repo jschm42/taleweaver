@@ -211,7 +211,7 @@ class CombatEnemyMixin:
 
     async def _resolve_enemy_turn(
         self, enemy_id: str | None = None, combat: dict[str, Any] | None = None
-    ) -> AsyncGenerator[str, None]:
+    ) -> AsyncGenerator[str]:
         combat = combat if combat is not None else self._read_combat_state()
         if not combat.get("active"):
             return
@@ -246,7 +246,7 @@ class CombatEnemyMixin:
         async for chunk in self._run_special_event(combat):
             yield chunk
 
-    async def _run_special_event(self, combat: dict[str, Any]) -> AsyncGenerator[str, None]:
+    async def _run_special_event(self, combat: dict[str, Any]) -> AsyncGenerator[str]:
         try:
             special_text = await self._maybe_trigger_special_event(combat)
         except GameOverException as goe:

@@ -140,7 +140,7 @@ def _stop_reason(manager: Any, trip: _Trip, messages: list[Any]) -> str:
     return "Something happened on the way." if messages else ""
 
 
-async def _walk(manager: Any, route: list[Any], trip: _Trip) -> AsyncGenerator[str, None]:
+async def _walk(manager: Any, route: list[Any], trip: _Trip) -> AsyncGenerator[str]:
     for step in route:
         messages = await _hop(manager, step, trip)
         for message in messages:
@@ -171,7 +171,7 @@ def _narration_prompt(trip: _Trip, goal_label: str, summary: str) -> str:
 
 async def handle_fast_travel(
     manager: Any, user_msg: str, language: str | None = None
-) -> AsyncGenerator[str, None]:
+) -> AsyncGenerator[str]:
     """Runs ``/fast_travel <place>``: checks, walks the route, then narrates the arrival."""
     ref = user_msg.strip()[len(FAST_TRAVEL_COMMAND) :].strip()
     plan = await load_travel_plan(manager.db, manager.state, manager.adventure)

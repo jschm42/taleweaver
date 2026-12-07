@@ -368,7 +368,7 @@ class TurnAdventureGenManager:
         value = exit_states.get(AG_LAST_ERROR_STATE_KEY)
         return value if isinstance(value, str) and value else None
 
-    async def stream_adventure_generator_tools(self, event: Any) -> AsyncGenerator[str, None]:
+    async def stream_adventure_generator_tools(self, event: Any) -> AsyncGenerator[str]:
         progress_queue: asyncio.Queue[str] = asyncio.Queue()
 
         async def _stream_progress_message(message: str) -> None:

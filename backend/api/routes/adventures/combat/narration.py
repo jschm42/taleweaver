@@ -46,9 +46,7 @@ class CombatNarrationMixin:
         except ValueError:
             return None
 
-    async def _emit_combat_aftermath_narration(
-        self, combat: dict[str, Any]
-    ) -> AsyncGenerator[str, None]:
+    async def _emit_combat_aftermath_narration(self, combat: dict[str, Any]) -> AsyncGenerator[str]:
         outcome = str(combat.get("outcome") or "").lower()
         if outcome not in {"victory", "escaped"}:
             return

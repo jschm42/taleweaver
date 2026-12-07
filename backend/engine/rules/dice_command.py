@@ -63,7 +63,7 @@ def format_roll_message(sides: int, value: int) -> str:
     return f"🎲 **ROLL d{sides}**: **{value}**"
 
 
-async def handle_roll_command(manager: Any, user_msg: str) -> AsyncGenerator[str, None]:
+async def handle_roll_command(manager: Any, user_msg: str) -> AsyncGenerator[str]:
     """Rolls the die, persists the result as a system message and streams it."""
     sides, error = _validate_roll_sides(user_msg)
     if error is not None or sides is None:

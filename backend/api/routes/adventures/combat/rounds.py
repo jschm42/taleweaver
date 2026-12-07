@@ -70,7 +70,7 @@ class CombatRoundMixin:
 
     async def _advance_until_player(
         self, combat: dict[str, Any], skip_current: bool
-    ) -> AsyncGenerator[str, None]:
+    ) -> AsyncGenerator[str]:
         """Walks the initiative order, resolving NPC turns until the player acts or combat ends."""
         if skip_current:
             combat["turn_index"] = int(combat.get("turn_index") or 0) + 1
@@ -140,7 +140,7 @@ class CombatRoundMixin:
 
     async def _on_enemy_out(
         self, combat: dict[str, Any], enemy: dict[str, Any], fled: bool
-    ) -> AsyncGenerator[str, None]:
+    ) -> AsyncGenerator[str]:
         """Handles an NPC that was defeated or fled: XP, loot, scripts and messages."""
         enemy_ent = await self._load_session_entity(enemy["id"])
         enemy["defeated" if not fled else "fled"] = True

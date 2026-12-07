@@ -291,7 +291,7 @@ class CombatPartyMixin:
 
     async def _resolve_companion_turn(
         self, member_id: str | None, combat: dict[str, Any]
-    ) -> AsyncGenerator[str, None]:
+    ) -> AsyncGenerator[str]:
         member = find_member(combat, member_id)
         if not member or not is_member_standing(member) or not engaged_enemies(combat):
             return

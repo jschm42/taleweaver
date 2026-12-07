@@ -486,7 +486,7 @@ async def prepare_dynamic_traversal_sse(
     interactions: Any,
     exit_ref: str,
     language: Optional[str] = None,
-) -> AsyncGenerator[str, None]:
+) -> AsyncGenerator[str]:
     """Stream interlude quote and materialize a dynamic exit or scene before traversal."""
     state: SessionState = interactions.state
     db: AsyncSession = interactions.db

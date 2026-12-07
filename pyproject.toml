@@ -6,7 +6,7 @@ authors = [
     {name = "Jean Schmitz"}
 ]
 readme = "README.md"
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.13,<3.14"
 dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.30.0",
@@ -53,7 +53,7 @@ build-backend = "poetry.core.masonry.api"
 
 [tool.ruff]
 # Target Python version
-target-version = "py311"
+target-version = "py313"
 line-length = 100
 exclude = [
     ".git",
@@ -74,7 +74,7 @@ exclude = [
 # B: flake8-bugbear (common design pitfalls and subtle bugs)
 # I: isort (clean organized imports)
 # N: pep8-naming (standard naming conventions)
-# UP: pyupgrade (modern Python 3.11+ idioms)
+# UP: pyupgrade (modern Python 3.13+ idioms)
 # PL: Pylint (refactoring, complexity, clean patterns)
 # C90: mccabe (cyclomatic complexity)
 # S: flake8-bandit (security checks: injections, shell executions, unsafe deserialization)
@@ -132,7 +132,7 @@ max-returns = 6
 max-statements = 50
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.13"
 exclude = [
     "venv",
     "alembic",
