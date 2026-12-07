@@ -82,6 +82,11 @@ async def _assign_npc_inventories(
 async def _report_image_warnings(ctx: ApplyContext) -> None:
     counters = ctx.image_counters
     warnings: list[str] = []
+    if ctx.image_skip_reason:
+        warnings.append(
+            f"Notice: Images were skipped and placeholders were used ({ctx.image_skip_reason}). "
+            "You can regenerate visuals later in the editor."
+        )
     if counters["moderation"] > 0:
         warnings.append(
             f"Notice: {counters['moderation']} images were blocked by safety filters and replaced with placeholders. "
@@ -129,13 +134,23 @@ async def _prepare_context(
         styles, user.image_styles_catalog if user else None
     )
     logger.info("Applying manifest with style instruction: '%s'", ctx.style_instruction)
-    wg._validate_t2i_prerequisites(
-        user,
-        need_scene_images=ctx.gen_scenes,
-        need_npc_images=ctx.gen_npc,
-        need_item_images=ctx.gen_items,
-        need_protagonist_image=ctx.gen_protagonist_image,
-    )
+    try:
+        wg._validate_t2i_prerequisites(
+            user,
+            need_scene_images=ctx.gen_scenes,
+            need_npc_images=ctx.gen_npc,
+            need_item_images=ctx.gen_items,
+            need_protagonist_image=ctx.gen_protagonist_image,
+        )
+    except ValueError as exc:
+        logger.warning(
+            "Skipping image generation during manifest apply for %s: %s", template_id, exc
+        )
+        ctx.gen_scenes = False
+        ctx.gen_npc = False
+        ctx.gen_items = False
+        ctx.gen_protagonist_image = False
+        ctx.image_skip_reason = str(exc)
     return ctx
 
 

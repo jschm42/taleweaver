@@ -384,6 +384,35 @@ def _resolve_generator_provider_and_model(
     return resolved_provider, resolved_model
 
 
+def _prepare_generation_config(
+    user: User,
+    template_id: str,
+    cover_source_adventure_id: Optional[str],
+    provider: Optional[str],
+    model: Optional[str],
+    *,
+    generate_scene_images: bool,
+    generate_npc_images: bool,
+    generate_item_images: bool,
+) -> tuple[str, str]:
+    if not template_id or sanitize_path_component(template_id) != template_id:
+        raise ValueError("Invalid template_id")
+    if (
+        cover_source_adventure_id
+        and sanitize_path_component(cover_source_adventure_id) != cover_source_adventure_id
+    ):
+        raise ValueError("Invalid cover_source_adventure_id")
+    resolved_provider, resolved_model = _resolve_generator_provider_and_model(user, provider, model)
+    _validate_t2i_prerequisites(
+        user,
+        need_scene_images=generate_scene_images,
+        need_npc_images=generate_npc_images,
+        need_item_images=generate_item_images,
+        need_protagonist_image=generate_scene_images,
+    )
+    return resolved_provider, resolved_model
+
+
 async def _load_cover_source_assets(
     db: AsyncSession, cover_source_adventure_id: str
 ) -> Optional[dict[str, Any]]:
@@ -832,15 +861,16 @@ class WorldGenerator:
             build_world_generation_prompts,
         )
 
-        if not template_id or sanitize_path_component(template_id) != template_id:
-            raise ValueError("Invalid template_id")
-        if (
-            cover_source_adventure_id
-            and sanitize_path_component(cover_source_adventure_id) != cover_source_adventure_id
-        ):
-            raise ValueError("Invalid cover_source_adventure_id")
-
-        provider, model = _resolve_generator_provider_and_model(user, provider, model)
+        provider, model = _prepare_generation_config(
+            user,
+            template_id,
+            cover_source_adventure_id,
+            provider,
+            model,
+            generate_scene_images=generate_scene_images,
+            generate_npc_images=generate_npc_images,
+            generate_item_images=generate_item_images,
+        )
 
         llm = GameMasterLLM(user, provider=provider, model_category="generator")
 
