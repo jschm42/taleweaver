@@ -19,6 +19,7 @@ tests = [
     "test_manifest_round_trip.py",
     "test_world_manifesto.py",
     "test_script_sandbox.py",
+    "test_migration_heads.py",
 ]
 sources = [
     "backend/init_db.py",

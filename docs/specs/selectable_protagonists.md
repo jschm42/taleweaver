@@ -108,7 +108,7 @@ whose attribute assignments write straight into the roster.
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `hero_sources` | `adventure` | What players may play: `adventure` = the prepared characters only, `library` = only their own characters (from their library, or one they create at the start), `both` = the player first picks prepared or own (section 5.1). Data with only `allow_library: true` reads as `both`. |
+| `hero_sources` | `adventure` | What players may play: `adventure` = the prepared characters only, `library` = only their own characters (from their library, or one they create at the start), `both` = the player first picks prepared heroes, own characters or a new one (section 5.1). Data with only `allow_library: true` reads as `both`. |
 | `mode` | `fixed` | Applies to the prepared characters. `fixed`: the preselected character plays (next to own characters it is the only prepared card). `choose`: the player picks. With one prepared character the mode is always `fixed`. The editor switches the mode to `choose` when the author picks `both` with two or more characters; the author may set it back to `fixed`. |
 | `default_hero_id` | first character | Character for `fixed` mode and the preselected card. |
 | `known_tags` | `[]` | Tags the adventure reacts to. The editor suggests them; the selection card marks matching tags. Informational only. |
@@ -214,12 +214,14 @@ The portal (`composables/useHeroSelection.ts`) opens the selection screen when `
 otherwise starts with the preselected character. An adventure that is not playable opens with the
 title "No playable character", the message and the Ghost card. The screen has steps:
 
-- **Kind** (`HeroSourceStep.vue`, only with `hero_sources: both`): two tiles, "Prepared heroes"
-  (count and fanned portraits) and "My characters" ("Create your own hero" while the player has
-  none, which leads straight to the new character).
-- **Prepared heroes** / **Your characters**: the hero grid of that kind; own characters end with a
-  "New character" tile. With `hero_sources: library` the screen opens here (or on the new
-  character when the player has none).
+- **Kind** (`HeroSourceStep.vue`): up to three equal tiles, "Prepared heroes" (count and fanned
+  portraits; not with `hero_sources: library`), "My characters" (fanned portraits; only while the
+  player has own characters) and "Create a new hero" (with own characters allowed). The step is
+  shown when more than one tile is on offer; with exactly one the screen opens on that step
+  (`hero_sources: adventure` on the prepared heroes, `library` without own characters on the new
+  character).
+- **Prepared heroes** / **Your characters**: the hero grid of that kind. The back arrow (or Esc)
+  returns to the kind step.
 - **Create your hero** (`HeroCreateStep.vue`): name (optional), a description with "Suggest an
   idea" / "Improve description", "Fit the hero to this adventure" (on by default) and "Generate
   hero" (profile and stats, small model) via `POST /{template_id}/heroes/generate` and
