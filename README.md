@@ -211,6 +211,8 @@ Persistent data (`taleweaver.db`, logs, custom assets, and downloaded adventures
 
 Docker ports are configured separately from local dev ports in `.env` via `DOCKER_HTTPS_PORT` (default `5173`) and `DOCKER_HTTP_PORT` (default `80`), so you can run a Docker container and a local dev instance (`FRONTEND_PORT` / `BACKEND_PORT`) side by side without port conflicts.
 
+The nginx proxy accepts uploads (for example `.adz` imports with music and images) up to 512 MB (`client_max_body_size` in `nginx/nginx.conf`). After changing that file, reload nginx with `docker exec taleweaver-nginx nginx -s reload`.
+
 On a slow display (for example a dev instance used over Remote Desktop), set `REDUCED_EFFECTS=true` in `.env` and restart the Vite dev server: the login and register pages then show a still background and no background music plays. Each player can also switch music off in their profile (**Account** → *Music*).
 
 ---
