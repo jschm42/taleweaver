@@ -2,14 +2,15 @@
 /**
  * Hero selection when a session starts (docs/specs/selectable_protagonists.md). Wears the
  * adventure's dialog skin (no session skin exists yet) and sizes the hero posters by how many
- * heroes are offered. When the adventure offers both prepared heroes and the player's own
- * characters, the player first picks the kind (HeroSourceStep); own characters come with a
- * "New character" tile that opens HeroCreateStep. A tile's Details button opens the full view of
+ * heroes are offered. When there is more than one way to get a hero, the player first picks it
+ * (HeroSourceStep): the adventure's prepared heroes, their own characters (when they have any)
+ * or a new character (HeroCreateStep); with only one way that step is skipped. A tile's Details
+ * button opens the full view of
  * that hero (HeroDetailView: backstory, items, abilities); the player may also pick a tile
  * straight away. Arrow keys move the selection, Enter starts, Esc goes back or closes.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ArrowLeft, ArrowRight, Plus, X } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, X } from 'lucide-vue-next'
 import type { HeroCard, HeroChoices, HeroPreset } from '@/types/heroes'
 import { resolveAccent, resolveSkin, type AdventureUiTheme } from '@/skins/skinRegistry'
 import HeroCreateStep from './HeroCreateStep.vue'
@@ -76,14 +77,17 @@ const selected = computed(() =>
 )
 const playable = computed(() => props.choices?.playable !== false)
 const canRedraw = computed(() => Boolean(props.choices?.portrait_redraw && !isCreating.value && selected.value?.source === 'library'))
-const showNewTile = computed(() => step.value === 'library' && canCreate.value)
-const tileCount = computed(() => heroes.value.length + (showNewTile.value ? 1 : 0))
-const layout = computed(() => LAYOUTS.find((entry) => tileCount.value <= entry.max) ?? LAYOUTS[LAYOUTS.length - 1])
-const firstStep = computed<Step>(() => {
-  if (sources.value === 'both') return 'sources'
-  if (sources.value === 'library') return own.value.length || !canCreate.value ? 'library' : 'create'
-  return 'adventure'
+const layout = computed(() => LAYOUTS.find((entry) => heroes.value.length <= entry.max) ?? LAYOUTS[LAYOUTS.length - 1])
+/** The ways to a hero: prepared heroes, own characters (when there are any), a new character. */
+const sourceKinds = computed<HeroSourceKind[]>(() => {
+  const offersOwn = sources.value !== 'adventure'
+  const kinds: HeroSourceKind[] = []
+  if (sources.value !== 'library') kinds.push('adventure')
+  if (offersOwn && own.value.length) kinds.push('library')
+  if (offersOwn && canCreate.value && props.templateId) kinds.push('create')
+  return kinds
 })
+const firstStep = computed<Step>(() => (sourceKinds.value.length > 1 ? 'sources' : (sourceKinds.value[0] ?? 'adventure')))
 const canGoBack = computed(() => showDetails.value || step.value !== firstStep.value)
 const confirmLabel = computed(() => {
   if (props.isStarting) return props.progressLabel || 'Starting...'
@@ -112,9 +116,8 @@ async function goTo(next: Step): Promise<void> {
   focusSelected()
 }
 
-/** Own characters without any yet go straight to the new character. */
 function pickSource(kind: HeroSourceKind): void {
-  void goTo(kind === 'library' && !own.value.length && canCreate.value ? 'create' : kind)
+  void goTo(kind)
 }
 
 /** Selects the hero and shows everything about it; Play stays available. */
@@ -134,7 +137,7 @@ function goBack(): void {
     void closeDetails()
     return
   }
-  void goTo(step.value === 'create' && own.value.length ? 'library' : firstStep.value)
+  void goTo(firstStep.value)
 }
 
 watch(
@@ -257,7 +260,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           </div>
 
           <div class="tw-dialog-scroll flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
-            <HeroSourceStep v-if="step === 'sources'" :prepared="prepared" :own="own" @pick="pickSource" />
+            <HeroSourceStep v-if="step === 'sources'" :kinds="sourceKinds" :prepared="prepared" :own="own" @pick="pickSource" />
             <HeroCreateStep
               v-else-if="step === 'create' && templateId"
               ref="createRef"
@@ -288,11 +291,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                 @confirm="onConfirm"
                 @details="openDetails(hero.id)"
               />
-              <button v-if="showNewTile" type="button" class="tw-hero-pick tw-hero-pick-new" :data-size="layout.size" @click="goTo('create')">
-                <Plus class="w-8 h-8" aria-hidden="true" />
-                <span class="tw-dialog-title text-lg">New character</span>
-                <span class="tw-muted text-sm">Describe a hero and let the AI write it.</span>
-              </button>
             </div>
           </div>
 

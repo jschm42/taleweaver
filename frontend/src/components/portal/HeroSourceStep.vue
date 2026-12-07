@@ -1,17 +1,18 @@
 <script setup lang="ts">
 /**
- * First step of the hero selection when an adventure offers both kinds of heroes: the player
- * picks the adventure's prepared heroes or their own characters (where they may also create a
- * new one). Styles: skins/heroSelect.css.
+ * First step of the hero selection when there is more than one way to a hero: the adventure's
+ * prepared heroes, the player's own characters or a new character written by the AI. The modal
+ * passes the ways on offer (`kinds`). Styles: skins/heroSelect.css.
  */
 import { computed } from 'vue'
-import { BookUser, Sparkles } from 'lucide-vue-next'
+import { BookUser, Sparkles, UserRound } from 'lucide-vue-next'
 import type { HeroCard } from '@/types/heroes'
 import { getImageUrl } from '@/utils/game_icons'
 
-export type HeroSourceKind = 'adventure' | 'library'
+export type HeroSourceKind = 'adventure' | 'library' | 'create'
 
 const props = defineProps<{
+  kinds: HeroSourceKind[]
   prepared: HeroCard[]
   own: HeroCard[]
 }>()
@@ -26,24 +27,31 @@ function portraits(heroes: HeroCard[]): string[] {
     .slice(0, 3)
 }
 
-const tiles = computed(() => [
-  {
-    kind: 'adventure' as const,
-    title: 'Prepared heroes',
-    text: props.prepared.length === 1 ? 'The hero written for this adventure.' : `${props.prepared.length} heroes written for this adventure.`,
-    images: portraits(props.prepared),
-    icon: BookUser,
-  },
-  {
-    kind: 'library' as const,
-    title: props.own.length ? 'My characters' : 'Create your own hero',
-    text: props.own.length
-      ? `Play ${props.own.length === 1 ? 'your own character' : `one of your ${props.own.length} own characters`}, or create a new one.`
-      : 'Describe a hero and let the AI write the character for this adventure.',
-    images: portraits(props.own),
-    icon: Sparkles,
-  },
-])
+const tiles = computed(() =>
+  [
+    {
+      kind: 'adventure' as const,
+      title: 'Prepared heroes',
+      text: props.prepared.length === 1 ? 'The hero written for this adventure.' : `${props.prepared.length} heroes written for this adventure.`,
+      images: portraits(props.prepared),
+      icon: BookUser,
+    },
+    {
+      kind: 'library' as const,
+      title: 'My characters',
+      text: `Play ${props.own.length === 1 ? 'your own character' : `one of your ${props.own.length} own characters`}.`,
+      images: portraits(props.own),
+      icon: UserRound,
+    },
+    {
+      kind: 'create' as const,
+      title: 'Create a new hero',
+      text: 'Describe a hero and let the AI write the character for this adventure.',
+      images: [],
+      icon: Sparkles,
+    },
+  ].filter((tile) => props.kinds.includes(tile.kind)),
+)
 </script>
 
 <template>

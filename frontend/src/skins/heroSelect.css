@@ -67,7 +67,7 @@
   transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease, filter 0.25s ease;
 }
 
-.tw-hero-pick-grid:has(.tw-hero-pick.is-selected) .tw-hero-pick:not(.is-selected):not(.tw-hero-pick-new):not(:hover) {
+.tw-hero-pick-grid:has(.tw-hero-pick.is-selected) .tw-hero-pick:not(.is-selected):not(:hover) {
   filter: saturate(0.75) brightness(0.82);
 }
 
@@ -342,19 +342,6 @@
 }
 
 /* The "New character" tile among own characters. */
-.tw-hero-pick-new {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 1.5rem;
-  text-align: center;
-  color: var(--tw-accent);
-  border-style: dashed;
-  background: color-mix(in srgb, var(--tw-accent) 6%, var(--tw-card-bg));
-}
-
 /* A new own character: the form left, the generated hero card right. */
 .tw-hero-create {
   display: grid;
