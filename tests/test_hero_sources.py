@@ -3,13 +3,16 @@ characters, or both (docs/specs/selectable_protagonists.md)."""
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 import pytest
 import uuid6
+from PIL import Image
 from sqlalchemy import select
 
 from backend.core.auth import create_access_token
+from backend.core.config import settings
 from backend.core.world_validation.context import ValidationContext
 from backend.core.world_validation.heroes import check_has_characters, common_starting_items
 from backend.engine.blueprint import apply_blueprint, prepare_blueprint
@@ -19,11 +22,14 @@ from backend.engine.characters.hero_choice import (
     hero_choices,
     resolve_hero_id,
 )
+from backend.engine.characters.library import portrait_dir
+from backend.engine.characters.portrait_drafts import draft_dir
 from backend.engine.characters.presets import normalize_presets, normalize_selection
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User
 from backend.models.user_character import UserCharacter
 from backend.models.world_entity import WorldScene
+from backend.utils.path_security import local_path_to_data_url
 from tests.conftest import TestSessionLocal
 
 KNIGHT = {"id": "KNIGHT", "name": "Bram", "starting_inventory": ["SWORD"]}
@@ -271,50 +277,131 @@ async def _user_id(db, username: str) -> str:
     return result.scalar_one()
 
 
+@pytest.fixture
+def data_dir(monkeypatch, tmp_path):
+    """Portraits go to a temporary DATA_DIR, never into the project's data folder."""
+    monkeypatch.setattr(settings, "DATA_DIR", str(tmp_path))
+    return tmp_path
+
+
+def _write_draft(user_id: str, name: str = "draft.png") -> str:
+    """A real image in the user's drafts folder; returns its /data/ URL."""
+    path = os.path.join(draft_dir(user_id), name)
+    Image.new("RGB", (4, 4), "red").save(path)
+    return local_path_to_data_url(path)
+
+
 @pytest.mark.asyncio
-async def test_new_hero_portrait_is_drawn_in_the_adventure_style(client, monkeypatch) -> None:
+async def test_portrait_draft_is_drawn_from_the_unsaved_sheet(
+    client, monkeypatch, data_dir
+) -> None:
     # Arrange
-    template_id, character_id = await _seed("both")
+    template_id, _ = await _seed("both")
+    async with TestSessionLocal() as db:
+        player_id = await _user_id(db, "src_player")
+    old_draft = _write_draft(player_id, "old.png")
     calls: list = []
 
-    async def fake_draw(
-        character, user, *, style_instruction, prompt=None, use_advanced_model=False
-    ):
-        calls.append((character.id, style_instruction, use_advanced_model))
-        return "/data/characters/x/portrait.png"
+    async def fake_draw(sheet, user, *, entity_id, target_dir, style_instruction, **kwargs):
+        calls.append((sheet["name"], target_dir, style_instruction, kwargs["use_advanced_model"]))
+        return _write_draft(player_id, "new.png")
 
     module = "backend.api.routes.adventures.new_hero_portrait"
     monkeypatch.setattr(f"{module}.draw_portrait", fake_draw)
     monkeypatch.setattr(f"{module}.can_redraw_portrait", lambda user: True)
     monkeypatch.setattr(f"{module}._style_instruction", lambda *args, **kwargs: "ink wash")
-    url = f"/api/adventures/{template_id}/heroes/portrait"
+    body = {"sheet": {"name": "Ira"}, "quality": "high", "replace": old_draft}
 
     # Act
     resp = await client.post(
-        url, json={"character_id": character_id, "quality": "high"}, headers=_headers("src_player")
-    )
-    foreign = await client.post(
-        url, json={"character_id": character_id}, headers=_headers("src_author")
+        f"/api/adventures/{template_id}/heroes/portrait", json=body, headers=_headers("src_player")
     )
 
     # Assert
     assert resp.status_code == 200, resp.text
-    assert calls == [(character_id, "ink wash", True)]
-    assert foreign.status_code == 404
-    async with TestSessionLocal() as db:
-        stored = await db.get(UserCharacter, character_id)
-        assert stored.sheet["profile_image"] == "/data/characters/x/portrait.png"
+    assert resp.json()["profile_image"].endswith("/drafts/new.png")
+    assert calls == [("Ira", draft_dir(player_id), "ink wash", True)]
+    assert not os.path.exists(os.path.join(draft_dir(player_id), "old.png"))
 
 
 @pytest.mark.asyncio
-async def test_new_hero_portrait_needs_own_characters_and_image_generation(
+async def test_kept_draft_moves_onto_the_library_character(client, data_dir) -> None:
+    # Arrange
+    template_id, character_id = await _seed("both")
+    async with TestSessionLocal() as db:
+        player_id = await _user_id(db, "src_player")
+    draft = _write_draft(player_id, "keep.png")
+    _write_draft(player_id, "keep_thumb.png")
+    url = f"/api/adventures/{template_id}/heroes/portrait/keep"
+
+    # Act
+    foreign = await client.post(
+        url,
+        json={"character_id": character_id, "profile_image": draft},
+        headers=_headers("src_author"),
+    )
+    kept = await client.post(
+        url,
+        json={"character_id": character_id, "profile_image": draft},
+        headers=_headers("src_player"),
+    )
+    again = await client.post(
+        url,
+        json={"character_id": character_id, "profile_image": draft},
+        headers=_headers("src_player"),
+    )
+
+    # Assert
+    assert foreign.status_code == 404
+    assert kept.status_code == 200, kept.text
+    async with TestSessionLocal() as db:
+        stored = (await db.get(UserCharacter, character_id)).sheet["profile_image"]
+    assert "/drafts/" not in stored and stored.startswith(f"/data/characters/{player_id}/")
+    assert os.listdir(draft_dir(player_id)) == []
+    assert os.path.isfile(
+        os.path.join(
+            portrait_dir(player_id), stored.rsplit("/", 1)[1].replace(".png", "_thumb.png")
+        )
+    )
+    assert again.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_discard_only_deletes_the_users_own_drafts(client, data_dir) -> None:
+    # Arrange
+    template_id, character_id = await _seed("both")
+    async with TestSessionLocal() as db:
+        player_id = await _user_id(db, "src_player")
+    draft = _write_draft(player_id, "gone.png")
+    _write_draft(player_id, "gone_thumb.png")
+    portrait = local_path_to_data_url(os.path.join(portrait_dir(player_id), "kept.png"))
+    Image.new("RGB", (4, 4)).save(os.path.join(portrait_dir(player_id), "kept.png"))
+    url = f"/api/adventures/{template_id}/heroes/portrait/discard"
+
+    # Act
+    other = await client.post(url, json={"profile_image": draft}, headers=_headers("src_author"))
+    still_there = os.path.exists(os.path.join(draft_dir(player_id), "gone.png"))
+    own = await client.post(url, json={"profile_image": draft}, headers=_headers("src_player"))
+    library = await client.post(
+        url, json={"profile_image": portrait}, headers=_headers("src_player")
+    )
+
+    # Assert
+    assert other.status_code == own.status_code == library.status_code == 204
+    assert still_there
+    assert os.listdir(draft_dir(player_id)) == []
+    assert os.path.exists(os.path.join(portrait_dir(player_id), "kept.png"))
+
+
+@pytest.mark.asyncio
+async def test_portrait_draft_needs_own_characters_and_image_generation(
     client, monkeypatch
 ) -> None:
     # Arrange
-    template_id, character_id = await _seed("both")
+    template_id, _ = await _seed("both")
     closed_id, _ = await _seed_closed()
     module = "backend.api.routes.adventures.new_hero_portrait"
-    body = {"character_id": character_id}
+    body = {"sheet": {"name": "Ira"}}
 
     # Act
     no_images = await client.post(

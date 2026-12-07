@@ -2,14 +2,15 @@
 /**
  * A new own character on the hero selection: the player names and describes a hero, may let the
  * AI suggest or improve the description, and generates the profile and stats, shaped by what a
- * player knows of the adventure (title, tone, teaser). The result is shown as a hero card; the
- * dialog saves it to "My characters", draws its portrait in the adventure's style when the
- * player asks for one (standard or high quality image model) and starts with it. Nothing is
- * stored before that.
+ * player knows of the adventure (title, tone, teaser). The result is shown as a hero card. Below
+ * it the player may draw a portrait in the adventure's style (standard or high quality image
+ * model), look at it and draw again or remove it. The portrait is a draft until the dialog saves
+ * the hero to "My characters" and starts with it; a draft nobody kept is deleted when the step
+ * closes.
  * Styles: skins/heroSelect.css.
  */
-import { computed, ref, watch } from 'vue'
-import { Lightbulb, Sparkles } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { ImagePlus, Lightbulb, RefreshCw, Sparkles, Trash2 } from 'lucide-vue-next'
 import { api } from '@/composables/useApi'
 import { notificationService } from '@/services/notificationService'
 import type { GeneratedCharacter, HeroCard, HeroPreset, PortraitQuality } from '@/types/heroes'
@@ -35,18 +36,18 @@ const emit = defineEmits<{
 const name = ref('')
 const prompt = ref('')
 const useSetting = ref(true)
-const drawPortrait = ref(true)
 const quality = ref<PortraitQuality>('standard')
 const QUALITIES: { value: PortraitQuality; label: string }[] = [
   { value: 'standard', label: 'Standard' },
   { value: 'high', label: 'High quality' },
 ]
-/** The portrait to draw when the hero is saved, or null for none. */
-const portrait = computed<PortraitQuality | null>(() => (props.canDrawPortrait && drawPortrait.value ? quality.value : null))
+/** The drawn draft portrait (a /data/ URL), or null. */
+const portrait = ref<string | null>(null)
+const drawing = ref(false)
 const suggesting = ref(false)
 const generating = ref(false)
 const sheet = ref<GeneratedCharacter | null>(null)
-const busy = computed(() => suggesting.value || generating.value)
+const busy = computed(() => suggesting.value || generating.value || drawing.value)
 const disabled = computed(() => busy.value || Boolean(props.locked))
 const ideaLabel = computed(() => (prompt.value.trim() ? 'Improve description' : 'Suggest an idea'))
 watch(busy, (value) => emit('busy', value))
@@ -89,6 +90,44 @@ async function generate(): Promise<void> {
   }
 }
 
+/** Draws a portrait draft from the current sheet; the previous draft is replaced. */
+async function draw(): Promise<void> {
+  const value = sheet.value
+  if (!value) return
+  drawing.value = true
+  try {
+    portrait.value = await api.drawHeroPortraitDraft(props.templateId, {
+      sheet: {
+        name: name.value.trim() || value.name || '',
+        role: value.role ?? '',
+        appearance: value.appearance ?? '',
+        description: value.description ?? '',
+      },
+      quality: quality.value,
+      replace: portrait.value,
+    })
+  } catch (error: unknown) {
+    notificationService.error(errorText(error, 'Failed to draw the portrait.'))
+  } finally {
+    drawing.value = false
+  }
+}
+
+function discard(url: string | null): void {
+  if (!url) return
+  api.discardHeroPortraitDraft(props.templateId, url).catch((error: unknown) => {
+    console.warn('The portrait draft could not be deleted.', error)
+  })
+}
+
+function removePortrait(): void {
+  discard(portrait.value)
+  portrait.value = null
+}
+
+/** A kept draft was already moved to the library; deleting it then does nothing. */
+onBeforeUnmount(() => discard(portrait.value))
+
 /** A renamed hero keeps the generated sheet under the new name. */
 watch(name, (value) => {
   if (sheet.value && value.trim()) emit('change', { ...sheet.value, name: value.trim() })
@@ -104,7 +143,7 @@ const card = computed<HeroCard | null>(() => {
     role: value.role ?? '',
     teaser: value.teaser ?? '',
     description: value.description ?? '',
-    profile_image: null,
+    profile_image: portrait.value,
     tags: value.tags ?? [],
     attributes: {
       strength: value.strength ?? 10,
@@ -148,19 +187,6 @@ defineExpose({ card, portrait })
         <input v-model="useSetting" type="checkbox" class="tw-hero-pick-checkbox" :disabled="disabled" />
         <span>Fit the hero to this adventure</span>
       </label>
-      <fieldset v-if="props.canDrawPortrait" class="tw-hero-create-portrait">
-        <legend class="sr-only">Portrait</legend>
-        <label class="flex items-center gap-2 text-sm">
-          <input v-model="drawPortrait" type="checkbox" class="tw-hero-pick-checkbox" :disabled="props.locked" />
-          <span>Draw a portrait in this adventure's style</span>
-        </label>
-        <div v-if="drawPortrait" class="tw-hero-create-quality" role="radiogroup" aria-label="Portrait quality">
-          <label v-for="option in QUALITIES" :key="option.value" class="flex items-center gap-2 text-sm">
-            <input v-model="quality" type="radio" name="hero-portrait-quality" :value="option.value" :disabled="props.locked" />
-            <span>{{ option.label }}</span>
-          </label>
-        </div>
-      </fieldset>
       <div class="flex flex-wrap gap-3">
         <button type="button" class="tw-dialog-button tw-dialog-button--ghost" :disabled="disabled" @click="suggest">
           <span v-if="suggesting" class="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin"></span>
@@ -173,13 +199,30 @@ defineExpose({ card, portrait })
           <span>{{ generating ? 'Writing...' : sheet ? 'Generate again' : 'Generate hero' }}</span>
         </button>
       </div>
-      <p class="tw-muted text-xs">
-        The hero is saved to "My characters" when you start{{ portrait ? ', after the portrait is drawn' : '' }}.
-      </p>
+      <p class="tw-muted text-xs">The hero is saved to "My characters" when you start.</p>
     </form>
 
     <div class="tw-hero-create-preview" aria-live="polite">
       <HeroPickCard v-if="card" :hero="card" size="md" :selected="true" :known-tags="props.knownTags" />
+      <div v-if="card && props.canDrawPortrait" class="tw-hero-create-portrait">
+        <div class="tw-hero-create-quality" role="radiogroup" aria-label="Portrait quality">
+          <label v-for="option in QUALITIES" :key="option.value" class="flex items-center gap-2 text-sm">
+            <input v-model="quality" type="radio" name="hero-portrait-quality" :value="option.value" :disabled="disabled" />
+            <span>{{ option.label }}</span>
+          </label>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <button type="button" class="tw-dialog-button tw-dialog-button--ghost" :disabled="disabled" @click="draw">
+            <span v-if="drawing" class="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin"></span>
+            <component :is="portrait ? RefreshCw : ImagePlus" v-else class="w-4 h-4" />
+            <span>{{ drawing ? 'Drawing...' : portrait ? 'Draw again' : 'Draw a portrait' }}</span>
+          </button>
+          <button v-if="portrait" type="button" class="tw-dialog-button tw-dialog-button--ghost" :disabled="disabled" @click="removePortrait">
+            <Trash2 class="w-4 h-4" />
+            <span>Remove portrait</span>
+          </button>
+        </div>
+      </div>
       <div v-else class="tw-hero-create-empty tw-muted text-sm">
         {{ generating ? 'Your hero is being written...' : 'Your hero appears here.' }}
       </div>

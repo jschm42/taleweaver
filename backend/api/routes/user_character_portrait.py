@@ -53,25 +53,27 @@ def replace_portrait(character: UserCharacter, user: User, url: str) -> None:
 
 
 async def draw_portrait(
-    character: UserCharacter,
+    sheet: dict[str, Any],
     user: User,
     *,
+    entity_id: str,
+    target_dir: str,
     style_instruction: Optional[str],
     prompt: Optional[str] = None,
     use_advanced_model: bool = False,
 ) -> Optional[str]:
-    """Draws a portrait of the character into the user's portrait folder; returns its URL."""
+    """Draws a portrait of the sheet's character into ``target_dir``; returns its URL."""
     return await asyncio.wait_for(
         MediaEngine.generate_entity_image(
-            prompt=portrait_prompt(character.sheet or {}, prompt),
-            adventure_id=character.id,
-            entity_id=character.id,
+            prompt=portrait_prompt(sheet, prompt),
+            adventure_id=entity_id,
+            entity_id=entity_id,
             entity_type="PROTAGONIST",
             user_config={"t2i_settings": user.t2i_settings},
             api_keys=user.encrypted_api_keys,
             style_instruction=style_instruction,
             use_advanced_model=use_advanced_model,
-            target_dir=portrait_dir(user.id),
+            target_dir=target_dir,
         ),
         timeout=float(settings.VISUAL_TIMEOUT),
     )
@@ -91,8 +93,10 @@ async def generate_portrait(
     )
     try:
         url = await draw_portrait(
-            character,
+            character.sheet or {},
             current_user,
+            entity_id=character.id,
+            target_dir=portrait_dir(current_user.id),
             style_instruction=style_instruction,
             prompt=payload.prompt,
             use_advanced_model=payload.use_advanced_model,

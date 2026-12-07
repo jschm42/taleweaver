@@ -9,7 +9,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, Plus, X } from 'lucide-vue-next'
-import type { HeroAttributes, HeroCard, HeroChoices, HeroPreset, PortraitQuality } from '@/types/heroes'
+import type { HeroAttributes, HeroCard, HeroChoices, HeroPreset } from '@/types/heroes'
 import { resolveAccent, resolveSkin, type AdventureUiTheme } from '@/skins/skinRegistry'
 import HeroCreateStep from './HeroCreateStep.vue'
 import HeroPickCard, { type HeroPickSize } from './HeroPickCard.vue'
@@ -31,8 +31,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'close'): void
   (e: 'confirm', heroId: string, redrawPortrait: boolean): void
-  /** A new own character: save it to the library, draw its portrait if asked, then start with it. */
-  (e: 'create', sheet: Partial<HeroPreset>, portrait: PortraitQuality | null): void
+  /** A new own character: save it to the library with its drawn portrait, then start with it. */
+  (e: 'create', sheet: Partial<HeroPreset>, portrait: string | null): void
 }>()
 
 const STATS: { key: keyof HeroAttributes | 'hp' | 'stamina' | 'mana'; label: string }[] = [

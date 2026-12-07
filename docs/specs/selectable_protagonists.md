@@ -226,15 +226,23 @@ title "No playable character", the message and the Ghost card. The screen has st
   `/heroes/idea`. These need the adventure to offer own characters (else `403`) and use only
   what a player may know: title, tone and teaser (`sheet_generator.player_setting`, no plot, no
   rules), the adventure's language and known tags. The result shows as a hero card. With
-  `can_draw_portrait`, "Draw a portrait in this adventure's style" (on by default) and its quality
-  ("Standard" = simple image model, default; "High quality" = advanced image model) follow. "Create
-  and play" saves the hero to "My characters" (`POST /api/characters`), then, if asked, draws its
-  portrait with `POST /{template_id}/heroes/portrait {character_id, quality}`
-  (`new_hero_portrait.py`: the player's own library character, adventure offering own
-  characters, else `404` / `403`; `400` without image generation; the adventure's
-  `selected_image_styles`; stored on the library character in `data/characters/<user_id>/`), and
-  starts with `library:<id>`. The button shows "Saving hero...", "Drawing portrait..." and
-  "Starting..."; a failed portrait is reported and the hero starts without one. The session-only
+  `can_draw_portrait`, the card is followed by the portrait quality ("Standard" = simple image
+  model, default; "High quality" = advanced image model) and "Draw a portrait". The portrait is
+  drawn from the unsaved sheet as a draft and shown on the card at once; the player keeps it,
+  draws again or removes it (`new_hero_portrait.py`, `characters/portrait_drafts.py`):
+  - `POST /{template_id}/heroes/portrait {sheet: {name, role, appearance, description}, quality,
+    replace}` draws a draft in the adventure's `selected_image_styles` into
+    `data/characters/<user_id>/drafts/` and deletes `replace` (the previous draft); `403`
+    without own characters, `400` without image generation. Drafts older than a day are pruned.
+  - `POST /{template_id}/heroes/portrait/keep {character_id, profile_image}` moves the draft onto
+    the player's own library character (`404` for another player's character or a missing draft).
+  - `POST /{template_id}/heroes/portrait/discard {profile_image}` (`204`) deletes a draft;
+    only files in the player's own drafts folder are touched. The step discards its draft when
+    it closes.
+
+  "Create and play" saves the hero to "My characters" (`POST /api/characters`), keeps the drawn
+  portrait and starts with `library:<id>`. The button shows "Saving hero..." and "Starting...";
+  a portrait that cannot be kept is reported and the hero starts without one. The session-only
   portrait redraw is not offered for a new hero.
 
 A back arrow in the title (or Esc) returns to the previous step. Every failed start is shown as a

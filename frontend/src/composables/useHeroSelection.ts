@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { api } from '@/composables/useApi'
 import { characterLibraryService } from '@/services/characterLibraryService'
 import { notificationService } from '@/services/notificationService'
-import type { HeroChoices, HeroPreset, PortraitQuality } from '@/types/heroes'
+import type { HeroChoices, HeroPreset } from '@/types/heroes'
 
 type StartWithHero = (templateId: string, heroId: string | null, redrawPortrait?: boolean) => Promise<void>
 
@@ -19,8 +19,8 @@ function mustAsk(choices: HeroChoices): boolean {
  * (several prepared heroes in "choose" mode, own characters allowed, or no playable character);
  * otherwise it starts right away with the preselected hero. When the heroes cannot be loaded
  * the session start is tried anyway; its error is shown by the caller. `confirmNew` stores a
- * character the player created on the selection screen in their library, draws its portrait in
- * the adventure's style when asked (a failed portrait only warns) and starts with it.
+ * character the player created on the selection screen in their library, keeps the portrait
+ * drawn for it there (a failed portrait only warns) and starts with it.
  */
 export function useHeroSelection(start: StartWithHero) {
   const isOpen = ref(false)
@@ -64,25 +64,25 @@ export function useHeroSelection(start: StartWithHero) {
     close()
   }
 
-  async function drawPortrait(id: string, characterId: string, quality: PortraitQuality): Promise<void> {
-    progressLabel.value = 'Drawing portrait...'
+  /** A failed portrait only warns: the hero starts without it. */
+  async function keepPortrait(id: string, characterId: string, url: string): Promise<void> {
     try {
-      await api.drawNewHeroPortrait(id, characterId, quality)
+      await api.keepHeroPortraitDraft(id, characterId, url)
     } catch (error: unknown) {
       const reason = error instanceof Error && error.message ? ` ${error.message}` : ''
-      notificationService.error(`The portrait could not be drawn; your hero starts without one.${reason}`)
+      notificationService.error(`The portrait could not be kept; your hero starts without one.${reason}`)
     }
   }
 
-  /** Saves the new character to "My characters", draws its portrait if asked, then starts. */
-  async function confirmNew(sheet: Partial<HeroPreset>, portrait: PortraitQuality | null = null): Promise<void> {
+  /** Saves the new character to "My characters" with its drawn portrait, then starts. */
+  async function confirmNew(sheet: Partial<HeroPreset>, portrait: string | null = null): Promise<void> {
     const id = templateId.value
     if (!id || isSavingNew.value) return
     isSavingNew.value = true
     progressLabel.value = 'Saving hero...'
     try {
       const created = await characterLibraryService.create(sheet)
-      if (portrait) await drawPortrait(id, created.id, portrait)
+      if (portrait) await keepPortrait(id, created.id, portrait)
       progressLabel.value = 'Starting...'
       await confirm(`library:${created.id}`)
     } catch (error: unknown) {

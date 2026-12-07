@@ -205,3 +205,11 @@ export interface PortraitRequest {
 
 /** Image model for a new hero's portrait: the simple (standard) or the advanced (high) one. */
 export type PortraitQuality = 'standard' | 'high'
+
+/** A draft portrait of a new hero, drawn from the unsaved sheet. */
+export interface PortraitDraftRequest {
+  sheet: { name: string; role: string; appearance: string; description: string }
+  quality: PortraitQuality
+  /** The previous draft, deleted once the new one is drawn. */
+  replace?: string | null
+}

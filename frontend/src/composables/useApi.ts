@@ -13,7 +13,7 @@ import type {
   HeroCastUpdate,
   HeroChoices,
   LibraryCharacter,
-  PortraitQuality,
+  PortraitDraftRequest,
 } from '@/types/heroes'
 import type {
   CreateAdventurePayload,
@@ -536,12 +536,29 @@ export const api = {
     })
   },
 
-  /** Draws the portrait of a new own character in the adventure's image style. */
-  drawNewHeroPortrait(templateId: string, characterId: string, quality: PortraitQuality): Promise<LibraryCharacter> {
-    return request(`/adventures/${templateId}/heroes/portrait`, {
+  /** Draws a draft portrait of an unsaved new hero in the adventure's style; `replace` is deleted. */
+  async drawHeroPortraitDraft(templateId: string, payload: PortraitDraftRequest): Promise<string> {
+    const res = await request<{ profile_image: string }>(`/adventures/${templateId}/heroes/portrait`, {
       method: 'POST',
-      body: JSON.stringify({ character_id: characterId, quality }),
+      body: JSON.stringify(payload),
       timeoutMs: 180000,
+    })
+    return res.profile_image
+  },
+
+  /** Moves a draft portrait onto the library character the player just saved. */
+  keepHeroPortraitDraft(templateId: string, characterId: string, profileImage: string): Promise<LibraryCharacter> {
+    return request(`/adventures/${templateId}/heroes/portrait/keep`, {
+      method: 'POST',
+      body: JSON.stringify({ character_id: characterId, profile_image: profileImage }),
+    })
+  },
+
+  /** Deletes a draft portrait nobody kept. */
+  async discardHeroPortraitDraft(templateId: string, profileImage: string): Promise<void> {
+    await request(`/adventures/${templateId}/heroes/portrait/discard`, {
+      method: 'POST',
+      body: JSON.stringify({ profile_image: profileImage }),
     })
   },
 
