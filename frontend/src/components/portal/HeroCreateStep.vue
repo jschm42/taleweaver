@@ -2,7 +2,7 @@
 /**
  * A new own character on the hero selection: the player names and describes a hero, may let the
  * AI suggest or improve the description, and generates the profile and stats, shaped by what a
- * player knows of the adventure (title, tone, teaser). The result is shown as a hero card. Below
+ * player knows of the adventure (title, tone, teaser). The result is shown in the hero detail view. Below
  * it the player may draw a portrait in the adventure's style (standard or high quality image
  * model), look at it and draw again or remove it. The portrait is a draft until the dialog saves
  * the hero to "My characters" and starts with it; a draft nobody kept is deleted when the step
@@ -14,7 +14,7 @@ import { ImagePlus, Lightbulb, RefreshCw, Sparkles, Trash2 } from 'lucide-vue-ne
 import { api } from '@/composables/useApi'
 import { notificationService } from '@/services/notificationService'
 import type { GeneratedCharacter, HeroCard, HeroPreset, PortraitQuality } from '@/types/heroes'
-import HeroPickCard from './HeroPickCard.vue'
+import HeroDetailView from './HeroDetailView.vue'
 
 const MAX_PROMPT = 2000
 
@@ -203,7 +203,7 @@ defineExpose({ card, portrait })
     </form>
 
     <div class="tw-hero-create-preview" aria-live="polite">
-      <HeroPickCard v-if="card" :hero="card" size="md" :selected="true" :known-tags="props.knownTags" />
+      <HeroDetailView v-if="card" :hero="card" :known-tags="props.knownTags" />
       <div v-if="card && props.canDrawPortrait" class="tw-hero-create-portrait">
         <div class="tw-hero-create-quality" role="radiogroup" aria-label="Portrait quality">
           <label v-for="option in QUALITIES" :key="option.value" class="flex items-center gap-2 text-sm">

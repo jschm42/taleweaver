@@ -5,6 +5,25 @@ export type HeroAttributes = Record<
   number
 >
 
+/** A talent or special action in the hero detail view. */
+export interface HeroAbility {
+  name: string
+  description: string
+  cost: number
+  cost_type: string
+  max_uses?: number | null
+}
+
+/** A starting item in the hero detail view; `slot` is set for worn items. */
+export interface HeroItem {
+  id: string
+  name: string
+  description: string
+  image_url: string | null
+  item_type: string | null
+  slot: string | null
+}
+
 /** One selectable hero on the session start screen. */
 export interface HeroCard {
   id: string
@@ -22,6 +41,13 @@ export interface HeroCard {
   adjusted?: Record<string, number>
   /** Library heroes: talents that cannot work in this adventure and are left out. */
   unavailable_talents?: string[]
+  /** Detail view: profile texts, abilities and starting items. */
+  goal?: string
+  personality?: string
+  appearance?: string
+  talents?: HeroAbility[]
+  special_actions?: HeroAbility[]
+  items?: HeroItem[]
 }
 
 /**

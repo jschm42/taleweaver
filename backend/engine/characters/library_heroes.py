@@ -17,6 +17,7 @@ import ast
 import re
 from typing import Any, Optional
 
+from backend.engine.characters.hero_details import profile_details
 from backend.engine.characters.sheet import ATTRIBUTES, VITALS
 from backend.engine.characters.stat_rules import clamp_sheet
 from backend.engine.scripting.sandbox import SafeAstInterpreter
@@ -115,4 +116,5 @@ def library_card(
         "vitals": {key: effective[key] for key in VITALS},
         "adjusted": adjusted,
         "unavailable_talents": dropped,
+        **profile_details(effective),
     }
