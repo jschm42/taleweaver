@@ -88,7 +88,7 @@ onBeforeUnmount(() => {
       >
         <img v-if="props.portrait" :src="props.portrait" alt="" class="absolute inset-0 h-full w-full object-cover object-top" />
         <span v-else class="absolute inset-0 flex items-start justify-center pt-[20%]"><UserRound class="h-16 w-16 text-wb-faint" /></span>
-        <div class="absolute inset-x-0 bottom-0 space-y-2 bg-gradient-to-t from-wb-canvas via-wb-canvas/90 to-transparent px-4 pb-4 pt-24">
+        <div class="wb-on-image absolute inset-x-0 bottom-0 space-y-2 bg-gradient-to-t from-wb-canvas via-wb-canvas/90 to-transparent px-4 pb-4 pt-24">
           <div>
             <p class="wb-title truncate text-wb-strong">{{ props.character.sheet.name || 'Unnamed' }}</p>
             <p class="wb-body text-wb-muted">{{ props.character.sheet.role || 'No role' }}</p>

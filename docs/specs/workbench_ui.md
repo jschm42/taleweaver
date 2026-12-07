@@ -139,6 +139,9 @@ page titles and adventure names.
 
 No other sizes, no `font-black`, no other letter spacing.
 
+Text laid over a picture (portrait tiles, character previews) adds `wb-on-image`, a soft
+canvas-colored text shadow, on its container.
+
 ### 3.3 Shape, spacing, elevation
 
 - Radius: `rounded-md` (6 px) for controls and badges, `rounded-xl` (12 px) for cards,

@@ -136,3 +136,11 @@
   font-size: 0.75rem;
   line-height: 1rem;
 }
+
+/* Text laid over a picture (portrait tiles and previews): a soft canvas-colored shadow keeps
+ * it readable over bright parts of the image. Set on the text container; children inherit it. */
+.wb-on-image {
+  text-shadow:
+    0 1px 2px rgb(var(--wb-canvas) / 0.9),
+    0 0 8px rgb(var(--wb-canvas) / 0.7);
+}

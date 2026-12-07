@@ -42,7 +42,7 @@ function show(event: Event): void {
     <span v-else class="absolute inset-0 flex items-start justify-center pt-[22%]">
       <UserRound class="h-12 w-12 text-wb-faint" />
     </span>
-    <span class="absolute inset-x-0 bottom-0 flex flex-col gap-1 bg-gradient-to-t from-wb-canvas via-wb-canvas/80 to-transparent px-3 pb-3 pt-16">
+    <span class="wb-on-image absolute inset-x-0 bottom-0 flex flex-col gap-1 bg-gradient-to-t from-wb-canvas via-wb-canvas/80 to-transparent px-3 pb-3 pt-16">
       <span class="wb-heading block truncate text-wb-strong">{{ props.character.sheet.name || 'Unnamed' }}</span>
       <span class="wb-hint block truncate">{{ props.character.sheet.role || 'No role' }}</span>
       <span v-if="props.character.sheet.tags.length" class="flex flex-wrap gap-1 pt-1">
