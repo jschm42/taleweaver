@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-env node */
 /**
  * Workbench UI convention check (docs/specs/workbench_ui.md, .claude/rules/frontend-ui.md).
  *
