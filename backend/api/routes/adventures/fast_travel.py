@@ -22,11 +22,11 @@ from sqlalchemy import select
 
 from backend.api.routes.adventures.arrival_narration_flow import narrate_arrival
 from backend.api.routes.adventures.dynamic_scene_flow import sync_dynamic_scene_audio
-from backend.api.routes.adventures.fast_travel_plan import live_block_reason, load_travel_plan
 from backend.api.routes.adventures.game_clock_flow import run_due_time_events
 from backend.api.routes.adventures.respawn_flow import end_or_respawn
 from backend.api.routes.adventures.scene_scripts import run_global_scene_scripts
 from backend.api.routes.adventures.section_triggers import run_section_change_scripts
+from backend.engine.interaction.fast_travel_plan import live_block_reason, load_travel_plan
 from backend.engine.interaction.trigger_service import TriggerService
 from backend.engine.rules.rule_engine import GameOverError
 from backend.engine.rules.travel_time import (

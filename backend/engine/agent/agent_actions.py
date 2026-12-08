@@ -22,13 +22,14 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy import and_, or_, select
 
-from backend.api.routes.adventures.agent_item_actions import (
+from backend.engine.agent.agent_access import is_blocked_command
+from backend.engine.agent.agent_item_actions import (
     AgentActionOutcome,
     execute_item_action,
 )
-from backend.api.routes.adventures.agent_travel import TRAVEL_COMMAND, travel
-from backend.api.routes.adventures.agent_world_view import CONTAINER_TYPES, lock_hint
-from backend.engine.agent.agent_access import is_blocked_command
+from backend.engine.agent.agent_travel import TRAVEL_COMMAND, travel
+from backend.engine.agent.agent_world_view import CONTAINER_TYPES, lock_hint
+from backend.engine.interaction.session_exits import resolve_session_exit
 from backend.engine.turn.turn_context_helpers import orient_exits
 from backend.engine.world.exit_labels import exit_display_name
 from backend.models.avatar import Avatar
@@ -48,14 +49,6 @@ _CODE_PATTERN = re.compile(
 class SceneExit:
     exit: WorldExit
     target_label: str
-
-
-def _routes() -> Any:
-    # Imported lazily: the gameplay routes module imports the turn engine, which
-    # imports the agent modules.
-    from backend.api.routes.adventures import gameplay
-
-    return gameplay
 
 
 def _norm(value: Any) -> str:
@@ -190,61 +183,41 @@ def _parse_unlock_args(args: str) -> tuple[str, str | None, str | None]:
     return args.strip(), None, None
 
 
+def _can_unlock(item_id: str | None, code: str | None, by_expression: bool) -> bool:
+    """A code, a key item, or a guard expression without a rule opens the lock."""
+    return bool(code or item_id or by_expression)
+
+
 async def _unlock_exit(
     manager: Any, scene_exit: SceneExit, item_id: str | None, code: str | None
 ) -> str:
-    game_id, user, db = manager.game_id, manager.user, manager.db
-    gameplay_routes = _routes()
-    world_exit = scene_exit.exit
     # Oriented copies of bidirectional exits lack guard fields; use the stored row.
     world_exit = (
-        await gameplay_routes._resolve_session_exit(db, manager.state, world_exit.id) or world_exit
+        await resolve_session_exit(manager.db, manager.state, scene_exit.exit.id) or scene_exit.exit
     )
     # The `/go` name: the label, else the target scene as seen from here.
     label = exit_display_name(world_exit.label, scene_exit.target_label)
     if not world_exit.is_locked:
         return f"{label} is already open. Use `/go {label}`."
-    if code:
-        payload = gameplay_routes.ExitUnlockCodeRequest(code=code)
-        await gameplay_routes.unlock_exit_with_code(
-            game_id, world_exit.id, payload, db=db, current_user=user
-        )
-    elif item_id:
-        payload = gameplay_routes.ExitUnlockItemRequest(item_id=item_id)
-        await gameplay_routes.unlock_exit_with_item(
-            game_id, world_exit.id, payload, db=db, current_user=user
-        )
-    elif world_exit.unlock_expression and not world_exit.rule_to_unlock:
-        await gameplay_routes.unlock_exit(game_id, world_exit.id, db=db, current_user=user)
-    else:
+    by_expression = bool(world_exit.unlock_expression and not world_exit.rule_to_unlock)
+    if not _can_unlock(item_id, code, by_expression):
         return f"{label} cannot be unlocked like that. " + lock_hint(
             label, world_exit.code_to_unlock, world_exit.item_to_unlock
         )
+    await manager._unlock_like_player("exit", world_exit.id, item_id=item_id, code=code)
     return f"{label} is now unlocked. Use `/go {label}` to pass through."
 
 
 async def _unlock_container(
     manager: Any, entity: WorldEntity, item_id: str | None, code: str | None
 ) -> str:
-    game_id, user, db = manager.game_id, manager.user, manager.db
-    gameplay_routes = _routes()
     meta = entity.metadata_json or {}
-    if code:
-        payload = gameplay_routes.ContainerUnlockCodeRequest(code=code)
-        await gameplay_routes.unlock_container_with_code(
-            game_id, entity.id, payload, db=db, current_user=user
-        )
-    elif item_id:
-        payload = gameplay_routes.ContainerUnlockItemRequest(item_id=item_id)
-        await gameplay_routes.unlock_container_with_item(
-            game_id, entity.id, payload, db=db, current_user=user
-        )
-    elif meta.get("unlock_expression") and not meta.get("rule_to_unlock"):
-        await gameplay_routes.unlock_container(game_id, entity.id, db=db, current_user=user)
-    else:
+    by_expression = bool(meta.get("unlock_expression") and not meta.get("rule_to_unlock"))
+    if not _can_unlock(item_id, code, by_expression):
         return f"{entity.name} cannot be unlocked like that. " + lock_hint(
             entity.name, meta.get("code_to_unlock"), meta.get("item_to_unlock")
         )
+    await manager._unlock_like_player("container", entity.id, item_id=item_id, code=code)
     return f"{entity.name} is now unlocked. Use `/open {entity.name}` to look inside."
 
 

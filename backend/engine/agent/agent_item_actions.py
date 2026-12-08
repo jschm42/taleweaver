@@ -23,7 +23,7 @@ from typing import Any
 
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.agent_world_view import (
+from backend.engine.agent.agent_world_view import (
     OPENED_CONTAINERS_KEY,
     find_entity,
     is_container,

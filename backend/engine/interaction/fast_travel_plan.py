@@ -18,7 +18,7 @@ from typing import Any, Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.adventures.agent_known_map import KnownMap, MapExit, load_known_map
+from backend.engine.agent.agent_known_map import KnownMap, MapExit, load_known_map
 from backend.engine.interaction.route_finder import cheapest_route, route_minutes
 from backend.engine.party.party_state import read_party
 from backend.engine.rules.fast_travel import block_reason, read_travel

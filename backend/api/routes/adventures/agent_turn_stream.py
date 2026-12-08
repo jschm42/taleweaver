@@ -12,18 +12,6 @@ from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import select
 
-from backend.api.routes.adventures.agent_actions import execute_agent_action
-from backend.api.routes.adventures.agent_change_log import (
-    WorldSnapshot,
-    describe_changes,
-    take_snapshot,
-)
-from backend.api.routes.adventures.agent_combat import decide_combat_turn
-from backend.api.routes.adventures.agent_dialog import decide_dialog_option
-from backend.api.routes.adventures.agent_logic import AgentDecision, AgentService
-from backend.api.routes.adventures.agent_memory import apply_memory_updates
-from backend.api.routes.adventures.agent_settings import build_agent_snapshot
-from backend.api.routes.adventures.agent_travel import next_travel_step
 from backend.api.routes.adventures.dialog_service import (
     CHOICE_MESSAGE_PREFIX,
     DialogChoiceResolver,
@@ -32,6 +20,18 @@ from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.core import database as core_database
 from backend.core.global_settings import apply_global_settings
 from backend.engine.agent.agent_access import is_debug_session
+from backend.engine.agent.agent_actions import execute_agent_action
+from backend.engine.agent.agent_change_log import (
+    WorldSnapshot,
+    describe_changes,
+    take_snapshot,
+)
+from backend.engine.agent.agent_combat import decide_combat_turn
+from backend.engine.agent.agent_dialog import decide_dialog_option
+from backend.engine.agent.agent_logic import AgentDecision, AgentService
+from backend.engine.agent.agent_memory import apply_memory_updates
+from backend.engine.agent.agent_settings import build_agent_snapshot
+from backend.engine.agent.agent_travel import next_travel_step
 from backend.engine.scripting.dialog import pending_dialog
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.models.chat import ChatMessage

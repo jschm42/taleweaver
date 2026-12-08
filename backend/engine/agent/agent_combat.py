@@ -20,11 +20,11 @@ import copy
 from dataclasses import dataclass, field
 from typing import Any
 
-from backend.api.routes.adventures.agent_combat_math import (
+from backend.engine.agent.agent_combat_math import (
     expected_special_effect,
     expected_weapon_damage,
 )
-from backend.api.routes.adventures.agent_logic import AgentDecision
+from backend.engine.agent.agent_logic import AgentDecision
 from backend.engine.combat.special_attacks import heals_ally
 
 HEAL_HP_RATIO = 0.4

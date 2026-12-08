@@ -10,9 +10,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.adventures.fast_travel_plan import load_travel_plan
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
+from backend.engine.interaction.fast_travel_plan import load_travel_plan
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.session_adventure import load_session_adventure
 from backend.models.user import User

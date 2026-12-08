@@ -418,7 +418,7 @@ async def test_generation_notes_list_fixups_and_new_findings(setup_test_db, monk
 
 
 def test_quest_regions_reach_the_manifest_the_generation_and_the_agent():
-    from backend.api.routes.adventures.agent_objectives import format_objectives
+    from backend.engine.agent.agent_objectives import format_objectives
     from backend.engine.blueprint import analyze_blueprint
     from backend.engine.blueprint.merge import apply_blueprint
 

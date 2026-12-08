@@ -398,11 +398,11 @@ async def test_llm_zone_key_flag_and_custom_tone_resolution():
 
 
 def test_dynamic_weapons_and_potions_scale_with_party_and_enemy_hp():
-    from backend.api.routes.adventures.agent_combat_math import average_amount
     from backend.api.routes.adventures.dynamic_challenge_helper import (
         average_dice_value,
         scale_dynamic_object_stats,
     )
+    from backend.engine.agent.agent_combat_math import average_amount
     from backend.engine.rules.skill_check import roll_dice_detailed
     from backend.engine.turn.combat.combatants import DICE_RX
 

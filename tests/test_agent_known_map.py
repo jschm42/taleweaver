@@ -2,14 +2,14 @@
 
 from types import SimpleNamespace
 
-from backend.api.routes.adventures import agent_travel
-from backend.api.routes.adventures.agent_known_map import (
+from backend.engine.agent import agent_travel
+from backend.engine.agent.agent_known_map import (
     build_known_map,
     find_route,
     format_known_map,
     match_place,
 )
-from backend.api.routes.adventures.agent_travel import (
+from backend.engine.agent.agent_travel import (
     TRAVEL_KEY,
     next_travel_step,
     set_travel_target,
@@ -138,7 +138,7 @@ async def test_unknown_or_blocked_places_explain_why(monkeypatch):
 
 
 async def test_known_map_reaches_the_agent_prompt(setup_test_db, monkeypatch):
-    from backend.api.routes.adventures.agent_logic import AgentService
+    from backend.engine.agent.agent_logic import AgentService
     from backend.models.avatar import Avatar
     from tests.conftest import TestSessionLocal
     from tests.test_agent_player_mode import _fake_llm, _start

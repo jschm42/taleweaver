@@ -6,46 +6,46 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.agent_actions import (
-    format_exits_for_agent,
-    load_scene_exits,
-)
-from backend.api.routes.adventures.agent_dialogue import (
-    DEFAULT_DIALOGUE_LEVEL,
-    dialogue_prompt,
-    normalize_dialogue_level,
-)
-from backend.api.routes.adventures.agent_instruction import (
-    instruction_prompt,
-    normalize_instruction,
-)
-from backend.api.routes.adventures.agent_known_map import (
-    format_fast_travel,
-    format_known_map,
-    load_known_map,
-)
-from backend.api.routes.adventures.agent_memory import format_memories
-from backend.api.routes.adventures.agent_objectives import format_objectives
-from backend.api.routes.adventures.agent_party_view import format_abilities_and_party
-from backend.api.routes.adventures.agent_persona import format_protagonist_profile
-from backend.api.routes.adventures.agent_travel import TRAVEL_KEY
-from backend.api.routes.adventures.agent_world_view import (
-    format_room_objects,
-    load_room_entities,
-    opened_container_ids,
-)
-from backend.api.routes.adventures.fast_travel_plan import load_travel_plan
-from backend.api.routes.adventures.turn_llm_pipeline import TurnLlmContextBuilder
 from backend.core.llm_router import GameMasterLLM
 from backend.core.prompts import (
     AGENT_PLAYER_TURN_SYSTEM_PROMPT,
     get_play_agent_personality_prompt,
 )
 from backend.engine.agent.agent_access import uses_monkey_mode, uses_walkthrough
+from backend.engine.agent.agent_actions import (
+    format_exits_for_agent,
+    load_scene_exits,
+)
+from backend.engine.agent.agent_dialogue import (
+    DEFAULT_DIALOGUE_LEVEL,
+    dialogue_prompt,
+    normalize_dialogue_level,
+)
+from backend.engine.agent.agent_instruction import (
+    instruction_prompt,
+    normalize_instruction,
+)
+from backend.engine.agent.agent_known_map import (
+    format_fast_travel,
+    format_known_map,
+    load_known_map,
+)
+from backend.engine.agent.agent_memory import format_memories
+from backend.engine.agent.agent_objectives import format_objectives
+from backend.engine.agent.agent_party_view import format_abilities_and_party
+from backend.engine.agent.agent_persona import format_protagonist_profile
+from backend.engine.agent.agent_travel import TRAVEL_KEY
+from backend.engine.agent.agent_world_view import (
+    format_room_objects,
+    load_room_entities,
+    opened_container_ids,
+)
+from backend.engine.interaction.fast_travel_plan import load_travel_plan
 from backend.engine.turn.turn_context_helpers import (
     _find_active_sequence,
     resolve_sequence_guidance,
 )
+from backend.engine.turn.turn_llm_pipeline import TurnLlmContextBuilder
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState

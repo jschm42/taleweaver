@@ -3,9 +3,9 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.agent_logic import AgentDecision, AgentService
-from backend.api.routes.adventures.agent_persona import format_protagonist_profile
 from backend.api.routes.adventures.sessions import start_session_for_template
+from backend.engine.agent.agent_logic import AgentDecision, AgentService
+from backend.engine.agent.agent_persona import format_protagonist_profile
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
@@ -67,11 +67,11 @@ async def test_agent_prompt_contains_protagonist_bio(setup_test_db, monkeypatch)
         )
 
     monkeypatch.setattr(
-        "backend.api.routes.adventures.agent_logic.TurnLlmContextBuilder.build_context",
+        "backend.engine.agent.agent_logic.TurnLlmContextBuilder.build_context",
         fake_build_context,
     )
     monkeypatch.setattr(
-        "backend.api.routes.adventures.agent_logic.GameMasterLLM", lambda *args, **kwargs: FakeLLM()
+        "backend.engine.agent.agent_logic.GameMasterLLM", lambda *args, **kwargs: FakeLLM()
     )
 
     async with TestSessionLocal() as db:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from backend.api.routes.adventures.agent_memory import (
+from backend.engine.agent.agent_memory import (
     MAX_AGENT_MEMORIES,
     apply_memory_updates,
     format_memories,
