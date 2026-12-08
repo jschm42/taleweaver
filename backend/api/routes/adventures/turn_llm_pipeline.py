@@ -9,15 +9,6 @@ from typing import Any
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.logic import AdventureLogic
-from backend.api.routes.adventures.turn_context_helpers import (
-    TECHNICAL_TURN_INSTRUCTION,
-    apply_entity_overrides,
-    bable_fish_instruction,
-    orient_exits,
-    resolve_model_settings,
-    resolve_sequence_guidance,
-)
 from backend.core import prompts
 from backend.core.llm_logger import log_structured_event
 from backend.engine.conversations.relations import relations_prompt_block
@@ -31,7 +22,16 @@ from backend.engine.rules.soft_rules import (
     fired_counts,
     sequence_soft_rules,
 )
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.memory_manager import MemoryManager
+from backend.engine.turn.turn_context_helpers import (
+    TECHNICAL_TURN_INSTRUCTION,
+    apply_entity_overrides,
+    bable_fish_instruction,
+    orient_exits,
+    resolve_model_settings,
+    resolve_sequence_guidance,
+)
 from backend.engine.world.sections import region_line
 from backend.models.chat import ChatMessage
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene

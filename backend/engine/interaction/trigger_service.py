@@ -92,7 +92,7 @@ class TriggerService:
         script_vars = dict(session_overrides.get("__script_vars__", {}))
         story_flags = dict(session_overrides.get("__switch_story_flags__", {}))
 
-        from backend.api.routes.adventures.session_adventure import load_session_adventure
+        from backend.engine.sessions.session_adventure import load_session_adventure
 
         adventure = await load_session_adventure(db, state)
         sequences = getattr(adventure, "sequences", None) if adventure else None
@@ -221,8 +221,8 @@ class TriggerService:
                     )
                     messages.append(sys_msg)
 
-            from backend.api.routes.adventures.sequence_progress import apply_sequence_changeset
-            from backend.api.routes.adventures.session_adventure import load_session_adventure
+            from backend.engine.sessions.sequence_progress import apply_sequence_changeset
+            from backend.engine.sessions.session_adventure import load_session_adventure
 
             adventure = await load_session_adventure(db, state)
             await cls._apply_trigger_teleport_and_entities(
@@ -275,7 +275,7 @@ class TriggerService:
     async def _session_runner(db: AsyncSession, state: SessionState) -> ScriptRunner:
         """A runner with the session's init_script and sequence/scene helpers (from its snapshot)."""
         # Imported lazily: the session snapshot lives in the API layer, which imports this module.
-        from backend.api.routes.adventures.session_adventure import load_session_adventure
+        from backend.engine.sessions.session_adventure import load_session_adventure
 
         adventure = await load_session_adventure(db, state)
         manifest = getattr(adventure, "original_manifest", None)

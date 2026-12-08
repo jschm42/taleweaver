@@ -14,7 +14,6 @@ from backend.api.routes.adventures.adventure_creation import (
     create_adventure_records,
     run_background_generation,
 )
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.api.routes.adventures.manifest_export import (
     backfill_item_start_scenes,
     backfill_manifest_metadata,
@@ -45,6 +44,7 @@ from backend.core.prompts import (
 from backend.engine.characters.presets import find_preset
 from backend.engine.characters.roster import load_roster
 from backend.engine.rules.item_logic import normalize_equipment_keys
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.world.world_generator import WorldGenerator
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.game_session import GameSession

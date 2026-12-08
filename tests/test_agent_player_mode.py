@@ -5,17 +5,17 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.agent_access import (
-    access_fields,
-    is_blocked_command,
-    uses_monkey_mode,
-    uses_walkthrough,
-)
 from backend.api.routes.adventures.agent_actions import execute_agent_action
 from backend.api.routes.adventures.agent_logic import AgentDecision, AgentService
 from backend.api.routes.adventures.agent_party_view import format_companion, format_talents
 from backend.api.routes.adventures.sessions import start_session_for_template
 from backend.core.config import settings
+from backend.engine.agent.agent_access import (
+    access_fields,
+    is_blocked_command,
+    uses_monkey_mode,
+    uses_walkthrough,
+)
 from backend.engine.rules.walkthrough_unlocks import mark_revealed
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar

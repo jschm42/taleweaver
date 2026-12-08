@@ -14,7 +14,6 @@ from backend.api.routes.adventures.editing.common import (
     _is_object_entity,
     _resolve_library_image_url,
 )
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.api.routes.adventures.schemas import (
     AdventureTemplateDebugResponse,
 )
@@ -31,6 +30,7 @@ from backend.engine.conversations.npc_fields import conversation_fields
 from backend.engine.interaction.location_context import normalize_npc_type
 from backend.engine.media.media_engine import MediaEngine
 from backend.engine.rules.npc_memory import memory_slots
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.world.scene_fields import SCENE_SCRIPT_FIELDS
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User

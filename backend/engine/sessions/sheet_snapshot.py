@@ -8,29 +8,29 @@ from typing import Any, Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.adventures.agent_access import access_fields
-from backend.api.routes.adventures.asset_url_healing import (
-    heal_template_avatar_profile_image,
-    resolve_existing_data_asset_url,
-)
-from backend.api.routes.adventures.companion_sheet import build_companion_sheet
-from backend.api.routes.adventures.session_adventure import (
-    SessionAdventure,
-    load_session_adventure,
-)
-from backend.api.routes.adventures.session_start_settings import resolve_start_datetime
 from backend.core.config import settings
 from backend.core.narration_styles import DEFAULT_NARRATION_STYLE
 from backend.core.tts_preferences import TTS_AUTO_SPEAK_KEY
 from backend.core.ui_theme import UI_SKIN_AUTO, normalize_ui_theme
+from backend.engine.agent.agent_access import access_fields
 from backend.engine.characters.hero_text import HERO_STATE_KEY
 from backend.engine.characters.presets import find_preset
 from backend.engine.characters.roster import load_roster
 from backend.engine.characters.sheet import GHOST_HERO_ID
 from backend.engine.conversations.settings import chatter_sheet_fields
+from backend.engine.party.companion_sheet import build_companion_sheet
 from backend.engine.rules.item_logic import get_item_slot, normalize_equipment_keys
 from backend.engine.rules.item_payload import as_int, entity_to_item_dict
 from backend.engine.rules.quest_items import mark_carried_quest_items
+from backend.engine.sessions.asset_url_healing import (
+    heal_template_avatar_profile_image,
+    resolve_existing_data_asset_url,
+)
+from backend.engine.sessions.session_adventure import (
+    SessionAdventure,
+    load_session_adventure,
+)
+from backend.engine.sessions.session_start_settings import resolve_start_datetime
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState

@@ -19,11 +19,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.adventures.agent_known_map import KnownMap, MapExit, load_known_map
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.engine.interaction.route_finder import cheapest_route, route_minutes
 from backend.engine.party.party_state import read_party
 from backend.engine.rules.fast_travel import block_reason, read_travel
 from backend.engine.scripting.dialog import pending_dialog
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.models.world_entity import WorldScene
 
 COMBAT_KEY = "__combat__"

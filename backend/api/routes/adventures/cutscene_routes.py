@@ -15,12 +15,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.logic import AdventureLogic
-from backend.api.routes.adventures.session_adventure import load_session_adventure
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.engine.characters.hero_text import fill_hero_cutscene
 from backend.engine.cutscenes.queue import client_cutscene, drop_unknown, mark_seen
+from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.sessions.session_adventure import load_session_adventure
 from backend.models.session_state import SessionState
 from backend.models.user import User
 

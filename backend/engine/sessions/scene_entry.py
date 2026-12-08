@@ -87,7 +87,7 @@ async def note_respawn_point(
     flag_modified(state, "entity_states")
     if adventure is None:
         # Lazy import: the session adventure loader lives in the API layer.
-        from backend.api.routes.adventures.session_adventure import load_session_adventure
+        from backend.engine.sessions.session_adventure import load_session_adventure
 
         adventure = await load_session_adventure(db, state)
     if not respawn_settings(getattr(adventure, "game_over_rules", None)).enabled:

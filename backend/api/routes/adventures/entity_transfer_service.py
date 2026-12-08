@@ -19,7 +19,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.adventures.assets import _build_uploaded_visual_path
 from backend.api.routes.adventures.editor import _get_template_avatar
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.core.config import settings
 from backend.engine.adventures.entity_bundle import (
     IMAGE_EXTENSIONS,
@@ -31,6 +30,7 @@ from backend.engine.characters.character_view import CharacterAvatar
 from backend.engine.characters.roster import ensure_roster
 from backend.engine.characters.sheet import DEFAULT_HERO_ID
 from backend.engine.characters.storage import store_roster
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.world_entity import WorldEntity, WorldScene

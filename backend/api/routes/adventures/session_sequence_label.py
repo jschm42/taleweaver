@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from backend.api.routes.adventures.logic import AdventureLogic
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.models.session_state import SessionState
 
 

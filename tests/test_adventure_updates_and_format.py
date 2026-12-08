@@ -6,7 +6,6 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
 
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.core.adventure_format import CURRENT_VERSION, is_newer_than_engine
 from backend.engine.adventures.adventure_updates import (
     check_template_update,
@@ -14,6 +13,7 @@ from backend.engine.adventures.adventure_updates import (
     is_legacy_template,
     is_version_newer,
 )
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.game_session import GameSession

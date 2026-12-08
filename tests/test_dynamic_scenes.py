@@ -2242,7 +2242,7 @@ async def test_premapped_dynamic_scene_materializes_preserving_exits_and_entitie
     db_session, monkeypatch
 ) -> None:
     """Pre-mapped WorldScene.dynamic_zone materializes on entry while keeping exits & static entities."""
-    from backend.api.routes.adventures.logic import AdventureLogic
+    from backend.engine.sessions.adventure_logic import AdventureLogic
 
     # Arrange
     user, adv, state, origin_scene, dyn_exit = await _seed_dynamic_session(db_session)
@@ -2916,8 +2916,8 @@ async def test_start_dynamic_scene_audio_generation_triggers_immediately_during_
 
 def test_turn_llm_context_accepts_resolved_generator_model_settings() -> None:
     """TurnLlmContext accepts all kwargs returned by resolve_model_settings, including generator_model."""
-    from backend.api.routes.adventures.turn_context_helpers import resolve_model_settings
     from backend.api.routes.adventures.turn_llm_pipeline import TurnLlmContext
+    from backend.engine.turn.turn_context_helpers import resolve_model_settings
 
     # Arrange
     resolved = resolve_model_settings(

@@ -12,7 +12,6 @@ from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import select
 
-from backend.api.routes.adventures.agent_access import is_debug_session
 from backend.api.routes.adventures.agent_actions import execute_agent_action
 from backend.api.routes.adventures.agent_change_log import (
     WorldSnapshot,
@@ -30,10 +29,11 @@ from backend.api.routes.adventures.dialog_service import (
     DialogChoiceResolver,
 )
 from backend.api.routes.adventures.gameplay_logic import GameTurnManager
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.core import database as core_database
 from backend.core.global_settings import apply_global_settings
+from backend.engine.agent.agent_access import is_debug_session
 from backend.engine.scripting.dialog import pending_dialog
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.models.chat import ChatMessage
 from backend.models.user import User
 

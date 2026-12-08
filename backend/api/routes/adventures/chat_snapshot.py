@@ -10,12 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.adventures.chat_history import HistoryPage, load_history_page
 from backend.api.routes.adventures.gameplay_logic import GameTurnManager
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.api.routes.adventures.out_of_turn_progress import (
     TERMINAL_STATUSES,
 )
 from backend.core.config import settings
 from backend.engine.interaction.map_engine import MapEngine, load_map_exits
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.chat import ChatMessage

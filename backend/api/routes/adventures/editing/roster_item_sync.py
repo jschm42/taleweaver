@@ -12,9 +12,9 @@ from typing import Any, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.adventures.editing.entity_update.fields import ref_ids, template_rows
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.engine.characters.hero_kit import roster_item_ids
 from backend.engine.characters.presets import hero_data
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.models.world_entity import WorldEntity
 
 INVENTORY_LOCATION = "INVENTORY"

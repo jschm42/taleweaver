@@ -7,8 +7,8 @@ from backend.api.routes.adventures.companion_inventory import (
     TAKE,
     transfer_companion_items,
 )
-from backend.api.routes.adventures.companion_sheet import build_companion_sheet
 from backend.engine.interaction.command_parser import CommandParser
+from backend.engine.party.companion_sheet import build_companion_sheet
 from backend.models.world_entity import WorldEntity
 from tests.conftest import TestSessionLocal
 from tests.test_party_follow import SESSION, _seed_turn_manager

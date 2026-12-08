@@ -84,7 +84,7 @@ def format_companion(sheet: dict[str, Any] | None) -> str:
 async def format_abilities_and_party(db: Any, state: Any, avatar: Any) -> str:
     """The talents and companion blocks for the agent prompt."""
     # companion_sheet imports the sheet snapshot, which imports the agent modules.
-    from backend.api.routes.adventures.companion_sheet import build_companion_sheet
+    from backend.engine.party.companion_sheet import build_companion_sheet
 
     companion = await build_companion_sheet(db, state, {})
     blocks = [format_talents(avatar), format_companion(companion)]

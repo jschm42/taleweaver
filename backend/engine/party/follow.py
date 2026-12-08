@@ -69,8 +69,8 @@ async def _active_sequence(
     db: AsyncSession, state: SessionState, adventure: Any = None
 ) -> Optional[dict[str, Any]]:
     # Lazy imports: the session adventure loader lives in the API layer.
-    from backend.api.routes.adventures.logic import AdventureLogic
-    from backend.api.routes.adventures.session_adventure import load_session_adventure
+    from backend.engine.sessions.adventure_logic import AdventureLogic
+    from backend.engine.sessions.session_adventure import load_session_adventure
 
     if adventure is None:
         adventure = await load_session_adventure(db, state)

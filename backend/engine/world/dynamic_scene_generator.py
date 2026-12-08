@@ -12,9 +12,9 @@ from typing import Any, Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.adventures.turn_context_helpers import resolve_model_settings
 from backend.core.api_keys import has_api_key
 from backend.core.llm_router import GameMasterLLM
+from backend.engine.turn.turn_context_helpers import resolve_model_settings
 from backend.engine.world.dynamic_cluster_architect import resolve_dynamic_llm_model
 from backend.engine.world.dynamic_interlude_quote import (
     _build_interlude_prompts,

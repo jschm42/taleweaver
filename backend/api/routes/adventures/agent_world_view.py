@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.engine.interaction.switch_states import state_label
+from backend.engine.sessions.adventure_logic import AdventureLogic
 
 OPENED_CONTAINERS_KEY = "opened_containers"
 CONTAINER_TYPES = {"CONTAINER", "CONTAINER_SWITCH"}

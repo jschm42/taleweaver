@@ -22,14 +22,14 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy import and_, or_, select
 
-from backend.api.routes.adventures.agent_access import is_blocked_command
 from backend.api.routes.adventures.agent_item_actions import (
     AgentActionOutcome,
     execute_item_action,
 )
 from backend.api.routes.adventures.agent_travel import TRAVEL_COMMAND, travel
 from backend.api.routes.adventures.agent_world_view import CONTAINER_TYPES, lock_hint
-from backend.api.routes.adventures.turn_context_helpers import orient_exits
+from backend.engine.agent.agent_access import is_blocked_command
+from backend.engine.turn.turn_context_helpers import orient_exits
 from backend.engine.world.exit_labels import exit_display_name
 from backend.models.avatar import Avatar
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene

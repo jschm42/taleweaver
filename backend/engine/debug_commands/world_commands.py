@@ -93,7 +93,7 @@ async def _map_scenes_and_exits(ctx: DebugContext) -> tuple[list[Any], list[Any]
 
 
 async def reveal_map(ctx: DebugContext) -> str:
-    from backend.api.routes.adventures.logic import AdventureLogic
+    from backend.engine.sessions.adventure_logic import AdventureLogic
 
     scenes, exits = await _map_scenes_and_exits(ctx)
     # The template-level map is what the frontend always reads.

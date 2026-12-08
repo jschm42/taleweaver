@@ -196,7 +196,7 @@ class AdventureTemplateImporter:
     @staticmethod
     async def delete_template_for_overwrite(db: AsyncSession, template_id: str):
         """Helper to cleanly delete a template, decoupling sessions and cleaning assets before overwrite import."""
-        from backend.api.routes.adventures.logic import AdventureLogic
+        from backend.engine.sessions.adventure_logic import AdventureLogic
 
         await AdventureLogic.delete_adventure(db, template_id)
 

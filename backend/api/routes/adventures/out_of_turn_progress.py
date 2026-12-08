@@ -15,7 +15,6 @@ from backend.api.routes.adventures.campaign_continuation import (
     campaign_continues,
     take_to_be_continued_note,
 )
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.api.routes.adventures.quest_completion import (
     announce_completed_quests,
     hard_rule_quest_ids,
@@ -26,6 +25,7 @@ from backend.api.routes.adventures.turn_state_applier import TurnStateApplier
 from backend.engine.rules.hard_rule_evaluator import HardRuleEvaluator
 from backend.engine.rules.rule_engine import GameEvent
 from backend.engine.scripting.context import ScriptMessage
+from backend.engine.sessions.adventure_logic import AdventureLogic
 
 if TYPE_CHECKING:
     from backend.api.routes.adventures.gameplay_logic import GameTurnManager
@@ -106,7 +106,7 @@ def last_sequence_ends_adventure(adventure: Any, state: Any) -> bool:
     With a ``completed_guard_expression`` only that guard (or ``tw.game.win``) ends the
     adventure: finishing the last chapter then just leaves the player in the world.
     """
-    from backend.api.routes.adventures.sequence_progress import (
+    from backend.engine.sessions.sequence_progress import (
         _is_sequence_completed_in_state,
         _ordered_sequences,
     )

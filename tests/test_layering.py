@@ -20,50 +20,8 @@ API_PREFIX = "backend.api"
 KNOWN_API_IMPORTS: frozenset[tuple[str, str]] = frozenset(
     {
         (
-            "backend/engine/adventures/adventure_importer.py",
-            "backend.api.routes.adventures.logic",
-        ),
-        (
-            "backend/engine/adventures/adventure_updates.py",
-            "backend.api.routes.adventures.logic",
-        ),
-        (
-            "backend/engine/debug_commands/navigation_commands.py",
-            "backend.api.routes.adventures.logic",
-        ),
-        (
-            "backend/engine/debug_commands/world_commands.py",
-            "backend.api.routes.adventures.logic",
-        ),
-        (
-            "backend/engine/interaction/script_item_apply.py",
-            "backend.api.routes.adventures.logic",
-        ),
-        (
             "backend/engine/interaction/trigger_service.py",
             "backend.api.routes.adventures.dynamic_teleport",
-        ),
-        (
-            "backend/engine/interaction/trigger_service.py",
-            "backend.api.routes.adventures.sequence_progress",
-        ),
-        (
-            "backend/engine/interaction/trigger_service.py",
-            "backend.api.routes.adventures.session_adventure",
-        ),
-        ("backend/engine/party/follow.py", "backend.api.routes.adventures.logic"),
-        ("backend/engine/party/follow.py", "backend.api.routes.adventures.session_adventure"),
-        (
-            "backend/engine/sessions/scene_entry.py",
-            "backend.api.routes.adventures.session_adventure",
-        ),
-        (
-            "backend/engine/world/dynamic_cluster_architect.py",
-            "backend.api.routes.adventures.turn_context_helpers",
-        ),
-        (
-            "backend/engine/world/dynamic_scene_generator.py",
-            "backend.api.routes.adventures.turn_context_helpers",
         ),
     }
 )

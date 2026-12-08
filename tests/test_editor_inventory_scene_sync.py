@@ -5,9 +5,9 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.core.auth import create_access_token
 from backend.core.database import get_db
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.main import app
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar

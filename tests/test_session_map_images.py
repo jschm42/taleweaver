@@ -4,7 +4,7 @@ import pytest
 
 from backend.api.routes.adventures import chat_snapshot
 from backend.api.routes.adventures.chat_snapshot import build_session_map
-from backend.api.routes.adventures.logic import AdventureLogic
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.models.world_entity import WorldScene
 from tests.conftest import TestSessionLocal
 from tests.test_game_loop import _seed_game_context

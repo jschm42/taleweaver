@@ -2,7 +2,6 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
-from backend.api.routes.adventures.session_adventure import SESSION_MANIFEST_SNAPSHOT_KEY
 from backend.core.auth import create_access_token
 from backend.core.database import get_db
 from backend.core.script_validator import check_scripts_and_guards
@@ -10,6 +9,7 @@ from backend.engine.blueprint import prepare_blueprint
 from backend.engine.interaction.trigger_service import TriggerService
 from backend.engine.scripting.context import GameContext
 from backend.engine.scripting.scene_helpers import runner_for_manifest, scene_helpers
+from backend.engine.sessions.session_adventure import SESSION_MANIFEST_SNAPSHOT_KEY
 from backend.main import app
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.session_state import SessionState

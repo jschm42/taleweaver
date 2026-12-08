@@ -2,7 +2,7 @@
 
 import pytest
 
-from backend.api.routes.adventures.logic import AdventureLogic
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from tests.conftest import TestSessionLocal
 from tests.test_talents import _seed_world
 

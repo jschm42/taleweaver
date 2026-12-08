@@ -175,8 +175,8 @@ def test_storable_voice_accepts_list_and_custom_ids_only():
 
 async def test_voice_metadata_includes_protagonist(auth_client):
     # Arrange
-    from backend.api.routes.adventures.logic import AdventureLogic
     from backend.engine.audio.voice_casting import PROTAGONIST_VOICE_KEY
+    from backend.engine.sessions.adventure_logic import AdventureLogic
     from tests.conftest import TestSessionLocal
     from tests.test_adventures_api import _create_adventure
 
