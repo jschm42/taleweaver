@@ -2,8 +2,6 @@
 # pylint: disable=unused-argument,unused-variable,using-constant-test
 # ruff: noqa: ARG001,F841,PLR0133
 
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from sqlalchemy import select
@@ -230,9 +228,8 @@ async def test_npc_notes_update_and_prompt_formatting(setup_test_db):
         all_ents = ent_res.scalars().all()
         # Apply overrides
         for e in all_ents:
-            if e.id in state.entity_states:
-                if "notes" in state.entity_states[e.id]:
-                    e.notes = state.entity_states[e.id]["notes"]
+            if "notes" in state.entity_states.get(e.id, {}):
+                e.notes = state.entity_states[e.id]["notes"]
 
         scene_a = (
             await db.execute(select(WorldScene).where(WorldScene.id == "SCENE_A"))

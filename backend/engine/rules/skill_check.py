@@ -30,8 +30,8 @@ def parse_dice(dice_str: str) -> int:
     """
     Parses a dice string like '1d8+2' or '2d6' and returns the result.
     """
-    res = roll_dice_detailed(dice_str)
-    return res["total"]
+    total: int = roll_dice_detailed(dice_str)["total"]
+    return total
 
 
 def roll_dice_detailed(dice_str: str) -> dict:
@@ -83,7 +83,13 @@ def roll_attack(avatar: Avatar, hit_stat: str, target_ac: int, damage_dice: str)
     is_crit = d20_roll >= crit_threshold
     is_hit = is_crit or (hit_total >= target_ac)
 
-    damage_info = {"total": 0, "dice_total": 0, "rolls": [], "bonus": 0, "dice_str": damage_dice}
+    damage_info: dict = {
+        "total": 0,
+        "dice_total": 0,
+        "rolls": [],
+        "bonus": 0,
+        "dice_str": damage_dice,
+    }
     damage_total = 0
     if is_hit:
         damage_info = roll_dice_detailed(damage_dice)

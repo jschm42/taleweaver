@@ -8,7 +8,7 @@ are only ever returned once, at creation time.
 import hashlib
 import hmac
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Optional
 
 from sqlalchemy import select
@@ -64,7 +64,7 @@ def consume_recovery_code(user: User, code: str) -> bool:
 def issue_password_reset_token(user: User) -> str:
     token = secrets.token_urlsafe(32)
     user.password_reset_token_hash = _digest(token)
-    user.password_reset_expires_at = datetime.now(timezone.utc) + RESET_TOKEN_TTL
+    user.password_reset_expires_at = datetime.now(UTC) + RESET_TOKEN_TTL
     return token
 
 
@@ -78,8 +78,8 @@ async def find_user_by_reset_token(db: AsyncSession, token: str) -> Optional[Use
     expires_at = user.password_reset_expires_at
     if expires_at.tzinfo is None:
         # SQLite drops tz info; values are always written in UTC.
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
-    if expires_at < datetime.now(timezone.utc):
+        expires_at = expires_at.replace(tzinfo=UTC)
+    if expires_at < datetime.now(UTC):
         return None
     return user
 

@@ -162,7 +162,7 @@ def combat_system_prompt(language: str | None) -> str:
 def _fits_slot(item: dict[str, Any], slot: str) -> bool:
     if slot in _HAND_SLOTS:
         return item["type"] in {"WEAPON", "WEARABLE"}
-    return item["type"] == "WEARABLE"
+    return bool(item["type"] == "WEARABLE")
 
 
 def items_to_sheet(draft: CharacterItemsDraft, catalog: list[dict[str, Any]]) -> dict[str, Any]:

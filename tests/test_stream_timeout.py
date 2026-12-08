@@ -1,5 +1,7 @@
 import asyncio
+
 import pytest
+
 from backend.core.llm_router import GameMasterLLM
 
 
@@ -21,6 +23,7 @@ class MockDelta:
 @pytest.mark.asyncio
 async def test_stream_timeout_normal_completion() -> None:
     """Test that a healthy stream yields all chunks without interruption."""
+
     # Arrange
     async def sample_stream():
         for token in ["Hello", " brave", " hero", "!"]:
@@ -29,7 +32,9 @@ async def test_stream_timeout_normal_completion() -> None:
 
     # Act
     collected = []
-    async for chunk in GameMasterLLM._with_stream_timeout(sample_stream(), initial_timeout=1.0, chunk_timeout=0.2):
+    async for chunk in GameMasterLLM._with_stream_timeout(
+        sample_stream(), initial_timeout=1.0, chunk_timeout=0.2
+    ):
         collected.append(chunk.choices[0].delta.content)
 
     # Assert
@@ -39,6 +44,7 @@ async def test_stream_timeout_normal_completion() -> None:
 @pytest.mark.asyncio
 async def test_stream_timeout_graceful_recovery_after_tokens() -> None:
     """Test that an LLM stream stalling after generating tokens terminates gracefully without losing narrative."""
+
     # Arrange
     async def stalled_stream():
         yield MockChunk("The ancient gate creaks open.")
@@ -49,7 +55,9 @@ async def test_stream_timeout_graceful_recovery_after_tokens() -> None:
 
     # Act
     collected = []
-    async for chunk in GameMasterLLM._with_stream_timeout(stalled_stream(), initial_timeout=1.0, chunk_timeout=0.1):
+    async for chunk in GameMasterLLM._with_stream_timeout(
+        stalled_stream(), initial_timeout=1.0, chunk_timeout=0.1
+    ):
         collected.append(chunk.choices[0].delta.content)
 
     # Assert
@@ -59,6 +67,7 @@ async def test_stream_timeout_graceful_recovery_after_tokens() -> None:
 @pytest.mark.asyncio
 async def test_stream_timeout_raises_when_no_content_generated() -> None:
     """Test that an LLM stream stalling before emitting any tokens raises a TimeoutError."""
+
     # Arrange
     async def unresponsive_stream():
         await asyncio.sleep(5.0)
@@ -66,13 +75,16 @@ async def test_stream_timeout_raises_when_no_content_generated() -> None:
 
     # Act & Assert
     with pytest.raises(TimeoutError, match="The AI model did not respond in time"):
-        async for _ in GameMasterLLM._with_stream_timeout(unresponsive_stream(), initial_timeout=0.1, chunk_timeout=0.05):
+        async for _ in GameMasterLLM._with_stream_timeout(
+            unresponsive_stream(), initial_timeout=0.1, chunk_timeout=0.05
+        ):
             pass
 
 
 @pytest.mark.asyncio
 async def test_stream_timeout_preserves_narrative_on_connection_error() -> None:
     """Test that network connection drops mid-stream preserve all narrative received so far."""
+
     # Arrange
     async def dropping_stream():
         yield MockChunk("You draw your blade.")
@@ -81,7 +93,9 @@ async def test_stream_timeout_preserves_narrative_on_connection_error() -> None:
 
     # Act
     collected = []
-    async for chunk in GameMasterLLM._with_stream_timeout(dropping_stream(), initial_timeout=1.0, chunk_timeout=0.2):
+    async for chunk in GameMasterLLM._with_stream_timeout(
+        dropping_stream(), initial_timeout=1.0, chunk_timeout=0.2
+    ):
         collected.append(chunk.choices[0].delta.content)
 
     # Assert

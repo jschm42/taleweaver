@@ -86,7 +86,8 @@ def sheet_from_bundle(bundle: EntityBundle, character_id: str) -> tuple[dict[str
 
 
 def _merge_legacy_fields(entity: dict[str, Any]) -> list[str]:
-    stats = entity.get("stats") if isinstance(entity.get("stats"), dict) else {}
+    raw_stats = entity.get("stats")
+    stats: dict[str, Any] = raw_stats if isinstance(raw_stats, dict) else {}
     for key in _STATS_LISTS:
         if not entity.get(key) and isinstance(stats.get(key), list):
             entity[key] = stats[key]

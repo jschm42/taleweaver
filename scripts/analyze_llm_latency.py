@@ -106,7 +106,7 @@ def derive_request_response_latencies(
 
         try:
             ts = parse_iso_timestamp(str(event.get("timestamp")))
-        except Exception:
+        except ValueError:
             continue
 
         key = (

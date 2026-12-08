@@ -6,6 +6,7 @@ from backend.core.config import settings
 from backend.models.user import User
 from tests.conftest import TestSessionLocal
 
+
 def test_validate_password_strength_strict(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "STRICT_PASSWORD_POLICY", True)
 

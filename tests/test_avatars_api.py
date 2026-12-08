@@ -3,6 +3,7 @@ Tests for the Avatars REST API (Package 4).
 
 Covers: get avatar, get aggregated stats, patch avatar, remove status effect.
 """
+
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient
@@ -29,6 +30,7 @@ async def _create_adventure(client: AsyncClient) -> dict:
 # GET /api/avatars/{avatar_id}
 # ---------------------------------------------------------------------------
 
+
 async def test_get_avatar_success(client: AsyncClient):
     """Fetching an avatar returns its character sheet."""
     ids = await _create_adventure(client)
@@ -52,6 +54,7 @@ async def test_get_avatar_not_found(client: AsyncClient):
 # GET /api/avatars/{avatar_id}/stats
 # ---------------------------------------------------------------------------
 
+
 async def test_get_avatar_stats(client: AsyncClient):
     """Stats endpoint returns hp, stamina, mana, and total_stats."""
     ids = await _create_adventure(client)
@@ -67,6 +70,7 @@ async def test_get_avatar_stats(client: AsyncClient):
 # ---------------------------------------------------------------------------
 # PATCH /api/avatars/{avatar_id}
 # ---------------------------------------------------------------------------
+
 
 async def test_patch_avatar_hp(client: AsyncClient):
     """Patching HP updates only that field."""
@@ -104,6 +108,7 @@ async def test_patch_avatar_not_found(client: AsyncClient):
 # DELETE /api/avatars/{avatar_id}/status-effects/{effect_name}
 # ---------------------------------------------------------------------------
 
+
 async def test_remove_status_effect(client: AsyncClient):
     """Removing an existing status effect succeeds with 204."""
     ids = await _create_adventure(client)
@@ -126,9 +131,3 @@ async def test_remove_status_effect_not_found(client: AsyncClient):
 
     resp = await client.delete(f"/api/avatars/{ids['avatar_id']}/status-effects/Burning")
     assert resp.status_code == 404
-
-
-
-
-
-

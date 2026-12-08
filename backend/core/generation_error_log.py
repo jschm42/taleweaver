@@ -76,7 +76,7 @@ def record_generation_error(
     The returned entry is safe to show to the user: it contains the message, the
     error id and LLM diagnostics, but never the traceback. Never raises.
     """
-    timestamp = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    timestamp = datetime.datetime.now(datetime.UTC).isoformat()
     error_id = uuid.uuid4().hex[:10]
     details: dict[str, Any] = {
         "error_id": error_id,

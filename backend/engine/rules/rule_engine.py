@@ -28,8 +28,9 @@ def _note_text(entry: Any) -> str:
     if not isinstance(entry, dict):
         return str(entry)
     for key in _NOTE_TEXT_KEYS:
-        if isinstance(entry.get(key), str):
-            return entry[key]
+        value = entry.get(key)
+        if isinstance(value, str):
+            return value
     return str(entry)
 
 

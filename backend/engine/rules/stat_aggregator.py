@@ -9,6 +9,42 @@ STATUS_MODIFIERS = {
 }
 
 
+# Short and long stat names in avatar.stats that override the baseline columns.
+_STAT_NAME_MAP = {
+    "str": "strength",
+    "strength": "strength",
+    "dex": "dexterity",
+    "dexterity": "dexterity",
+    "int": "intelligence",
+    "intelligence": "intelligence",
+    "wis": "wisdom",
+    "wisdom": "wisdom",
+    "cha": "charisma",
+    "charisma": "charisma",
+    "ac": "armor_class",
+    "armor_class": "armor_class",
+}
+
+
+def _apply_stat_overrides(total_stats: dict, stats: dict) -> None:
+    """Apply avatar.stats values; core stat names overwrite the baseline columns."""
+    for k, v in stats.items():
+        total_stats[_STAT_NAME_MAP.get(k.lower(), k)] = v
+
+
+def _apply_item_modifiers(total_stats: dict, item: dict) -> None:
+    """Add the stat modifiers of one equipped item."""
+    # Handle legacy 'stat_modifiers' dict
+    for stat, value in (item.get("stat_modifiers") or {}).items():
+        total_stats[stat] = total_stats.get(stat, 0) + value
+
+    # Handle flat fields (stat_modifier_strength, etc.)
+    for stat_key in total_stats:
+        value = item.get(f"stat_modifier_{stat_key}")
+        if value is not None:
+            total_stats[stat_key] += value
+
+
 def calculate_total_stats(avatar: Avatar) -> dict:
     """
     Computes total O(1) representation of the Avatar's stats.
@@ -26,50 +62,18 @@ def calculate_total_stats(avatar: Avatar) -> dict:
 
     # If avatar.stats contains additional/override values, apply them
     if avatar.stats:
-        # Standardize core stat names to ensure they overwrite the baseline columns
-        norm_map = {
-            "str": "strength",
-            "strength": "strength",
-            "dex": "dexterity",
-            "dexterity": "dexterity",
-            "int": "intelligence",
-            "intelligence": "intelligence",
-            "wis": "wisdom",
-            "wisdom": "wisdom",
-            "cha": "charisma",
-            "charisma": "charisma",
-            "ac": "armor_class",
-            "armor_class": "armor_class",
-        }
-        for k, v in avatar.stats.items():
-            low_k = k.lower()
-            if low_k in norm_map:
-                total_stats[norm_map[low_k]] = v
-            else:
-                total_stats[k] = v
+        _apply_stat_overrides(total_stats, avatar.stats)
 
     # 1. Add Equipment modifiers
     equipment = avatar.equipment or {}
-    for slot, item in equipment.items():
-        if not item or not isinstance(item, dict):
-            continue
-
-        # Handle legacy 'stat_modifiers' dict
-        if "stat_modifiers" in item:
-            for stat, value in item["stat_modifiers"].items():
-                total_stats[stat] = total_stats.get(stat, 0) + value
-
-        # Handle flat fields (stat_modifier_strength, etc.)
-        for stat_key in total_stats.keys():
-            mod_key = f"stat_modifier_{stat_key}"
-            if mod_key in item and item[mod_key] is not None:
-                total_stats[stat_key] += item[mod_key]
+    for item in equipment.values():
+        if item and isinstance(item, dict):
+            _apply_item_modifiers(total_stats, item)
 
     # 2. Add Status Effect modifiers
     status_effects = avatar.status_effects or []
     for status in status_effects:
-        if status in STATUS_MODIFIERS:
-            for stat, value in STATUS_MODIFIERS[status].items():
-                total_stats[stat] = total_stats.get(stat, 0) + value
+        for stat, value in STATUS_MODIFIERS.get(status, {}).items():
+            total_stats[stat] = total_stats.get(stat, 0) + value
 
     return total_stats

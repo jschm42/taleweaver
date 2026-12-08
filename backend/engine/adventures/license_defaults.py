@@ -1,6 +1,6 @@
 """Default version and license metadata for newly generated adventures."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Optional
 
 DEFAULT_VERSION = "1.0.0"
@@ -17,7 +17,7 @@ def default_license_fields(
     license_url: Optional[str] = None,
 ) -> dict[str, str]:
     """Returns template metadata, filling every missing value with the generation default."""
-    year = datetime.now(timezone.utc).year
+    year = datetime.now(UTC).year
     return {
         "version": version or DEFAULT_VERSION,
         "creator": creator or username,

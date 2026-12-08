@@ -1,7 +1,7 @@
 """Endpoint that asks the LLM for fix proposals for a validation finding."""
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends
@@ -148,7 +148,7 @@ async def generate_fix_proposals(
         return cached
 
     user_prompt = _suggestion_prompt(payload, summary)
-    generated_at = datetime.now(timezone.utc).isoformat()
+    generated_at = datetime.now(UTC).isoformat()
     try:
         wrapper, _served_provider = await _generate_llm_proposals(
             user_prompt=user_prompt,

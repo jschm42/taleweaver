@@ -24,7 +24,7 @@ MAX_LOG_TEXT_LENGTH = 12000
 _TELEMETRY_ENABLED = bool(getattr(settings, "LLM_TELEMETRY_ENABLED", False))
 logger.info(
     "LLM telemetry log: %s (LLM_TELEMETRY_ENABLED=%s)",
-    "ENABLED — writing to %s" % LOG_FILE if _TELEMETRY_ENABLED else "DISABLED",
+    f"ENABLED — writing to {LOG_FILE}" if _TELEMETRY_ENABLED else "DISABLED",
     _TELEMETRY_ENABLED,
 )
 
@@ -68,7 +68,7 @@ def log_structured_event(event_type: str, **fields: Any) -> None:
         return
     _write_entry(
         {
-            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
             "event_type": event_type,
             **fields,
         }
@@ -101,7 +101,7 @@ def log_llm_interaction(
         return
 
     entry = {
-        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
         "event_type": event_type,
         "model": model,
         "provider": provider,

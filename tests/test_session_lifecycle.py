@@ -2,7 +2,6 @@ import io
 import json
 import os
 import zipfile
-from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy import select
@@ -157,6 +156,101 @@ async def _seed_session_and_adventure(db: AsyncSession, user_id: str) -> tuple[s
     return game_session.id, adv.id
 
 
+def _mock_export_filesystem(monkeypatch) -> None:
+    """Pretend the session media exist and keep the exporter off the disk."""
+    # Mock filesystem path presence
+    original_exists = os.path.exists
+
+    def fake_exists(path):
+        if "avatar.jpg" in path or "scene1.jpg" in path or "npc1.jpg" in path:
+            return True
+        return original_exists(path)
+
+    monkeypatch.setattr("os.path.exists", fake_exists)
+
+    # Mock zipfile.write to avoid actual file access
+    def fake_zip_write(self, filename, arcname=None, compress_type=None):
+        pass
+
+    monkeypatch.setattr("zipfile.ZipFile.write", fake_zip_write)
+
+    # Mock os.walk
+    original_walk = os.walk
+
+    def fake_walk(top, topdown=True, onerror=None, followlinks=False):
+        if "test-session-123" in top:
+            yield (top, [], ["avatar.jpg", "scene1.jpg", "npc1.jpg"])
+        else:
+            yield from original_walk(top, topdown, onerror, followlinks)
+
+    monkeypatch.setattr("os.walk", fake_walk)
+    monkeypatch.setattr("os.makedirs", lambda *args, **kwargs: None)
+
+
+def _assert_exported_manifest(ads_bytes: bytes) -> None:
+    """Check the session.json of an exported .ads archive."""
+    # Verify ZIP contents
+    with zipfile.ZipFile(io.BytesIO(ads_bytes)) as z:
+        assert "session.json" in z.namelist()
+        manifest = json.loads(z.read("session.json"))
+
+        assert manifest["format"] == "TaleWeaverSession"
+        assert manifest["game_session"]["status_note"] == "This is a test note for game session."
+        assert manifest["avatar"]["name"] == "Test Session Protagonist"
+        assert manifest["avatar"]["profile_image"] == "assets/avatar.jpg"
+        assert manifest["session_state"]["in_game_time"] == 120
+        assert (
+            manifest["session_state"]["entity_states"]["__asset_snapshot__"]["scene1"]
+            == "assets/scenes/scene1.jpg"
+        )
+        assert len(manifest["chat_messages"]) == 1
+        assert manifest["chat_messages"][0]["content"] == "Welcome to the lifecycle test."
+        assert len(manifest["world_scenes"]) == 1
+        assert manifest["world_scenes"][0]["image_url"] == "assets/scene1.jpg"
+        assert len(manifest["world_entities"]) == 2
+        assert len(manifest["world_exits"]) == 1
+        assert manifest["world_map"] is not None
+
+
+def _mock_import_io(monkeypatch) -> None:
+    """Serve fake media bytes from the archive and swallow binary writes."""
+    # Mock zip_file.read to return fake binary data for files other than session.json
+    original_zip_read = zipfile.ZipFile.read
+
+    def fake_zip_read(self, name):
+        if name == "session.json":
+            return original_zip_read(self, name)
+        return b"fake_media_bytes"
+
+    monkeypatch.setattr("zipfile.ZipFile.read", fake_zip_read)
+
+    # Mock builtins.open
+    import builtins
+
+    original_open = builtins.open
+    mock_files = {}
+
+    class MockFile:
+        def __init__(self, name):
+            self.name = name
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def write(self, data):
+            mock_files[self.name] = data
+
+    def fake_open(name, mode="r", *args, **kwargs):
+        if "wb" in mode:
+            return MockFile(name)
+        return original_open(name, mode, *args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", fake_open)
+
+
 async def test_session_ads_export_import_cycle(auth_client, setup_test_db, monkeypatch):
     """Verifies that a game session can be exported to .ads and imported back with all records intact."""
     from tests.conftest import TestSessionLocal
@@ -166,98 +260,16 @@ async def test_session_ads_export_import_cycle(auth_client, setup_test_db, monke
         user = user_res.scalars().first()
         session_id, template_id = await _seed_session_and_adventure(db, user.id)
 
-        # Mock filesystem path presence
-        original_exists = os.path.exists
-
-        def fake_exists(path):
-            if "avatar.jpg" in path or "scene1.jpg" in path or "npc1.jpg" in path:
-                return True
-            return original_exists(path)
-
-        monkeypatch.setattr("os.path.exists", fake_exists)
-
-        # Mock zipfile.write to avoid actual file access
-        def fake_zip_write(self, filename, arcname=None, compress_type=None):
-            pass
-
-        monkeypatch.setattr("zipfile.ZipFile.write", fake_zip_write)
-
-        # Mock os.walk
-        original_walk = os.walk
-
-        def fake_walk(top, topdown=True, onerror=None, followlinks=False):
-            if "test-session-123" in top:
-                yield (top, [], ["avatar.jpg", "scene1.jpg", "npc1.jpg"])
-            else:
-                yield from original_walk(top, topdown, onerror, followlinks)
-
-        monkeypatch.setattr("os.walk", fake_walk)
-        monkeypatch.setattr("os.makedirs", lambda *args, **kwargs: None)
+        _mock_export_filesystem(monkeypatch)
 
         # Export session
         ads_bytes = await SessionExporter.export_ads(db, session_id)
         assert len(ads_bytes) > 0
 
-        # Verify ZIP contents
-        with zipfile.ZipFile(io.BytesIO(ads_bytes)) as z:
-            assert "session.json" in z.namelist()
-            manifest = json.loads(z.read("session.json"))
-
-            assert manifest["format"] == "TaleWeaverSession"
-            assert (
-                manifest["game_session"]["status_note"] == "This is a test note for game session."
-            )
-            assert manifest["avatar"]["name"] == "Test Session Protagonist"
-            assert manifest["avatar"]["profile_image"] == "assets/avatar.jpg"
-            assert manifest["session_state"]["in_game_time"] == 120
-            assert (
-                manifest["session_state"]["entity_states"]["__asset_snapshot__"]["scene1"]
-                == "assets/scenes/scene1.jpg"
-            )
-            assert len(manifest["chat_messages"]) == 1
-            assert manifest["chat_messages"][0]["content"] == "Welcome to the lifecycle test."
-            assert len(manifest["world_scenes"]) == 1
-            assert manifest["world_scenes"][0]["image_url"] == "assets/scene1.jpg"
-            assert len(manifest["world_entities"]) == 2
-            assert len(manifest["world_exits"]) == 1
-            assert manifest["world_map"] is not None
+        _assert_exported_manifest(ads_bytes)
 
         # 2. Import
-        # Mock zip_file.read to return fake binary data for files other than session.json
-        original_zip_read = zipfile.ZipFile.read
-
-        def fake_zip_read(self, name):
-            if name == "session.json":
-                return original_zip_read(self, name)
-            return b"fake_media_bytes"
-
-        monkeypatch.setattr("zipfile.ZipFile.read", fake_zip_read)
-
-        # Mock builtins.open
-        import builtins
-
-        original_open = builtins.open
-        mock_files = {}
-
-        class MockFile:
-            def __init__(self, name):
-                self.name = name
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *args):
-                pass
-
-            def write(self, data):
-                mock_files[self.name] = data
-
-        def fake_open(name, mode="r", *args, **kwargs):
-            if "wb" in mode:
-                return MockFile(name)
-            return original_open(name, mode, *args, **kwargs)
-
-        monkeypatch.setattr("builtins.open", fake_open)
+        _mock_import_io(monkeypatch)
 
         # Import session
         new_session_id = await SessionImporter.import_ads(db, ads_bytes, owner_id=user.id)

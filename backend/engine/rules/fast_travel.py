@@ -99,7 +99,7 @@ def apply_travel_ops(entity_states: dict[str, Any], ops: Optional[list[Any]]) ->
     record = read_travel(entity_states)
     changed = False
     for op in ops:
-        handler = _OPS.get(op.get("op")) if isinstance(op, dict) else None
+        handler = _OPS.get(str(op.get("op") or "")) if isinstance(op, dict) else None
         changed = bool(handler and handler(record, op)) or changed
     store_travel(entity_states, record)
     return changed

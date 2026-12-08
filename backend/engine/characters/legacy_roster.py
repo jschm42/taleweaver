@@ -59,7 +59,8 @@ def protagonist_to_character(prot: dict[str, Any]) -> dict[str, Any]:
     Generated manifests keep talents, actions and triggers at the top level, exported ones and
     avatars inside ``stats``; vitals are the maximum values.
     """
-    stats = prot.get("stats") if isinstance(prot.get("stats"), dict) else {}
+    raw_stats = prot.get("stats")
+    stats: dict[str, Any] = raw_stats if isinstance(raw_stats, dict) else {}
     raw: dict[str, Any] = {key: prot.get(key) for key in _PROFILE_KEYS}
     raw["name"] = raw["name"] or "Hero"
     raw.update({key: prot.get(key) for key in ATTRIBUTES})

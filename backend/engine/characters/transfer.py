@@ -42,7 +42,9 @@ def import_hero_section(block: dict[str, Any], asset_mapping: dict[str, str]) ->
     A roster file's characters keep the portraits that came with the bundle; a legacy file's
     keys stay raw (the applier converts them, the protagonist portrait maps on its own).
     """
-    section = {key: block.get(key) for key in LEGACY_HERO_KEYS if block.get(key) is not None}
+    section: dict[str, Any] = {
+        key: block.get(key) for key in LEGACY_HERO_KEYS if block.get(key) is not None
+    }
     if isinstance(section.get("character_presets"), list):
         section["character_presets"] = [
             {**entry, "profile_image": asset_mapping.get(str(entry.get("profile_image") or ""))}

@@ -67,7 +67,8 @@ class CharacterAvatar:
 
     @property
     def id(self) -> str:
-        return self._sheet["id"]
+        hero_id: str = self._sheet["id"]
+        return hero_id
 
     @property
     def template_id(self) -> Optional[str]:

@@ -1,8 +1,6 @@
 """Shared Google TTS voice catalog used across settings and world generation."""
 
-from typing import Optional, TypedDict
-
-from typing_extensions import NotRequired
+from typing import NotRequired, Optional, TypedDict
 
 
 class VoiceCatalogEntry(TypedDict):

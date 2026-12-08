@@ -1,12 +1,14 @@
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
+
+from backend.models.adventure_template import AdventureTemplate
 from backend.models.game_session import GameSession
 from backend.models.session_state import SessionState
-from backend.models.adventure_template import AdventureTemplate
 from tests.conftest import TestSessionLocal
 
 pytestmark = pytest.mark.asyncio
+
 
 async def test_session_remains_after_adventure_deletion(auth_client: AsyncClient):
     """
@@ -17,14 +19,12 @@ async def test_session_remains_after_adventure_deletion(auth_client: AsyncClient
     # We'll create it directly in the DB for speed, or via API if we want full E2E
     async with TestSessionLocal() as db:
         from backend.models.user import User
+
         user_res = await db.execute(select(User).limit(1))
         user = user_res.scalars().first()
-        
+
         template = AdventureTemplate(
-            id="test-template",
-            owner_id=user.id,
-            title="Test Adventure",
-            is_ready=True
+            id="test-template", owner_id=user.id, title="Test Adventure", is_ready=True
         )
         db.add(template)
         await db.commit()
@@ -39,7 +39,7 @@ async def test_session_remains_after_adventure_deletion(auth_client: AsyncClient
     assert list_resp.status_code == 200
     sessions = list_resp.json()
     assert any(s["game_id"] == game_id for s in sessions)
-    
+
     session_data = next(s for s in sessions if s["game_id"] == game_id)
     assert session_data["template_id"] == "test-template"
 
@@ -51,23 +51,25 @@ async def test_session_remains_after_adventure_deletion(auth_client: AsyncClient
     async with TestSessionLocal() as db:
         template_in_db = await db.get(AdventureTemplate, "test-template")
         assert template_in_db is None
-        
+
         session_in_db = await db.get(GameSession, game_id)
         assert session_in_db is not None
-        assert session_in_db.template_id is None # Explicitly detached
-        
-        state_in_db = await db.execute(select(SessionState).where(SessionState.session_id == game_id))
+        assert session_in_db.template_id is None  # Explicitly detached
+
+        state_in_db = await db.execute(
+            select(SessionState).where(SessionState.session_id == game_id)
+        )
         state = state_res = state_in_db.scalars().first()
         assert state is not None
-        assert state.template_id is None # Explicitly detached
+        assert state.template_id is None  # Explicitly detached
 
     # 6. Verify the session still appears in the API list and has NULL template_id
     list_resp_after = await auth_client.get("/api/adventures/sessions")
     assert list_resp_after.status_code == 200
     sessions_after = list_resp_after.json()
     assert any(s["game_id"] == game_id for s in sessions_after)
-    
+
     session_after = next(s for s in sessions_after if s["game_id"] == game_id)
     assert session_after["template_id"] is None
     assert session_after["adventure_id"] is None
-    assert session_after["adventure_title"] == "Test Adventure" # Preserved from GameSession record
+    assert session_after["adventure_title"] == "Test Adventure"  # Preserved from GameSession record
