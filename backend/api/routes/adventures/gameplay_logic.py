@@ -150,7 +150,8 @@ from backend.engine.scripting.gm_directions import (
 )
 from backend.engine.scripting.npc_persona import apply_persona
 from backend.engine.scripting.scene_helpers import runner_for_manifest
-from backend.engine.rules.skill_check import roll_attack, roll_skill_check
+from backend.engine.rules import skill_check
+from backend.engine.rules.skill_check import roll_skill_check
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.chat import ChatMessage
@@ -160,8 +161,7 @@ from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 
 logger = logging.getLogger(__name__)
 
-# Public API. `random` is re-exported on purpose: turn_combat uses `gl.random` and tests
-# patch `gameplay_logic.random.*`.
+# Public API. `random` is re-exported on purpose: tests patch `gameplay_logic.random.*`.
 __all__ = [
     "WALKTHROUGH_REVEAL_COST",
     "GameTurnManager",
@@ -354,11 +354,15 @@ def _llm_error_type(exc: Exception) -> str | None:
 # Imported after the error helpers and constants above on purpose: these modules import
 # WALKTHROUGH_REVEAL_COST / _friendly_llm_* from this module at load time (circular import).
 from backend.api.routes.adventures.turn_adventure_gen import TurnAdventureGenManager  # noqa: E402
-from backend.api.routes.adventures.turn_combat import TurnCombatManager  # noqa: E402
+from backend.engine.turn.combat import TurnCombatManager  # noqa: E402
 from backend.api.routes.adventures.post_turn_hooks import PostTurnHooks  # noqa: E402
 from backend.engine.turn.guardrails import TurnGuardrailsManager  # noqa: E402
 from backend.api.routes.adventures.turn_checkpoints import TurnCheckpoints  # noqa: E402
-from backend.api.routes.adventures.respawn_flow import end_or_respawn  # noqa: E402
+from backend.api.routes.adventures.respawn_flow import (  # noqa: E402
+    can_respawn,
+    end_or_respawn,
+    respawn_protagonist,
+)
 from backend.api.routes.adventures.turn_interactions import TurnInteractionsManager  # noqa: E402
 from backend.api.routes.adventures.turn_state_applier import TurnStateApplier  # noqa: E402
 from backend.api.routes.adventures.turn_suggestions import TurnSuggestionsManager  # noqa: E402
@@ -482,6 +486,19 @@ class GameTurnManager:
     def new_llm(self, provider: str, model_category: str) -> GameMasterLLM:
         """A ``GameMasterLLM`` for this turn's user (engine code gets its clients here)."""
         return GameMasterLLM(self.user, provider=provider, model_category=model_category)
+
+    async def _build_sheet_payload(self) -> dict[str, Any]:
+        """The character sheet and the session entities as the client shows them."""
+        return {
+            "sheet": await AdventureLogic.build_sheet_snapshot(self.avatar, self.state, self.db),
+            "entities": await AdventureLogic.build_session_entities(self.db, self.state),
+        }
+
+    def _can_respawn(self) -> bool:
+        return can_respawn(self)
+
+    async def _respawn_protagonist(self) -> str | None:
+        return await respawn_protagonist(self)
 
     async def _save_chat_message(self, role: str, content: str, raw: bool = False) -> ChatMessage:
         """Persist a ChatMessage and run post-save processing (unhide referenced entities).
@@ -1477,7 +1494,9 @@ class GameTurnManager:
                             target_ac += mod
                             ac_reason = f"Base 10 + {mod} Mod"
 
-                    roll = roll_attack(self.avatar, req.hit_stat, target_ac, req.damage_dice)
+                    roll = skill_check.roll_attack(
+                        self.avatar, req.hit_stat, target_ac, req.damage_dice
+                    )
                     res = AttackResult(
                         attacker_id=req.attacker_id,
                         target_id=req.target_id,

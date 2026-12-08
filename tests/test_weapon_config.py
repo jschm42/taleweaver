@@ -3,7 +3,6 @@
 import pytest
 from fastapi import HTTPException
 
-from backend.api.routes.adventures.combat.player_actions import split_weapon_hint
 from backend.api.routes.adventures.editing.entity_update.item_metadata import update_weapon
 from backend.api.routes.adventures.editing.schemas import EntityUpdateRequest
 from backend.api.routes.adventures.gameplay_logic import GameTurnManager
@@ -13,6 +12,7 @@ from backend.engine.combat.weapons import (
     equipped_weapons,
     normalize_weapon_config,
 )
+from backend.engine.turn.combat.player_actions import split_weapon_hint
 from tests.test_combat_encounters import LETHAL, SESSION_ID, _patch_dice, _play, _seed
 
 VAMPIRE_BLADE = {
@@ -131,7 +131,7 @@ async def test_player_weapon_uses_hit_stat_and_applies_on_hit_effects(setup_test
             stats_used.append(hit_stat)
             return {**LETHAL, "damage_total": 5, "damage_rolls": [5]}
 
-        monkeypatch.setattr("backend.api.routes.adventures.gameplay_logic.roll_attack", fake_roll)
+        monkeypatch.setattr("backend.engine.rules.skill_check.roll_attack", fake_roll)
         manager = GameTurnManager(db, SESSION_ID, user)
         await _play(manager, "/fight GOBLIN")
 
@@ -201,7 +201,7 @@ async def test_attack_with_off_hand_weapon_uses_its_profile(setup_test_db, monke
             dice_used.append(dice)
             return {**LETHAL, "damage_total": 2, "damage_rolls": [2]}
 
-        monkeypatch.setattr("backend.api.routes.adventures.gameplay_logic.roll_attack", fake_roll)
+        monkeypatch.setattr("backend.engine.rules.skill_check.roll_attack", fake_roll)
         manager = GameTurnManager(db, SESSION_ID, user)
         await _play(manager, "/fight GOBLIN")
 

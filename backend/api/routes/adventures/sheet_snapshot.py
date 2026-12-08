@@ -13,6 +13,7 @@ from backend.api.routes.adventures.asset_url_healing import (
     heal_template_avatar_profile_image,
     resolve_existing_data_asset_url,
 )
+from backend.api.routes.adventures.companion_sheet import build_companion_sheet
 from backend.api.routes.adventures.session_adventure import (
     SessionAdventure,
     load_session_adventure,
@@ -28,6 +29,7 @@ from backend.engine.characters.roster import load_roster
 from backend.engine.characters.sheet import GHOST_HERO_ID
 from backend.engine.conversations.settings import chatter_sheet_fields
 from backend.engine.rules.item_logic import get_item_slot, normalize_equipment_keys
+from backend.engine.rules.item_payload import as_int, entity_to_item_dict
 from backend.engine.rules.quest_items import mark_carried_quest_items
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
@@ -37,7 +39,6 @@ from backend.utils.path_security import data_url_to_local_path
 
 _FALLBACK_CLOCK_START = "2026-04-17T08:00:00"
 _STAT_KEYS = ("strength", "dexterity", "intelligence", "wisdom", "charisma", "armor_class")
-_STAT_MODIFIERS = tuple(f"stat_modifier_{key}" for key in _STAT_KEYS)
 # Agent flag in the sheet -> (key in entity_states["__agent__"], default).
 _AGENT_FLAGS = {
     "agent_active": ("active", False),
@@ -46,56 +47,6 @@ _AGENT_FLAGS = {
     "agent_step_by_step": ("step_by_step", False),
     "agent_wait_for_tts": ("wait_for_tts", True),
 }
-
-
-def _as_int(*candidates: Any) -> Optional[int]:
-    for candidate in candidates:
-        if candidate is None:
-            continue
-        try:
-            return int(candidate)
-        except (TypeError, ValueError):
-            continue
-    return None
-
-
-def _as_str(*candidates: Any) -> Optional[str]:
-    return next((c.strip() for c in candidates if isinstance(c, str) and c.strip()), None)
-
-
-def _entity_slot(entity: WorldEntity) -> Any:
-    wearable = entity.wearable_slots
-    if isinstance(wearable, list) and wearable:
-        return wearable[0]
-    if isinstance(wearable, str):
-        return wearable
-    return get_item_slot(entity.name or "", entity.item_type or "PICKABLE")
-
-
-def entity_to_item_dict(entity: WorldEntity) -> dict:
-    """Minimal item dict from a WorldEntity for character sheet display."""
-    metadata = entity.metadata_json or {}
-    effects = metadata.get("effects") if isinstance(metadata.get("effects"), dict) else {}
-    wearables = entity.wearable_slots or []
-    if isinstance(wearables, str):
-        wearables = [wearables]
-    return {
-        "id": entity.id,
-        "name": entity.name,
-        "description": entity.description,
-        "image_url": entity.image_url,
-        "item_type": entity.item_type or "PICKABLE",
-        "slot": _entity_slot(entity),
-        "wearable_slots": list(wearables),
-        "metadata_json": dict(metadata),
-        **{field: _as_int(getattr(entity, field)) for field in _STAT_MODIFIERS},
-        "hp_change": _as_int(metadata.get("hp_change"), effects.get("hp")),
-        "stamina_change": _as_int(metadata.get("stamina_change"), effects.get("stamina")),
-        "mana_change": _as_int(metadata.get("mana_change"), effects.get("mana")),
-        "damage_dice": _as_str(metadata.get("damage_dice")),
-        "weapon_cost_type": _as_str(metadata.get("weapon_cost_type")),
-        "weapon_cost_value": _as_int(metadata.get("weapon_cost_value")),
-    }
 
 
 class _SheetContext:
@@ -266,7 +217,7 @@ def _agent_fields(state: SessionState) -> dict[str, Any]:
     }
     fields["agent_personality"] = str(agent.get("personality", "casual"))
     fields["agent_custom_personality"] = str(agent.get("custom_personality", ""))
-    fields["agent_step_delay"] = _as_int(agent.get("step_delay")) or 0
+    fields["agent_step_delay"] = as_int(agent.get("step_delay")) or 0
     fields["agent_dialogue_level"] = str(agent.get("dialogue_level") or "normal")
     fields["agent_instruction"] = str(agent.get("instruction") or "")
     return fields
@@ -336,8 +287,6 @@ async def build_sheet_snapshot(
     session_profile_image: Optional[str],
 ) -> dict:
     """Builds a serialisable character-sheet snapshot."""
-    # companion_sheet imports this module (entity_to_item_dict), so it is imported here.
-    from backend.api.routes.adventures.companion_sheet import build_companion_sheet
     from backend.engine.rules.stat_aggregator import calculate_total_stats
 
     ctx = _SheetContext(

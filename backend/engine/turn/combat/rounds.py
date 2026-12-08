@@ -6,14 +6,13 @@ import logging
 from collections.abc import AsyncGenerator
 from typing import Any
 
-from backend.api.routes.adventures.combat.context import (
+from backend.engine.combat.initiative import PLAYER_ID, describe_initiative, roll_initiative
+from backend.engine.turn.combat.context import (
     engaged_enemies,
     find_enemy,
     system_event,
 )
-from backend.api.routes.adventures.combat.party import is_member_standing, party_members
-from backend.api.routes.adventures.respawn_flow import can_respawn, respawn_protagonist
-from backend.engine.combat.initiative import PLAYER_ID, describe_initiative, roll_initiative
+from backend.engine.turn.combat.party import is_member_standing, party_members
 from backend.models.world_entity import WorldEntity
 
 logger = logging.getLogger(__name__)
@@ -202,7 +201,7 @@ class CombatRoundMixin:
         In respawn mode the protagonist is knocked out instead: the fight ends without loot,
         the enemies keep their HP, and the protagonist wakes up at the revival point.
         """
-        if can_respawn(self.manager):
+        if self.manager._can_respawn():
             await self._knock_out_player(combat)
             return
         fallen = f"{self.avatar.name} has fallen in battle."
@@ -225,4 +224,4 @@ class CombatRoundMixin:
         self._recover_party(combat)
         self._append_combat_log(combat, note, "outcome", {"kind": "knocked_out"})
         self._set_combat_state(combat)
-        await respawn_protagonist(self.manager)
+        await self.manager._respawn_protagonist()

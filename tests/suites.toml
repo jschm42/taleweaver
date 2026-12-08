@@ -247,8 +247,7 @@ tests = [
 ]
 sources = [
     "backend/engine/combat/*",
-    "backend/api/routes/adventures/combat/*",
-    "backend/api/routes/adventures/turn_combat.py",
+    "backend/engine/turn/combat/*",
     "backend/api/routes/adventures/agent_combat*.py",
     "backend/engine/rules/npc_damage.py",
     "backend/engine/scripting/npc_combat_group.py",

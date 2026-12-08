@@ -16,8 +16,8 @@ from typing import TYPE_CHECKING, Any
 
 from fastapi.encoders import jsonable_encoder
 
-from backend.api.routes.adventures.combat.context import system_event
 from backend.api.routes.adventures.logic import AdventureLogic
+from backend.engine.turn.combat.context import system_event
 
 if TYPE_CHECKING:
     from backend.api.routes.adventures.gameplay_logic import GameTurnManager

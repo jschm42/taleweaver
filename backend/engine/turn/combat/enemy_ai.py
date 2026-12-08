@@ -2,22 +2,10 @@
 
 from __future__ import annotations
 
+import random
 from collections.abc import AsyncGenerator
 from typing import Any
 
-import backend.api.routes.adventures.gameplay_logic as gl
-from backend.api.routes.adventures.combat.attacks import (
-    apply_strength_bonus,
-    attack_event_data,
-    attack_log_text,
-    on_hit_suffix,
-)
-from backend.api.routes.adventures.combat.context import (
-    engaged_enemies,
-    find_enemy,
-    is_enemy_alive,
-    system_event,
-)
 from backend.engine.combat.special_attacks import (
     can_afford,
     describe_special_result,
@@ -25,7 +13,20 @@ from backend.engine.combat.special_attacks import (
     resolve_special_attack,
 )
 from backend.engine.combat.weapons import apply_on_hit_effects
+from backend.engine.rules import skill_check
 from backend.engine.rules.rule_engine import GameOverException
+from backend.engine.turn.combat.attacks import (
+    apply_strength_bonus,
+    attack_event_data,
+    attack_log_text,
+    on_hit_suffix,
+)
+from backend.engine.turn.combat.context import (
+    engaged_enemies,
+    find_enemy,
+    is_enemy_alive,
+    system_event,
+)
 from backend.models.avatar import Avatar
 from backend.models.world_entity import WorldEntity
 
@@ -70,13 +71,13 @@ class CombatEnemyMixin:
 
         heals = [a for a in specials if _is_self_heal(a)]
         hp_ratio = int(enemy.get("hp") or 0) / max(1, int(enemy.get("max_hp") or 1))
-        if hp_ratio < HEAL_THRESHOLD and heals and gl.random.random() < HEAL_CHANCE:
-            return gl.random.choice(heals)
+        if hp_ratio < HEAL_THRESHOLD and heals and random.random() < HEAL_CHANCE:
+            return random.choice(heals)
 
         # Offensive and utility specials are used at random with the NPC's special chance.
         others = [a for a in specials if a not in heals]
-        if others and gl.random.random() < special_chance(enemy):
-            return gl.random.choice(others)
+        if others and random.random() < special_chance(enemy):
+            return random.choice(others)
         return None
 
     async def _enemy_special(
@@ -178,7 +179,7 @@ class CombatEnemyMixin:
             }
 
         player_ac = effective_ac(player)
-        roll = gl.roll_attack(
+        roll = skill_check.roll_attack(
             self._enemy_avatar(enemy), weapon["hit_stat"], player_ac, weapon["dice"]
         )
         roll = apply_strength_bonus(roll, int((enemy.get("modifiers") or {}).get("strength", 0)))

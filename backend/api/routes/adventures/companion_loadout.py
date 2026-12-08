@@ -16,7 +16,6 @@ from typing import Any
 from sqlalchemy.orm.attributes import flag_modified
 
 from backend.api.routes.adventures.companion_inventory import reachable_companion
-from backend.api.routes.adventures.companion_sheet import held_entries, held_items
 from backend.engine.party.equipment import (
     can_wear_equipment,
     choose_slot,
@@ -27,6 +26,7 @@ from backend.engine.party.equipment import (
     unequip_slot,
 )
 from backend.engine.party.follow import session_npc
+from backend.engine.party.held_items import held_entries, held_items
 from backend.engine.party.party_state import read_party, store_party
 
 EQUIP_USAGE = "Usage: /companion_equip <item>[ | <slot>]"

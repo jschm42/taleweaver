@@ -9,20 +9,20 @@
 
 from __future__ import annotations
 
+import random
 from typing import Any
 
-import backend.api.routes.adventures.gameplay_logic as gl
-from backend.api.routes.adventures.combat.combatants import ATTRIBUTE_KEYS, _weapon_profile
-from backend.api.routes.adventures.combat.enemy_ai import npc_can_afford, special_chance
-from backend.api.routes.adventures.companion_sheet import held_entries, held_items
 from backend.engine.combat.special_attacks import (
     describe_special_result,
     heals_ally,
     resolve_special_attack,
 )
 from backend.engine.party.equipment import carried_equipment, equipment_modifiers
+from backend.engine.party.held_items import held_entries, held_items
 from backend.engine.party.party_state import PartyState
 from backend.engine.rules.rule_engine import RESOURCE_CAP
+from backend.engine.turn.combat.combatants import ATTRIBUTE_KEYS, _weapon_profile
+from backend.engine.turn.combat.enemy_ai import npc_can_afford, special_chance
 from backend.models.world_entity import WorldEntity
 
 LOW_HP_RATIO = 0.4
@@ -82,15 +82,15 @@ class CombatPartyLoadoutMixin:
         ally_heals = [a for a in specials if heals_ally(a)]
         player_ratio = int(self.avatar.hp or 0) / max(1, int(self.avatar.max_hp or RESOURCE_CAP))
         if ally_heals and player_ratio < ALLY_HEAL_BELOW:
-            return gl.random.choice(ally_heals)
+            return random.choice(ally_heals)
         heals = [a for a in specials if _is_self_heal(a)]
         hp_ratio = int(member.get("hp") or 0) / max(1, int(member.get("max_hp") or 1))
         if heals and hp_ratio < LOW_HP_RATIO:
-            return gl.random.choice(heals)
+            return random.choice(heals)
         # Support abilities are kept for when they are needed, not used at random.
         others = [a for a in specials if a not in heals and a not in ally_heals]
-        if others and gl.random.random() < special_chance(member):
-            return gl.random.choice(others)
+        if others and random.random() < special_chance(member):
+            return random.choice(others)
         return None
 
     def _member_special(

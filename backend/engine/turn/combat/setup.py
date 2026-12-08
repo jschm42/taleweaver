@@ -7,10 +7,10 @@ from typing import Any
 
 from sqlalchemy import select
 
-from backend.api.routes.adventures.combat.context import engaged_enemies
 from backend.engine.combat.groups import is_ally_of
 from backend.engine.combat.initiative import PLAYER_ID
 from backend.engine.rules.rule_engine import GameEvent
+from backend.engine.turn.combat.context import engaged_enemies
 from backend.models.world_entity import WorldEntity
 
 # Combatants per fight besides the protagonist (engaged enemies plus bystanders of the scene).

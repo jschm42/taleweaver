@@ -339,7 +339,7 @@ async def test_special_actions_fixed_vs_rolled(setup_test_db, monkeypatch):
 
         # Stub roll_attack to always miss so the enemy turn doesn't modify player HP
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.roll_attack",
+            "backend.engine.rules.skill_check.roll_attack",
             lambda *args, **kwargs: {
                 "is_hit": False,
                 "hit_roll": 1,

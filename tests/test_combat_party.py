@@ -77,7 +77,7 @@ async def test_offensive_companion_attacks_the_weakest_enemy(setup_test_db, monk
             enemy["engaged"] = True
         next(e for e in combat["enemies"] if e["id"] == "ORC")["hp"] = 5
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.roll_attack",
+            "backend.engine.rules.skill_check.roll_attack",
             lambda *_a, **_k: dict(LETHAL),
         )
 
@@ -106,7 +106,7 @@ async def test_enemy_hit_downs_the_companion_and_victory_revives_it(setup_test_d
         member = combat["party"][0]
         goblin = next(e for e in combat["enemies"] if e["id"] == "GOBLIN")
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.roll_attack",
+            "backend.engine.rules.skill_check.roll_attack",
             lambda *_a, **_k: dict(LETHAL),
         )
         weapon = {"name": "claws", "hit_stat": "strength", "dice": "1d6", "category": "MELEE"}
@@ -152,7 +152,7 @@ async def test_enemies_mostly_attack_the_protagonist(setup_test_db, monkeypatch)
 
 async def test_attack_log_names_the_weapon_and_the_target():
     # Arrange
-    from backend.api.routes.adventures.combat.attacks import attack_log_text
+    from backend.engine.turn.combat.attacks import attack_log_text
 
     roll = {**LETHAL, "hit_modifier": 2, "damage_dice_str": "1d8"}
 
