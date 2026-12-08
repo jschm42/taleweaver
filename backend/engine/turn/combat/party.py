@@ -17,21 +17,10 @@ protagonist falls. ``combat["allies"]`` is a different thing: enemy-side helpers
 
 from __future__ import annotations
 
+import random
 from collections.abc import AsyncGenerator
 from typing import Any
 
-import backend.api.routes.adventures.gameplay_logic as gl
-from backend.api.routes.adventures.combat.attacks import (
-    apply_strength_bonus,
-    attack_event_data,
-    attack_log_text,
-)
-from backend.api.routes.adventures.combat.context import (
-    engaged_enemies,
-    find_enemy,
-    system_event,
-)
-from backend.api.routes.adventures.sheet_snapshot import entity_to_item_dict
 from backend.engine.party.companion_config import (
     DEFAULT_DOWNED_RECOVERY,
     TACTICS,
@@ -39,10 +28,22 @@ from backend.engine.party.companion_config import (
 )
 from backend.engine.party.follow import companion_scene_id
 from backend.engine.party.party_state import read_party
+from backend.engine.rules import skill_check
 from backend.engine.rules.consumable_effects import resource_delta
+from backend.engine.rules.item_payload import entity_to_item_dict
 from backend.engine.rules.rule_engine import RESOURCE_CAP
 from backend.engine.scripting.item_ops import DESTROYED_SCENE_ID
 from backend.engine.scripting.item_transfer import ref_id
+from backend.engine.turn.combat.attacks import (
+    apply_strength_bonus,
+    attack_event_data,
+    attack_log_text,
+)
+from backend.engine.turn.combat.context import (
+    engaged_enemies,
+    find_enemy,
+    system_event,
+)
 from backend.models.world_entity import WorldEntity
 
 PARTY_KEY = "party"
@@ -163,7 +164,7 @@ class CombatPartyMixin:
         chance = COMPANION_TARGET_CHANCE.get(
             str(member.get("tactics")), DEFAULT_COMPANION_TARGET_CHANCE
         )
-        return member if gl.random.random() < chance else None
+        return member if random.random() < chance else None
 
     def _enemy_attacks_member(
         self,
@@ -174,7 +175,7 @@ class CombatPartyMixin:
     ) -> tuple[str, dict[str, Any]]:
         """An enemy weapon attack on the companion; at 0 HP the companion is downed."""
         member_ac = int(member.get("ac") or 10)
-        roll = gl.roll_attack(
+        roll = skill_check.roll_attack(
             self._enemy_avatar(enemy), weapon["hit_stat"], member_ac, weapon["dice"]
         )
         roll = apply_strength_bonus(roll, int((enemy.get("modifiers") or {}).get("strength", 0)))
@@ -221,7 +222,7 @@ class CombatPartyMixin:
             return rest
         target = self._member_target(combat, member)
         target_ac = int(target.get("ac") or 10)
-        roll = gl.roll_attack(
+        roll = skill_check.roll_attack(
             self._enemy_avatar(member), weapon["hit_stat"], target_ac, weapon["dice"]
         )
         roll = apply_strength_bonus(roll, int((member.get("modifiers") or {}).get("strength", 0)))

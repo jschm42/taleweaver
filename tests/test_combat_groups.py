@@ -158,7 +158,7 @@ def _patch_dice(monkeypatch):
     )
     monkeypatch.setattr("backend.api.routes.adventures.gameplay_logic.random.random", lambda: 1.0)
     monkeypatch.setattr(
-        "backend.api.routes.adventures.gameplay_logic.roll_attack", lambda *_a, **_k: dict(MISS)
+        "backend.engine.rules.skill_check.roll_attack", lambda *_a, **_k: dict(MISS)
     )
 
 

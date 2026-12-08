@@ -5,8 +5,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from backend.api.routes.adventures.combat.context import system_event
 from backend.engine.combat.initiative import PLAYER_ID
+from backend.engine.turn.combat.context import system_event
 
 logger = logging.getLogger(__name__)
 

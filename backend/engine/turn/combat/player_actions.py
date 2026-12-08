@@ -5,14 +5,6 @@ from __future__ import annotations
 import random
 from typing import Any
 
-import backend.api.routes.adventures.gameplay_logic as gl
-from backend.api.routes.adventures.combat.attacks import (
-    apply_strength_bonus,
-    attack_event_data,
-    attack_log_text,
-    on_hit_suffix,
-)
-from backend.api.routes.adventures.combat.context import engaged_enemies, find_enemy, is_enemy_alive
 from backend.engine.combat.area_attacks import (
     describe_area_result,
     is_area_attack,
@@ -28,7 +20,15 @@ from backend.engine.combat.special_attacks import (
     resolve_special_attack,
 )
 from backend.engine.combat.weapons import apply_on_hit_effects
+from backend.engine.rules import skill_check
 from backend.engine.rules.stat_aggregator import calculate_total_stats
+from backend.engine.turn.combat.attacks import (
+    apply_strength_bonus,
+    attack_event_data,
+    attack_log_text,
+    on_hit_suffix,
+)
+from backend.engine.turn.combat.context import engaged_enemies, find_enemy, is_enemy_alive
 
 REST_STAMINA = 40
 NO_DAMAGE_MSG = "The protagonist cannot damage NPCs in this adventure. Use Run, Rest, or /consume."
@@ -133,7 +133,7 @@ class CombatPlayerMixin:
         player = self._player_view(combat)
         mods = player.get("modifiers") or {}
         target_ac = max(1, effective_ac(target) - int(mods.get("dexterity", 0)))
-        roll = gl.roll_attack(self.avatar, weapon["hit_stat"], target_ac, weapon["dice"])
+        roll = skill_check.roll_attack(self.avatar, weapon["hit_stat"], target_ac, weapon["dice"])
         roll = apply_strength_bonus(roll, int(mods.get("strength", 0)))
         damage = 0
         on_hit: list[dict[str, Any]] = []

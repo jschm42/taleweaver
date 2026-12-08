@@ -2125,7 +2125,7 @@ async def test_combat_attack_defeat_enables_loot_phase(setup_test_db, monkeypatc
 
         # Force lethal player hit.
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.roll_attack",
+            "backend.engine.rules.skill_check.roll_attack",
             lambda *_args, **_kwargs: {
                 "hit_roll": 19,
                 "hit_modifier": 5,
@@ -2166,7 +2166,7 @@ async def test_non_killable_npc_not_marked_permanently_defeated(setup_test_db, m
             pass
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.roll_attack",
+            "backend.engine.rules.skill_check.roll_attack",
             lambda *_args, **_kwargs: {
                 "hit_roll": 19,
                 "hit_modifier": 5,
@@ -2238,7 +2238,7 @@ async def test_combat_loot_take_moves_item_to_inventory(setup_test_db, monkeypat
             pass
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.roll_attack",
+            "backend.engine.rules.skill_check.roll_attack",
             lambda *_args, **_kwargs: {
                 "hit_roll": 20,
                 "hit_modifier": 5,
@@ -2290,7 +2290,7 @@ async def test_combat_loot_done_spawns_visible_scene_loot_with_stale_overrides(
             pass
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.roll_attack",
+            "backend.engine.rules.skill_check.roll_attack",
             lambda *_args, **_kwargs: {
                 "hit_roll": 20,
                 "hit_modifier": 5,
@@ -2444,7 +2444,7 @@ async def test_combat_loot_done_emits_dropped_items_system_message(setup_test_db
             pass
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.roll_attack",
+            "backend.engine.rules.skill_check.roll_attack",
             lambda *_args, **_kwargs: {
                 "hit_roll": 20,
                 "hit_modifier": 5,
@@ -2747,7 +2747,7 @@ async def test_combat_special_event_damage_updates_player_hp_snapshot(setup_test
 
         # Player and enemy both miss; only the special-event damage should apply.
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.roll_attack",
+            "backend.engine.rules.skill_check.roll_attack",
             lambda *_args, **_kwargs: {
                 "hit_roll": 3,
                 "hit_modifier": 0,
@@ -2828,9 +2828,7 @@ async def test_combat_enemy_without_dexterity_uses_baseline_hit_modifier(
                 "damage_dice_str": "1d8",
             }
 
-        monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.roll_attack", fake_roll_attack
-        )
+        monkeypatch.setattr("backend.engine.rules.skill_check.roll_attack", fake_roll_attack)
 
         async for _ in manager.process_turn("/fight RAT_ENEMY"):
             pass
@@ -2873,7 +2871,7 @@ async def test_combat_consume_parses_description_healing_effect(setup_test_db, m
             lambda *_args, **_kwargs: 20,
         )
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.roll_attack",
+            "backend.engine.rules.skill_check.roll_attack",
             lambda *_args, **_kwargs: {
                 "hit_roll": 2,
                 "hit_modifier": 0,
@@ -2939,7 +2937,7 @@ async def test_combat_consume_uses_explicit_resource_fields(setup_test_db, monke
             lambda *_args, **_kwargs: 20,
         )
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.roll_attack",
+            "backend.engine.rules.skill_check.roll_attack",
             lambda *_args, **_kwargs: {
                 "hit_roll": 1,
                 "hit_modifier": 0,
@@ -3054,7 +3052,7 @@ async def test_combat_exit_loot_done_triggers_gm_narrative_pass(setup_test_db, m
 
         # Force lethal player hit to enter loot phase.
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.roll_attack",
+            "backend.engine.rules.skill_check.roll_attack",
             lambda *_args, **_kwargs: {
                 "hit_roll": 20,
                 "hit_modifier": 5,
@@ -3106,7 +3104,7 @@ async def test_combat_npc_stamina_logic_active(setup_test_db, monkeypatch):
 
         # Player and enemy attack miss
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.roll_attack",
+            "backend.engine.rules.skill_check.roll_attack",
             lambda *_args, **_kwargs: {
                 "hit_roll": 2,
                 "hit_modifier": 0,
@@ -3169,7 +3167,7 @@ async def test_combat_npc_stamina_logic_inactive(setup_test_db, monkeypatch):
 
         # Player and enemy attack miss
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.roll_attack",
+            "backend.engine.rules.skill_check.roll_attack",
             lambda *_args, **_kwargs: {
                 "hit_roll": 2,
                 "hit_modifier": 0,
@@ -3410,7 +3408,7 @@ async def test_combat_defeat_adds_xp(setup_test_db, monkeypatch):
 
         # Force roll_attack to hit with lethal damage
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.roll_attack",
+            "backend.engine.rules.skill_check.roll_attack",
             lambda *_args, **_kwargs: {
                 "hit_roll": 18,
                 "hit_modifier": 2,

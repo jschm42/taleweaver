@@ -89,7 +89,7 @@ def _patch_dice(monkeypatch, roll=MISS):
     )
     monkeypatch.setattr("backend.api.routes.adventures.gameplay_logic.random.random", lambda: 1.0)
     monkeypatch.setattr(
-        "backend.api.routes.adventures.gameplay_logic.roll_attack", lambda *_a, **_k: dict(roll)
+        "backend.engine.rules.skill_check.roll_attack", lambda *_a, **_k: dict(roll)
     )
 
 
@@ -153,7 +153,7 @@ async def test_victory_requires_all_engaged_enemies_and_merges_loot(setup_test_d
         await _play(manager, "/fight GOBLIN")
         await _play(manager, "/attack ORC")
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.roll_attack",
+            "backend.engine.rules.skill_check.roll_attack",
             lambda *_a, **_k: dict(LETHAL),
         )
 

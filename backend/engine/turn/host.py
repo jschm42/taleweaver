@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 
 class TurnHost(Protocol):
-    """The turn manager as seen by the guardrails."""
+    """The turn manager as seen by the guardrails and the combat manager."""
 
     db: AsyncSession
     game_id: str
@@ -32,6 +32,8 @@ class TurnHost(Protocol):
     turn_language: str | None
     arrival_narration: bool
     combat: Any
+    pending_npc_attacks: list[str]
+    _combat_state_helper: Any
 
     def new_llm(self, provider: str, model_category: str) -> Any:
         """A ``GameMasterLLM`` for this turn's user."""
@@ -64,3 +66,27 @@ class TurnHost(Protocol):
     async def _find_scene_npc_by_hint(self, *args: Any, **kwargs: Any) -> WorldEntity | None: ...
 
     def _is_npc_defeated(self, *args: Any, **kwargs: Any) -> bool: ...
+
+    async def _finalize_session(self, status: str, note: str | None = None) -> Any: ...
+
+    def _can_respawn(self) -> bool:
+        """Whether a protagonist at 0 HP would respawn now."""
+        ...
+
+    async def _respawn_protagonist(self) -> str | None:
+        """Revives the fallen protagonist at the revival point; returns the note."""
+        ...
+
+    async def _build_sheet_payload(self) -> dict[str, Any]:
+        """``sheet`` and ``entities`` of the client's final stream event."""
+        ...
+
+    async def _build_map_payload(self, *args: Any, **kwargs: Any) -> dict[str, Any]: ...
+
+    def _build_prompt_suggestions_payload(self) -> dict[str, Any]: ...
+
+    def _build_terminal_flags_payload(self) -> dict[str, Any]: ...
+
+    async def _generate_prompt_suggestions(self, *args: Any, **kwargs: Any) -> Any: ...
+
+    async def _load_last_assistant_message(self, *args: Any, **kwargs: Any) -> Any: ...

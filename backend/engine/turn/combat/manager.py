@@ -2,38 +2,38 @@
 
 from __future__ import annotations
 
+import random
 from collections.abc import AsyncGenerator
 from typing import TYPE_CHECKING, Any
 
-import backend.api.routes.adventures.gameplay_logic as gl
-from backend.api.routes.adventures.combat.allies import CombatAlliesMixin
-from backend.api.routes.adventures.combat.banter import CombatBanterMixin
-from backend.api.routes.adventures.combat.combatants import CombatCombatantMixin
-from backend.api.routes.adventures.combat.consumables import CombatConsumableMixin
-from backend.api.routes.adventures.combat.context import (
+from backend.engine.turn.combat.allies import CombatAlliesMixin
+from backend.engine.turn.combat.banter import CombatBanterMixin
+from backend.engine.turn.combat.combatants import CombatCombatantMixin
+from backend.engine.turn.combat.consumables import CombatConsumableMixin
+from backend.engine.turn.combat.context import (
     CombatContextMixin,
     engaged_enemies,
     find_enemy,
     system_event,
 )
-from backend.api.routes.adventures.combat.enemy_ai import CombatEnemyMixin
-from backend.api.routes.adventures.combat.loot import LOOT_FINISH_ACTIONS, CombatLootMixin
-from backend.api.routes.adventures.combat.narration import CombatNarrationMixin
-from backend.api.routes.adventures.combat.party import CombatPartyMixin
-from backend.api.routes.adventures.combat.party_loadout import CombatPartyLoadoutMixin
-from backend.api.routes.adventures.combat.player_actions import (
+from backend.engine.turn.combat.enemy_ai import CombatEnemyMixin
+from backend.engine.turn.combat.loot import LOOT_FINISH_ACTIONS, CombatLootMixin
+from backend.engine.turn.combat.narration import CombatNarrationMixin
+from backend.engine.turn.combat.party import CombatPartyMixin
+from backend.engine.turn.combat.party_loadout import CombatPartyLoadoutMixin
+from backend.engine.turn.combat.player_actions import (
     INVALID_ACTION_MSG,
     CombatPlayerMixin,
     parse_combat_command,
 )
-from backend.api.routes.adventures.combat.rounds import CombatRoundMixin
-from backend.api.routes.adventures.combat.setup import CombatSetupMixin
-from backend.api.routes.adventures.combat.special_scripts import CombatSpecialScriptMixin
-from backend.api.routes.adventures.combat.triggers import CombatTriggerMixin
-from backend.api.routes.adventures.combat.unlocks import CombatUnlockMixin
+from backend.engine.turn.combat.rounds import CombatRoundMixin
+from backend.engine.turn.combat.setup import CombatSetupMixin
+from backend.engine.turn.combat.special_scripts import CombatSpecialScriptMixin
+from backend.engine.turn.combat.triggers import CombatTriggerMixin
+from backend.engine.turn.combat.unlocks import CombatUnlockMixin
 
 if TYPE_CHECKING:
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+    from backend.engine.turn.host import TurnHost
 
 FLEE_HP_RATIO = 0.2
 FLEE_CHANCE = 0.10
@@ -64,7 +64,7 @@ class TurnCombatManager(
 ):
     """Manages multi-enemy encounters, initiative, special attacks and loot."""
 
-    def __init__(self, manager: GameTurnManager) -> None:
+    def __init__(self, manager: TurnHost) -> None:
         self.manager = manager
         self._last_consumable_deltas: dict[str, int] = {}
 
@@ -108,10 +108,7 @@ class TurnCombatManager(
         if not target or target not in engaged_enemies(combat):
             return
         max_hp = int(target.get("max_hp") or 100)
-        if (
-            int(target.get("hp") or 0) <= max_hp * FLEE_HP_RATIO
-            and gl.random.random() < FLEE_CHANCE
-        ):
+        if int(target.get("hp") or 0) <= max_hp * FLEE_HP_RATIO and random.random() < FLEE_CHANCE:
             async for chunk in self._on_enemy_out(combat, target, fled=True):
                 yield chunk
 

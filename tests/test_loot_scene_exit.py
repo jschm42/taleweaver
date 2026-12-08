@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from backend.api.routes.adventures.combat.loot import CombatLootMixin
+from backend.engine.turn.combat.loot import CombatLootMixin
 
 
 class _LootStub(CombatLootMixin):
@@ -26,7 +26,7 @@ class _LootStub(CombatLootMixin):
 @pytest.mark.asyncio
 async def test_open_loot_phase_is_left_behind_in_the_fight_scene(monkeypatch):
     # Arrange
-    monkeypatch.setattr("backend.api.routes.adventures.combat.loot.flag_modified", lambda *_: None)
+    monkeypatch.setattr("backend.engine.turn.combat.loot.flag_modified", lambda *_: None)
     stub = _LootStub(
         {
             "active": False,

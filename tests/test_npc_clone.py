@@ -103,7 +103,7 @@ async def test_cloned_pack_is_stored_fresh_and_fights_together(setup_test_db, mo
     )
     monkeypatch.setattr("backend.api.routes.adventures.gameplay_logic.random.random", lambda: 1.0)
     monkeypatch.setattr(
-        "backend.api.routes.adventures.gameplay_logic.roll_attack", lambda *_a, **_k: dict(MISS)
+        "backend.engine.rules.skill_check.roll_attack", lambda *_a, **_k: dict(MISS)
     )
     async with TestSessionLocal() as db:
         # Arrange: the hidden template rat was beaten earlier; its clones must start fresh.

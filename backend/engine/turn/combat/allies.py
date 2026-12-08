@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.api.routes.adventures.combat.context import engaged_enemies, is_enemy_alive
 from backend.engine.combat.groups import (
     joining_allies,
     normalize_group,
     resolve_assist_mode,
 )
+from backend.engine.turn.combat.context import engaged_enemies, is_enemy_alive
 from backend.models.world_entity import WorldEntity
 
 

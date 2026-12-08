@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import logging
+import random
 from typing import Any
 
-import backend.api.routes.adventures.gameplay_logic as gl
-from backend.api.routes.adventures.combat.context import engaged_enemies
+from backend.engine.turn.combat.context import engaged_enemies
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +94,7 @@ class CombatBanterMixin:
 
     @staticmethod
     def _schedule_next_banter(combat: dict[str, Any], after_round: int) -> None:
-        gap = gl.random.randint(BANTER_MIN_GAP, BANTER_MAX_GAP)
+        gap = random.randint(BANTER_MIN_GAP, BANTER_MAX_GAP)
         combat["next_banter_round"] = after_round + gap
 
     def _banter_due(self, combat: dict[str, Any]) -> bool:
@@ -112,7 +112,7 @@ class CombatBanterMixin:
         )
         model = llm_settings.get("small_model") or "gpt-4o-mini"
         try:
-            return gl.GameMasterLLM(self.user, provider=provider, model_category="small"), model
+            return self.manager.new_llm(provider, "small"), model
         except ValueError:
             return None
 
@@ -189,7 +189,7 @@ class CombatBanterMixin:
         if not combat.get("active") or not speaker:
             return
         line = await self._llm_banter_line(combat, speaker, "opening")
-        line = line or gl.random.choice(FALLBACK_LINES["opening"])
+        line = line or random.choice(FALLBACK_LINES["opening"])
         self._append_combat_log(
             combat,
             f'{speaker["name"]}: "{line}"',
@@ -203,10 +203,10 @@ class CombatBanterMixin:
         if not combat.get("active") or not speakers or not self._banter_due(combat):
             return
         self._schedule_next_banter(combat, int(combat.get("round") or 1))
-        speaker = gl.random.choice(speakers)
+        speaker = random.choice(speakers)
         mood = battle_mood(speaker, combat.get("player") or {})
         line = await self._llm_banter_line(combat, speaker, mood)
-        line = line or gl.random.choice(FALLBACK_LINES[mood])
+        line = line or random.choice(FALLBACK_LINES[mood])
         self._append_combat_log(
             combat,
             f'{speaker["name"]}: "{line}"',

@@ -2,7 +2,8 @@
 
 import pytest
 
-from backend.api.routes.adventures.combat.banter import (
+from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+from backend.engine.turn.combat.banter import (
     FALLBACK_LINES,
     MAX_BANTER_CHARS,
     CombatBanterMixin,
@@ -10,7 +11,6 @@ from backend.api.routes.adventures.combat.banter import (
     clean_banter_line,
     highest_initiative_enemy,
 )
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from tests.test_combat_encounters import SESSION_ID, _patch_dice, _play, _seed
 
 

@@ -12,7 +12,6 @@ from fastapi import HTTPException
 from sqlalchemy.orm.attributes import flag_modified
 
 from backend.api.routes.adventures.adventure_ending import save_ending_card
-from backend.api.routes.adventures.combat.loot import drop_combat_state
 from backend.core.llm_router import GameMasterLLM
 from backend.core.prompts import (
     FINAL_REPORT_COMPLETED_FALLBACK,
@@ -25,6 +24,7 @@ from backend.engine.rules.rule_engine import (
     AdventureGenerationRequest,
     ToolResults,
 )
+from backend.engine.turn.combat.loot import drop_combat_state
 
 if TYPE_CHECKING:
     from backend.api.routes.adventures.gameplay_logic import GameTurnManager

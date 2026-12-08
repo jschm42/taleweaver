@@ -10,13 +10,18 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.models.world_entity import WorldEntity
 
 if TYPE_CHECKING:
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+    from backend.engine.turn.host import TurnHost
 
 ENEMY_STATE_KEYS = ("hp", "mana", "stamina")
+
+
+def combat_snapshot(entity_states: Any) -> dict[str, Any] | None:
+    """The session's ``__combat__`` state, if there is one."""
+    combat = entity_states.get("__combat__") if isinstance(entity_states, dict) else None
+    return combat if isinstance(combat, dict) else None
 
 
 def system_event(text: str) -> str:
@@ -26,7 +31,7 @@ def system_event(text: str) -> str:
 class CombatContextMixin:
     """Proxies the turn manager state and offers combat state persistence helpers."""
 
-    manager: GameTurnManager
+    manager: TurnHost
 
     @property
     def db(self):
@@ -168,7 +173,7 @@ class CombatContextMixin:
 
     async def _emit_combat_final(self, status_note: str | None = None) -> AsyncGenerator[str]:
         await self.db.commit()
-        combat_snap = AdventureLogic.get_combat_snapshot(self.state)
+        combat_snap = combat_snapshot(self.state.entity_states if self.state else None)
         # Never send a zombie combat object that has no active phase.
         if combat_snap and not any(
             combat_snap.get(k) for k in ("active", "loot_pending", "outcome")
@@ -180,10 +185,7 @@ class CombatContextMixin:
         final_data = jsonable_encoder(
             {
                 **map_payload,
-                "sheet": await AdventureLogic.build_sheet_snapshot(
-                    self.avatar, self.state, self.db
-                ),
-                "entities": await AdventureLogic.build_session_entities(self.db, self.state),
+                **await self.manager._build_sheet_payload(),
                 "combat": combat_snap,
                 **self._build_prompt_suggestions_payload(),
                 **self._build_terminal_flags_payload(),
