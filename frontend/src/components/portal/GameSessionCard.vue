@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, useTemplateRef } from 'vue'
 import type { GameSession } from '@/types'
 import { FileText, Play } from 'lucide-vue-next'
 import ProgressRing from './ProgressRing.vue'
@@ -42,7 +42,8 @@ const STATUS_VIEWS: Record<string, StatusView> = {
 const isMenuOpen = ref(false)
 const isNoteOpen = ref(false)
 const noteRef = ref<HTMLElement | null>(null)
-const { tiltRef, onPointerMove, onPointerLeave } = useCardTilt()
+const tiltRef = useTemplateRef<HTMLElement>('tilt')
+const { onPointerMove, onPointerLeave } = useCardTilt(tiltRef)
 
 const toneLabel = computed(() => toneToLabel(props.session.selected_tone))
 const accent = computed(() => resolveGenreAccent(toneLabel.value))
@@ -84,7 +85,7 @@ onUnmounted(() => window.removeEventListener('mousedown', handleNoteClickOutside
 
 <template>
   <article
-    ref="tiltRef"
+    ref="tilt"
     class="tale-card group rounded-2xl aspect-[3/4] flex flex-col"
     :class="isMenuOpen || isNoteOpen ? 'z-30' : 'z-0'"
     :style="{ '--accent-rgb': accent.rgb }"

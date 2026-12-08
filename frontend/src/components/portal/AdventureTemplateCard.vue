@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, nextTick, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, onBeforeUnmount, useTemplateRef } from 'vue'
 import type { AdventureTemplateSummary } from '@/types'
 import { X, Play, AlertTriangle } from 'lucide-vue-next'
 import LicenseInfoPopup from '@/components/common/LicenseInfoPopup.vue'
@@ -39,7 +39,8 @@ const isLicenseOpen = ref(false)
 const licenseTriggerRef = ref<HTMLElement | null>(null)
 const bursts = ref<Array<{ id: number; x: string; y: string }>>([])
 
-const { tiltRef, onPointerMove, onPointerLeave } = useCardTilt()
+const tiltRef = useTemplateRef<HTMLElement>('tilt')
+const { onPointerMove, onPointerLeave } = useCardTilt(tiltRef)
 
 const toneLabel = computed(() => toneToLabel(props.template.selected_tone))
 const accent = computed(() => resolveGenreAccent(toneLabel.value))
@@ -108,7 +109,7 @@ function primaryAction(event: MouseEvent): void {
 
 <template>
   <article
-    ref="tiltRef"
+    ref="tilt"
     class="tale-card group rounded-2xl aspect-[3/4] flex flex-col"
     :class="isMenuOpen || isLicenseOpen ? 'z-30' : 'z-0'"
     :style="{ '--accent-rgb': accent.rgb }"

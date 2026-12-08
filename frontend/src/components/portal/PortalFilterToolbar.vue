@@ -1,17 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import {
   Search,
   X,
   LayoutGrid,
   Table as TableIcon,
-  Palette,
-  Sparkles,
-  SlidersHorizontal,
   RotateCcw,
-  BookOpen,
-  Sword,
-  MessageSquare
 } from 'lucide-vue-next'
 import type { RuleTypeFilter, ViewMode } from '@/composables/usePortalFilters'
 
@@ -38,14 +31,6 @@ const emit = defineEmits<{
   (e: 'reset-filters'): void
 }>()
 
-const isExpandedMobile = ref(false)
-
-const typeOptions: Array<{ id: RuleTypeFilter; label: string; icon: any }> = [
-  { id: 'all', label: 'All Modes', icon: null },
-  { id: 'rpg', label: 'RPG', icon: Sword },
-  { id: 'story', label: 'Story', icon: BookOpen },
-  { id: 'chat', label: 'Chat', icon: MessageSquare }
-]
 </script>
 
 <template>

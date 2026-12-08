@@ -1,3 +1,5 @@
+import type { TtsPreferences } from './tts'
+
 export interface ChatMessage {
   id?: string
   /** Client-side render key; stays the same when the history is reloaded after a turn. */
@@ -58,6 +60,10 @@ export interface CompanionSheet {
 
 export interface CharacterSheet {
   name: string
+  /** Older snapshots name the scene `current_scene_id`. */
+  current_scene_id?: string | null
+  /** Auto-Speak settings of the session (Game settings). */
+  tts_auto_speak?: TtsPreferences | null
   adventure_title?: string | null
   adventure_version?: string | null
   creator?: string | null
@@ -543,11 +549,13 @@ export interface TravelOptions {
 /** Summary of a game session returned by GET /api/adventures. */
 export interface GameSession {
   game_id: string
-  template_id?: string
-  adventure_id: string
+  /** Null once the session's adventure was deleted. */
+  template_id?: string | null
+  adventure_id: string | null
   avatar_id: string
   profile_image?: string | null
   adventure_title: string
+  creator?: string | null
   adventure_version?: string | null
   image_url: string | null
   scene_id: string
@@ -761,6 +769,7 @@ export interface GeneratorSurprisePresetResponse {
   selected_tone?: string | null
   selected_style?: string | null
   rule_enforcement_mode: 'rpg' | 'story' | 'chat'
+  generation_strictness?: 'strict' | 'creative'
   generate_scene_images: boolean
   generate_npc_images: boolean
   generate_item_images: boolean

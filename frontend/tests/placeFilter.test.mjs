@@ -9,7 +9,7 @@ const js = ts.transpileModule(source, {
 }).outputText
 const tempFile = new URL('./__temp_placeFilter.mjs', import.meta.url)
 writeFileSync(tempFile, js)
-after(() => { try { unlinkSync(tempFile) } catch {} })
+after(() => { try { unlinkSync(tempFile) } catch { /* best-effort cleanup */ } })
 const { usePlaceFilter, groupsByScene, sectionMapOf, ELSEWHERE } = await import(tempFile.href)
 
 const scenes = [

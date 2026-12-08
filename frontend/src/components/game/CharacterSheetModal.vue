@@ -17,6 +17,7 @@ import SheetCompanionPanel from './sheet/SheetCompanionPanel.vue'
 import SheetCompanionAbilities from './sheet/SheetCompanionAbilities.vue'
 import type { EquipmentSheet } from './sheet/types'
 import { isEquippable, isReadableItem } from './sheet/sheetItems'
+import { resolveSheetItemSlot } from './sheet/optimisticEquipment'
 import type { SheetTabId } from './sheet/types'
 import type { CharacterSheet } from '@/types'
 import { useSheetSkin } from '@/skins/useSheetSkin'
@@ -178,66 +179,10 @@ const header = computed(() => {
 const showStamina = computed(() => !showCompanion.value || !!header.value.maxSta)
 const showHeaderMana = computed(() => showMana.value && (!showCompanion.value || !!header.value.maxMp))
 
-const resolveItemSlot = (item: any): string => {
-  const wearables = Array.isArray(item.wearable_slots)
-    ? item.wearable_slots
-    : typeof item.wearable_slots === 'string'
-      ? [item.wearable_slots]
-      : []
-  if (wearables.length > 0) {
-    const eq = props.sheet?.equipment || {}
-    for (const s of wearables) {
-      if (!eq[s]) return s
-    }
-    return wearables[0]
-  }
-  if (item.slot) return item.slot
-  const itemType = String(item.item_type || item.metadata_json?.item_type || '').toUpperCase()
-  if (itemType === 'WEAPON') return 'MainHand'
-  return 'Hands'
-}
+const resolveItemSlot = (item: any): string => resolveSheetItemSlot(props.sheet, item)
 
-const optimisticEquip = (name: string, slot?: string) => {
-  if (!props.sheet) return
-  const inv = props.sheet.inventory || []
-  const idx = inv.findIndex(
-    (i: any) =>
-      i &&
-      (String(i.name || '').toLowerCase() === name.toLowerCase() ||
-        String(i.id || '').toLowerCase() === name.toLowerCase()),
-  )
-  if (idx === -1) return
-  const item = inv[idx]
-  const targetSlot = slot || resolveItemSlot(item)
-  if (!props.sheet.equipment) props.sheet.equipment = {}
-  const oldEquipped = props.sheet.equipment[targetSlot]
-  inv.splice(idx, 1)
-  if (oldEquipped) {
-    inv.push(oldEquipped)
-  }
-  props.sheet.equipment[targetSlot] = item
-}
-
-const optimisticUnequip = (slot: string) => {
-  if (!props.sheet || !props.sheet.equipment) return
-  let targetSlot = slot
-  if (!props.sheet.equipment[targetSlot]) {
-    const found = Object.keys(props.sheet.equipment).find(
-      (s) =>
-        props.sheet?.equipment?.[s]?.name?.toLowerCase() === slot.toLowerCase() ||
-        props.sheet?.equipment?.[s]?.id?.toLowerCase() === slot.toLowerCase(),
-    )
-    if (found) targetSlot = found
-  }
-  const item = props.sheet.equipment[targetSlot]
-  if (!item) return
-  props.sheet.equipment[targetSlot] = null
-  if (!props.sheet.inventory) props.sheet.inventory = []
-  props.sheet.inventory.push(item)
-}
-
+// The owner of the sheet applies equip/unequip optimistically when it handles the event.
 const handleEquip = (name: string, slot?: string) => {
-  optimisticEquip(name, slot)
   stateChanged.value = true
   emit('equip', name, slot)
 }
@@ -264,7 +209,6 @@ const handleInventoryClick = (item: any) => {
   }
   if (isEquippable(item)) {
     const targetSlot = resolveItemSlot(item)
-    optimisticEquip(item.name, targetSlot)
     stateChanged.value = true
     emit('equip', item.name, targetSlot)
     return
@@ -274,7 +218,6 @@ const handleInventoryClick = (item: any) => {
 }
 
 const handleUnequip = (slot: string) => {
-  optimisticUnequip(slot)
   stateChanged.value = true
   emit('unequip', slot)
 }

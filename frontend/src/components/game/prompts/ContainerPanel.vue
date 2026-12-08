@@ -46,7 +46,6 @@ const lockedItems = computed(() => (props.items || []).filter((item: any) => isI
 const unlockedItems = computed(() => (props.items || []).filter((item: any) => !isItemLocked(item)))
 const hasLockedItems = computed(() => lockedItems.value.length > 0)
 const hasUnlockedItems = computed(() => unlockedItems.value.length > 0)
-const hasItems = computed(() => (props.items || []).length > 0)
 const currentCount = computed(() => (props.items || []).length)
 const putMode = ref(false)
 

@@ -197,7 +197,6 @@ export class ArenaRenderer {
     try {
       this.app.ticker?.stop()
       this.app.renderer?.render({ container: new Container() })
-      this.app.renderer?.reset?.()
     } catch {
       // Ignore if renderer already down
     }

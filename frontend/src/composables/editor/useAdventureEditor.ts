@@ -97,49 +97,56 @@ const exitModalForm = ref({
   dynamic_zone: null as any,
 })
 
-const editForm = ref({
-  name: '',
-  teaser: '',
-  description: '',
-  hp: 0,
-  stamina: 0,
-  mana: 0,
-  goal: '',
-  character: '',
-  npc_type: 'HUMANOID',
-  voice: '',
-  appearance: '',
-  is_killable: true,
-  item_type: 'DEFAULT',
-  is_portable: true,
-  locked: false,
-  quest_item: false,
-  code_to_unlock: '',
-  item_to_unlock: '',
-  inventory_input: [] as string[],
-  text_log_content: '',
-  text_log_format: 'DOCUMENT',
-  entity_id: '',
-  wearable_slots_input: [] as string[],
-  combination_ingredients_input: [] as string[],
-  result_item_ids_input: [] as string[],
-  kept_ingredients_input: [] as string[],
-  reveal_rule: '',
-  is_hidden: false,
-  spatial_position: '',
-  reveals_item_id: '',
-  switch_states_json: '[]',
-  switch_state_labels: {} as Record<string, string>,
-  switch_initial_state: '',
-  switch_disabled_states: [] as string[],
-  switch_transitions_json: '[]',
-  effects_hp: 0,
-  effects_stamina: 0,
-  effects_mana: 0,
-  stat_modifier_strength: 0,
-  is_item_type_fixed: false,
-  is_wearable_slots_fixed: false,
-})
+/** Base fields of the entity edit form; NPC and object editors add their own fields. */
+function emptyEditForm() {
+  return {
+    name: '',
+    teaser: '',
+    description: '',
+    hp: 0,
+    stamina: 0,
+    mana: 0,
+    goal: '',
+    character: '',
+    npc_type: 'HUMANOID',
+    voice: '',
+    appearance: '',
+    is_killable: true,
+    item_type: 'DEFAULT',
+    is_portable: true,
+    locked: false,
+    quest_item: false,
+    code_to_unlock: '',
+    item_to_unlock: '',
+    inventory_input: [] as string[],
+    text_log_content: '',
+    text_log_format: 'DOCUMENT',
+    entity_id: '',
+    wearable_slots_input: [] as string[],
+    combination_ingredients_input: [] as string[],
+    result_item_ids_input: [] as string[],
+    kept_ingredients_input: [] as string[],
+    reveal_rule: '',
+    is_hidden: false,
+    spatial_position: '',
+    reveals_item_id: '',
+    switch_states_json: '[]',
+    switch_state_labels: {} as Record<string, string>,
+    switch_initial_state: '',
+    switch_disabled_states: [] as string[],
+    switch_transitions_json: '[]',
+    effects_hp: 0,
+    effects_stamina: 0,
+    effects_mana: 0,
+    stat_modifier_strength: 0,
+    is_item_type_fixed: false,
+    is_wearable_slots_fixed: false,
+  }
+}
+
+type EditFormState = ReturnType<typeof emptyEditForm> & Record<string, any>
+
+const editForm = ref<EditFormState>(emptyEditForm())
 
 function closeEditEntityModal() {
   showEditModal.value = false
@@ -348,6 +355,7 @@ function handleItemTypeSelected(itemType: string, isFixed = false, preselectedSl
   const defaultId = generateEditorId({ prefix, takenIds })
 
   editForm.value = {
+    ...emptyEditForm(),
     name: 'New Item',
     description: 'A mysterious object found in this scene.',
     teaser: '',

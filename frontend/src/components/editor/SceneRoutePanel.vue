@@ -255,6 +255,7 @@ const routeSceneDetails = computed<any | null>(() => {
   if (!sId) return null
   return editorScenes.value.find((scene: any) => String(scene.id) === sId) || null
 })
+const decorativeObjects = computed<string[]>(() => routeSceneDetails.value?.decorative_objects || [])
 
 const routeSceneImageUrl = computed(() => {
   const imagePath = routeSceneDetails.value?.image_url
@@ -550,15 +551,6 @@ function buildVisualImageUrl(imagePath?: string | null) {
   return visualService.buildImageUrl(imagePath, props.visualsCacheVersion)
 }
 
-function hasMissingImage(entity: any): boolean {
-  const raw = String(entity?.image_url || '').trim()
-  if (!raw) return true
-  const lowered = raw.toLowerCase()
-  if (lowered.startsWith('assets/') || lowered.startsWith('/assets/')) return true
-  if (lowered.includes('placeholder_') || lowered.includes('/placeholder-')) return true
-  return false
-}
-
 function editRouteEntity(type: 'npc' | 'object', entity: any) {
   if (!entity) return
   emit(
@@ -762,7 +754,7 @@ function editRouteEntity(type: 'npc' | 'object', entity: any) {
             <!-- Existing Tags -->
             <div class="flex flex-wrap gap-2">
               <div 
-                v-for="(item, idx) in (routeSceneDetails?.decorative_objects || [])" 
+                v-for="(item, idx) in decorativeObjects" 
                 :key="idx"
                 class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 bg-slate-900/60 text-xs text-slate-300 hover:text-white hover:border-white/20 transition-all shadow-sm"
               >

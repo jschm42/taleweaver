@@ -7,7 +7,6 @@ import { computed } from 'vue'
 import { Compass, EyeOff, Users } from 'lucide-vue-next'
 import { getImageUrl } from '@/utils/game_icons'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const props = defineProps<{ npc: any }>()
 const emit = defineEmits<{ open: [] }>()
 

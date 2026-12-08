@@ -458,7 +458,7 @@ onBeforeUnmount(() => {
   intersectionObserver = null
   try {
     search.clearMarks()
-  } catch {}
+  } catch { /* best-effort cleanup */ }
   cmEditorRef.value = null
   if (cmInstance) {
     try {
@@ -466,7 +466,7 @@ onBeforeUnmount(() => {
       if (wrapper && wrapper.parentNode) {
         wrapper.parentNode.removeChild(wrapper)
       }
-    } catch {}
+    } catch { /* best-effort cleanup */ }
     cmInstance = null
   }
 })

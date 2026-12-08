@@ -268,7 +268,6 @@ export function parseAssistantContent(
   )
 
   const lines = cleanContent.split('\n')
-  const narrationLines: string[] = []
 
   // Matches:
   // - [tag] Character Name: "Dialogue"

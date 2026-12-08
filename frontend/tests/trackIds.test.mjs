@@ -9,7 +9,7 @@ const js = ts.transpileModule(source, {
 }).outputText
 const tempFile = new URL('./__temp_trackIds.mjs', import.meta.url)
 writeFileSync(tempFile, js)
-after(() => { try { unlinkSync(tempFile) } catch {} })
+after(() => { try { unlinkSync(tempFile) } catch { /* best-effort cleanup */ } })
 const { suggestTrackId, cleanTrackIdInput, trackIdError } = await import(tempFile.href)
 
 test('ids are suggested from file names in upper case with underscores', () => {

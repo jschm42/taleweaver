@@ -11,7 +11,6 @@ import DebugDownloadButton from './DebugDownloadButton.vue'
 import DebugNpcSocialPanel from './DebugNpcSocialPanel.vue'
 
 const props = defineProps<{
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   npc: any
   gameId?: string
   busy?: boolean

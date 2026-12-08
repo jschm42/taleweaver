@@ -56,7 +56,9 @@ const showFallbackError = computed(
   () => hasError.value && !!statusError.value && !logs.value.some((log) => log.type === 'error')
 )
 
-const backendStats = ref<any>(null)
+type AssetStat = { generated: number; reused: number }
+
+const backendStats = ref<Record<string, AssetStat> | null>(null)
 async function checkStatus() {
   try {
     const statusData = await api.getAdventureStatus(props.adventureId)
@@ -95,7 +97,7 @@ const lastStatusIndex = computed(() => {
   return lastIdx
 })
 
-const assetStats = computed(() => {
+const assetStats = computed<Record<string, AssetStat>>(() => {
   if (backendStats.value) {
     return backendStats.value
   }

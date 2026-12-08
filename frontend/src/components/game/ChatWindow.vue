@@ -914,7 +914,7 @@ async function stopVoiceRecording() {
   try {
     const { api } = await import('@/composables/useApi')
     const result = await api.transcribeAudio(audioBlob)
-    let text = result.text.trim()
+    const text = result.text.trim()
     if (text) {
       const prefix = pttPrefixSay.value ? '/say ' : ''
       if (inputText.value.trim()) {

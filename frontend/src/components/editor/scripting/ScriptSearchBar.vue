@@ -57,13 +57,15 @@ function focusSearch() {
 function onSearchKeydown(e: KeyboardEvent) {
   if (e.key !== 'Enter') return
   e.preventDefault()
-  emit(e.shiftKey ? 'prev' : 'next')
+  if (e.shiftKey) emit('prev')
+  else emit('next')
 }
 
 function onReplaceKeydown(e: KeyboardEvent) {
   if (e.key !== 'Enter') return
   e.preventDefault()
-  emit(e.ctrlKey || e.metaKey ? 'replace-all' : 'replace')
+  if (e.ctrlKey || e.metaKey) emit('replace-all')
+  else emit('replace')
 }
 
 function onBarKeydown(e: KeyboardEvent) {

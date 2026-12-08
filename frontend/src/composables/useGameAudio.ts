@@ -18,7 +18,6 @@ import { audioService } from '@/services/audioService'
 import { musicDisabled } from '@/store/musicPolicy'
 
 const FADE_STEP_MS = 50
-const STOP_FADE_SECONDS = 2
 /** Cross-fade at the loop point; tracks shorter than three times this loop natively. */
 const LOOP_OVERLAP_SECONDS = 1.5
 const UNLOCK_EVENTS = ['pointerdown', 'keydown'] as const

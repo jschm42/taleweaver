@@ -8,6 +8,7 @@
 import { ref, watch, computed, onBeforeUnmount, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import CharacterSheetModal from '@/components/game/CharacterSheetModal.vue'
+import { applyOptimisticEquip, applyOptimisticUnequip } from '@/components/game/sheet/optimisticEquipment'
 import MapModal from '@/components/game/MapModal.vue'
 import GameAudioToggle from '@/components/game/GameAudioToggle.vue'
 import QuestsModal from '@/components/game/QuestsModal.vue'
@@ -62,7 +63,6 @@ import { useGameCommandFlow } from '@/composables/useGameCommandFlow'
 import { useGameProgressState } from '@/composables/useGameProgressState'
 import { useSceneArrivalCurtain } from '@/composables/useSceneArrivalCurtain'
 import { refreshUser } from '@/store/auth'
-import { getImageUrl, getOriginalImageUrl } from '@/utils/game_icons'
 import { exitDisplayName as exitNameOf } from '@/utils/exitLabel'
 import { audioService } from '@/services/audioService'
 import { waitForSpeechToFinish } from '@/services/speechWait'
@@ -277,7 +277,6 @@ const {
   audio,
   promptSuggestions,
   worldMemories,
-  worldRumors,
   statusText,
   debugLogs,
   inventoryGlow,
@@ -800,18 +799,6 @@ const isContainerLocked = (container: any): boolean => {
   return container?.locked === true || metadata?.locked === true
 }
 
-const getContainerCodeRequirement = (container: any): string => {
-  let metadata = container?.metadata_json || {}
-  if (typeof metadata === 'string') {
-    try {
-      metadata = JSON.parse(metadata)
-    } catch {
-      metadata = {}
-    }
-  }
-  return String(container?.code_to_unlock || metadata?.code_to_unlock || '').trim()
-}
-
 const markContainerUnlockedLocally = (containerId: string) => {
   const normalized = String(containerId || '').trim().toLowerCase()
   if (!normalized) return
@@ -1244,7 +1231,7 @@ const resolveRegionTransition = (targetSceneId?: string | null): { isRegionChang
   if (!currentSectionId || !targetSectionId || currentSectionId === targetSectionId) {
     return { isRegionChange: false, targetRegionName: null }
   }
-  const targetRegionName = mapData.value?.sections?.find((s) => s.id === targetSectionId)?.label || null
+  const targetRegionName = mapData.value?.sections?.find((s: { id: string; label?: string }) => s.id === targetSectionId)?.label || null
   return { isRegionChange: true, targetRegionName }
 }
 
@@ -1528,7 +1515,7 @@ const handleContainerTakeItem = async (item: any) => {
   const itemRef = String(item?.id || item?.name || '').trim()
   if (!itemRef) return
   const isContainerSwitch = String(activeContainerEntity.value?.item_type || '').toUpperCase() === 'CONTAINER_SWITCH'
-  const keepOpen = isContainerSwitch || (activeContainerItems.value || []).length > 1
+  const keepOpen = isContainerSwitch || (activeContainer.value?.items || []).length > 1
   await runContainerAction((id) => `/container_take_item ${id} | ${itemRef}`, keepOpen)
 }
 
@@ -1630,35 +1617,6 @@ const isExitLocked = (exit: any): boolean => {
 const exitDisplayName = (exit: any): string => {
   if (!exit) return 'Exit'
   return exitNameOf(exit.label, exit.target_scene_name || resolveSceneName(String(exit.target_scene_id || exit.to || '')))
-}
-
-interface ExitLockBadge {
-  label: string
-  icon: string
-  detail: string
-}
-
-const exitLockBadge = (exit: any): ExitLockBadge | null => {
-  if (!exit || !isExitLocked(exit)) return null
-  const code = String(exit.code_to_unlock || '').trim()
-  const item = String(exit.item_to_unlock || '').trim()
-  const expr = String(exit.unlock_expression || '').trim()
-  const rule = String(exit.rule_to_unlock || '').trim()
-  const description = String(exit.lock_description || '').trim()
-
-  if (code) {
-    return { label: 'Locked by Code', icon: 'ra ra-key', detail: description || 'Requires a passcode' }
-  }
-  if (item) {
-    return { label: `Requires ${item}`, icon: 'ra ra-key', detail: description || `Requires the ${item}` }
-  }
-  if (expr) {
-    return { label: 'Guarded Exit', icon: 'ra ra-lock', detail: description || 'Protected by scripted condition' }
-  }
-  if (rule) {
-    return { label: `Rule: ${rule}`, icon: 'ra ra-scroll-unfurled', detail: description || `Requires: ${rule}` }
-  }
-  return { label: 'Locked', icon: 'ra ra-lock', detail: description || 'The way is barred' }
 }
 
 
@@ -1770,7 +1728,7 @@ const {
   emitSystemMessage,
 })
 
-const { speakLatestAssistantMessage } = useGameAutoSpeak({
+useGameAutoSpeak({
   messages,
   status,
   inputLocked,
@@ -1817,17 +1775,6 @@ const handleTrackQuest = (questId: string | null) => {
   showQuests.value = false
 }
 
-const brokenImages = ref<Record<string, boolean>>({})
-
-const handleImageError = (path?: string | null) => {
-  if (!path) return
-  brokenImages.value[path] = true
-}
-
-const showImage = (path?: string | null) => {
-  return !!path && !brokenImages.value[path]
-}
-
 useGameSessionLifecycle({
   routeId: computed(() => props.id),
   status,
@@ -1846,7 +1793,6 @@ useGameSessionLifecycle({
 
 const {
   hoveredEntity,
-  mousePos,
   tooltipImageFailed,
   contextMenu,
   tooltipStyle,
@@ -1915,12 +1861,14 @@ const {
 
 
 const handleEquipFromSheet = async (name: string, slot?: string) => {
+  applyOptimisticEquip(sheet.value, name, slot)
   sheetDirty.value = true
   const cmd = slot ? `/equip ${name} | ${slot}` : `/equip ${name}`
   await gameActionService.sendIfUnlocked(isActionInputBlocked.value, sendMessage, cmd)
 }
 
 const handleUnequipFromSheet = async (slot: string) => {
+  applyOptimisticUnequip(sheet.value, slot)
   sheetDirty.value = true
   await gameActionService.sendIfUnlocked(isActionInputBlocked.value, sendMessage, `/unequip ${slot}`)
 }
@@ -2340,7 +2288,7 @@ usePlayAgentAutoLoop()
       :tracker-hidden="isQuestTrackerHidden"
       @close="showQuests = false" 
       @track-quest="handleTrackQuest"
-      @toggle-tracker="(val) => isQuestTrackerHidden = val"
+      @toggle-tracker="(val: boolean) => isQuestTrackerHidden = val"
     />
     <WalkthroughModal
       :open="showWalkthrough"
@@ -2451,7 +2399,7 @@ usePlayAgentAutoLoop()
       :open="showGeneratorModal"
       :proposal="generatorProposal"
       @close="closeGeneratorModal"
-      @completed="(advId, title) => {
+      @completed="(_advId, title) => {
         emitSystemMessage(`SYSTEM: Adventure '${title}' successfully created and added to your archives.`)
         addNotification(`Adventure '${title}' created successfully!`, 'success')
       }"

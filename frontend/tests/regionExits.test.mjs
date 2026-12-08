@@ -9,7 +9,7 @@ const js = ts.transpileModule(source, {
 }).outputText
 const tempFile = new URL('./__temp_regionExits.mjs', import.meta.url)
 writeFileSync(tempFile, js)
-after(() => { try { unlinkSync(tempFile) } catch {} })
+after(() => { try { unlinkSync(tempFile) } catch { /* best-effort cleanup */ } })
 const { sceneRegionMap, exitTargetRegion } = await import(tempFile.href)
 
 const regions = sceneRegionMap(

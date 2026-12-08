@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
-import { Lock, Unlock, Check } from 'lucide-vue-next'
+import { Unlock, Check } from 'lucide-vue-next'
 import { getItemIcon, getTypeColor, getImageUrl } from '@/utils/game_icons'
 import InlinePromptPanel from './InlinePromptPanel.vue'
 import { parseMetadata } from './promptUtils'

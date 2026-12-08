@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import StatBar from '@/components/game/StatBar.vue'
 import NpcHoverPoster from '@/components/game/NpcHoverPoster.vue'
 import { getImageUrl, getItemIcon, hasRenderableImagePath } from '@/utils/game_icons'
-import { fixNewlines, hasNonZero } from '@/services/hoverEntityService'
+import { hasNonZero } from '@/services/hoverEntityService'
 import { formatEntityRefs } from '@/utils/entityRefs'
 import { DoorClosed, DoorClosedLocked } from 'lucide-vue-next'
 

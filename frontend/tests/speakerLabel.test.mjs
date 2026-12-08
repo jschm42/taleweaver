@@ -9,7 +9,7 @@ const js = ts.transpileModule(source, {
 }).outputText
 const tempFile = new URL('./__temp_speakerLabel.mjs', import.meta.url)
 writeFileSync(tempFile, js)
-after(() => { try { unlinkSync(tempFile) } catch {} })
+after(() => { try { unlinkSync(tempFile) } catch { /* best-effort cleanup */ } })
 const { canBeSpeakerName } = await import(tempFile.href)
 
 test('times and numbers before a colon are not speakers', () => {

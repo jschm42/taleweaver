@@ -22,7 +22,7 @@ try {
   STORY_IMAGE_TAGS = module.STORY_IMAGE_TAGS
   STORY_IMAGE_ATTRS = module.STORY_IMAGE_ATTRS
 } finally {
-  try { unlinkSync(tempStoryImagesFile) } catch {}
+  try { unlinkSync(tempStoryImagesFile) } catch { /* best-effort cleanup */ }
 }
 
 test('extractStoryImages tokenizes a captioned image and restores a figure with figcaption', () => {

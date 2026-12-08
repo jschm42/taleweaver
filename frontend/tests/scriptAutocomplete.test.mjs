@@ -25,21 +25,20 @@ writeFileSync(tempApiDefFile, apiDefJs)
 writeFileSync(tempCdnMockFile, 'export async function ensureCodeMirrorHintLoaded() { return true }\n')
 writeFileSync(tempAutoCompFile, autoCompJs)
 
-let TW_NAMESPACES, TW_ROOT_ITEMS, PROXY_ITEMS, resolveCompletionsForLine, twScriptHint
+let TW_NAMESPACES, TW_ROOT_ITEMS, resolveCompletionsForLine, twScriptHint
 
 try {
   const apiModule = await import(tempApiDefFile.href)
   TW_NAMESPACES = apiModule.TW_NAMESPACES
   TW_ROOT_ITEMS = apiModule.TW_ROOT_ITEMS
-  PROXY_ITEMS = apiModule.PROXY_ITEMS
 
   const autoModule = await import(tempAutoCompFile.href)
   resolveCompletionsForLine = autoModule.resolveCompletionsForLine
   twScriptHint = autoModule.twScriptHint
 } finally {
-  try { unlinkSync(tempApiDefFile) } catch {}
-  try { unlinkSync(tempCdnMockFile) } catch {}
-  try { unlinkSync(tempAutoCompFile) } catch {}
+  try { unlinkSync(tempApiDefFile) } catch { /* best-effort cleanup */ }
+  try { unlinkSync(tempCdnMockFile) } catch { /* best-effort cleanup */ }
+  try { unlinkSync(tempAutoCompFile) } catch { /* best-effort cleanup */ }
 }
 
 test('TW_NAMESPACES covers all primary scripting engine domains', () => {
