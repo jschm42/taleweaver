@@ -23,6 +23,7 @@ from backend.api.routes.adventures.sheet_snapshot import build_sheet_snapshot
 from backend.engine.audio.voice_casting import PROTAGONIST_VOICE_KEY, cast_adventure_voices
 from backend.engine.interaction.map_engine import MapEngine
 from backend.engine.party.party_view import mark_active_companion, mark_recruitable_npcs
+from backend.engine.rules.container_contents import contained_item_ids
 from backend.engine.rules.quest_items import mark_scene_quest_items
 from backend.engine.world.dynamic_scene_schemas import normalize_dynamic_zone
 from backend.models.adventure_template import AdventureTemplate
@@ -370,7 +371,7 @@ class AdventureLogic:
         ]
 
         entity_lookup = {str(ent.get("id")): ent for ent in merged_entities if ent.get("id")}
-        contained_ids = AdventureLogic.collect_container_item_ids(merged_entities)
+        contained_ids = contained_item_ids(merged_entities)
         scene_key = _normalized_scene_id(state.current_scene_id)
         entities: list[dict[str, Any]] = []
         for ent in merged_entities:
@@ -434,39 +435,6 @@ class AdventureLogic:
             force_complete=force_complete,
             script_context=script_context,
         )
-
-    @staticmethod
-    def extract_inventory_entity_ids(inventory: Any) -> set[str]:
-        """Extracts entity IDs from mixed inventory payloads (string IDs or dict items)."""
-        if not isinstance(inventory, list):
-            return set()
-
-        item_ids: set[str] = set()
-        for entry in inventory:
-            item_id = ""
-            if isinstance(entry, str):
-                item_id = entry.strip()
-            elif isinstance(entry, dict):
-                raw_id = entry.get("id")
-                if isinstance(raw_id, str):
-                    item_id = raw_id.strip()
-
-            if item_id:
-                item_ids.add(item_id)
-
-        return item_ids
-
-    @staticmethod
-    def collect_container_item_ids(entities: list[dict[str, Any]]) -> set[str]:
-        """Returns IDs of entities stored inside container objects."""
-        contained_ids: set[str] = set()
-        for entity in entities:
-            if str(entity.get("item_type") or "").upper() not in {"CONTAINER", "CONTAINER_SWITCH"}:
-                continue
-            contained_ids.update(
-                AdventureLogic.extract_inventory_entity_ids(entity.get("inventory"))
-            )
-        return contained_ids
 
     @staticmethod
     def hydrate_container_inventory(

@@ -147,13 +147,15 @@ async def sync_exit_rows(db: AsyncSession, state: SessionState, changeset: Scrip
                 ),
             )
         )
+        exit_type = "one_way"
         for exit_row in res.scalars().all():
+            exit_type = exit_row.exit_type or exit_type
             exit_row.is_locked = is_locked
             if lock_description is not None:
                 exit_row.lock_description = lock_description
 
         try:
-            from backend.api.routes.adventures.adventure_logic import AdventureLogic
+            from backend.api.routes.adventures.logic import AdventureLogic
             from backend.engine.interaction.map_engine import MapEngine
 
             world_map = await AdventureLogic.get_or_create_map(
@@ -165,6 +167,7 @@ async def sync_exit_rows(db: AsyncSession, state: SessionState, changeset: Scrip
                     from_scene,
                     to_scene,
                     is_locked=is_locked,
+                    exit_type=exit_type,
                 )
         except Exception as exc:
             logger.warning(

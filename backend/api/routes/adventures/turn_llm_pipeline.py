@@ -22,6 +22,7 @@ from backend.core import prompts
 from backend.core.llm_logger import log_structured_event
 from backend.engine.conversations.relations import relations_prompt_block
 from backend.engine.party.party_prompt import companion_prompt_block
+from backend.engine.rules.container_contents import contained_item_ids
 from backend.engine.rules.crafting_recipes import is_recipe
 from backend.engine.rules.game_clock import gm_time_allowed, read_clock
 from backend.engine.rules.npc_memory import npc_memory_prompt_block
@@ -234,7 +235,7 @@ class TurnLlmContextBuilder:
 
         CONSTRUCTABLE recipes are meta items; the GM only sees their (hidden) results.
         """
-        contained_item_ids = AdventureLogic.collect_container_item_ids(
+        contained_ids = contained_item_ids(
             [{"item_type": e.item_type, "inventory": e.inventory} for e in all_entities]
         )
         scene_entities = [
@@ -242,7 +243,7 @@ class TurnLlmContextBuilder:
             for e in all_entities
             if e.current_scene_id == self.manager.state.current_scene_id
             and not getattr(e, "is_in_inventory", False)
-            and str(e.id or "") not in contained_item_ids
+            and str(e.id or "") not in contained_ids
             and not is_recipe(e)
         ]
         visible = [e for e in scene_entities if not getattr(e, "is_hidden", False)]

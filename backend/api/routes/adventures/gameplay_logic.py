@@ -356,7 +356,7 @@ def _llm_error_type(exc: Exception) -> str | None:
 from backend.api.routes.adventures.turn_adventure_gen import TurnAdventureGenManager  # noqa: E402
 from backend.api.routes.adventures.turn_combat import TurnCombatManager  # noqa: E402
 from backend.api.routes.adventures.post_turn_hooks import PostTurnHooks  # noqa: E402
-from backend.api.routes.adventures.turn_guardrails import TurnGuardrailsManager  # noqa: E402
+from backend.engine.turn.guardrails import TurnGuardrailsManager  # noqa: E402
 from backend.api.routes.adventures.turn_checkpoints import TurnCheckpoints  # noqa: E402
 from backend.api.routes.adventures.respawn_flow import end_or_respawn  # noqa: E402
 from backend.api.routes.adventures.turn_interactions import TurnInteractionsManager  # noqa: E402
@@ -478,6 +478,10 @@ class GameTurnManager:
             except Exception:
                 # Don't let unhide failures break the turn; log and continue
                 logger.exception("Failed to commit entity unhide changes")
+
+    def new_llm(self, provider: str, model_category: str) -> GameMasterLLM:
+        """A ``GameMasterLLM`` for this turn's user (engine code gets its clients here)."""
+        return GameMasterLLM(self.user, provider=provider, model_category=model_category)
 
     async def _save_chat_message(self, role: str, content: str, raw: bool = False) -> ChatMessage:
         """Persist a ChatMessage and run post-save processing (unhide referenced entities).

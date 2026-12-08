@@ -13,7 +13,7 @@ from backend.engine.rules.rule_engine import EntityMovement, GameEvent, WorldEnt
 from backend.models.world_entity import WorldEntity
 
 if TYPE_CHECKING:
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+    from backend.engine.turn.host import TurnHost
 
 DEFAULT_SMALL_MODEL = "gpt-4o-mini"
 
@@ -47,7 +47,7 @@ def inventory_ids_upper(inventory: list[Any] | None) -> set[str]:
 class GuardrailBase:
     """Proxies the turn manager and offers helpers shared by every guardrail."""
 
-    manager: GameTurnManager
+    manager: TurnHost
 
     @property
     def db(self):
@@ -108,12 +108,7 @@ class GuardrailBase:
         return list(res.scalars().all())
 
     def _small_llm(self) -> tuple[Any, str]:
-        """Returns (client, model) for quick classification calls.
-
-        ``GameMasterLLM`` is resolved through gameplay_logic so tests can patch it there.
-        """
-        import backend.api.routes.adventures.gameplay_logic as gl
-
+        """Returns (client, model) for quick classification calls."""
         cfg = self.user.llm_settings or {}
         provider = (
             cfg.get("small_model_provider")
@@ -128,7 +123,7 @@ class GuardrailBase:
         model = (
             cfg.get("small_model") or cfg.get("small_model_name") or cfg.get("model") or fallback
         )
-        return gl.GameMasterLLM(self.user, provider=provider, model_category="small"), model
+        return self.manager.new_llm(provider, "small"), model
 
     @staticmethod
     def _revoke_turn_rewards(event: GameEvent) -> None:
