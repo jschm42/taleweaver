@@ -68,8 +68,9 @@ async def list_provider_models(
 ):
     """List a provider's models for a role, live when possible.
 
-    `base_url` only applies to Ollama, Stable Diffusion, ComfyUI and MiniMax and is ignored
-    otherwise. `refresh` bypasses the 10-minute cache.
+    `base_url` only applies to Ollama, Stable Diffusion and ComfyUI and is ignored
+    otherwise; Lumigen always uses the saved `lumigen_url` so the stored Bearer token
+    is never sent to a query-supplied host. `refresh` bypasses the 10-minute cache.
     """
     provider_id = provider.lower()
     if not supports_kind(provider_id, kind):
@@ -79,6 +80,8 @@ async def list_provider_models(
     target_base = base_url
     if provider_id == "custom_openai" and not target_base:
         target_base = (current_user.llm_settings or {}).get("custom_openai_url") or None
+    elif provider_id == "lumigen":
+        target_base = (current_user.t2i_settings or {}).get("lumigen_url") or None
     result = await discover_models(
         provider_id,
         kind,
@@ -110,16 +113,16 @@ class LumigenOptionsResponse(BaseModel):
 
 @router.get("/lumigen-options", response_model=LumigenOptionsResponse)
 async def list_lumigen_options(
-    base_url: Optional[str] = None,
     current_user: User = Depends(get_current_admin),
 ):
-    """Fetch Lumigen MCP profiles and categories for the Admin Images settings."""
+    """Fetch Lumigen MCP profiles and categories from the saved Lumigen URL."""
     from backend.engine.media.lumigen import DEFAULT_LUMIGEN_URL, discover_options
 
     api_key = _resolve_api_key(current_user, "lumigen")
     if not api_key:
         return LumigenOptionsResponse(error="No API key configured for Lumigen MCP.")
-    target_url = _validated_base_url("lumigen", base_url) or DEFAULT_LUMIGEN_URL
+    saved_url = (current_user.t2i_settings or {}).get("lumigen_url")
+    target_url = _validated_base_url("lumigen", saved_url) or DEFAULT_LUMIGEN_URL
     try:
         data = await discover_options(target_url, api_key)
     except Exception as exc:

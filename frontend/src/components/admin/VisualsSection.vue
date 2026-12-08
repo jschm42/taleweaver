@@ -100,7 +100,7 @@ async function fetchLumigenOptions(): Promise<void> {
   isLoadingLumigenOptions.value = true
   lumigenOptionsError.value = null
   try {
-    const res = await api.getLumigenOptions(localForm.value.lumigen_url)
+    const res = await api.getLumigenOptions()
     lumigenProfiles.value = res.profiles || []
     lumigenCategories.value = res.categories || []
     lumigenOptionsError.value = res.error || null
@@ -119,6 +119,15 @@ watch(
     }
   },
   { immediate: true },
+)
+
+watch(
+  () => props.t2iForm?.lumigen_url,
+  (nextUrl, prevUrl) => {
+    if (nextUrl !== prevUrl && usesProvider('lumigen')) {
+      void fetchLumigenOptions()
+    }
+  },
 )
 </script>
 
@@ -191,7 +200,7 @@ watch(
       <div class="space-y-4">
         <UiNotice v-if="lumigenOptionsError" tone="warn">{{ lumigenOptionsError }}</UiNotice>
         <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-          <UiField label="MCP URL">
+          <UiField label="MCP URL" hint="Save changes before refreshing options for a new URL.">
             <UiInput v-model="localForm.lumigen_url" placeholder="https://127.0.0.1:7003/mcp" class="wb-mono" />
           </UiField>
           <UiField label="Timeout (seconds)">

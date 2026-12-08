@@ -65,7 +65,6 @@ const providerOptions = computed(() =>
 /** Self-hosted endpoints whose discovered model list depends on the configured URL. */
 const modelBaseUrl = computed((): string => {
   if (provider.value === 'comfyui') return form.value.comfyui_url || ''
-  if (provider.value === 'lumigen') return form.value.lumigen_url || ''
   if (provider.value === 'ollama') return form.value.ollama_url || ''
   if (provider.value === 'stable_diffusion') return form.value.stable_diffusion_url || ''
   return ''

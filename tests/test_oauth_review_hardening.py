@@ -598,3 +598,33 @@ async def test_static_mcp_token_rejects_deactivated_user(client, setup_test_db):
         json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
     )
     assert res.status_code == 401
+
+
+async def test_discover_oauth_authorization_server_redacts_url_in_debug_log(monkeypatch, caplog):
+    import logging
+
+    from backend.core import oauth_common
+
+    oauth_common._JSON_CACHE.clear()
+    secret_issuer = "https://user:super-secret@issuer.example/realms/tw"
+    seen_urls: list[str] = []
+
+    async def fake_fetch_json(url: str, **_kwargs):
+        seen_urls.append(url)
+        if url.endswith("/.well-known/oauth-authorization-server"):
+            raise RuntimeError(f"Connection failed for {url}")
+        return {"issuer": secret_issuer, "jwks_uri": "https://issuer.example/jwks"}
+
+    monkeypatch.setattr(oauth_common, "fetch_json", fake_fetch_json)
+
+    with caplog.at_level(logging.DEBUG, logger="backend.core.oauth_common"):
+        meta = await oauth_common.discover_oauth_authorization_server(secret_issuer)
+
+    assert meta["jwks_uri"] == "https://issuer.example/jwks"
+    assert seen_urls == [
+        f"{secret_issuer}/.well-known/oauth-authorization-server",
+        f"{secret_issuer}/.well-known/openid-configuration",
+    ]
+    assert "/.well-known/oauth-authorization-server" in caplog.text
+    assert "super-secret" not in caplog.text
+    assert "issuer.example" not in caplog.text
