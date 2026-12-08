@@ -121,6 +121,55 @@ async def test_nameless_character_and_full_library_are_rejected(client, monkeypa
     assert full.status_code == 400
 
 
+@pytest.mark.asyncio
+async def test_skills_are_saved_with_the_sheet(client):
+    # Arrange
+    headers = await _user("lib_skills")
+    created = await _create(client, headers)
+    talent = {"id": "PICK_LOCKS", "name": "Pick locks", "on_use_script": "tw.vars.set('x', 1)"}
+    attack = {"id": "BACKSTAB", "name": "Backstab", "on_success_script": "pass"}
+
+    # Act
+    resp = await client.put(
+        f"{API}/{created['id']}",
+        json={"sheet": {"name": "Ilva", "talents": [talent], "special_actions": [attack]}},
+        headers=headers,
+    )
+
+    # Assert
+    assert resp.status_code == 200, resp.text
+    sheet = resp.json()["sheet"]
+    assert [t["id"] for t in sheet["talents"]] == ["PICK_LOCKS"]
+    assert [a["id"] for a in sheet["special_actions"]] == ["BACKSTAB"]
+
+
+@pytest.mark.parametrize(
+    "skills",
+    [
+        {"talents": [{"id": "BAD", "name": "Bad", "on_use_script": "def ("}]},
+        {"special_actions": [{"id": "BAD", "name": "Bad", "on_failure_script": "if"}]},
+        {"talents": [{"id": "SAME", "name": "A"}, {"id": "same", "name": "B"}]},
+    ],
+)
+@pytest.mark.asyncio
+async def test_broken_skills_are_rejected_on_create_and_update(client, skills):
+    # Arrange
+    headers = await _user("lib_bad_skills")
+    created = await _create(client, headers)
+
+    # Act
+    new = await client.post(API, json={"sheet": {"name": "X", **skills}}, headers=headers)
+    updated = await client.put(
+        f"{API}/{created['id']}", json={"sheet": {"name": "X", **skills}}, headers=headers
+    )
+    stored = await client.get(f"{API}/{created['id']}", headers=headers)
+
+    # Assert
+    assert new.status_code == 400
+    assert updated.status_code == 400
+    assert stored.json()["sheet"]["name"] == "Ilva"
+
+
 # --- portraits --------------------------------------------------------------------------------
 
 

@@ -24,6 +24,7 @@ from backend.api.routes import (
     user_character_portrait_prompt,
 )
 from backend.api.routes.user_character_access import owned_character
+from backend.api.routes.user_character_skills import check_skills
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.engine.adventures.entity_bundle import (
@@ -76,6 +77,7 @@ def _new_sheet(raw: dict[str, Any], character_id: str) -> dict[str, Any]:
     sheet = library_sheet({**raw, "profile_image": None}, character_id)
     if not sheet:
         raise HTTPException(status_code=400, detail="A character needs a name.")
+    check_skills(sheet)
     return sheet
 
 
@@ -130,6 +132,7 @@ async def update_character(
     sheet = library_sheet({**payload.sheet, "profile_image": portrait}, character.id)
     if not sheet:
         raise HTTPException(status_code=400, detail="A character needs a name.")
+    check_skills(sheet)
     character.sheet = sheet
     await db.commit()
     await db.refresh(character)

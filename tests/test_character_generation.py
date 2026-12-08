@@ -445,20 +445,25 @@ async def test_editor_generates_only_the_requested_parts(client, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_library_generation_ignores_items_and_combat(client, monkeypatch):
+async def test_library_generation_makes_combat_skills_but_no_items(client, monkeypatch):
     # Arrange
     await _seed()
-    structured = AsyncMock(return_value=DRAFT)
+    structured = AsyncMock(side_effect=[DRAFT, COMBAT])
     monkeypatch.setattr(_FakeLLM, "aexecute_complex_task", structured)
 
     # Act
     response = await client.post(
         "/api/characters/generate/sheet",
-        json={"prompt": "a thief", "parts": ["items", "combat"]},
+        json={"prompt": "a thief", "parts": ["profile", "items", "combat"]},
         headers=_headers("gen_author"),
     )
 
     # Assert
     assert response.status_code == 200, response.text
-    assert structured.await_count == 1
-    assert response.json()["name"] == "Quill"
+    sheet = response.json()
+    assert structured.await_count == 2
+    assert sheet["name"] == "Quill"
+    assert sheet["special_actions"][0]["id"] == "BACKSTAB"
+    assert sheet["talents"][0]["id"] == "PICK_LOCKS"
+    assert "starting_inventory" not in sheet and "starting_equipment" not in sheet
+    assert "ADVENTURE SETTING" not in structured.call_args_list[1].args[1]

@@ -36,7 +36,7 @@ class TalentsUpdateRequest(BaseModel):
     talents: list[TalentSchema] = Field(default_factory=list, max_length=MAX_TALENTS)
 
 
-def _syntax_errors(talent: dict[str, Any]) -> list[str]:
+def talent_syntax_errors(talent: dict[str, Any]) -> list[str]:
     script = talent.get("on_use_script") or ""
     guard = talent.get("unlock_guard_expression") or ""
     errors = [f"on_use_script: {e}" for e in SafeAstInterpreter.check_syntax(script)]
@@ -55,7 +55,7 @@ def _serialize_talent(talent: TalentSchema) -> dict[str, Any]:
             data[field] = _sanitize_editor_id(value, field)
         else:
             data.pop(field, None)
-    errors = _syntax_errors(data)
+    errors = talent_syntax_errors(data)
     if errors:
         raise HTTPException(status_code=400, detail=f"{data['id']}: " + "; ".join(errors))
     return data

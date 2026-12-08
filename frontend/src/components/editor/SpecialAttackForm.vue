@@ -27,11 +27,16 @@ import {
 
 export type SpecialAttackDraft = SpecialAttack & { effects: SpecialEffect[]; _key: number }
 
-const props = defineProps<{
-  isProtagonist: boolean
-  referenceOptions?: Array<{ id: string; name?: string; type?: string }>
-  takenIds?: Iterable<string>
-}>()
+const props = withDefaults(
+  defineProps<{
+    isProtagonist: boolean
+    referenceOptions?: Array<{ id: string; name?: string; type?: string }>
+    takenIds?: Iterable<string>
+    /** Offer "Starts locked" (its unlock conditions name adventure entities). */
+    allowLock?: boolean
+  }>(),
+  { referenceOptions: undefined, takenIds: undefined, allowLock: true },
+)
 
 const draft = defineModel<SpecialAttackDraft>({ required: true })
 const showScripts = ref(!!(draft.value.on_success_script || draft.value.on_failure_script || draft.value.on_success_text || draft.value.on_failure_text))
@@ -232,7 +237,7 @@ function validAmount(amount: string): boolean {
     </UiField>
 
     <!-- Unlocking (protagonist only) -->
-    <div v-if="props.isProtagonist" class="space-y-4 md:col-span-2">
+    <div v-if="props.isProtagonist && props.allowLock" class="space-y-4 md:col-span-2">
       <UiCheckbox :model-value="!!draft.is_locked" label="Starts locked" @update:model-value="(v) => (draft.is_locked = v)" />
       <template v-if="draft.is_locked">
         <HardRuleTriggersEditor

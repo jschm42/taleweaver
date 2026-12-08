@@ -1,4 +1,9 @@
 <script setup lang="ts">
+/**
+ * A character's talents. In an adventure they save with their own button (the server checks
+ * the scripts); in draft mode (the "My characters" editor) every change goes to the parent's
+ * draft as `update:talents` and the sheet saves them with the rest.
+ */
 import { computed, ref, watch } from 'vue'
 import { ChevronDown, ChevronRight, Lock, Plus, Save, Sparkles, Trash2 } from 'lucide-vue-next'
 import type { Talent } from '@/types'
@@ -18,16 +23,26 @@ const SCHEMA_KEYS: Array<keyof Talent> = [
   'unlock_required_defeated_npc_id', 'unlock_guard_expression', 'unlock_text',
 ]
 
-const props = defineProps<{
-  adventureId: string
-  /** The character whose talents these are. */
-  characterId: string
-  ownerName: string
-  talents: Talent[]
-  referenceOptions?: Array<{ id: string; name?: string; type?: string }>
-}>()
+const props = withDefaults(
+  defineProps<{
+    adventureId?: string
+    /** The character whose talents these are. */
+    characterId: string
+    ownerName: string
+    talents: Talent[]
+    referenceOptions?: Array<{ id: string; name?: string; type?: string }>
+    /** No own save button: changes go to the parent's draft (`update:talents`). */
+    draftMode?: boolean
+  }>(),
+  { adventureId: '', referenceOptions: undefined, draftMode: false },
+)
 
-const emit = defineEmits<{ saved: [talents: Talent[]] }>()
+const emit = defineEmits<{
+  saved: [talents: Talent[]]
+  'update:talents': [talents: Talent[]]
+  /** Draft mode: the list has problems that block saving. */
+  invalid: [invalid: boolean]
+}>()
 
 let keyCounter = 0
 const drafts = ref<TalentDraft[]>([])
@@ -71,11 +86,24 @@ function toDraft(talent: Talent): TalentDraft {
   }
 }
 
+// Draft mode: the list last handed to the parent (serialized), so its echo does not reload.
+let lastSent = ''
+
 // Keyed by content so parents may pass freshly built arrays without wiping unsaved edits.
-watch(() => JSON.stringify(props.talents ?? []), () => {
+watch(() => JSON.stringify(props.talents ?? []), (incoming) => {
+  if (props.draftMode && incoming === lastSent) return
   drafts.value = (props.talents ?? []).map(toDraft)
   expanded.value = null
+  lastSent = serializedDrafts()
 }, { immediate: true })
+
+watch(drafts, () => {
+  if (!props.draftMode) return
+  const current = serializedDrafts()
+  if (current === lastSent) return
+  lastSent = current
+  emit('update:talents', JSON.parse(current) as Talent[])
+}, { deep: true })
 
 function addTalent(presetName?: string): void {
   if (drafts.value.length >= MAX_TALENTS) return
@@ -134,8 +162,14 @@ function serialize(d: TalentDraft): Talent {
   }
 }
 
+function serializedDrafts(): string {
+  return JSON.stringify(drafts.value.map(serialize))
+}
+
+watch(() => problems.value.length > 0, (invalid) => emit('invalid', invalid), { immediate: true })
+
 async function save(): Promise<void> {
-  if (problems.value.length) return
+  if (problems.value.length || !props.adventureId) return
   saving.value = true
   error.value = ''
   savedNote.value = ''
@@ -204,11 +238,13 @@ function summary(d: TalentDraft): string {
         v-model="drafts[idx]"
         :reference-options="referenceOptions"
         :taken-ids="drafts.filter((o) => o._key !== d._key).map((o) => o.id)"
+        :allow-lock="!draftMode"
       />
     </article>
 
     <div class="flex flex-wrap items-center gap-3">
       <button
+        v-if="!draftMode"
         type="button"
         class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 disabled:opacity-40"
         :disabled="saving || problems.length > 0"

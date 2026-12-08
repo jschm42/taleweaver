@@ -9,10 +9,15 @@ import { EDITOR_ID_PREFIXES, MAX_EDITOR_ID_LENGTH } from '@/utils/editor_utils'
 
 export type TalentDraft = Talent & { _key: number }
 
-defineProps<{
-  referenceOptions?: Array<{ id: string; name?: string; type?: string }>
-  takenIds?: Iterable<string>
-}>()
+withDefaults(
+  defineProps<{
+    referenceOptions?: Array<{ id: string; name?: string; type?: string }>
+    takenIds?: Iterable<string>
+    /** Offer "Starts locked" (its unlock conditions name adventure entities). */
+    allowLock?: boolean
+  }>(),
+  { referenceOptions: undefined, takenIds: undefined, allowLock: true },
+)
 
 const draft = defineModel<TalentDraft>({ required: true })
 
@@ -105,7 +110,7 @@ const unlockRule = computed<HardRule>({
       />
     </div>
 
-    <div class="md:col-span-2 space-y-2">
+    <div v-if="allowLock" class="md:col-span-2 space-y-2">
       <label class="flex items-center gap-2 text-slate-300 font-bold">
         <input v-model="draft.is_locked" type="checkbox" class="accent-violet-500" /> Starts locked
       </label>

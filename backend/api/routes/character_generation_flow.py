@@ -1,7 +1,7 @@
 """Runs the AI character tasks for the library and the editor's characters.
 
 Prompts and schemas: ``engine/characters/sheet_generator.py`` (profile and stats) and
-``sheet_parts.py`` (starting items and combat skills, editor only). All tasks use the small
+``sheet_parts.py`` (starting items, editor only; combat skills). All tasks use the small
 model and store nothing; the caller returns the result to the form's draft.
 """
 
@@ -47,7 +47,7 @@ logger = logging.getLogger(__name__)
 class CharacterGenerateRequest(BaseModel):
     prompt: str = Field("", max_length=MAX_PROMPT_LENGTH)
     name: str = Field("", max_length=100)
-    # What to generate: profile, stats, items, combat (the last two in an adventure only).
+    # What to generate: profile, stats, items (in an adventure only), combat.
     parts: list[str] = Field(default_factory=lambda: list(DEFAULT_PARTS), max_length=4)
     # The form's current sheet: the items and combat parts build on it.
     sheet: dict[str, Any] = Field(default_factory=dict)

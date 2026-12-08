@@ -120,6 +120,8 @@ export const characterLibraryService = {
 /** AI help for "My characters": no adventure, so no setting switch. */
 export const libraryCharacterGenerator: CharacterGenerator = {
   withSetting: false,
+  // No adventure, so no starting items: those come from each adventure's kit.
+  parts: ['profile', 'stats', 'combat'],
   generate: (request) => characterLibraryService.generate(request),
   suggest: (request) => characterLibraryService.suggestIdea(request),
 }

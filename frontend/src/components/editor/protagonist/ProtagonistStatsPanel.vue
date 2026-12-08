@@ -2,10 +2,14 @@
 import UiField from '@/components/ui/UiField.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSection from '@/components/ui/UiSection.vue'
-import type { AdventureCharacter } from '@/types/heroes'
+import type { HeroPreset } from '@/types/heroes'
 
-/** Resources, attributes, armor and experience of one character (part of its draft). */
-const character = defineModel<AdventureCharacter>({ required: true })
+/**
+ * Resources, attributes, armor and experience of one character (part of its draft). Library
+ * characters have no experience: `showProgress` false hides it.
+ */
+const character = defineModel<HeroPreset & { exp?: number }>({ required: true })
+withDefaults(defineProps<{ showProgress?: boolean }>(), { showProgress: true })
 
 type StatKey = 'hp' | 'stamina' | 'mana' | 'strength' | 'dexterity' | 'intelligence' | 'wisdom' | 'charisma' | 'armor_class' | 'exp'
 
@@ -34,7 +38,7 @@ const ATTRIBUTES: StatDef[] = [
 const EXPERIENCE: StatDef = { key: 'exp', label: 'Experience', min: 0, max: 9999999 }
 
 function errorOf(stat: StatDef): string | null {
-  const value = character.value[stat.key]
+  const value = character.value[stat.key] ?? 0
   const valid = Number.isInteger(value) && value >= stat.min && value <= stat.max
   return valid ? null : `${stat.min}–${stat.max}`
 }
@@ -67,7 +71,7 @@ function setValue(stat: StatDef, raw: string | number | null): void {
       </div>
     </UiSection>
 
-    <UiSection title="Progress" class="border-t border-wb-line pt-6">
+    <UiSection v-if="showProgress" title="Progress" class="border-t border-wb-line pt-6">
       <div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
         <UiField :label="EXPERIENCE.label" hint="Starting experience points." :error="errorOf(EXPERIENCE)">
           <UiInput :model-value="String(character.exp)" type="number" :min="EXPERIENCE.min" @update:model-value="setValue(EXPERIENCE, $event)" />

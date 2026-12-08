@@ -1,6 +1,7 @@
-"""AI help for a library character (no adventure, so no setting): a sheet from a description
-and a description idea. Nothing is stored; the "My characters" editor puts the result into
-its draft."""
+"""AI help for a library character (no adventure, so no setting and no starting items): the
+profile, stats and combat skills (special attacks and talents) from a description, and a
+description idea. Nothing is stored; the "My characters" editor puts the result into its
+draft."""
 
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ router = APIRouter()
 async def generate_character_sheet(
     payload: CharacterGenerateRequest, current_user: User = Depends(get_current_user)
 ) -> dict[str, Any]:
-    return await generate_sheet(current_user, payload, GenerationContext())
+    return await generate_sheet(current_user, payload, GenerationContext(allow_combat=True))
 
 
 @router.post("/generate/idea", response_model=CharacterIdeaResponse)

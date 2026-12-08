@@ -1,4 +1,9 @@
 <script setup lang="ts">
+/**
+ * Special attacks of a character or NPC. In an adventure they save with their own button or
+ * the entity form (the server checks the scripts); in draft mode (the "My characters" editor)
+ * every change goes to the parent's draft as `update:attacks` and the sheet saves them.
+ */
 import { computed, ref, watch } from 'vue'
 import { ChevronDown, ChevronRight, Lock, Plus, Save, Trash2 } from 'lucide-vue-next'
 import type { SpecialAttack } from '@/types'
@@ -35,17 +40,25 @@ const SCHEMA_KEYS: Array<keyof SpecialAttack> = [
   'unlock_text', 'on_success_script', 'on_success_text', 'on_failure_script', 'on_failure_text',
 ]
 
-const props = defineProps<{
-  adventureId: string
-  targetType: SpecialAttackOwner
-  targetId: string
-  ownerName: string
-  attacks: SpecialAttack[]
-  referenceOptions?: Array<{ id: string; name?: string; type?: string }>
-}>()
+const props = withDefaults(
+  defineProps<{
+    adventureId?: string
+    targetType: SpecialAttackOwner
+    targetId: string
+    ownerName: string
+    attacks: SpecialAttack[]
+    referenceOptions?: Array<{ id: string; name?: string; type?: string }>
+    /** No own save button: changes go to the parent's draft (`update:attacks`). */
+    draftMode?: boolean
+  }>(),
+  { adventureId: '', referenceOptions: undefined, draftMode: false },
+)
 
 const emit = defineEmits<{
   saved: [attacks: SpecialAttack[]]
+  'update:attacks': [attacks: SpecialAttack[]]
+  /** Draft mode: the list has problems that block saving. */
+  invalid: [invalid: boolean]
 }>()
 
 let keyCounter = 0
@@ -108,10 +121,20 @@ function toDraft(attack: SpecialAttack): SpecialAttackDraft {
 const loaded = ref('')
 
 watch(() => `${props.targetId}:${JSON.stringify(props.attacks ?? [])}`, () => {
+  // Draft mode: the parent echoes what this editor sent; keep the open drafts then.
+  if (props.draftMode && JSON.stringify(props.attacks ?? []) === loaded.value) return
   drafts.value = (props.attacks ?? []).map(toDraft)
   expanded.value = null
   loaded.value = serializedDrafts()
 }, { immediate: true })
+
+watch(drafts, () => {
+  if (!props.draftMode) return
+  const current = serializedDrafts()
+  if (current === loaded.value) return
+  loaded.value = current
+  emit('update:attacks', JSON.parse(current) as SpecialAttack[])
+}, { deep: true })
 
 function addAttack(presetName?: string): void {
   if (drafts.value.length >= MAX_ATTACKS) return
@@ -181,15 +204,18 @@ function serializedDrafts(): string {
   return JSON.stringify(drafts.value.map(serialize))
 }
 
+watch(() => problems.value.length > 0, (invalid) => emit('invalid', invalid), { immediate: true })
+
 async function persist(): Promise<SpecialAttack[]> {
   if (problems.value.length) throw new Error(problems.value[0])
+  if (!props.adventureId) throw new Error('No adventure to save the attacks to.')
   const saved = await specialAttackService.save(props.adventureId, props.targetType, props.targetId, drafts.value.map(serialize))
   loaded.value = serializedDrafts()
   return saved
 }
 
 // Inside the entity form, "Save changes" saves the attacks; elsewhere the own button does.
-const embedded = useEntitySubform({
+const embedded = props.draftMode || useEntitySubform({
   label: 'Special attacks',
   isDirty: () => serializedDrafts() !== loaded.value,
   error: () => problems.value[0] ?? null,
@@ -262,6 +288,7 @@ function summary(d: SpecialAttackDraft): string {
           :is-protagonist="targetType === 'protagonist'"
           :reference-options="referenceOptions"
           :taken-ids="drafts.filter((o) => o._key !== d._key).map((o) => o.id)"
+          :allow-lock="!draftMode"
         />
       </div>
     </article>

@@ -327,6 +327,12 @@ adventure (scenes, entities, quests, awards, sequences, cut-scenes, presets; the
 is fine). The last check is a heuristic, so library talents keep upper-case string literals for
 ids. The selection card lists left-out talents as "Not available here".
 
+Library talents and special attacks are edited on the "My characters" Combat tab (section 6.4)
+without unlock conditions, since those name entities of one adventure; `create` and `update`
+reject a sheet whose talent or special-attack scripts or unlock guards do not compile or whose
+ids repeat within a list (`api/routes/user_character_skills.py`, the same checks as the
+adventure editor's talent and special-action endpoints).
+
 ### 5.5 Portrait redraw
 
 With `redraw_portrait: true` (library hero, `allow_portrait_redraw`, image generation configured)
@@ -368,15 +374,15 @@ Routes: `backend/api/routes/user_characters.py` (CRUD, duplicate, `.twe`),
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET/POST /api/characters` | list (last changed first) / create (`{sheet}`, a name is required) |
-| `GET/PUT/DELETE /api/characters/{id}` | read / update / delete (owner only, else `404`) |
+| `GET/POST /api/characters` | list (last changed first) / create (`{sheet}`, a name is required; `400` for broken talent or special-attack scripts, section 5.4) |
+| `GET/PUT/DELETE /api/characters/{id}` | read / update (same checks as create) / delete (owner only, else `404`) |
 | `POST /api/characters/{id}/duplicate` | copy incl. portrait, name gets " (copy)" |
 | `POST /api/characters/{id}/portrait/generate` | draw the portrait with `{image_style?, prompt?, use_advanced_model?}` |
 | `POST /api/characters/{id}/portrait/suggest-prompt` | AI image prompt from the stored sheet, or `{prompt}` improved; returns `{prompt}`, nothing is stored |
 | `POST /api/characters/{id}/portrait/upload` | upload a portrait (Pillow check, PNG/JPEG/WEBP, at most 8 MB) |
 | `GET /api/characters/{id}/export` | `.twe` download |
 | `POST /api/characters/import` | `.twe` upload, creates a new library character; returns `warnings` |
-| `POST /api/characters/generate/sheet` | AI sheet from `{prompt, name}` (section 6.5); nothing is stored |
+| `POST /api/characters/generate/sheet` | AI sheet from `{prompt, name, parts?, sheet?}` (section 6.5); nothing is stored |
 | `POST /api/characters/generate/idea` | AI description idea, or an improved `{prompt}`; returns `{text}` |
 
 The client never sets `profile_image`: `PUT` keeps the stored portrait, which changes only
@@ -413,9 +419,14 @@ A Workbench page outside the adventure editor, linked from the portal sidebar ("
   backstory or else the teaser, cut to 320 characters at a word and to six lines)) and a table (`CharacterTable.vue`: portrait, name and role, tags, vitals,
   attributes, last change; sorted by name or last change). Filters: part of the name and tags a
   character must all carry (`characterFilter.ts`).
-- `/characters/:characterId` (`components/characters/CharacterEditor.vue`): the hero form of the
-  adventure editor (`HeroPresetForm.vue`) as a draft saved through the save bar; "Export .twe",
-  "Duplicate", "Delete character"; portrait upload and "Draw" with the style picker
+- `/characters/:characterId` (`components/characters/CharacterEditor.vue`): laid out like a
+  character page of the adventure editor, one tab per part (tab in `?panel=`): **General** (the
+  hero form `HeroPresetForm.vue` with AI generation), **Stats** (`ProtagonistStatsPanel.vue`
+  without experience) and **Combat** (`CharacterSkillsPanel.vue`: the editor's special attack and
+  talent editors in draft mode, without "Starts locked"). There are no equipment, inventory or
+  trigger tabs: each adventure's kit equips a library character. The whole sheet is one draft
+  saved through the save bar (switching tabs keeps it); problems in the skill lists block the
+  save. "Export .twe", "Duplicate", "Delete character"; portrait upload and "Draw" with the style picker
   (`CharacterPortraitModal.vue`: the admin style catalog plus free text, an optional prompt and
   the advanced image model switch). Portrait actions need saved changes first.
 
@@ -433,7 +444,8 @@ idea" / "Improve description" writes or enriches that text, and "Generate" fills
 the editor the author picks the parts: **Profile** (name, kept when the form has one, role,
 teaser, description, goal, personality, appearance keywords, tags), **Stats** (vitals and
 attributes), **Equipment & inventory** and **Combat** (special attacks and talents); chat-mode
-adventures offer the profile only. Library characters always get profile and stats. Filled
+adventures offer the profile only. Library characters offer **Profile**, **Stats** and
+**Combat** (no items: they never carry any). Filled
 parts are replaced only after a confirmation; nothing is stored until the save bar saves. Id,
 portrait and voice stay. While a request runs, the form's fields are locked; a click on the
 portrait shows it in full size.
@@ -450,8 +462,8 @@ holds only the keys of the requested parts. Without a configured model the endpo
 `.../heroes/idea`, owner only, `editing/hero_generate_routes.py`) the texts use the adventure's
 language and prefer its known tags; the switch **Use the adventure's setting** (`use_setting`,
 default on) adds title, tone, teaser, plot and world rules, so the character fits the world.
-Library characters have no setting, use the language of the description and ignore `items` /
-`combat`.
+Library characters have no setting, use the language of the description and ignore `items`;
+their combat skills are built from the character alone.
 
 The "Draw a portrait" dialog of a library character has the same help for the image prompt:
 "Suggest prompt" writes one from the saved sheet (name, role, description, appearance
