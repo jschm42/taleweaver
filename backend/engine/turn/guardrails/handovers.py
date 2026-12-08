@@ -21,8 +21,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from backend.api.routes.adventures.guardrails.removals import _ENGINE_PROMPT, _find_carried
 from backend.engine.rules.rule_engine import GameEvent, ItemHandover
+from backend.engine.turn.guardrails.removals import _ENGINE_PROMPT, _find_carried
 
 logger = logging.getLogger(__name__)
 

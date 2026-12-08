@@ -97,7 +97,7 @@ async def test_guard_reveals_hidden_npc_only_when_true(passed, expected):
         with (
             patch.object(logic, "_build_script_context", AsyncMock(return_value=object())),
             patch(
-                "backend.api.routes.adventures.guardrails.npc_reveal.SwitchService.evaluate_gate_expression",
+                "backend.engine.turn.guardrails.npc_reveal.SwitchService.evaluate_gate_expression",
                 return_value=(passed, None),
             ),
         ):

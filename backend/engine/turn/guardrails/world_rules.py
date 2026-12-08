@@ -7,10 +7,10 @@ from typing import Any
 
 from sqlalchemy import select
 
-from backend.api.routes.adventures.guardrails.base import inventory_ids_upper
 from backend.engine.interaction.switch_service import SwitchService
 from backend.engine.party.party_state import read_party
 from backend.engine.rules.rule_engine import GameEvent
+from backend.engine.turn.guardrails.base import inventory_ids_upper
 from backend.models.world_entity import WorldEntity
 
 logger = logging.getLogger(__name__)

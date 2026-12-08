@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.combat.unlocks import unlock_message
+from backend.engine.rules.action_unlocks import unlock_message
 from backend.models.world_entity import WorldEntity
 
 

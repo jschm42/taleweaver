@@ -6,10 +6,8 @@ import logging
 
 from pydantic import BaseModel, Field
 
-from backend.api.routes.adventures.guardrails.base import item_id_upper
-from backend.api.routes.adventures.guardrails.npc_reveal import NpcRevealGuardMixin
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.core.prompts import HIDDEN_ENTITY_DISCOVERY_SYSTEM_PROMPT
+from backend.engine.rules.container_contents import contained_item_ids
 from backend.engine.rules.crafting_recipes import (
     craft_only_result_ids,
     is_recipe,
@@ -17,6 +15,8 @@ from backend.engine.rules.crafting_recipes import (
 )
 from backend.engine.rules.reveal_policy import entity_is_script_only
 from backend.engine.rules.rule_engine import GameEvent
+from backend.engine.turn.guardrails.base import item_id_upper
+from backend.engine.turn.guardrails.npc_reveal import NpcRevealGuardMixin
 from backend.models.world_entity import WorldEntity
 
 logger = logging.getLogger(__name__)
@@ -71,7 +71,7 @@ class RevealGuardMixin(NpcRevealGuardMixin):
 
         Never: recipes, craft-only results, and ingredients a crafting already used up.
         """
-        contained = AdventureLogic.collect_container_item_ids(
+        contained = contained_item_ids(
             [{"item_type": e.item_type, "inventory": e.inventory} for e in entities]
         )
         never = craft_only_result_ids(entities) | used_up_ingredient_ids(

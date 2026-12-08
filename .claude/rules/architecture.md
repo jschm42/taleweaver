@@ -85,6 +85,7 @@ graph TD
 * Results are surfaced transparently to the user as system event messages.
 
 ### Pass 1.5: Rule Validation & Reversion (Critical Guardrail)
+* **Location**: the guardrails live in `backend/engine/turn/guardrails/` (`TurnGuardrailsManager`, one mixin per check; the `guardrails/...` paths below are relative to `backend/engine/turn/`). They reach the turn manager only through the `TurnHost` protocol (`engine/turn/host.py`, e.g. `new_llm` for small-model checks), never by importing `gameplay_logic`.
 * **Design Rule**: Never parse freeform text to identify which entity or container the player is interacting with.
 * Instead, systematically inspect any state updates requested by the LLM in Pass 1:
   * **Sequence Soft Rules** (`guardrails/soft_rules.py`, `engine/rules/soft_rules.py`): sequences may declare `soft_rules` (`id`, natural-language `condition`, `script`, `text`, `guard_expression`, `max_triggers`). Pass 1 only sees `{id, condition}` of the active sequence's open rules and reports fulfilled ones in `triggered_soft_rule_ids`; Pass 1.5 runs first in the chain, checks sequence scope, trigger limit (`entity_states["__soft_rule_counts__"]`) and guard, then executes the script. Rejected rules are dropped silently (not violations).
@@ -177,6 +178,9 @@ Domain logic lives in subpackages; new modules go into the matching one instead 
 | `media/` | Image generation, image prompts, BFL payloads. |
 | `audio/` | TTS engine and helpers, voice casting, ElevenLabs, OpenAI-compatible speech servers (`openai_compatible_tts.py`). |
 | `debug_commands/` | `/debug` commands and the debug engine. |
+| `turn/` | Turn pipeline parts free of HTTP: the Pass 1.5 guardrails (`turn/guardrails/`) and the `TurnHost` protocol they use to reach the turn manager. The rest of the pipeline still lives in `backend/api/routes/adventures/` and moves here step by step. |
+
+**Layer rule**: `backend/engine`, `backend/core`, `backend/models` and `backend/schemas` never import `backend.api` (also not lazily inside a function). `tests/test_layering.py` enforces it; the crossings that still exist are listed there in `KNOWN_API_IMPORTS`, a list that may only shrink. Code the engine needs from a route module moves into the engine instead.
 
 ---
 

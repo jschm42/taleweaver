@@ -20,6 +20,7 @@ tests = [
     "test_world_manifesto.py",
     "test_script_sandbox.py",
     "test_migration_heads.py",
+    "test_layering.py",
 ]
 sources = [
     "backend/init_db.py",
@@ -129,7 +130,7 @@ sources = [
     "backend/api/routes/adventures/sheet_snapshot.py",
     "backend/api/routes/adventures/gameplay*.py",
     "backend/api/routes/adventures/turn_*.py",
-    "backend/api/routes/adventures/guardrails/*",
+    "backend/engine/turn/*",
     "backend/api/routes/adventures/*_flow.py",
     "backend/api/routes/adventures/dialog_*.py",
     "backend/api/routes/adventures/cutscene_routes.py",
@@ -166,6 +167,7 @@ sources = [
 [suites.items]
 description = "Items, containers, switches, exits, crafting"
 tests = [
+    "test_script_exit_map_sync.py",
     "test_container_*.py",
     "test_item_*.py",
     "test_constructable.py",
@@ -186,11 +188,11 @@ tests = [
     "test_trigger_movements.py",
 ]
 sources = [
-    "backend/api/routes/adventures/guardrails/containers.py",
-    "backend/api/routes/adventures/guardrails/crafting.py",
-    "backend/api/routes/adventures/guardrails/items.py",
-    "backend/api/routes/adventures/guardrails/locks.py",
-    "backend/api/routes/adventures/guardrails/exits.py",
+    "backend/engine/turn/guardrails/containers.py",
+    "backend/engine/turn/guardrails/crafting.py",
+    "backend/engine/turn/guardrails/items.py",
+    "backend/engine/turn/guardrails/locks.py",
+    "backend/engine/turn/guardrails/exits.py",
     "backend/api/routes/adventures/container_*.py",
     "backend/api/routes/adventures/entity_transfer_service.py",
     "backend/api/routes/adventures/session_items.py",
@@ -227,8 +229,8 @@ sources = [
     "backend/engine/scripting/npc_*.py",
     "backend/engine/scripting/party_proxy.py",
     "backend/api/routes/adventures/handover_flow.py",
-    "backend/api/routes/adventures/guardrails/handover*.py",
-    "backend/api/routes/adventures/guardrails/npc_reveal.py",
+    "backend/engine/turn/guardrails/handover*.py",
+    "backend/engine/turn/guardrails/npc_reveal.py",
 ]
 
 [suites.combat]

@@ -10,8 +10,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from backend.api.routes.adventures.guardrails.base import entity_view
 from backend.core.prompts import INSPECT_SEARCH_INTENT_GUARD_SYSTEM_PROMPT
+from backend.engine.turn.guardrails.base import entity_view
 
 logger = logging.getLogger(__name__)
 

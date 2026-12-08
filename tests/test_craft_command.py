@@ -3,12 +3,12 @@
 import pytest
 
 from backend.api.routes.adventures.gameplay_logic import GameTurnManager
-from backend.api.routes.adventures.guardrails.crafting import (
+from backend.engine.interaction.command_parser import CommandParser
+from backend.engine.turn.guardrails.crafting import (
     CRAFT_NO_MATCH_MESSAGE,
     CRAFT_TOO_FEW_MESSAGE,
     CRAFT_UNREACHABLE_MESSAGE,
 )
-from backend.engine.interaction.command_parser import CommandParser
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState

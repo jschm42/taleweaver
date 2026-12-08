@@ -16,8 +16,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from backend.api.routes.adventures.guardrails.removals import _find_carried
 from backend.engine.rules.rule_engine import GameEvent, ItemHandover
+from backend.engine.turn.guardrails.removals import _find_carried
 
 logger = logging.getLogger(__name__)
 

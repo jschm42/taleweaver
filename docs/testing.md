@@ -50,7 +50,7 @@ while a test file is in no suite or a backend module is in no suite's `sources` 
 | Change | Runs |
 | --- | --- |
 | A test file | That file |
-| A source file (`backend/`, `scripts/`, `alembic/`) | The suites whose `sources` match it (else `core`), the tests that import it directly, and the tests whose name contains the module name (`guardrails/handovers.py` → `test_item_handovers.py`) |
+| A source file (`backend/`, `scripts/`, `alembic/`) | The suites whose `sources` match it (else `core`), the tests that import it directly, and the tests whose name contains the module name (`engine/turn/guardrails/handovers.py` → `test_item_handovers.py`) |
 | `tests/conftest.py`, test helpers, `pytest.ini`, `pyproject.toml`, `poetry.lock` | The full suite |
 | `frontend/` | The frontend tests (`npm --prefix frontend test`) |
 | Docs and other files | Nothing |
