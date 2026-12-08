@@ -140,6 +140,10 @@ def assert_within_base_dir(path: str, base_dir: str) -> str:
     return ensure_within_base_dir(resolved, base_root)
 
 
+_FORBIDDEN_METADATA_HOSTS = frozenset(("metadata.google.internal", "metadata.goog"))
+_FORBIDDEN_METADATA_IPS = frozenset(("100.100.100.200", "fd00:ec2::254"))
+
+
 def _resolve_host_ips(host: str) -> list[ipaddress._BaseAddress]:
     """Resolve a hostname to its IP addresses (best-effort DNS lookup).
 
@@ -159,6 +163,25 @@ def _resolve_host_ips(host: str) -> list[ipaddress._BaseAddress]:
     return ips
 
 
+def _extract_host_ips(host: str) -> list[ipaddress._BaseAddress]:
+    """Parse literal IPs directly so metadata checks do not rely on getaddrinfo."""
+    try:
+        return [ipaddress.ip_address(host)]
+    except ValueError:
+        return _resolve_host_ips(host)
+
+
+def _ip_is_always_disallowed(ip: ipaddress._BaseAddress) -> bool:
+    """Return True for metadata, link-local, multicast, unspecified, or reserved IPs."""
+    return (
+        ip.is_link_local
+        or ip.is_multicast
+        or ip.is_unspecified
+        or (ip.is_reserved and not ip.is_loopback)
+        or str(ip) in _FORBIDDEN_METADATA_IPS
+    )
+
+
 def _ip_is_disallowed(ip: ipaddress._BaseAddress) -> bool:
     """Return True if the IP must not be contacted via user-supplied URLs."""
     return (
@@ -171,6 +194,26 @@ def _ip_is_disallowed(ip: ipaddress._BaseAddress) -> bool:
     )
 
 
+def _validate_provider_host(hostname: str, allow_private: bool) -> None:
+    """Enforce metadata, credential-free, and private-network policies for a hostname."""
+    if hostname.lower().rstrip(".") in _FORBIDDEN_METADATA_HOSTS:
+        raise ValueError("Metadata endpoints are forbidden.")
+    ips = _extract_host_ips(hostname)
+    if any(_ip_is_always_disallowed(ip) for ip in ips):
+        raise ValueError("Metadata, link-local, reserved and multicast endpoints are forbidden.")
+    if allow_private:
+        return
+    # When the host is a literal IP, _extract_host_ips returns it directly.
+    # When it is unresolvable, treat as suspicious and reject.
+    if not ips:
+        raise ValueError("Could not resolve hostname.")
+    if any(_ip_is_disallowed(ip) for ip in ips):
+        raise ValueError(
+            "URL points to a private/loopback address. Set "
+            "ALLOW_PRIVATE_NETWORK_MODELS=true to allow local providers."
+        )
+
+
 def validate_provider_url(
     url: Optional[str],
     *,
@@ -179,9 +222,10 @@ def validate_provider_url(
 ) -> str:
     """Validate a user-supplied provider URL to prevent SSRF.
 
-    Only ``http`` and ``https`` schemes are accepted. By default, hosts that
-    resolve to loopback, RFC1918, link-local, multicast, or reserved IPs are
-    rejected — set ``ALLOW_PRIVATE_NETWORK_MODELS=true`` to allow them
+    Only ``http`` and ``https`` schemes are accepted. Metadata, link-local,
+    multicast, unspecified, reserved IPs, and embedded credentials are always
+    rejected. By default, hosts that resolve to loopback or RFC1918 IPs are
+    also rejected — set ``ALLOW_PRIVATE_NETWORK_MODELS=true`` to allow them
     (required for local Ollama / Automatic1111 setups).
 
     Returns the normalized URL on success. Raises ValueError on rejection.
@@ -202,20 +246,11 @@ def validate_provider_url(
         raise ValueError("URL scheme must be http or https.")
     if not parsed.hostname:
         raise ValueError("URL must include a hostname.")
+    if parsed.username or parsed.password:
+        raise ValueError("URL must not contain credentials.")
 
-    if allow_private is None:
-        allow_private = settings.ALLOW_PRIVATE_NETWORK_MODELS
-
-    if not allow_private:
-        ips = _resolve_host_ips(parsed.hostname)
-        # When the host is a literal IP, getaddrinfo returns it as-is.
-        # When it is unresolvable, treat as suspicious and reject.
-        if not ips:
-            raise ValueError("Could not resolve hostname.")
-        if any(_ip_is_disallowed(ip) for ip in ips):
-            raise ValueError(
-                "URL points to a private/loopback address. Set "
-                "ALLOW_PRIVATE_NETWORK_MODELS=true to allow local providers."
-            )
-
+    resolved_allow_private = (
+        settings.ALLOW_PRIVATE_NETWORK_MODELS if allow_private is None else allow_private
+    )
+    _validate_provider_host(parsed.hostname, resolved_allow_private)
     return normalized

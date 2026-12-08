@@ -184,3 +184,97 @@ async def test_test_vision_rejects_non_admin(client):
     )
 
     assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_lumigen_options_rejects_non_admin(client):
+    from backend.core.auth import create_access_token, get_password_hash
+    from backend.models.user import User
+    from tests.conftest import TestSessionLocal
+
+    async with TestSessionLocal() as session:
+        session.add(
+            User(username="plain_user2", hashed_password=get_password_hash("pw"), role="user")
+        )
+        await session.commit()
+    client.headers.update(
+        {"Authorization": f"Bearer {create_access_token({'sub': 'plain_user2'})}"}
+    )
+
+    response = await client.get("/api/settings/models/lumigen-options")
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_lumigen_options_uses_saved_url_and_ignores_query_override(auth_client, monkeypatch):
+    from backend.core.config import settings
+    from backend.models.server_settings import SERVER_SETTINGS_ID, ServerSettings
+    from tests.conftest import TestSessionLocal
+
+    monkeypatch.setattr(settings, "LUMIGEN_API_KEY", "saved-lumigen-token")
+    saved_url = "https://127.0.0.1:7443/mcp"
+    async with TestSessionLocal() as session:
+        row = await session.get(ServerSettings, SERVER_SETTINGS_ID)
+        row.t2i_settings = {**(row.t2i_settings or {}), "lumigen_url": saved_url}
+        await session.commit()
+
+    called_urls: list[str] = []
+
+    async def fake_discover_options(target_url: str, api_key: str | None, **_kwargs):
+        called_urls.append(target_url)
+        assert api_key == "saved-lumigen-token"
+        return {"profiles": [{"id": 1, "name": "Saved"}], "categories": [{"id": 2, "name": "Art"}]}
+
+    monkeypatch.setattr("backend.engine.media.lumigen.discover_options", fake_discover_options)
+
+    response = await auth_client.get(
+        "/api/settings/models/lumigen-options?base_url=https://attacker.example/mcp"
+    )
+    assert response.status_code == 200
+    assert called_urls == [saved_url]
+    assert response.json()["profiles"] == [
+        {"id": 1, "name": "Saved", "model": None, "aspect_ratio": None}
+    ]
+
+
+@pytest.mark.asyncio
+async def test_lumigen_models_discovery_uses_saved_url_and_ignores_query_override(
+    auth_client, monkeypatch
+):
+    from backend.core.config import settings
+    from backend.models.server_settings import SERVER_SETTINGS_ID, ServerSettings
+    from backend.services.model_discovery.classify import IMAGE
+    from backend.services.model_discovery.fetchers import DiscoveredModel
+    from backend.services.model_discovery.service import DiscoveryResult
+    from tests.conftest import TestSessionLocal
+
+    monkeypatch.setattr(settings, "LUMIGEN_API_KEY", "saved-lumigen-token")
+    saved_url = "https://127.0.0.1:7443/mcp"
+    async with TestSessionLocal() as session:
+        row = await session.get(ServerSettings, SERVER_SETTINGS_ID)
+        row.t2i_settings = {**(row.t2i_settings or {}), "lumigen_url": saved_url}
+        await session.commit()
+
+    captured: dict[str, object] = {}
+
+    async def fake_discover_models(
+        provider: str, kind: str, api_key: str | None = None, base_url: str | None = None, **_kw
+    ):
+        captured["provider"] = provider
+        captured["api_key"] = api_key
+        captured["base_url"] = base_url
+        return DiscoveryResult([DiscoveredModel(id="m1", label="Model 1", kinds=IMAGE)], "live")
+
+    monkeypatch.setattr(
+        "backend.api.routes.model_discovery_api.discover_models", fake_discover_models
+    )
+
+    response = await auth_client.get(
+        "/api/settings/models?provider=lumigen&kind=image&base_url=https://attacker.example/mcp"
+    )
+    assert response.status_code == 200
+    assert captured == {
+        "provider": "lumigen",
+        "api_key": "saved-lumigen-token",
+        "base_url": saved_url,
+    }

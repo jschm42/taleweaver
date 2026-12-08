@@ -858,15 +858,12 @@ export const api = {
     return request(`/settings/models?${params.toString()}`, { timeoutMs: 30000 })
   },
 
-  getLumigenOptions(baseUrl?: string): Promise<{
+  getLumigenOptions(): Promise<{
     profiles: Array<{ id: number | string; name: string; model?: string | null; aspect_ratio?: string | null }>
     categories: Array<{ id: number | string; name: string }>
     error?: string | null
   }> {
-    const params = new URLSearchParams()
-    if (baseUrl) params.set('base_url', baseUrl)
-    const qs = params.toString()
-    return request(`/settings/models/lumigen-options${qs ? `?${qs}` : ''}`, { timeoutMs: 15000 })
+    return request('/settings/models/lumigen-options', { timeoutMs: 15000 })
   },
 
   /** Reads the setup wizard state of the current admin. */

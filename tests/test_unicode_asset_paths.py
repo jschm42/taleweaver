@@ -92,3 +92,24 @@ def test_provider_url_accepts_public_or_explicit_local_hosts(monkeypatch):
         path_security.validate_provider_url("http://127.0.0.1:8188", allow_private=True)
         == "http://127.0.0.1:8188"
     )
+    assert (
+        path_security.validate_provider_url("https://192.168.178.57:7003/mcp", allow_private=True)
+        == "https://192.168.178.57:7003/mcp"
+    )
+
+
+@pytest.mark.parametrize(
+    "bad_url",
+    [
+        "http://169.254.169.254/latest/meta-data/",
+        "http://100.100.100.200/latest/",
+        "http://[fd00:ec2::254]/",
+        "http://metadata.google.internal/computeMetadata/v1/",
+        "http://0.0.0.0:8000",
+        "http://224.0.0.1:8000",
+        "http://user:pass@127.0.0.1:8188",
+    ],
+)
+def test_provider_url_rejects_metadata_and_credentials_even_when_private_allowed(bad_url):
+    with pytest.raises(ValueError):
+        path_security.validate_provider_url(bad_url, allow_private=True)

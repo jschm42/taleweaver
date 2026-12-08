@@ -242,14 +242,14 @@ async def discover_oidc(issuer: str) -> dict[str, Any]:
 
 async def discover_oauth_authorization_server(issuer: str) -> dict[str, Any]:
     issuer = normalize_issuer(issuer)
-    for url in (
-        f"{issuer}/.well-known/oauth-authorization-server",
-        f"{issuer}/.well-known/openid-configuration",
+    for suffix in (
+        "/.well-known/oauth-authorization-server",
+        "/.well-known/openid-configuration",
     ):
         try:
-            return await fetch_json(url, cache_ttl=_JSON_CACHE_TTL)
+            return await fetch_json(f"{issuer}{suffix}", cache_ttl=_JSON_CACHE_TTL)
         except Exception as exc:
-            logger.debug("OAuth discovery failed for %s: %s", url, exc)
+            logger.debug("OAuth discovery failed for %s: %s", suffix, type(exc).__name__)
             continue
     raise ValueError(f"Unable to discover authorization server metadata for {issuer}")
 
