@@ -41,7 +41,7 @@ const { backendStatus, installBackendWatch, uninstallBackendWatch, probeBackend,
 installBackendWatch()
 after(() => {
   uninstallBackendWatch()
-  try { unlinkSync(tempFile) } catch {}
+  try { unlinkSync(tempFile) } catch { /* best-effort cleanup */ }
 })
 
 beforeEach(() => {

@@ -32,7 +32,7 @@ export interface UsePortalFiltersResult<T> {
 
 export function formatCatalogLabel(val?: unknown): string {
   if (!val) return ''
-  let text = ''
+  let text: string
 
   if (typeof val === 'object' && val !== null) {
     const obj = val as Record<string, unknown>

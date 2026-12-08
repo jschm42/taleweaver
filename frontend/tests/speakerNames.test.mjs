@@ -9,7 +9,7 @@ const js = ts.transpileModule(source, {
 }).outputText
 const tempFile = new URL('./__temp_speakerNames.mjs', import.meta.url)
 writeFileSync(tempFile, js)
-after(() => { try { unlinkSync(tempFile) } catch {} })
+after(() => { try { unlinkSync(tempFile) } catch { /* best-effort cleanup */ } })
 const { isShortNameOf, uniqueShortNameMatch } = await import(tempFile.href)
 
 test('a contiguous whole-word run anywhere in the name is a short name', () => {

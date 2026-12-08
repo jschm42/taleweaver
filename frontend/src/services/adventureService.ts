@@ -23,6 +23,7 @@ export interface Adventure {
   npc_conversations?: Record<string, unknown> | null
   max_memory_turns?: number
   clock_enabled?: boolean
+  fast_travel_enabled?: boolean
   time_system?: string
   time_config?: Record<string, any> | null
   starting_timestamp?: number

@@ -14,7 +14,7 @@ paths:
    * `UPPER_SNAKE_CASE` for module-level constants.
    * Always use clear, descriptive names.
 2. **Type Annotations**:
-   * Consistently use Python type hinting (`typing`, `Optional`, `list`, `dict`, `Union`, etc.) to support `mypy` and maintain readability.
+   * Consistently use Python type hinting (`typing`, `Optional`, `list`, `dict`, `Union`, etc.) to support `mypy` and maintain readability. The packages listed under `[tool.mypy] files` in `pyproject.toml` must stay clean (`poetry run mypy`, enforced by CI).
 3. **Single Responsibility**:
    * Keep functions, services, and routes focused on a single task. Split oversized functions into smaller, testable units.
    * Functions should not exceed 30–40 statements (`PLR0915`). If a function needs `# Step 1`, `# Step 2` comments, extract each step into a private helper (`_validate_prerequisites()`, `_apply_state_mutations()`).

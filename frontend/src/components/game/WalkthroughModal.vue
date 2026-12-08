@@ -161,7 +161,7 @@ function fixNewlines(text: string | null | undefined): string {
 
               <ol v-if="data?.steps && data.steps.length > 0" class="space-y-2">
                 <li v-for="(step, index) in data.steps" :key="index" class="tw-card p-3">
-                  <p class="tw-muted text-xxs uppercase tracking-widest font-black">{{ data?.progression_mode === 'dynamic' ? 'Sequence' : `Chapter ${step.chapter ?? index + 1}` }}</p>
+                  <p class="tw-muted text-xxs uppercase tracking-widest font-black">{{ data?.progression_mode === 'dynamic' ? 'Sequence' : `Chapter ${step.chapter ?? Number(index) + 1}` }}</p>
                   <p v-if="step.title" class="text-sm font-bold mt-1">{{ step.title }}</p>
                   <p class="text-sm mt-1 leading-relaxed whitespace-pre-wrap">
                     <template v-for="(part, partIndex) in parseWalkthroughContent(step.content || '')" :key="`${index}-${partIndex}`">

@@ -37,7 +37,7 @@ def sequence_walkthrough_steps(
     """One step per sequence that has a walkthrough, in story order."""
     ordered = _ordered_sequences(sequences)
     current_id = active_sequence_id or (ordered[0].get("id") if ordered else None)
-    steps: list[dict[str, str]] = []
+    steps: list[dict[str, Any]] = []
     for index, seq in enumerate(ordered):
         content = str(seq.get("walkthrough") or "").strip()
         if not content:

@@ -152,7 +152,7 @@ onBeforeUnmount(() => document.removeEventListener('click', handleDocumentClick,
       tabindex="-1"
       :disabled="disabled"
       :aria-label="toggleLabel"
-      class="absolute inset-y-0 right-0 flex w-9 items-center justify-center rounded-r-lg text-wb-muted transition-colors hover:text-wb-ink focus-visible:outline-none disabled:pointer-events-none"
+      class="absolute inset-y-0 right-0 flex w-9 items-center justify-center rounded-r-md text-wb-muted transition-colors hover:text-wb-ink focus-visible:outline-none disabled:pointer-events-none"
       @mousedown.prevent
       @click="toggle"
     >
@@ -163,7 +163,7 @@ onBeforeUnmount(() => document.removeEventListener('click', handleDocumentClick,
       :id="listId"
       role="listbox"
       aria-multiselectable="true"
-      class="absolute left-0 right-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-lg border border-wb-line-strong bg-wb-elevated p-1 shadow-xl"
+      class="absolute left-0 right-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-xl border border-wb-line-strong bg-wb-elevated p-1 shadow-xl"
     >
       <li
         v-for="option in visibleOptions"

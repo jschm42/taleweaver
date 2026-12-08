@@ -133,6 +133,12 @@ max-statements = 50
 
 [tool.mypy]
 python_version = "3.13"
+# Packages that must type-check cleanly; `poetry run mypy` checks them and CI fails on errors.
+# Add a package here once it is clean. `mypy backend` still checks everything (informational).
+files = [
+    "backend/engine/rules",
+    "backend/engine/characters",
+]
 exclude = [
     "venv",
     "alembic",

@@ -45,7 +45,7 @@ def build_validation_log_entry(
 ) -> dict[str, Any]:
     """Build a ``validation`` generation-log entry from an auto-fix report or a failure."""
     entry: dict[str, Any] = {
-        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
         "type": "validation",
     }
     if report is None:

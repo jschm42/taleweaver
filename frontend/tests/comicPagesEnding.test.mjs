@@ -9,7 +9,7 @@ const js = ts.transpileModule(readFileSync(new URL('../src/composables/comicPage
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText
 writeFileSync(tempFile, js)
-after(() => { try { unlinkSync(tempFile) } catch {} })
+after(() => { try { unlinkSync(tempFile) } catch { /* best-effort cleanup */ } })
 const { buildComicPages } = await import(tempFile.href)
 
 const parsers = {

@@ -1,16 +1,18 @@
-import { ref, type Ref } from 'vue'
+import type { Ref } from 'vue'
 
 /**
  * Pointer-driven 3D tilt with a moving glare highlight.
  * Writes CSS variables (--tilt-x, --tilt-y, --glare-x, --glare-y) on the element;
  * the styling lives in portal-theme.css. Disabled for touch input and reduced motion.
+ * `tiltRef` is the card element, e.g. from `useTemplateRef('tilt')`.
  */
-export function useCardTilt(maxDegrees = 6): {
-  tiltRef: Ref<HTMLElement | null>
+export function useCardTilt(
+  tiltRef: Readonly<Ref<HTMLElement | null>>,
+  maxDegrees = 6,
+): {
   onPointerMove: (event: PointerEvent) => void
   onPointerLeave: () => void
 } {
-  const tiltRef = ref<HTMLElement | null>(null)
 
   function prefersReducedMotion(): boolean {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -35,5 +37,5 @@ export function useCardTilt(maxDegrees = 6): {
     el.style.setProperty('--tilt-y', '0deg')
   }
 
-  return { tiltRef, onPointerMove, onPointerLeave }
+  return { onPointerMove, onPointerLeave }
 }

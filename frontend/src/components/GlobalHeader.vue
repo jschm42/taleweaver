@@ -5,7 +5,7 @@ import { authState, clearAuth } from '@/store/auth'
 import { configState } from '@/store/config'
 import ChangeCredentialsModal from '@/components/portal/ChangeCredentialsModal.vue'
 import SetupWizardNavButton from '@/components/setup-wizard/SetupWizardNavButton.vue'
-import { isGameHeaderPinned, isMobileSidebarOpen, openMobileSidebar } from '@/store/layout'
+import { isGameHeaderPinned, openMobileSidebar } from '@/store/layout'
 
 const router = useRouter()
 const route = useRoute()

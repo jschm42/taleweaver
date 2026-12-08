@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
-import { Lock, Key, Unlock, X } from 'lucide-vue-next'
+import { Key, Unlock, X } from 'lucide-vue-next'
 import { getImageUrl } from '@/utils/game_icons'
 import InlinePromptPanel from './InlinePromptPanel.vue'
 import PromptItemTile from './PromptItemTile.vue'
@@ -48,7 +48,6 @@ const unlockExpression = computed(() => readLockField('unlock_expression'))
 const effectiveKind = computed(() => props.kind || (props.container?.exit_type ? 'exit' : 'container'))
 const entityNoun = computed(() => (effectiveKind.value === 'exit' ? 'exit' : 'container'))
 const effectiveTitle = computed(() => props.container?.name || props.container?.label || (effectiveKind.value === 'exit' ? 'Exit' : 'Container'))
-const effectiveHeader = computed(() => (effectiveKind.value === 'exit' ? 'Locked Exit' : 'Locked Container'))
 const effectiveDescription = computed(() => String(props.container?.description || props.container?.lock_description || '').trim())
 const imageUrl = computed(() => getImageUrl(props.container?.image_url) || null)
 

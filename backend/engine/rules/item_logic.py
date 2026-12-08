@@ -1,4 +1,29 @@
-from typing import Optional, Union
+from typing import Optional
+
+# Keyword table for wearables, checked in order: the first slot with a matching
+# keyword in the item name wins.
+_WEARABLE_SLOT_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("Hands", ("bracers", "gauntlets", "gloves", "mittens", "vambrace", "armguard")),
+    ("Head", ("helmet", "cap", "circlet", "crown", "hood", "hat", "mask", "head")),
+    (
+        "Chest",
+        ("armor", "chest", "cuirass", "vest", "tunic", "robe", "shirt", "breastplate", "plate"),
+    ),
+    ("Legs", ("greaves", "leggings", "pants", "trousers", "breeches")),
+    ("Feet", ("boots", "shoes", "sandals", "slippers", "footwear")),
+    ("Ring_1", ("ring", "band", "signet")),
+    ("Neck", ("amulet", "necklace", "pendant", "locket", "talisman")),
+)
+
+_OFFHAND_TOOL_KEYWORDS = ("shield", "buckler", "torch", "lantern")
+
+
+def _wearable_slot(name_lower: str) -> Optional[str]:
+    """Return the slot of a wearable whose name contains one of the slot keywords."""
+    for slot, keywords in _WEARABLE_SLOT_KEYWORDS:
+        if any(kw in name_lower for kw in keywords):
+            return slot
+    return None
 
 
 def get_item_slot(name: str, item_type: str) -> Optional[str]:
@@ -15,54 +40,13 @@ def get_item_slot(name: str, item_type: str) -> Optional[str]:
     # Weapons always go to MainHand by default
     if type_upper == "WEAPON":
         return "MainHand"
-
     if type_upper == "WEARABLE":
-        # Hands / Arms
-        if any(
-            kw in name_lower
-            for kw in ["bracers", "gauntlets", "gloves", "mittens", "vambrace", "armguard"]
-        ):
-            return "Hands"
-        # Head
-        if any(
-            kw in name_lower
-            for kw in ["helmet", "cap", "circlet", "crown", "hood", "hat", "mask", "head"]
-        ):
-            return "Head"
-        # Chest
-        if any(
-            kw in name_lower
-            for kw in [
-                "armor",
-                "chest",
-                "cuirass",
-                "vest",
-                "tunic",
-                "robe",
-                "shirt",
-                "breastplate",
-                "plate",
-            ]
-        ):
-            return "Chest"
-        # Legs
-        if any(kw in name_lower for kw in ["greaves", "leggings", "pants", "trousers", "breeches"]):
-            return "Legs"
-        # Feet
-        if any(kw in name_lower for kw in ["boots", "shoes", "sandals", "slippers", "footwear"]):
-            return "Feet"
-        # Accessories
-        if "ring" in name_lower or "band" in name_lower or "signet" in name_lower:
-            return "Ring_1"
-        if any(kw in name_lower for kw in ["amulet", "necklace", "pendant", "locket", "talisman"]):
-            return "Neck"
-
-    # Tools might go to OffHand if they are held
+        return _wearable_slot(name_lower)
+    # Tools might go to OffHand if they are held; pickaxes, hammers, etc. go to MainHand.
     if type_upper == "TOOL":
-        if any(kw in name_lower for kw in ["shield", "buckler", "torch", "lantern"]):
+        if any(kw in name_lower for kw in _OFFHAND_TOOL_KEYWORDS):
             return "OffHand"
-        return "MainHand"  # Pickaxes, hammers, etc.
-
+        return "MainHand"
     return None
 
 

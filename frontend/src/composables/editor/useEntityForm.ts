@@ -155,7 +155,12 @@ function hasActiveScripts(t: any): boolean {
   )
 }
 
-const localForm = ref({
+/** Working copy of the form: the fields of `initialForm` plus the per-type extras set below. */
+type LocalEntityForm = Omit<EntityFormProps['initialForm'], 'reveal_rule'> & {
+  reveal_rule: string
+} & Record<string, any>
+
+const localForm = ref<LocalEntityForm>({
   npc_type: 'HUMANOID',
   is_hidden: false,
   reveal_rule: '',
@@ -248,7 +253,7 @@ function syncFromForm() {
     localForm.value.switch_initial_state = states[0] || ''
   }
 
-  let transitions: any[] = []
+  let transitions: any[]
   try {
     const parsed = JSON.parse(localForm.value.switch_transitions_json || '[]')
     transitions = Array.isArray(parsed) ? parsed : []

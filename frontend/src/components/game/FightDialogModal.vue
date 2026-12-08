@@ -2,7 +2,7 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { FastForward, Maximize2, Minimize2, Volume2, VolumeX } from 'lucide-vue-next'
 import type { CharacterSheet, CombatEnemyState, CombatState, InventoryItem } from '@/types'
-import { getImageUrl, getItemIcon, getTypeColor, hasRenderableImagePath } from '@/utils/game_icons'
+import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import { useDialogSkin } from '@/skins/dialogSkin'
 import { audioDuck, audioMuted } from '@/store/audioPreferences'
 import { audioService } from '@/services/audioService'

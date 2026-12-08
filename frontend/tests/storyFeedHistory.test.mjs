@@ -32,7 +32,7 @@ try {
   loaded.historyWindow = await import(new URL('./__temp_historyWindow.mjs', import.meta.url).href)
   loaded.storyDividers = await import(new URL('./__temp_storyDividers.mjs', import.meta.url).href)
 } finally {
-  after(() => tempFiles.forEach((f) => { try { unlinkSync(f) } catch {} }))
+  after(() => tempFiles.forEach((f) => { try { unlinkSync(f) } catch { /* best-effort cleanup */ } }))
 }
 
 const { mergeNewestWindow, prependOlderPage } = loaded.historyWindow

@@ -103,7 +103,7 @@ export interface UsePortalDataResult {
 
 function formatToneLabel(value?: unknown): string {
   if (!value) return ''
-  let text = ''
+  let text: string
 
   if (typeof value === 'object' && value !== null) {
     const objectValue = value as Record<string, unknown>
@@ -773,9 +773,7 @@ export function usePortalData(): UsePortalDataResult {
       errorMsg: undefined,
     }
 
-    let progressInterval: number | null = null
-
-    progressInterval = window.setInterval(() => {
+    const progressInterval = window.setInterval(() => {
       if (exportProgressState.value.progress < 90) {
         const step = Math.floor(Math.random() * 5) + 3
         exportProgressState.value.progress = Math.min(90, exportProgressState.value.progress + step)
@@ -881,9 +879,7 @@ export function usePortalData(): UsePortalDataResult {
       errorMsg: undefined,
     }
 
-    let progressInterval: number | null = null
-
-    progressInterval = window.setInterval(() => {
+    const progressInterval = window.setInterval(() => {
       if (exportProgressState.value.progress < 90) {
         const step = Math.floor(Math.random() * 5) + 3
         exportProgressState.value.progress = Math.min(90, exportProgressState.value.progress + step)

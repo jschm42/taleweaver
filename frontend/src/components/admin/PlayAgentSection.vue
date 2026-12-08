@@ -19,9 +19,7 @@ import LlmPassCard from './LlmPassCard.vue'
 import type { LlmTestPayload } from './useAdminActions'
 
 const props = defineProps<{
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   llmForm: any
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   availableConstants: any
   configuredKeys: Record<string, { masked: string; is_env: boolean }>
   isSubmitting: boolean
@@ -29,7 +27,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (e: 'save', payload: any): void
   (e: 'test', payload: LlmTestPayload): void
   (e: 'refreshOllamaModels', ollamaUrl?: string): void
@@ -43,7 +40,6 @@ const PERSONALITIES = [
   { value: 'custom', label: 'Custom – your own directives' },
 ]
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function normalize(data: any): Record<string, any> {
   return {
     ...data,

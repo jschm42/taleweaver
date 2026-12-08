@@ -90,7 +90,7 @@ def hero_choices(
     ``can_draw_portrait``: it may draw that character's portrait).
     """
     prepared = _prepared_cards(characters, selection)
-    library_cards = library_cards if selection["allow_library"] else []
+    library_cards = (library_cards or []) if selection["allow_library"] else []
     heroes = prepared + library_cards
     playable = bool(characters) or not offers_prepared(selection)
     default_id = selection["default_hero_id"] if prepared and characters else ""
@@ -144,7 +144,8 @@ def resolve_hero_id(
     if not characters:
         raise NoCharactersError(NO_CHARACTERS_MESSAGE)
     if selection["mode"] != "choose" or not wanted:
-        return selection["default_hero_id"]
+        default_id: str = selection["default_hero_id"]
+        return default_id
     if find_preset(characters, wanted):
         return wanted.upper()
     raise UnknownHeroError(wanted.upper())

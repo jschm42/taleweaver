@@ -2,6 +2,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
+from backend.api.routes.adventures.logic import AdventureLogic
 from backend.core.auth import create_access_token
 from backend.core.database import get_db
 from backend.main import app
@@ -10,7 +11,6 @@ from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
 from backend.models.user import User
 from backend.models.world_entity import WorldEntity, WorldScene
-from backend.api.routes.adventures.logic import AdventureLogic
 from tests.conftest import TestSessionLocal
 
 
@@ -33,8 +33,8 @@ async def override_get_db():
         yield session
 
 
-@pytest.mark.asyncio
-async def test_take_direct_removes_from_scene_entities(client, setup_test_db):
+async def _seed_take_direct_template() -> str:
+    """Seed a user, a one-scene template with the badge and an avatar; return the template id."""
     async with TestSessionLocal() as db_session:
         user = User(
             username="take_test_user",
@@ -117,6 +117,12 @@ async def test_take_direct_removes_from_scene_entities(client, setup_test_db):
         db_session.add(badge)
         await db_session.commit()
         template_id = template.id
+    return template_id
+
+
+@pytest.mark.asyncio
+async def test_take_direct_removes_from_scene_entities(client, setup_test_db):
+    template_id = await _seed_take_direct_template()
 
     headers = _auth_headers("take_test_user")
 
@@ -157,11 +163,13 @@ async def test_take_direct_removes_from_scene_entities(client, setup_test_db):
         assert "GUEST_BADGE" not in ent_ids
 
         # Verify avatar has exactly 1 badge and earned 20 XP from SEQ_1 completion
-        av_res = await db_session.execute(
-            select(Avatar).where(Avatar.id == st.avatar_id)
-        )
+        av_res = await db_session.execute(select(Avatar).where(Avatar.id == st.avatar_id))
         av = av_res.scalars().first()
-        inv_badges = [i for i in (av.inventory or []) if (i.get("id") if isinstance(i, dict) else i) == "GUEST_BADGE"]
+        inv_badges = [
+            i
+            for i in (av.inventory or [])
+            if (i.get("id") if isinstance(i, dict) else i) == "GUEST_BADGE"
+        ]
         assert len(inv_badges) == 1
         assert av.exp == 20
         assert st.active_sequence_id == "SEQ_2"
@@ -185,10 +193,12 @@ async def test_take_direct_removes_from_scene_entities(client, setup_test_db):
     assert chat_res2.status_code == 200
 
     async with TestSessionLocal() as db_session:
-        av_res = await db_session.execute(
-            select(Avatar).where(Avatar.id == st.avatar_id)
-        )
+        av_res = await db_session.execute(select(Avatar).where(Avatar.id == st.avatar_id))
         av = av_res.scalars().first()
-        inv_badges = [i for i in (av.inventory or []) if (i.get("id") if isinstance(i, dict) else i) == "GUEST_BADGE"]
+        inv_badges = [
+            i
+            for i in (av.inventory or [])
+            if (i.get("id") if isinstance(i, dict) else i) == "GUEST_BADGE"
+        ]
         assert len(inv_badges) == 1
         assert av.exp == 20

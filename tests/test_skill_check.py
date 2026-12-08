@@ -1,7 +1,5 @@
 from unittest.mock import patch
 
-import pytest
-
 from backend.engine.rules.skill_check import roll_attack
 from backend.models.avatar import Avatar
 

@@ -55,7 +55,8 @@ def hero_sources(data: dict[str, Any]) -> str:
 
 def offers_prepared(selection: dict[str, Any]) -> bool:
     """Players may play the adventure's own characters."""
-    return selection.get("hero_sources", "adventure") != "library"
+    hero_sources: str = selection.get("hero_sources", "adventure")
+    return hero_sources != "library"
 
 
 def normalize_selection(raw: Any, presets: list[dict[str, Any]]) -> dict[str, Any]:

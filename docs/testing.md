@@ -66,10 +66,22 @@ Every pull request into `main` runs [`.github/workflows/ci.yml`](../.github/work
 
 | Job | Runs |
 | --- | --- |
-| `backend-lint-test` | Ruff on the changed files, mypy (informational), the full pytest suite |
-| `frontend-test` | `npm ci`, `npm test`, `npm run build` |
+| `backend-lint-test` | Ruff on all of `backend/`, `tests/` and `scripts/` (`scripts/lint.py`: format check and lint), mypy on the packages listed under `[tool.mypy] files` in `pyproject.toml` (`poetry run mypy`), the full pytest suite |
+| `frontend-test` | `npm ci`, `npm run lint:check` (Workbench UI check and ESLint, no warnings allowed), `npm run typecheck` (vue-tsc), `npm test`, `npm run build` |
 
-A failing job fails the check. A branch ruleset on `main` (Settings → Rules → Rulesets)
+A failing job fails the check. Every step is blocking: Ruff and ESLint check the whole code base,
+not only the changed files, so a finding anywhere fails the build. mypy is strict for the listed
+packages only (for now `backend/engine/rules` and `backend/engine/characters`); add a package to
+the list once it type-checks cleanly. `poetry run mypy backend` still shows the state of the
+whole backend.
+
+Run the same checks locally before pushing:
+
+```bash
+poetry run python scripts/lint.py      # Ruff format check + lint (add --fix to fix)
+poetry run mypy                        # the strict packages
+cd frontend && npm run lint:check && npm run typecheck
+``` A branch ruleset on `main` (Settings → Rules → Rulesets)
 makes both jobs required status checks, so a pull request can only be merged when they
 pass.
 

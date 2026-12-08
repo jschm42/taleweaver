@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from datetime import UTC
 from typing import Any, Optional
 
 from sqlalchemy import select
@@ -135,7 +136,7 @@ async def _call_provider(
         if timeout_seconds and timeout_seconds > 0:
             return await asyncio.wait_for(coro, timeout=timeout_seconds)
         return await coro
-    except asyncio.TimeoutError as exc:
+    except TimeoutError as exc:
         cap = timeout_seconds or 0
         raise TimeoutError(f"AI request to '{provider}' exceeded the {cap:.0f}s cap") from exc
 
@@ -236,7 +237,7 @@ async def _get_cached_suggestions(
     user_id: str,
     signature: str,
 ) -> Optional[dict[str, Any]]:
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     res = await db.execute(
         select(AIFixCache).where(
@@ -250,8 +251,8 @@ async def _get_cached_suggestions(
         return None
     expires = row.expires_at
     if expires is not None:
-        now = datetime.now(timezone.utc)
-        compare_to = expires if expires.tzinfo else expires.replace(tzinfo=timezone.utc)
+        now = datetime.now(UTC)
+        compare_to = expires if expires.tzinfo else expires.replace(tzinfo=UTC)
         if compare_to < now:
             try:
                 await db.delete(row)
@@ -270,7 +271,7 @@ async def _write_cached_suggestions(
     signature: str,
     response_payload: dict[str, Any],
 ) -> None:
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     res = await db.execute(
         select(AIFixCache).where(
@@ -280,7 +281,7 @@ async def _write_cached_suggestions(
         )
     )
     row = res.scalars().first()
-    expires_at = datetime.now(timezone.utc) + timedelta(seconds=AIFIX_CACHE_TTL_SECONDS)
+    expires_at = datetime.now(UTC) + timedelta(seconds=AIFIX_CACHE_TTL_SECONDS)
     if row is None:
         row = AIFixCache(
             template_id=template_id,

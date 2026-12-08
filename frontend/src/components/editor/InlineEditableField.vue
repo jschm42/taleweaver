@@ -140,6 +140,7 @@ defineExpose({
           :rows="rows"
           :maxlength="maxlength"
           :placeholder="placeholder"
+          :options="referenceOptions"
           class-name="w-full bg-black/60 border border-emerald-500/50 rounded-xl px-4 py-2.5 text-white text-sm focus:ring-2 ring-emerald-500/20 outline-none transition-all resize-y min-h-[80px]"
           class="flex-grow min-w-0 w-full"
         />
@@ -171,7 +172,7 @@ defineExpose({
       <div :class="type === 'textarea' ? 'flex flex-col gap-1.5 justify-center shrink-0' : 'flex gap-1.5 items-center shrink-0'">
         <button
           @click="handleSave"
-          :disabled="isSaving || (required && !String(tempValue).trim()) || (maxlength && String(tempValue).length > maxlength)"
+          :disabled="isSaving || (required && !String(tempValue).trim()) || (!!maxlength && String(tempValue).length > maxlength)"
           class="p-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl transition-all shadow-lg disabled:opacity-50 shrink-0 flex items-center justify-center"
           title="Save"
         >

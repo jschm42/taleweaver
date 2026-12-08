@@ -9,7 +9,7 @@ const js = ts.transpileModule(source, {
 }).outputText
 const tempFile = new URL('./__temp_audioErrors.mjs', import.meta.url)
 writeFileSync(tempFile, js)
-after(() => { try { unlinkSync(tempFile) } catch {} })
+after(() => { try { unlinkSync(tempFile) } catch { /* best-effort cleanup */ } })
 const { describePlaybackError, CONNECTION_LOST_MESSAGE, AUTOPLAY_BLOCKED_MESSAGE } = await import(tempFile.href)
 
 test('browser network errors become one readable message', () => {

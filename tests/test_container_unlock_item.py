@@ -32,7 +32,7 @@ async def test_unlock_container_with_item(auth_client: AsyncClient, setup_test_d
             name="Locked Chest",
             description="A locked chest.",
             current_scene_id="START",
-            metadata_json={"item_to_unlock": "BRONZE_KEY", "locked": True}
+            metadata_json={"item_to_unlock": "BRONZE_KEY", "locked": True},
         )
         db.add(container)
 
@@ -51,7 +51,7 @@ async def test_unlock_container_with_item(auth_client: AsyncClient, setup_test_d
     # 1. Attempt to unlock with incorrect item
     resp = await auth_client.post(
         f"/api/adventures/{game_id}/containers/locked_chest/unlock-item",
-        json={"item_id": "SILVER_KEY"}
+        json={"item_id": "SILVER_KEY"},
     )
     assert resp.status_code == 403, resp.text
 
@@ -65,7 +65,7 @@ async def test_unlock_container_with_item(auth_client: AsyncClient, setup_test_d
 
     resp = await auth_client.post(
         f"/api/adventures/{game_id}/containers/locked_chest/unlock-item",
-        json={"item_id": "BRONZE_KEY"}
+        json={"item_id": "BRONZE_KEY"},
     )
     assert resp.status_code == 403, resp.text
 
@@ -79,7 +79,7 @@ async def test_unlock_container_with_item(auth_client: AsyncClient, setup_test_d
 
     resp = await auth_client.post(
         f"/api/adventures/{game_id}/containers/locked_chest/unlock-item",
-        json={"item_id": "BRONZE_KEY"}
+        json={"item_id": "BRONZE_KEY"},
     )
     assert resp.status_code == 200, resp.text
     res_data = resp.json()

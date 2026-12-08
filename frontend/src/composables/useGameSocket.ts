@@ -82,6 +82,8 @@ export interface UseGameSocket {
   autoVisualize: Ref<boolean>
   adventureImage: Ref<string | null>
   quests: Ref<any[]>
+  /** The active sequence (chapter) of the session, if any. */
+  activeSequence: Ref<any | null>
   awards: Ref<any[]>
   isCompleted: Ref<boolean>
   isLegacyFormat: Ref<boolean>
@@ -690,7 +692,6 @@ export function useGameSocket(): UseGameSocket {
       const decoder = new TextDecoder()
       let buffer = ''
 
-      // eslint-disable-next-line no-constant-condition
       while (true) {
         const { value, done } = await reader.read()
         if (done) break
@@ -1174,7 +1175,7 @@ export function useGameSocket(): UseGameSocket {
     }
   }
 
-  gameSocketSingleton = {
+  const socket: UseGameSocket = {
     messages,
     hasOlderMessages,
     sequenceTitles,
@@ -1239,5 +1240,6 @@ export function useGameSocket(): UseGameSocket {
     }
   }
 
-  return gameSocketSingleton
+  gameSocketSingleton = socket
+  return socket
 }
