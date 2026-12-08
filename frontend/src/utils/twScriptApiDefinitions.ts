@@ -262,6 +262,7 @@ export const TW_NAMESPACES: Record<string, TwApiNamespace> = {
       { name: 'pause', kind: 'method', signature: '()', snippet: 'pause()', doc: 'Pauses automatic clock advancement.' },
       { name: 'resume', kind: 'method', signature: '()', snippet: 'resume()', doc: 'Resumes clock advancement.' },
       { name: 'allow_gm_time', kind: 'method', signature: '(allowed: bool = True)', snippet: 'allow_gm_time(${1:True})', doc: 'Overrides GM time control permission.' },
+      { name: 'reset_gm_time', kind: 'method', signature: '()', snippet: 'reset_gm_time()', doc: 'Drops the GM time override and returns to the adventure setting.' },
       { name: 'at', kind: 'method', signature: '(t: int | str, handler: str, timer_id: str = None, data: Any = None) -> str | None', snippet: 'at("${1:2h}", "${2:on_timer_reached}")', doc: 'Fires handler once at absolute time t.' },
       { name: 'after', kind: 'method', signature: '(t: int | str, handler: str, timer_id: str = None, data: Any = None) -> str | None', snippet: 'after("${1:45m}", "${2:on_timer_done}")', doc: 'Fires handler once when t minutes pass.' },
       { name: 'every', kind: 'method', signature: '(t: int | str, handler: str, timer_id: str = None, data: Any = None) -> str | None', snippet: 'every("${1:1h}", "${2:on_hourly_tick}")', doc: 'Fires recurring handler every interval t.' },
@@ -444,6 +445,7 @@ export const TW_NAMESPACES: Record<string, TwApiNamespace> = {
       { name: 'info', kind: 'method', signature: '(*args, sep: str = " ")', snippet: 'info(${1:msg})', doc: 'Logs informational entry to console.' },
       { name: 'warn', kind: 'method', signature: '(*args, sep: str = " ")', snippet: 'warn(${1:msg})', doc: 'Logs warning to server console.' },
       { name: 'error', kind: 'method', signature: '(*args, sep: str = " ")', snippet: 'error(${1:msg})', doc: 'Logs error to server console.' },
+      { name: 'in_game', kind: 'method', signature: '(*args, sep: str = " ")', snippet: 'in_game(${1:msg})', doc: 'Emits an in-game debug notification (shown only in debug mode).' },
     ],
   },
   turn: {

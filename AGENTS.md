@@ -90,7 +90,6 @@ Each skill is a folder with a `SKILL.md` entry file. Read it before doing the ta
 * [taleweaver-telemetry](.claude/skills/taleweaver-telemetry/SKILL.md) — LLM telemetry, latency percentiles (p50/p90/p95), and token analysis.
 * [taleweaver-music-prompts](.claude/skills/taleweaver-music-prompts/SKILL.md) — Generate Suno and Stable Audio music prompts for an adventure's main track, chapters, cutscenes, or scenes from the DB.
 * [taleweaver-commit-message](.claude/skills/taleweaver-commit-message/SKILL.md) — Write a Conventional Commits message (project scopes, why + behavior, migration and breaking-change notes) for the current changes, or split mixed changes into several commits.
-* [second-brain](.claude/skills/second-brain/SKILL.md) — Access and manage notes, concepts, and project documentation in the Obsidian Second-Brain vault on Google Drive.
 
 ---
 

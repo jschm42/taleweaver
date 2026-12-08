@@ -42,7 +42,7 @@ discussion_url:         # filled in after publishing
 
 ## Screenshots
 
-Follow the existing gallery conventions from [`docs/SCREENSHOTS.md`](../SCREENSHOTS.md):
+Follow the existing gallery conventions:
 
 - full size JPG, 1872 px wide → `docs/screenshots/<name>.jpg`
 - thumbnail, 936 px wide → `docs/screenshots/small/<name>.jpg`

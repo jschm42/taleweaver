@@ -93,7 +93,7 @@ gate anything by themselves. Gating stays on exits.
 
 Naming: the backend calls them sections (`world_sections`). The frontend already has
 `components/editor/WorldMapSection.vue` (a UI panel, unrelated), so new components use the
-`Region` prefix (`RegionMap.vue`, `RegionNode.vue`).
+`Region` prefix (`components/editor/regions/RegionWorldMap.vue`, `RegionMapCard.vue`, and the players' `components/game/PlayerRegionMap.vue`).
 
 ## 3. Design decisions
 
@@ -348,7 +348,7 @@ Needs `docs/scripting_engine.md`, `world_scripting_prompt.py` and
 
 * (Phase 2.) `MapModal.vue` gets two tabs when the adventure has sections: **Region** (scene graph of
   the current section, as today) and **World**.
-* World tab (`RegionMap.vue`): discovered sections at `map_x`/`map_y`, links from known
+* World tab (`PlayerRegionMap.vue`): discovered sections at `map_x`/`map_y`, links from known
   gateway exits with their duration, locked links marked. A section behind an
   `is_revealed` gateway exit shows as known but unvisited. The current section is
   highlighted.
