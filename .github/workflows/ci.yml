@@ -19,8 +19,6 @@ jobs:
     steps:
     - name: Check out repository
       uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
 
     - name: Set up Python 3.13
       uses: actions/setup-python@v5
@@ -37,18 +35,12 @@ jobs:
         poetry install
 
     - name: Code Quality & Security Linting (Ruff)
-      run: |
-        if [ "${{ github.event_name }}" = "pull_request" ]; then
-          poetry run python scripts/lint.py --changed "origin/${{ github.base_ref }}"
-        elif [ -n "${{ github.event.before }}" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
-          poetry run python scripts/lint.py --changed "${{ github.event.before }}"
-        else
-          poetry run python scripts/lint.py --changed "HEAD~1"
-        fi
+      # The whole backend, tests and scripts: format check, then lint.
+      run: poetry run python scripts/lint.py
 
     - name: Type checking with mypy
-      run: |
-        poetry run mypy backend --ignore-missing-imports || true # Optional: remove || true once fully typed
+      # Only the packages listed under [tool.mypy] files in pyproject.toml; they must stay clean.
+      run: poetry run mypy
 
     - name: Run Tests with pytest
       # The full suite. Required status check for merging into main (docs/testing.md).
@@ -78,6 +70,12 @@ jobs:
 
     - name: Install dependencies
       run: npm ci
+
+    - name: Lint (Workbench UI check, ESLint)
+      run: npm run lint:check
+
+    - name: Type check (vue-tsc)
+      run: npm run typecheck
 
     - name: Run frontend tests
       run: npm test

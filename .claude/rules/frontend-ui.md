@@ -117,9 +117,9 @@ everything you **add or change**; do not restyle untouched code in the same task
 
 ## 6. Before finishing
 
-21. Run in `frontend/`: `npm run lint:ui` (token check) and eslint on the files you touched
-    (`npx eslint <files>`; `npm run lint` also fixes files, so mind unrelated rewrites).
-    No new problems; eslint's `no-alert` must stay clean. Run `npm test` when you touched
+21. Run in `frontend/`: `npm run lint:check` (token check + ESLint, no warnings) and
+    `npm run typecheck` (vue-tsc); CI runs both and fails on any finding. `npm run lint` also
+    fixes files, so mind unrelated rewrites. Run `npm test` when you touched
     logic. When a folder is fully migrated, add it to `MIGRATED` in
     `scripts/check_workbench_ui.mjs`.
 22. For visible changes, check the page at 1280 px and at 768 px width, and report what you
