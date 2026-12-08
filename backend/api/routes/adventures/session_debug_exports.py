@@ -30,12 +30,12 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.adventures.entity_transfer_service import export_entity_bundle
-from backend.api.routes.adventures.logic import AdventureLogic
-from backend.api.routes.adventures.session_adventure import load_session_adventure
 from backend.core.auth import get_current_user
 from backend.core.config import settings
 from backend.core.database import get_db
 from backend.engine.adventures.entity_bundle import BUNDLE_EXTENSION, EntityBundleError
+from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.sessions.session_adventure import load_session_adventure
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
 from backend.models.user import User

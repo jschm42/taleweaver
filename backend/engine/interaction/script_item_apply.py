@@ -155,8 +155,8 @@ async def sync_exit_rows(db: AsyncSession, state: SessionState, changeset: Scrip
                 exit_row.lock_description = lock_description
 
         try:
-            from backend.api.routes.adventures.logic import AdventureLogic
             from backend.engine.interaction.map_engine import MapEngine
+            from backend.engine.sessions.adventure_logic import AdventureLogic
 
             world_map = await AdventureLogic.get_or_create_map(
                 db, state.template_id, session_id=state.session_id

@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.engine.rules.game_clock import clock_view, default_minutes_per_tick, read_clock
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.memory_manager import MemoryManager
 from backend.engine.world.sections import player_sections
 

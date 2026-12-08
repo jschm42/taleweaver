@@ -10,10 +10,10 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.api.routes.adventures.session_expansion import expand_session, pending_sections
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.models.user import User
 
 router = APIRouter(tags=["Gameplay"])

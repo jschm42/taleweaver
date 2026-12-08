@@ -19,12 +19,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.session_adventure import (
+from backend.api.routes.adventures.session_assets import copy_data_asset_to_session
+from backend.api.routes.adventures.session_cloning import clone_entity, clone_exit, clone_scene
+from backend.engine.sessions.session_adventure import (
     SESSION_MANIFEST_SNAPSHOT_KEY,
     extract_snapshot,
 )
-from backend.api.routes.adventures.session_assets import copy_data_asset_to_session
-from backend.api.routes.adventures.session_cloning import clone_entity, clone_exit, clone_scene
 from backend.engine.world.sections import player_sections
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.session_state import SessionState

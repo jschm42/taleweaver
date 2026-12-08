@@ -17,12 +17,12 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.adventures.logic import AdventureLogic
-from backend.api.routes.adventures.session_adventure import load_session_adventure
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.engine.interaction.map_engine import MapEngine, load_map_exits
 from backend.engine.interaction.map_sections import attach_sections
+from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.sessions.session_adventure import load_session_adventure
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User
 from backend.models.world_entity import WorldScene

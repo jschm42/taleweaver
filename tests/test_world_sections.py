@@ -9,13 +9,13 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.session_adventure import build_session_snapshot
 from backend.core.world_validator import validate_adventure
 from backend.engine.adventures.adventure_exporter import AdventureExporter
 from backend.engine.blueprint import analyze_blueprint
 from backend.engine.blueprint.merge import apply_blueprint
 from backend.engine.interaction.location_context import build_location_context
 from backend.engine.interaction.map_sections import attach_sections
+from backend.engine.sessions.session_adventure import build_session_snapshot
 from backend.engine.world.scene_fields import scene_content_from_dict
 from backend.engine.world.sections import (
     DEFAULT_SECTION_ID,

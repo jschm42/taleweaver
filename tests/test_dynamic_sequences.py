@@ -3,11 +3,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from backend.api.routes.adventures.sequence_progress import (
+from backend.engine.scripting.context import GameContext
+from backend.engine.sessions.sequence_progress import (
     apply_sequence_changeset,
     evaluate_sequence_progress,
 )
-from backend.engine.scripting.context import GameContext
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
 

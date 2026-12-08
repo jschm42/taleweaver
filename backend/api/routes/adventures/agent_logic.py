@@ -6,7 +6,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.agent_access import uses_monkey_mode, uses_walkthrough
 from backend.api.routes.adventures.agent_actions import (
     format_exits_for_agent,
     load_scene_exits,
@@ -36,15 +35,16 @@ from backend.api.routes.adventures.agent_world_view import (
     opened_container_ids,
 )
 from backend.api.routes.adventures.fast_travel_plan import load_travel_plan
-from backend.api.routes.adventures.turn_context_helpers import (
-    _find_active_sequence,
-    resolve_sequence_guidance,
-)
 from backend.api.routes.adventures.turn_llm_pipeline import TurnLlmContextBuilder
 from backend.core.llm_router import GameMasterLLM
 from backend.core.prompts import (
     AGENT_PLAYER_TURN_SYSTEM_PROMPT,
     get_play_agent_personality_prompt,
+)
+from backend.engine.agent.agent_access import uses_monkey_mode, uses_walkthrough
+from backend.engine.turn.turn_context_helpers import (
+    _find_active_sequence,
+    resolve_sequence_guidance,
 )
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar

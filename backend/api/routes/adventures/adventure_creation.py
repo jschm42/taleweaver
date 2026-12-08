@@ -10,7 +10,6 @@ from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.api.routes.adventures.schemas import CreateAdventureTemplatePayload
 from backend.api.routes.adventures.session_assets import copy_data_asset_to_session
 from backend.api.routes.adventures.session_materializer import (
@@ -25,6 +24,7 @@ from backend.core.generation_error_log import (
 )
 from backend.core.global_settings import apply_global_settings
 from backend.engine.adventures.license_defaults import default_license_fields
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.world.sections import default_section
 from backend.engine.world.world_generator import WorldGenerator, is_image_moderation_error
 from backend.models.adventure_template import AdventureTemplate

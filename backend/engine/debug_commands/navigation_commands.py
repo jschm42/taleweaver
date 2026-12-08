@@ -99,7 +99,7 @@ async def _find_scene(ctx: DebugContext, scene_id: str) -> Optional[WorldScene]:
 
 
 async def _record_visit(ctx: DebugContext, scene: WorldScene) -> None:
-    from backend.api.routes.adventures.logic import AdventureLogic
+    from backend.engine.sessions.adventure_logic import AdventureLogic
 
     try:
         world_map = await AdventureLogic.get_or_create_map(

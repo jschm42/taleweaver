@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
-from backend.api.routes.adventures.logic import SESSION_MANIFEST_SNAPSHOT_KEY
 from backend.api.routes.adventures.session_sequence_label import active_sequence_title
+from backend.engine.sessions.adventure_logic import SESSION_MANIFEST_SNAPSHOT_KEY
 
 SEQUENCES = [
     {"id": "seq_2", "title": "The Descent", "order": 2},

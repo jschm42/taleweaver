@@ -22,7 +22,7 @@ from backend.api.routes.adventures.dynamic_scene_flow import (
     sync_dynamic_scene_audio,
 )
 from backend.api.routes.adventures.entity_state_merge import merge_entity_states
-from backend.api.routes.adventures.logic import AdventureLogic
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.api.routes.adventures.quest_completion import (
     announce_completed_quests,
     hard_rule_quest_ids,

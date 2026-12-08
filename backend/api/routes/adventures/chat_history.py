@@ -15,9 +15,9 @@ from pydantic import BaseModel
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.models.chat import ChatMessage
 from backend.models.user import User
 

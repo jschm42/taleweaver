@@ -1,4 +1,4 @@
-from backend.api.routes.adventures.logic import AdventureLogic
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.memory_manager import MemoryManager
 
 

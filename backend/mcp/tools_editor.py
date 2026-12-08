@@ -18,13 +18,13 @@ from backend.api.routes.adventures.editing.change_set import (
     structural_findings,
 )
 from backend.api.routes.adventures.editing.validation import execute_validation_run
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.core.config import PROJECT_ROOT
 from backend.engine.adventures.adventure_importer import (
     AdventureConflictError,
     AdventureTemplateImporter,
 )
 from backend.engine.blueprint import analyze_blueprint, has_blueprint_tags
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.mcp.context import McpRequestContext
 from backend.mcp.registry import ToolSpec, mcp_registry
 from backend.models.adventure_template import AdventureTemplate

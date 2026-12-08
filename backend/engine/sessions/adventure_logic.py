@@ -5,26 +5,26 @@ from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from backend.api.routes.adventures.asset_url_healing import (
-    heal_template_avatar_profile_image,
-    resolve_existing_data_asset_url,
-)
-from backend.api.routes.adventures.sequence_progress import evaluate_sequence_progress
-from backend.api.routes.adventures.session_adventure import (
-    SESSION_MANIFEST_SNAPSHOT_KEY,
-    build_session_snapshot,
-    extract_snapshot,
-)
-from backend.api.routes.adventures.session_start_settings import (
-    resolve_initial_scene_id,
-    resolve_start_datetime,
-)
-from backend.api.routes.adventures.sheet_snapshot import build_sheet_snapshot
 from backend.engine.audio.voice_casting import PROTAGONIST_VOICE_KEY, cast_adventure_voices
 from backend.engine.interaction.map_engine import MapEngine
 from backend.engine.party.party_view import mark_active_companion, mark_recruitable_npcs
 from backend.engine.rules.container_contents import contained_item_ids
 from backend.engine.rules.quest_items import mark_scene_quest_items
+from backend.engine.sessions.asset_url_healing import (
+    heal_template_avatar_profile_image,
+    resolve_existing_data_asset_url,
+)
+from backend.engine.sessions.sequence_progress import evaluate_sequence_progress
+from backend.engine.sessions.session_adventure import (
+    SESSION_MANIFEST_SNAPSHOT_KEY,
+    build_session_snapshot,
+    extract_snapshot,
+)
+from backend.engine.sessions.session_start_settings import (
+    resolve_initial_scene_id,
+    resolve_start_datetime,
+)
+from backend.engine.sessions.sheet_snapshot import build_sheet_snapshot
 from backend.engine.world.dynamic_scene_schemas import normalize_dynamic_zone
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar

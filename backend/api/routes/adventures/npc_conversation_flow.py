@@ -20,7 +20,6 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.turn_context_helpers import apply_entity_overrides
 from backend.api.routes.adventures.turn_pass_flow import sse_role_message
 from backend.engine.conversations.chatter import (
     LISTEN_ALONE_DIRECTION,
@@ -48,6 +47,7 @@ from backend.engine.party.party_state import read_party
 from backend.engine.rules.world_memories import add_world_memory, make_world_memory
 from backend.engine.scripting import ScriptMessage
 from backend.engine.scripting.dialog import pending_dialog
+from backend.engine.turn.turn_context_helpers import apply_entity_overrides
 from backend.models.world_entity import WorldEntity
 
 logger = logging.getLogger(__name__)

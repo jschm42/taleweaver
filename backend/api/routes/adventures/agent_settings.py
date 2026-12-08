@@ -8,12 +8,12 @@ from typing import Any, Optional
 from pydantic import BaseModel, Field
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.agent_access import access_fields, is_debug_session
 from backend.api.routes.adventures.agent_dialogue import (
     DEFAULT_DIALOGUE_LEVEL,
     normalize_dialogue_level,
 )
 from backend.api.routes.adventures.agent_logic import MAX_STEP_DELAY_SECONDS, AgentService
+from backend.engine.agent.agent_access import access_fields, is_debug_session
 from backend.models.session_state import SessionState
 
 PERSONALITY_LABELS: dict[str, str] = {

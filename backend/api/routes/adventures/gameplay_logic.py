@@ -38,12 +38,12 @@ from backend.api.routes.adventures.story_continuation import (
     CONTINUE_STORY_COMMAND,
     continue_story,
 )
-from backend.api.routes.adventures.logic import AdventureLogic
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.api.routes.adventures.npc_give import typed_give_command
 from backend.api.routes.adventures.talent_use import resolve_talent_request, stream_talent_turn
 from backend.api.routes.adventures.script_image import make_script_image_generator
 from backend.api.routes.adventures.script_llm import make_script_llm_asker
-from backend.api.routes.adventures.session_adventure import SessionAdventure, load_session_adventure
+from backend.engine.sessions.session_adventure import SessionAdventure, load_session_adventure
 from backend.core.narration_budget import log_narration_budget
 from backend.core.narration_styles import (
     narration_max_tokens,
@@ -3418,7 +3418,7 @@ class GameTurnManager:
         elif changeset.game_over:
             raise GameOverError(changeset.status_note or f"{self.avatar.name} has met their end.")
 
-        from backend.api.routes.adventures.sequence_progress import apply_sequence_changeset
+        from backend.engine.sessions.sequence_progress import apply_sequence_changeset
 
         seq_msgs = await apply_sequence_changeset(
             self.adventure,

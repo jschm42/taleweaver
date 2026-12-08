@@ -20,7 +20,6 @@ from typing import Any, Optional
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.api.routes.adventures.scene_scripts import run_global_scene_scripts
 from backend.api.routes.adventures.section_triggers import run_section_change_scripts
 from backend.engine.interaction.trigger_service import TriggerService
@@ -31,6 +30,7 @@ from backend.engine.rules.respawn import (
     store_respawn,
 )
 from backend.engine.rules.rule_engine import GameEvent, GameOverError, ProtagonistDownError
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.scene_entry import enter_scene
 from backend.engine.sessions.start_scene import resolve_initial_scene_id
 from backend.models.world_entity import WorldScene

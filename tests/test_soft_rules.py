@@ -4,7 +4,6 @@ import pytest
 from sqlalchemy import select
 
 from backend.api.routes.adventures.gameplay_logic import GameTurnManager
-from backend.api.routes.adventures.logic import AdventureLogic
 from backend.core.script_validator import check_scripts_and_guards
 from backend.engine.rules.rule_engine import GameEvent
 from backend.engine.rules.soft_rules import (
@@ -13,6 +12,7 @@ from backend.engine.rules.soft_rules import (
     sequence_soft_rules,
 )
 from backend.engine.scripting.context import GameContext
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.models.world_entity import WorldEntity
 from tests.conftest import TestSessionLocal
 from tests.test_game_loop import _seed_game_context

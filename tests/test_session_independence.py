@@ -4,8 +4,8 @@ from httpx import AsyncClient
 from sqlalchemy import select
 
 from backend.api.routes.adventures.gameplay_logic import GameTurnManager
-from backend.api.routes.adventures.logic import AdventureLogic
-from backend.api.routes.adventures.session_adventure import SESSION_MANIFEST_SNAPSHOT_KEY
+from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.sessions.session_adventure import SESSION_MANIFEST_SNAPSHOT_KEY
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.game_session import GameSession
 from backend.models.session_state import SessionState
@@ -135,7 +135,7 @@ async def test_chat_snapshot_lists_entity_names_for_references(auth_client: Asyn
 
 def test_session_copy_keeps_dynamic_sequence_progression():
     # Arrange: the mode lives in the manifest, not in a template column.
-    from backend.api.routes.adventures.session_adventure import SessionAdventure
+    from backend.engine.sessions.session_adventure import SessionAdventure
 
     dynamic = SessionAdventure({"title": "T"}, {"sequence_progression_mode": "dynamic"})
     legacy_key = SessionAdventure({"title": "T"}, {"sequence_progression": "Dynamic"})

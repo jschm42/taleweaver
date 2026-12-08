@@ -9,9 +9,9 @@ from __future__ import annotations
 import logging
 from typing import Any, Optional
 
-from backend.api.routes.adventures.turn_context_helpers import resolve_model_settings
 from backend.core.api_keys import has_api_key
 from backend.core.llm_router import GameMasterLLM
+from backend.engine.turn.turn_context_helpers import resolve_model_settings
 from backend.engine.world.dynamic_cluster_blueprint import (
     DynamicClusterBlueprint,
     build_canonical_cluster_skeleton,

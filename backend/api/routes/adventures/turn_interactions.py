@@ -40,7 +40,7 @@ from backend.api.routes.adventures.npc_give import give_items_to_npc
 from backend.api.routes.adventures.walkthrough_reveal import reveal_current_walkthrough
 from backend.engine.rules.walkthrough_unlocks import mark_revealed, walkthrough_status
 from backend.engine.sessions.session_checkpoint_service import REASON_MANUAL_SAVE
-from backend.api.routes.adventures.logic import AdventureLogic
+from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.api.routes.adventures.sequence_hooks import (
     build_sequence_intro,
     run_sequence_transition_hooks,

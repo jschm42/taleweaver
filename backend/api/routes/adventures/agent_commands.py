@@ -7,7 +7,6 @@ import os
 from collections.abc import AsyncGenerator, Callable
 from typing import Any
 
-from backend.api.routes.adventures.agent_access import is_debug_session, walkthrough_unlocked
 from backend.api.routes.adventures.agent_dialogue import (
     DIALOGUE_LEVELS,
     dialogue_level_label,
@@ -25,6 +24,7 @@ from backend.api.routes.adventures.agent_settings import (
     personality_label,
 )
 from backend.core.config import settings
+from backend.engine.agent.agent_access import is_debug_session, walkthrough_unlocked
 from backend.engine.rules.walkthrough_unlocks import WALKTHROUGH_REVEAL_COST
 from backend.utils.path_security import ensure_within_data_dir, sanitize_path_component
 

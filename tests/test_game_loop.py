@@ -2265,7 +2265,7 @@ async def test_combat_loot_take_moves_item_to_inventory(setup_test_db, monkeypat
 async def test_combat_loot_done_spawns_visible_scene_loot_with_stale_overrides(
     setup_test_db, monkeypatch
 ):
-    from backend.api.routes.adventures.logic import AdventureLogic
+    from backend.engine.sessions.adventure_logic import AdventureLogic
     from tests.conftest import TestSessionLocal
 
     async with TestSessionLocal() as db:
@@ -2331,7 +2331,7 @@ async def test_build_session_entities_hides_items_inside_container_inventory(
 ):
     import os
 
-    from backend.api.routes.adventures.logic import AdventureLogic
+    from backend.engine.sessions.adventure_logic import AdventureLogic
     from tests.conftest import TestSessionLocal
 
     original_isfile = os.path.isfile

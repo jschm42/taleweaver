@@ -306,7 +306,7 @@ def is_legacy_session(
         state = session.state
 
     if state:
-        from backend.api.routes.adventures.logic import AdventureLogic
+        from backend.engine.sessions.adventure_logic import AdventureLogic
 
         snapshot = AdventureLogic.extract_manifest_snapshot(state)
         manifest = snapshot.get("original_manifest") or {}

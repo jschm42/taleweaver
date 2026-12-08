@@ -8,8 +8,8 @@ from backend.api.routes.adventures.companion_loadout import (
     toggle_companion_ability,
     unequip_companion,
 )
-from backend.api.routes.adventures.companion_sheet import build_companion_sheet
 from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+from backend.engine.party.companion_sheet import build_companion_sheet
 from backend.engine.party.equipment import (
     carried_equipment,
     choose_slot,
