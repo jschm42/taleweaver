@@ -54,10 +54,6 @@ An open-source, local-first interactive fiction engine combining adaptive AI sto
   </tr>
 </table>
 
-<p align="center">
-  <em>For detailed descriptions and feature breakdowns of each screen, see the <a href="docs/SCREENSHOTS.md">Screenshot Guide</a>.</em>
-</p>
-
 ---
 
 ## 🎯 The Core Concept: Determinism Meets Narrative

@@ -33,7 +33,7 @@ TaleWeaver adventures are represented as self-contained blueprints following spe
 
 ## 2. In-Game Turn Loop & Multi-Pass Pipeline (`GameTurnManager`)
 
-Every player message executes through a deterministic, guardrailed multi-pass architecture in [gameplay_logic.py](file:///d:/DEV/repositories/git/taleweaver/backend/api/routes/adventures/gameplay_logic.py), with shared building blocks in `turn_pass_flow.py` (guardrail chain, turn clock) and `turn_prompt_layout.py` (message layout):
+Every player message executes through a deterministic, guardrailed multi-pass architecture in `backend/api/routes/adventures/gameplay_logic.py`, with shared building blocks in `turn_pass_flow.py` (guardrail chain, turn clock) and `turn_prompt_layout.py` (message layout):
 
 ```mermaid
 graph TD
@@ -69,7 +69,7 @@ graph TD
 * Pass 2 history contains only player/GM messages of previous turns; system events are kept for the current message only, and `[DEBUG` lines are never sent. It starts at the player action that led into the current scene (`turn_prompt_layout._since_scene_entry`), so NPCs of a scene the player left are not carried along.
 
 ### Pass 1: Mechanics Evaluation (Small/Fast Model)
-* Uses `small_model` (e.g. Gemini Flash / GPT-4o-mini) with the trimmed structured output schema `MechanicsIntent` (strict/story) or `ChatProgressionIntent` (chat mode) from `backend/engine/interaction/llm_intents.py`, converted to `GameEvent` afterwards. Backend-filled result fields and generator tools are never sent to the model.
+* Uses `small_model` (e.g. Gemini Flash / GPT-4o-mini) with the trimmed structured output schema `MechanicsIntent` (`rpg` / `story` mode) or `ChatProgressionIntent` (chat mode) from `backend/engine/interaction/llm_intents.py`, converted to `GameEvent` afterwards. Backend-filled result fields and generator tools are never sent to the model.
 * Evaluates player intent against current scene state plus the tail of the last GM narration (to resolve references like "open it").
 * Generates requested state updates:
   * Skill checks (`requested_skill_checks`) & attacks (`requested_attacks`).

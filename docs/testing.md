@@ -39,6 +39,7 @@ Suites are defined in [`tests/suites.toml`](../tests/suites.toml). Each suite ha
 | `llm` | LLM providers, routing, model tests, server settings, setup |
 | `media` | Images, ComfyUI, audio, TTS, voices, STT |
 | `tooling` | Developer scripts |
+| `mcp` | MCP server settings, access tokens, OAuth/OIDC and protocol handlers |
 
 **A new test file must be added to a suite.** `tests/test_run_tests_selection.py` fails
 while a test file is in no suite or a backend module is in no suite's `sources` area

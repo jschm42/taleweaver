@@ -6,38 +6,61 @@ This document specifies the exact structure of Large Language Model (LLM) prompt
 
 ## 1. Multi-Pass Turn Pipeline Overview
 
-TaleWeaver processes each player turn through a **3-phase structured pipeline** (`GameTurnManager`):
+Every player message runs through `GameTurnManager` (`backend/api/routes/adventures/gameplay_logic.py`), with shared building blocks in `turn_pass_flow.py` (guardrail chain, turn clock) and `turn_prompt_layout.py` (message layout). The full engine-side description, including every guardrail and state block, is kept in `.claude/rules/architecture.md` (section 2); this document focuses on what the LLM sees.
 
 ```
-Player Message ──► [Pass 1: Mechanics LLM] ──► Proposed GameEvent
-                                                      │
-                                                      ▼
-                                           [Pass 1.5: Rule Validation & Reversion]
-                                           (Validates Exits, Containers, Switches, Visibility)
-                                                      │
-                                           ┌──────────┴──────────┐
-                                      Valid Actions         Violations / Reverts
-                                           │                     │
-                                           ▼                     ▼
-                                    Standard Prompt      Failure Override Prompt
-                                           │                     │
-                                           └──────────┬──────────┘
-                                                      │
-                                                      ▼
-                                           [Pass 2: Narration LLM] ──► Streamed Prose & Audio
+Player Message
+   │
+   ▼
+[Pass 1: Mechanics LLM, small model] ──► MechanicsIntent ──► GameEvent
+   │
+   ▼
+[Dice Resolution] skill checks (requested_skill_checks) and attacks (requested_attacks)
+   │
+   ▼
+[Pass 1.5: Rule Validation & Reversion] guardrail chain + soft rules, removals, handovers,
+   │                                     quests/awards hard rules, reveals
+   ├── valid updates applied to SessionState
+   └── invalid updates reverted and recorded as rule_violations
+   │
+   ▼
+[Scene or active sequence changed?] ── yes ──► on_turn_end → status ticks → on_turn_start
+   │
+   ▼
+[Pass 2: Narration LLM, complex model] ──► streamed prose (+ TTS)
+   │
+   ▼
+[Narration tick] in-game clock advances once per player message → due time events
+   │
+   ▼
+[Post-message] checkpoints, telemetry, persistence
 ```
 
-1. **Pass 1 (Mechanics Pass):** Evaluates player input against rules, stats, and world state; proposes structured state changes (`GameEvent`).
-2. **Pass 1.5 (Rule Validation & Reversion Gates):** Server-side authoritative validation of all proposed state mutations against database rules, key items, secret codes, and visibility boundaries. Illegal actions are reverted and recorded as `rule_violations`.
-3. **Pass 2 (Story / Narration Pass):** Generates atmospheric narration. When `rule_violations` are present, narration is instructed to narrate the failure reason accurately rather than hallucinating success.
+1. **Pass 1 (Mechanics Pass):** Evaluates the player's action against the current state and proposes structured state changes. The model answers with the trimmed schema `MechanicsIntent` (`rpg` / `story` mode) or `ChatProgressionIntent` (`chat` mode) from `backend/engine/interaction/llm_intents.py`; both are converted into a `GameEvent` afterwards. Its `narrative_description` is a short English draft.
+2. **Dice Resolution:** Deterministic rolls (`roll_skill_check`, `roll_attack`); results are filled in by the backend, never by the model.
+3. **Pass 1.5 (Rule Validation & Reversion):** Server-side authoritative validation of all proposed state mutations. Illegal changes are reverted to the pre-turn state and recorded as `rule_violations`.
+4. **In-game turn boundary:** An in-game turn spans all messages within one scene and active sequence. Only when one of them changes (`turn_pass_flow.crossed_turn_boundary`) do `on_turn_end`, status-effect ticks and `on_turn_start` run.
+5. **Pass 2 (Narration Pass):** Generates the narration in the player's language. With `rule_violations` present it narrates the failure instead of inventing success.
+6. **Narration tick:** After Pass 2 the clock advances by `time_per_turn` minutes (once per non-empty player message), then due `on_time_reached` scripts and timers fire.
 
 ---
 
-## 2. Context Injection Components
+## 2. Prompt Layout and Caching
 
-Every turn, `GameTurnManager` builds a comprehensive prompt context depending on the configured `rule_enforcement_mode`.
+* **Static system prompts.** The system prompt of each pass only holds static content: persona, adventure frame, rules, formatting and voice direction. Providers can therefore serve it from the prompt cache across messages; Anthropic models get explicit `cache_control` breakpoints (`backend/core/llm_request_tuning.py`).
+* **Volatile content in the latest user message.** Everything that changes per message goes into the newest user message: the CURRENT STATE block (time, location with `Region:` line, NPCs, character sheet, notes, memories, compressed history), quests and awards, the outcome, violations and reminders.
+* **Pass 1 user message** (`build_pass1_user_prompt`): CURRENT STATE, extra blocks, the tail of the previous GM narration (at most 400 characters, only to resolve references such as "open it"), then `PLAYER ACTION:`.
+* **Pass 2 user message** (`build_narration_turn_block`): CURRENT STATE plus a TURN RESOLUTION block with the draft narration, the pruned technical outcome JSON, `CRITICAL RULE VIOLATIONS / REVERTS` when present, `REMINDERS` (e.g. an OPEN CHOICE, a CONVERSATION BEAT) and the speaker restriction to NPCs present in the scene.
+* **History.** Pass 2 history holds only player and GM messages of earlier messages, starting at the player action that led into the current scene (`_since_scene_entry`); system events are kept for the current message only, and `[DEBUG` lines are never sent.
+* **Session cache routing.** `GameTurnManager.initialize()` binds the session id; `GameMasterLLM._apply_request_routing` adds a per-session key so all calls of a session reach the endpoint with the warm cache (OpenRouter `extra_body.session_id`, OpenAI `prompt_cache_key`).
 
-### 2.1 Character Sheet (`sheet_json`)
+---
+
+## 3. Context Injection Components
+
+Every message, `GameTurnManager` builds the CURRENT STATE block depending on the configured `rule_enforcement_mode` (`rpg`, `story` or `chat`).
+
+### 3.1 Character Sheet (`sheet_json`)
 
 | Attribute | Source | Injected in Modes | Description |
 | :--- | :--- | :--- | :--- |
@@ -53,7 +76,7 @@ Every turn, `GameTurnManager` builds a comprehensive prompt context depending on
 
 ---
 
-### 2.2 Location Context (`location_context`)
+### 3.2 Location Context (`location_context`)
 
 | Attribute | Source | Description |
 | :--- | :--- | :--- |
@@ -67,7 +90,7 @@ Every turn, `GameTurnManager` builds a comprehensive prompt context depending on
 
 ---
 
-### 2.3 World & Narrative State
+### 3.3 World & Narrative State
 
 | Attribute | Source | Description |
 | :--- | :--- | :--- |
@@ -80,9 +103,20 @@ Every turn, `GameTurnManager` builds a comprehensive prompt context depending on
 | `quests_json` | `SessionState` | All active and completed quests with completion criteria. |
 | `awards_json` | `SessionState` | Available achievements and unlock conditions. |
 
+Further blocks are added only when they apply:
+
+| Block | Source | Passes |
+| :--- | :--- | :--- |
+| `NPC MEMORY` | `entity_states["__npc_memory__"]` for memory NPCs in the scene (`npc_memory_prompt_block`) | Pass 1 with keys, slots and write rules (strict mode only); Pass 2 only the facts |
+| `NPC RELATIONS` | NPC `relations` of present related NPCs | Pass 2 |
+| `COMPANION` | `entity_states["__party__"]` (`party_prompt.companion_prompt_block`) | Both |
+| World memories | `SessionState.world_memories`, at most the 8 newest relevant entries (`world_memories_prompt_block`) | Both |
+| Soft rules | `{id, condition}` of the active sequence's open soft rules | Pass 1 |
+| GM time lock | `prompts.GM_TIME_LOCKED_NOTE` while `gm_time_control` is off or the clock is paused | Pass 1 |
+
 ---
 
-## 3. Pass 1: Mechanics Evaluation
+## 4. Pass 1: Mechanics Evaluation
 
 In Pass 1, the LLM operates as the **Logic & Rules Engine** (typically using a fast, instruction-focused model).
 
@@ -90,8 +124,8 @@ In Pass 1, the LLM operates as the **Logic & Rules Engine** (typically using a f
 - Spontaneous item generation is permanently disabled in Pass 1 prompts.
 - The LLM may only transfer existing pre-defined items from the adventure library or NPC inventories into the player's inventory or scene.
 
-### Output Structure (`GameEvent`)
-The LLM outputs structured JSON matching the `GameEvent` schema:
+### Output Structure (`MechanicsIntent` → `GameEvent`)
+The LLM outputs structured JSON matching `MechanicsIntent`, which is `GameEvent` without the backend-filled result fields (`skill_check_results`, `attack_results`, `tool_results`), the adventure-generator tools and the database-resolved `scene_label` / `image_prompt`. The main fields:
 
 | Field | Mechanical Effect |
 | :--- | :--- |
@@ -105,14 +139,24 @@ The LLM outputs structured JSON matching the `GameEvent` schema:
 | `updated_exits` | Changes exit lock states (`is_locked: false`). |
 | `completed_quest_ids` | Marks completed quest milestones. |
 | `earned_award_keys` | Unlocks achievement keys for the player. |
-| `extra_time_minutes` | Additional in-game time elapsed for complex actions. |
+| `removed_inventory_item_ids` | Items the player uses up or drops (checked by the removal guard). |
+| `given_items` | Items handed to an NPC in free text (`[{item_id, npc_id}]`). |
+| `discovered_entity_ids` | Hidden scene entities the action discovered. |
+| `requested_attacks` | Attack rolls against a target's Armor Class. |
+| `triggered_soft_rule_ids` | Soft rules of the active sequence the action fulfilled. |
+| `combination_intent` | Crafting request for a `CONSTRUCTABLE` recipe. |
+| `companion_order` | `wait` / `follow` order for the active companion. |
+| `npc_memories` | Facts memory NPCs keep about the protagonist (`{npc_id, key, text}`). |
+| `new_world_memories` | Entries for `SessionState.world_memories`. |
+| `remember_notes`, `forget_notes`, `clear_notes` | Player notes on the character sheet. |
+| `extra_time_minutes`, `time_override_minutes`, `start_datetime_override` | GM time requests; ignored while GM time control is off or the clock is paused, extra time capped by `max_time_per_turn`. |
 | `game_over` / `game_completed` | Ends the session with a specific `status_note`. |
 
 ---
 
-## 4. Pass 1.5: Server-Side Rule Validation & Reversion
+## 5. Pass 1.5: Server-Side Rule Validation & Reversion
 
-Before generating the narrative in Pass 2, `GameTurnManager` systematically validates all state mutations against authoritative database gates:
+Before generating the narrative in Pass 2, `GameTurnManager` validates all state mutations against authoritative database gates. The guardrail chain (`turn_pass_flow._GUARDRAIL_STEPS`) runs in this order: crafting (constructable combination), no dynamic item generation, container unlocks, exit unlocks, switch transitions, NPC movement, hidden entity reveal. Sequence soft rules run first, item handovers and inventory removals run inside the item checks, and quest and award hard rules are checked when the event is applied. The main gates:
 
 1. **Exit Lock Validation:**
    - **Item-Gated Exits:** Checks that the required key item is in player inventory AND referenced in the turn message (language-agnostic intent check).
@@ -133,11 +177,12 @@ Before generating the narrative in Pass 2, `GameTurnManager` systematically vali
 
 ---
 
-## 5. Pass 2: Atmospheric Narration Generation
+## 6. Pass 2: Atmospheric Narration Generation
 
 In Pass 2, the LLM acts as the **Storyteller & Game Master** (typically using a larger, creative model).
 
 ### Handling Rule Violations
+- The violations are listed under `CRITICAL RULE VIOLATIONS / REVERTS` in the TURN RESOLUTION block.
 - If `rule_violations` is non-empty, the system overrides `game_event.narrative_description` with the list of failed preconditions.
 - Pass 2 is explicitly commanded to narrate the **failure** (e.g., door remaining locked, chest resisting attempts, lack of required tools) and provide atmospheric narrative feedback without breaking immersion.
 

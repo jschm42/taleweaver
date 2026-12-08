@@ -1,13 +1,12 @@
 flowchart TD
     Start([User Interaction / Turn Submission]) --> ReceiveMsg[Receive Message & Initialize GameTurnManager]
     ReceiveMsg --> LoadContext[Load Session State, Avatar, Entities & Exits]
-    LoadContext --> TickSystem[Advance In-Game Time & Apply Status Effects]
-    
-    TickSystem --> ModeCheck{Rule Enforcement Mode}
+    LoadContext --> ModeCheck{Rule Enforcement Mode}
     
     subgraph Pass1 [Pass 1: Mechanics Check]
         direction TB
-        SmallLLM[Small LLM: Evaluate Mechanics] --> ProposedEvent[Generate Proposed GameEvent JSON]
+        SmallLLM[Small LLM: Evaluate Mechanics] --> ProposedEvent[MechanicsIntent / ChatProgressionIntent converted to GameEvent]
+        ProposedEvent --> Dice[Resolve Dice: Skill Checks & Attacks]
     end
 
     subgraph Pass15 [Pass 1.5: Validation & Reversion Gates]
@@ -17,7 +16,7 @@ flowchart TD
         CheckSwitches{Switch Actions Valid?}
         CheckVisibility{Inspect/Search Targets Visible?}
         
-        ProposedEvent --> CheckExits
+        Dice --> CheckExits
         CheckExits -- Invalid --> RevertExit[Revert Exit State & Record Rule Violation]
         CheckExits -- Valid --> CheckContainers
         RevertExit --> CheckContainers
@@ -44,12 +43,16 @@ flowchart TD
         StandardPrompt --> ComplexLLM
     end
 
-    ModeCheck -- RPG / Story Mode --> Pass1
+    ModeCheck -- RPG / Story Mode: MechanicsIntent --> Pass1
+    ModeCheck -- Chat Mode: ChatProgressionIntent --> Pass1
     Pass1 --> Pass15
-    Pass15 --> Pass2
-    ModeCheck -- Chat Mode --> Pass2
+    Pass15 --> TurnBoundary{Scene or Active Sequence Changed?}
+    TurnBoundary -- Yes --> TurnScripts[on_turn_end, Status-Effect Ticks, on_turn_start]
+    TurnScripts --> Pass2
+    TurnBoundary -- No --> Pass2
 
-    Pass2 --> ApplyState[Persist State to DB: Avatar Stats, Inventories, Scene Positions]
+    Pass2 --> ClockTick[Narration Tick: Advance Clock Once & Fire Due Time Events]
+    ClockTick --> ApplyState[Persist State to DB: Avatar Stats, Inventories, Scene Positions]
     ApplyState --> MapUpdate[MapEngine: Register Visited Scenes & Discovered Exits]
     MapUpdate --> QuestUpdate[Evaluate Quest Progression & Award Triggers]
     

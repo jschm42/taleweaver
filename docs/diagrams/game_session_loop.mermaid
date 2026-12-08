@@ -16,7 +16,8 @@ sequenceDiagram
     rect rgb(240, 248, 255)
         note over GTM,SM: Pass 1: Mechanics Evaluation
         GTM->>SM: Prompt (Character Sheet, Location Context, Exits, Quests, Awards)
-        SM-->>GTM: GameEvent (Requested scene change, entity updates, exit states, switch/container actions)
+        SM-->>GTM: MechanicsIntent / ChatProgressionIntent, converted to GameEvent
+        GTM->>GTM: Resolve dice (skill checks, attacks)
     end
 
     rect rgb(255, 245, 238)
@@ -27,6 +28,10 @@ sequenceDiagram
         else Valid action
             VAL-->>GTM: Accept state update
         end
+    end
+
+    opt Scene or active sequence changed (in-game turn boundary)
+        GTM->>VAL: on_turn_end scripts, status-effect ticks, on_turn_start scripts
     end
 
     GTM-->>C: SSE event: state (Pre-narration UI state)
@@ -42,6 +47,8 @@ sequenceDiagram
         CM-->>GTM: Streamed narrative prose
         GTM-->>C: SSE event: message (Narration text chunk)
     end
+
+    GTM->>VAL: Narration tick: advance in-game clock once, fire due time events
 
     rect rgb(250, 250, 250)
         note over GTM,VAL: State Persistence & Map Tracking
