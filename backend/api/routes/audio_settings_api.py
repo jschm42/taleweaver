@@ -9,7 +9,7 @@ from typing import Any, Literal, Optional
 
 import httpx
 import jwt
-from fastapi import APIRouter, Depends, File, HTTPException, Path, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, UploadFile
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,7 +26,6 @@ from backend.core.audio_settings import (
 from backend.core.auth import get_current_admin
 from backend.core.database import get_db
 from backend.core.global_settings import get_server_settings_for_update, read_server_settings
-from backend.core.public_url import public_base_url
 from backend.engine.audio.audio_test_runs import audio_test_status, start_test_run
 from backend.engine.audio.suno_connection import (
     disconnect_suno,
@@ -171,14 +170,17 @@ def _known_error(error: str) -> str:
 
 @router.get("/suno/oauth/start")
 async def start_suno_oauth(
-    request: Request,
+    origin: str = Query(..., max_length=200, description="The admin page's window.location.origin"),
     db: AsyncSession = Depends(get_db),
     _admin: User = Depends(get_current_admin),
 ) -> dict[str, str]:
-    """Return the Suno sign-in URL (registers an OAuth client with Suno when needed)."""
-    callback_url = f"{public_base_url(request)}/api/settings/audio/suno/oauth/callback"
+    """Return the Suno sign-in URL (registers an OAuth client with Suno when needed).
+
+    Suno redirects the admin's browser back to ``<origin>/callback`` (a frontend route), so the
+    browser's own origin decides the redirect URI, not the backend's address behind a proxy.
+    """
     try:
-        return {"url": await start_suno_connection(db, callback_url)}
+        return {"url": await start_suno_connection(db, origin)}
     except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(status_code=502, detail=f"Suno OAuth setup failed: {exc}") from exc
 

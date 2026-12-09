@@ -78,7 +78,10 @@ export const audioSettingsService = {
 
   /** Retrieves the Suno OAuth authorization URL with PKCE. */
   async getSunoOAuthUrl(): Promise<string> {
-    const res = await readJson<{ url: string }>(await apiFetch('/settings/audio/suno/oauth/start'))
+    const origin = encodeURIComponent(window.location.origin)
+    const res = await readJson<{ url: string }>(
+      await apiFetch(`/settings/audio/suno/oauth/start?origin=${origin}`),
+    )
     return res.url
   },
 
