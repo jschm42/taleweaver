@@ -479,7 +479,7 @@ def test_custom_openai_transient_error_detection():
 
 
 def test_gameplay_logic_rate_limit_detection():
-    from backend.api.routes.adventures.gameplay_logic import (
+    from backend.engine.turn.turn_manager import (
         _friendly_llm_error_message,
         _is_rate_limit_error,
     )

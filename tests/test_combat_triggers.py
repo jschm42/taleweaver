@@ -5,8 +5,8 @@ import json
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
-from backend.api.routes.adventures.post_turn_hooks import PostTurnHooks
+from backend.engine.turn.post_turn_hooks import PostTurnHooks
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.chat import ChatMessage
@@ -145,12 +145,8 @@ async def test_special_success_script_runs_with_special_scope(setup_test_db, mon
         user, _avatar, state = await _seed(db, specials=[special], unlocked=["CHEER"])
         state.entity_states = {"__last_scene_id__": "VAULT"}
         await db.commit()
-        monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.randint", lambda *_a, **_k: 20
-        )
-        monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.random", lambda: 1.0
-        )
+        monkeypatch.setattr("backend.engine.turn.turn_manager.random.randint", lambda *_a, **_k: 20)
+        monkeypatch.setattr("backend.engine.turn.turn_manager.random.random", lambda: 1.0)
         manager = GameTurnManager(db, SESSION_ID, user)
         _ = [c async for c in manager.process_turn("/fight GUARD")]
 

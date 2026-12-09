@@ -4,7 +4,6 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from backend.api.routes.adventures.turn_state_applier import TurnStateApplier
 from backend.engine.rules.hard_rule_evaluator import (
     HardRuleEvaluator,
     RuleEvaluationContext,
@@ -14,6 +13,7 @@ from backend.engine.rules.rule_engine import GameEvent
 from backend.engine.turn.guardrails import (
     TurnGuardrailEnforcer,
 )
+from backend.engine.turn.turn_state_applier import TurnStateApplier
 from backend.engine.world.world_schemas import (
     AwardTemplateSchema,
 )

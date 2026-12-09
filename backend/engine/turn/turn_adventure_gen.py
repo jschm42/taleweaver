@@ -8,7 +8,6 @@ import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
-from fastapi import HTTPException
 from sqlalchemy.orm.attributes import flag_modified
 
 from backend.core.llm_router import GameMasterLLM
@@ -27,7 +26,7 @@ from backend.engine.sessions.adventure_ending import save_ending_card
 from backend.engine.turn.combat.loot import drop_combat_state
 
 if TYPE_CHECKING:
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+    from backend.engine.turn.turn_manager import GameTurnManager
 
 logger = logging.getLogger(__name__)
 
@@ -458,7 +457,7 @@ class TurnAdventureGenManager:
             await self.manager._emit_system_message(msg, stream_callback=stream_callback)
         except Exception as e:
             logger.exception("Adventure generation tool failed")
-            from backend.api.routes.adventures.gameplay_logic import (
+            from backend.engine.turn.turn_manager import (
                 _friendly_llm_error_message,
                 _llm_error_type,
             )
@@ -572,17 +571,9 @@ class TurnAdventureGenManager:
             return fallback
 
     async def create_terminal_epilogue(self, language: str | None = None) -> dict[str, Any]:
-        if not await self.manager.initialize():
-            raise HTTPException(status_code=404, detail="Game session not found.")
-
+        """Saves the one-time epilogue; the caller checked the session and its end status."""
         if not self.manager.state or not self.manager.state.session:
-            raise HTTPException(status_code=404, detail="Session state not found.")
-
-        if self.manager.state.session.status not in {"completed", "game_over"}:
-            raise HTTPException(
-                status_code=400,
-                detail="Terminal epilogue is only available for completed or game-over sessions.",
-            )
+            raise RuntimeError("create_terminal_epilogue needs an initialized, ended session.")
 
         if not self.manager._is_terminal_epilogue_pending():
             return {

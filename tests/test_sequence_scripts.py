@@ -3,9 +3,9 @@
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
-from backend.api.routes.adventures.interaction_hooks import fire_interact_triggers
 from backend.engine.rules.sequence_scripts import sequence_scripts
+from backend.engine.turn.interaction_hooks import fire_interact_triggers
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.chat import ChatMessage
 from backend.models.world_entity import WorldEntity
 from backend.schemas.adventure import AdventureTemplateUpdate
@@ -152,7 +152,7 @@ async def test_chat_mode_inspect_command_fires_sequence_on_interact(monkeypatch)
 
         llm.stream_simple_task = AsyncMock(return_value=narration())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: llm,
         )
         manager = GameTurnManager(db, state.session_id, user)

@@ -17,9 +17,6 @@ from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
 from backend.api.routes.adventures.dialog_tree_service import DialogTreeStep
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
-from backend.api.routes.adventures.out_of_turn_progress import apply_out_of_turn_progress
-from backend.api.routes.adventures.post_turn_hooks import PostTurnHooks
 from backend.core.llm_router import GameMasterLLM
 from backend.engine.rules.rule_engine import GameOverError
 from backend.engine.scripting.dialog import (
@@ -32,8 +29,11 @@ from backend.engine.scripting.gm_directions import pending_gm_directions, take_g
 from backend.engine.scripting.runner import SCRIPT_ERROR_PREFIX
 from backend.engine.turn.after_narration import run_after_narration
 from backend.engine.turn.history_compression_window import CHOICE_MESSAGE_PREFIX
+from backend.engine.turn.out_of_turn_progress import apply_out_of_turn_progress
+from backend.engine.turn.post_turn_hooks import PostTurnHooks
 from backend.engine.turn.respawn_flow import end_or_respawn
 from backend.engine.turn.story_continuation import continuation_due
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.chat import ChatMessage
 from backend.models.world_entity import WorldEntity
 

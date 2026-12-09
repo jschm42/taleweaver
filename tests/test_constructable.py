@@ -11,11 +11,11 @@ Covers:
 
 import pytest
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.core.world_validator import validate_adventure
 from backend.engine.manifest_apply.objects import recipe_result_ids, starts_hidden
 from backend.engine.rules.rule_engine import GameEvent, InventoryItem, WorldEntityUpdate
 from backend.engine.sessions.adventure_logic import _merge_session_entity
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState

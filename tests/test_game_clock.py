@@ -342,7 +342,7 @@ async def test_turn_ticks_once_ignores_locked_gm_time_and_fires_time_script(
     # Arrange
     from unittest.mock import MagicMock
 
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+    from backend.engine.turn.turn_manager import GameTurnManager
     from backend.models.adventure_template import AdventureTemplate
     from backend.models.avatar import Avatar
     from backend.models.game_session import GameSession
@@ -402,7 +402,7 @@ async def test_turn_ticks_once_ignores_locked_gm_time_and_fires_time_script(
 
         llm.stream_simple_task = AsyncMock(return_value=stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: llm,
         )
 

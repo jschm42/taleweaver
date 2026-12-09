@@ -17,8 +17,8 @@ from backend.engine.scripting import ScriptMessage
 from backend.models.world_entity import WorldEntity
 
 if TYPE_CHECKING:
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
     from backend.engine.scripting import ScriptRunner
+    from backend.engine.turn.turn_manager import GameTurnManager
 
 
 async def _entity_metadata(manager: GameTurnManager, entity_id: str) -> dict[str, Any]:

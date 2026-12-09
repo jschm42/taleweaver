@@ -44,7 +44,7 @@ async def test_agent_toggle_commands(auth_client, setup_test_db):
         game_id = result["game_id"]
 
         # Turn manager import
-        from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+        from backend.engine.turn.turn_manager import GameTurnManager
 
         manager = GameTurnManager(db, game_id, user)
         assert await manager.initialize()
@@ -90,7 +90,7 @@ async def test_agent_toggle_commands(auth_client, setup_test_db):
 
 async def test_agent_monkey_mode_toggle_commands(auth_client, setup_test_db):
     """Verifies /playagent monkey on and /agent monkey off toggle monkey mode."""
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+    from backend.engine.turn.turn_manager import GameTurnManager
     from tests.conftest import TestSessionLocal
 
     async with TestSessionLocal() as db:
@@ -176,7 +176,7 @@ async def test_agent_on_uses_monkey_mode_default_from_settings(auth_client, setu
         result = await start_session_for_template("agent-monkey-default-test", db, user)
         game_id = result["game_id"]
 
-        from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+        from backend.engine.turn.turn_manager import GameTurnManager
 
         manager = GameTurnManager(db, game_id, user)
         assert await manager.initialize()
@@ -253,9 +253,7 @@ async def test_agent_turn_execution_success(mock_get_decision, auth_client, setu
         await db.close()
 
         # Mock game loop execution so we don't trigger actual LLM logic for the room transition
-        with patch(
-            "backend.api.routes.adventures.gameplay_logic.GameTurnManager.process_turn"
-        ) as mock_process:
+        with patch("backend.engine.turn.turn_manager.GameTurnManager.process_turn") as mock_process:
 
             async def mock_generator(action):
                 yield 'event: chunk\ndata: {"content": "You look at the stone altar."}\n\n'
@@ -533,7 +531,7 @@ async def test_log_issue_does_not_create_unknown_session_folder(tmp_path, monkey
 
 async def test_agent_walkthrough_and_step_toggle_commands(auth_client, setup_test_db):
     """Verifies /playagent walkthrough on/off and /agent step on/off commands update state."""
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+    from backend.engine.turn.turn_manager import GameTurnManager
     from tests.conftest import TestSessionLocal
 
     async with TestSessionLocal() as db:
@@ -613,7 +611,7 @@ async def test_agent_on_uses_walkthrough_and_step_defaults_from_settings(
     auth_client, setup_test_db
 ):
     """/playagent on should initialize walkthrough and step_by_step from persisted settings."""
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+    from backend.engine.turn.turn_manager import GameTurnManager
     from tests.conftest import TestSessionLocal
 
     async with TestSessionLocal() as db:
@@ -745,7 +743,7 @@ async def test_agent_prompt_walkthrough_disabled_vs_enabled(setup_test_db, monke
 
 async def test_playagent_console_commands_toggle(auth_client, setup_test_db):
     """Verifies /playagent in-game console commands: activation, direct preset, and shutdown."""
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+    from backend.engine.turn.turn_manager import GameTurnManager
     from tests.conftest import TestSessionLocal
 
     async with TestSessionLocal() as db:
@@ -828,7 +826,7 @@ async def test_playagent_console_commands_toggle(auth_client, setup_test_db):
 
 async def test_playagent_console_commands_personality(auth_client, setup_test_db):
     """Verifies /playagent personality selection and custom instructions via console."""
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+    from backend.engine.turn.turn_manager import GameTurnManager
     from tests.conftest import TestSessionLocal
 
     async with TestSessionLocal() as db:
@@ -1039,7 +1037,7 @@ async def test_agent_turn_deactivates_agent_when_adventure_is_won(
     mock_get_decision, auth_client, setup_test_db
 ):
     """The agent stops playing on its own once the adventure is completed."""
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+    from backend.engine.turn.turn_manager import GameTurnManager
     from tests.conftest import TestSessionLocal
 
     mock_get_decision.return_value = AgentDecision(

@@ -4,9 +4,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from backend.api.routes.adventures.turn_state_applier import TurnStateApplier
 from backend.core.world_validator import validate_adventure
 from backend.engine.rules.rule_engine import GameEvent, WorldEntityUpdate
+from backend.engine.turn.turn_state_applier import TurnStateApplier
 from backend.engine.world.world_schemas import SequenceSchema as ManifestSequenceSchema
 from backend.schemas.adventure import SequenceSchema
 

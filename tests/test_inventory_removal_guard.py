@@ -2,8 +2,8 @@
 
 import pytest
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.rules.rule_engine import GameEvent
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.engine.turn.turn_pass_flow import run_guardrail_chain
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar

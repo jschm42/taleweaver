@@ -14,7 +14,7 @@ from backend.models.chat import ChatMessage
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 
 if TYPE_CHECKING:
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+    from backend.engine.turn.turn_manager import GameTurnManager
 
 logger = logging.getLogger(__name__)
 

@@ -4,12 +4,12 @@ import pytest
 from sqlalchemy import select
 
 from backend.api.routes.adventures.dialog_service import DialogChoiceResolver
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.core.dialog_validator import dialog_handlers
 from backend.engine.scripting.context import GameContext
 from backend.engine.scripting.dialog import client_dialog, pending_dialog
 from backend.engine.scripting.dialog_tree import normalize_tree
 from backend.engine.scripting.runner import ScriptRunner
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.chat import ChatMessage
 from tests.conftest import TestSessionLocal
 from tests.test_game_loop import _seed_game_context

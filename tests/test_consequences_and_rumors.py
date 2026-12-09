@@ -2,9 +2,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.rules.rule_engine import GameEvent, WorldMemoryUpdate
 from backend.engine.turn.turn_helpers import TurnSessionStateHelper
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
 

@@ -3,7 +3,7 @@
 import pytest
 from sqlalchemy import inspect
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+from backend.engine.turn.turn_manager import GameTurnManager
 from tests.conftest import TestSessionLocal
 from tests.test_game_loop import _seed_game_context
 

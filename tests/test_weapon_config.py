@@ -5,7 +5,6 @@ from fastapi import HTTPException
 
 from backend.api.routes.adventures.editing.entity_update.item_metadata import update_weapon
 from backend.api.routes.adventures.editing.schemas import EntityUpdateRequest
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.blueprint.converters import weapon_effects
 from backend.engine.combat.weapons import (
     apply_on_hit_effects,
@@ -13,6 +12,7 @@ from backend.engine.combat.weapons import (
     normalize_weapon_config,
 )
 from backend.engine.turn.combat.player_actions import split_weapon_hint
+from backend.engine.turn.turn_manager import GameTurnManager
 from tests.test_combat_encounters import LETHAL, SESSION_ID, _patch_dice, _play, _seed
 
 VAMPIRE_BLADE = {

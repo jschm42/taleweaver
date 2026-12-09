@@ -4,8 +4,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.rules.rule_engine import GameEvent, WorldEntityUpdate
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 from tests.conftest import TestSessionLocal
 from tests.test_game_loop import _seed_game_context
@@ -17,9 +17,7 @@ def _intent_llm(monkeypatch, target: str) -> MagicMock:
     llm = MagicMock()
     llm.aexecute_simple_task = AsyncMock(return_value=f'{{"action":"search","target":"{target}"}}')
     llm.aexecute_complex_task = AsyncMock(side_effect=RuntimeError("no LLM in tests"))
-    monkeypatch.setattr(
-        "backend.api.routes.adventures.gameplay_logic.GameMasterLLM", lambda *a, **k: llm
-    )
+    monkeypatch.setattr("backend.engine.turn.turn_manager.GameMasterLLM", lambda *a, **k: llm)
     return llm
 
 

@@ -345,7 +345,7 @@ async def test_agent_turn_clears_instruction_when_done(auth_client, setup_test_d
             return_value=decision,
         ),
         patch(
-            "backend.api.routes.adventures.gameplay_logic.GameTurnManager.process_turn",
+            "backend.engine.turn.turn_manager.GameTurnManager.process_turn",
             side_effect=fake_turn,
         ),
     ):

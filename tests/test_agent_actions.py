@@ -3,13 +3,13 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.agent.agent_actions import (
     execute_agent_action,
     format_exits_for_agent,
     load_scene_exits,
 )
 from backend.engine.agent.agent_logic import format_agent_history
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
 from backend.models.user import User

@@ -4,9 +4,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.rules.rule_engine import GameEvent
 from backend.engine.scripting.dialog import pending_dialog
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.world_entity import WorldEntity
 from tests.conftest import TestSessionLocal
 from tests.test_game_loop import _seed_game_context
@@ -30,9 +30,7 @@ def _mock_llm(monkeypatch) -> None:
         yield MagicMock(choices=[MagicMock(delta=MagicMock(content="The gargoyle sneers."))])
 
     llm.stream_simple_task = AsyncMock(return_value=stream())
-    monkeypatch.setattr(
-        "backend.api.routes.adventures.gameplay_logic.GameMasterLLM", lambda *a, **k: llm
-    )
+    monkeypatch.setattr("backend.engine.turn.turn_manager.GameMasterLLM", lambda *a, **k: llm)
 
 
 @pytest.mark.asyncio

@@ -17,8 +17,8 @@ from backend.engine.world.dynamic_scene_media import drain_pending_dynamic_visua
 
 
 def _user_safe_error(exc: Exception) -> str:
-    # Lazy import: gameplay_logic imports the turn managers that call this module.
-    from backend.api.routes.adventures.gameplay_logic import (
+    # Lazy import: turn_manager imports the turn managers that call this module.
+    from backend.engine.turn.turn_manager import (
         _friendly_llm_error_message,
         _friendly_llm_unexpected_error_message,
     )

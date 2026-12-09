@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from backend.api.routes.adventures.out_of_turn_progress import last_sequence_ends_adventure
+from backend.engine.turn.out_of_turn_progress import last_sequence_ends_adventure
 
 SEQUENCES = [{"id": "SEQ_1", "order": 1}, {"id": "SEQ_2", "order": 2}]
 

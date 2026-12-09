@@ -295,7 +295,7 @@ start from any scene, not only from another point.
 `companions_allowed`. The Play-Agent uses the same module.
 
 **Command.** `/fast_travel <scene id or label>`, sent by the map UI and typeable.
-New module `api/routes/adventures/fast_travel.py`.
+New module `engine/turn/fast_travel.py`.
 
 **Blocked when** (a system message names the reason):
 

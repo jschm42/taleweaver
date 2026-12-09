@@ -16,7 +16,6 @@ from backend.api.routes.adventures.dialog_service import (
     CHOICE_MESSAGE_PREFIX,
     DialogChoiceResolver,
 )
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.core import database as core_database
 from backend.core.global_settings import apply_global_settings
 from backend.engine.agent.agent_access import is_debug_session
@@ -34,6 +33,7 @@ from backend.engine.agent.agent_settings import build_agent_snapshot
 from backend.engine.agent.agent_travel import next_travel_step
 from backend.engine.scripting.dialog import pending_dialog
 from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.chat import ChatMessage
 from backend.models.user import User
 

@@ -11,7 +11,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm.attributes import flag_modified
 
 from backend.engine.interaction.section_triggers import run_section_change_scripts
-from backend.api.routes.adventures.arrival_narration_flow import narrate_arrival
+from backend.engine.turn.arrival_narration_flow import narrate_arrival
 from backend.engine.interaction.travel_flow import apply_exit_travel
 from backend.engine.interaction.container_detach import (
     carried_ids,
@@ -59,7 +59,7 @@ from backend.models.chat import ChatMessage
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 
 if TYPE_CHECKING:
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+    from backend.engine.turn.turn_manager import GameTurnManager
 
 logger = logging.getLogger(__name__)
 

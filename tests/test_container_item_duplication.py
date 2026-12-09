@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 from sqlalchemy import select
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.interaction.container_detach import detach_from_containers
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.avatar import Avatar
 from backend.models.world_entity import WorldEntity
 from tests.test_game_loop import _seed_game_context

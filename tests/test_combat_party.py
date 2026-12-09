@@ -2,8 +2,8 @@
 
 import pytest
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.party.party_state import PARTY_KEY
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.world_entity import WorldEntity
 from tests.conftest import TestSessionLocal
 from tests.test_combat_encounters import LETHAL, MISS, SESSION_ID, _patch_dice, _play, _seed
@@ -140,9 +140,7 @@ async def test_enemies_mostly_attack_the_protagonist(setup_test_db, monkeypatch)
 
         # Act
         target = manager.combat._enemy_target_member(combat)
-        monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.random", lambda: 0.0
-        )
+        monkeypatch.setattr("backend.engine.turn.turn_manager.random.random", lambda: 0.0)
         drawn = manager.combat._enemy_target_member(combat)
 
         # Assert

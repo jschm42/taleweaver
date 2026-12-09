@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from backend.api.routes.adventures.turn_interactions import TurnInteractionsManager
 from backend.engine.manifest_apply.objects import is_portable_default
 from backend.engine.sessions.sheet_snapshot import _with_switch_state
+from backend.engine.turn.turn_interactions import TurnInteractionsManager
 
 
 @pytest.mark.parametrize(

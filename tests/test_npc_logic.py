@@ -3,8 +3,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.rules.rule_engine import EntityMovement, GameEvent, WorldEntityUpdate
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.chat import ChatMessage
@@ -113,7 +113,7 @@ async def test_npc_movement_persistence(setup_test_db, monkeypatch):
 
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -155,7 +155,7 @@ async def test_npc_update_persistence(setup_test_db, monkeypatch):
 
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -196,7 +196,7 @@ async def test_talk_command_removed_and_say_used_for_direct_dialog(setup_test_db
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -309,7 +309,7 @@ async def test_npc_inventory_sync_and_name_fallback_spawning(setup_test_db, monk
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 

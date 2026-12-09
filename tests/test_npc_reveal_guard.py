@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.core.script_validator import check_scripts_and_guards
 from backend.core.world_validation.context import ValidationContext
 from backend.core.world_validation.hidden_npcs import check_hidden_npc_reveal
@@ -13,6 +12,7 @@ from backend.engine.blueprint import analyze_blueprint
 from backend.engine.manifest_apply.npcs import npc_metadata
 from backend.engine.rules.reveal_policy import entity_is_script_only, npc_reveal_guard
 from backend.engine.rules.rule_engine import GameEvent
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.engine.world.world_schemas import WorldNPCSchema
 from backend.models.adventure import Adventure
 from backend.models.avatar import Avatar

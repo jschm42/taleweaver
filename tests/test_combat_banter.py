@@ -2,7 +2,6 @@
 
 import pytest
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.turn.combat.banter import (
     FALLBACK_LINES,
     MAX_BANTER_CHARS,
@@ -11,6 +10,7 @@ from backend.engine.turn.combat.banter import (
     clean_banter_line,
     highest_initiative_enemy,
 )
+from backend.engine.turn.turn_manager import GameTurnManager
 from tests.test_combat_encounters import SESSION_ID, _patch_dice, _play, _seed
 
 
@@ -42,9 +42,7 @@ def test_clean_banter_line_strips_quotes_and_caps_length():
 
 def test_banter_is_scheduled_every_three_to_four_rounds(monkeypatch):
     # Arrange
-    monkeypatch.setattr(
-        "backend.api.routes.adventures.gameplay_logic.random.randint", lambda *_a: 3
-    )
+    monkeypatch.setattr("backend.engine.turn.turn_manager.random.randint", lambda *_a: 3)
     mixin = CombatBanterMixin()
     combat = {"round": 2}
 

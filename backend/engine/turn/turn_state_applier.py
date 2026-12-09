@@ -49,7 +49,7 @@ from backend.utils.path_security import ensure_within_data_dir as _ensure_within
 from backend.utils.path_security import sanitize_path_component as _sanitize_path_component
 
 if TYPE_CHECKING:
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+    from backend.engine.turn.turn_manager import GameTurnManager
 
 logger = logging.getLogger(__name__)
 

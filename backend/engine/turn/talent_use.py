@@ -229,7 +229,7 @@ async def stream_talent_turn(
     except asyncio.CancelledError:
         raise
     except Exception as exc:
-        from backend.api.routes.adventures import gameplay_logic as gl
+        from backend.engine.turn import turn_manager as gl
 
         detail = gl._friendly_llm_error_message(exc) or gl._friendly_llm_unexpected_error_message()
         yield f"event: error\ndata: {json.dumps({'detail': detail, 'retryable': True})}\n\n"

@@ -3,10 +3,10 @@
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.interaction.command_parser import CommandParser
 from backend.engine.interaction.npc_give import give_items_to_npc, typed_give_command
 from backend.engine.rules.rule_engine import GameEvent
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.chat import ChatMessage
 from backend.models.world_entity import WorldEntity
 from tests.conftest import TestSessionLocal

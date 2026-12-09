@@ -3,8 +3,6 @@
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
-from backend.api.routes.adventures.talent_use import resolve_talent_request, use_talent
 from backend.engine.blueprint import analyze_blueprint
 from backend.engine.blueprint.merge import apply_blueprint
 from backend.engine.manifest_apply.avatar import starting_stats
@@ -13,6 +11,8 @@ from backend.engine.rules.talents import (
     parse_talent_command,
     parse_typed_talent,
 )
+from backend.engine.turn.talent_use import resolve_talent_request, use_talent
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.chat import ChatMessage

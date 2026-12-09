@@ -32,7 +32,7 @@ from backend.engine.agent.agent_commands import (
     handle_playagent_command,
 )
 from backend.engine.turn.after_narration import run_after_narration
-from backend.api.routes.adventures.fast_travel import handle_fast_travel, is_fast_travel_command
+from backend.engine.turn.fast_travel import handle_fast_travel, is_fast_travel_command
 from backend.engine.turn.game_clock_flow import tick_after_narration
 from backend.engine.turn.history_compression_window import messages_to_compress
 from backend.engine.turn.story_continuation import (
@@ -41,7 +41,7 @@ from backend.engine.turn.story_continuation import (
 )
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.interaction.npc_give import typed_give_command
-from backend.api.routes.adventures.talent_use import resolve_talent_request, stream_talent_turn
+from backend.engine.turn.talent_use import resolve_talent_request, stream_talent_turn
 from backend.engine.turn.script_image import make_script_image_generator
 from backend.engine.turn.script_llm import make_script_llm_asker
 from backend.engine.sessions.session_adventure import SessionAdventure, load_session_adventure
@@ -125,8 +125,8 @@ from backend.engine.interaction.handover_flow import (
     apply_item_handovers,
     handover_recipients,
 )
-from backend.api.routes.adventures.interaction_hooks import fire_interact_triggers
-from backend.api.routes.adventures.out_of_turn_progress import apply_out_of_turn_progress
+from backend.engine.turn.interaction_hooks import fire_interact_triggers
+from backend.engine.turn.out_of_turn_progress import apply_out_of_turn_progress
 from backend.engine.interaction.interaction_targets import interacted_entity_ids
 from backend.engine.rules.sequence_scripts import sequence_scripts
 from backend.engine.sessions.audio_snapshot import build_audio_snapshot
@@ -162,7 +162,7 @@ from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 
 logger = logging.getLogger(__name__)
 
-# Public API. `random` is re-exported on purpose: tests patch `gameplay_logic.random.*`.
+# Public API. `random` is re-exported on purpose: tests patch `turn_manager.random.*`.
 __all__ = [
     "WALKTHROUGH_REVEAL_COST",
     "GameTurnManager",
@@ -354,9 +354,9 @@ def _llm_error_type(exc: Exception) -> str | None:
 
 # Imported after the error helpers and constants above on purpose: these modules import
 # WALKTHROUGH_REVEAL_COST / _friendly_llm_* from this module at load time (circular import).
-from backend.api.routes.adventures.turn_adventure_gen import TurnAdventureGenManager  # noqa: E402
+from backend.engine.turn.turn_adventure_gen import TurnAdventureGenManager  # noqa: E402
 from backend.engine.turn.combat import TurnCombatManager  # noqa: E402
-from backend.api.routes.adventures.post_turn_hooks import PostTurnHooks  # noqa: E402
+from backend.engine.turn.post_turn_hooks import PostTurnHooks  # noqa: E402
 from backend.engine.turn.guardrails import TurnGuardrailsManager  # noqa: E402
 from backend.engine.sessions.turn_checkpoints import TurnCheckpoints  # noqa: E402
 from backend.engine.turn.respawn_flow import (  # noqa: E402
@@ -364,9 +364,9 @@ from backend.engine.turn.respawn_flow import (  # noqa: E402
     end_or_respawn,
     respawn_protagonist,
 )
-from backend.api.routes.adventures.turn_interactions import TurnInteractionsManager  # noqa: E402
-from backend.api.routes.adventures.turn_state_applier import TurnStateApplier  # noqa: E402
-from backend.api.routes.adventures.turn_suggestions import TurnSuggestionsManager  # noqa: E402
+from backend.engine.turn.turn_interactions import TurnInteractionsManager  # noqa: E402
+from backend.engine.turn.turn_state_applier import TurnStateApplier  # noqa: E402
+from backend.engine.turn.turn_suggestions import TurnSuggestionsManager  # noqa: E402
 
 
 class GameTurnManager:

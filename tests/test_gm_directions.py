@@ -4,7 +4,6 @@ import pytest
 
 from backend.api.routes.adventures import dialog_service
 from backend.api.routes.adventures.dialog_service import DialogChoiceResolver
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.core import prompts
 from backend.engine.scripting.context import GameContext
 from backend.engine.scripting.dialog import pending_dialog
@@ -17,6 +16,7 @@ from backend.engine.scripting.gm_directions import (
     store_gm_directions,
 )
 from backend.engine.scripting.runner import ScriptRunner
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.engine.turn.turn_prompt_layout import build_narration_turn_block
 from backend.models.world_entity import WorldEntity
 from tests.conftest import TestSessionLocal

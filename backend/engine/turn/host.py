@@ -1,8 +1,8 @@
 """What the turn pipeline parts in ``engine.turn`` need from the turn manager.
 
-``GameTurnManager`` (``backend/api/routes/adventures/gameplay_logic.py``) satisfies this
-protocol. Engine code depends on the protocol, never on the manager's module, so the
-engine does not import the API layer.
+``GameTurnManager`` (``backend/engine/turn/turn_manager.py``) satisfies this
+protocol. Guardrails and combat depend on the protocol, not on the manager's module,
+which imports them (no import cycle).
 """
 
 from __future__ import annotations
