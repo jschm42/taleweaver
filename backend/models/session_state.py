@@ -1,3 +1,4 @@
+import sqlalchemy as sa
 import uuid6
 from sqlalchemy import JSON, Boolean, Column, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import relationship, synonym
@@ -45,6 +46,8 @@ class SessionState(Base, TimestampMixin):
     )
     # Dialog skin the player picked for this session; NULL means "auto" (see core/ui_theme.py)
     ui_skin = Column(String(16), nullable=True)
+    # Player option: the narrator never voices the protagonist unless the player wrote the speech
+    silent_protagonist = Column(Boolean, default=False, nullable=False, server_default=sa.text("0"))
     start_datetime = Column(String(36), nullable=True)
 
     # Session-specific overrides/copies from template

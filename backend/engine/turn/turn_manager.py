@@ -42,6 +42,10 @@ from backend.engine.turn.story_continuation import (
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.interaction.npc_give import typed_give_command
 from backend.engine.turn.talent_use import resolve_talent_request, stream_talent_turn
+from backend.engine.turn.silent_protagonist import (
+    silent_protagonist_reminder,
+    silent_protagonist_rule,
+)
 from backend.engine.turn.script_image import make_script_image_generator
 from backend.engine.turn.script_llm import make_script_llm_asker
 from backend.engine.sessions.session_adventure import SessionAdventure, load_session_adventure
@@ -1961,6 +1965,7 @@ class GameTurnManager:
             narrator_voice_rules(getattr(self.adventure, "narrator_voice", None)),
             prompts.get_vocal_direction_prompt(tts_provider) if use_vocal_tags else "",
             prompts.GM_CHAT_NARRATION_SUFFIX if is_chat_mode else "",
+            silent_protagonist_rule(self.state),
         ]
         narration_prompt = "\n\n".join(part for part in narration_prompt_parts if part)
 
@@ -1977,6 +1982,9 @@ class GameTurnManager:
         beat_note = conversation_reminder(self.state)
         if beat_note:
             reminders.append(beat_note)
+        silent_note = silent_protagonist_reminder(self.state, self.avatar)
+        if silent_note:
+            reminders.append(silent_note)
         if language:
             reminders.append(
                 f"Respond in {language.upper()} only (except voice tags like [curious], which MUST always remain in English). "

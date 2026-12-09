@@ -440,6 +440,7 @@ class GameSessionResponse(BaseModel):
     copied_from_id: Optional[str] = None
     max_memory_turns: Optional[int] = 10
     enable_history_compression: Optional[bool] = True
+    silent_protagonist: Optional[bool] = False
     is_legacy_format: bool = False
     rule_enforcement_mode: Optional[str] = "rpg"
     selected_image_styles: Optional[list[dict[str, Any]]] = None
