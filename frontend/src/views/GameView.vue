@@ -1538,6 +1538,7 @@ const npcs = computed(() => {
       entity_type: 'NPC',
       name: sheet.value.name ? `You (${sheet.value.name})` : 'You',
       description: sheet.value.description || 'Your character in this adventure.',
+      teaser: sheet.value.teaser || '',
       image_url: sheet.value.profile_image || null,
       role: sheet.value.role || null,
       hp: typeof sheet.value.hp === 'number' ? sheet.value.hp : 100,

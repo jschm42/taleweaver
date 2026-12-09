@@ -73,6 +73,8 @@ export interface CharacterSheet {
   adventure_id?: string | null
   role?: string | null
   description?: string | null
+  /** The played hero's teaser (shown on its hover card instead of the description). */
+  teaser?: string | null
   profile_image?: string | null
   hp: number
   max_hp?: number

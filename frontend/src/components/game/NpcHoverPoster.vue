@@ -4,6 +4,7 @@
  * and name, vitals, possessions and description sit on a soft fade over its lower part.
  * The card keeps the portrait's 2:3 shape and shrinks with the space the tooltip gets.
  */
+import { computed } from 'vue'
 import StatBar from '@/components/game/StatBar.vue'
 import { getImageUrl, getItemIcon } from '@/utils/game_icons'
 import { formatEntityRefs } from '@/utils/entityRefs'
@@ -16,6 +17,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'image-error'): void
 }>()
+
+/** The hero's teaser when it has one, else the description (clamped to 5 lines). */
+const blurb = computed(() => props.entity.teaser || props.entity.description || '')
 
 const isDefeated = () => Boolean(props.entity.is_defeated || props.entity.hp === 0)
 </script>
@@ -66,9 +70,9 @@ const isDefeated = () => Boolean(props.entity.is_defeated || props.entity.hp ===
         </div>
 
         <p
-          v-if="props.entity.description"
-          class="npc-poster-shadow text-xs text-slate-200 leading-relaxed italic whitespace-pre-wrap break-words"
-          v-html="formatEntityRefs(props.entity.description)"
+          v-if="blurb"
+          class="npc-poster-shadow text-xs text-slate-200 leading-relaxed italic whitespace-pre-wrap break-words line-clamp-5"
+          v-html="formatEntityRefs(blurb)"
         ></p>
       </div>
     </div>
