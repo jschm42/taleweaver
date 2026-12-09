@@ -1,7 +1,7 @@
 """add library_settings to server_settings (adventure library sources)
 
 Revision ID: d4f6a8c0e2b1
-Revises: c8c58616786e
+Revises: e1f2a3b4c5d6
 Create Date: 2026-12-09 10:00:00.000000
 """
 
@@ -11,7 +11,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "d4f6a8c0e2b1"
-down_revision = "c8c58616786e"
+down_revision = "e1f2a3b4c5d6"
 branch_labels = None
 depends_on = None
 
