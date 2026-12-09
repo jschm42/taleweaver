@@ -2,6 +2,8 @@
 
 import asyncio
 import json
+import secrets
+import shutil
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -371,3 +373,39 @@ async def test_slow_status_poll_while_loading_model_is_retried(monkeypatch):
 
     # Assert
     assert result.data == b"fLaC" and polls["count"] == 2
+
+
+@pytest.mark.asyncio
+async def test_audio_job_status_is_visible_to_other_workers(monkeypatch):
+    from backend.engine.audio import audio_jobs
+
+    registry = f"test_{secrets.token_hex(4)}"
+    worker_a = audio_jobs.AudioJobs(registry=registry)
+    worker_b = audio_jobs.AudioJobs(registry=registry)
+    release = asyncio.Event()
+
+    async def work():
+        await release.wait()
+        return {"url": "/data/x.mp3"}
+
+    started = worker_a.start(work, {"track_id": "T1"})
+    assert worker_b.status(started["id"])["status"] == "running"
+    assert worker_b.meta(started["id"]) == {"track_id": "T1"}
+
+    release.set()
+    await worker_a.tasks[started["id"]]
+    assert worker_b.status(started["id"])["url"] == "/data/x.mp3"
+
+    # A running record whose process is gone is reported as failed after a while.
+    never = asyncio.Event()
+
+    async def hangs():
+        await never.wait()
+        return {}
+
+    stuck = worker_b.start(hangs)
+    worker_b.tasks.pop(stuck["id"]).cancel()
+    monkeypatch.setattr(audio_jobs, "ORPHANED_AFTER_SECONDS", -1)
+    assert worker_a.status(stuck["id"])["status"] == "failed"
+    assert worker_a.status("../../etc") is None
+    shutil.rmtree(worker_a._folder())

@@ -57,7 +57,7 @@ from backend.models.user import User
 
 router = APIRouter(prefix="/{template_id}/audio", tags=["Editor"])
 
-editor_jobs = AudioJobs(max_remembered=100)
+editor_jobs = AudioJobs(max_remembered=100, registry="editor")
 # Replaced in tests; background jobs cannot use the request's session.
 session_factory = AsyncSessionLocal
 

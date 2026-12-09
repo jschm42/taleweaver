@@ -160,7 +160,8 @@ its `audio/` folder.
   (dropdown with the scenes' thumbnails), prompt, length. **AI Prompt** asks the small model for a
   prompt from the adventure's tone, title and teaser plus the reference scene's name and
   description (or the plot when no scene is chosen); `ensure_loopable` always appends the
-  seamless-loop instruction. Rendering is a background job (`AudioJobs`) the tab polls.
+  seamless-loop instruction. Rendering is a background job (`AudioJobs`) the tab polls; job records live in
+  `data/scratch/audio_jobs/` so a poll that reaches another Gunicorn worker still finds the job.
 * **Upload Track** (header button) opens a modal with a drop zone: MP3, WAV, OGG/Opus, FLAC, M4A
   up to 50 MB; the type is decided by the file content, the stored name is random.
 * **Track IDs** are suggested from the track name (generate) or the file name (upload) in upper
