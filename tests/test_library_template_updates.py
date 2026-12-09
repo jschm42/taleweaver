@@ -131,7 +131,7 @@ async def test_update_endpoint_installs_library_version_and_relinks_sessions(
 
     installed: list[str] = []
 
-    async def fake_install(db, entry, *, owner_id):
+    async def fake_install(db, entry, *, owner_id, service=None):
         installed.append(entry.version)
         db.add(
             AdventureTemplate(

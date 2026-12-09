@@ -252,7 +252,7 @@ def on_interact(tw, target, actor):
 
 Adventures are portable and shareable:
 - **`.adv` / `.adz` Packages:** Versioned archives containing complete manifests, entity definitions, audio files, and generated imagery.
-- **In-Game Adventure Catalog:** Direct access to the [Community Adventure Repository](https://github.com/jschm42/taleweaver-adventures) with automatic versioning and update notifications.
+- **In-Game Adventure Catalog:** Direct access to the [Community Adventure Repository](https://github.com/jschm42/taleweaver-adventures) with automatic versioning and update notifications. Admins can add further sources (any HTTPS server or GitHub repository in the [library format](docs/specs/adventure_library_format.md)) and change the default one; players pick a source in the dialog.
 - **MCP Server Support:** Native Model Context Protocol `2026-07-28` endpoint with legacy client compatibility, OAuth/OIDC bearer authentication, and external OIDC login for the app ([setup guide](docs/mcp-server.md)).
 
 ---

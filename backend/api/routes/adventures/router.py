@@ -29,6 +29,7 @@ from backend.api.routes.adventures.gameplay import router as gameplay_router
 from backend.api.routes.adventures.hero_routes import router as hero_router
 from backend.api.routes.adventures.imports import router as imports_router
 from backend.api.routes.adventures.library import router as library_router
+from backend.api.routes.adventures.library_sources import router as library_sources_router
 from backend.api.routes.adventures.new_hero_portrait import router as new_hero_portrait_router
 from backend.api.routes.adventures.session_debug_exports import (
     router as session_debug_exports_router,
@@ -46,6 +47,7 @@ router = APIRouter(prefix="/adventures")
 router.include_router(imports_router)
 router.include_router(blueprint_router)
 router.include_router(library_router)
+router.include_router(library_sources_router)
 
 # 2. Assets (specific paths like /{template_id}/visuals/...)
 router.include_router(assets_router)

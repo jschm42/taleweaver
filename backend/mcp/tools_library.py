@@ -13,10 +13,10 @@ from backend.mcp.registry import ToolSpec, mcp_registry
 from backend.models.adventure_template import AdventureTemplate
 from backend.services.adventure_library import (
     LibraryError,
-    LibraryService,
     is_newer_version,
     is_version_at_least,
 )
+from backend.services.adventure_library.source_access import load_sources
 from backend.services.inspection_service import (
     export_adventure_manifest,
     get_adventure_details,
@@ -25,8 +25,6 @@ from backend.services.inspection_service import (
     list_disk_adventures,
     resolve_adventure_template,
 )
-
-_library_service = LibraryService()
 
 _OP_FIELDS_FALLBACK = {
     "set_init_script": ["code"],
@@ -52,6 +50,11 @@ class ListLibraryCatalogInput(BaseModel):
     )
     include_disk: bool = Field(default=True, description="Include .adv/.adz files found on disk.")
     force_refresh: bool = Field(default=False, description="Bypass cached online library index.")
+    source_id: str = Field(
+        default="",
+        max_length=60,
+        description="Library source id (official or server:<id>); empty = default.",
+    )
 
 
 class AdventureIdentifierInput(BaseModel):
@@ -114,8 +117,19 @@ async def _tool_list_library_catalog(
     if args.include_disk:
         result["disk_adventures"] = await list_disk_adventures(ctx.db, owner_id=ctx.scoped_owner_id)
     if args.include_online:
+        sources = await load_sources(ctx.db)
+        service = sources.service(args.source_id)
+        result["online_sources"] = [
+            {"id": source.id, "name": source.name, "kind": source.kind}
+            for source in sources.sources
+        ]
+        if service is None:
+            result["online_catalog"] = []
+            result["online_error"] = f"Unknown library source '{args.source_id}'."
+            return result
+        result["online_source_id"] = service.source.id
         try:
-            library = await _library_service.get_library(force_refresh=args.force_refresh)
+            library = await service.get_library(force_refresh=args.force_refresh)
             installed = await _installed_versions(ctx, [e.id for e in library.adventures])
             entries = [
                 {

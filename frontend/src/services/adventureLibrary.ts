@@ -3,6 +3,7 @@ import type {
   AdventureCatalogResponse,
   AdventureInstallResponse,
   AdventureLibraryUpdatesResponse,
+  LibrarySourcesResponse,
 } from '@/types/adventureLibrary'
 
 const LIBRARY_PATH = '/adventures/library'
@@ -68,12 +69,24 @@ async function request<T>(path: string, fallbackMessage: string, init: ApiFetchI
   return (await res.json()) as T
 }
 
+/** `?source=<id>`; empty for the default source. */
+function sourceQuery(sourceId: string): string {
+  return sourceId ? `?source=${encodeURIComponent(sourceId)}` : ''
+}
+
 /**
- * Service for the adventure library: remote catalog browsing and installs.
+ * Service for the adventure library: sources, remote catalog browsing and installs.
  */
 export const adventureLibraryService = {
-  fetchCatalog(): Promise<AdventureCatalogResponse> {
-    return request('/catalog', 'Failed to load the adventure catalog.', { timeoutMs: CATALOG_TIMEOUT_MS })
+  /** The built-in and admin sources, with the admin's default. */
+  fetchSources(): Promise<LibrarySourcesResponse> {
+    return request('/sources', 'Failed to load the library sources.')
+  },
+
+  fetchCatalog(sourceId = ''): Promise<AdventureCatalogResponse> {
+    return request(`/catalog${sourceQuery(sourceId)}`, 'Failed to load the adventure catalog.', {
+      timeoutMs: CATALOG_TIMEOUT_MS,
+    })
   },
 
   /** Installed adventures with a newer library version; uses the cached catalog. */
@@ -83,19 +96,19 @@ export const adventureLibraryService = {
     })
   },
 
-  refreshCatalog(): Promise<AdventureCatalogResponse> {
-    return request('/refresh', 'Failed to refresh the adventure catalog.', {
+  refreshCatalog(sourceId = ''): Promise<AdventureCatalogResponse> {
+    return request(`/refresh${sourceQuery(sourceId)}`, 'Failed to refresh the adventure catalog.', {
       method: 'POST',
       timeoutMs: CATALOG_TIMEOUT_MS,
     })
   },
 
   /** Downloads and imports one adventure; resolves when it is installed. */
-  install(id: string): Promise<AdventureInstallResponse> {
+  install(id: string, sourceId = ''): Promise<AdventureInstallResponse> {
     return request('/install', 'Failed to install the adventure.', {
       method: 'POST',
       includeJson: true,
-      body: JSON.stringify({ id }),
+      body: JSON.stringify({ id, source: sourceId }),
       timeoutMs: INSTALL_TIMEOUT_MS,
     })
   },

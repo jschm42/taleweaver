@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { UseAdventureLibraryResult } from '@/composables/useAdventureLibrary'
 import { formatBytes } from '@/utils/editor_utils'
 import AdventureLibraryCard from './AdventureLibraryCard.vue'
+import LibrarySourcePicker from './LibrarySourcePicker.vue'
 
 const props = defineProps<{
   library: UseAdventureLibraryResult
@@ -29,6 +30,7 @@ const {
   installingId,
   installStatus,
   isSubmitting,
+  libraryDescription,
 } = lib
 
 const hasSelectable = computed(() => visibleItems.value.some(lib.isSelectable))
@@ -103,10 +105,12 @@ function toggleAll() {
         <div class="flex-1 min-w-0">
           <h3 id="adventure-library-title" class="text-lg font-black text-white font-display">Adventure Library</h3>
           <p class="text-sm text-slate-300 mt-1">{{ subtitle }}</p>
+          <p v-if="libraryDescription" class="text-xs text-slate-400 mt-1 line-clamp-2">{{ libraryDescription }}</p>
           <p v-if="staleCatalog" class="text-xs text-amber-300/80 mt-1">
             <i class="ra ra-warning mr-1"></i>
             The catalog could not be refreshed; showing a cached copy.
           </p>
+          <LibrarySourcePicker :library="lib" />
         </div>
         <button
           type="button"
@@ -133,7 +137,7 @@ function toggleAll() {
         <div v-else-if="showEmpty" class="flex flex-col items-center justify-center py-16 gap-2 text-center">
           <i class="ra ra-book text-3xl text-slate-600"></i>
           <p class="text-sm text-slate-300 font-bold">No adventures are available right now.</p>
-          <p class="text-xs text-slate-500">Try refreshing the catalog later.</p>
+          <p class="text-xs text-slate-500">Try refreshing the catalog later or pick another source.</p>
         </div>
 
         <template v-else>

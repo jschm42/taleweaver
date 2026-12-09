@@ -35,6 +35,30 @@ export interface AdventureLibraryItem {
 export interface AdventureCatalogResponse {
   items: AdventureLibraryItem[]
   stale: boolean
+  /** The source that answered (the default source when none was asked for). */
+  source_id: string
+  /** Optional `name` / `description` of the source's `library.json`. */
+  library_name: string
+  library_description: string
+}
+
+/**
+ * Where a catalog comes from: `official` (built in) or `server:<id>` (set by the admin).
+ * Mirrors backend/services/adventure_library/sources.py.
+ */
+export type LibrarySourceKind = 'builtin' | 'server'
+
+export interface LibrarySource {
+  id: string
+  name: string
+  url: string
+  kind: LibrarySourceKind
+}
+
+/** Response of `GET /library/sources`. */
+export interface LibrarySourcesResponse {
+  sources: LibrarySource[]
+  default_source_id: string | null
 }
 
 /** An installed adventure with a newer library version (`GET /library/updates`). */
@@ -42,6 +66,7 @@ export interface AdventureLibraryUpdate {
   template_id: string
   library_id: string
   version: string
+  source_id: string
 }
 
 /** Response of `GET /library/updates`; empty when the repository is unreachable. */

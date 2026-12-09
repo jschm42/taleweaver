@@ -31,9 +31,9 @@ from backend.models.adventure_template import AdventureTemplate
 from backend.services.adventure_library import (
     AdventureInstallError,
     LibraryError,
-    LibraryService,
     install_entry,
 )
+from backend.services.adventure_library.source_access import load_sources
 from backend.services.inspection_service import resolve_adventure_template
 
 _MAX_BLUEPRINT_CHARS = 100_000
@@ -79,6 +79,11 @@ class ImportAdventureInput(BaseModel):
     )
     library_id: Optional[str] = Field(
         default=None, min_length=1, max_length=200, description="Online adventure library entry ID."
+    )
+    library_source_id: str = Field(
+        default="",
+        max_length=60,
+        description="Library source of library_id (official or server:<id>); empty = default.",
     )
     overwrite: bool = Field(
         default=False, description="Overwrite an existing template with the same title/origin."
@@ -229,14 +234,18 @@ async def _import_from_manifest(
     return tpl
 
 
-async def _import_from_library(ctx: McpRequestContext, library_id: str) -> AdventureTemplate:
-    service = LibraryService()
+async def _import_from_library(
+    ctx: McpRequestContext, library_id: str, source_id: str = ""
+) -> AdventureTemplate:
+    service = (await load_sources(ctx.db)).service(source_id)
+    if service is None:
+        raise LookupError(f"Unknown library source '{source_id}'.")
     try:
         library = await service.get_library()
         entry = service.resolve_entry(library, library_id.strip())
         if entry is None:
             raise LookupError(f"Unknown library entry '{library_id}'.")
-        installed = await install_entry(ctx.db, entry, ctx.user.id)
+        installed = await install_entry(ctx.db, entry, owner_id=ctx.user.id, service=service)
     except (LibraryError, AdventureInstallError) as exc:
         raise ValueError(str(exc)) from exc
     except AdventureConflictError as exc:
@@ -260,7 +269,7 @@ async def _tool_import_adventure(
     tpl = (
         await _import_from_manifest(ctx, args.manifest, args.overwrite)
         if args.manifest is not None
-        else await _import_from_library(ctx, args.library_id or "")
+        else await _import_from_library(ctx, args.library_id or "", args.library_source_id)
     )
     findings = (
         [f.model_dump() for f in await structural_findings(ctx.db, tpl.id)]

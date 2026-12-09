@@ -1,8 +1,9 @@
-"""Adventure library API: browse ``library.json`` and install adventures from it.
+"""Adventure library API: browse the ``library.json`` of a source and install from it.
 
-SSRF boundary (CWE-918): no endpoint accepts a URL from the client. Requests carry
-library entry ids only; file URLs are built server-side from
-``settings.ADVENTURE_LIBRARY_URL`` and the validated index.
+Every request names a source id (``official`` or ``server:<id>``; empty = the admin's
+default source) and library entry ids. SSRF boundary (CWE-918): no endpoint here accepts a
+URL. File URLs are built server-side from the source's configured base URL and the validated
+index. ``library_sources.py`` lists the sources for the source picker.
 """
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,22 +31,38 @@ from backend.services.adventure_library import (
     install_entry,
     is_newer_version,
     is_version_at_least,
-    library_url,
 )
-from backend.services.adventure_library.updates import library_update_for
+from backend.services.adventure_library.source_access import Sources, load_sources
+from backend.services.adventure_library.sources import LibrarySource, find_source
+from backend.services.adventure_library.updates import fresh_libraries, newest_update
 
 router = APIRouter(tags=["Adventures"])
 logger = logging.getLogger(__name__)
 
-_library_service = LibraryService()
 # Entry ids with an install in flight; a second click must not import twice in parallel.
 _installing: set[str] = set()
+_SOURCE_QUERY = Query(default="", max_length=60, description="Source id; empty = default")
 
 
 class LibraryInstallRequest(BaseModel):
-    """A library entry id; never a URL."""
+    """A library entry id and the source it is listed in; never a URL."""
 
     id: str = Field(min_length=1, max_length=200)
+    source: str = Field(default="", max_length=60)
+
+
+def _make_service(source: LibrarySource) -> LibraryService:
+    """One service per request; the cache behind it is shared per source URL."""
+    return LibraryService(source=source)
+
+
+def service_for(sources: Sources, source_id: str) -> LibraryService:
+    wanted = source_id or sources.default_id
+    source = find_source(sources.sources, wanted) if wanted else None
+    if source is None:
+        detail = "Unknown library source" if wanted else "No adventure library source is set up"
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail)
+    return _make_service(source)
 
 
 async def _installed_versions(
@@ -68,53 +85,66 @@ async def _installed_versions(
     return installed
 
 
-def _item_view(entry: LibraryEntry, installed_version: str | None) -> LibraryItemView:
+def _item_view(
+    service: LibraryService, entry: LibraryEntry, installed_version: str | None
+) -> LibraryItemView:
     return LibraryItemView(
         entry=entry,
-        cover_url=library_url(entry.slug, entry.cover) if entry.cover else None,
+        cover_url=service.url(entry.slug, entry.cover) if entry.cover else None,
         installed_version=installed_version,
         update_available=is_newer_version(entry.version, installed_version),
     )
 
 
 async def _library_response(
-    library: AdventureLibrary, db: AsyncSession, owner_id: str
+    service: LibraryService, library: AdventureLibrary, db: AsyncSession, owner_id: str
 ) -> dict[str, Any]:
     installed = await _installed_versions(db, owner_id, [e.id for e in library.adventures])
-    items = [_item_view(entry, installed.get(entry.id)) for entry in library.adventures]
+    items = [_item_view(service, entry, installed.get(entry.id)) for entry in library.adventures]
     items.sort(key=lambda item: item.entry.title.casefold())
     return {
         "items": [item.model_dump(mode="json") for item in items],
-        "stale": _library_service.is_stale(),
+        "stale": service.is_stale(),
+        "source_id": service.source.id,
+        "library_name": library.name,
+        "library_description": library.description,
     }
 
 
-async def _load_library(*, force_refresh: bool = False) -> AdventureLibrary:
+async def load_library(service: LibraryService, *, force_refresh: bool = False) -> AdventureLibrary:
     try:
-        return await _library_service.get_library(force_refresh=force_refresh)
+        return await service.get_library(force_refresh=force_refresh)
     except LibraryError as exc:
-        logger.warning("Adventure library unavailable: %s", exc)
+        logger.warning("Adventure library %s unavailable: %s", service.source.id, exc)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Adventure library unavailable") from exc
+
+
+async def _catalog(
+    db: AsyncSession, user: User, source_id: str, *, force_refresh: bool
+) -> dict[str, Any]:
+    service = service_for(await load_sources(db), source_id)
+    library = await load_library(service, force_refresh=force_refresh)
+    return await _library_response(service, library, db, user.id)
 
 
 @router.get("/library/catalog")
 async def get_library_catalog(
+    source: str = _SOURCE_QUERY,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    """Return library entries merged with the caller's install state."""
-    library = await _load_library()
-    return await _library_response(library, db, current_user.id)
+    """Return the entries of one source merged with the caller's install state."""
+    return await _catalog(db, current_user, source, force_refresh=False)
 
 
 @router.post("/library/refresh")
 async def refresh_library_catalog(
+    source: str = _SOURCE_QUERY,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     """Bypass the cache, then return the same view as ``GET /library/catalog``."""
-    library = await _load_library(force_refresh=True)
-    return await _library_response(library, db, current_user.id)
+    return await _catalog(db, current_user, source, force_refresh=True)
 
 
 @router.get("/library/updates")
@@ -122,17 +152,18 @@ async def get_library_updates(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    """Installed adventures of the caller that have a newer version in the library.
+    """Installed adventures of the caller that have a newer version in one of their sources.
 
-    Uses the cached catalog like ``GET /library/catalog``. The portal calls this in the
-    background, so an unreachable repository yields an empty list instead of an error.
+    Uses the cached catalogs like ``GET /library/catalog``. The portal calls this in the
+    background, so unreachable sources are skipped instead of failing the request.
     """
-    try:
-        library = await _library_service.get_library()
-    except LibraryError as exc:
-        logger.info("Library updates unavailable: %s", exc)
-        return {"updates": [], "stale": True}
-    ids = [entry.id for entry in library.adventures]
+    sources = await load_sources(db)
+    services = [_make_service(source) for source in sources.sources]
+    libraries = await fresh_libraries(services)
+    stale = len(libraries) < len(services) or any(s.is_stale() for s, _ in libraries)
+    ids = list({entry.id for _, library in libraries for entry in library.adventures})
+    if not ids:
+        return {"updates": [], "stale": stale}
     result = await db.execute(
         select(AdventureTemplate).where(
             AdventureTemplate.owner_id == current_user.id,
@@ -141,12 +172,18 @@ async def get_library_updates(
     )
     updates = []
     for template in result.scalars().all():
-        entry = library_update_for(library, template)
-        if entry is not None:
+        found = newest_update(template, libraries)
+        if found is not None:
+            service, entry = found
             updates.append(
-                {"template_id": template.id, "library_id": entry.id, "version": entry.version}
+                {
+                    "template_id": template.id,
+                    "library_id": entry.id,
+                    "version": entry.version,
+                    "source_id": service.source.id,
+                }
             )
-    return {"updates": updates, "stale": _library_service.is_stale()}
+    return {"updates": updates, "stale": stale}
 
 
 @router.post("/library/install")
@@ -155,8 +192,9 @@ async def install_library_adventure(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    """Download one adventure from the library and import it; returns when done."""
-    entry = _library_service.resolve_entry(await _load_library(), payload.id)
+    """Download one adventure from a library source and import it; returns when done."""
+    service = service_for(await load_sources(db), payload.source)
+    entry = service.resolve_entry(await load_library(service), payload.id)
     if entry is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown library id: {payload.id}")
     if entry.id in _installing:
@@ -164,7 +202,7 @@ async def install_library_adventure(
 
     _installing.add(entry.id)
     try:
-        template_id = await install_entry(db, entry, owner_id=current_user.id)
+        template_id = await install_entry(db, entry, owner_id=current_user.id, service=service)
     except LibraryError as exc:
         logger.warning("Downloading %s failed: %s", entry.slug, exc)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Download failed: {exc}") from exc

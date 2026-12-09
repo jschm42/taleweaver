@@ -16,6 +16,7 @@ import VoiceMappingSection from '@/components/admin/VoiceMappingSection.vue'
 import AudioSection from '@/components/admin/AudioSection.vue'
 import CatalogSection from '@/components/admin/CatalogSection.vue'
 import NarratorVoicesSection from '@/components/admin/NarratorVoicesSection.vue'
+import LibrarySourcesSection from '@/components/admin/LibrarySourcesSection.vue'
 import UserManagementSection from '@/components/admin/UserManagementSection.vue'
 import AuthSection from '@/components/admin/AuthSection.vue'
 import McpSection from '@/components/admin/McpSection.vue'
@@ -172,6 +173,8 @@ onMounted(() => {
     />
 
     <NarratorVoicesSection v-if="activeSection === 'voices'" />
+
+    <LibrarySourcesSection v-if="activeSection === 'library'" />
 
     <UserManagementSection
       v-if="activeSection === 'users'"

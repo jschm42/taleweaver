@@ -137,7 +137,7 @@ For tokens intended strictly for debugging or blueprint authoring, choose **Cust
 | Tool | Purpose |
 |---|---|
 | `list_adventures` | List adventure templates stored in the database. |
-| `list_library_catalog` | Browse the online TaleWeaver library catalog and local `.adv`/`.adz` files on disk. |
+| `list_library_catalog` | Browse the catalog of one adventure library source (`source_id`, default source when empty) and local `.adv`/`.adz` files on disk. |
 | `get_adventure_summary` | Compact ID index of scenes, exits (`FROM->TO`), NPCs, objects, scripts, quests, sections, and init script line count. |
 | `get_adventure_details` | Full editor payload, filtered sections, or a single scene slice with neighboring routes and entities. |
 | `export_adventure_manifest` | Export an adventure template as a complete `.adv` JSON manifest (Format `1.5.0`). |
@@ -158,7 +158,7 @@ For tokens intended strictly for debugging or blueprint authoring, choose **Cust
 | `validate_blueprint` | Run structural/script checks (`analyze_blueprint`) on a tagged Story Idea / Markdown blueprint. |
 | `validate_adventure` | Run structural validation on an existing template (`include_ai=true` also requires `generate_adventures`). |
 | `apply_adventure_changes` | Execute a transactional change set; defaults to `commit=false` (dry run) and blocks commits introducing new errors unless `allow_errors=true`. |
-| `import_adventure_manifest` | Import an inline `.adv` JSON manifest or install an adventure from the online library / disk catalog. |
+| `import_adventure_manifest` | Import an inline `.adv` JSON manifest or install an adventure from a library source (`library_id`, `library_source_id`) / disk catalog. |
 | `manage_cutscenes` | Read or replace an adventure's cutscenes and intro/win/game-over cutscene IDs. |
 | `manage_audio_tracks` | List, create, update, delete, or assign planned audio tracks (including Suno and Stable Audio prompts). |
 | `delete_adventure` | Permanently delete an adventure template. Requires `edit_adventures`, `allow_destructive=true`, and exact `confirm_title`. |

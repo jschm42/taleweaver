@@ -115,7 +115,9 @@ class Settings(BaseSettings):
 
     # Adventure library: adventures stored unpacked in the taleweaver-adventures repository.
     # Base URL of that repository's raw content; library.json and every adventure file are
-    # fetched below it. Configuration only - the API never accepts a URL from clients.
+    # fetched below it. This is the built-in source "official"; admins add further sources
+    # and players their own (docs/specs/adventure_library_format.md). API requests name a
+    # source id, never a URL.
     ADVENTURE_LIBRARY_URL: str = (
         "https://raw.githubusercontent.com/jschm42/taleweaver-adventures/main"
     )
