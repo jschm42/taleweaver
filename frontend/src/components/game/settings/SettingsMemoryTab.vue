@@ -10,6 +10,7 @@ const narrationStyle = defineModel<NarrationStyle>('narrationStyle', { required:
 const turns = defineModel<number>('turns', { required: true })
 const enableCompression = defineModel<boolean>('enableCompression', { required: true })
 const npcChatter = defineModel<boolean>('npcChatter', { default: true })
+const silentProtagonist = defineModel<boolean>('silentProtagonist', { default: false })
 
 const props = defineProps<{ npcChatterAvailable?: boolean }>()
 
@@ -120,6 +121,16 @@ function handleInput(event: Event) {
     >
       <template #control>
         <SettingToggle v-model="npcChatter" label="NPC chatter" />
+      </template>
+    </SettingCard>
+
+    <SettingCard
+      title="Silent Protagonist"
+      description="Keep the protagonist silent unless you explicitly speak in your action."
+      hint="When enabled, the narrator will never generate dialogue lines for the protagonist. Off (default): the protagonist may speak autonomously in the narration."
+    >
+      <template #control>
+        <SettingToggle v-model="silentProtagonist" label="Silent protagonist" />
       </template>
     </SettingCard>
 

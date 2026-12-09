@@ -8,6 +8,7 @@ export type SessionSettingsPayload = {
   narrationStyle: NarrationStyle
   enableCompression: boolean
   npcChatter: boolean
+  silentProtagonist: boolean
   autoSpeech: boolean
   autoSpeakSettings: AutoSpeakSettings
   language: string

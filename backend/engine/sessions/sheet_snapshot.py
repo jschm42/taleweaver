@@ -316,6 +316,7 @@ async def build_sheet_snapshot(
         "enable_history_compression": bool(getattr(state, "enable_history_compression", True)),
         "narration_style": getattr(state, "narration_style", None) or DEFAULT_NARRATION_STYLE,
         "ui_skin": getattr(state, "ui_skin", None) or UI_SKIN_AUTO,
+        "silent_protagonist": bool(getattr(state, "silent_protagonist", False)),
         "tts_auto_speak": (state.entity_states or {}).get(TTS_AUTO_SPEAK_KEY),
         "npc_chatter": chatter_sheet_fields(ctx.get("npc_conversations"), state.entity_states),
         "compressed_history": getattr(state, "compressed_history", None),

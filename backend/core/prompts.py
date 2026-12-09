@@ -1150,3 +1150,12 @@ GM_TIME_LOCKED_NOTE = (
     "\nTIME CONTROL: LOCKED. The in-game time is managed by the engine only: leave "
     "`extra_time_minutes`, `time_override_minutes` and `start_datetime_override` empty."
 )
+
+# Appended to the Pass 2 system prompt while the player keeps the protagonist silent
+# (SessionState.silent_protagonist, in-game settings dialog).
+GM_SILENT_PROTAGONIST_RULE = (
+    "SILENT PROTAGONIST RULE: The protagonist must never speak on their own. "
+    "Do NOT generate any dialogue or spoken lines for the protagonist unless the player explicitly wrote dialogue "
+    "for them in their current input (e.g. speaking in quotes or saying something). "
+    "The protagonist remains completely silent unless directly voiced by the player."
+)

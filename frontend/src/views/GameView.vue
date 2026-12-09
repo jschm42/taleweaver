@@ -232,6 +232,7 @@ const saveSessionSettings = async (payload: SessionSettingsPayload) => {
       ui_skin: payload.skin,
       tts_auto_speak: ttsAutoSpeak,
       ...(sheet.value?.npc_chatter?.available ? { npc_chatter: payload.npcChatter } : {}),
+      silent_protagonist: payload.silentProtagonist,
     })
     if (sheet.value) {
       sheet.value.tts_auto_speak = ttsAutoSpeak
@@ -242,6 +243,7 @@ const saveSessionSettings = async (payload: SessionSettingsPayload) => {
       sheet.value.enable_history_compression = payload.enableCompression
       sheet.value.narration_style = payload.narrationStyle
       sheet.value.ui_skin = payload.skin
+      sheet.value.silent_protagonist = payload.silentProtagonist
     }
     addNotification('Session settings updated.', 'success')
     showSettingsModal.value = false
@@ -2314,6 +2316,7 @@ usePlayAgentAutoLoop()
       :initial-compression="sheet?.enable_history_compression ?? true"
       :initial-npc-chatter="sheet?.npc_chatter?.enabled ?? true"
       :npc-chatter-available="!!sheet?.npc_chatter?.available"
+      :initial-silent-protagonist="sheet?.silent_protagonist ?? false"
       :initial-auto-speech="audioService.autoSpeechEnabled.value"
       :initial-auto-speak-settings="autoSpeakSettings"
       :initial-language="language"

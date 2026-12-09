@@ -138,6 +138,8 @@ export interface CharacterSheet {
   ui_skin?: string | null
   /** NPC chatter: adventure level, whether the adventure allows it, and the player switch. */
   npc_chatter?: { level: string; available: boolean; enabled: boolean; listen_possible?: boolean }
+  /** Player switch: the narrator never voices the protagonist unless the player wrote the speech. */
+  silent_protagonist?: boolean
   compressed_history?: any
 }
 
@@ -582,6 +584,7 @@ export interface GameSession {
   copied_from_id?: string | null
   max_memory_turns?: number
   enable_history_compression?: boolean
+  silent_protagonist?: boolean
   narration_style?: 'terse' | 'dialogue' | 'balanced' | 'rich' | 'epic' | string
   is_legacy_format?: boolean
   rule_enforcement_mode?: 'rpg' | 'story' | 'chat' | string

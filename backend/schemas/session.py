@@ -11,6 +11,7 @@ class SessionStateBase(BaseModel):
     in_game_time: int = 0
     max_memory_turns: int = 10
     enable_history_compression: bool = True
+    silent_protagonist: bool = False
     inventory: list[str] = []
     entity_states: dict[str, Any] = {}
     exit_states: dict[str, Any] = {}
@@ -31,6 +32,7 @@ class SessionStateUpdate(BaseModel):
     in_game_time: Optional[int] = None
     max_memory_turns: Optional[int] = None
     enable_history_compression: Optional[bool] = None
+    silent_protagonist: Optional[bool] = None
     inventory: Optional[list[str]] = None
     entity_states: Optional[dict[str, Any]] = None
     exit_states: Optional[dict[str, Any]] = None
@@ -65,6 +67,8 @@ class GameSessionUpdate(BaseModel):
     tts_auto_speak: Optional[dict[str, Any]] = None
     # Player switch for NPC chatter (conversations the NPCs start by themselves)
     npc_chatter: Optional[bool] = None
+    # Player switch: the narrator never voices the protagonist on its own
+    silent_protagonist: Optional[bool] = None
 
     @field_validator("ui_skin")
     @classmethod
