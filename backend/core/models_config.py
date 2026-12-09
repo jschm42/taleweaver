@@ -32,6 +32,12 @@ TTS_PROVIDERS = [
     {"id": "browser", "name": "Browser Voice (free, local)"},
 ]
 
+AUDIO_PROVIDERS = [
+    {"id": "comfyui", "name": "ComfyUI (Local, Experimental)"},
+    {"id": "lyria", "name": "Google Lyria"},
+    {"id": "suno", "name": "Suno MCP"},
+]
+
 PREDEFINED_LLM_MODELS = {
     "custom_openai": [],
     "openai": ["gpt-5.4-mini", "gpt-5.3", "gpt-5.4", "gpt-5.5"],

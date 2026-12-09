@@ -13,7 +13,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
-AudioProvider = Literal["comfyui", "lyria"]
+AudioProvider = Literal["comfyui", "lyria", "suno"]
 
 MAX_WORKFLOW_BYTES = 512 * 1024
 MAX_WORKFLOW_NODES = 500
@@ -42,6 +42,11 @@ class AudioSettings(BaseModel):
     lyria_full_model: str = Field(default="lyria-3.5", max_length=100)
     lyria_timeout: int = Field(default=300, ge=10, le=1800)
     lyria_wav: bool = False
+    # Suno MCP (Streamable HTTP JSON-RPC, https://api.suno.com/mcp)
+    suno_url: str = "https://api.suno.com/mcp"
+    suno_timeout: int = Field(default=300, ge=10, le=1800)
+    suno_model: str = Field(default="v4", max_length=100)
+    suno_api_key: str = Field(default="", max_length=512)
 
     @field_validator("comfyui_workflow")
     @classmethod
@@ -97,28 +102,39 @@ def public_audio_settings(raw: Optional[dict[str, Any]]) -> dict[str, Any]:
     workflow = settings.pop("comfyui_workflow")
     settings["has_workflow"] = workflow is not None
     settings["workflow_node_count"] = len(workflow or {})
+    suno_key = settings.pop("suno_api_key", "")
+    settings["has_suno_api_key"] = bool(suno_key)
     return settings
 
 
 def is_audio_available(raw: Optional[dict[str, Any]]) -> bool:
     """True when audio generation is switched on and configured.
 
-    Lyria additionally needs a Google key, which is checked per request (the key policy can
-    differ per user).
+    Lyria and Suno additionally need an API key, checked per request.
     """
     settings = normalize_audio_settings(raw)
     if not settings["enabled"]:
         return False
-    return settings["provider"] == "lyria" or bool(settings["comfyui_workflow"])
+    return settings["provider"] in ("lyria", "suno") or bool(settings["comfyui_workflow"])
+
+
+def _resolve_user_key(user: Any, provider: str) -> Optional[str]:
+    if user is None:
+        return None
+    from backend.core.api_keys import PersonalKeyRequiredError, resolve_api_key
+
+    try:
+        return resolve_api_key(getattr(user, "encrypted_api_keys", None), provider)
+    except PersonalKeyRequiredError:
+        return None
 
 
 def audio_api_key(user: Any, settings: dict[str, Any]) -> Optional[str]:
-    """The Google key Lyria renders with for ``user`` (None for ComfyUI or when unavailable)."""
-    from backend.core.api_keys import PersonalKeyRequiredError, resolve_api_key
-
-    if settings.get("provider") != "lyria" or user is None:
-        return None
-    try:
-        return resolve_api_key(getattr(user, "encrypted_api_keys", None), "google")
-    except PersonalKeyRequiredError:
-        return None
+    """The API key the provider renders with for ``user`` (None for ComfyUI or when unavailable)."""
+    provider = settings.get("provider")
+    if provider == "lyria":
+        return _resolve_user_key(user, "google")
+    if provider == "suno":
+        direct = settings.get("suno_api_key")
+        return str(direct) if direct else _resolve_user_key(user, "suno")
+    return None

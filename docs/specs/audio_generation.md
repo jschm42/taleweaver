@@ -101,14 +101,18 @@ class AudioProvider(Protocol):
 * `LyriaAudioProvider` picks the model by duration: up to 30 s and `loop=True` uses Lyria 3
   Clip, longer requests use Lyria 3.5. Request: text prompt + negative prompt, response: base64
   audio, saved like the ComfyUI result.
-* `AudioSettings.provider` becomes `Literal["comfyui", "lyria"]` plus `lyria_clip_model` /
-  `lyria_full_model` (defaults above, editable so a renamed model does not need a release).
+* `SunoAudioProvider` renders via Suno's Streamable HTTP MCP server (`https://api.suno.com/mcp`
+  or compatible MCP endpoints). Supports official Suno tools (`audio-create`, `audio-wait`,
+  `audio-download`) and custom MCP endpoints (`suno_generate_music`, `generate_music`), authenticating
+  via Bearer token (`suno_api_key` or `SUNO_API_KEY`).
+* `AudioSettings.provider` is `Literal["comfyui", "lyria", "suno"]` plus `lyria_clip_model` /
+  `lyria_full_model` and `suno_url` / `suno_model` / `suno_timeout` / `suno_api_key`.
 * `audio_generation._generate` resolves the provider from the settings. The background task
   needs the user's effective keys, so `ensure_generation` receives them from the snapshot
   builder (the request user has `apply_global_settings` applied).
 * Model discovery (`services/model_discovery`) gains a "audio" capability for the model picker.
 * The concurrency lock becomes per provider: ComfyUI keeps one job at a time (local GPU), Lyria
-  allows a small number of parallel requests (setting, default 2).
+  and Suno allow a small number of parallel requests (default 2).
 
 ## 4. Audio library and scene tracks (Phase 2)
 

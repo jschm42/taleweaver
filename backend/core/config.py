@@ -41,6 +41,7 @@ _ENV_API_KEY_ATTRS: dict[str, tuple[str, ...]] = {
     "lumigen": ("LUMIGEN_API_KEY",),
     "minimax": ("MINIMAX_API_KEY",),
     "elevenlabs": ("ELEVENLABS_API_KEY",),
+    "suno": ("SUNO_API_KEY", "SUNO_TOKEN"),
 }
 
 
@@ -254,6 +255,7 @@ class Settings(BaseSettings):
     MINIMAX_API_KEY: Optional[str] = None
     MINIMAX_API_BASE: str = "https://api.minimax.io/v1"
     ELEVENLABS_API_KEY: Optional[str] = None
+    SUNO_API_KEY: Optional[str] = None
 
     # Debug / Development
     TALEWEAVER_DEBUG_ENABLED: bool = False

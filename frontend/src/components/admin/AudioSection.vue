@@ -21,6 +21,7 @@ const POLL_MS = 2000
 
 const PROVIDERS = [
   { value: 'lyria', label: 'Google Lyria (Gemini API key)' },
+  { value: 'suno', label: 'Suno (MCP Server)' },
   { value: 'comfyui', label: 'ComfyUI workflow (local, experimental)' },
 ]
 
@@ -64,6 +65,10 @@ async function save(): Promise<void> {
         lyria_full_model: s.lyria_full_model,
         lyria_timeout: s.lyria_timeout,
         lyria_wav: s.lyria_wav,
+        suno_url: s.suno_url,
+        suno_timeout: s.suno_timeout,
+        suno_model: s.suno_model,
+        suno_api_key: s.suno_api_key,
       })
     })
     if (result) saved.value = result
@@ -208,6 +213,39 @@ onBeforeUnmount(stopPolling)
         </div>
       </UiCard>
 
+      <UiCard
+        v-if="settings.provider === 'suno'"
+        title="Suno (MCP Server)"
+        description="Generates music tracks via Suno's Streamable HTTP MCP server or compatible endpoints."
+      >
+        <div class="space-y-5">
+          <div class="grid gap-4 sm:grid-cols-3">
+            <UiField label="Suno MCP URL" class="sm:col-span-2" hint="Endpoint URL (default https://api.suno.com/mcp).">
+              <UiInput v-model="settings.suno_url" type="url" placeholder="https://api.suno.com/mcp" />
+            </UiField>
+            <UiField label="Model" hint="e.g. v4, v4.5, v6.">
+              <UiInput v-model="settings.suno_model" class="wb-mono" />
+            </UiField>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <UiField
+              label="API Key / Bearer Token"
+              :hint="saved?.has_suno_api_key ? 'Saved key active. Enter a new key to update.' : 'Enter your Suno API Key or OAuth Bearer token.'"
+            >
+              <UiInput
+                v-model="settings.suno_api_key"
+                type="password"
+                autocomplete="off"
+                placeholder="Enter Suno token..."
+              />
+            </UiField>
+            <UiField label="Timeout" hint="Seconds, 10–1800.">
+              <UiInput v-model="settings.suno_timeout" type="number" min="10" max="1800" />
+            </UiField>
+          </div>
+        </div>
+      </UiCard>
+
       <UiCard v-if="settings.provider === 'comfyui'" title="ComfyUI workflow">
         <div class="space-y-5">
           <p class="wb-body text-wb-muted">
@@ -262,7 +300,7 @@ onBeforeUnmount(stopPolling)
               variant="ai"
               :icon="Sparkles"
               :loading="isTesting"
-              :disabled="(saved?.provider === 'comfyui' && !saved?.has_workflow) || !testPrompt.trim()"
+              :disabled="(saved?.provider === 'comfyui' && !saved?.has_workflow) || (saved?.provider === 'suno' && !saved?.has_suno_api_key) || !testPrompt.trim()"
               @click="runTest"
             >
               {{ isTesting ? `Composing… ${testElapsed} s` : 'Generate test clip' }}

@@ -3,11 +3,16 @@ import { apiFetch } from '@/services/http'
 /** Admin audio generation settings. Mirrors backend/core/audio_settings.py (workflow summarized). */
 export interface AudioSettings {
   enabled: boolean
-  provider: 'comfyui' | 'lyria'
+  provider: 'comfyui' | 'lyria' | 'suno'
   lyria_clip_model: string
   lyria_full_model: string
   lyria_timeout: number
   lyria_wav: boolean
+  suno_url: string
+  suno_timeout: number
+  suno_model: string
+  has_suno_api_key: boolean
+  suno_api_key?: string
   comfyui_url: string
   comfyui_timeout: number
   comfyui_workflow_name: string

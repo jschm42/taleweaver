@@ -37,11 +37,15 @@ class AudioSettingsPayload(BaseModel):
     default_duration: int = Field(default=30, ge=5, le=300)
     max_duration: int = Field(default=120, ge=5, le=600)
     max_generations_per_session: int = Field(default=20, ge=0, le=500)
-    provider: Literal["comfyui", "lyria"] = "comfyui"
+    provider: Literal["comfyui", "lyria", "suno"] = "comfyui"
     lyria_clip_model: str = Field(default="lyria-3-clip-preview", min_length=1, max_length=100)
     lyria_full_model: str = Field(default="lyria-3.5", min_length=1, max_length=100)
     lyria_timeout: int = Field(default=300, ge=10, le=1800)
     lyria_wav: bool = False
+    suno_url: str = "https://api.suno.com/mcp"
+    suno_timeout: int = Field(default=300, ge=10, le=1800)
+    suno_model: str = Field(default="v4", min_length=1, max_length=100)
+    suno_api_key: Optional[str] = None
 
 
 class AudioTestPayload(BaseModel):
@@ -51,7 +55,10 @@ class AudioTestPayload(BaseModel):
 
 async def _store(db: AsyncSession, values: dict[str, Any]) -> dict[str, Any]:
     server = await get_server_settings_for_update(db)
-    merged = {**normalize_audio_settings(server.audio_settings), **values}
+    current = normalize_audio_settings(server.audio_settings)
+    if values.get("suno_api_key") is None:
+        values["suno_api_key"] = current.get("suno_api_key", "")
+    merged = {**current, **values}
     try:
         server.audio_settings = AudioSettings.model_validate(merged).model_dump()
     except ValidationError as exc:
