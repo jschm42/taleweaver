@@ -108,8 +108,9 @@ async def _build_session_avatar(
     template_entities: list[WorldEntity],
     hero_id: str,
     hero_sheet: Optional[dict[str, Any]] = None,
-) -> tuple[Avatar, dict[str, dict[str, Any]]]:
-    """The session avatar of the chosen hero and the entity overrides of the starting items."""
+) -> tuple[Avatar, dict[str, dict[str, Any]], str]:
+    """The session avatar of the chosen hero, the entity overrides of the starting items and
+    the hero's teaser (the avatar row has no column for it)."""
     characters, selection = await load_roster(db, adventure)
     sheet, kit = _hero_sheet(characters, selection, hero_id, hero_sheet)
     avatar = sheet_to_session_avatar(sheet, user.id, adventure.id, kit)
@@ -126,7 +127,7 @@ async def _build_session_avatar(
         backfill_avatar_items_from_template_entities(avatar, objects_by_id)
     db.add(avatar)
     await db.flush()
-    return avatar, overrides
+    return avatar, overrides, str(sheet.get("teaser") or "")
 
 
 def _initial_lock_state(entity: WorldEntity) -> Optional[dict[str, bool]]:
@@ -455,7 +456,7 @@ async def start_session(
     ``hero_sheet`` is the effective sheet of a library hero (``library_hero_flow``)."""
     template_id = adventure.id
     template_entities = await _template_rows(db, WorldEntity, template_id)
-    avatar, kit_entity_overrides = await _build_session_avatar(
+    avatar, kit_entity_overrides, hero_teaser = await _build_session_avatar(
         db, adventure, user, template_entities, hero_id, hero_sheet
     )
     first_scene_id = await AdventureLogic.resolve_initial_scene_id(db, template_id)
@@ -493,7 +494,7 @@ async def start_session(
         },
         template_entities,
     )
-    entity_states[HERO_STATE_KEY] = hero_state(hero_id, avatar)
+    entity_states[HERO_STATE_KEY] = hero_state(hero_id, avatar, hero_teaser)
     seed_starting_party(entity_states, template_entities, first_scene_id)
     # A session that starts at a fast travel point has it unlocked from the start.
     start_scenes = await _template_rows(db, WorldScene, template_id)

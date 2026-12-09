@@ -52,6 +52,7 @@ _STATE_VALUE_FIELDS = (
     "allow_dynamic_items",
     "narration_style",
     "ui_skin",
+    "silent_protagonist",
 )
 _STATE_JSON_FIELDS = (
     "time_config",

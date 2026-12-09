@@ -687,6 +687,7 @@ async def _get_session_response(
         ),
         max_memory_turns=getattr(s, "max_memory_turns", 10) if s else 10,
         enable_history_compression=getattr(s, "enable_history_compression", True) if s else True,
+        silent_protagonist=getattr(s, "silent_protagonist", False) if s else False,
     )
 
 

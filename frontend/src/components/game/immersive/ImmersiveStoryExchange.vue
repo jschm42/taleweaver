@@ -106,6 +106,7 @@ function getEntityForHover(nameOrEntity: any) {
       name: props.sheet?.name || 'You',
       entity_type: 'NPC',
       description: props.sheet?.description || 'Your hero character.',
+      teaser: props.sheet?.teaser || '',
       image_url: props.sheet?.profile_image || null,
       role: props.sheet?.role || 'Hero',
       hp: typeof props.sheet?.hp === 'number' ? props.sheet?.hp : 100,

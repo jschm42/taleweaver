@@ -15,7 +15,12 @@ from backend.engine.characters.hero_choice import (
     resolve_hero_id,
 )
 from backend.engine.characters.hero_kit import kit_overrides, roster_item_ids
-from backend.engine.characters.hero_text import fill_hero, fill_hero_cutscene
+from backend.engine.characters.hero_text import (
+    fill_hero,
+    fill_hero_cutscene,
+    hero_state,
+    hero_teaser,
+)
 from backend.engine.characters.legacy_roster import upgrade_legacy_roster
 from backend.engine.characters.presets import hero_data, normalize_presets, normalize_selection
 from backend.engine.characters.transfer import export_hero_section, import_hero_section
@@ -163,6 +168,22 @@ def test_fill_hero_replaces_only_hero_placeholders():
     assert text == "Ilva the Mage meets {villain}."
     assert cutscene["title"] == "Ilva"
     assert cutscene["slides"][0]["passages"] == ["Hi Ilva"]
+
+
+def test_hero_state_keeps_the_filled_teaser_for_the_hover_card():
+    # Arrange
+    avatar = SimpleNamespace(name="Ilva", role="Mage")
+
+    # Act
+    with_teaser = hero_state("MAGE", avatar, "  {hero} reads the stars. ")
+    without = hero_state("MAGE", avatar)
+
+    # Assert
+    assert hero_teaser({"__hero__": with_teaser}) == "Ilva reads the stars."
+    assert "teaser" not in without
+    assert hero_teaser({"__hero__": without}) == ""
+    assert hero_teaser({}) == ""
+    assert hero_teaser(None) == ""
 
 
 def test_tw_player_exposes_the_hero_profile():
@@ -335,6 +356,7 @@ async def test_session_starts_with_the_chosen_character_and_its_kit(client, setu
     assert rows["STAFF"].is_in_inventory
     assert state.plot == "Ilva must find the Mage's lost book."
     assert state.entity_states["__hero__"]["id"] == "MAGE"
+    assert state.entity_states["__hero__"]["teaser"] == "Reads the stars."
 
 
 @pytest.mark.asyncio

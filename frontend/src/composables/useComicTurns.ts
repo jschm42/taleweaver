@@ -524,6 +524,7 @@ export function useComicTurns(options: UseComicTurnsOptions) {
       name: sheet.value?.name || 'You',
       entity_type: 'NPC',
       description: sheet.value?.description || 'Your hero character.',
+      teaser: sheet.value?.teaser || '',
       image_url: sheet.value?.profile_image || null,
       role: sheet.value?.role || 'Hero',
       hp: typeof sheet.value?.hp === 'number' ? sheet.value?.hp : 100,

@@ -25,6 +25,8 @@ const props = defineProps<{
   /** NPC chatter switch; only shown when the adventure enables chatter. */
   initialNpcChatter?: boolean
   npcChatterAvailable?: boolean
+  /** The narrator never voices the protagonist on its own (default off). */
+  initialSilentProtagonist?: boolean
   initialAutoSpeech?: boolean
   initialAutoSpeakSettings?: AutoSpeakSettings
   initialLanguage?: string
@@ -58,6 +60,7 @@ const narrationStyle = ref<NarrationStyle>(
 )
 const enableCompression = ref(props.initialCompression ?? true)
 const npcChatter = ref(props.initialNpcChatter ?? true)
+const silentProtagonist = ref(props.initialSilentProtagonist ?? false)
 const autoSpeech = ref(props.initialAutoSpeech ?? false)
 const autoSpeakSettings = ref<AutoSpeakSettings>({ ...(props.initialAutoSpeakSettings ?? DEFAULT_AUTO_SPEAK_SETTINGS) })
 const language = ref(props.initialLanguage ?? '')
@@ -72,7 +75,7 @@ if (typeof props.initialTurns === 'number' && props.initialTurns >= 1) {
 
 function isTabActive(id: SettingsTabId): boolean {
   if (id === 'memory') {
-    return narrationStyle.value !== DEFAULT_NARRATION_STYLE
+    return narrationStyle.value !== DEFAULT_NARRATION_STYLE || silentProtagonist.value
   }
   if (id === 'voice') {
     return !!props.ttsAvailable && autoSpeech.value
@@ -97,6 +100,7 @@ function save() {
     narrationStyle: narrationStyle.value,
     enableCompression: enableCompression.value,
     npcChatter: npcChatter.value,
+    silentProtagonist: silentProtagonist.value,
     autoSpeech: autoSpeech.value,
     autoSpeakSettings: { ...autoSpeakSettings.value },
     language: language.value,
@@ -198,6 +202,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           v-model:enable-compression="enableCompression"
           v-model:npc-chatter="npcChatter"
           :npc-chatter-available="!!props.npcChatterAvailable"
+          v-model:silent-protagonist="silentProtagonist"
         />
         <SettingsVoiceTab
           v-else-if="activeTab === 'voice'"

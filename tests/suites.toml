@@ -87,6 +87,7 @@ tests = [
     "test_narration_*.py",
     "test_narrator_voices.py",
     "test_prose_craft.py",
+    "test_silent_protagonist.py",
     "test_gm_directions.py",
     "test_story_continuation.py",
     "test_skip_narration.py",

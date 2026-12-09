@@ -99,6 +99,7 @@ export function useGameInteractionState(options: UseGameInteractionStateOptions)
           name: sheet.name ? `You (${sheet.name})` : 'You',
           entity_type: 'NPC',
           description: sheet.description || 'Your hero character.',
+          teaser: sheet.teaser || '',
           image_url: sheet.profile_image || null,
           role: sheet.role || 'Hero',
           hp: sheet.hp,

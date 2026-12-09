@@ -22,6 +22,7 @@ def has_state_settings(payload: GameSessionUpdate) -> bool:
             payload.ui_skin,
             payload.tts_auto_speak,
             payload.npc_chatter,
+            payload.silent_protagonist,
         )
     )
 
@@ -53,3 +54,5 @@ def apply_state_settings(state: SessionState, payload: GameSessionUpdate) -> Non
     if payload.npc_chatter is not None:
         state.entity_states = set_player_chatter(state.entity_states or {}, payload.npc_chatter)
         flag_modified(state, "entity_states")
+    if payload.silent_protagonist is not None:
+        state.silent_protagonist = bool(payload.silent_protagonist)

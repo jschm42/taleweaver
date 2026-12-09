@@ -13,7 +13,7 @@ from backend.core.narration_styles import DEFAULT_NARRATION_STYLE
 from backend.core.tts_preferences import TTS_AUTO_SPEAK_KEY
 from backend.core.ui_theme import UI_SKIN_AUTO, normalize_ui_theme
 from backend.engine.agent.agent_access import access_fields
-from backend.engine.characters.hero_text import HERO_STATE_KEY
+from backend.engine.characters.hero_text import HERO_STATE_KEY, hero_teaser
 from backend.engine.characters.presets import find_preset
 from backend.engine.characters.roster import load_roster
 from backend.engine.characters.sheet import GHOST_HERO_ID
@@ -302,6 +302,8 @@ async def build_sheet_snapshot(
     return {
         **_avatar_fields(avatar, calculate_total_stats(avatar)),
         "profile_image": await _profile_image(db, state, session_profile_image),
+        # Shown on the hero's hover card instead of the description when set.
+        "teaser": hero_teaser(state.entity_states),
         "inventory": inventory,
         "equipment": _sync_equipment(avatar, entity_lookup, image_map),
         # The hero dialog's switch to the active companion (None without one).
@@ -314,6 +316,7 @@ async def build_sheet_snapshot(
         "enable_history_compression": bool(getattr(state, "enable_history_compression", True)),
         "narration_style": getattr(state, "narration_style", None) or DEFAULT_NARRATION_STYLE,
         "ui_skin": getattr(state, "ui_skin", None) or UI_SKIN_AUTO,
+        "silent_protagonist": bool(getattr(state, "silent_protagonist", False)),
         "tts_auto_speak": (state.entity_states or {}).get(TTS_AUTO_SPEAK_KEY),
         "npc_chatter": chatter_sheet_fields(ctx.get("npc_conversations"), state.entity_states),
         "compressed_history": getattr(state, "compressed_history", None),
