@@ -37,7 +37,9 @@ The manifest represents the complete blueprint of a generated or exported world.
 
 `format` and `version` (the manifest **format** version, not the adventure's own version in
 `adventure.version`) must be the first two keys: the adventure library reads them from the
-first 512 bytes of each `adventure.adv` without downloading the whole file.
+first 512 bytes of each `adventure.adv` without downloading the whole file. How libraries
+publish adventures (unpacked bundles plus a `library.json` index) is described in
+[adventure_library_format.md](adventure_library_format.md).
 
 **Version policy** (`backend/core/adventure_format.py`):
 

@@ -85,6 +85,9 @@ class AdventureLibrary(BaseModel):
 
     # ``schema`` would shadow a BaseModel attribute.
     schema_: int = Field(alias="schema")
+    # Optional display data of the source itself (library format, schema 1).
+    name: str = ""
+    description: str = ""
     adventures: list[LibraryEntry] = Field(default_factory=list)
 
 

@@ -1,6 +1,7 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import { adventureLibraryService } from '@/services/adventureLibrary'
-import type { AdventureCatalogResponse, AdventureLibraryItem } from '@/types/adventureLibrary'
+import type { AdventureCatalogResponse, AdventureLibraryItem, OwnLibrarySourceInput } from '@/types/adventureLibrary'
+import { useLibrarySources, type UseLibrarySourcesResult } from '@/composables/useLibrarySources'
 
 /** What the locked dialog is busy with; `null` while it is idle. */
 export interface AdventureInstallStatus {
@@ -17,6 +18,11 @@ export interface UseAdventureLibraryOptions {
 
 export interface UseAdventureLibraryResult {
   isOpen: Ref<boolean>
+  /** The sources the player can pick and the one the catalog shows. */
+  librarySources: UseLibrarySourcesResult
+  /** Optional `name` / `description` of the shown source's `library.json`. */
+  libraryName: Ref<string>
+  libraryDescription: Ref<string>
   items: Ref<AdventureLibraryItem[]>
   /** `items` minus deprecated entries unless `showDeprecated` is on; what the dialog lists. */
   visibleItems: ComputedRef<AdventureLibraryItem[]>
@@ -45,6 +51,10 @@ export interface UseAdventureLibraryResult {
   clearSelection: () => void
   setShowDeprecated: (show: boolean) => void
   downloadSelected: () => Promise<void>
+  /** Shows another source's catalog; ignored while installing. */
+  changeSource: (id: string) => Promise<void>
+  /** Saves the player's own sources and reloads the catalog when the pick changed. */
+  saveOwnSources: (sources: OwnLibrarySourceInput[]) => Promise<boolean>
 }
 
 const SHOW_DEPRECATED_KEY = 'tw.adventureLibrary.showDeprecated'
@@ -73,6 +83,10 @@ function errorMessage(err: unknown, fallback: string): string {
 /** Owns the adventure library dialog: catalog, selection and sequential installs. */
 export function useAdventureLibrary(options: UseAdventureLibraryOptions = {}): UseAdventureLibraryResult {
   const isOpen = ref(false)
+  const librarySources = useLibrarySources()
+  const { selectedSourceId } = librarySources
+  const libraryName = ref('')
+  const libraryDescription = ref('')
   const items = ref<AdventureLibraryItem[]>([])
   const loading = ref(false)
   const error = ref<string | null>(null)
@@ -146,6 +160,8 @@ export function useAdventureLibrary(options: UseAdventureLibraryOptions = {}): U
   function applyCatalog(response: AdventureCatalogResponse) {
     items.value = response.items
     staleCatalog.value = response.stale
+    libraryName.value = response.library_name ?? ''
+    libraryDescription.value = response.library_description ?? ''
     pruneSelection()
   }
 
@@ -161,18 +177,51 @@ export function useAdventureLibrary(options: UseAdventureLibraryOptions = {}): U
   }
 
   function load(): Promise<void> {
-    return fetchInto(adventureLibraryService.fetchCatalog, 'Failed to load the adventure catalog.')
+    const sourceId = selectedSourceId.value
+    return fetchInto(() => adventureLibraryService.fetchCatalog(sourceId), 'Failed to load the adventure catalog.')
   }
 
   function refresh(): Promise<void> {
     error.value = null
-    return fetchInto(adventureLibraryService.refreshCatalog, 'Failed to refresh the adventure catalog.')
+    const sourceId = selectedSourceId.value
+    return fetchInto(
+      () => adventureLibraryService.refreshCatalog(sourceId),
+      'Failed to refresh the adventure catalog.',
+    )
+  }
+
+  /** Drops the shown catalog, so entries of one source are never installed from another. */
+  function resetCatalog(): void {
+    items.value = []
+    libraryName.value = ''
+    libraryDescription.value = ''
+    staleCatalog.value = false
+    clearSelection()
+  }
+
+  async function changeSource(id: string): Promise<void> {
+    if (isSubmitting.value || !librarySources.selectSource(id)) {
+      return
+    }
+    error.value = null
+    resetCatalog()
+    await load()
+  }
+
+  async function saveOwnSources(list: OwnLibrarySourceInput[]): Promise<boolean> {
+    const before = selectedSourceId.value
+    const saved = await librarySources.saveOwnSources(list)
+    if (saved && selectedSourceId.value !== before) {
+      resetCatalog()
+      await load()
+    }
+    return saved
   }
 
   /** Installs one adventure; returns false and records the message when it fails. */
   async function installOne(item: AdventureLibraryItem): Promise<boolean> {
     try {
-      await adventureLibraryService.install(item.entry.id)
+      await adventureLibraryService.install(item.entry.id, selectedSourceId.value)
       return true
     } catch (err) {
       installErrors.value = [...installErrors.value, `${item.entry.title}: ${errorMessage(err, 'Install failed.')}`]
@@ -230,6 +279,7 @@ export function useAdventureLibrary(options: UseAdventureLibraryOptions = {}): U
   async function openDialog() {
     isOpen.value = true
     error.value = null
+    await librarySources.loadSources()
     await load()
   }
 
@@ -243,6 +293,9 @@ export function useAdventureLibrary(options: UseAdventureLibraryOptions = {}): U
 
   return {
     isOpen,
+    librarySources,
+    libraryName,
+    libraryDescription,
     items,
     visibleItems,
     showDeprecated,
@@ -270,5 +323,7 @@ export function useAdventureLibrary(options: UseAdventureLibraryOptions = {}): U
     clearSelection,
     setShowDeprecated,
     downloadSelected,
+    changeSource,
+    saveOwnSources,
   }
 }

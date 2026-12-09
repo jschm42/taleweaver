@@ -66,7 +66,7 @@ def library(monkeypatch) -> Callable[..., StubLibraryService]:
 
     def install(*entries: LibraryEntry, error: LibraryError | None = None) -> StubLibraryService:
         service = StubLibraryService(list(entries), error)
-        monkeypatch.setattr(library_routes, "_library_service", service)
+        monkeypatch.setattr(library_routes, "_make_service", lambda source: service)
         return service
 
     return install
@@ -77,7 +77,7 @@ def installs(monkeypatch) -> list[tuple[str, str]]:
     """Replace the installer; records ``(slug, owner_id)`` per call."""
     calls: list[tuple[str, str]] = []
 
-    async def fake_install(db, entry, *, owner_id):
+    async def fake_install(db, entry, *, owner_id, service=None):
         calls.append((entry.slug, owner_id))
         return f"template-{entry.slug}"
 
@@ -211,7 +211,7 @@ async def test_install_failures_map_to_http_errors(
     # Arrange
     library(_entry("dark-forest", "Dark Forest"))
 
-    async def failing_install(db, entry, *, owner_id):
+    async def failing_install(db, entry, *, owner_id, service=None):
         raise error
 
     monkeypatch.setattr(library_routes, "install_entry", failing_install)
@@ -285,7 +285,12 @@ async def test_updates_lists_installed_adventures_with_a_newer_library_version(
     assert response.status_code == 200
     assert response.json() == {
         "updates": [
-            {"template_id": outdated.id, "library_id": "origin-dark-forest", "version": "1.2.0"}
+            {
+                "template_id": outdated.id,
+                "library_id": "origin-dark-forest",
+                "version": "1.2.0",
+                "source_id": "official",
+            }
         ],
         "stale": False,
     }
@@ -330,7 +335,7 @@ async def test_template_update_reports_a_failed_library_download(
     async def library(self, *, force_refresh=False):
         return AdventureLibrary(schema=1, adventures=[newer])
 
-    async def failing_install(db, entry, *, owner_id):
+    async def failing_install(db, entry, *, owner_id, service=None):
         raise LibraryError("unexpected HTTP status 503")
 
     for module in (updates, adventure_updates):

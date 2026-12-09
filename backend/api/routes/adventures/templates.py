@@ -514,13 +514,14 @@ async def list_templates(
         check_template_update,
         scan_available_adventure_files,
     )
-    from backend.services.adventure_library.catalog import LibraryService
-    from backend.services.adventure_library.updates import merge_library_update
+    from backend.services.adventure_library.source_access import sources_for_user
+    from backend.services.adventure_library.updates import merge_library_update, merged_library
 
     available_files = scan_available_adventure_files()
     audio_previews = title_track_urls(templates)
-    # Cached index only: the list must not wait for the remote library.
-    library = LibraryService().peek_library()
+    # Cached indexes only: the list must not wait for remote libraries.
+    library_sources = await sources_for_user(db, current_user)
+    library = merged_library([service.peek_library() for service in library_sources.services()])
 
     response = []
     for template in templates:
@@ -582,10 +583,12 @@ async def update_all_adventure_templates(
     current_user: User = Depends(get_current_user),
 ):
     """Updates all adventure templates that have newer versions in /adventures or the library."""
+    from backend.services.adventure_library.source_access import sources_for_user
     from backend.services.adventure_library.updates import update_all_templates
 
     try:
-        return await update_all_templates(db, current_user.id)
+        services = (await sources_for_user(db, current_user)).services()
+        return await update_all_templates(db, current_user.id, services)
     except Exception as e:
         logger.exception("Failed to update all adventure templates")
         raise HTTPException(status_code=500, detail=str(e)) from e
@@ -600,10 +603,12 @@ async def update_adventure_template(
 ):
     """Updates one adventure template from /adventures or the adventure library (newer wins)."""
     from backend.services.adventure_library.catalog import LibraryError
+    from backend.services.adventure_library.source_access import sources_for_user
     from backend.services.adventure_library.updates import update_template
 
     try:
-        return await update_template(db, template_id, current_user.id)
+        services = (await sources_for_user(db, current_user)).services()
+        return await update_template(db, template_id, current_user.id, services)
     except LibraryError as e:
         raise HTTPException(status_code=502, detail=f"Download failed: {e}") from e
     except ValueError as e:

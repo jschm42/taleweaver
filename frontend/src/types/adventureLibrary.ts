@@ -35,6 +35,40 @@ export interface AdventureLibraryItem {
 export interface AdventureCatalogResponse {
   items: AdventureLibraryItem[]
   stale: boolean
+  /** The source that answered (the default source when none was asked for). */
+  source_id: string
+  /** Optional `name` / `description` of the source's `library.json`. */
+  library_name: string
+  library_description: string
+}
+
+/**
+ * Where a catalog comes from: `official` (built in), `server:<id>` (set by the admin) or
+ * `user:<id>` (the player's own; the only kind the player may edit).
+ * Mirrors backend/services/adventure_library/sources.py.
+ */
+export type LibrarySourceKind = 'builtin' | 'server' | 'user'
+
+export interface LibrarySource {
+  id: string
+  name: string
+  url: string
+  kind: LibrarySourceKind
+  editable: boolean
+}
+
+/** Response of `GET` / `PUT /library/sources`. */
+export interface LibrarySourcesResponse {
+  sources: LibrarySource[]
+  default_source_id: string | null
+  allow_user_sources: boolean
+}
+
+/** One own source as sent to `PUT /library/sources`; the id is the part after `user:`. */
+export interface OwnLibrarySourceInput {
+  id?: string
+  name: string
+  url: string
 }
 
 /** An installed adventure with a newer library version (`GET /library/updates`). */
@@ -42,6 +76,7 @@ export interface AdventureLibraryUpdate {
   template_id: string
   library_id: string
   version: string
+  source_id: string
 }
 
 /** Response of `GET /library/updates`; empty when the repository is unreachable. */

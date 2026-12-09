@@ -48,3 +48,6 @@ class ServerSettings(Base, TimestampMixin):
     mcp_settings: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
     # Authentication/OIDC/OAuth configuration; see backend/core/auth_settings.py.
     auth_settings: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    # Adventure library sources (built-in switch, default source, admin sources, whether
+    # players may add their own); see backend/services/adventure_library/sources.py.
+    library_settings: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)

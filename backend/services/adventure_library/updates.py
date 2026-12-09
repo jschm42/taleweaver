@@ -5,9 +5,11 @@ An installed adventure (``AdventureTemplate``) belongs to a library entry when i
 "My Adventures", next to the local ``/adventures`` file check of ``adventure_updates``.
 
 - ``library_update`` / ``library_update_for``: the newer library entry of one template.
+- ``merged_library``: one index over several library sources (highest version per id).
 - ``merge_library_update``: overlays the library status on ``check_template_update``'s result.
-  It uses the cached index only (``LibraryService.peek_library``), never the network.
-- ``update_template``: updates one template from whichever source has the newer version.
+  It uses the cached indexes only (``LibraryService.peek_library``), never the network.
+- ``update_template``: updates one template from whichever source has the newer version
+  (``/adventures`` or any library source of the player).
 - ``update_all_templates``: the same for every template of a user.
 
 Existing sessions are kept and re-linked to the updated template, as for local updates.
@@ -69,6 +71,20 @@ def library_update_for(library: AdventureLibrary, template: Any) -> Optional[Lib
     return library_update(template, library)
 
 
+def merged_library(libraries: list[Optional[AdventureLibrary]]) -> Optional[AdventureLibrary]:
+    """One index over several sources; an id listed twice keeps its highest version."""
+    best: dict[str, LibraryEntry] = {}
+    for library in filter(None, libraries):
+        for entry in library.adventures:
+            known = best.get(entry.id)
+            if known is None or is_newer_version(entry.version, known.version):
+                best[entry.id] = entry
+    present = [library for library in libraries if library is not None]
+    if not present:
+        return None
+    return AdventureLibrary(schema=1, adventures=list(best.values()))
+
+
 def _library_wins(entry: Optional[LibraryEntry], status: dict[str, Any]) -> bool:
     if entry is None:
         return False
@@ -105,18 +121,42 @@ async def _fresh_library(service: LibraryService) -> Optional[AdventureLibrary]:
     try:
         return await service.get_library()
     except LibraryError as exc:
-        logger.warning("Adventure library unavailable for updates: %s", exc)
+        logger.warning("Adventure library %s unavailable for updates: %s", service.source.id, exc)
         return None
 
 
+async def fresh_libraries(
+    services: list[LibraryService],
+) -> list[tuple[LibraryService, AdventureLibrary]]:
+    """The index of every reachable source (cached per source)."""
+    pairs = [(service, await _fresh_library(service)) for service in services]
+    return [(service, library) for service, library in pairs if library is not None]
+
+
+def newest_update(
+    template: Any, libraries: list[tuple[LibraryService, AdventureLibrary]]
+) -> Optional[tuple[LibraryService, LibraryEntry]]:
+    """The source and entry with the highest newer version of ``template``, if any."""
+    best: Optional[tuple[LibraryService, LibraryEntry]] = None
+    for service, library in libraries:
+        entry = library_update(template, library)
+        if entry is not None and (best is None or is_newer_version(entry.version, best[1].version)):
+            best = (service, entry)
+    return best
+
+
 async def update_from_library(
-    db: AsyncSession, template: AdventureTemplate, entry: LibraryEntry, user_id: str
+    db: AsyncSession,
+    template: AdventureTemplate,
+    entry: LibraryEntry,
+    user_id: str,
+    service: Optional[LibraryService] = None,
 ) -> dict[str, Any]:
     """Installs the newer library version over ``template`` and keeps its sessions."""
     template_id = template.id
     title = template.title
     session_ids = await linked_session_ids(db, template_id)
-    new_id = await install_entry(db, entry, owner_id=user_id) or template_id
+    new_id = await install_entry(db, entry, owner_id=user_id, service=service) or template_id
     if new_id != template_id:
         await delete_replaced_template(db, template_id)
     await relink_sessions(db, session_ids, new_id)
@@ -131,44 +171,56 @@ async def update_from_library(
 
 
 async def update_template(
-    db: AsyncSession, template_id: str, user_id: str, service: Optional[LibraryService] = None
+    db: AsyncSession,
+    template_id: str,
+    user_id: str,
+    services: Optional[list[LibraryService]] = None,
+    libraries: Optional[list[tuple[LibraryService, AdventureLibrary]]] = None,
 ) -> dict[str, Any]:
-    """Updates one template from the source with the newer version (library or /adventures)."""
+    """Updates one template from the source with the newer version (a library or /adventures).
+
+    ``services`` are the player's library sources (default: the built-in one);
+    ``libraries`` reuses indexes the caller already fetched.
+    """
     template = await _owned_template(db, template_id, user_id)
     status = check_template_update(template, scan_available_adventure_files(force_refresh=True))
-    entry = library_update(template, await _fresh_library(service or LibraryService()))
-    if _library_wins(entry, status):
-        return await update_from_library(db, template, entry, user_id)
+    if libraries is None:
+        libraries = await fresh_libraries(services or [LibraryService()])
+    found = newest_update(template, libraries)
+    if found is not None and _library_wins(found[1], status):
+        return await update_from_library(db, template, found[1], user_id, found[0])
     if status.get("has_update"):
         return await update_single_adventure(db=db, template_id=template_id, user_id=user_id)
     raise ValueError(f"No newer version of '{template.title}' was found.")
 
 
 def _has_any_update(
-    template: AdventureTemplate, files: list[dict[str, Any]], library: Optional[AdventureLibrary]
+    template: AdventureTemplate,
+    files: list[dict[str, Any]],
+    libraries: list[tuple[LibraryService, AdventureLibrary]],
 ) -> bool:
     return bool(check_template_update(template, files)["has_update"]) or (
-        library_update(template, library) is not None
+        newest_update(template, libraries) is not None
     )
 
 
 async def update_all_templates(
-    db: AsyncSession, user_id: str, service: Optional[LibraryService] = None
+    db: AsyncSession, user_id: str, services: Optional[list[LibraryService]] = None
 ) -> dict[str, Any]:
     """Updates every template of ``user_id`` that has a newer local or library version."""
     result = await db.execute(
         select(AdventureTemplate).where(AdventureTemplate.owner_id == user_id)
     )
     files = scan_available_adventure_files(force_refresh=True)
-    library = await _fresh_library(service or LibraryService())
+    libraries = await fresh_libraries(services or [LibraryService()])
     pending = [
-        (t.id, t.title) for t in result.scalars().all() if _has_any_update(t, files, library)
+        (t.id, t.title) for t in result.scalars().all() if _has_any_update(t, files, libraries)
     ]
     updated_titles: list[str] = []
     errors: list[str] = []
     for template_id, title in pending:
         try:
-            await update_template(db, template_id, user_id, service)
+            await update_template(db, template_id, user_id, libraries=libraries)
             updated_titles.append(title)
         except Exception as exc:
             logger.error("Error updating template %s: %s", template_id, exc)

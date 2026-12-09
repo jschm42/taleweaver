@@ -31,7 +31,7 @@ Every MCP tool, resource, and prompt belongs to one of six feature groups. Disab
 ### 3.1 `read_adventures` — Library & Adventure Inspection
 Covers `taleweaver-inspector` (`list-adventures`, `list-disk-adventures`, `show-adventure`, `dump-manifest`), `edit_adventure.py` (`summary`, `export`, `ops`), and the online library catalog:
 - `list_adventures`: List adventure templates in the database.
-- `list_library_catalog`: Browse the online library catalog, available updates, and `.adv`/`.adz` files on disk (`adventures/`, `data/imports/`).
+- `list_library_catalog`: Browse the online library catalog of one library source (`source_id`: `official`, `server:<id>`, `user:<id>`; empty = default; the result lists `online_sources`), available updates, and `.adv`/`.adz` files on disk (`adventures/`, `data/imports/`).
 - `get_adventure_summary`: Compact ID index of scenes, exits (`FROM->TO`), NPCs, objects, scripts, quests, sections, and init script line count.
 - `get_adventure_details`: Full or filtered editor payload (`scenes`, `exits`, `npcs`, `objects`, `quests`, `awards`, `scripts`, `cutscenes`, `audio_tracks`, `sections`, or a single scene slice with neighbors).
 - `export_adventure_manifest`: Export the `.adv` JSON manifest (Format `1.5.0`).
@@ -50,7 +50,7 @@ Covers `taleweaver-adventure-editor` (`edit_adventure.py`), `adventure_api.py` (
 - `validate_blueprint`: Run `analyze_blueprint` on a tagged Story Idea / Markdown blueprint.
 - `validate_adventure`: Run structural validation (`validate_adventure`) on an existing template (`include_ai=true` also requires `generate_adventures`).
 - `apply_adventure_changes`: Execute a transactional change set via `apply_change_set` + `DeferredCommitSession`. Defaults to `commit=false` (dry run) and reports only newly introduced validation findings; new `error` findings block commit unless `allow_errors=true`. For CWE-22 safety, `{"$file": ...}` disk reads are disabled over MCP (script code is passed inline).
-- `import_adventure_manifest`: Import a `.adv` JSON manifest (or install from library/disk) with optional post-import validation.
+- `import_adventure_manifest`: Import a `.adv` JSON manifest (or install `library_id` from the library source `library_source_id`, or from disk) with optional post-import validation.
 - `manage_cutscenes`: Read or update an adventure's `cutscenes` definitions.
 - `manage_audio_tracks`: List, create, update, or delete `audio_tracks` (including Suno/Stable Audio prompts) and assign scene tracks or `title_track_id`.
 - `delete_adventure`: Delete an entire adventure template. **Requires both `edit_adventures` and the separate `allow_destructive` toggle** (off by default). Scene/entity deletes inside change sets remain under `edit_adventures`.
