@@ -380,3 +380,29 @@ async def test_start_reports_every_refused_redirect_uri(auth_client, monkeypatch
     assert start.status_code == 502
     assert "http://localhost:5173/callback" in start.json()["detail"]
     assert "http://127.0.0.1:5173/callback" in start.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_download_is_not_repeated_for_an_answer_without_url(monkeypatch):
+    server = FakeSunoMcp(download_answers=[{"status": "ok", "title": "Song"}])
+    _patch_httpx(monkeypatch, suno_audio, server)
+    with pytest.raises(ValueError, match="no file URL.*Song"):
+        await suno_audio.render_suno("x", access_token="test-token")
+    assert [c[0] for c in server.calls].count("audio-download") == 1
+
+
+@pytest.mark.asyncio
+async def test_download_retries_only_while_processing(monkeypatch):
+    server = FakeSunoMcp(download_answers=[{"status": "processing"}] * 10)
+    _patch_httpx(monkeypatch, suno_audio, server)
+    monkeypatch.setattr(suno_audio, "POLL_INTERVAL_SECONDS", 0)
+    with pytest.raises(TimeoutError):
+        await suno_audio.render_suno("x", access_token="test-token")
+    assert [c[0] for c in server.calls].count("audio-download") == suno_audio.MAX_DOWNLOAD_CALLS
+
+
+def test_file_url_is_found_nested_or_as_text():
+    nested = {"structuredContent": {"download": {"url": "https://cdn1.suno.ai/b.mp3"}}}
+    assert suno_audio.find_file_url(nested) == "https://cdn1.suno.ai/b.mp3"
+    text = {"content": [{"type": "text", "text": "https://cdn1.suno.ai/c.mp3"}]}
+    assert suno_audio.find_file_url(text) == "https://cdn1.suno.ai/c.mp3"
