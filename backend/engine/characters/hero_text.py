@@ -15,13 +15,24 @@ _QUEST_TEXT_KEYS = ("title", "description", "goal", "impact")
 HERO_STATE_KEY = "__hero__"
 
 
-def hero_state(hero_id: str, avatar: Any) -> dict[str, str]:
-    """``entity_states["__hero__"]``: the chosen hero, for texts filled after the start."""
-    return {
+def hero_state(hero_id: str, avatar: Any, teaser: str = "") -> dict[str, str]:
+    """``entity_states["__hero__"]``: the chosen hero, for texts filled after the start
+    and the teaser the play view shows on the hero's hover card."""
+    state = {
         "id": hero_id,
         "name": str(getattr(avatar, "name", None) or ""),
         "role": str(getattr(avatar, "role", None) or ""),
     }
+    teaser = str(teaser or "").strip()
+    if teaser:
+        state["teaser"] = fill_hero(teaser, avatar)
+    return state
+
+
+def hero_teaser(entity_states: Any) -> str:
+    """The chosen hero's teaser (empty for sessions started before it was stored)."""
+    entry = (entity_states or {}).get(HERO_STATE_KEY) if isinstance(entity_states, dict) else None
+    return str((entry or {}).get("teaser") or "") if isinstance(entry, dict) else ""
 
 
 def hero_from_state(entity_states: Any) -> Any:

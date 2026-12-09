@@ -225,6 +225,7 @@ function tooltipFor(entityId: string): Record<string, unknown> | null {
       entity_type: 'NPC',
       name: sheet?.name ? `You (${sheet.name})` : c.player.name,
       description: sheet?.description || 'Your character in this adventure.',
+      teaser: sheet?.teaser || '',
       image_url: c.player.image_url || sheet?.profile_image || null,
       hp: asInt(c.player.hp),
       max_hp: asInt(c.player.max_hp),

@@ -203,7 +203,7 @@ const isEntityLocked = computed(() => !!props.hoveredEntity?.is_locked)
                 </div>
                 <!-- Right: Description -->
                 <div class="p-3 flex-1 min-w-0">
-                  <p class="text-[13px] text-slate-400 leading-relaxed italic whitespace-pre-wrap break-words tooltip-readable-text line-clamp-6" v-html="formatEntityRefs(props.hoveredEntity.description)"></p>
+                  <p class="text-[13px] text-slate-400 leading-relaxed italic whitespace-pre-wrap break-words tooltip-readable-text line-clamp-6" v-html="formatEntityRefs(props.hoveredEntity.teaser || props.hoveredEntity.description)"></p>
                 </div>
               </div>
             </div>
