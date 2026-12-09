@@ -4173,7 +4173,7 @@ async def test_container_rule_unlock_requires_explicit_unlock_update(setup_test_
 
 
 async def test_build_context_includes_global_soft_unlock_rules(setup_test_db):
-    from backend.api.routes.adventures.turn_llm_pipeline import TurnLlmContextBuilder
+    from backend.engine.turn.turn_llm_pipeline import TurnLlmContextBuilder
     from tests.conftest import TestSessionLocal
 
     async with TestSessionLocal() as db:

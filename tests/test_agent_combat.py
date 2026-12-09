@@ -3,12 +3,12 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from backend.api.routes.adventures.agent_combat import (
+from backend.engine.agent.agent_combat import (
     CombatSituation,
     ConsumableOption,
     choose_combat_action,
 )
-from backend.api.routes.adventures.agent_combat_math import (
+from backend.engine.agent.agent_combat_math import (
     average_amount,
     expected_weapon_damage,
     weapon_hit_chances,
@@ -183,8 +183,8 @@ def test_tactician_loots_everything_then_finishes():
 
 @pytest.mark.asyncio
 async def test_decide_uses_tactician_during_combat_without_llm():
-    from backend.api.routes.adventures.agent_logic import AgentDecision
     from backend.api.routes.adventures.agent_turn_stream import _decide
+    from backend.engine.agent.agent_logic import AgentDecision
 
     manager = SimpleNamespace(_has_combat_phase=lambda: True)
     tactical = AgentDecision(
@@ -212,8 +212,8 @@ async def test_tactician_plays_a_real_fight_round(setup_test_db, monkeypatch):
     import copy
     from unittest.mock import MagicMock
 
-    from backend.api.routes.adventures.agent_combat import decide_combat_turn
     from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+    from backend.engine.agent.agent_combat import decide_combat_turn
     from backend.engine.rules.rule_engine import GameEvent
     from backend.engine.turn.combat.player_actions import INVALID_ACTION_MSG
     from tests.conftest import TestSessionLocal

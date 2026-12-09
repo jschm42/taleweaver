@@ -25,7 +25,7 @@ from backend.api.routes.adventures.npc_conversation_flow import (
     plan_conversation_beat,
     spread_session_gossip,
 )
-from backend.api.routes.adventures.agent_commands import (
+from backend.engine.agent.agent_commands import (
     AGENT_CONSOLE_COMMANDS,
     console_args,
     handle_playagent_command,
@@ -66,7 +66,7 @@ from backend.api.routes.adventures.turn_helpers import (
     TurnProgressionBuilder,
     TurnSessionStateHelper,
 )
-from backend.api.routes.adventures.turn_llm_pipeline import TurnLlmContextBuilder
+from backend.engine.turn.turn_llm_pipeline import TurnLlmContextBuilder
 from backend.api.routes.adventures.turn_pass_flow import (
     advance_in_game_turn,
     crossed_turn_boundary,
@@ -493,6 +493,15 @@ class GameTurnManager:
             "sheet": await AdventureLogic.build_sheet_snapshot(self.avatar, self.state, self.db),
             "entities": await AdventureLogic.build_session_entities(self.db, self.state),
         }
+
+    async def _unlock_like_player(
+        self, kind: str, target_id: str, *, item_id: str | None = None, code: str | None = None
+    ) -> None:
+        """Unlocks an exit or container through the player's unlock endpoints (Play-Agent)."""
+        # gameplay (routes) imports this module, so the bridge is imported here.
+        from backend.api.routes.adventures.player_unlocks import unlock_like_player
+
+        await unlock_like_player(self, kind, target_id, item_id, code)
 
     def _can_respawn(self) -> bool:
         return can_respawn(self)

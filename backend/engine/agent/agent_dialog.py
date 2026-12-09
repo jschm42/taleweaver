@@ -14,14 +14,14 @@ from typing import Any
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from backend.api.routes.adventures.agent_logic import (
+from backend.core.llm_router import GameMasterLLM
+from backend.core.prompts import get_play_agent_personality_prompt
+from backend.engine.agent.agent_logic import (
     AgentService,
     _build_agent_objective_and_walkthrough,
     format_agent_history,
 )
-from backend.api.routes.adventures.agent_memory import apply_memory_updates, format_memories
-from backend.core.llm_router import GameMasterLLM
-from backend.core.prompts import get_play_agent_personality_prompt
+from backend.engine.agent.agent_memory import apply_memory_updates, format_memories
 from backend.engine.scripting.dialog_tree import chosen_response, is_tree
 from backend.models.chat import ChatMessage
 

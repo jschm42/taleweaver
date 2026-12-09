@@ -7,24 +7,24 @@ import os
 from collections.abc import AsyncGenerator, Callable
 from typing import Any
 
-from backend.api.routes.adventures.agent_dialogue import (
+from backend.core.config import settings
+from backend.engine.agent.agent_access import is_debug_session, walkthrough_unlocked
+from backend.engine.agent.agent_dialogue import (
     DIALOGUE_LEVELS,
     dialogue_level_label,
     normalize_dialogue_level,
 )
-from backend.api.routes.adventures.agent_instruction import (
+from backend.engine.agent.agent_instruction import (
     INSTRUCT_COMMAND,
     current_instruction,
     instruction_message,
 )
-from backend.api.routes.adventures.agent_logic import MAX_STEP_DELAY_SECONDS, AgentService
-from backend.api.routes.adventures.agent_settings import (
+from backend.engine.agent.agent_logic import MAX_STEP_DELAY_SECONDS, AgentService
+from backend.engine.agent.agent_settings import (
     activate_with_defaults,
     normalize_personality,
     personality_label,
 )
-from backend.core.config import settings
-from backend.engine.agent.agent_access import is_debug_session, walkthrough_unlocked
 from backend.engine.rules.walkthrough_unlocks import WALKTHROUGH_REVEAL_COST
 from backend.utils.path_security import ensure_within_data_dir, sanitize_path_component
 

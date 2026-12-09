@@ -5,12 +5,12 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.fast_travel_plan import load_travel_plan
 from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.api.routes.adventures.travel_flow import apply_exit_travel
 from backend.core.world_validator import validate_adventure
 from backend.engine.blueprint import analyze_blueprint
 from backend.engine.blueprint.merge import apply_blueprint
+from backend.engine.interaction.fast_travel_plan import load_travel_plan
 from backend.engine.interaction.route_finder import cheapest_route
 from backend.engine.rules.fast_travel import (
     TRAVEL_KEY,

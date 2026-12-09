@@ -5,9 +5,6 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.agent_actions import execute_agent_action
-from backend.api.routes.adventures.agent_logic import AgentDecision, AgentService
-from backend.api.routes.adventures.agent_party_view import format_companion, format_talents
 from backend.api.routes.adventures.sessions import start_session_for_template
 from backend.core.config import settings
 from backend.engine.agent.agent_access import (
@@ -16,6 +13,9 @@ from backend.engine.agent.agent_access import (
     uses_monkey_mode,
     uses_walkthrough,
 )
+from backend.engine.agent.agent_actions import execute_agent_action
+from backend.engine.agent.agent_logic import AgentDecision, AgentService
+from backend.engine.agent.agent_party_view import format_companion, format_talents
 from backend.engine.rules.walkthrough_unlocks import mark_revealed
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
@@ -53,12 +53,10 @@ def _fake_llm(monkeypatch, captured: dict[str, str]) -> None:
         )
 
     monkeypatch.setattr(
-        "backend.api.routes.adventures.agent_logic.TurnLlmContextBuilder.build_context",
+        "backend.engine.agent.agent_logic.TurnLlmContextBuilder.build_context",
         fake_build_context,
     )
-    monkeypatch.setattr(
-        "backend.api.routes.adventures.agent_logic.GameMasterLLM", lambda *a, **k: FakeLLM()
-    )
+    monkeypatch.setattr("backend.engine.agent.agent_logic.GameMasterLLM", lambda *a, **k: FakeLLM())
 
 
 async def _start(db, template_id: str, username: str):
@@ -235,7 +233,7 @@ async def test_dialogue_level_and_wait_for_tts_defaults(auth_client, setup_test_
 
 
 async def test_dialogue_level_reaches_prompt_and_command(setup_test_db, monkeypatch):
-    from backend.api.routes.adventures.agent_commands import resolve_playagent_message
+    from backend.engine.agent.agent_commands import resolve_playagent_message
     from tests.conftest import TestSessionLocal
 
     captured: dict[str, str] = {}
@@ -260,7 +258,7 @@ async def test_dialogue_level_reaches_prompt_and_command(setup_test_db, monkeypa
 
 
 async def test_instruction_via_settings_and_chat_command(auth_client, setup_test_db, monkeypatch):
-    from backend.api.routes.adventures.agent_commands import console_args, resolve_playagent_message
+    from backend.engine.agent.agent_commands import console_args, resolve_playagent_message
     from tests.conftest import TestSessionLocal
 
     captured: dict[str, str] = {}
@@ -343,7 +341,7 @@ async def test_agent_turn_clears_instruction_when_done(auth_client, setup_test_d
 
     with (
         patch(
-            "backend.api.routes.adventures.agent_logic.AgentService.get_decision",
+            "backend.engine.agent.agent_logic.AgentService.get_decision",
             return_value=decision,
         ),
         patch(

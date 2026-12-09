@@ -14,8 +14,8 @@ from typing import Any, Optional
 
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.agent_item_actions import AgentActionOutcome
-from backend.api.routes.adventures.agent_known_map import (
+from backend.engine.agent.agent_item_actions import AgentActionOutcome
+from backend.engine.agent.agent_known_map import (
     KnownMap,
     find_route,
     load_known_map,

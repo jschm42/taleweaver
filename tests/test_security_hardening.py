@@ -2,11 +2,11 @@ import os
 
 import pytest
 
-from backend.api.routes.adventures.agent_logic import _resolve_session_issue_log_path
 from backend.api.routes.adventures.assets import _build_uploaded_visual_path
 from backend.api.routes.adventures.editor import _clone_entity_image
 from backend.api.routes.config_api import _build_catalog_upload_path, _route_error_response
 from backend.core.config import settings
+from backend.engine.agent.agent_logic import _resolve_session_issue_log_path
 from backend.engine.audio.tts_engine import _build_audio_output_path, _strip_vocal_tags
 from backend.engine.media.media_engine import _build_output_filepath
 from backend.engine.sessions.adventure_logic import AdventureLogic

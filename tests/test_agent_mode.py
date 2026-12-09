@@ -5,9 +5,9 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.agent_logic import AgentDecision, AgentService
 from backend.api.routes.adventures.sessions import start_session_for_template
 from backend.core.config import settings
+from backend.engine.agent.agent_logic import AgentDecision, AgentService
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
@@ -219,7 +219,7 @@ async def test_agent_turn_endpoint_validation(auth_client, setup_test_db):
         assert "Agent is not enabled" in response.json()["detail"]
 
 
-@patch("backend.api.routes.adventures.agent_logic.AgentService.get_decision")
+@patch("backend.engine.agent.agent_logic.AgentService.get_decision")
 async def test_agent_turn_execution_success(mock_get_decision, auth_client, setup_test_db):
     """Verifies that a successful decision runs the turn, reset failures, and streams thoughts/actions."""
     from tests.conftest import TestSessionLocal
@@ -275,7 +275,7 @@ async def test_agent_turn_execution_success(mock_get_decision, auth_client, setu
             assert "You look at the stone altar" in sse_content
 
 
-@patch("backend.api.routes.adventures.agent_logic.AgentService.get_decision")
+@patch("backend.engine.agent.agent_logic.AgentService.get_decision")
 async def test_agent_turn_retry_and_deactivation_on_failure(
     mock_get_decision, auth_client, setup_test_db
 ):
@@ -382,11 +382,11 @@ async def test_agent_prompt_includes_scene_items_and_take_name_guidance(setup_te
         )
 
     monkeypatch.setattr(
-        "backend.api.routes.adventures.agent_logic.TurnLlmContextBuilder.build_context",
+        "backend.engine.agent.agent_logic.TurnLlmContextBuilder.build_context",
         fake_build_context,
     )
     monkeypatch.setattr(
-        "backend.api.routes.adventures.agent_logic.GameMasterLLM", lambda *args, **kwargs: FakeLLM()
+        "backend.engine.agent.agent_logic.GameMasterLLM", lambda *args, **kwargs: FakeLLM()
     )
 
     async with TestSessionLocal() as db:
@@ -471,11 +471,11 @@ async def test_agent_prompt_switches_to_monkey_mode_objective(setup_test_db, mon
         )
 
     monkeypatch.setattr(
-        "backend.api.routes.adventures.agent_logic.TurnLlmContextBuilder.build_context",
+        "backend.engine.agent.agent_logic.TurnLlmContextBuilder.build_context",
         fake_build_context,
     )
     monkeypatch.setattr(
-        "backend.api.routes.adventures.agent_logic.GameMasterLLM", lambda *args, **kwargs: FakeLLM()
+        "backend.engine.agent.agent_logic.GameMasterLLM", lambda *args, **kwargs: FakeLLM()
     )
 
     async with TestSessionLocal() as db:
@@ -512,7 +512,7 @@ async def test_agent_prompt_switches_to_monkey_mode_objective(setup_test_db, mon
 
 async def test_log_issue_does_not_create_unknown_session_folder(tmp_path, monkeypatch):
     """Agent issue logging must not create arbitrary session folders for invalid IDs."""
-    from backend.api.routes.adventures.agent_logic import AgentService
+    from backend.engine.agent.agent_logic import AgentService
 
     monkeypatch.setattr(settings, "DATA_DIR", str(tmp_path))
 
@@ -681,11 +681,11 @@ async def test_agent_prompt_walkthrough_disabled_vs_enabled(setup_test_db, monke
         )
 
     monkeypatch.setattr(
-        "backend.api.routes.adventures.agent_logic.TurnLlmContextBuilder.build_context",
+        "backend.engine.agent.agent_logic.TurnLlmContextBuilder.build_context",
         fake_build_context,
     )
     monkeypatch.setattr(
-        "backend.api.routes.adventures.agent_logic.GameMasterLLM", lambda *args, **kwargs: FakeLLM()
+        "backend.engine.agent.agent_logic.GameMasterLLM", lambda *args, **kwargs: FakeLLM()
     )
 
     async with TestSessionLocal() as db:
@@ -920,11 +920,11 @@ async def test_playagent_personalities_prompt_injection(setup_test_db, monkeypat
         )
 
     monkeypatch.setattr(
-        "backend.api.routes.adventures.agent_logic.TurnLlmContextBuilder.build_context",
+        "backend.engine.agent.agent_logic.TurnLlmContextBuilder.build_context",
         fake_build_context,
     )
     monkeypatch.setattr(
-        "backend.api.routes.adventures.agent_logic.GameMasterLLM", lambda *args, **kwargs: FakeLLM()
+        "backend.engine.agent.agent_logic.GameMasterLLM", lambda *args, **kwargs: FakeLLM()
     )
 
     async with TestSessionLocal() as db:
@@ -981,7 +981,7 @@ async def test_playagent_personalities_prompt_injection(setup_test_db, monkeypat
 
 async def test_legacy_agent_command_is_not_registered():
     """The old /agent console command was replaced by /playagent."""
-    from backend.api.routes.adventures.agent_commands import PLAYAGENT_COMMANDS
+    from backend.engine.agent.agent_commands import PLAYAGENT_COMMANDS
 
     assert "/agent" not in PLAYAGENT_COMMANDS
     assert "/playagent" in PLAYAGENT_COMMANDS
@@ -1034,7 +1034,7 @@ async def test_agent_settings_endpoint_updates_mode_and_personality(auth_client,
         assert agent_st.get("personality") == "custom"
 
 
-@patch("backend.api.routes.adventures.agent_logic.AgentService.get_decision")
+@patch("backend.engine.agent.agent_logic.AgentService.get_decision")
 async def test_agent_turn_deactivates_agent_when_adventure_is_won(
     mock_get_decision, auth_client, setup_test_db
 ):

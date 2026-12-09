@@ -6,11 +6,12 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
 
-from backend.api.routes.adventures import agent_dialog, dialog_service
+from backend.api.routes.adventures import dialog_service
 from backend.api.routes.adventures.agent_turn_stream import _agent_dialog_events
 from backend.api.routes.adventures.dialog_service import DialogChoiceResolver
 from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.core.script_validator import check_scripts_and_guards
+from backend.engine.agent import agent_dialog
 from backend.engine.scripting.context import GameContext
 from backend.engine.scripting.dialog import client_dialog, pending_dialog
 from backend.engine.scripting.runner import ScriptRunner

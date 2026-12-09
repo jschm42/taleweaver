@@ -2,9 +2,9 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.agent_actions import execute_agent_action
-from backend.api.routes.adventures.agent_change_log import describe_changes, take_snapshot
-from backend.api.routes.adventures.agent_world_view import (
+from backend.engine.agent.agent_actions import execute_agent_action
+from backend.engine.agent.agent_change_log import describe_changes, take_snapshot
+from backend.engine.agent.agent_world_view import (
     format_room_objects,
     load_room_entities,
     opened_container_ids,

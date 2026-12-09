@@ -2916,8 +2916,8 @@ async def test_start_dynamic_scene_audio_generation_triggers_immediately_during_
 
 def test_turn_llm_context_accepts_resolved_generator_model_settings() -> None:
     """TurnLlmContext accepts all kwargs returned by resolve_model_settings, including generator_model."""
-    from backend.api.routes.adventures.turn_llm_pipeline import TurnLlmContext
     from backend.engine.turn.turn_context_helpers import resolve_model_settings
+    from backend.engine.turn.turn_llm_pipeline import TurnLlmContext
 
     # Arrange
     resolved = resolve_model_settings(

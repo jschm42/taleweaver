@@ -337,7 +337,7 @@ async def test_npc_inventory_sync_and_name_fallback_spawning(setup_test_db, monk
 
 async def test_npc_memory_visibility(setup_test_db, monkeypatch):
     """Verifies that only visible NPCs in the current scene are remembered and passed to the GM."""
-    from backend.api.routes.adventures.turn_llm_pipeline import TurnLlmContextBuilder
+    from backend.engine.turn.turn_llm_pipeline import TurnLlmContextBuilder
     from tests.conftest import TestSessionLocal
 
     async with TestSessionLocal() as db:

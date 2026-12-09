@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from backend.api.routes.adventures.agent_objectives import format_objectives
+from backend.engine.agent.agent_objectives import format_objectives
 
 
 def _adventure(clock_enabled=True):
