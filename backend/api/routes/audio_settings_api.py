@@ -6,7 +6,6 @@ import json
 import logging
 import os
 from typing import Any, Literal, Optional
-from urllib.parse import quote
 
 import httpx
 import jwt
@@ -157,10 +156,17 @@ async def get_audio_test(
 
 
 SUNO_ADMIN_URL = "/admin?section=audio"
+# Suno's OAuth ``error`` codes shown as they are; anything else becomes "authorization_failed",
+# so no value from the request ever ends up in the redirect URL.
+SUNO_OAUTH_ERRORS = {"access_denied", "invalid_scope", "server_error", "temporarily_unavailable"}
 
 
 def _back_to_admin(query: str) -> RedirectResponse:
     return RedirectResponse(url=f"{SUNO_ADMIN_URL}&{query}", status_code=302)
+
+
+def _known_error(error: str) -> str:
+    return next((code for code in SUNO_OAUTH_ERRORS if code == error), "authorization_failed")
 
 
 @router.get("/suno/oauth/start")
@@ -186,7 +192,7 @@ async def suno_oauth_callback(
 ) -> RedirectResponse:
     """Suno's redirect after sign-in: no admin cookie here, the signed state carries the flow."""
     if error:
-        return _back_to_admin(f"suno_error={quote(error[:100])}")
+        return _back_to_admin(f"suno_error={_known_error(error)}")
     if not code or not state:
         return _back_to_admin("suno_error=missing_credentials")
     try:

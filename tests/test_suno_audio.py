@@ -339,5 +339,10 @@ async def test_oauth_endpoints_connect_and_disconnect(auth_client, monkeypatch):
     )
     assert bad.headers["location"].endswith("suno_error=invalid_state")
 
+    denied = await auth_client.get(
+        "/api/settings/audio/suno/oauth/callback?error=//evil.example", follow_redirects=False
+    )
+    assert denied.headers["location"] == "/admin?section=audio&suno_error=authorization_failed"
+
     disconnected = await auth_client.post("/api/settings/audio/suno/oauth/disconnect")
     assert disconnected.json()["is_suno_connected"] is False
