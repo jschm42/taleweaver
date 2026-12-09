@@ -15,6 +15,21 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 
 AudioProvider = Literal["comfyui", "lyria", "suno"]
 
+# Suno OAuth connection fields: kept when the admin saves the form, cleared on disconnect.
+SUNO_OAUTH_FIELDS = (
+    "suno_client_id",
+    "suno_redirect_uri",
+    "suno_token_endpoint",
+    "suno_access_token_encrypted",
+    "suno_refresh_token_encrypted",
+    "suno_token_expires_at",
+)
+SUNO_TOKEN_FIELDS = (
+    "suno_access_token_encrypted",
+    "suno_refresh_token_encrypted",
+    "suno_token_expires_at",
+)
+
 MAX_WORKFLOW_BYTES = 512 * 1024
 MAX_WORKFLOW_NODES = 500
 PROMPT_PLACEHOLDER = "{{prompt}}"
@@ -45,11 +60,24 @@ class AudioSettings(BaseModel):
     # Suno MCP (Streamable HTTP JSON-RPC, https://api.suno.com/mcp)
     suno_url: str = "https://api.suno.com/mcp"
     suno_timeout: int = Field(default=300, ge=10, le=1800)
-    suno_model: str = Field(default="v4", max_length=100)
+    # Empty = the model label of the Suno plan's default (``account-usage`` lists the others).
+    suno_model: str = Field(default="", max_length=100)
+    # ``audio-download`` may ask to spend a suno.com download credit; only then with this on.
+    suno_spend_download_credits: bool = False
+    # OAuth connection state, written only by the OAuth flow (see ``SUNO_OAUTH_FIELDS``).
     suno_client_id: Optional[str] = None
+    suno_redirect_uri: Optional[str] = None
+    suno_token_endpoint: Optional[str] = None
     suno_access_token_encrypted: Optional[str] = None
     suno_refresh_token_encrypted: Optional[str] = None
     suno_token_expires_at: Optional[float] = None
+
+    @field_validator("suno_model")
+    @classmethod
+    def _drop_unknown_suno_default(cls, value: str) -> str:
+        # "v4" was the first default but is no Suno model label; it made every request fail.
+        value = (value or "").strip()
+        return "" if value == "v4" else value
 
     @field_validator("comfyui_workflow")
     @classmethod
@@ -106,8 +134,10 @@ def public_audio_settings(raw: Optional[dict[str, Any]]) -> dict[str, Any]:
     settings["has_workflow"] = workflow is not None
     settings["workflow_node_count"] = len(workflow or {})
     has_token = bool(settings.pop("suno_access_token_encrypted", None))
-    settings.pop("suno_refresh_token_encrypted", None)
-    settings["is_suno_connected"] = has_token
+    has_refresh = bool(settings.pop("suno_refresh_token_encrypted", None))
+    settings.pop("suno_token_endpoint", None)
+    settings.pop("suno_redirect_uri", None)
+    settings["is_suno_connected"] = has_token or has_refresh
     return settings
 
 
