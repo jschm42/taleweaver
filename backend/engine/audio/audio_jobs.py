@@ -60,9 +60,18 @@ class AudioJobs:
             json.dump(job, handle)
         os.replace(temp, path)
 
+    def _stored_path(self, job_id: str) -> Optional[str]:
+        """Path of a stored record, taken from the folder listing, never built from ``job_id``."""
+        folder = self._folder()
+        if not JOB_ID_PATTERN.match(job_id or "") or not os.path.isdir(folder):
+            return None
+        wanted = f"{job_id}.json"
+        name = next((entry for entry in os.listdir(folder) if entry == wanted), None)
+        return assert_within_data_dir(os.path.join(folder, name)) if name else None
+
     def _read(self, job_id: str) -> Optional[dict[str, Any]]:
-        path = self._path(job_id)
-        if path is None or not os.path.isfile(path):
+        path = self._stored_path(job_id)
+        if path is None:
             return None
         try:
             with open(path, encoding="utf-8") as handle:
@@ -99,8 +108,8 @@ class AudioJobs:
     def _forget_old(self) -> None:
         finished = [job for job in self._all() if job.get("status") != "running"]
         for job in finished[: max(0, len(finished) - self._max + 1)]:
-            path = self._path(str(job.get("id")))
-            if path and os.path.isfile(path):
+            path = self._stored_path(str(job.get("id")))
+            if path:
                 os.remove(path)
 
     def start(self, work: JobWork, meta: Optional[dict[str, Any]] = None) -> dict[str, Any]:
