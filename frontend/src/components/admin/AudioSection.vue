@@ -34,18 +34,49 @@ let pollTimer: ReturnType<typeof setInterval> | undefined
 const loadError = ref('')
 const testPrompt = ref('slow dark ambient, low strings, distant choir, mysterious dungeon')
 const testUrl = ref('')
+const connectingSuno = ref(false)
+const disconnectingSuno = ref(false)
 
 function report(err: unknown): void {
   toast.error(err instanceof Error ? err.message : String(err))
 }
 
 onMounted(async (): Promise<void> => {
+  const urlParams = new URLSearchParams(window.location.search)
+  if (urlParams.get('suno') === 'connected') {
+    toast.success('Successfully connected Suno account.')
+  } else if (urlParams.get('suno_error')) {
+    toast.error(`Suno connection error: ${urlParams.get('suno_error')}`)
+  }
   try {
     saved.value = await audioSettingsService.load()
   } catch (err) {
     loadError.value = err instanceof Error ? err.message : String(err)
   }
 })
+
+async function connectSuno(): Promise<void> {
+  connectingSuno.value = true
+  try {
+    const url = await audioSettingsService.getSunoOAuthUrl()
+    window.location.href = url
+  } catch (err) {
+    connectingSuno.value = false
+    report(err)
+  }
+}
+
+async function disconnectSuno(): Promise<void> {
+  disconnectingSuno.value = true
+  try {
+    saved.value = await audioSettingsService.disconnectSuno()
+    toast.success('Suno account disconnected.')
+  } catch (err) {
+    report(err)
+  } finally {
+    disconnectingSuno.value = false
+  }
+}
 
 async function save(): Promise<void> {
   try {
@@ -68,7 +99,7 @@ async function save(): Promise<void> {
         suno_url: s.suno_url,
         suno_timeout: s.suno_timeout,
         suno_model: s.suno_model,
-        suno_api_key: s.suno_api_key,
+        is_suno_connected: s.is_suno_connected,
       })
     })
     if (result) saved.value = result
@@ -216,7 +247,7 @@ onBeforeUnmount(stopPolling)
       <UiCard
         v-if="settings.provider === 'suno'"
         title="Suno (MCP Server)"
-        description="Generates music tracks via Suno's Streamable HTTP MCP server or compatible endpoints."
+        description="Generates music tracks via Suno's Streamable HTTP MCP server with Suno Account OAuth."
       >
         <div class="space-y-5">
           <div class="grid gap-4 sm:grid-cols-3">
@@ -228,19 +259,36 @@ onBeforeUnmount(stopPolling)
             </UiField>
           </div>
           <div class="grid gap-4 sm:grid-cols-2">
-            <UiField
-              label="API Key / Bearer Token"
-              :hint="saved?.has_suno_api_key ? 'Saved key active. Enter a new key to update.' : 'Enter your Suno API Key or OAuth Bearer token.'"
-            >
-              <UiInput
-                v-model="settings.suno_api_key"
-                type="password"
-                autocomplete="off"
-                placeholder="Enter Suno token..."
-              />
-            </UiField>
             <UiField label="Timeout" hint="Seconds, 10–1800.">
               <UiInput v-model="settings.suno_timeout" type="number" min="10" max="1800" />
+            </UiField>
+            <UiField
+              label="Suno Account"
+              :hint="saved?.is_suno_connected ? 'Connected to your Suno account via OAuth.' : 'Sign in with your Suno account to authenticate MCP tool calls.'"
+            >
+              <div class="flex items-center gap-3 pt-1">
+                <UiBadge v-if="saved?.is_suno_connected" tone="accent">Connected</UiBadge>
+                <span v-else class="text-xs text-wb-muted">Not connected</span>
+                <UiButton
+                  v-if="!saved?.is_suno_connected"
+                  size="sm"
+                  variant="secondary"
+                  :loading="connectingSuno"
+                  @click="connectSuno"
+                >
+                  Connect Suno Account
+                </UiButton>
+                <UiButton
+                  v-else
+                  size="sm"
+                  variant="ghost"
+                  class="text-wb-danger-text"
+                  :loading="disconnectingSuno"
+                  @click="disconnectSuno"
+                >
+                  Disconnect
+                </UiButton>
+              </div>
             </UiField>
           </div>
         </div>
@@ -300,7 +348,7 @@ onBeforeUnmount(stopPolling)
               variant="ai"
               :icon="Sparkles"
               :loading="isTesting"
-              :disabled="(saved?.provider === 'comfyui' && !saved?.has_workflow) || (saved?.provider === 'suno' && !saved?.has_suno_api_key) || !testPrompt.trim()"
+              :disabled="(saved?.provider === 'comfyui' && !saved?.has_workflow) || (saved?.provider === 'suno' && !saved?.is_suno_connected) || !testPrompt.trim()"
               @click="runTest"
             >
               {{ isTesting ? `Composing… ${testElapsed} s` : 'Generate test clip' }}

@@ -104,9 +104,9 @@ class AudioProvider(Protocol):
 * `SunoAudioProvider` renders via Suno's Streamable HTTP MCP server (`https://api.suno.com/mcp`
   or compatible MCP endpoints). Supports official Suno tools (`audio-create`, `audio-wait`,
   `audio-download`) and custom MCP endpoints (`suno_generate_music`, `generate_music`), authenticating
-  via Bearer token (`suno_api_key` or `SUNO_API_KEY`).
+  via Suno Account OAuth 2.1 (RFC 7591 dynamic client registration + PKCE S256).
 * `AudioSettings.provider` is `Literal["comfyui", "lyria", "suno"]` plus `lyria_clip_model` /
-  `lyria_full_model` and `suno_url` / `suno_model` / `suno_timeout` / `suno_api_key`.
+  `lyria_full_model` and `suno_url` / `suno_model` / `suno_timeout` / OAuth state (`is_suno_connected`).
 * `audio_generation._generate` resolves the provider from the settings. The background task
   needs the user's effective keys, so `ensure_generation` receives them from the snapshot
   builder (the request user has `apply_global_settings` applied).

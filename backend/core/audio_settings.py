@@ -46,7 +46,10 @@ class AudioSettings(BaseModel):
     suno_url: str = "https://api.suno.com/mcp"
     suno_timeout: int = Field(default=300, ge=10, le=1800)
     suno_model: str = Field(default="v4", max_length=100)
-    suno_api_key: str = Field(default="", max_length=512)
+    suno_client_id: Optional[str] = None
+    suno_access_token_encrypted: Optional[str] = None
+    suno_refresh_token_encrypted: Optional[str] = None
+    suno_token_expires_at: Optional[float] = None
 
     @field_validator("comfyui_workflow")
     @classmethod
@@ -102,20 +105,28 @@ def public_audio_settings(raw: Optional[dict[str, Any]]) -> dict[str, Any]:
     workflow = settings.pop("comfyui_workflow")
     settings["has_workflow"] = workflow is not None
     settings["workflow_node_count"] = len(workflow or {})
-    suno_key = settings.pop("suno_api_key", "")
-    settings["has_suno_api_key"] = bool(suno_key)
+    has_token = bool(settings.pop("suno_access_token_encrypted", None))
+    settings.pop("suno_refresh_token_encrypted", None)
+    settings["is_suno_connected"] = has_token
     return settings
 
 
 def is_audio_available(raw: Optional[dict[str, Any]]) -> bool:
     """True when audio generation is switched on and configured.
 
-    Lyria and Suno additionally need an API key, checked per request.
+    Lyria and Suno additionally need credentials, checked per request.
     """
     settings = normalize_audio_settings(raw)
     if not settings["enabled"]:
         return False
-    return settings["provider"] in ("lyria", "suno") or bool(settings["comfyui_workflow"])
+    if settings["provider"] == "comfyui":
+        return bool(settings["comfyui_workflow"])
+    if settings["provider"] == "suno":
+        return bool(
+            settings.get("suno_access_token_encrypted")
+            or settings.get("suno_refresh_token_encrypted")
+        )
+    return settings["provider"] == "lyria"
 
 
 def _resolve_user_key(user: Any, provider: str) -> Optional[str]:
@@ -130,11 +141,8 @@ def _resolve_user_key(user: Any, provider: str) -> Optional[str]:
 
 
 def audio_api_key(user: Any, settings: dict[str, Any]) -> Optional[str]:
-    """The API key the provider renders with for ``user`` (None for ComfyUI or when unavailable)."""
+    """The API key the provider renders with for ``user`` (None for ComfyUI/Suno or when unavailable)."""
     provider = settings.get("provider")
     if provider == "lyria":
         return _resolve_user_key(user, "google")
-    if provider == "suno":
-        direct = settings.get("suno_api_key")
-        return str(direct) if direct else _resolve_user_key(user, "suno")
     return None

@@ -11,8 +11,7 @@ export interface AudioSettings {
   suno_url: string
   suno_timeout: number
   suno_model: string
-  has_suno_api_key: boolean
-  suno_api_key?: string
+  is_suno_connected: boolean
   comfyui_url: string
   comfyui_timeout: number
   comfyui_workflow_name: string
@@ -74,6 +73,18 @@ export const audioSettingsService = {
 
   async testStatus(id: string): Promise<AudioTestRun> {
     return readJson<AudioTestRun>(await apiFetch(`/settings/audio/test/${encodeURIComponent(id)}`))
+  },
+
+  /** Retrieves the Suno OAuth authorization URL with PKCE. */
+  async getSunoOAuthUrl(): Promise<string> {
+    const res = await readJson<{ url: string }>(await apiFetch('/settings/audio/suno/oauth/start'))
+    return res.url
+  },
+
+  /** Disconnects the Suno OAuth connection and clears stored credentials. */
+  async disconnectSuno(): Promise<AudioSettings> {
+    const res = await apiFetch('/settings/audio/suno/oauth/disconnect', { method: 'POST' })
+    return readJson<AudioSettings>(res)
   },
 }
 

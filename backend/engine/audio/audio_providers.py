@@ -84,12 +84,13 @@ async def _render_suno(
     track: dict[str, Any], settings: dict[str, Any], api_key: Optional[str]
 ) -> AudioResult:
     from backend.engine.audio.suno_audio import render_suno
+    from backend.engine.audio.suno_oauth import get_valid_suno_token
 
-    key = api_key or settings.get("suno_api_key") or ""
+    token = api_key or await get_valid_suno_token(settings) or ""
     return await render_suno(
         prompt=str(track.get("prompt") or ""),
         suno_url=str(settings.get("suno_url") or ""),
-        api_key=key,
+        api_key=token,
         timeout=int(settings.get("suno_timeout") or 300),
         model=str(settings.get("suno_model") or "v4"),
         duration=track.get("duration"),

@@ -50,7 +50,6 @@ MAX_API_KEY_LENGTH = 512
 # Vault entries that are not a provider of their own: the OpenAI-compatible speech server keeps
 # a key apart from the OpenAI-compatible LLM endpoint, so the LLM key never reaches it.
 SPEECH_KEY_PROVIDERS = [{"id": "custom_openai_tts", "name": "OpenAI-Compatible Speech"}]
-AUDIO_KEY_PROVIDERS = [{"id": "suno", "name": "Suno MCP"}]
 
 
 def key_providers() -> list[dict[str, str]]:
@@ -61,7 +60,6 @@ def key_providers() -> list[dict[str, str]]:
         *IMAGE_PROVIDERS,
         *TTS_PROVIDERS,
         *SPEECH_KEY_PROVIDERS,
-        *AUDIO_KEY_PROVIDERS,
     ):
         if provider["id"] not in KEYLESS_PROVIDERS:
             seen.setdefault(provider["id"], provider["name"])
