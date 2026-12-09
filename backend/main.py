@@ -6,13 +6,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 
@@ -47,6 +48,7 @@ from backend.api.routes import (
     narrator_voices_api,
     oauth_api,
     setup_wizard_api,
+    spa_index,
     stt_api,
     tts_api,
     tts_openai_compatible_api,
@@ -57,7 +59,7 @@ from backend.api.routes import (
     voice_map_api,
 )
 from backend.core.config import settings
-from backend.core.database import run_db_migrations
+from backend.core.database import get_db, run_db_migrations
 from backend.mcp.server import mcp_router
 
 # Configure logging based on .env settings
@@ -366,7 +368,7 @@ if FRONTEND_DIST_DIR.is_dir():
 
     # Catch-all for SPA client-side routing
     @app.get("/{catchall:path}")
-    async def serve_spa(catchall: str):
+    async def serve_spa(catchall: str, db: AsyncSession = Depends(get_db)):
         # Unknown API or MCP endpoints must fail cleanly, never as the SPA's index.html
         if catchall == "api" or catchall.startswith("api/"):
             raise HTTPException(status_code=404, detail="API endpoint not found")
@@ -375,11 +377,12 @@ if FRONTEND_DIST_DIR.is_dir():
 
         # Check if the specific file exists in frontend_dist (e.g. favicon.ico)
         full_path = _safe_join(str(FRONTEND_DIST_DIR), catchall)
-        if catchall and full_path and os.path.isfile(full_path):
+        if catchall and catchall != "index.html" and full_path and os.path.isfile(full_path):
             return FileResponse(full_path)
 
-        # Otherwise serve the index.html for the SPA
-        return FileResponse(FRONTEND_DIST_DIR / "index.html")
+        # Otherwise serve the index.html for the SPA, its image CSP extended by the
+        # adventure library sources.
+        return await spa_index.index_response(db, FRONTEND_DIST_DIR / "index.html")
 else:
     # Standard mount for development
     app.mount("/assets", StaticFiles(directory=BACKEND_ASSETS_DIR), name="assets")

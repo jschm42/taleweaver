@@ -10,25 +10,20 @@ const js = ts.transpileModule(source, {
 const tempFile = new URL('./__temp_librarySources.mjs', import.meta.url)
 writeFileSync(tempFile, js)
 after(() => { try { unlinkSync(tempFile) } catch { /* already removed */ } })
-const { pickSourceId, ownSourceLocalId } = await import(tempFile.href)
+const { pickSourceId } = await import(tempFile.href)
 
-const AVAILABLE = ['official', 'server:club', 'user:mine']
+const AVAILABLE = ['official', 'server:club', 'server:lan']
 
 test('the current pick wins while it still exists', () => {
-  assert.equal(pickSourceId(['user:mine', 'server:club', 'official'], AVAILABLE), 'user:mine')
+  assert.equal(pickSourceId(['server:lan', 'server:club', 'official'], AVAILABLE), 'server:lan')
 })
 
 test('a removed source falls back to the stored pick, then the default', () => {
-  assert.equal(pickSourceId(['user:gone', 'server:club', 'official'], AVAILABLE), 'server:club')
-  assert.equal(pickSourceId(['user:gone', '', 'official'], AVAILABLE), 'official')
+  assert.equal(pickSourceId(['server:gone', 'server:club', 'official'], AVAILABLE), 'server:club')
+  assert.equal(pickSourceId(['server:gone', '', 'official'], AVAILABLE), 'official')
 })
 
 test('without a usable candidate the first source is used, without sources the default', () => {
   assert.equal(pickSourceId(['', null, 'server:hidden'], AVAILABLE), 'official')
   assert.equal(pickSourceId(['official'], []), '')
-})
-
-test('own source ids lose their kind prefix', () => {
-  assert.equal(ownSourceLocalId('user:abc'), 'abc')
-  assert.equal(ownSourceLocalId('abc'), 'abc')
 })

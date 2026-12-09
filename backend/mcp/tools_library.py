@@ -16,7 +16,7 @@ from backend.services.adventure_library import (
     is_newer_version,
     is_version_at_least,
 )
-from backend.services.adventure_library.source_access import sources_for_user
+from backend.services.adventure_library.source_access import load_sources
 from backend.services.inspection_service import (
     export_adventure_manifest,
     get_adventure_details,
@@ -53,7 +53,7 @@ class ListLibraryCatalogInput(BaseModel):
     source_id: str = Field(
         default="",
         max_length=60,
-        description="Library source id (official, server:<id>, user:<id>); empty = default.",
+        description="Library source id (official or server:<id>); empty = default.",
     )
 
 
@@ -117,7 +117,7 @@ async def _tool_list_library_catalog(
     if args.include_disk:
         result["disk_adventures"] = await list_disk_adventures(ctx.db, owner_id=ctx.scoped_owner_id)
     if args.include_online:
-        sources = await sources_for_user(ctx.db, ctx.user)
+        sources = await load_sources(ctx.db)
         service = sources.service(args.source_id)
         result["online_sources"] = [
             {"id": source.id, "name": source.name, "kind": source.kind}

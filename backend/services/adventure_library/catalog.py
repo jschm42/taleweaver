@@ -4,9 +4,9 @@ Lookup order per source: in-memory cache -> network -> last good copy on disk. T
 keeps the library dialog usable offline; without one, the caller gets :class:`LibraryError`.
 
 A :class:`LibraryService` serves one :class:`~.sources.LibrarySource` (the built-in source
-when none is given). Every URL is built from the source's stored base URL plus validated
-index values; API callers name a source id, never a URL. Player sources are fetched through
-:class:`~.url_guard.PublicOnlyTransport`, so they cannot reach the server's network (CWE-918).
+when none is given). Every URL is built from the source's base URL (server configuration or
+admin settings) plus validated index values; API callers name a source id, never a URL, so
+there is no SSRF surface (CWE-918).
 
 Commit pinning: ``raw.githubusercontent.com`` caches every file for five minutes, so a
 branch URL would serve the previous push for that long. When the base URL names a branch on
@@ -41,7 +41,6 @@ from backend.services.adventure_library.models import (
     LibraryEntry,
 )
 from backend.services.adventure_library.sources import LibrarySource, builtin_source
-from backend.services.adventure_library.url_guard import PublicOnlyTransport
 
 logger = logging.getLogger(__name__)
 
@@ -216,14 +215,11 @@ class LibraryService:
 
     @asynccontextmanager
     async def client(self, timeout: httpx.Timeout) -> AsyncIterator[httpx.AsyncClient]:
-        """The injected client, else a new one; player sources only reach public hosts."""
+        """The injected client, else a new one."""
         if self._http_client is not None:
             yield self._http_client
             return
-        transport = None if self.source.trusted else PublicOnlyTransport()
-        async with httpx.AsyncClient(
-            timeout=timeout, transport=transport, follow_redirects=False
-        ) as client:
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
             yield client
 
     async def get_library(self, *, force_refresh: bool = False) -> AdventureLibrary:
@@ -283,28 +279,13 @@ class LibraryService:
         headers: dict[str, str] | None = None,
         timeout: httpx.Timeout = _FETCH_TIMEOUT,
         limit: int = MAX_INDEX_BYTES,
-    ) -> tuple[int, bytes, str]:
-        """Status, body and content type of ``url``; past ``limit`` bytes it raises."""
+    ) -> tuple[int, bytes]:
+        """Status and body of ``url``; past ``limit`` bytes it raises."""
         async with (
             self.client(timeout) as client,
             client.stream("GET", url, headers=headers, follow_redirects=False) as response,
         ):
-            body = await _read_limited(response, limit)
-            content_type = response.headers.get("content-type", "")
-            return response.status_code, body, content_type.split(";", 1)[0].strip().lower()
-
-    async def fetch_asset(self, *parts: str, limit: int) -> tuple[bytes, str]:
-        """Body and content type of one file of the source (e.g. a cover image).
-
-        Raises :class:`LibraryError` on any failure or past ``limit`` bytes.
-        """
-        try:
-            status, body, content_type = await self._get(self.url(*parts), limit=limit)
-        except httpx.HTTPError as exc:
-            raise LibraryError(f"request failed: {exc.__class__.__name__}") from exc
-        if status != httpx.codes.OK:
-            raise LibraryError(f"unexpected HTTP status {status}")
-        return body, content_type
+            return response.status_code, await _read_limited(response, limit)
 
     async def _resolve_commit(self) -> str | None:
         """Current commit of the configured GitHub branch; None when unknown or not needed."""
@@ -314,7 +295,7 @@ class LibraryService:
         owner, repo, ref = (quote(segment, safe="") for segment in location)
         url = f"{_GITHUB_API}/repos/{owner}/{repo}/commits/{ref}"
         try:
-            status, body, _ = await self._get(
+            status, body = await self._get(
                 url,
                 headers={"Accept": "application/vnd.github.sha"},
                 timeout=_COMMIT_TIMEOUT,
@@ -334,7 +315,7 @@ class LibraryService:
         commit = await self._resolve_commit()
         url = _url_at(self.base, commit, INDEX_FILE)
         try:
-            status, body, _ = await self._get(url)
+            status, body = await self._get(url)
         except httpx.HTTPError as exc:
             raise LibraryError(f"request failed: {exc.__class__.__name__}") from exc
         if status != httpx.codes.OK:

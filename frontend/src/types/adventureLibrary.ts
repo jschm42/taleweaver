@@ -43,32 +43,22 @@ export interface AdventureCatalogResponse {
 }
 
 /**
- * Where a catalog comes from: `official` (built in), `server:<id>` (set by the admin) or
- * `user:<id>` (the player's own; the only kind the player may edit).
+ * Where a catalog comes from: `official` (built in) or `server:<id>` (set by the admin).
  * Mirrors backend/services/adventure_library/sources.py.
  */
-export type LibrarySourceKind = 'builtin' | 'server' | 'user'
+export type LibrarySourceKind = 'builtin' | 'server'
 
 export interface LibrarySource {
   id: string
   name: string
   url: string
   kind: LibrarySourceKind
-  editable: boolean
 }
 
-/** Response of `GET` / `PUT /library/sources`. */
+/** Response of `GET /library/sources`. */
 export interface LibrarySourcesResponse {
   sources: LibrarySource[]
   default_source_id: string | null
-  allow_user_sources: boolean
-}
-
-/** One own source as sent to `PUT /library/sources`; the id is the part after `user:`. */
-export interface OwnLibrarySourceInput {
-  id?: string
-  name: string
-  url: string
 }
 
 /** An installed adventure with a newer library version (`GET /library/updates`). */

@@ -4,7 +4,6 @@ import type {
   AdventureInstallResponse,
   AdventureLibraryUpdatesResponse,
   LibrarySourcesResponse,
-  OwnLibrarySourceInput,
 } from '@/types/adventureLibrary'
 
 const LIBRARY_PATH = '/adventures/library'
@@ -79,18 +78,9 @@ function sourceQuery(sourceId: string): string {
  * Service for the adventure library: sources, remote catalog browsing and installs.
  */
 export const adventureLibraryService = {
-  /** Every source the player can pick, with the admin's default. */
+  /** The built-in and admin sources, with the admin's default. */
   fetchSources(): Promise<LibrarySourcesResponse> {
     return request('/sources', 'Failed to load the library sources.')
-  },
-
-  /** Replaces the player's own sources; built-in and admin sources are not affected. */
-  saveOwnSources(sources: OwnLibrarySourceInput[]): Promise<LibrarySourcesResponse> {
-    return request('/sources', 'Failed to save the library sources.', {
-      method: 'PUT',
-      includeJson: true,
-      body: JSON.stringify({ sources }),
-    })
   },
 
   fetchCatalog(sourceId = ''): Promise<AdventureCatalogResponse> {

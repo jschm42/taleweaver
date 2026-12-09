@@ -1,21 +1,19 @@
-"""Adventure library sources: where catalogs come from and who may change them.
+"""Adventure library sources: where catalogs come from.
 
-Three kinds of source, each addressed by a source id that callers pass instead of a URL:
+Two kinds of source, each addressed by a source id that callers pass instead of a URL:
 
 - ``official``: the built-in source, ``settings.ADVENTURE_LIBRARY_URL``.
 - ``server:<id>``: sources the admin adds in ``ServerSettings.library_settings``. Players see
-  them but cannot change them. The admin also picks the default source, can hide the
-  built-in one and can allow or forbid player sources.
-- ``user:<id>``: sources a player adds for themself (``User.game_settings["library_sources"]``).
+  them but cannot change them. The admin also picks the default source and can hide the
+  built-in one.
 
 Every source serves the TaleWeaver library format (``docs/specs/adventure_library_format.md``).
-Player sources are untrusted: the catalog fetches them through a transport that refuses
-private and loopback addresses (``url_guard.py``).
+Only the server configuration and admins set source URLs, so the sources are trusted. Their
+origins are added to the portal's image CSP (``index_csp.py``) so covers load directly.
 """
 
 from __future__ import annotations
 
-import ipaddress
 import re
 import uuid
 from typing import Any, Literal, Optional
@@ -24,26 +22,24 @@ from urllib.parse import urlsplit, urlunsplit
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from backend.core.config import settings
-from backend.core.tts_preferences import LIBRARY_SOURCES_KEY
 
 BUILTIN_SOURCE_ID = "official"
 BUILTIN_SOURCE_NAME = "TaleWeaver Adventures"
 SERVER_PREFIX = "server:"
-USER_PREFIX = "user:"
-USER_SOURCES_KEY = LIBRARY_SOURCES_KEY
 MAX_SERVER_SOURCES = 20
-MAX_USER_SOURCES = 10
 
-SourceKind = Literal["builtin", "server", "user"]
+SourceKind = Literal["builtin", "server"]
 
 _LOCAL_ID = re.compile(r"^[a-z0-9]{1,32}$")
+# An origin that may go into a CSP source list unquoted: https, a plain host name, a port.
+_CSP_ORIGIN = re.compile(r"^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$")
 _GITHUB_HOST = "github.com"
 _GITHUB_RAW_HOST = "raw.githubusercontent.com"
 _DEFAULT_BRANCH = "main"
 
 
 class SourceUrlError(ValueError):
-    """A source URL is not usable (not https, credentials, a local host, ...)."""
+    """A source URL is not usable (not https, credentials, ...)."""
 
 
 def _github_raw_url(segments: list[str]) -> str:
@@ -55,21 +51,12 @@ def _github_raw_url(segments: list[str]) -> str:
     return "/".join([f"https://{_GITHUB_RAW_HOST}", owner, repo, ref, *path])
 
 
-def _is_local_host(host: str) -> bool:
-    if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
-        return True
-    try:
-        return not ipaddress.ip_address(host).is_global
-    except ValueError:
-        return False
-
-
-def normalize_source_url(raw: str, *, allow_local: bool = False) -> str:
+def normalize_source_url(raw: str) -> str:
     """Canonical base URL of a library: https, no credentials, query, fragment or trailing slash.
 
     A GitHub repository page (``https://github.com/<owner>/<repo>``, optionally
-    ``/tree/<branch>``) becomes its ``raw.githubusercontent.com`` base URL, so players can
-    paste the address they see in the browser. ``allow_local`` is for admin sources only.
+    ``/tree/<branch>``) becomes its ``raw.githubusercontent.com`` base URL, so admins can
+    paste the address they see in the browser. Internal hosts (a LAN mirror) are allowed.
     """
     value = (raw or "").strip()
     parts = urlsplit(value)
@@ -80,8 +67,6 @@ def normalize_source_url(raw: str, *, allow_local: bool = False) -> str:
     host = (parts.hostname or "").lower()
     if not host:
         raise SourceUrlError("The source URL has no host")
-    if not allow_local and _is_local_host(host):
-        raise SourceUrlError("Local and private addresses are not allowed")
     segments = [segment for segment in parts.path.split("/") if segment]
     if any(segment in (".", "..") for segment in segments):
         raise SourceUrlError("The source URL must not contain '.' or '..' segments")
@@ -92,7 +77,7 @@ def normalize_source_url(raw: str, *, allow_local: bool = False) -> str:
 
 
 class StoredSource(BaseModel):
-    """A server or player source as stored (local id, without the kind prefix)."""
+    """A server source as stored (local id, without the ``server:`` prefix)."""
 
     id: str = Field(default_factory=lambda: uuid.uuid4().hex[:8])
     name: str = Field(min_length=1, max_length=80)
@@ -119,7 +104,6 @@ class LibrarySettings(BaseModel):
 
     builtin_enabled: bool = True
     default_source_id: str = BUILTIN_SOURCE_ID
-    allow_user_sources: bool = True
     sources: list[StoredSource] = Field(default_factory=list, max_length=MAX_SERVER_SOURCES)
 
 
@@ -130,11 +114,6 @@ class LibrarySource(BaseModel):
     name: str
     url: str
     kind: SourceKind
-
-    @property
-    def trusted(self) -> bool:
-        """Built-in and admin sources may reach any host; player sources only public ones."""
-        return self.kind != "user"
 
 
 def builtin_source() -> LibrarySource:
@@ -165,18 +144,6 @@ def unique_ids(sources: list[StoredSource]) -> list[StoredSource]:
     return result
 
 
-def stored_user_sources(game_settings: Optional[dict[str, Any]]) -> list[StoredSource]:
-    """The player's own sources; broken entries are skipped."""
-    raw = (game_settings or {}).get(USER_SOURCES_KEY)
-    sources = []
-    for item in raw if isinstance(raw, list) else []:
-        try:
-            sources.append(StoredSource.model_validate(item))
-        except ValidationError:
-            continue
-    return unique_ids(sources)[:MAX_USER_SOURCES]
-
-
 def _server_sources(config: LibrarySettings) -> list[LibrarySource]:
     return [
         LibrarySource(id=f"{SERVER_PREFIX}{s.id}", name=s.name, url=s.url, kind="server")
@@ -184,32 +151,35 @@ def _server_sources(config: LibrarySettings) -> list[LibrarySource]:
     ]
 
 
-def _user_sources(game_settings: Optional[dict[str, Any]]) -> list[LibrarySource]:
-    return [
-        LibrarySource(id=f"{USER_PREFIX}{s.id}", name=s.name, url=s.url, kind="user")
-        for s in stored_user_sources(game_settings)
-    ]
-
-
-def available_sources(
-    config: LibrarySettings, game_settings: Optional[dict[str, Any]]
-) -> list[LibrarySource]:
-    """Sources one player can browse, in display order: built-in, server, own."""
+def available_sources(config: LibrarySettings) -> list[LibrarySource]:
+    """Sources players can browse, in display order: built-in, then the server sources."""
     sources = [builtin_source()] if config.builtin_enabled else []
-    sources += _server_sources(config)
-    if config.allow_user_sources:
-        sources += _user_sources(game_settings)
-    return sources
+    return sources + _server_sources(config)
 
 
 def default_source_id(config: LibrarySettings, sources: list[LibrarySource]) -> Optional[str]:
-    """The admin's default when it is available, else the first shared source."""
+    """The admin's default when it is available, else the first source."""
     ids = [source.id for source in sources]
     if config.default_source_id in ids:
         return config.default_source_id
-    shared = [source.id for source in sources if source.kind != "user"]
-    return (shared or ids or [None])[0]
+    return ids[0] if ids else None
 
 
 def find_source(sources: list[LibrarySource], source_id: str) -> Optional[LibrarySource]:
     return next((source for source in sources if source.id == source_id), None)
+
+
+def image_origin(url: str) -> Optional[str]:
+    """``https://host[:port]`` of a source URL when it is safe to put into a CSP, else None.
+
+    IPv6 literals and anything with characters outside a plain host name are left out; their
+    covers then simply do not load.
+    """
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    try:
+        port = parts.port
+    except ValueError:
+        return None
+    origin = f"https://{host}" if port is None else f"https://{host}:{port}"
+    return origin if parts.scheme == "https" and _CSP_ORIGIN.match(origin) else None

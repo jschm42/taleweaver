@@ -12,7 +12,6 @@ export interface LibrarySettings {
   builtin_enabled: boolean
   /** `official` or `server:<id>`. */
   default_source_id: string
-  allow_user_sources: boolean
   sources: ServerLibrarySource[]
 }
 

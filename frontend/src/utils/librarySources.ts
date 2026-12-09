@@ -10,8 +10,3 @@ export function pickSourceId(candidates: Array<string | null | undefined>, avail
   const known = new Set(available)
   return candidates.find((id): id is string => Boolean(id) && known.has(id as string)) ?? available[0] ?? ''
 }
-
-/** `user:abc` -> `abc`; the API takes own source ids without the kind prefix. */
-export function ownSourceLocalId(id: string): string {
-  return id.startsWith('user:') ? id.slice('user:'.length) : id
-}

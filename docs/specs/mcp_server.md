@@ -31,7 +31,7 @@ Every MCP tool, resource, and prompt belongs to one of six feature groups. Disab
 ### 3.1 `read_adventures` — Library & Adventure Inspection
 Covers `taleweaver-inspector` (`list-adventures`, `list-disk-adventures`, `show-adventure`, `dump-manifest`), `edit_adventure.py` (`summary`, `export`, `ops`), and the online library catalog:
 - `list_adventures`: List adventure templates in the database.
-- `list_library_catalog`: Browse the online library catalog of one library source (`source_id`: `official`, `server:<id>`, `user:<id>`; empty = default; the result lists `online_sources`), available updates, and `.adv`/`.adz` files on disk (`adventures/`, `data/imports/`).
+- `list_library_catalog`: Browse the online library catalog of one library source (`source_id`: `official` or `server:<id>`; empty = default; the result lists `online_sources`), available updates, and `.adv`/`.adz` files on disk (`adventures/`, `data/imports/`).
 - `get_adventure_summary`: Compact ID index of scenes, exits (`FROM->TO`), NPCs, objects, scripts, quests, sections, and init script line count.
 - `get_adventure_details`: Full or filtered editor payload (`scenes`, `exits`, `npcs`, `objects`, `quests`, `awards`, `scripts`, `cutscenes`, `audio_tracks`, `sections`, or a single scene slice with neighbors).
 - `export_adventure_manifest`: Export the `.adv` JSON manifest (Format `1.5.0`).

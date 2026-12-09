@@ -1,6 +1,6 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import { adventureLibraryService } from '@/services/adventureLibrary'
-import type { AdventureCatalogResponse, AdventureLibraryItem, OwnLibrarySourceInput } from '@/types/adventureLibrary'
+import type { AdventureCatalogResponse, AdventureLibraryItem } from '@/types/adventureLibrary'
 import { useLibrarySources, type UseLibrarySourcesResult } from '@/composables/useLibrarySources'
 
 /** What the locked dialog is busy with; `null` while it is idle. */
@@ -18,7 +18,7 @@ export interface UseAdventureLibraryOptions {
 
 export interface UseAdventureLibraryResult {
   isOpen: Ref<boolean>
-  /** The sources the player can pick and the one the catalog shows. */
+  /** The library sources and the one the catalog shows. */
   librarySources: UseLibrarySourcesResult
   /** Optional `name` / `description` of the shown source's `library.json`. */
   libraryName: Ref<string>
@@ -53,8 +53,6 @@ export interface UseAdventureLibraryResult {
   downloadSelected: () => Promise<void>
   /** Shows another source's catalog; ignored while installing. */
   changeSource: (id: string) => Promise<void>
-  /** Saves the player's own sources and reloads the catalog when the pick changed. */
-  saveOwnSources: (sources: OwnLibrarySourceInput[]) => Promise<boolean>
 }
 
 const SHOW_DEPRECATED_KEY = 'tw.adventureLibrary.showDeprecated'
@@ -208,15 +206,7 @@ export function useAdventureLibrary(options: UseAdventureLibraryOptions = {}): U
     await load()
   }
 
-  async function saveOwnSources(list: OwnLibrarySourceInput[]): Promise<boolean> {
-    const before = selectedSourceId.value
-    const saved = await librarySources.saveOwnSources(list)
-    if (saved && selectedSourceId.value !== before) {
-      resetCatalog()
-      await load()
-    }
-    return saved
-  }
+
 
   /** Installs one adventure; returns false and records the message when it fails. */
   async function installOne(item: AdventureLibraryItem): Promise<boolean> {
@@ -324,6 +314,5 @@ export function useAdventureLibrary(options: UseAdventureLibraryOptions = {}): U
     setShowDeprecated,
     downloadSelected,
     changeSource,
-    saveOwnSources,
   }
 }

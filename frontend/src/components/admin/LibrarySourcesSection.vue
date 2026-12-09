@@ -35,7 +35,6 @@ const saved = computed<LibrarySettings | null>(() => {
   return {
     builtin_enabled: value.builtin_enabled,
     default_source_id: value.default_source_id,
-    allow_user_sources: value.allow_user_sources,
     sources: value.sources.map(({ id, name, url }) => ({ id, name, url })),
   }
 })
@@ -161,11 +160,6 @@ onMounted(() => {
               />
             </template>
           </UiField>
-          <UiToggle
-            v-model="settings.allow_user_sources"
-            label="Players may add their own sources"
-            description="Own sources are fetched only from public https addresses and are visible to that player only."
-          />
         </div>
       </UiCard>
 

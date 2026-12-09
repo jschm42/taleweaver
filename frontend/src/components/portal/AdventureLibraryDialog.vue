@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import type { UseAdventureLibraryResult } from '@/composables/useAdventureLibrary'
 import { formatBytes } from '@/utils/editor_utils'
 import AdventureLibraryCard from './AdventureLibraryCard.vue'
 import LibrarySourcePicker from './LibrarySourcePicker.vue'
-import LibrarySourcesModal from './LibrarySourcesModal.vue'
 
 const props = defineProps<{
   library: UseAdventureLibraryResult
@@ -33,8 +32,6 @@ const {
   isSubmitting,
   libraryDescription,
 } = lib
-
-const isManagingSources = ref(false)
 
 const hasSelectable = computed(() => visibleItems.value.some(lib.isSelectable))
 const showInitialLoading = computed(() => loading.value && items.value.length === 0)
@@ -66,7 +63,7 @@ const statusDetail = computed(() => {
 
 /** The dialog is locked while installing; closing would hide progress and errors. */
 function requestClose() {
-  if (isSubmitting.value || isManagingSources.value) {
+  if (isSubmitting.value) {
     return
   }
   emit('close')
@@ -113,7 +110,7 @@ function toggleAll() {
             <i class="ra ra-warning mr-1"></i>
             The catalog could not be refreshed; showing a cached copy.
           </p>
-          <LibrarySourcePicker :library="lib" @manage="isManagingSources = true" />
+          <LibrarySourcePicker :library="lib" />
         </div>
         <button
           type="button"
@@ -226,12 +223,6 @@ function toggleAll() {
         </div>
       </div>
     </div>
-
-    <LibrarySourcesModal
-      v-model:open="isManagingSources"
-      :sources="lib.librarySources"
-      :save="lib.saveOwnSources"
-    />
   </div>
 </template>
 

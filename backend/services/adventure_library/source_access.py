@@ -1,8 +1,8 @@
-"""Resolves the library sources of one player from the server and player settings.
+"""Resolves the library sources from the server settings.
 
 Routes and MCP tools pass a source id from the client; only ids from
-:func:`sources_for_user` resolve, so nobody can make the server fetch a URL they did not
-store as their own source first (and player sources go through the SSRF guard).
+:func:`load_sources` resolve, so nobody can make the server fetch a URL the admin did not
+configure.
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.global_settings import read_server_settings
-from backend.models.user import User
 from backend.services.adventure_library.catalog import LibraryService
 from backend.services.adventure_library.sources import (
     LibrarySettings,
@@ -27,8 +26,8 @@ from backend.services.adventure_library.sources import (
 
 
 @dataclass(frozen=True)
-class UserSources:
-    """The admin settings plus the sources one player can browse."""
+class Sources:
+    """The admin settings plus the sources players can browse."""
 
     config: LibrarySettings
     sources: list[LibrarySource]
@@ -49,15 +48,7 @@ async def library_settings(db: AsyncSession) -> LibrarySettings:
     return normalize_library_settings(server.library_settings)
 
 
-async def sources_for_user(db: AsyncSession, user: User) -> UserSources:
+async def load_sources(db: AsyncSession) -> Sources:
     config = await library_settings(db)
-    sources = available_sources(config, user.game_settings)
-    return UserSources(config, sources, default_source_id(config, sources))
-
-
-async def sources_for_user_id(db: AsyncSession, user_id: str) -> UserSources:
-    """Like :func:`sources_for_user`; an unknown user only gets the shared sources."""
-    user = await db.get(User, user_id)
-    config = await library_settings(db)
-    sources = available_sources(config, user.game_settings if user else None)
-    return UserSources(config, sources, default_source_id(config, sources))
+    sources = available_sources(config)
+    return Sources(config, sources, default_source_id(config, sources))

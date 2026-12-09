@@ -33,7 +33,7 @@ from backend.services.adventure_library import (
     LibraryError,
     install_entry,
 )
-from backend.services.adventure_library.source_access import sources_for_user
+from backend.services.adventure_library.source_access import load_sources
 from backend.services.inspection_service import resolve_adventure_template
 
 _MAX_BLUEPRINT_CHARS = 100_000
@@ -83,7 +83,7 @@ class ImportAdventureInput(BaseModel):
     library_source_id: str = Field(
         default="",
         max_length=60,
-        description="Library source of library_id (official, server:<id>, user:<id>); empty = default.",
+        description="Library source of library_id (official or server:<id>); empty = default.",
     )
     overwrite: bool = Field(
         default=False, description="Overwrite an existing template with the same title/origin."
@@ -237,7 +237,7 @@ async def _import_from_manifest(
 async def _import_from_library(
     ctx: McpRequestContext, library_id: str, source_id: str = ""
 ) -> AdventureTemplate:
-    service = (await sources_for_user(ctx.db, ctx.user)).service(source_id)
+    service = (await load_sources(ctx.db)).service(source_id)
     if service is None:
         raise LookupError(f"Unknown library source '{source_id}'.")
     try:

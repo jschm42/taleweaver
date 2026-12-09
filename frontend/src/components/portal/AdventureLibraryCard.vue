@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, toRef, watch } from 'vue'
-import { useApiImage } from '@/composables/useApiImage'
+import { computed, ref, watch } from 'vue'
 import type { AdventureLibraryItem } from '@/types/adventureLibrary'
 import { formatBytes } from '@/utils/editor_utils'
 
@@ -35,8 +34,6 @@ const BADGE_CLASSES: Record<BadgeTone, string> = {
 }
 
 const coverFailed = ref(false)
-// Covers of sources outside the CSP come from the server's authenticated cover endpoint.
-const { src: coverSrc, failed: coverFetchFailed } = useApiImage(toRef(() => props.item.cover_url))
 // Covers are generated at 2:3; older landscape covers sit at the top over a blurred copy.
 const isLandscape = ref(false)
 watch(
@@ -53,7 +50,7 @@ function onCoverLoad(event: Event) {
 }
 
 const entry = computed(() => props.item.entry)
-const showCover = computed(() => Boolean(coverSrc.value) && !coverFailed.value && !coverFetchFailed.value)
+const showCover = computed(() => Boolean(props.item.cover_url) && !coverFailed.value)
 
 const initials = computed(() =>
   entry.value.title
@@ -109,12 +106,12 @@ function onCardClick() {
       <template v-if="showCover">
         <img
           v-if="isLandscape"
-          :src="coverSrc"
+          :src="item.cover_url ?? undefined"
           alt=""
           class="absolute inset-0 w-full h-full object-cover scale-125 blur-2xl brightness-[0.45] saturate-150"
         />
         <img
-          :src="coverSrc"
+          :src="item.cover_url ?? undefined"
           :alt="`Cover of ${entry.title}`"
           loading="lazy"
           class="w-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-105"

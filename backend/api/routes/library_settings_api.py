@@ -1,8 +1,9 @@
 """Admin endpoints for adventure library sources (``ServerSettings.library_settings``).
 
-The admin adds shared sources (``server:<id>``), picks the default source, can hide the
-built-in source and can allow or forbid players' own sources. Players see these settings
-through ``GET /api/adventures/library/sources`` but cannot change them.
+The admin adds shared sources (``server:<id>``), picks the default source and can hide the
+built-in source. Players see the sources through ``GET /api/adventures/library/sources``
+but cannot change them. Source origins also go into the portal's image CSP
+(``backend/services/adventure_library/index_csp.py``).
 """
 
 from __future__ import annotations
@@ -43,7 +44,6 @@ class ServerSourceInput(BaseModel):
 class LibrarySettingsPayload(BaseModel):
     builtin_enabled: bool = True
     default_source_id: str = Field(default=BUILTIN_SOURCE_ID, max_length=60)
-    allow_user_sources: bool = True
     sources: list[ServerSourceInput] = Field(default_factory=list, max_length=MAX_SERVER_SOURCES)
 
 
@@ -57,11 +57,11 @@ def _public(config: LibrarySettings) -> dict[str, Any]:
 
 
 def _stored(item: ServerSourceInput) -> StoredSource:
-    """Admin sources may point to internal hosts (a LAN mirror), but must use https."""
+    """Sources may point to internal hosts (a LAN mirror), but must use https."""
     try:
         data: dict[str, Any] = {
             "name": item.name,
-            "url": normalize_source_url(item.url, allow_local=True),
+            "url": normalize_source_url(item.url),
         }
         if item.id:
             data["id"] = item.id
@@ -83,7 +83,6 @@ def _validated(payload: LibrarySettingsPayload) -> LibrarySettings:
     return LibrarySettings(
         builtin_enabled=payload.builtin_enabled,
         default_source_id=payload.default_source_id if shared_ids else "",
-        allow_user_sources=payload.allow_user_sources,
         sources=sources,
     )
 

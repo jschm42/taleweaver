@@ -1,17 +1,15 @@
 """Adventure library API: browse the ``library.json`` of a source and install from it.
 
-Every request names a source id (``official``, ``server:<id>``, ``user:<id>``; empty = the
-admin's default source) and library entry ids. SSRF boundary (CWE-918): no endpoint here
-accepts a URL. File URLs are built server-side from the source's stored base URL and the
-validated index; player sources only reach public hosts (``url_guard.py``). Players manage
-their own sources in ``library_sources.py``.
+Every request names a source id (``official`` or ``server:<id>``; empty = the admin's
+default source) and library entry ids. SSRF boundary (CWE-918): no endpoint here accepts a
+URL. File URLs are built server-side from the source's configured base URL and the validated
+index. ``library_sources.py`` lists the sources for the source picker.
 """
 
 from __future__ import annotations
 
 import logging
 from typing import Any
-from urllib.parse import urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -34,7 +32,7 @@ from backend.services.adventure_library import (
     is_newer_version,
     is_version_at_least,
 )
-from backend.services.adventure_library.source_access import UserSources, sources_for_user
+from backend.services.adventure_library.source_access import Sources, load_sources
 from backend.services.adventure_library.sources import LibrarySource, find_source
 from backend.services.adventure_library.updates import fresh_libraries, newest_update
 
@@ -58,7 +56,7 @@ def _make_service(source: LibrarySource) -> LibraryService:
     return LibraryService(source=source)
 
 
-def service_for(sources: UserSources, source_id: str) -> LibraryService:
+def service_for(sources: Sources, source_id: str) -> LibraryService:
     wanted = source_id or sources.default_id
     source = find_source(sources.sources, wanted) if wanted else None
     if source is None:
@@ -87,28 +85,12 @@ async def _installed_versions(
     return installed
 
 
-# Covers of sources outside the portal's CSP are served by ``library_cover.py``.
-COVER_PATH = "/api/adventures/library/cover"
-# Hosts the portal's CSP allows for images; covers there are linked directly.
-_DIRECT_IMAGE_HOSTS = frozenset({"raw.githubusercontent.com"})
-
-
-def cover_url(service: LibraryService, entry: LibraryEntry) -> str | None:
-    """Where the browser loads the cover of ``entry``: directly, or through the server."""
-    if not entry.cover:
-        return None
-    direct = service.url(entry.slug, entry.cover)
-    if urlsplit(direct).hostname in _DIRECT_IMAGE_HOSTS:
-        return direct
-    return f"{COVER_PATH}?{urlencode({'source': service.source.id, 'id': entry.id})}"
-
-
 def _item_view(
     service: LibraryService, entry: LibraryEntry, installed_version: str | None
 ) -> LibraryItemView:
     return LibraryItemView(
         entry=entry,
-        cover_url=cover_url(service, entry),
+        cover_url=service.url(entry.slug, entry.cover) if entry.cover else None,
         installed_version=installed_version,
         update_available=is_newer_version(entry.version, installed_version),
     )
@@ -140,7 +122,7 @@ async def load_library(service: LibraryService, *, force_refresh: bool = False) 
 async def _catalog(
     db: AsyncSession, user: User, source_id: str, *, force_refresh: bool
 ) -> dict[str, Any]:
-    service = service_for(await sources_for_user(db, user), source_id)
+    service = service_for(await load_sources(db), source_id)
     library = await load_library(service, force_refresh=force_refresh)
     return await _library_response(service, library, db, user.id)
 
@@ -175,7 +157,7 @@ async def get_library_updates(
     Uses the cached catalogs like ``GET /library/catalog``. The portal calls this in the
     background, so unreachable sources are skipped instead of failing the request.
     """
-    sources = await sources_for_user(db, current_user)
+    sources = await load_sources(db)
     services = [_make_service(source) for source in sources.sources]
     libraries = await fresh_libraries(services)
     stale = len(libraries) < len(services) or any(s.is_stale() for s, _ in libraries)
@@ -211,7 +193,7 @@ async def install_library_adventure(
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     """Download one adventure from a library source and import it; returns when done."""
-    service = service_for(await sources_for_user(db, current_user), payload.source)
+    service = service_for(await load_sources(db), payload.source)
     entry = service.resolve_entry(await load_library(service), payload.id)
     if entry is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown library id: {payload.id}")

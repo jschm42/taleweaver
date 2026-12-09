@@ -6,9 +6,9 @@ source: a GitHub repository, a static web host, an object store bucket, a LAN mi
 server-side code is needed.
 
 Implementation: `backend/services/adventure_library/` (format: `catalog.py`, `models.py`;
-sources: `sources.py`, `source_access.py`; SSRF guard: `url_guard.py`; install:
-`installer.py`). API: `backend/api/routes/adventures/library.py`,
-`library_sources.py`, `library_cover.py`, admin `backend/api/routes/library_settings_api.py`.
+sources: `sources.py`, `source_access.py`; image CSP: `index_csp.py`; install:
+`installer.py`). API: `backend/api/routes/adventures/library.py`, `library_sources.py`,
+admin `backend/api/routes/library_settings_api.py`, `index.html` `backend/api/routes/spa_index.py`.
 
 ## 1. Layout
 
@@ -89,50 +89,49 @@ Every request names a **source id**, never a URL:
 | Id | Kind | Who manages it |
 | --- | --- | --- |
 | `official` | built-in | Server configuration `ADVENTURE_LIBRARY_URL` (default: the `jschm42/taleweaver-adventures` repository). |
-| `server:<id>` | server | The admin, under *Admin → Catalogs → Adventure sources* (`ServerSettings.library_settings`). Visible to every player, read-only for them. |
-| `user:<id>` | user | Each player for themself, via *Manage sources* in the library dialog (`User.game_settings["library_sources"]`, max. 10). |
+| `server:<id>` | server | The admin, under *Admin → Catalogs → Adventure sources* (`ServerSettings.library_settings`, max. 20). Visible to every player, read-only for them. |
+
+Players cannot add sources of their own; they pick one of these in the dialog's *Source*
+combo box (shown when there is more than one).
 
 The admin also
 
 - picks the **default source** (the built-in one or a server source) that the dialog opens
   first; a player's last pick is remembered per browser,
-- can hide the built-in source (`builtin_enabled: false`),
-- can switch players' own sources off (`allow_user_sources: false`); stored player sources
-  are then hidden and `PUT /library/sources` answers 403.
+- can hide the built-in source (`builtin_enabled: false`).
 
 Each source has its own cache: memory for `ADVENTURE_LIBRARY_TTL` seconds, then the network,
 then the last good copy on disk (`DATA_DIR/adventure_library/library_cache*.json`), so a
 source that is offline still shows its last catalog. Update badges and *Update all* consider
-every source of the player; when an adventure is listed in several, the highest version wins.
+every source; when an adventure is listed in several, the highest version wins.
 
 ## 4. Security
 
 - Source URLs must use `https` and carry no credentials, query or fragment.
-- Player sources may not name local or private hosts, and the server fetches them through a
-  transport that resolves every host and refuses loopback, private, link-local, carrier-grade
-  NAT and reserved addresses (CWE-918). A DNS-rebinding host with a very short TTL could
-  still slip between check and connect; admins who need a hard guarantee switch player
-  sources off.
-- Admin sources are trusted and may point to internal hosts (a LAN mirror).
+- Only the server configuration and admins set source URLs; clients only name source ids, so
+  no request can make the server fetch a URL of its choice (CWE-918). Sources may therefore
+  point to internal hosts (a LAN mirror).
 - `library.json` is capped at 2 MiB; every listed path is checked before it becomes a URL
   or a zip member name (CWE-22).
-- The portal's Content Security Policy only allows images from TaleWeaver itself and
-  `raw.githubusercontent.com`. Covers of other sources are fetched by the server
-  (`GET /library/cover`, max. 5 MiB, JPEG / PNG / WebP / GIF / AVIF only, never SVG) under
-  the same rules as above, so players' browsers never contact a source directly.
+- Covers load in the player's browser straight from the source. The `img-src` of the
+  portal's Content Security Policy (meta tag in `frontend/index.html`) therefore gets the
+  origin (`https://host[:port]`) of every available source: the backend adds them whenever
+  it serves `index.html` (`Cache-Control: no-cache`, so a new source counts from the next
+  page load), and the Vite dev server asks `GET /library/image-origins` for them
+  (`frontend/vite-plugins/libraryCoverCsp.ts`). IPv6 literal hosts are left out, so their
+  covers do not load. A hidden built-in source is left out too.
 
 ## 5. API
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/adventures/library/sources` | Sources of the player (`id`, `name`, `url`, `kind`, `editable`), `default_source_id`, `allow_user_sources`. |
-| `PUT /api/adventures/library/sources` | Replace the player's own sources: `{"sources": [{"id"?, "name", "url"}]}`. |
+| `GET /api/adventures/library/sources` | Available sources (`id`, `name`, `url`, `kind`) and `default_source_id`. |
+| `GET /api/adventures/library/image-origins` | `{"origins": [...]}` for the image CSP; no sign-in needed (the dev server reads it). |
 | `GET /api/adventures/library/catalog?source=<id>` | Entries of one source with the player's install state, plus `source_id`, `library_name`, `library_description`, `stale`. Empty `source` = default source. |
 | `POST /api/adventures/library/refresh?source=<id>` | Same, bypassing the cache. |
-| `GET /api/adventures/library/cover?source=<id>&id=<entry id>` | Cover image of an entry, fetched by the server; the catalog's `cover_url` points here for sources outside the CSP. |
 | `POST /api/adventures/library/install` | `{"id": "<entry id>", "source": "<source id>"}`. |
-| `GET /api/adventures/library/updates` | Installed adventures with a newer version in any of the player's sources (`source_id` per update). |
-| `GET` / `PUT /api/settings/library` | Admin only: `builtin_enabled`, `default_source_id`, `allow_user_sources`, `sources`. |
+| `GET /api/adventures/library/updates` | Installed adventures with a newer version in any source (`source_id` per update). |
+| `GET` / `PUT /api/settings/library` | Admin only: `builtin_enabled`, `default_source_id`, `sources`. |
 
 MCP: `list_library_catalog` takes `source_id`, `import_adventure_manifest` takes
 `library_source_id` next to `library_id` (see [mcp_server.md](mcp_server.md)).

@@ -1,27 +1,24 @@
-"""Unit tests for adventure library sources: URL rules, source lists, SSRF guard, caches."""
+"""Unit tests for adventure library sources: URL rules, source lists, CSP origins, caches."""
 
 import json
-import socket
 
 import httpx
 import pytest
 
 from backend.core.config import settings
-from backend.core.tts_preferences import USER_SCOPED_GAME_SETTING_KEYS
 from backend.services.adventure_library import catalog as catalog_module
-from backend.services.adventure_library import url_guard
 from backend.services.adventure_library.catalog import LibraryError, LibraryService
+from backend.services.adventure_library.index_csp import image_origins, with_image_origins
 from backend.services.adventure_library.sources import (
-    USER_SOURCES_KEY,
     LibrarySettings,
     LibrarySource,
     SourceUrlError,
     StoredSource,
     available_sources,
     default_source_id,
+    image_origin,
     normalize_source_url,
 )
-from backend.services.adventure_library.url_guard import BlockedHostError, PublicOnlyTransport
 
 BASE = "https://raw.githubusercontent.com/jschm42/taleweaver-adventures/main"
 MIRROR = "https://mirror.example.org/library"
@@ -83,107 +80,111 @@ def test_normalize_source_url(raw, expected):
         "http://example.org/lib",
         "ftp://example.org/lib",
         "https://user:secret@example.org/lib",
-        "https://localhost/lib",
-        "https://127.0.0.1/lib",
-        "https://10.0.0.5/lib",
-        "https://[::1]/lib",
-        "https://nas.local/lib",
         "https://example.org/a/../b",
     ],
 )
-def test_normalize_source_url_rejects_unsafe_player_urls(raw):
+def test_normalize_source_url_rejects_unusable_urls(raw):
     # Act / Assert
     with pytest.raises(SourceUrlError):
         normalize_source_url(raw)
 
 
-def test_admin_sources_may_point_to_internal_hosts():
+def test_sources_may_point_to_internal_hosts():
     # Act
-    url = normalize_source_url("https://10.0.0.5/lib", allow_local=True)
+    url = normalize_source_url("https://10.0.0.5/lib")
 
-    # Assert
+    # Assert: only admins configure sources, so a LAN mirror is fine.
     assert url == "https://10.0.0.5/lib"
 
 
-def test_library_sources_are_a_player_owned_setting():
-    # Assert: personal_game_settings keeps the key, ServerSettings never stores it.
-    assert USER_SOURCES_KEY in USER_SCOPED_GAME_SETTING_KEYS
-
-
-def test_available_sources_orders_builtin_server_then_own():
+def test_available_sources_orders_builtin_then_server():
     # Arrange
     config = LibrarySettings(sources=[StoredSource(id="lan", name="LAN", url=MIRROR)])
-    personal = {USER_SOURCES_KEY: [{"id": "mine", "name": "Mine", "url": MIRROR}]}
 
     # Act
-    sources = available_sources(config, personal)
+    sources = available_sources(config)
 
     # Assert
     assert [(s.id, s.kind) for s in sources] == [
         ("official", "builtin"),
         ("server:lan", "server"),
-        ("user:mine", "user"),
     ]
-    assert [s.trusted for s in sources] == [True, True, False]
 
 
-def test_admin_can_hide_builtin_and_forbid_player_sources():
+def test_admin_can_hide_the_builtin_source():
     # Arrange
     config = LibrarySettings(
         builtin_enabled=False,
-        allow_user_sources=False,
         default_source_id="official",
         sources=[StoredSource(id="lan", name="LAN", url=MIRROR)],
     )
-    personal = {USER_SOURCES_KEY: [{"id": "mine", "name": "Mine", "url": MIRROR}]}
 
     # Act
-    sources = available_sources(config, personal)
+    sources = available_sources(config)
 
-    # Assert: the hidden default falls back to the first shared source.
+    # Assert: the hidden default falls back to the first source.
     assert [s.id for s in sources] == ["server:lan"]
     assert default_source_id(config, sources) == "server:lan"
 
 
-def test_broken_player_sources_are_skipped():
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        (MIRROR, "https://mirror.example.org"),
+        ("https://lan.example.org:8443/lib", "https://lan.example.org:8443"),
+        ("https://10.0.0.5/lib", "https://10.0.0.5"),
+        ("https://[::1]/lib", None),
+        ("http://plain.example.org/lib", None),
+    ],
+)
+def test_image_origin(url, expected):
+    # Act / Assert
+    assert image_origin(url) == expected
+
+
+def test_image_origins_lists_each_source_origin_once():
     # Arrange
-    personal = {USER_SOURCES_KEY: [{"id": "BAD ID", "name": "x", "url": MIRROR}, "junk"]}
+    config = LibrarySettings(
+        sources=[
+            StoredSource(id="a", name="A", url=MIRROR),
+            StoredSource(id="b", name="B", url=f"{MIRROR}/other"),
+            StoredSource(id="c", name="C", url="https://raw.githubusercontent.com/x/y/main"),
+        ]
+    )
 
     # Act
-    sources = available_sources(LibrarySettings(), personal)
+    origins = image_origins(config)
 
     # Assert
-    assert [s.id for s in sources] == ["official"]
+    assert origins == ["https://raw.githubusercontent.com", "https://mirror.example.org"]
 
 
-@pytest.mark.parametrize("host", ["127.0.0.1", "10.1.2.3", "169.254.169.254", "::1", "100.64.0.1"])
-async def test_guard_refuses_literal_non_public_addresses(host):
-    # Act / Assert
-    with pytest.raises(OSError):
-        await url_guard.public_addresses(host, 443)
-
-
-async def test_guard_refuses_names_that_resolve_inward(monkeypatch):
+def test_with_image_origins_extends_only_img_src():
     # Arrange
-    async def fake_getaddrinfo(host, port, **kwargs):
-        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.168.1.10", port))]
+    html = (
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; '
+        "img-src 'self' data: https://raw.githubusercontent.com; font-src 'self'\" />"
+    )
 
-    loop = __import__("asyncio").get_running_loop()
-    monkeypatch.setattr(loop, "getaddrinfo", fake_getaddrinfo)
-    transport = PublicOnlyTransport()
-
-    # Act / Assert
-    async with httpx.AsyncClient(transport=transport) as client:
-        with pytest.raises(BlockedHostError):
-            await client.get("https://rebind.example.org/library.json")
-
-
-async def test_guard_lets_public_addresses_through():
     # Act
-    addresses = await url_guard.public_addresses("93.184.216.34", 443)
+    result = with_image_origins(
+        html, ["https://raw.githubusercontent.com", "https://mirror.example.org"]
+    )
 
     # Assert
-    assert addresses == ["93.184.216.34"]
+    assert (
+        "img-src 'self' data: https://raw.githubusercontent.com https://mirror.example.org; "
+        "font-src 'self'"
+    ) in result
+    assert result.count("raw.githubusercontent.com") == 1
+
+
+def test_with_image_origins_leaves_html_without_csp_alone():
+    # Arrange
+    html = "<html><head></head></html>"
+
+    # Act / Assert
+    assert with_image_origins(html, ["https://mirror.example.org"]) == html
 
 
 async def test_each_source_has_its_own_cache_and_disk_copy():
@@ -196,7 +197,7 @@ async def test_each_source_has_its_own_cache_and_disk_copy():
         return httpx.Response(200, json=_index("Official", "official-quest"))
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    mirror = LibrarySource(id="user:m", name="Mirror", url=MIRROR, kind="user")
+    mirror = LibrarySource(id="server:m", name="Mirror", url=MIRROR, kind="server")
 
     # Act
     official_library = await LibraryService(client).get_library()
@@ -222,7 +223,7 @@ async def test_oversized_index_is_rejected():
         return httpx.Response(200, content=b" " * (catalog_module.MAX_INDEX_BYTES + 1))
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    source = LibrarySource(id="user:big", name="Big", url=MIRROR, kind="user")
+    source = LibrarySource(id="server:big", name="Big", url=MIRROR, kind="server")
 
     # Act / Assert
     with pytest.raises(LibraryError, match="exceeds"):
