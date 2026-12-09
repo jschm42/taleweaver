@@ -6,8 +6,8 @@ import pytest
 from sqlalchemy import select
 
 from backend.api.routes.adventures.editing import section_generation
-from backend.api.routes.adventures.session_expansion import expand_session, pending_sections
 from backend.engine.sessions.session_adventure import build_session_snapshot
+from backend.engine.sessions.session_expansion import expand_session, pending_sections
 from backend.engine.world import section_generator
 from backend.engine.world.section_generator import SectionGenerationError, generate_section
 from backend.engine.world.section_ledger import Ledger, build_ledger
@@ -362,7 +362,7 @@ async def test_expansion_adds_a_region_built_after_the_session_started(setup_tes
 
 @pytest.mark.asyncio
 async def test_planned_regions_keep_the_campaign_going(setup_test_db):
-    from backend.api.routes.adventures.campaign_continuation import (
+    from backend.engine.sessions.campaign_continuation import (
         TO_BE_CONTINUED_NOTE,
         campaign_continues,
         take_to_be_continued_note,

@@ -14,7 +14,7 @@ import json
 from collections.abc import AsyncGenerator
 from typing import Any
 
-from backend.api.routes.adventures.npc_give import hand_over_and_trigger
+from backend.engine.interaction.npc_give import hand_over_and_trigger
 
 
 def handover_recipients(game_event: Any) -> set[str]:

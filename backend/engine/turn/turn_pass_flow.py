@@ -13,9 +13,9 @@ import logging
 from collections.abc import AsyncGenerator
 from typing import Any
 
-from backend.api.routes.adventures.respawn_flow import end_or_respawn
 from backend.engine.rules.rule_engine import GameEvent, GameOverException, RuleEngine
 from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.turn.respawn_flow import end_or_respawn
 
 logger = logging.getLogger(__name__)
 

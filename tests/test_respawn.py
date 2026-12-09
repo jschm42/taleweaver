@@ -3,7 +3,6 @@
 import pytest
 
 from backend.api.routes.adventures.gameplay_logic import GameTurnManager
-from backend.api.routes.adventures.respawn_flow import end_or_respawn
 from backend.engine.blueprint import analyze_blueprint
 from backend.engine.blueprint.merge import apply_blueprint
 from backend.engine.rules.respawn import (
@@ -17,6 +16,7 @@ from backend.engine.rules.respawn import (
 from backend.engine.rules.rule_engine import GameOverError, ProtagonistDownError
 from backend.engine.scripting import GameContext
 from backend.engine.sessions.scene_entry import enter_scene
+from backend.engine.turn.respawn_flow import end_or_respawn
 from backend.engine.world.scene_fields import scene_content_from_dict
 from backend.engine.world.world_schemas import WorldManifesto, WorldSceneSchema
 from backend.models.adventure_template import AdventureTemplate

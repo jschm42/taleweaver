@@ -11,7 +11,7 @@ import httpx
 import pytest
 from sqlalchemy import delete, select
 
-from backend.api.routes.adventures import audio_snapshot, editor_audio
+from backend.api.routes.adventures import editor_audio
 from backend.core.config import settings
 from backend.engine.adventures.adventure_exporter import AdventureExporter
 from backend.engine.adventures.adventure_importer import AdventureTemplateImporter
@@ -22,6 +22,7 @@ from backend.engine.audio.audio_providers import lyria_model_for, render_track
 from backend.engine.audio.audio_state import apply_audio_ops
 from backend.engine.blueprint import analyze_blueprint
 from backend.engine.scripting.context import GameContext
+from backend.engine.sessions import audio_snapshot
 from backend.engine.world.world_schemas import WorldManifesto, WorldSceneSchema
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User

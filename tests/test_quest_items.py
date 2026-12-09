@@ -3,9 +3,9 @@
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.npc_give import give_items_to_npc
 from backend.engine.adventures.adventure_exporter import _normalize_exported_object_metadata
 from backend.engine.blueprint import analyze_blueprint
+from backend.engine.interaction.npc_give import give_items_to_npc
 from backend.engine.manifest_apply.objects import item_numbers, object_metadata
 from backend.engine.rules.rule_engine import GameEvent
 from backend.engine.world.world_object_schema import WorldObjectSchema

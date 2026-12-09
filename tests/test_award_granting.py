@@ -4,13 +4,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from backend.api.routes.adventures.award_granting import (
+from backend.engine.scripting.context import GameContext
+from backend.engine.turn.award_granting import (
     AWARD_MESSAGE_PREFIX,
     CHECKPOINT_REASON_AWARD_GRANTED,
     grant_awards,
     record_earned_awards,
 )
-from backend.engine.scripting.context import GameContext
 
 
 class _FakeManager:
@@ -34,9 +34,7 @@ _AWARDS = [{"key": "AWARD_BRASS_LEVER", "title": "Brass Lever Whisperer", "tier"
 @pytest.fixture(autouse=True)
 def _plain_user(monkeypatch):
     # flag_modified needs a mapped object; the fake user is a plain namespace.
-    monkeypatch.setattr(
-        "backend.api.routes.adventures.award_granting.flag_modified", lambda *_: None
-    )
+    monkeypatch.setattr("backend.engine.turn.award_granting.flag_modified", lambda *_: None)
 
 
 def _record(manager: _FakeManager, keys: list[str]) -> list[dict]:

@@ -7,11 +7,6 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures import dynamic_scene_flow
-from backend.api.routes.adventures.dynamic_scene_flow import (
-    materialize_dynamic_scene_for_exit,
-    sync_dynamic_scene_audio,
-)
 from backend.core.world_validation.context import ValidationContext
 from backend.core.world_validation.topology import check_exit_targets_exist
 from backend.engine.adventures.adventure_exporter import AdventureExporter
@@ -19,7 +14,11 @@ from backend.engine.audio.audio_state import read_audio_state
 from backend.engine.blueprint import analyze_blueprint, apply_blueprint
 from backend.engine.interaction.map_engine import MapEngine
 from backend.engine.sessions.session_snapshot import dump_world, restore_world
-from backend.engine.world import dynamic_scene_generator
+from backend.engine.world import dynamic_scene_flow, dynamic_scene_generator
+from backend.engine.world.dynamic_scene_flow import (
+    materialize_dynamic_scene_for_exit,
+    sync_dynamic_scene_audio,
+)
 from backend.engine.world.dynamic_scene_schemas import (
     DynamicGeneratedChildExit,
     DynamicGeneratedNpc,
@@ -601,7 +600,7 @@ async def test_generate_dynamic_interlude_quote_returns_frontend_fields(
 async def test_generate_dynamic_visuals_includes_item_images(monkeypatch) -> None:
     """generate_dynamic_visuals generates item artwork when item_image_mode is simple or hq."""
     # Arrange
-    from backend.api.routes.adventures import dynamic_scene_media
+    from backend.engine.world import dynamic_scene_media
 
     calls: list[tuple[str, str]] = []
 
@@ -699,7 +698,7 @@ def test_dynamic_zone_new_options_and_id_cap() -> None:
 async def test_configure_scene_audio_respects_per_exit_override(db_session) -> None:
     """Per-exit audio_mode overrides the global dynamic_generation.audio_mode setting."""
     # Arrange
-    from backend.api.routes.adventures import dynamic_scene_media
+    from backend.engine.world import dynamic_scene_media
 
     del db_session
     origin = WorldScene(
@@ -1220,8 +1219,8 @@ async def test_script_teleport_dynamic_inline_materializes_scene(db_session, mon
 @pytest.mark.asyncio
 async def test_script_teleport_existing_dynamic_exit_placeholder(db_session, monkeypatch) -> None:
     """tw.scene.teleport materializes an unmaterialized dynamic exit placeholder and sets return exit."""
-    from backend.api.routes.adventures.dynamic_teleport import apply_script_teleport
     from backend.engine.scripting.context import GameContext
+    from backend.engine.world.dynamic_teleport import apply_script_teleport
 
     # Arrange
     _, adv, state, _, _ = await _seed_dynamic_session(db_session)
@@ -1419,7 +1418,7 @@ async def test_npc_speech_rule_in_narration_context_and_interlude_quotes(
 
 def test_dynamic_spawn_chances_caps_and_item_stats() -> None:
     """Verify per-type NPC caps, spawn probabilities, and mixed item stat persistence."""
-    from backend.api.routes.adventures.dynamic_scene_flow import _build_object_entity
+    from backend.engine.world.dynamic_scene_flow import _build_object_entity
     from backend.engine.world.dynamic_scene_plan import (
         apply_scene_plan_to_payload,
         roll_scene_plan,
@@ -2625,7 +2624,7 @@ async def test_generate_dynamic_visuals_batches_five_objects_and_zone_key(monkey
     """generate_dynamic_visuals batches scene, NPCs, up to 5 objects, and fallback Zone Key in parallel."""
     import asyncio
 
-    from backend.api.routes.adventures import dynamic_scene_media
+    from backend.engine.world import dynamic_scene_media
 
     # Arrange
     in_flight = 0
@@ -2696,7 +2695,7 @@ async def test_materialize_dynamic_scene_defers_visuals_and_drains_into_db_and_m
     """Deferred dynamic visuals persist scene/entities immediately and populate DB + map once drained."""
     import asyncio
 
-    from backend.api.routes.adventures import dynamic_scene_media
+    from backend.engine.world import dynamic_scene_media
     from backend.models.world_map import WorldMap
 
     # Arrange
@@ -2843,7 +2842,7 @@ async def test_start_dynamic_scene_audio_generation_triggers_immediately_during_
     """audio_mode='generate' launches start_missing_tracks immediately before visual generation completes."""
     from types import SimpleNamespace
 
-    from backend.api.routes.adventures import dynamic_scene_media
+    from backend.engine.world import dynamic_scene_media
 
     # Arrange
     user, adv, state, origin_scene, dyn_exit = await _seed_dynamic_session(

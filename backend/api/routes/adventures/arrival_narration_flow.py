@@ -12,8 +12,8 @@ import json
 from collections.abc import AsyncGenerator
 from typing import Any
 
-from backend.api.routes.adventures.audio_snapshot import build_audio_snapshot
-from backend.api.routes.adventures.dynamic_scene_media import drain_pending_dynamic_visuals
+from backend.engine.sessions.audio_snapshot import build_audio_snapshot
+from backend.engine.world.dynamic_scene_media import drain_pending_dynamic_visuals
 
 
 def _user_safe_error(exc: Exception) -> str:

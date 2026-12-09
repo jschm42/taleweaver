@@ -12,10 +12,10 @@ import logging
 import re
 from typing import Any
 
-from backend.api.routes.adventures.respawn_flow import end_or_respawn
 from backend.engine.rules.rule_engine import GameOverError
 from backend.engine.scripting.gm_directions import take_after_narration
 from backend.engine.scripting.runner import SCRIPT_ERROR_PREFIX
+from backend.engine.turn.respawn_flow import end_or_respawn
 
 logger = logging.getLogger(__name__)
 

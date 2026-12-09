@@ -125,8 +125,8 @@ tests = [
 ]
 sources = [
     "backend/api/routes/adventures/dice_routes.py",
-    "backend/api/routes/adventures/debug_arrival.py",
-    "backend/api/routes/adventures/entity_state_merge.py",
+    "backend/engine/debug_commands/debug_arrival.py",
+    "backend/engine/sessions/entity_state_merge.py",
     "backend/engine/sessions/sheet_snapshot.py",
     "backend/api/routes/adventures/gameplay*.py",
     "backend/api/routes/adventures/turn_*.py",
@@ -135,20 +135,20 @@ sources = [
     "backend/api/routes/adventures/dialog_*.py",
     "backend/api/routes/adventures/cutscene_routes.py",
     "backend/engine/cutscenes/*",
-    "backend/api/routes/adventures/story_continuation.py",
-    "backend/api/routes/adventures/after_narration.py",
+    "backend/engine/turn/story_continuation.py",
+    "backend/engine/turn/after_narration.py",
     "backend/api/routes/adventures/chat_*.py",
     "backend/api/routes/adventures/post_turn_hooks.py",
     "backend/api/routes/adventures/out_of_turn_progress.py",
-    "backend/api/routes/adventures/quest_completion.py",
-    "backend/api/routes/adventures/award_granting.py",
+    "backend/engine/turn/quest_completion.py",
+    "backend/engine/turn/award_granting.py",
     "backend/api/routes/adventures/interaction_hooks.py",
     "backend/engine/sessions/adventure_logic.py",
     "backend/api/routes/adventures/sequence_*.py",
-    "backend/api/routes/adventures/scene_scripts.py",
+    "backend/engine/interaction/scene_scripts.py",
     "backend/api/routes/adventures/unlock_service.py",
-    "backend/api/routes/adventures/history_compression_window.py",
-    "backend/api/routes/adventures/listen_mode_command.py",
+    "backend/engine/turn/history_compression_window.py",
+    "backend/engine/turn/listen_mode_command.py",
     "backend/api/routes/adventures/fast_travel*.py",
     "backend/api/routes/adventures/travel_*.py",
     "backend/engine/rules/*",
@@ -228,7 +228,7 @@ sources = [
     "backend/engine/rules/talents.py",
     "backend/engine/scripting/npc_*.py",
     "backend/engine/scripting/party_proxy.py",
-    "backend/api/routes/adventures/handover_flow.py",
+    "backend/engine/interaction/handover_flow.py",
     "backend/engine/turn/guardrails/handover*.py",
     "backend/engine/turn/guardrails/npc_reveal.py",
 ]
@@ -280,9 +280,9 @@ sources = [
     "backend/engine/interaction/trigger_service.py",
     "backend/engine/rules/sequence_scripts.py",
     "backend/api/routes/adventures/script_*.py",
-    "backend/api/routes/adventures/debug_script_command.py",
-    "backend/api/routes/adventures/sequence_hooks.py",
-    "backend/api/routes/adventures/scene_scripts.py",
+    "backend/engine/debug_commands/debug_script_command.py",
+    "backend/engine/turn/sequence_hooks.py",
+    "backend/engine/interaction/scene_scripts.py",
 ]
 
 [suites.world]
@@ -395,7 +395,7 @@ sources = [
     "backend/api/routes/adventures/sessions.py",
     "backend/api/routes/adventures/assets.py",
     "backend/engine/sessions/asset_url_healing.py",
-    "backend/api/routes/adventures/adventure_ending.py",
+    "backend/engine/sessions/adventure_ending.py",
     "backend/api/routes/adventures/router.py",
     "backend/api/routes/map_api.py",
     "backend/api/routes/leaderboard_api.py",
@@ -411,7 +411,7 @@ tests = [
 sources = [
     "backend/api/routes/adventures/agent_*.py",
     "backend/engine/agent/*",
-    "backend/api/routes/adventures/walkthrough_reveal.py",
+    "backend/engine/turn/walkthrough_reveal.py",
     "backend/engine/rules/walkthrough_unlocks.py",
     "backend/engine/rules/sequence_walkthrough.py",
 ]
@@ -489,10 +489,10 @@ sources = [
     "backend/api/routes/voice_map_api.py",
     "backend/api/routes/audio_settings_api.py",
     "backend/api/routes/adventures/editor_audio*.py",
-    "backend/api/routes/adventures/audio_snapshot.py",
+    "backend/engine/sessions/audio_snapshot.py",
     "backend/api/routes/adventures/template_audio_preview.py",
-    "backend/api/routes/adventures/script_image.py",
-    "backend/api/routes/adventures/session_assets.py",
+    "backend/engine/turn/script_image.py",
+    "backend/engine/sessions/session_assets.py",
 ]
 
 [suites.tooling]

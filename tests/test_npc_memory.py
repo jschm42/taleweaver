@@ -4,7 +4,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from backend.api.routes.adventures.npc_memory_flow import apply_npc_memories
 from backend.core.world_validation.context import ValidationContext
 from backend.core.world_validation.npc_memory import check_hostile_npc_memory
 from backend.engine.blueprint import analyze_blueprint
@@ -23,6 +22,7 @@ from backend.engine.rules.npc_memory import (
 from backend.engine.rules.rule_engine import GameEvent, NpcMemoryUpdate
 from backend.engine.scripting.context import GameContext
 from backend.engine.scripting.runner import ScriptRunner
+from backend.engine.turn.npc_memory_flow import apply_npc_memories
 from backend.engine.world.world_schemas import WorldNPCSchema
 from backend.models.session_state import SessionState
 

@@ -11,9 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.api.routes.adventures import session_copier
 from backend.api.routes.adventures.hero_start import start_with_hero
 from backend.api.routes.adventures.schemas import GameSessionResponse
-from backend.api.routes.adventures.session_assets import (
-    cleanup_stale_empty_session_dirs as _cleanup_stale_empty_session_dirs,
-)
 from backend.api.routes.adventures.session_items import (
     backfill_item_from_entity,
     iter_avatar_items,
@@ -35,6 +32,9 @@ from backend.engine.characters.hero_choice import (
 )
 from backend.engine.characters.roster import load_roster
 from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.sessions.session_assets import (
+    cleanup_stale_empty_session_dirs as _cleanup_stale_empty_session_dirs,
+)
 from backend.engine.sessions.session_checkpoint_service import SessionCheckpointService
 from backend.engine.sessions.session_exporter import SessionExporter
 from backend.engine.sessions.session_importer import SessionImporter

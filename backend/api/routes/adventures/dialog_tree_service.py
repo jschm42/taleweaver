@@ -14,11 +14,11 @@ from typing import Any, Optional
 
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.respawn_flow import end_or_respawn
 from backend.engine.rules.rule_engine import GameOverError
 from backend.engine.scripting.dialog import pending_dialog, store_pending_dialog
 from backend.engine.scripting.dialog_tree import chosen_response, node_dialog, record_step
 from backend.engine.scripting.runner import SCRIPT_ERROR_PREFIX
+from backend.engine.turn.respawn_flow import end_or_respawn
 
 logger = logging.getLogger(__name__)
 

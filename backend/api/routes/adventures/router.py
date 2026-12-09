@@ -1,5 +1,7 @@
 from fastapi import APIRouter
 
+# Registers the Play-Agent unlock port (engine/turn/player_unlock_port.py).
+from backend.api.routes.adventures import player_unlocks  # noqa: F401
 from backend.api.routes.adventures.agent_routes import router as agent_router
 from backend.api.routes.adventures.assets import router as assets_router
 from backend.api.routes.adventures.blueprint_routes import router as blueprint_router

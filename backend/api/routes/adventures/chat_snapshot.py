@@ -83,7 +83,7 @@ async def build_session_map(db: AsyncSession, state: SessionState) -> dict[str, 
     map_dict = MapEngine.augment_map_data(
         map_dict, exits, state.current_scene_id, state.exit_states
     )
-    from backend.api.routes.map_api import attach_map_sections
+    from backend.engine.interaction.session_map_sections import attach_map_sections
 
     return await attach_map_sections(
         db, map_dict, state.template_id, session_id=state.session_id, state=state
@@ -149,11 +149,11 @@ async def apply_pending_sequence_progress(
     for seq_msg in seq_messages:
         db.add(ChatMessage(session_id=state.session_id, role="system", content=seq_msg))
     session_status = state.session.status if state.session else None
-    from backend.api.routes.adventures.campaign_continuation import (
+    from backend.api.routes.adventures.out_of_turn_progress import last_sequence_ends_adventure
+    from backend.engine.sessions.campaign_continuation import (
         campaign_continues,
         take_to_be_continued_note,
     )
-    from backend.api.routes.adventures.out_of_turn_progress import last_sequence_ends_adventure
 
     all_completed = last_sequence_ends_adventure(adventure, state)
     if all_completed and state.is_completed is not True and await campaign_continues(db, state):

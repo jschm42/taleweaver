@@ -1,6 +1,6 @@
 """Session copies of template entities keep everything the game reads from the session row."""
 
-from backend.api.routes.adventures.session_cloning import clone_entity
+from backend.engine.sessions.session_cloning import clone_entity
 from backend.models.world_entity import WorldEntity
 
 

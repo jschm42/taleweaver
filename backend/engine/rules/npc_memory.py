@@ -4,7 +4,7 @@ Authors enable it per NPC with ``metadata_json["memory_slots"]`` (0 or missing =
 ``MAX_MEMORY_SLOTS``). Enemies and extras simply leave it off.
 
 Pass 1 reports new facts in ``GameEvent.npc_memories`` (``{npc_id, key, text}``);
-``api/routes/adventures/npc_memory_flow.py`` validates them and stores them in
+``engine/turn/npc_memory_flow.py`` validates them and stores them in
 ``entity_states["__npc_memory__"]`` (``{npc_id: [{"key", "text"}, ...]}``, oldest first), so
 they are part of every checkpoint. A known key replaces its fact (the newest fact moves to the
 end), an empty text forgets it, and a new key beyond the limit pushes out the oldest fact.

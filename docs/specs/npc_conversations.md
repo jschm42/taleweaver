@@ -58,7 +58,7 @@ Scripting API: [scripting_engine.md](../scripting_engine.md#twnpcs).
 
 `frontend/src/composables/useListeningMode.ts`, toggled by the ear button of the play view's
 top bar or `/listen on|off`. Every switch is reported with `/listen_mode <on|off|nobody|
-interrupted|limit>` (`api/routes/adventures/listen_mode_command.py`), which saves a system
+interrupted|limit>` (`engine/turn/listen_mode_command.py`), which saves a system
 message (no LLM call) and is hidden in the feed. It loops `/listen` → wait for TTS (`waitForSpeechToFinish`; without auto-speech a 7 s
 reading pause) → next `/listen`. The backend tracks `listen_streak`: a `/listen` right after a
 `/listen` beat continues `last_pair` (`Beat.continues`, "go on with their conversation") unless

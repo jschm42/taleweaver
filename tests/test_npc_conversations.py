@@ -4,13 +4,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from backend.api.routes.adventures import npc_conversation_flow as flow
 from backend.api.routes.adventures.session_state_settings import apply_state_settings
 from backend.core.script_validator import check_scripts_and_guards
 from backend.core.world_validation.context import ValidationContext
 from backend.core.world_validation.conversations import check_conversation_refs, check_topic_ids
 from backend.engine.blueprint import analyze_blueprint
 from backend.engine.blueprint.merge import apply_blueprint
+from backend.engine.conversations import npc_conversation_flow as flow
 from backend.engine.conversations.chatter import (
     LISTEN_ALONE_DIRECTION,
     BeatRequest,
@@ -538,7 +538,7 @@ def test_gossip_log_and_hearsay_reach_the_debug_view():
 @pytest.mark.asyncio
 async def test_listen_mode_command_saves_a_system_message():
     # Arrange
-    from backend.api.routes.adventures.listen_mode_command import (
+    from backend.engine.turn.listen_mode_command import (
         LISTEN_MODE_MESSAGES,
         handle_listen_mode_command,
         is_listen_mode_command,

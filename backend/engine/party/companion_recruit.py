@@ -22,8 +22,8 @@ from typing import Any, Optional
 
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.container_put import pick_items
-from backend.api.routes.adventures.npc_give import GiveOutcome
+from backend.engine.interaction.container_put import pick_items
+from backend.engine.interaction.npc_give import GiveOutcome
 from backend.engine.party.companion_config import (
     RECRUIT_ITEM,
     CompanionConfig,

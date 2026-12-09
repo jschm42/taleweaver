@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from backend.api.routes.adventures.dynamic_challenge_helper import (
+from backend.core.database import AsyncSessionLocal, engine
+from backend.engine.world.dynamic_challenge_helper import (
     apply_cluster_key_and_climax_progression,
     apply_dynamic_scripts_and_locks,
     build_dynamic_npc_clones,
@@ -12,8 +13,7 @@ from backend.api.routes.adventures.dynamic_challenge_helper import (
     sanitize_dynamic_script,
     scale_enemy_hp,
 )
-from backend.api.routes.adventures.dynamic_scene_materialize import _build_object_entity
-from backend.core.database import AsyncSessionLocal, engine
+from backend.engine.world.dynamic_scene_materialize import _build_object_entity
 from backend.engine.world.dynamic_scene_plan import roll_scene_plan
 from backend.engine.world.dynamic_scene_schemas import (
     DynamicGeneratedNpc,
@@ -274,11 +274,11 @@ def test_party_hp_scaling_for_elites_bosses_and_packs():
 async def test_llm_zone_key_flag_and_custom_tone_resolution():
     from types import SimpleNamespace
 
-    from backend.api.routes.adventures.dynamic_challenge_helper import (
+    from backend.engine.world.dynamic_challenge_helper import (
         _build_fallback_key_appearance,
         _is_key_item,
     )
-    from backend.api.routes.adventures.dynamic_scene_media import extract_tone_text
+    from backend.engine.world.dynamic_scene_media import extract_tone_text
 
     # Custom admin tone from user.tone_catalog + selected_tone dict resolves full stylistic guidance
     user = SimpleNamespace(
@@ -398,13 +398,13 @@ async def test_llm_zone_key_flag_and_custom_tone_resolution():
 
 
 def test_dynamic_weapons_and_potions_scale_with_party_and_enemy_hp():
-    from backend.api.routes.adventures.dynamic_challenge_helper import (
-        average_dice_value,
-        scale_dynamic_object_stats,
-    )
     from backend.engine.agent.agent_combat_math import average_amount
     from backend.engine.rules.skill_check import roll_dice_detailed
     from backend.engine.turn.combat.combatants import DICE_RX
+    from backend.engine.world.dynamic_challenge_helper import (
+        average_dice_value,
+        scale_dynamic_object_stats,
+    )
 
     # Shorthand Nd+K dice notation is parsed as implicit d6 across engine and math helpers
     assert DICE_RX.match("1d+2")
@@ -615,14 +615,14 @@ def _assert_rooms_have_own_briefs(room_zones: list[dict]) -> None:
 async def test_cluster_blueprint_diamond_graph_and_lazy_materialization():
     from sqlalchemy import select
 
-    from backend.api.routes.adventures.dynamic_cluster_graph import (
-        DYNAMIC_CLUSTER_BP_KEY,
-        get_cluster_blueprint,
-    )
-    from backend.api.routes.adventures.dynamic_scene_flow import materialize_dynamic_scene_for_exit
     from backend.engine.world.dynamic_cluster_blueprint import (
         build_cluster_blueprint_prompt_section,
     )
+    from backend.engine.world.dynamic_cluster_graph import (
+        DYNAMIC_CLUSTER_BP_KEY,
+        get_cluster_blueprint,
+    )
+    from backend.engine.world.dynamic_scene_flow import materialize_dynamic_scene_for_exit
     from backend.engine.world.dynamic_scene_prompt import build_scene_prompts
     from backend.models.world_entity import WorldExit, WorldScene
 
@@ -782,13 +782,13 @@ async def test_cluster_blueprint_diamond_graph_and_lazy_materialization():
 async def test_build_existing_scene_context_prompt_section_string_and_dict_hints():
     from sqlalchemy import select
 
-    from backend.api.routes.adventures.dynamic_cluster_graph import get_cluster_blueprint
-    from backend.api.routes.adventures.dynamic_scene_flow import materialize_dynamic_scene_for_exit
-    from backend.api.routes.adventures.dynamic_scene_materialize import (
-        _collect_existing_scene_hint,
-    )
+    from backend.engine.world.dynamic_cluster_graph import get_cluster_blueprint
     from backend.engine.world.dynamic_instructions_helper import (
         build_existing_scene_context_prompt_section,
+    )
+    from backend.engine.world.dynamic_scene_flow import materialize_dynamic_scene_for_exit
+    from backend.engine.world.dynamic_scene_materialize import (
+        _collect_existing_scene_hint,
     )
     from backend.engine.world.dynamic_scene_prompt import build_scene_prompts
     from backend.models.world_entity import WorldScene

@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.dynamic_challenge_helper import (
+from backend.engine.world.dynamic_challenge_helper import (
     apply_cluster_key_and_climax_progression,
     apply_dynamic_scripts_and_locks,
     build_dynamic_npc_clones,
@@ -21,23 +21,23 @@ from backend.api.routes.adventures.dynamic_challenge_helper import (
     resolve_fallback_zone_key_prompt,
     scale_dynamic_object_stats,
 )
-from backend.api.routes.adventures.dynamic_cluster_context import (
+from backend.engine.world.dynamic_cluster_context import (
     collect_cluster_context,
     link_generated_container_inventories,
     normalize_match_token,
 )
-from backend.api.routes.adventures.dynamic_interlude_candidates import load_interlude_candidates
-from backend.api.routes.adventures.dynamic_scene_media import (
+from backend.engine.world.dynamic_interlude_candidates import load_interlude_candidates
+from backend.engine.world.dynamic_required_entities import npcs_to_persist, objects_to_persist
+from backend.engine.world.dynamic_scene_generator import (
+    generate_dynamic_interlude_quote,
+    generate_dynamic_scene_payload,
+)
+from backend.engine.world.dynamic_scene_media import (
     PendingDynamicVisuals,
     extract_tone_text,
     prepare_scene_audio_and_visuals,
     register_pending_dynamic_visuals,
     sync_dynamic_scene_audio,
-)
-from backend.engine.world.dynamic_required_entities import npcs_to_persist, objects_to_persist
-from backend.engine.world.dynamic_scene_generator import (
-    generate_dynamic_interlude_quote,
-    generate_dynamic_scene_payload,
 )
 from backend.engine.world.dynamic_scene_schemas import (
     DynamicGeneratedNpc,

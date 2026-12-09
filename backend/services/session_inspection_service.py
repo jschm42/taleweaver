@@ -7,12 +7,12 @@ from typing import Any, Optional
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.adventures.session_expansion import pending_sections
 from backend.api.routes.adventures.session_items import (
     backfill_item_from_entity,
     iter_avatar_items,
 )
 from backend.api.routes.adventures.sessions import ITEM_INTEGRITY_FIELDS
+from backend.engine.sessions.session_expansion import pending_sections
 from backend.models.avatar import Avatar
 from backend.models.chat import ChatMessage
 from backend.models.game_session import GameSession

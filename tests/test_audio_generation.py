@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 
-from backend.api.routes.adventures import audio_snapshot
 from backend.core.audio_settings import (
     is_audio_available,
     normalize_audio_settings,
@@ -26,6 +25,7 @@ from backend.engine.audio.audio_workflow import fill_audio_workflow
 from backend.engine.audio.comfyui_audio import AudioResult, audio_parameters, render_audio
 from backend.engine.scripting.context import GameContext
 from backend.engine.scripting.runner import ScriptRunner
+from backend.engine.sessions import audio_snapshot
 
 WORKFLOW = {
     "1": {"class_type": "TextEncodeAceStepAudio", "inputs": {"tags": "{{prompt}}, game score"}},

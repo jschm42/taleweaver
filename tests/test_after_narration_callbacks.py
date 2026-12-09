@@ -6,7 +6,6 @@ import pytest
 from sqlalchemy import select
 
 from backend.api.routes.adventures import dialog_service
-from backend.api.routes.adventures.after_narration import run_after_narration
 from backend.api.routes.adventures.dialog_service import DialogChoiceResolver
 from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.rules.rule_engine import GameEvent
@@ -19,6 +18,7 @@ from backend.engine.scripting.gm_directions import (
 )
 from backend.engine.scripting.npc_directions import NPCDirectionMixin
 from backend.engine.scripting.runner import ScriptRunner
+from backend.engine.turn.after_narration import run_after_narration
 from backend.models.chat import ChatMessage
 from tests.conftest import TestSessionLocal
 from tests.test_game_loop import _seed_game_context

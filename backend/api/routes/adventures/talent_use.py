@@ -19,7 +19,6 @@ from typing import Any, Optional
 
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.turn_pass_flow import sse_system
 from backend.engine.rules.talents import (
     TALENT_COMMAND,
     TalentRequest,
@@ -30,6 +29,7 @@ from backend.engine.rules.talents import (
     uses_left,
 )
 from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.turn.turn_pass_flow import sse_system
 
 logger = logging.getLogger(__name__)
 

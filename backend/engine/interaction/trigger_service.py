@@ -255,7 +255,7 @@ class TriggerService:
         messages: list[str],
     ) -> None:
         """Apply script teleport, cloned/updated entities, and companion follow-along."""
-        from backend.api.routes.adventures.dynamic_teleport import apply_script_teleport
+        from backend.engine.world.dynamic_teleport import apply_script_teleport
 
         left_scene_id = state.current_scene_id
         await apply_script_teleport(db, state, changeset, adventure=adventure)

@@ -8,7 +8,7 @@ returns the next one, if any. Spec: docs/specs/cutscenes.md.
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -17,11 +17,10 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
-from backend.engine.characters.hero_text import fill_hero_cutscene
-from backend.engine.cutscenes.queue import client_cutscene, drop_unknown, mark_seen
+from backend.engine.cutscenes.queue import drop_unknown, mark_seen
+from backend.engine.cutscenes.snapshot import cutscene_snapshot
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.session_adventure import load_session_adventure
-from backend.models.session_state import SessionState
 from backend.models.user import User
 
 router = APIRouter(tags=["Gameplay"])
@@ -29,17 +28,6 @@ router = APIRouter(tags=["Gameplay"])
 
 class CutsceneSeenRequest(BaseModel):
     token: str = Field(..., min_length=1, max_length=64)
-
-
-def cutscene_snapshot(state: SessionState, adventure: Any) -> Optional[dict[str, Any]]:
-    """The cut-scene the client shows next, or None."""
-    cutscene = client_cutscene(
-        state.entity_states,
-        getattr(adventure, "cutscenes", None),
-        getattr(adventure, "audio_tracks", None),
-        state.template_id,
-    )
-    return fill_hero_cutscene(cutscene, state.entity_states)
 
 
 @router.post("/{game_id}/cutscene/seen")

@@ -9,13 +9,13 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.adventures.session_assets import (
+from backend.engine.sessions.session_assets import (
     copy_data_asset_to_session,
     ensure_session_dir,
     rewrite_asset_snapshot_urls,
     rewrite_avatar_item_visual_urls,
 )
-from backend.api.routes.adventures.session_cloning import (
+from backend.engine.sessions.session_cloning import (
     clone_avatar,
     clone_entity,
     clone_exit,

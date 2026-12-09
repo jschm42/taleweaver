@@ -8,9 +8,9 @@ from typing import Any
 
 from sqlalchemy import and_, func, or_, select
 
-from backend.api.routes.adventures.audio_snapshot import build_audio_snapshot
-from backend.api.routes.adventures.scene_scripts import run_global_scene_scripts
+from backend.engine.interaction.scene_scripts import run_global_scene_scripts
 from backend.engine.interaction.trigger_service import TriggerService
+from backend.engine.sessions.audio_snapshot import build_audio_snapshot
 from backend.models.world_entity import WorldScene
 
 

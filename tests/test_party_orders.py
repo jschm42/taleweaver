@@ -2,7 +2,7 @@
 
 import pytest
 
-from backend.api.routes.adventures.companion_command import companion_order_command
+from backend.engine.party.companion_command import companion_order_command
 from backend.engine.party.orders import apply_order, give_companion_order
 from backend.engine.party.party_prompt import companion_prompt_block
 from backend.engine.party.party_state import PARTY_KEY, read_party

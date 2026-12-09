@@ -20,8 +20,8 @@ from typing import Any, Optional
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.scene_scripts import run_global_scene_scripts
-from backend.api.routes.adventures.section_triggers import run_section_change_scripts
+from backend.engine.interaction.scene_scripts import run_global_scene_scripts
+from backend.engine.interaction.section_triggers import run_section_change_scripts
 from backend.engine.interaction.trigger_service import TriggerService
 from backend.engine.rules.respawn import (
     read_respawn,

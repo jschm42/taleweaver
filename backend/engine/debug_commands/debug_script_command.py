@@ -14,11 +14,11 @@ import json
 from collections.abc import AsyncGenerator
 from typing import Any
 
-from backend.api.routes.adventures.game_clock_flow import run_due_time_events
-from backend.api.routes.adventures.turn_pass_flow import sse_role_message
 from backend.core.config import settings
 from backend.engine.scripting.runner import SCRIPT_ERROR_PREFIX
 from backend.engine.scripting.sandbox import SafeAstInterpreter
+from backend.engine.turn.game_clock_flow import run_due_time_events
+from backend.engine.turn.turn_pass_flow import sse_role_message
 
 SCRIPT_COMMAND = "/script"
 RESULT_NAME = "script_result"

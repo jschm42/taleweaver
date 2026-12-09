@@ -11,21 +11,21 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Optional
 
-from backend.api.routes.adventures.campaign_continuation import (
-    campaign_continues,
-    take_to_be_continued_note,
-)
-from backend.api.routes.adventures.quest_completion import (
-    announce_completed_quests,
-    hard_rule_quest_ids,
-    mark_quests_completed,
-)
-from backend.api.routes.adventures.sequence_hooks import run_sequence_transition_hooks
 from backend.api.routes.adventures.turn_state_applier import TurnStateApplier
 from backend.engine.rules.hard_rule_evaluator import HardRuleEvaluator
 from backend.engine.rules.rule_engine import GameEvent
 from backend.engine.scripting.context import ScriptMessage
 from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.sessions.campaign_continuation import (
+    campaign_continues,
+    take_to_be_continued_note,
+)
+from backend.engine.turn.quest_completion import (
+    announce_completed_quests,
+    hard_rule_quest_ids,
+    mark_quests_completed,
+)
+from backend.engine.turn.sequence_hooks import run_sequence_transition_hooks
 
 if TYPE_CHECKING:
     from backend.api.routes.adventures.gameplay_logic import GameTurnManager

@@ -18,7 +18,7 @@ from typing import Any, Optional
 
 from sqlalchemy import select
 
-from backend.api.routes.adventures.scene_scripts import run_global_scene_scripts
+from backend.engine.interaction.scene_scripts import run_global_scene_scripts
 from backend.models.world_entity import WorldScene
 
 LEAVE_TRIGGER = "on_leave_section"

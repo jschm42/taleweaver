@@ -2,12 +2,12 @@
 
 import pytest
 
-from backend.api.routes.adventures.companion_inventory import (
+from backend.engine.interaction.command_parser import CommandParser
+from backend.engine.party.companion_inventory import (
     GIVE,
     TAKE,
     transfer_companion_items,
 )
-from backend.engine.interaction.command_parser import CommandParser
 from backend.engine.party.companion_sheet import build_companion_sheet
 from backend.models.world_entity import WorldEntity
 from tests.conftest import TestSessionLocal

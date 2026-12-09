@@ -14,7 +14,7 @@ from typing import Any, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.session_expansion import pending_sections
+from backend.engine.sessions.session_expansion import pending_sections
 from backend.engine.world.sections import is_stub, normalize_sections
 from backend.models.adventure_template import AdventureTemplate
 

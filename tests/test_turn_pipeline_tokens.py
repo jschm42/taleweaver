@@ -6,17 +6,6 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from backend.api.routes.adventures.turn_pass_flow import (
-    advance_in_game_turn,
-    crossed_turn_boundary,
-    extract_usage_tokens,
-    turn_anchor,
-)
-from backend.api.routes.adventures.turn_prompt_layout import (
-    build_outcome_json,
-    build_pass1_user_prompt,
-    format_recent_narration,
-)
 from backend.core.llm_request_tuning import apply_prompt_cache_markers, compact_json_schema
 from backend.engine.interaction.llm_intents import (
     ChatProgressionIntent,
@@ -25,6 +14,17 @@ from backend.engine.interaction.llm_intents import (
 )
 from backend.engine.interaction.location_context import build_location_context
 from backend.engine.rules.rule_engine import GameEvent, SkillCheckRequest
+from backend.engine.turn.turn_pass_flow import (
+    advance_in_game_turn,
+    crossed_turn_boundary,
+    extract_usage_tokens,
+    turn_anchor,
+)
+from backend.engine.turn.turn_prompt_layout import (
+    build_outcome_json,
+    build_pass1_user_prompt,
+    format_recent_narration,
+)
 
 
 def _state(scene: str = "START", sequence: str | None = "SEQ_1") -> SimpleNamespace:

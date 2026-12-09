@@ -14,8 +14,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.adventures.history_compression_window import CHOICE_MESSAGE_PREFIX
 from backend.core import prompts
+from backend.engine.turn.history_compression_window import CHOICE_MESSAGE_PREFIX
 from backend.models.chat import ChatMessage
 
 RECENT_NARRATION_MAX_CHARS = 400

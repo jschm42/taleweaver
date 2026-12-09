@@ -2,13 +2,13 @@
 
 import pytest
 
-from backend.api.routes.adventures.companion_inventory import GIVE, transfer_companion_items
-from backend.api.routes.adventures.companion_loadout import (
+from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+from backend.engine.party.companion_inventory import GIVE, transfer_companion_items
+from backend.engine.party.companion_loadout import (
     equip_companion,
     toggle_companion_ability,
     unequip_companion,
 )
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.party.companion_sheet import build_companion_sheet
 from backend.engine.party.equipment import (
     carried_equipment,

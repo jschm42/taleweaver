@@ -1,7 +1,8 @@
 """Unlock an exit or a container exactly like the player's unlock endpoints do.
 
 The Play-Agent (``engine/agent/agent_actions.py``) reaches this through
-``GameTurnManager._unlock_like_player``, so its unlocks keep the endpoints' checks,
+``GameTurnManager._unlock_like_player`` and the port ``engine/turn/player_unlock_port.py``,
+where this module registers itself on import, so its unlocks keep the endpoints' checks,
 XP and messages without the engine importing the route module.
 """
 
@@ -10,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from backend.api.routes.adventures import gameplay
+from backend.engine.turn.player_unlock_port import register_player_unlocker
 
 
 async def _exit(manager: Any, exit_id: str, item_id: str | None, code: str | None) -> None:
@@ -46,3 +48,6 @@ async def unlock_like_player(
 ) -> None:
     """``kind`` is ``exit`` or ``container``; code wins over item, else the guard expression."""
     await _UNLOCKERS[kind](manager, target_id, item_id, code)
+
+
+register_player_unlocker(unlock_like_player)

@@ -4,9 +4,9 @@ import json
 import os
 import zipfile
 
-from backend.api.routes.adventures import session_assets
 from backend.core.config import settings
 from backend.engine.adventures import adventure_updates
+from backend.engine.sessions import session_assets
 
 
 def _write_adv(path, title: str) -> None:
