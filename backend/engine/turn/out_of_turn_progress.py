@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Optional
 
-from backend.api.routes.adventures.turn_state_applier import TurnStateApplier
 from backend.engine.rules.hard_rule_evaluator import HardRuleEvaluator
 from backend.engine.rules.rule_engine import GameEvent
 from backend.engine.scripting.context import ScriptMessage
@@ -26,9 +25,10 @@ from backend.engine.turn.quest_completion import (
     mark_quests_completed,
 )
 from backend.engine.turn.sequence_hooks import run_sequence_transition_hooks
+from backend.engine.turn.turn_state_applier import TurnStateApplier
 
 if TYPE_CHECKING:
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+    from backend.engine.turn.turn_manager import GameTurnManager
 
 TERMINAL_STATUSES = frozenset({"completed", "game_over"})
 

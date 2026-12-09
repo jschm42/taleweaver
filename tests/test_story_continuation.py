@@ -6,9 +6,9 @@ import pytest
 from sqlalchemy import select
 
 from backend.api.routes.adventures.dialog_service import DialogChoiceResolver
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.scripting.dialog import pending_dialog
 from backend.engine.scripting.gm_directions import pending_after_narration
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.chat import ChatMessage
 from tests.conftest import TestSessionLocal
 from tests.test_game_loop import _seed_game_context
@@ -45,9 +45,7 @@ def _narration_llm(monkeypatch) -> MagicMock:
         yield MagicMock(choices=[MagicMock(delta=MagicMock(content="The key keeps rattling."))])
 
     llm.stream_simple_task = AsyncMock(side_effect=stream)
-    monkeypatch.setattr(
-        "backend.api.routes.adventures.gameplay_logic.GameMasterLLM", lambda *a, **k: llm
-    )
+    monkeypatch.setattr("backend.engine.turn.turn_manager.GameMasterLLM", lambda *a, **k: llm)
     return llm
 
 

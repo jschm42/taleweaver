@@ -212,10 +212,10 @@ async def test_tactician_plays_a_real_fight_round(setup_test_db, monkeypatch):
     import copy
     from unittest.mock import MagicMock
 
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
     from backend.engine.agent.agent_combat import decide_combat_turn
     from backend.engine.rules.rule_engine import GameEvent
     from backend.engine.turn.combat.player_actions import INVALID_ACTION_MSG
+    from backend.engine.turn.turn_manager import GameTurnManager
     from tests.conftest import TestSessionLocal
     from tests.test_combat_specials import _seed_combat_context
 
@@ -232,7 +232,7 @@ async def test_tactician_plays_a_real_fight_round(setup_test_db, monkeypatch):
 
         mock_llm.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm,
         )
         manager = GameTurnManager(db, "session-combat", user)

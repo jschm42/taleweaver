@@ -1,6 +1,5 @@
 import pytest
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.core.auth import get_password_hash
 from backend.engine.rules.sequence_walkthrough import (
     apply_legacy_walkthrough,
@@ -12,6 +11,7 @@ from backend.engine.rules.walkthrough_unlocks import (
     walkthrough_payload,
     walkthrough_status,
 )
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.game_session import GameSession

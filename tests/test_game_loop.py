@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.rules.rule_engine import (
     AdventureGeneratorToolIntent,
     ExitUpdate,
@@ -16,6 +15,7 @@ from backend.engine.rules.rule_engine import (
     InventoryItem,
     WorldEntityUpdate,
 )
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.chat import ChatMessage
@@ -112,7 +112,7 @@ async def test_game_loop_standard_turn(setup_test_db, monkeypatch):
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -191,7 +191,7 @@ async def test_off_scene_inspect_target_is_blocked_before_llm(setup_test_db, mon
 
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -262,7 +262,7 @@ async def test_off_scene_name_mention_without_inspect_intent_is_not_blocked(
 
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -456,7 +456,7 @@ async def test_game_loop_session_overrides_template(setup_test_db, monkeypatch):
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -504,13 +504,13 @@ async def test_game_loop_skill_check_trigger(setup_test_db, monkeypatch):
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
         # Mock dice roll to ensure predictable outcome
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.roll_skill_check",
+            "backend.engine.turn.turn_manager.roll_skill_check",
             lambda *args, **kwargs: {"d20": 15, "modifier": 0, "total": 15, "success": True},
         )
 
@@ -575,7 +575,7 @@ async def test_game_loop_scene_change(setup_test_db, monkeypatch):
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -649,7 +649,7 @@ async def test_chat_progression_does_not_move_on_hypothetical_text(setup_test_db
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -729,7 +729,7 @@ async def test_chat_progression_does_not_move_on_non_movement_text_even_if_llm_f
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -808,7 +808,7 @@ async def test_rule_pass_payload_is_compact_and_scene_split(setup_test_db, monke
         mock_llm_instance.stream_simple_task = AsyncMock(side_effect=_mock_stream_simple)
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -860,7 +860,7 @@ async def test_adventure_generator_runs_mechanics_in_chat_mode(setup_test_db, mo
 
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -934,7 +934,7 @@ async def test_adventure_generator_chat_mode_uses_tool_intent_pass(setup_test_db
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
         monkeypatch.setattr(
@@ -990,7 +990,7 @@ async def test_adventure_generator_chat_mode_emits_fallback_narrative_when_empty
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=empty_stream())
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
         monkeypatch.setattr(
@@ -1044,7 +1044,7 @@ async def test_adventure_generator_emits_proposal_event_before_generation(
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=empty_stream())
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -1095,7 +1095,7 @@ async def test_confirmed_adventure_generation_opens_review_without_starting(
         generate_adventure_mock = AsyncMock(return_value="adv-should-not-exist")
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
         monkeypatch.setattr(
@@ -1125,7 +1125,7 @@ async def test_token_limit_error_is_user_safe_in_chat(setup_test_db, monkeypatch
         )
         mock_llm_instance.stream_simple_task = AsyncMock()
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -1151,7 +1151,7 @@ async def test_rate_limit_error_is_user_safe_in_chat(setup_test_db, monkeypatch)
         )
         mock_llm_instance.stream_simple_task = AsyncMock()
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -1177,7 +1177,7 @@ async def test_timeout_error_is_user_safe_in_chat(setup_test_db, monkeypatch):
         )
         mock_llm_instance.stream_simple_task = AsyncMock()
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -1203,7 +1203,7 @@ async def test_service_unavailable_error_is_user_safe_in_chat(setup_test_db, mon
         )
         mock_llm_instance.stream_simple_task = AsyncMock()
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -1229,7 +1229,7 @@ async def test_invalid_structured_llm_payload_is_user_safe_in_chat(setup_test_db
         )
         mock_llm_instance.stream_simple_task = AsyncMock()
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -1255,7 +1255,7 @@ async def test_unknown_pass1_error_returns_generic_sse_error(setup_test_db, monk
         )
         mock_llm_instance.stream_simple_task = AsyncMock()
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -1315,7 +1315,7 @@ async def test_unknown_chat_progression_error_returns_generic_sse_error(setup_te
         )
         mock_llm_instance.stream_simple_task = AsyncMock()
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -1368,7 +1368,7 @@ async def test_adventure_generator_retry_uses_last_request(setup_test_db, monkey
         generate_adventure_mock = AsyncMock(return_value="adv-retry-1")
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
         monkeypatch.setattr(
@@ -1450,7 +1450,7 @@ async def test_chat_mode_runs_progression_pass_and_keeps_progress_unchanged(
 
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -1542,11 +1542,11 @@ async def test_chat_mode_progression_completes_quest_and_award(setup_test_db, mo
         mock_llm_instance.aexecute_complex_task = AsyncMock(side_effect=mock_progression)
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.SessionCheckpointService.create_checkpoint",
+            "backend.engine.turn.turn_manager.SessionCheckpointService.create_checkpoint",
             AsyncMock(
                 return_value=SimpleNamespace(id=1, trigger_reason="AWARD_GRANTED", created_at=None)
             ),
@@ -1619,7 +1619,7 @@ async def test_traverse_exit_with_lowercase_uuid_id(setup_test_db, monkeypatch):
         mock_llm_instance = MagicMock()
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -1688,7 +1688,7 @@ async def test_deterministic_quest_completion_marks_inactive_quest_and_emits_sys
 
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -1748,7 +1748,7 @@ async def test_chat_mode_progression_persists_and_reuses_notes(setup_test_db, mo
         mock_llm_instance.aexecute_complex_task = AsyncMock(side_effect=mock_progression)
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -1817,7 +1817,7 @@ async def test_rpg_strict_mode_persists_and_reuses_notes(setup_test_db, monkeypa
         mock_llm_instance.aexecute_complex_task = AsyncMock(side_effect=mock_mechanics)
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -1882,7 +1882,7 @@ async def test_story_mode_persists_and_reuses_notes(setup_test_db, monkeypatch):
         mock_llm_instance.aexecute_complex_task = AsyncMock(side_effect=mock_story_mechanics)
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -1930,7 +1930,7 @@ async def test_notes_are_rotated_to_maximum_size(setup_test_db, monkeypatch):
         mock_llm_instance.aexecute_complex_task = AsyncMock(side_effect=mock_progression)
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -1956,9 +1956,7 @@ async def test_game_loop_slash_command_inventory(setup_test_db, monkeypatch):
         await db.commit()
 
         mock_llm_call = AsyncMock()
-        monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM", mock_llm_call
-        )
+        monkeypatch.setattr("backend.engine.turn.turn_manager.GameMasterLLM", mock_llm_call)
 
         # Act
         manager = GameTurnManager(db, "session-1", user)
@@ -1984,7 +1982,7 @@ async def test_process_turn_rejects_input_when_terminal_lock_active(setup_test_d
         monkeypatch.setattr(manager, "_is_input_locked", lambda: True)
 
         llm_ctor = AsyncMock()
-        monkeypatch.setattr("backend.api.routes.adventures.gameplay_logic.GameMasterLLM", llm_ctor)
+        monkeypatch.setattr("backend.engine.turn.turn_manager.GameMasterLLM", llm_ctor)
 
         chunks = []
         async for chunk in manager.process_turn("I attack"):
@@ -2205,12 +2203,10 @@ async def test_enemy_turn_no_damage_when_npc_damage_to_protagonist_disabled(
 
         # Ensure player starts combat and enemy turn resolves deterministically.
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.randint",
+            "backend.engine.turn.turn_manager.random.randint",
             lambda *_args, **_kwargs: 20,
         )
-        monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.random", lambda: 1.0
-        )
+        monkeypatch.setattr("backend.engine.turn.turn_manager.random.random", lambda: 1.0)
 
         async for _ in manager.process_turn("/fight RAT_ENEMY"):
             pass
@@ -2230,7 +2226,7 @@ async def test_combat_loot_take_moves_item_to_inventory(setup_test_db, monkeypat
 
         # Deterministic initiative so the player can act first.
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.randint",
+            "backend.engine.turn.turn_manager.random.randint",
             lambda *_args, **_kwargs: 20,
         )
 
@@ -2282,7 +2278,7 @@ async def test_combat_loot_done_spawns_visible_scene_loot_with_stale_overrides(
 
         manager = GameTurnManager(db, state.session_id, user)
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.randint",
+            "backend.engine.turn.turn_manager.random.randint",
             lambda *_args, **_kwargs: 20,
         )
 
@@ -2397,7 +2393,7 @@ async def test_debug_win_fight_uses_loot_phase_mechanism(setup_test_db, monkeypa
         manager = GameTurnManager(db, state.session_id, user)
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.randint",
+            "backend.engine.turn.turn_manager.random.randint",
             lambda *_args, **_kwargs: 20,
         )
 
@@ -2431,12 +2427,12 @@ async def test_combat_loot_done_emits_dropped_items_system_message(setup_test_db
 
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.randint",
+            "backend.engine.turn.turn_manager.random.randint",
             lambda *_args, **_kwargs: 20,
         )
 
@@ -2613,7 +2609,7 @@ async def test_combat_auto_triggers_from_gm_requested_attacks(setup_test_db, mon
 
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -2665,7 +2661,7 @@ async def test_enemy_requested_attacks_auto_trigger_even_when_player_damage_disa
 
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -2716,7 +2712,7 @@ async def test_enemy_requested_attacks_do_not_auto_trigger_when_npc_damage_disab
 
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -2738,7 +2734,7 @@ async def test_combat_special_event_damage_updates_player_hp_snapshot(setup_test
 
         # Deterministic initiative so the player acts first.
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.randint",
+            "backend.engine.turn.turn_manager.random.randint",
             lambda *_args, **_kwargs: 20,
         )
 
@@ -2765,7 +2761,7 @@ async def test_combat_special_event_damage_updates_player_hp_snapshot(setup_test
         # First random.random call enters special-event branch, second chooses damage event.
         rolls = iter([0.0, 0.0])
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.random", lambda: next(rolls, 1.0)
+            "backend.engine.turn.turn_manager.random.random", lambda: next(rolls, 1.0)
         )
 
         async for _ in manager.process_turn("/attack"):
@@ -2793,12 +2789,10 @@ async def test_combat_enemy_without_dexterity_uses_baseline_hit_modifier(
 
         # Ensure player starts, then force player miss and enemy hit with deterministic rolls.
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.randint",
+            "backend.engine.turn.turn_manager.random.randint",
             lambda *_args, **_kwargs: 20,
         )
-        monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.random", lambda: 1.0
-        )
+        monkeypatch.setattr("backend.engine.turn.turn_manager.random.random", lambda: 1.0)
 
         def fake_roll_attack(attacker, _hit_stat, target_ac, _damage_dice):
             is_enemy = getattr(attacker, "name", "") == "Giant Rat"
@@ -2867,7 +2861,7 @@ async def test_combat_consume_parses_description_healing_effect(setup_test_db, m
 
         # Ensure player starts; enemy turn after consume should not alter HP in this test.
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.randint",
+            "backend.engine.turn.turn_manager.random.randint",
             lambda *_args, **_kwargs: 20,
         )
         monkeypatch.setattr(
@@ -2885,9 +2879,7 @@ async def test_combat_consume_parses_description_healing_effect(setup_test_db, m
                 "damage_dice_str": "1d6",
             },
         )
-        monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.random", lambda: 1.0
-        )
+        monkeypatch.setattr("backend.engine.turn.turn_manager.random.random", lambda: 1.0)
 
         async for _ in manager.process_turn("/fight RAT_ENEMY"):
             pass
@@ -2933,7 +2925,7 @@ async def test_combat_consume_uses_explicit_resource_fields(setup_test_db, monke
 
         # Keep the turn deterministic and avoid special-event side effects.
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.randint",
+            "backend.engine.turn.turn_manager.random.randint",
             lambda *_args, **_kwargs: 20,
         )
         monkeypatch.setattr(
@@ -2951,9 +2943,7 @@ async def test_combat_consume_uses_explicit_resource_fields(setup_test_db, monke
                 "damage_dice_str": "1d6",
             },
         )
-        monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.random", lambda: 1.0
-        )
+        monkeypatch.setattr("backend.engine.turn.turn_manager.random.random", lambda: 1.0)
 
         async for _ in manager.process_turn("/fight RAT_ENEMY"):
             pass
@@ -2990,13 +2980,13 @@ async def test_combat_exit_run_triggers_gm_narrative_pass(setup_test_db, monkeyp
 
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
         # Start with deterministic player initiative.
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.randint",
+            "backend.engine.turn.turn_manager.random.randint",
             lambda *_args, **_kwargs: 20,
         )
 
@@ -3006,7 +2996,7 @@ async def test_combat_exit_run_triggers_gm_narrative_pass(setup_test_db, monkeyp
         # Deterministic successful escape.
         escape_rolls = iter([20, 1])
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.randint",
+            "backend.engine.turn.turn_manager.random.randint",
             lambda *_args, **_kwargs: next(escape_rolls, 20),
         )
 
@@ -3038,12 +3028,12 @@ async def test_combat_exit_loot_done_triggers_gm_narrative_pass(setup_test_db, m
 
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.randint",
+            "backend.engine.turn.turn_manager.random.randint",
             lambda *_args, **_kwargs: 20,
         )
 
@@ -3095,12 +3085,10 @@ async def test_combat_npc_stamina_logic_active(setup_test_db, monkeypatch):
 
         # Force player to act first, and player misses so fight continues
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.randint",
+            "backend.engine.turn.turn_manager.random.randint",
             lambda *_args, **_kwargs: 20,
         )
-        monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.random", lambda: 1.0
-        )
+        monkeypatch.setattr("backend.engine.turn.turn_manager.random.random", lambda: 1.0)
 
         # Player and enemy attack miss
         monkeypatch.setattr(
@@ -3158,12 +3146,10 @@ async def test_combat_npc_stamina_logic_inactive(setup_test_db, monkeypatch):
 
         # Force player to act first, and player misses so fight continues
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.randint",
+            "backend.engine.turn.turn_manager.random.randint",
             lambda *_args, **_kwargs: 20,
         )
-        monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.random", lambda: 1.0
-        )
+        monkeypatch.setattr("backend.engine.turn.turn_manager.random.random", lambda: 1.0)
 
         # Player and enemy attack miss
         monkeypatch.setattr(
@@ -3359,7 +3345,7 @@ async def test_quest_completion_accumulates_xp(setup_test_db, monkeypatch):
         mock_llm_instance.aexecute_complex_task = AsyncMock(side_effect=mock_progression)
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -3634,7 +3620,7 @@ async def test_opening_prologue_ignores_gm_scene_change(setup_test_db, monkeypat
 
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -3700,7 +3686,7 @@ async def test_game_loop_lookaround_exits(setup_test_db, monkeypatch):
 
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -3825,11 +3811,11 @@ async def test_game_loop_scene_change_auto_appends_narrative_exits(setup_test_db
 
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.SessionCheckpointService.create_checkpoint",
+            "backend.engine.turn.turn_manager.SessionCheckpointService.create_checkpoint",
             AsyncMock(
                 return_value=SimpleNamespace(id=1, trigger_reason="SCENE_CHANGE", created_at=None)
             ),
@@ -4360,7 +4346,7 @@ async def test_off_scene_rule_unlock_flow_unlocks_container_globally(setup_test_
 
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 

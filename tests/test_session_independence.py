@@ -3,9 +3,9 @@
 from httpx import AsyncClient
 from sqlalchemy import select
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.session_adventure import SESSION_MANIFEST_SNAPSHOT_KEY
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.game_session import GameSession
 from backend.models.session_state import SessionState

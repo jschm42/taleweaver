@@ -2,7 +2,6 @@
 
 import pytest
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.blueprint import analyze_blueprint
 from backend.engine.combat.special_attacks import (
     heals_ally,
@@ -11,6 +10,7 @@ from backend.engine.combat.special_attacks import (
 )
 from backend.engine.combat.weapons import normalize_weapon_config
 from backend.engine.party.party_state import PARTY_KEY
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.world_entity import WorldEntity
 from tests.conftest import TestSessionLocal
 from tests.test_combat_encounters import SESSION_ID, _patch_dice, _play, _seed

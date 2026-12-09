@@ -2,8 +2,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.rules.rule_engine import GameEvent
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
@@ -216,7 +216,7 @@ async def test_combat_npc_equipment_stats_bonus(setup_test_db, monkeypatch):
 
         mock_llm_instance.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 
@@ -255,7 +255,7 @@ async def test_weapon_cost_consumption_mana_vs_stamina(setup_test_db, monkeypatc
 
         mock_llm.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm,
         )
 
@@ -333,7 +333,7 @@ async def test_special_actions_fixed_vs_rolled(setup_test_db, monkeypatch):
 
         mock_llm.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm,
         )
 
@@ -350,9 +350,7 @@ async def test_special_actions_fixed_vs_rolled(setup_test_db, monkeypatch):
         )
 
         # Stub random.random to return 0.9 to avoid triggering random combat events
-        monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.random", lambda: 0.9
-        )
+        monkeypatch.setattr("backend.engine.turn.turn_manager.random.random", lambda: 0.9)
 
         manager = GameTurnManager(db, "session-combat", user)
 
@@ -411,7 +409,7 @@ async def test_special_action_unlock_conditions(setup_test_db, monkeypatch):
 
         mock_llm.stream_simple_task = AsyncMock(return_value=mock_stream())
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm,
         )
 

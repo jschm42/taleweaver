@@ -3,7 +3,6 @@
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.api.routes.adventures.manifest_export import serialize_exit
 from backend.engine.interaction.trigger_service import TriggerService
 from backend.engine.party import follow
@@ -11,6 +10,7 @@ from backend.engine.party.follow import bring_companion_along
 from backend.engine.party.party_start import sync_starting_party_rows
 from backend.engine.party.party_state import PARTY_KEY
 from backend.engine.rules.rule_engine import EntityMovement, GameEvent
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState

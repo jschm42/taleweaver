@@ -2,8 +2,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.core.auth import get_password_hash
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
@@ -149,7 +149,7 @@ async def test_generate_prompt_suggestions_returns_and_persists_three_items(
             return_value='["Examine floor scratches now", "Ask Guide Rowan quietly", "Wait and steady breathing"]'
         )
         monkeypatch.setattr(
-            "backend.api.routes.adventures.turn_suggestions.GameMasterLLM",
+            "backend.engine.turn.turn_suggestions.GameMasterLLM",
             lambda *args, **kwargs: llm_mock,
         )
 
@@ -176,7 +176,7 @@ async def test_generate_prompt_suggestions_supports_up_to_five_items(setup_test_
             return_value='["Examine floor scratches", "Ask Guide Rowan quietly", "Search Lantern carefully", "Inspect archway exit", "Listen closely to sounds"]'
         )
         monkeypatch.setattr(
-            "backend.api.routes.adventures.turn_suggestions.GameMasterLLM",
+            "backend.engine.turn.turn_suggestions.GameMasterLLM",
             lambda *args, **kwargs: llm_mock,
         )
 

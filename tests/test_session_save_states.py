@@ -2,7 +2,6 @@
 
 from sqlalchemy import select
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.interaction.trigger_service import TriggerService
 from backend.engine.sessions.session_checkpoint_service import (
     MAX_CHECKPOINTS_PER_SESSION,
@@ -12,6 +11,7 @@ from backend.engine.sessions.session_checkpoint_service import (
     REASON_SEQUENCE_CHANGE,
     SessionCheckpointService,
 )
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.chat import ChatMessage
 from backend.models.session_checkpoint import SessionCheckpoint
 from backend.models.world_entity import WorldEntity, WorldScene

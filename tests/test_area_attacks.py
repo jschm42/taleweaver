@@ -2,7 +2,6 @@
 
 import pytest
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.blueprint.converters import ability_area
 from backend.engine.combat.area_attacks import (
     describe_area_result,
@@ -11,6 +10,7 @@ from backend.engine.combat.area_attacks import (
     select_area_targets,
 )
 from backend.engine.combat.special_attacks import normalize_special_action
+from backend.engine.turn.turn_manager import GameTurnManager
 from tests.test_combat_encounters import SESSION_ID, _patch_dice, _play, _seed
 from tests.test_special_attacks_engine import _combatant
 

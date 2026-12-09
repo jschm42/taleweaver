@@ -6,10 +6,10 @@
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.debug_commands.debug_engine import DebugEngine
 from backend.engine.rules.rule_engine import EntityMovement, GameEvent, WorldEntityUpdate
 from backend.engine.sessions.memory_manager import MemoryManager
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState

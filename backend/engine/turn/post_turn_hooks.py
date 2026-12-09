@@ -20,7 +20,7 @@ from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.turn.combat.context import system_event
 
 if TYPE_CHECKING:
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+    from backend.engine.turn.turn_manager import GameTurnManager
 
 logger = logging.getLogger(__name__)
 

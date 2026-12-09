@@ -9,13 +9,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.adventures.chat_history import HistoryPage, load_history_page
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
-from backend.api.routes.adventures.out_of_turn_progress import (
-    TERMINAL_STATUSES,
-)
 from backend.core.config import settings
 from backend.engine.interaction.map_engine import MapEngine, load_map_exits
 from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.turn.out_of_turn_progress import (
+    TERMINAL_STATUSES,
+)
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.chat import ChatMessage
@@ -149,11 +149,11 @@ async def apply_pending_sequence_progress(
     for seq_msg in seq_messages:
         db.add(ChatMessage(session_id=state.session_id, role="system", content=seq_msg))
     session_status = state.session.status if state.session else None
-    from backend.api.routes.adventures.out_of_turn_progress import last_sequence_ends_adventure
     from backend.engine.sessions.campaign_continuation import (
         campaign_continues,
         take_to_be_continued_note,
     )
+    from backend.engine.turn.out_of_turn_progress import last_sequence_ends_adventure
 
     all_completed = last_sequence_ends_adventure(adventure, state)
     if all_completed and state.is_completed is not True and await campaign_continues(db, state):

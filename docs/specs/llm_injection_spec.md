@@ -6,7 +6,7 @@ This document specifies the exact structure of Large Language Model (LLM) prompt
 
 ## 1. Multi-Pass Turn Pipeline Overview
 
-Every player message runs through `GameTurnManager` (`backend/api/routes/adventures/gameplay_logic.py`), with shared building blocks in `turn_pass_flow.py` (guardrail chain, turn clock) and `turn_prompt_layout.py` (message layout). The full engine-side description, including every guardrail and state block, is kept in `.claude/rules/architecture.md` (section 2); this document focuses on what the LLM sees.
+Every player message runs through `GameTurnManager` (`backend/engine/turn/turn_manager.py`), with shared building blocks in `turn_pass_flow.py` (guardrail chain, turn clock) and `turn_prompt_layout.py` (message layout). The full engine-side description, including every guardrail and state block, is kept in `.claude/rules/architecture.md` (section 2); this document focuses on what the LLM sees.
 
 ```
 Player Message

@@ -2,8 +2,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.rules.rule_engine import ExitUpdate, GameEvent, WorldEntityUpdate
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
@@ -356,7 +356,7 @@ async def test_rule_violations_modify_narrative_description(setup_test_db, monke
 
         mock_llm_instance.stream_simple_task = AsyncMock(side_effect=mock_stream)
         monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.GameMasterLLM",
+            "backend.engine.turn.turn_manager.GameMasterLLM",
             lambda *args, **kwargs: mock_llm_instance,
         )
 

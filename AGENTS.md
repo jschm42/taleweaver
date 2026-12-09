@@ -14,7 +14,7 @@ Welcome to the TaleWeaver workspace! This file is the entry point for every codi
 
 1. **Clean Code & Modularity (No Monster Files)**:
    - Target module size is **< 400 lines** (max warning threshold: 600 lines).
-   - **Never dump new features or monolithic code directly into existing oversized files** (`editor.py`, `gameplay_logic.py`, `templates.py`, `turn_interactions.py`, `llm_router.py`, etc.).
+   - **Never dump new features or monolithic code directly into existing oversized files** (`editor.py`, `turn_manager.py`, `templates.py`, `turn_interactions.py`, `llm_router.py`, etc.).
    - Extract domain logic, database operations, or state handlers into separate service modules, subpackages, or helper classes.
 
 2. **Control Flow Complexity & Flat Nesting**:

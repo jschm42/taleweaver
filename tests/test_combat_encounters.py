@@ -2,7 +2,7 @@
 
 import pytest
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
@@ -84,10 +84,8 @@ async def _seed(db, special_actions=None):
 
 
 def _patch_dice(monkeypatch, roll=MISS):
-    monkeypatch.setattr(
-        "backend.api.routes.adventures.gameplay_logic.random.randint", lambda *_a, **_k: 20
-    )
-    monkeypatch.setattr("backend.api.routes.adventures.gameplay_logic.random.random", lambda: 1.0)
+    monkeypatch.setattr("backend.engine.turn.turn_manager.random.randint", lambda *_a, **_k: 20)
+    monkeypatch.setattr("backend.engine.turn.turn_manager.random.random", lambda: 1.0)
     monkeypatch.setattr(
         "backend.engine.rules.skill_check.roll_attack", lambda *_a, **_k: dict(roll)
     )
@@ -219,9 +217,7 @@ async def test_npc_special_attack_can_drain_player(setup_test_db, monkeypatch):
         }]}  # fmt: skip
         await db.commit()
         _patch_dice(monkeypatch)
-        monkeypatch.setattr(
-            "backend.api.routes.adventures.gameplay_logic.random.random", lambda: 0.0
-        )
+        monkeypatch.setattr("backend.engine.turn.turn_manager.random.random", lambda: 0.0)
         monkeypatch.setattr("backend.engine.combat.special_attacks.random.randint", lambda *_a: 19)
         manager = GameTurnManager(db, SESSION_ID, user)
         await _play(manager, "/fight GOBLIN")

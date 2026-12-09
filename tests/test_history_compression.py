@@ -2,8 +2,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.turn.turn_helpers import TurnSessionStateHelper
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.chat import ChatMessage
 from backend.models.session_state import SessionState
 from backend.models.user import User
@@ -105,9 +105,7 @@ async def test_compress_history_if_needed_triggers_compression():
         return_value="The hero entered a glowing cave and gathered sweet-smelling mushrooms."
     )
 
-    with patch(
-        "backend.api.routes.adventures.gameplay_logic.GameMasterLLM", return_value=mock_llm_instance
-    ):
+    with patch("backend.engine.turn.turn_manager.GameMasterLLM", return_value=mock_llm_instance):
         events = []
         async for ev in GameTurnManager._compress_history_if_needed(manager):
             events.append(ev)
@@ -231,9 +229,7 @@ async def test_compress_history_ignores_license_and_system_intro_messages():
     mock_llm_instance = MagicMock()
     mock_llm_instance.aexecute_simple_task = AsyncMock(side_effect=mock_execute)
 
-    with patch(
-        "backend.api.routes.adventures.gameplay_logic.GameMasterLLM", return_value=mock_llm_instance
-    ):
+    with patch("backend.engine.turn.turn_manager.GameMasterLLM", return_value=mock_llm_instance):
         events = []
         async for ev in GameTurnManager._compress_history_if_needed(manager):
             events.append(ev)

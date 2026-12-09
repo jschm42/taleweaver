@@ -5,9 +5,9 @@ import json
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.core.config import settings
 from backend.engine.debug_commands.debug_script_command import debug_report
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.chat import ChatMessage
 from tests.test_game_loop import _seed_game_context
 

@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.audio.audio_state import apply_audio_ops, read_audio_state
 from backend.engine.rules.rule_engine import GameEvent
 from backend.engine.scripting.context import GameContext
@@ -14,6 +13,7 @@ from backend.engine.scripting.narration_skip import (
     store_skip_narration,
     take_skip_narration,
 )
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.chat import ChatMessage
 from backend.models.session_state import SessionState
 from tests.conftest import TestSessionLocal
@@ -47,9 +47,7 @@ async def test_turn_after_skip_request_has_no_narration(setup_test_db, monkeypat
         yield MagicMock(choices=[MagicMock(delta=MagicMock(content="Bram grumbles at you."))])
 
     llm.stream_simple_task = AsyncMock(side_effect=stream)
-    monkeypatch.setattr(
-        "backend.api.routes.adventures.gameplay_logic.GameMasterLLM", lambda *a, **k: llm
-    )
+    monkeypatch.setattr("backend.engine.turn.turn_manager.GameMasterLLM", lambda *a, **k: llm)
 
     async with TestSessionLocal() as db:
         user, _adv, _avatar, _state = await _seed_game_context(db)
@@ -133,9 +131,7 @@ async def test_speech_stop_reaches_the_client_before_the_narration(setup_test_db
         yield MagicMock(choices=[MagicMock(delta=MagicMock(content="Bram grumbles at you."))])
 
     llm.stream_simple_task = AsyncMock(side_effect=stream)
-    monkeypatch.setattr(
-        "backend.api.routes.adventures.gameplay_logic.GameMasterLLM", lambda *a, **k: llm
-    )
+    monkeypatch.setattr("backend.engine.turn.turn_manager.GameMasterLLM", lambda *a, **k: llm)
 
     async with TestSessionLocal() as db:
         user, _adv, _avatar, _state = await _seed_game_context(db)

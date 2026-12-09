@@ -279,7 +279,7 @@ async def _finalize_and_fetch_cutscene(auth_client, template_id: str, status: st
     from sqlalchemy import select
     from sqlalchemy.orm import selectinload
 
-    from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+    from backend.engine.turn.turn_manager import GameTurnManager
 
     start = await auth_client.post(
         f"/api/adventures/{template_id}/sessions/start", headers=_headers("ender")

@@ -756,7 +756,7 @@ async def test_terminal_epilogue_completed_updates_chat_flags(client: AsyncClien
         return "The Game Master congratulates you and reads the final report."
 
     monkeypatch.setattr(
-        "backend.api.routes.adventures.gameplay_logic.GameTurnManager._generate_terminal_epilogue_text",
+        "backend.engine.turn.turn_manager.GameTurnManager._generate_terminal_epilogue_text",
         fake_epilogue,
     )
 
@@ -820,7 +820,7 @@ async def test_terminal_epilogue_game_over_locks_input(client: AsyncClient, monk
         return "The Game Master shares a compassionate closing report."
 
     monkeypatch.setattr(
-        "backend.api.routes.adventures.gameplay_logic.GameTurnManager._generate_terminal_epilogue_text",
+        "backend.engine.turn.turn_manager.GameTurnManager._generate_terminal_epilogue_text",
         fake_epilogue,
     )
 
@@ -4224,7 +4224,7 @@ async def test_terminal_epilogue_clears_the_fight_that_ended_the_adventure(
         return "The Game Master closes the tale of the fallen hero."
 
     monkeypatch.setattr(
-        "backend.api.routes.adventures.gameplay_logic.GameTurnManager._generate_terminal_epilogue_text",
+        "backend.engine.turn.turn_manager.GameTurnManager._generate_terminal_epilogue_text",
         fake_epilogue,
     )
     before = (await client.get(f"/api/adventures/{ids['game_id']}/chat")).json()

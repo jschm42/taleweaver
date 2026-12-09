@@ -5,7 +5,6 @@ import io
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.blueprint import analyze_blueprint
 from backend.engine.blueprint.converters import main_attack
 from backend.engine.combat.npc_attack import (
@@ -14,6 +13,7 @@ from backend.engine.combat.npc_attack import (
     npc_stat_columns,
 )
 from backend.engine.turn.combat.attacks import attack_event_data
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User
 from backend.models.world_entity import WorldEntity, WorldScene

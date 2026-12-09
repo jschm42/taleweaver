@@ -5,7 +5,6 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.core.world_validator import validate_adventure
 from backend.engine.blueprint import analyze_blueprint
 from backend.engine.blueprint.merge import apply_blueprint
@@ -22,6 +21,7 @@ from backend.engine.rules.fast_travel import (
 from backend.engine.rules.game_clock import CLOCK_STATE_KEY
 from backend.engine.rules.travel_time import advance_travel_time, format_duration, travel_note
 from backend.engine.scripting import GameContext
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.chat import ChatMessage
 from backend.models.world_entity import WorldExit, WorldScene
@@ -273,7 +273,7 @@ async def _travel(user, db, command):
 
 @pytest.mark.asyncio
 async def test_fast_travel_walks_the_route_and_adds_the_travel_time(setup_test_db, monkeypatch):
-    monkeypatch.setattr("backend.api.routes.adventures.fast_travel.narrate_arrival", _no_narration)
+    monkeypatch.setattr("backend.engine.turn.fast_travel.narrate_arrival", _no_narration)
     async with TestSessionLocal() as db:
         # Arrange
         user = await _seed_world(db)
@@ -290,7 +290,7 @@ async def test_fast_travel_walks_the_route_and_adds_the_travel_time(setup_test_d
 
 @pytest.mark.asyncio
 async def test_fast_travel_stops_when_something_happens_on_the_way(setup_test_db, monkeypatch):
-    monkeypatch.setattr("backend.api.routes.adventures.fast_travel.narrate_arrival", _no_narration)
+    monkeypatch.setattr("backend.engine.turn.fast_travel.narrate_arrival", _no_narration)
     async with TestSessionLocal() as db:
         # Arrange
         user = await _seed_world(db, road_text="A wolf blocks the road.")
@@ -322,7 +322,7 @@ async def test_fast_travel_stops_when_something_happens_on_the_way(setup_test_db
 async def test_fast_travel_refusals_leave_the_player_in_place(
     setup_test_db, monkeypatch, kwargs, command, expected
 ):
-    monkeypatch.setattr("backend.api.routes.adventures.fast_travel.narrate_arrival", _no_narration)
+    monkeypatch.setattr("backend.engine.turn.fast_travel.narrate_arrival", _no_narration)
     async with TestSessionLocal() as db:
         # Arrange
         user = await _seed_world(db, **kwargs)
@@ -339,9 +339,7 @@ async def test_fast_travel_refusals_leave_the_player_in_place(
 
 @pytest.mark.asyncio
 async def test_traverse_exit_adds_travel_time_and_unlocks_a_visit_point(setup_test_db, monkeypatch):
-    monkeypatch.setattr(
-        "backend.api.routes.adventures.turn_interactions.narrate_arrival", _no_narration
-    )
+    monkeypatch.setattr("backend.engine.turn.turn_interactions.narrate_arrival", _no_narration)
     async with TestSessionLocal() as db:
         # Arrange
         user = await _seed_world(db, unlocked=())
@@ -394,9 +392,7 @@ async def _state(db):
 
 @pytest.mark.asyncio
 async def test_crossing_a_region_border_runs_the_section_triggers(setup_test_db, monkeypatch):
-    monkeypatch.setattr(
-        "backend.api.routes.adventures.turn_interactions.narrate_arrival", _no_narration
-    )
+    monkeypatch.setattr("backend.engine.turn.turn_interactions.narrate_arrival", _no_narration)
     async with TestSessionLocal() as db:
         # Arrange: START lies in HARBOR, ROAD in WILDS.
         user = await _seed_world(db)
@@ -428,9 +424,7 @@ async def test_crossing_a_region_border_runs_the_section_triggers(setup_test_db,
 
 @pytest.mark.asyncio
 async def test_a_scene_without_a_region_crosses_no_border(setup_test_db, monkeypatch):
-    monkeypatch.setattr(
-        "backend.api.routes.adventures.turn_interactions.narrate_arrival", _no_narration
-    )
+    monkeypatch.setattr("backend.engine.turn.turn_interactions.narrate_arrival", _no_narration)
     async with TestSessionLocal() as db:
         # Arrange: ROAD has no region, like a scene created at runtime (dynamic zone).
         user = await _seed_world(db)

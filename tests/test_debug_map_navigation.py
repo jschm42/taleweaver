@@ -1,6 +1,6 @@
 """Debug world map actions: ``/debug goto SCENE`` and ``/debug open_exit EXIT_ID``."""
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.world_entity import WorldExit, WorldScene
 from tests.test_game_loop import _seed_game_context
 

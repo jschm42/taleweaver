@@ -7,7 +7,6 @@ from sqlalchemy import select
 
 from backend.api.routes.adventures import dialog_service
 from backend.api.routes.adventures.dialog_service import DialogChoiceResolver
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.rules.rule_engine import GameEvent
 from backend.engine.scripting.context import GameContext
 from backend.engine.scripting.dialog import pending_dialog
@@ -19,6 +18,7 @@ from backend.engine.scripting.gm_directions import (
 from backend.engine.scripting.npc_directions import NPCDirectionMixin
 from backend.engine.scripting.runner import ScriptRunner
 from backend.engine.turn.after_narration import run_after_narration
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.chat import ChatMessage
 from tests.conftest import TestSessionLocal
 from tests.test_game_loop import _seed_game_context
@@ -139,9 +139,7 @@ async def test_turn_narration_comes_before_the_callback(setup_test_db, monkeypat
         yield MagicMock(choices=[MagicMock(delta=MagicMock(content="Bram grumbles at you."))])
 
     llm.stream_simple_task = AsyncMock(side_effect=stream)
-    monkeypatch.setattr(
-        "backend.api.routes.adventures.gameplay_logic.GameMasterLLM", lambda *a, **k: llm
-    )
+    monkeypatch.setattr("backend.engine.turn.turn_manager.GameMasterLLM", lambda *a, **k: llm)
 
     async with TestSessionLocal() as db:
         manager = await _manager(db)

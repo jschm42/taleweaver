@@ -2,7 +2,6 @@
 
 import pytest
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.party.companion_inventory import GIVE, transfer_companion_items
 from backend.engine.party.companion_loadout import (
     equip_companion,
@@ -18,6 +17,7 @@ from backend.engine.party.equipment import (
     unequip_slot,
 )
 from backend.engine.party.party_state import PARTY_KEY, read_party
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.world_entity import WorldEntity
 from tests.conftest import TestSessionLocal
 from tests.test_combat_encounters import SESSION_ID as ARENA_SESSION

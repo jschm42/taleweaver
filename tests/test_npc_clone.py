@@ -3,9 +3,9 @@
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.gameplay_logic import GameTurnManager
 from backend.engine.scripting.context import GameContext
 from backend.engine.scripting.runner import ScriptRunner
+from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
@@ -98,10 +98,8 @@ async def _seed(db):
 
 @pytest.mark.asyncio
 async def test_cloned_pack_is_stored_fresh_and_fights_together(setup_test_db, monkeypatch):
-    monkeypatch.setattr(
-        "backend.api.routes.adventures.gameplay_logic.random.randint", lambda *_a, **_k: 20
-    )
-    monkeypatch.setattr("backend.api.routes.adventures.gameplay_logic.random.random", lambda: 1.0)
+    monkeypatch.setattr("backend.engine.turn.turn_manager.random.randint", lambda *_a, **_k: 20)
+    monkeypatch.setattr("backend.engine.turn.turn_manager.random.random", lambda: 1.0)
     monkeypatch.setattr(
         "backend.engine.rules.skill_check.roll_attack", lambda *_a, **_k: dict(MISS)
     )

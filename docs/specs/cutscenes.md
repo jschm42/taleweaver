@@ -53,7 +53,7 @@ cut-scene that is already waiting is not queued again.
   (linear advance) and the script/activation start path queue `start_cutscene_id` **first**,
   before the chapter's start hook runs, so a chapter intro plays before cut-scenes its start
   script queued.
-- The adventure ends (`completed` or `game_over`): `gameplay_logic._finalize_session` queues
+- The adventure ends (`completed` or `game_over`): `turn_manager._finalize_session` queues
   `win_cutscene_id` or `game_over_cutscene_id`. On the client, `useGameProgressState` holds
   the terminal epilogue and ending card (`holdEnding`) until any lost-fight combat dialog and
   any queued cut-scene (`useCutscenePlayer.isBlocking`) have finished.

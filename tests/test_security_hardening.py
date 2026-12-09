@@ -158,7 +158,7 @@ def test_diagnose_provider_error_does_not_expose_raw_exception_text():
 
 
 def test_friendly_llm_error_message_does_not_expose_raw_exception_text():
-    from backend.api.routes.adventures.gameplay_logic import _friendly_llm_error_message
+    from backend.engine.turn.turn_manager import _friendly_llm_error_message
 
     sensitive_exc = Exception(
         "Connection refused to internal proxy https://internal-vault.svc.cluster.local:8200/v1/token"

@@ -2,9 +2,9 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
-from backend.api.routes.adventures import gameplay_logic
 from backend.core.auth import create_access_token
 from backend.core.database import get_db
+from backend.engine.turn import turn_manager
 from backend.main import app
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
@@ -98,7 +98,7 @@ async def test_pickup_trigger_chains_llm_pass(
         prompts.append(user_msg)
         yield 'event: final\ndata: {"status": "success"}\n\n'
 
-    monkeypatch.setattr(gameplay_logic.GameTurnManager, "_run_llm_cycle", fake_cycle)
+    monkeypatch.setattr(turn_manager.GameTurnManager, "_run_llm_cycle", fake_cycle)
 
     username = f"pickup_user_{len(prompts)}_{expect_text[:4] or 'x'}_{trigger['mode'] if trigger else 'none'}"
     template_id = await _seed_template(username, trigger)

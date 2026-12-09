@@ -28,9 +28,6 @@ from backend.api.routes.adventures.chat_snapshot import (
     resolve_prompt_suggestions,
 )
 from backend.api.routes.adventures.dialog_routes import ensure_no_pending_dialog
-from backend.api.routes.adventures.gameplay_logic import (
-    GameTurnManager,
-)
 from backend.api.routes.adventures.schemas import (
     ChatRequest,
     ChatResponse,
@@ -81,6 +78,9 @@ from backend.engine.sessions.audio_snapshot import build_audio_snapshot
 from backend.engine.sessions.scene_entry import enter_scene
 from backend.engine.sessions.session_adventure import load_session_adventure
 from backend.engine.turn.script_llm import make_script_llm_asker
+from backend.engine.turn.turn_manager import (
+    GameTurnManager,
+)
 from backend.engine.world.exit_labels import exit_sentence_name
 from backend.models.avatar import Avatar
 from backend.models.chat import ChatMessage
@@ -299,6 +299,15 @@ async def create_terminal_epilogue(
 ):
     """Creates the one-time terminal epilogue for completed or game-over sessions."""
     manager = GameTurnManager(db, game_id, current_user)
+    if not await manager.initialize():
+        raise HTTPException(status_code=404, detail="Game session not found.")
+    if not manager.state or not manager.state.session:
+        raise HTTPException(status_code=404, detail="Session state not found.")
+    if manager.state.session.status not in {"completed", "game_over"}:
+        raise HTTPException(
+            status_code=400,
+            detail="Terminal epilogue is only available for completed or game-over sessions.",
+        )
     return await cast(Any, manager).create_terminal_epilogue(language=payload.language)
 
 
