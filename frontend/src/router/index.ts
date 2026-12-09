@@ -110,6 +110,17 @@ const router = createRouter({
       component: () => import('@/views/SetupView.vue'),
     },
     {
+      // Suno's OAuth redirect target (it accepts loopback /callback URIs only); hands the
+      // code and state on to the backend, which stores the tokens and returns to /admin.
+      path: '/callback',
+      name: 'suno-callback',
+      component: () => import('@/views/ErrorView.vue'),
+      beforeEnter: () => {
+        window.location.replace(`/api/settings/audio/suno/oauth/callback${window.location.search}`)
+        return false
+      },
+    },
+    {
       path: '/error',
       name: 'error',
       component: () => import('@/views/ErrorView.vue'),
@@ -126,6 +137,7 @@ const PUBLIC_ROUTE_NAMES = new Set([
   'error',
   'reset-password',
   'oauth-consent',
+  'suno-callback',
 ])
 
 export function isPublicRoute(name: unknown): boolean {

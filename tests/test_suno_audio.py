@@ -312,6 +312,9 @@ async def test_oauth_endpoints_connect_and_disconnect(auth_client, monkeypatch):
     async def handler(request: httpx.Request) -> httpx.Response:
         url = str(request.url)
         if url == suno_oauth.SUNO_REGISTRATION_ENDPOINT:
+            uris = json.loads(request.content)["redirect_uris"]
+            if uris != ["http://127.0.0.1:5173/callback"]:
+                return httpx.Response(400, json={"error": "invalid_redirect_uri"})
             return httpx.Response(201, json={"client_id": "api-client"})
         if url == suno_oauth.SUNO_TOKEN_ENDPOINT:
             form = urllib.parse.parse_qs(request.content.decode())
@@ -324,9 +327,13 @@ async def test_oauth_endpoints_connect_and_disconnect(auth_client, monkeypatch):
 
     _patch_httpx(monkeypatch, suno_connection, handler)
 
-    start = await auth_client.get("/api/settings/audio/suno/oauth/start")
+    start = await auth_client.get(
+        "/api/settings/audio/suno/oauth/start", params={"origin": "http://localhost:5173"}
+    )
     assert start.status_code == 200
-    state = urllib.parse.parse_qs(urllib.parse.urlparse(start.json()["url"]).query)["state"][0]
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(start.json()["url"]).query)
+    assert query["redirect_uri"] == ["http://127.0.0.1:5173/callback"]
+    state = query["state"][0]
 
     callback = await auth_client.get(
         f"/api/settings/audio/suno/oauth/callback?code=c&state={state}", follow_redirects=False
@@ -346,3 +353,30 @@ async def test_oauth_endpoints_connect_and_disconnect(auth_client, monkeypatch):
 
     disconnected = await auth_client.post("/api/settings/audio/suno/oauth/disconnect")
     assert disconnected.json()["is_suno_connected"] is False
+
+
+def test_redirect_candidates_prefer_the_browsers_own_loopback_host():
+    assert suno_connection.redirect_candidates("http://127.0.0.1:8000") == [
+        "http://127.0.0.1:8000/callback",
+        "http://localhost:8000/callback",
+    ]
+    assert suno_connection.redirect_candidates("https://tw.example.org") == [
+        "https://tw.example.org/callback"
+    ]
+    with pytest.raises(ValueError, match="https or localhost"):
+        suno_connection.redirect_candidates("http://192.168.1.20:8000")
+
+
+@pytest.mark.asyncio
+async def test_start_reports_every_refused_redirect_uri(auth_client, monkeypatch):
+    _patch_httpx(
+        monkeypatch,
+        suno_connection,
+        lambda r: httpx.Response(400, json={"error": "invalid_redirect_uri"}),
+    )
+    start = await auth_client.get(
+        "/api/settings/audio/suno/oauth/start", params={"origin": "http://localhost:5173"}
+    )
+    assert start.status_code == 502
+    assert "http://localhost:5173/callback" in start.json()["detail"]
+    assert "http://127.0.0.1:5173/callback" in start.json()["detail"]

@@ -115,8 +115,12 @@ class AudioProvider(Protocol):
   `/api/settings/audio/suno/oauth/{start,callback,disconnect}`): discovery from the MCP server's
   protected resource metadata (RFC 9728) and the authorization server metadata (RFC 8414), with
   the known Suno endpoints as fallback; dynamic client registration (RFC 7591, public client,
-  re-registered when the callback URL changes); PKCE S256 with the verifier only encrypted inside
-  the signed `state`; `resource` (RFC 8707) on every authorize and token request. Tokens are
+  re-registered when the redirect URI changes). Suno refuses redirect URIs on the app's API path,
+  so the redirect URI is built from the admin's browser origin (`start?origin=`): loopback origins
+  offer `http://<own host>:<port>/callback`, then the other of `localhost` / `127.0.0.1`; https
+  origins offer `https://<host>/callback`; plain http on another host is refused with a hint.
+  `/callback` is a frontend route that forwards code and state to the API callback. PKCE S256
+  with the verifier only encrypted inside the signed `state`; `resource` (RFC 8707) on every authorize and token request. Tokens are
   stored Fernet-encrypted in `ServerSettings.audio_settings`; an expiring or refused access token
   is refreshed under a lock and the (possibly rotated) refresh token is written back at once.
 * `AudioSettings.provider` is `Literal["comfyui", "lyria", "suno"]` plus `lyria_clip_model` /
