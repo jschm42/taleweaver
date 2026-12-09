@@ -1,7 +1,9 @@
-"""Unit tests for Suno MCP audio provider integration and Suno Account OAuth."""
+"""Suno MCP audio provider and Suno account OAuth (all HTTP mocked)."""
 
 import base64
+import json
 import time
+import urllib.parse
 from unittest.mock import AsyncMock
 
 import httpx
@@ -13,374 +15,329 @@ from backend.core.audio_settings import (
     normalize_audio_settings,
     public_audio_settings,
 )
+from backend.core.global_settings import read_server_settings
 from backend.core.security import encryption_util
-from backend.engine.audio import audio_providers, suno_audio, suno_oauth
+from backend.engine.audio import audio_providers, suno_audio, suno_connection, suno_oauth
 from backend.engine.audio.audio_test_runs import check_provider_ready
 from backend.engine.audio.comfyui_audio import AudioResult
+from tests.server_settings_helpers import seed_server_settings
+
+MCP_URL = "https://api.suno.com/mcp"
+AS_URL = "https://auth.suno.example"
+REAL_ASYNC_CLIENT = httpx.AsyncClient
 
 
-def test_suno_settings_normalization_and_public_view():
-    enc_token = encryption_util.encrypt_key("secret-access-token")
-    enc_refresh = encryption_util.encrypt_key("secret-refresh-token")
+def _patch_httpx(monkeypatch, module, handler):
+    transport = httpx.MockTransport(handler)
+    monkeypatch.setattr(
+        module.httpx, "AsyncClient", lambda *args, **kwargs: REAL_ASYNC_CLIENT(transport=transport)
+    )
+
+
+def _rpc(request_id, result, headers=None):
+    return httpx.Response(
+        200, json={"jsonrpc": "2.0", "id": request_id, "result": result}, headers=headers
+    )
+
+
+class FakeSunoMcp:
+    """Mimics the Suno MCP server: session handshake, tools and the audio CDN."""
+
+    def __init__(self, download_answers=None, wait_statuses=None):
+        self.calls: list[tuple[str, dict]] = []
+        self.download_answers = list(download_answers or [{"url": "https://cdn1.suno.ai/a.mp3"}])
+        self.wait_statuses = list(wait_statuses or ["complete"])
+        self.initialized = False
+
+    async def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.host == "cdn1.suno.ai":
+            return httpx.Response(200, content=b"mp3-bytes", headers={"content-type": "audio/mpeg"})
+        assert request.headers["authorization"] == "Bearer test-token"
+        body = json.loads(request.content)
+        method = body.get("method")
+        if method == "initialize":
+            return _rpc(body["id"], {"protocolVersion": "2025-06-18"}, {"Mcp-Session-Id": "s-1"})
+        assert request.headers.get("mcp-session-id") == "s-1"
+        assert request.headers.get("mcp-protocol-version") == "2025-06-18"
+        if method == "notifications/initialized":
+            self.initialized = True
+            return httpx.Response(202)
+        assert self.initialized
+        if method == "tools/list":
+            names = ["audio-create", "audio-wait", "audio-download", "audio-retrieve"]
+            return _rpc(body["id"], {"tools": [{"name": n} for n in names]})
+        return self._tool_call(body)
+
+    def _tool_call(self, body: dict) -> httpx.Response:
+        name, args = body["params"]["name"], body["params"]["arguments"]
+        self.calls.append((name, args))
+        if name == "audio-create":
+            return _rpc(body["id"], {"structuredContent": {"clip_ids": ["clip-1", "clip-2"]}})
+        if name == "audio-wait":
+            return _rpc(body["id"], {"structuredContent": {"status": self.wait_statuses.pop(0)}})
+        text = json.dumps(self.download_answers.pop(0))
+        return _rpc(body["id"], {"content": [{"type": "text", "text": text}]})
+
+
+def test_settings_public_view_hides_tokens_and_drops_v4():
     raw = {
         "enabled": True,
         "provider": "suno",
-        "suno_url": "https://api.suno.com/mcp",
         "suno_model": "v4",
-        "suno_timeout": 240,
         "suno_client_id": "client-123",
-        "suno_access_token_encrypted": enc_token,
-        "suno_refresh_token_encrypted": enc_refresh,
+        "suno_access_token_encrypted": encryption_util.encrypt_key("secret"),
+        "suno_refresh_token_encrypted": encryption_util.encrypt_key("refresh"),
+        "suno_token_endpoint": "https://x/token",
         "suno_token_expires_at": time.time() + 3600,
     }
     normalized = normalize_audio_settings(raw)
-    assert normalized["provider"] == "suno"
-    assert normalized["suno_url"] == "https://api.suno.com/mcp"
-    assert normalized["suno_model"] == "v4"
-    assert normalized["suno_timeout"] == 240
-    assert normalized["suno_client_id"] == "client-123"
-    assert normalized["suno_access_token_encrypted"] == enc_token
+    assert normalized["suno_model"] == ""
     assert is_audio_available(normalized) is True
-
     public = public_audio_settings(normalized)
     assert "suno_access_token_encrypted" not in public
     assert "suno_refresh_token_encrypted" not in public
+    assert "suno_token_endpoint" not in public
     assert public["is_suno_connected"] is True
-
-    empty_public = public_audio_settings({"provider": "suno"})
-    assert empty_public["is_suno_connected"] is False
-
-
-def test_suno_audio_api_key_resolution():
-    settings = {"provider": "suno"}
-    assert audio_api_key(None, settings) is None
+    assert public_audio_settings({"provider": "suno"})["is_suno_connected"] is False
+    assert audio_api_key(None, {"provider": "suno"}) is None
 
 
-def test_suno_check_provider_ready():
-    # Not connected raises ValueError
-    with pytest.raises(ValueError, match="Suno MCP requires connecting your Suno account"):
+def test_check_provider_ready_needs_connection():
+    with pytest.raises(ValueError, match="Suno"):
         check_provider_ready({"provider": "suno"}, None)
-
-    # Valid when OAuth token encrypted exists
     enc = encryption_util.encrypt_key("token")
     check_provider_ready({"provider": "suno", "suno_access_token_encrypted": enc}, None)
-    # Valid with passed api_key (e.g. override)
-    check_provider_ready({"provider": "suno"}, "direct-bearer-token")
 
 
-def test_suno_oauth_url_and_state_validation():
-    redirect_uri = "http://localhost:5173/api/settings/audio/suno/oauth/callback"
-    client_id = "test-client-id"
-    auth_url, state = suno_oauth.build_suno_authorize_url(redirect_uri, client_id)
-
-    assert "https://studio-api-prod.suno.com/api/v2/external/oauth/authorize/" in auth_url
-    assert f"client_id={client_id}" in auth_url
-    assert "code_challenge=" in auth_url
-    assert "code_challenge_method=S256" in auth_url
-
-    decoded = suno_oauth.decode_suno_state(state)
-    assert decoded["client_id"] == client_id
-    assert decoded["redirect_uri"] == redirect_uri
-    assert "verifier" in decoded
-
-
-@pytest.mark.asyncio
-async def test_suno_dynamic_client_registration():
-    async def mock_handler(request: httpx.Request) -> httpx.Response:
-        assert str(request.url) == suno_oauth.SUNO_REGISTRATION_ENDPOINT
-        return httpx.Response(
-            201, json={"client_id": "dcr-mocked-123", "client_name": "TaleWeaver"}
-        )
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(mock_handler)) as client:
-        client_id = await suno_oauth.register_suno_client(client, "http://localhost/callback")
-        assert client_id == "dcr-mocked-123"
-
-
-@pytest.mark.asyncio
-async def test_suno_code_exchange_and_token_refresh():
-    async def mock_handler(request: httpx.Request) -> httpx.Response:
-        assert str(request.url) == suno_oauth.SUNO_TOKEN_ENDPOINT
-        body = request.content.decode("utf-8")
-        if "grant_type=authorization_code" in body:
-            return httpx.Response(
-                200,
-                json={
-                    "access_token": "mock-access-token",
-                    "refresh_token": "mock-refresh-token",
-                    "expires_in": 3600,
-                    "token_type": "Bearer",
-                },
-            )
-        if "grant_type=refresh_token" in body:
-            return httpx.Response(
-                200,
-                json={
-                    "access_token": "new-access-token",
-                    "refresh_token": "new-refresh-token",
-                    "expires_in": 3600,
-                    "token_type": "Bearer",
-                },
-            )
-        return httpx.Response(400, text="Bad Request")
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(mock_handler)) as client:
-        tokens = await suno_oauth.exchange_suno_code(
-            client,
-            code="auth-code-123",
-            verifier="code-verifier-456",
-            redirect_uri="http://localhost/callback",
-            client_id="client-xyz",
-        )
-        assert tokens["access_token"] == "mock-access-token"
-        assert tokens["refresh_token"] == "mock-refresh-token"
-
-        refreshed = await suno_oauth.refresh_suno_token(
-            client,
-            refresh_token="mock-refresh-token",
-            client_id="client-xyz",
-        )
-        assert refreshed["access_token"] == "new-access-token"
-
-
-@pytest.mark.asyncio
-async def test_get_valid_suno_token(monkeypatch):
-    # Valid existing unexpired token
-    valid_access = "my-active-token"
-    settings = {
-        "suno_access_token_encrypted": encryption_util.encrypt_key(valid_access),
-        "suno_token_expires_at": time.time() + 1000,
-        "suno_client_id": "client-id",
-    }
-    token = await suno_oauth.get_valid_suno_token(settings)
-    assert token == valid_access
-
-    # Expired token with refresh token triggers refresh
-    expired_settings = {
-        "suno_access_token_encrypted": encryption_util.encrypt_key("old-token"),
-        "suno_refresh_token_encrypted": encryption_util.encrypt_key("valid-refresh"),
-        "suno_token_expires_at": time.time() - 10,
-        "suno_client_id": "client-id",
-    }
-
-    async def mock_refresh(client, refresh_token, client_id):
-        return {"access_token": "auto-refreshed-token", "expires_in": 3600}
-
-    monkeypatch.setattr(suno_oauth, "refresh_suno_token", mock_refresh)
-    refreshed_token = await suno_oauth.get_valid_suno_token(expired_settings)
-    assert refreshed_token == "auto-refreshed-token"
-
-
-@pytest.mark.asyncio
-async def test_suno_render_official_workflow(monkeypatch):
-    test_audio_bytes = b"fake-suno-mp3-content"
-
-    async def mock_handler(request: httpx.Request) -> httpx.Response:
-        url_str = str(request.url)
-        if url_str == "https://cdn.suno.com/track.mp3":
-            return httpx.Response(
-                200, content=test_audio_bytes, headers={"content-type": "audio/mpeg"}
-            )
-
-        assert request.headers.get("authorization") == "Bearer test-token"
-        body = request.content.decode("utf-8")
-        import json
-
-        data = json.loads(body)
-        method = data.get("method")
-        params = data.get("params", {})
-
-        if method == "tools/list":
-            return httpx.Response(
-                200,
-                json={
-                    "jsonrpc": "2.0",
-                    "id": 1,
-                    "result": {
-                        "tools": [
-                            {"name": "audio-create"},
-                            {"name": "audio-wait"},
-                            {"name": "audio-download"},
-                        ]
-                    },
-                },
-            )
-        if method == "tools/call":
-            tool_name = params.get("name")
-            if tool_name == "audio-create":
-                return httpx.Response(
-                    200,
-                    json={
-                        "jsonrpc": "2.0",
-                        "id": 1,
-                        "result": {
-                            "structuredContent": {"id": "clip_abc123", "status": "submitted"}
-                        },
-                    },
-                )
-            if tool_name == "audio-wait":
-                return httpx.Response(
-                    200,
-                    json={
-                        "jsonrpc": "2.0",
-                        "id": 1,
-                        "result": {"status": "complete"},
-                    },
-                )
-            if tool_name == "audio-download":
-                return httpx.Response(
-                    200,
-                    json={
-                        "jsonrpc": "2.0",
-                        "id": 1,
-                        "result": {
-                            "structuredContent": {
-                                "status": "ok",
-                                "url": "https://cdn.suno.com/track.mp3",
-                            }
-                        },
-                    },
-                )
-        return httpx.Response(400, text="Bad Request")
-
-    orig_client = httpx.AsyncClient
-    transport = httpx.MockTransport(mock_handler)
-    monkeypatch.setattr(
-        suno_audio.httpx,
-        "AsyncClient",
-        lambda *args, **kwargs: orig_client(transport=transport),
+def test_state_keeps_the_pkce_verifier_secret():
+    endpoints = suno_oauth.SunoOAuthEndpoints(
+        authorization_endpoint=f"{AS_URL}/authorize",
+        token_endpoint=f"{AS_URL}/token",
+        registration_endpoint=None,
     )
+    url, state = suno_oauth.build_suno_authorize_url(
+        "http://localhost/cb", "cid", resource=MCP_URL, endpoints=endpoints
+    )
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+    assert url.startswith(f"{AS_URL}/authorize?")
+    assert query["code_challenge_method"] == ["S256"]
+    assert query["resource"] == [MCP_URL]
+    decoded = suno_oauth.decode_suno_state(state)
+    verifier = decoded["verifier"]
+    assert verifier not in state
+    assert suno_oauth.pkce_s256(verifier) == query["code_challenge"][0]
+    assert decoded["token_endpoint"] == f"{AS_URL}/token"
+
+
+@pytest.mark.asyncio
+async def test_discovery_reads_resource_and_server_metadata():
+    async def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url == "https://api.suno.com/.well-known/oauth-protected-resource/mcp":
+            return httpx.Response(200, json={"authorization_servers": [AS_URL]})
+        if url == f"{AS_URL}/.well-known/oauth-authorization-server":
+            return httpx.Response(
+                200,
+                json={
+                    "authorization_endpoint": f"{AS_URL}/authorize",
+                    "token_endpoint": f"{AS_URL}/token",
+                    "registration_endpoint": f"{AS_URL}/register",
+                    "code_challenge_methods_supported": ["S256"],
+                },
+            )
+        return httpx.Response(404)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        endpoints = await suno_oauth.discover_suno_oauth(client, MCP_URL)
+    assert endpoints.token_endpoint == f"{AS_URL}/token"
+    assert endpoints.registration_endpoint == f"{AS_URL}/register"
+
+
+@pytest.mark.asyncio
+async def test_discovery_falls_back_to_known_endpoints():
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda r: httpx.Response(404))
+    ) as client:
+        endpoints = await suno_oauth.discover_suno_oauth(client, MCP_URL)
+    assert endpoints == suno_oauth.FALLBACK_ENDPOINTS
+
+
+@pytest.mark.asyncio
+async def test_registration_asks_for_a_public_client():
+    async def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        assert body["token_endpoint_auth_method"] == "none"
+        assert body["grant_types"] == ["authorization_code", "refresh_token"]
+        return httpx.Response(201, json={"client_id": "dcr-1"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        assert await suno_oauth.register_suno_client(client, "http://localhost/cb") == "dcr-1"
+
+
+@pytest.mark.asyncio
+async def test_expired_token_is_refreshed_and_stored(db_session, monkeypatch):
+    stored = {
+        "provider": "suno",
+        "suno_client_id": "cid",
+        "suno_access_token_encrypted": encryption_util.encrypt_key("old-access"),
+        "suno_refresh_token_encrypted": encryption_util.encrypt_key("old-refresh"),
+        "suno_token_expires_at": time.time() - 10,
+    }
+    await seed_server_settings(db_session, audio_settings=stored)
+    await db_session.commit()
+    refresh = AsyncMock(
+        return_value={
+            "access_token": "new-access",
+            "refresh_token": "new-refresh",
+            "expires_in": 60 * 60,
+        }
+    )
+    monkeypatch.setattr(suno_oauth, "refresh_suno_token", refresh)
+
+    token = await suno_oauth.get_valid_suno_token(dict(stored), db_session)
+
+    assert token == "new-access"
+    assert refresh.call_args.kwargs["refresh_token"] == "old-refresh"
+    saved = (await read_server_settings(db_session)).audio_settings
+    assert encryption_util.decrypt_key(saved["suno_refresh_token_encrypted"]) == "new-refresh"
+    assert saved["suno_token_expires_at"] > time.time()
+    # A second caller with the stale copy gets the stored token without a second refresh.
+    assert await suno_oauth.get_valid_suno_token(dict(stored), db_session) == "new-access"
+    assert refresh.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_render_uses_mcp_session_and_real_tool_arguments(monkeypatch):
+    server = FakeSunoMcp(wait_statuses=["streaming", "complete"])
+    _patch_httpx(monkeypatch, suno_audio, server)
+    monkeypatch.setattr(suno_audio, "POLL_INTERVAL_SECONDS", 0)
 
     result = await suno_audio.render_suno(
-        prompt="dark ambient fantasy tavern",
-        suno_url="https://api.suno.com/mcp",
-        api_key="test-token",
-        timeout=60,
-        model="v4",
+        "dark ambient tavern",
+        access_token="test-token",
+        suno_url=MCP_URL,
+        duration=45,
+        negative_prompt="polka",
+        idempotency_key="key-1",
     )
-    assert isinstance(result, AudioResult)
-    assert result.data == test_audio_bytes
-    assert result.extension == "mp3"
+
+    assert result == AudioResult(data=b"mp3-bytes", extension="mp3")
+    name, create = server.calls[0]
+    assert name == "audio-create"
+    assert create == {
+        "idempotency_key": "key-1",
+        "title": "TaleWeaver Track",
+        "instrumental": True,
+        "style": "dark ambient tavern",
+        "negative_style": "polka",
+        "duration": 45,
+    }
+    assert [c[0] for c in server.calls[1:]] == ["audio-wait", "audio-wait", "audio-download"]
+    assert server.calls[1][1] == {"ids": ["clip-1"], "until": "complete"}
+    assert "confirm" not in server.calls[3][1]
 
 
 @pytest.mark.asyncio
-async def test_suno_render_inline_audio_response(monkeypatch):
-    test_audio = b"inline-audio-data"
-    b64_audio = base64.b64encode(test_audio).decode("ascii")
+async def test_render_never_spends_download_credits_unless_allowed(monkeypatch):
+    server = FakeSunoMcp(download_answers=[{"status": "requires_credit"}])
+    _patch_httpx(monkeypatch, suno_audio, server)
+    with pytest.raises(ValueError, match="download credit"):
+        await suno_audio.render_suno("x", access_token="test-token")
 
-    async def mock_handler(request: httpx.Request) -> httpx.Response:
-        import json
+    server = FakeSunoMcp(
+        download_answers=[{"status": "requires_credit"}, {"url": "https://cdn1.suno.ai/a.mp3"}]
+    )
+    _patch_httpx(monkeypatch, suno_audio, server)
+    await suno_audio.render_suno("x", access_token="test-token", spend_download_credits=True)
+    assert server.calls[-1][1]["confirm"] is True
 
-        body = json.loads(request.content.decode("utf-8"))
-        if body.get("method") == "tools/list":
-            return httpx.Response(
-                200,
-                json={"jsonrpc": "2.0", "id": 1, "result": {"tools": [{"name": "generate_music"}]}},
-            )
+
+@pytest.mark.asyncio
+async def test_render_reports_a_refused_token(monkeypatch):
+    _patch_httpx(monkeypatch, suno_audio, lambda r: httpx.Response(401))
+    with pytest.raises(suno_oauth.SunoAuthError):
+        await suno_audio.render_suno("x", access_token="bad")
+
+
+@pytest.mark.asyncio
+async def test_sse_answers_are_read(monkeypatch):
+    audio = base64.b64encode(b"inline").decode()
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        if body.get("method") == "notifications/initialized":
+            return httpx.Response(202)
+        result = {"protocolVersion": "2025-06-18"}
+        if body["method"] == "tools/list":
+            result = {
+                "tools": [{"name": n} for n in ("audio-create", "audio-wait", "audio-download")]
+            }
+        if body["method"] == "tools/call":
+            result = {"content": [{"type": "audio", "data": audio, "mimeType": "audio/mpeg"}]}
+        event = json.dumps({"jsonrpc": "2.0", "id": body["id"], "result": result})
         return httpx.Response(
             200,
-            json={
-                "jsonrpc": "2.0",
-                "id": 1,
-                "result": {
-                    "content": [{"type": "audio", "data": b64_audio, "mimeType": "audio/mp3"}]
-                },
-            },
+            text=f"event: message\ndata: {event}\n\n",
+            headers={"content-type": "text/event-stream"},
         )
 
-    orig_client = httpx.AsyncClient
-    transport = httpx.MockTransport(mock_handler)
-    monkeypatch.setattr(
-        suno_audio.httpx,
-        "AsyncClient",
-        lambda *args, **kwargs: orig_client(transport=transport),
-    )
-
-    result = await suno_audio.render_suno(
-        prompt="celtic lute ballad",
-        suno_url="https://api.suno.com/mcp",
-        api_key="token-xyz",
-    )
-    assert result.data == test_audio
-    assert result.extension == "mp3"
+    _patch_httpx(monkeypatch, suno_audio, handler)
+    result = await suno_audio.render_suno("x", access_token="test-token")
+    assert result.data == b"inline"
 
 
 @pytest.mark.asyncio
-async def test_suno_render_via_audio_providers(monkeypatch):
-    expected_result = AudioResult(data=b"provider-test-audio", extension="mp3")
-    mock_render = AsyncMock(return_value=expected_result)
-    monkeypatch.setattr(suno_audio, "render_suno", mock_render)
+async def test_provider_retries_once_with_a_refreshed_token(monkeypatch):
+    render = AsyncMock(
+        side_effect=[suno_oauth.SunoAuthError("401"), AudioResult(data=b"ok", extension="mp3")]
+    )
+    tokens = AsyncMock(side_effect=["stale", "fresh"])
+    monkeypatch.setattr(suno_audio, "render_suno", render)
+    monkeypatch.setattr(suno_oauth, "get_valid_suno_token", tokens)
 
-    settings = {
-        "provider": "suno",
-        "suno_url": "https://api.suno.com/mcp",
-        "suno_access_token_encrypted": encryption_util.encrypt_key("oauth-token-abc"),
-        "suno_token_expires_at": time.time() + 1000,
-        "suno_timeout": 120,
-        "suno_model": "v4",
-    }
     data, ext = await audio_providers.render_track(
-        {"prompt": "forest ambient", "duration": 45},
-        settings,
+        {"prompt": "forest", "duration": 45}, {"provider": "suno", "suno_model": "v6"}
     )
 
-    assert data == b"provider-test-audio"
-    assert ext == "mp3"
-    mock_render.assert_called_once()
-    assert mock_render.call_args.kwargs["api_key"] == "oauth-token-abc"
-    assert mock_render.call_args.kwargs["prompt"] == "forest ambient"
+    assert (data, ext) == (b"ok", "mp3")
+    first, second = render.call_args_list
+    assert first.kwargs["access_token"] == "stale"
+    assert second.kwargs["access_token"] == "fresh"
+    assert first.kwargs["idempotency_key"] == second.kwargs["idempotency_key"]
+    assert tokens.call_args_list[1].kwargs == {"force_refresh": True}
 
 
 @pytest.mark.asyncio
-async def test_suno_oauth_api_endpoints(auth_client, setup_test_db, monkeypatch):
-    import urllib.parse
-
-    async def mock_handler(request: httpx.Request) -> httpx.Response:
-        url_str = str(request.url)
-        if url_str == suno_oauth.SUNO_REGISTRATION_ENDPOINT:
-            return httpx.Response(201, json={"client_id": "api-client-123"})
-        if url_str == suno_oauth.SUNO_TOKEN_ENDPOINT:
+async def test_oauth_endpoints_connect_and_disconnect(auth_client, monkeypatch):
+    async def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url == suno_oauth.SUNO_REGISTRATION_ENDPOINT:
+            return httpx.Response(201, json={"client_id": "api-client"})
+        if url == suno_oauth.SUNO_TOKEN_ENDPOINT:
+            form = urllib.parse.parse_qs(request.content.decode())
+            assert form["resource"] == [MCP_URL]
+            assert form["code_verifier"][0]
             return httpx.Response(
-                200,
-                json={
-                    "access_token": "bearer-token-live",
-                    "refresh_token": "refresh-token-live",
-                    "expires_in": 3600,
-                },
+                200, json={"access_token": "a", "refresh_token": "r", "expires_in": 3600}
             )
-        return httpx.Response(400, text="Bad Request")
+        return httpx.Response(404)
 
-    orig_client = httpx.AsyncClient
-    transport = httpx.MockTransport(mock_handler)
-    monkeypatch.setattr(
-        "backend.api.routes.audio_settings_api.httpx.AsyncClient",
-        lambda *args, **kwargs: orig_client(transport=transport),
+    _patch_httpx(monkeypatch, suno_connection, handler)
+
+    start = await auth_client.get("/api/settings/audio/suno/oauth/start")
+    assert start.status_code == 200
+    state = urllib.parse.parse_qs(urllib.parse.urlparse(start.json()["url"]).query)["state"][0]
+
+    callback = await auth_client.get(
+        f"/api/settings/audio/suno/oauth/callback?code=c&state={state}", follow_redirects=False
     )
+    assert callback.headers["location"].endswith("suno=connected")
+    assert (await auth_client.get("/api/settings/audio")).json()["is_suno_connected"] is True
 
-    # 1. Start OAuth
-    res_start = await auth_client.get("/api/settings/audio/suno/oauth/start")
-    assert res_start.status_code == 200
-    auth_url = res_start.json()["url"]
-    assert "https://studio-api-prod.suno.com/api/v2/external/oauth/authorize/" in auth_url
-
-    parsed = urllib.parse.urlparse(auth_url)
-    qs = urllib.parse.parse_qs(parsed.query)
-    state = qs["state"][0]
-
-    # 2. Callback
-    res_cb = await auth_client.get(
-        f"/api/settings/audio/suno/oauth/callback?code=mock-code&state={state}",
-        follow_redirects=False,
+    bad = await auth_client.get(
+        "/api/settings/audio/suno/oauth/callback?code=c&state=forged", follow_redirects=False
     )
-    assert res_cb.status_code == 302
-    assert "/admin?section=audio&suno=connected" in res_cb.headers["location"]
+    assert bad.headers["location"].endswith("suno_error=invalid_state")
 
-    # Check settings now report connected
-    res_settings = await auth_client.get("/api/settings/audio")
-    assert res_settings.status_code == 200
-    assert res_settings.json()["is_suno_connected"] is True
-
-    # 3. Disconnect
-    res_disc = await auth_client.post("/api/settings/audio/suno/oauth/disconnect")
-    assert res_disc.status_code == 200
-    assert res_disc.json()["is_suno_connected"] is False
+    disconnected = await auth_client.post("/api/settings/audio/suno/oauth/disconnect")
+    assert disconnected.json()["is_suno_connected"] is False

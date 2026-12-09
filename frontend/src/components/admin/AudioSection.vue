@@ -99,6 +99,7 @@ async function save(): Promise<void> {
         suno_url: s.suno_url,
         suno_timeout: s.suno_timeout,
         suno_model: s.suno_model,
+        suno_spend_download_credits: s.suno_spend_download_credits,
         is_suno_connected: s.is_suno_connected,
       })
     })
@@ -254,8 +255,8 @@ onBeforeUnmount(stopPolling)
             <UiField label="Suno MCP URL" class="sm:col-span-2" hint="Endpoint URL (default https://api.suno.com/mcp).">
               <UiInput v-model="settings.suno_url" type="url" placeholder="https://api.suno.com/mcp" />
             </UiField>
-            <UiField label="Model" hint="e.g. v4, v4.5, v6.">
-              <UiInput v-model="settings.suno_model" class="wb-mono" />
+            <UiField label="Model" hint="Empty = your Suno plan's default (e.g. v6, v6-mini).">
+              <UiInput v-model="settings.suno_model" class="wb-mono" placeholder="plan default" />
             </UiField>
           </div>
           <div class="grid gap-4 sm:grid-cols-2">
@@ -291,6 +292,11 @@ onBeforeUnmount(stopPolling)
               </div>
             </UiField>
           </div>
+          <UiCheckbox
+            v-model="settings.suno_spend_download_credits"
+            label="Spend download credits"
+            description="Each track costs Suno song credits. When Suno also asks for a download credit to fetch the file, spend it; otherwise the render stops with a notice."
+          />
         </div>
       </UiCard>
 

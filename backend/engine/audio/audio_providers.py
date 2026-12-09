@@ -25,7 +25,9 @@ _limits: dict[str, asyncio.Semaphore] = {}
 
 def _limit(provider: str) -> asyncio.Semaphore:
     if provider not in _limits:
-        concurrency = 2 if provider in ("lyria", "suno") else 1
+        concurrency = {"lyria": LYRIA_PARALLEL_RENDERS, "suno": SUNO_PARALLEL_RENDERS}.get(
+            provider, 1
+        )
         _limits[provider] = asyncio.Semaphore(concurrency)
     return _limits[provider]
 
@@ -83,21 +85,35 @@ async def _render_lyria(
 async def _render_suno(
     track: dict[str, Any], settings: dict[str, Any], api_key: Optional[str]
 ) -> AudioResult:
-    from backend.engine.audio.suno_audio import render_suno
-    from backend.engine.audio.suno_oauth import get_valid_suno_token
+    """Render with the connected Suno account; a refused token is refreshed and tried once more."""
+    import uuid
 
-    token = api_key or await get_valid_suno_token(settings) or ""
-    return await render_suno(
-        prompt=str(track.get("prompt") or ""),
-        suno_url=str(settings.get("suno_url") or ""),
-        api_key=token,
-        timeout=int(settings.get("suno_timeout") or 300),
-        model=str(settings.get("suno_model") or "v4"),
-        duration=track.get("duration"),
-        negative_prompt=str(track.get("negative_prompt") or ""),
-        title=str(track.get("title") or "TaleWeaver Track"),
-        instrumental=bool(track.get("instrumental", True)),
-    )
+    from backend.engine.audio.suno_audio import render_suno
+    from backend.engine.audio.suno_oauth import SunoAuthError, get_valid_suno_token
+
+    options: dict[str, Any] = {
+        "suno_url": str(settings.get("suno_url") or ""),
+        "timeout": int(settings.get("suno_timeout") or 300),
+        "model": str(settings.get("suno_model") or ""),
+        "duration": track.get("duration"),
+        "negative_prompt": str(track.get("negative_prompt") or ""),
+        "title": str(track.get("title") or "TaleWeaver Track"),
+        "instrumental": bool(track.get("instrumental", True)),
+        "spend_download_credits": bool(settings.get("suno_spend_download_credits")),
+        # One key for both tries, so a retry never makes (and charges) a second song.
+        "idempotency_key": str(uuid.uuid4()),
+    }
+    prompt = str(track.get("prompt") or "")
+    token = await get_valid_suno_token(settings)
+    try:
+        return await render_suno(prompt, access_token=token, **options)
+    except SunoAuthError:
+        token = await get_valid_suno_token(settings, force_refresh=True)
+        if not token:
+            raise ValueError(
+                "The Suno account connection expired. Connect it again in Admin > Audio."
+            ) from None
+        return await render_suno(prompt, access_token=token, **options)
 
 
 async def render_track(

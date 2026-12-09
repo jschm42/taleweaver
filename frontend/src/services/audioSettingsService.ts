@@ -11,6 +11,7 @@ export interface AudioSettings {
   suno_url: string
   suno_timeout: number
   suno_model: string
+  suno_spend_download_credits: boolean
   is_suno_connected: boolean
   comfyui_url: string
   comfyui_timeout: number

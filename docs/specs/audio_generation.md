@@ -101,12 +101,28 @@ class AudioProvider(Protocol):
 * `LyriaAudioProvider` picks the model by duration: up to 30 s and `loop=True` uses Lyria 3
   Clip, longer requests use Lyria 3.5. Request: text prompt + negative prompt, response: base64
   audio, saved like the ComfyUI result.
-* `SunoAudioProvider` renders via Suno's Streamable HTTP MCP server (`https://api.suno.com/mcp`
-  or compatible MCP endpoints). Supports official Suno tools (`audio-create`, `audio-wait`,
-  `audio-download`) and custom MCP endpoints (`suno_generate_music`, `generate_music`), authenticating
-  via Suno Account OAuth 2.1 (RFC 7591 dynamic client registration + PKCE S256).
+* Suno (`engine/audio/suno_audio.py`) talks only to Suno's MCP server (`https://api.suno.com/mcp`,
+  Streamable HTTP: `initialize` handshake, `Mcp-Session-Id`, JSON or SSE answers), never to a
+  Suno REST API or a third-party Suno API. A render is `audio-create` (instrumental tracks in
+  custom mode with the prompt as `style` and the negative prompt as `negative_style`, others in
+  simple mode as `description`; always a fresh `idempotency_key`, reused for the one retry after a
+  refused token), `audio-wait` with `until: complete`, then `audio-download` (mp3) for the file
+  URL. When Suno asks for a download credit (`requires_credit`), the render stops unless the
+  admin switched on `suno_spend_download_credits`. Every render costs Suno song credits (two
+  songs per call; the first one is used).
+* Suno authentication is the server's Suno account via OAuth 2.1 as the MCP authorization spec
+  describes it (`engine/audio/suno_oauth.py`, flow in `suno_connection.py`, routes
+  `/api/settings/audio/suno/oauth/{start,callback,disconnect}`): discovery from the MCP server's
+  protected resource metadata (RFC 9728) and the authorization server metadata (RFC 8414), with
+  the known Suno endpoints as fallback; dynamic client registration (RFC 7591, public client,
+  re-registered when the callback URL changes); PKCE S256 with the verifier only encrypted inside
+  the signed `state`; `resource` (RFC 8707) on every authorize and token request. Tokens are
+  stored Fernet-encrypted in `ServerSettings.audio_settings`; an expiring or refused access token
+  is refreshed under a lock and the (possibly rotated) refresh token is written back at once.
 * `AudioSettings.provider` is `Literal["comfyui", "lyria", "suno"]` plus `lyria_clip_model` /
-  `lyria_full_model` and `suno_url` / `suno_model` / `suno_timeout` / OAuth state (`is_suno_connected`).
+  `lyria_full_model` and `suno_url` / `suno_model` (empty = the plan's default model) /
+  `suno_timeout` / `suno_spend_download_credits`; the admin view reports only
+  `is_suno_connected`, never tokens.
 * `audio_generation._generate` resolves the provider from the settings. The background task
   needs the user's effective keys, so `ensure_generation` receives them from the snapshot
   builder (the request user has `apply_global_settings` applied).
