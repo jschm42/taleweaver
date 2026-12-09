@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
-import { libraryCoverCsp } from './vite-plugins/libraryCoverCsp'
+import { libraryCoverCsp } from './vite-plugins/libraryCoverCsp.ts'
 
 export default defineConfig(({ mode }) => {
   const frontendEnv = loadEnv(mode, fileURLToPath(new URL('./', import.meta.url)), '')
