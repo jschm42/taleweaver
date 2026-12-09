@@ -38,7 +38,7 @@ generated track.
 | Script API `tw.audio` (records `ScriptChangeset.audio_ops`) | `backend/engine/scripting/audio_proxy.py` |
 | Session state `entity_states["__audio__"]`, replayed by all changeset appliers | `backend/engine/audio/audio_state.py` |
 | Background rendering (one job at a time, file = ready) | `backend/engine/audio/audio_generation.py` |
-| `audio` field of `GET /chat` (also starts missing renders) | `backend/api/routes/adventures/audio_snapshot.py` |
+| `audio` field of `GET /chat` (also starts missing renders) | `backend/engine/sessions/audio_snapshot.py` |
 | Client playback (cross-fade, mute, volume) | `frontend/src/composables/useGameAudio.ts`, `components/game/GameAudioToggle.vue` |
 
 Design decisions that later phases keep:

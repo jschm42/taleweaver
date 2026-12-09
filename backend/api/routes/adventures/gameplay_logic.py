@@ -13,13 +13,14 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
-from backend.api.routes.adventures.cutscene_routes import cutscene_snapshot
-from backend.api.routes.adventures.section_triggers import run_section_change_scripts
-from backend.api.routes.adventures.listen_mode_command import (
+from backend.engine.cutscenes.snapshot import cutscene_snapshot
+from backend.engine.turn.player_unlock_port import unlock_like_player
+from backend.engine.interaction.section_triggers import run_section_change_scripts
+from backend.engine.turn.listen_mode_command import (
     handle_listen_mode_command,
     is_listen_mode_command,
 )
-from backend.api.routes.adventures.npc_conversation_flow import (
+from backend.engine.conversations.npc_conversation_flow import (
     LISTEN_PLAYER_ACTION,
     conversation_reminder,
     plan_conversation_beat,
@@ -30,19 +31,19 @@ from backend.engine.agent.agent_commands import (
     console_args,
     handle_playagent_command,
 )
-from backend.api.routes.adventures.after_narration import run_after_narration
+from backend.engine.turn.after_narration import run_after_narration
 from backend.api.routes.adventures.fast_travel import handle_fast_travel, is_fast_travel_command
-from backend.api.routes.adventures.game_clock_flow import tick_after_narration
-from backend.api.routes.adventures.history_compression_window import messages_to_compress
-from backend.api.routes.adventures.story_continuation import (
+from backend.engine.turn.game_clock_flow import tick_after_narration
+from backend.engine.turn.history_compression_window import messages_to_compress
+from backend.engine.turn.story_continuation import (
     CONTINUE_STORY_COMMAND,
     continue_story,
 )
 from backend.engine.sessions.adventure_logic import AdventureLogic
-from backend.api.routes.adventures.npc_give import typed_give_command
+from backend.engine.interaction.npc_give import typed_give_command
 from backend.api.routes.adventures.talent_use import resolve_talent_request, stream_talent_turn
-from backend.api.routes.adventures.script_image import make_script_image_generator
-from backend.api.routes.adventures.script_llm import make_script_llm_asker
+from backend.engine.turn.script_image import make_script_image_generator
+from backend.engine.turn.script_llm import make_script_llm_asker
 from backend.engine.sessions.session_adventure import SessionAdventure, load_session_adventure
 from backend.core.narration_budget import log_narration_budget
 from backend.core.narration_styles import (
@@ -57,17 +58,17 @@ from backend.engine.characters.hero_profile import script_avatar_data
 from backend.engine.cutscenes.queue import apply_cutscene_ops, queue_cutscene
 from backend.engine.rules.fast_travel import TRAVEL_KEY, apply_travel_ops
 from backend.engine.rules.dice_command import handle_roll_command, is_roll_command
-from backend.api.routes.adventures.debug_script_command import (
+from backend.engine.debug_commands.debug_script_command import (
     handle_script_command,
     is_script_command,
 )
-from backend.api.routes.adventures.turn_helpers import (
+from backend.engine.turn.turn_helpers import (
     TurnCombatStateHelper,
     TurnProgressionBuilder,
     TurnSessionStateHelper,
 )
 from backend.engine.turn.turn_llm_pipeline import TurnLlmContextBuilder
-from backend.api.routes.adventures.turn_pass_flow import (
+from backend.engine.turn.turn_pass_flow import (
     advance_in_game_turn,
     crossed_turn_boundary,
     extract_usage_tokens,
@@ -75,7 +76,7 @@ from backend.api.routes.adventures.turn_pass_flow import (
     sse_role_message,
     turn_anchor,
 )
-from backend.api.routes.adventures.turn_prompt_layout import (
+from backend.engine.turn.turn_prompt_layout import (
     build_exit_description_task,
     build_narration_messages,
     build_narration_turn_block,
@@ -118,9 +119,9 @@ from backend.engine.rules.rule_engine import (
     WorldEntityUpdate,
 )
 from backend.engine.scripting import GameContext, ScriptChangeset, ScriptRunner, ScriptMessage
-from backend.api.routes.adventures.award_granting import grant_awards
-from backend.api.routes.adventures.dialog_narration import open_choice_reminder
-from backend.api.routes.adventures.handover_flow import (
+from backend.engine.turn.award_granting import grant_awards
+from backend.engine.turn.dialog_narration import open_choice_reminder
+from backend.engine.interaction.handover_flow import (
     apply_item_handovers,
     handover_recipients,
 )
@@ -128,8 +129,8 @@ from backend.api.routes.adventures.interaction_hooks import fire_interact_trigge
 from backend.api.routes.adventures.out_of_turn_progress import apply_out_of_turn_progress
 from backend.engine.interaction.interaction_targets import interacted_entity_ids
 from backend.engine.rules.sequence_scripts import sequence_scripts
-from backend.api.routes.adventures.audio_snapshot import build_audio_snapshot
-from backend.api.routes.adventures.dynamic_scene_media import (
+from backend.engine.sessions.audio_snapshot import build_audio_snapshot
+from backend.engine.world.dynamic_scene_media import (
     PendingDynamicVisuals,
     cancel_pending_dynamic_visuals,
     drain_pending_dynamic_visuals,
@@ -357,8 +358,8 @@ from backend.api.routes.adventures.turn_adventure_gen import TurnAdventureGenMan
 from backend.engine.turn.combat import TurnCombatManager  # noqa: E402
 from backend.api.routes.adventures.post_turn_hooks import PostTurnHooks  # noqa: E402
 from backend.engine.turn.guardrails import TurnGuardrailsManager  # noqa: E402
-from backend.api.routes.adventures.turn_checkpoints import TurnCheckpoints  # noqa: E402
-from backend.api.routes.adventures.respawn_flow import (  # noqa: E402
+from backend.engine.sessions.turn_checkpoints import TurnCheckpoints  # noqa: E402
+from backend.engine.turn.respawn_flow import (  # noqa: E402
     can_respawn,
     end_or_respawn,
     respawn_protagonist,
@@ -498,9 +499,6 @@ class GameTurnManager:
         self, kind: str, target_id: str, *, item_id: str | None = None, code: str | None = None
     ) -> None:
         """Unlocks an exit or container through the player's unlock endpoints (Play-Agent)."""
-        # gameplay (routes) imports this module, so the bridge is imported here.
-        from backend.api.routes.adventures.player_unlocks import unlock_like_player
-
         await unlock_like_player(self, kind, target_id, item_id, code)
 
     def _can_respawn(self) -> bool:
@@ -3264,7 +3262,7 @@ class GameTurnManager:
             self.state.entity_states = states
             flag_modified(self.state, "entity_states")
         if changeset.teleport_scene_id or getattr(changeset, "teleport_dynamic_request", None):
-            from backend.api.routes.adventures.dynamic_teleport import apply_script_teleport
+            from backend.engine.world.dynamic_teleport import apply_script_teleport
 
             left_scene_id = self.state.current_scene_id
             await apply_script_teleport(

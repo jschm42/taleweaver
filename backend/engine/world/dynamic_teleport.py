@@ -8,8 +8,8 @@ from typing import Any, Optional
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.adventures.dynamic_scene_media import sync_dynamic_scene_audio
 from backend.engine.world.dynamic_cluster_node_zone import restore_root_zone
+from backend.engine.world.dynamic_scene_media import sync_dynamic_scene_audio
 from backend.engine.world.dynamic_scene_schemas import normalize_dynamic_zone
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.session_state import SessionState
@@ -206,7 +206,7 @@ async def _maybe_materialize_existing_scene(
     user: Any,
 ) -> WorldScene:
     """Materialize a pre-mapped Dynamic Scene on script teleport if not yet generated."""
-    from backend.api.routes.adventures.dynamic_scene_flow import (
+    from backend.engine.world.dynamic_scene_flow import (
         is_unmaterialized_dynamic_scene,
         materialize_existing_dynamic_scene,
     )
@@ -241,7 +241,7 @@ async def _enter_existing_exit_target(
     adventure: Any,
     user: Any,
 ) -> WorldScene:
-    from backend.api.routes.adventures.dynamic_scene_flow import materialize_dynamic_scene_for_exit
+    from backend.engine.world.dynamic_scene_flow import materialize_dynamic_scene_for_exit
 
     existing = await _find_session_scene(db, state.session_id, matched_exit.to_scene_id)
     if existing:
@@ -295,7 +295,7 @@ async def _apply_dynamic_teleport_request(
     adventure: Any,
     user: Any,
 ) -> Optional[WorldScene]:
-    from backend.api.routes.adventures.dynamic_scene_flow import materialize_dynamic_scene_for_exit
+    from backend.engine.world.dynamic_scene_flow import materialize_dynamic_scene_for_exit
 
     ref_key = str(req.get("reference_key") or "").strip()
     matched_exit = await _find_dynamic_exit(db, state.session_id, ref_key) if ref_key else None

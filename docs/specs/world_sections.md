@@ -19,7 +19,7 @@ regions.
 | Phase 4 piece | Where |
 | --- | --- |
 | Player world map | `frontend/src/components/game/PlayerRegionMap.vue` (map dialog's travel strip) |
-| Triggers `on_enter_section` / `on_leave_section` | `api/routes/adventures/section_triggers.py`; fired after an exit, each fast travel step, GM transitions and the respawn (not for script teleports or `/debug goto`) |
+| Triggers `on_enter_section` / `on_leave_section` | `engine/interaction/section_triggers.py`; fired after an exit, each fast travel step, GM transitions and the respawn (not for script teleports or `/debug goto`) |
 | World map tiles (`AdventureTemplate.world_map_layout` = `{cols, rows, tiles: [{col, row, url}]}`, migrations `e8a0c2d4f6b7`, `f1b3d5e7a9c2` converts the old single image into a 1 x 1 layout) | `engine/world/world_map_layout.py` (normalize, place/remove tile, rescale regions, per-tile prompt); `editing/section_map_routes.py`: `GET .../map-image/prompt?col&row` (default prompt of that tile, style, tone), `POST .../map-image {col, row, prompt, use_style, use_tone}`, `POST .../map-image/upload` (form `col`, `row`, `file`), `DELETE .../map-image?col&row`. A new tile must touch the map: one column right or one row below, at most 6 x 6. Growing or shrinking the grid rescales the region positions so they stay over the same spot. Map API field `world_map_layout`; export, import and cloning keep every tile. Editor: **Map images** dialog (tile grid, draw, upload, download, remove); both world maps (`components/worldmap/WorldMapViewport.vue`) zoom with the wheel or buttons and pan by dragging the background, markers keep their screen size |
 | Map views | Editor Map page and players' map dialog open on the world map from two regions on; a region opens its scene graph (`utils/regionMapView.ts`, `regionGraph.regionSceneIds`); with one region the scene graph shows every scene |
 | Connections and travel times on the world map | `RegionMapCard.vue`: **Connect regions** creates a gateway exit between two built regions (scene of each, name, two-way, travel time) or a planned route with a planned region; a route's chip opens its travel time (the gateway exits' `travel_minutes`, or the planned route's), with an estimate from the map distance (hours per 10 % of the map) |
@@ -34,7 +34,7 @@ regions.
 | Merge into the template | `engine/manifest_apply/section_merge.py` |
 | Editor endpoints (generate in background, plan) | `api/routes/adventures/editing/section_generation.py` |
 | Region description / brief text (small model, Regions page **Generate**) | `api/routes/adventures/editing/section_text_routes.py`, `engine/world/section_text.py`, `components/editor/regions/RegionTextGenerate.vue` |
-| Session expansion | `api/routes/adventures/session_expansion.py`, `expansion_routes.py`, `frontend/src/composables/useRegionExpansion.ts` |
+| Session expansion | `engine/sessions/session_expansion.py`, `expansion_routes.py`, `frontend/src/composables/useRegionExpansion.ts` |
 | Editor UI | `components/editor/regions/RegionGenerateControls.vue`, `RegionPlanModal.vue`, `pages/RegionBuilderPage.vue` |
 | Tests | `tests/test_world_section_generation.py` |
 
@@ -530,7 +530,7 @@ entities) plus a manifest snapshot in the session state (quests, sequences, scri
 updated, only re-linked to the new template. Without extra work, a player who started
 before a section was built never sees it.
 
-Solution: **session expansion**, module `api/routes/adventures/session_expansion.py` (it
+Solution: **session expansion**, module `engine/sessions/session_expansion.py` (it
 reuses the session cloning helpers of the API layer), endpoints `GET` / `POST
 /{game_id}/expansion` (`expansion_routes.py`).
 

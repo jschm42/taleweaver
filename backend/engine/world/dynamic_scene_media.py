@@ -13,12 +13,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.audio_snapshot import start_missing_tracks
-from backend.api.routes.adventures.script_image import (
-    LOCAL_PROVIDERS,
-    _style_instruction,
-    _tier_options,
-)
 from backend.core.audio_settings import (
     audio_api_key,
     is_audio_available,
@@ -35,6 +29,12 @@ from backend.engine.media.image_prompt_context import (
     build_scene_image_prompt,
 )
 from backend.engine.media.media_engine import MediaEngine
+from backend.engine.sessions.audio_snapshot import start_missing_tracks
+from backend.engine.turn.script_image import (
+    LOCAL_PROVIDERS,
+    _style_instruction,
+    _tier_options,
+)
 from backend.engine.world.dynamic_required_entities import npcs_to_persist, objects_to_persist
 from backend.engine.world.dynamic_scene_schemas import DynamicGeneratedScenePayload
 from backend.models.adventure_template import AdventureTemplate

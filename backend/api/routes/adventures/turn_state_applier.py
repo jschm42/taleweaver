@@ -8,31 +8,31 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.travel_flow import apply_exit_travel
-from backend.api.routes.adventures.award_granting import grant_awards
-from backend.api.routes.adventures.container_detach import (
+from backend.engine.interaction.travel_flow import apply_exit_travel
+from backend.engine.turn.award_granting import grant_awards
+from backend.engine.interaction.container_detach import (
     detach_from_containers,
     load_session_containers,
 )
-from backend.api.routes.adventures.dynamic_scene_flow import (
+from backend.engine.world.dynamic_scene_flow import (
     _find_session_scene,
     is_unmaterialized_dynamic_scene,
     materialize_dynamic_scene_for_exit,
     materialize_existing_dynamic_scene,
     sync_dynamic_scene_audio,
 )
-from backend.api.routes.adventures.entity_state_merge import merge_entity_states
+from backend.engine.sessions.entity_state_merge import merge_entity_states
 from backend.engine.sessions.adventure_logic import AdventureLogic
-from backend.api.routes.adventures.quest_completion import (
+from backend.engine.turn.quest_completion import (
     announce_completed_quests,
     hard_rule_quest_ids,
     mark_quests_completed,
 )
-from backend.api.routes.adventures.sequence_hooks import run_sequence_transition_hooks
+from backend.engine.turn.sequence_hooks import run_sequence_transition_hooks
 from backend.engine.interaction.map_engine import MapEngine, load_map_exits
 from backend.engine.sessions.scene_entry import enter_scene
-from backend.api.routes.adventures.npc_memory_flow import apply_npc_memories
-from backend.api.routes.adventures.world_memory_flow import apply_world_memories
+from backend.engine.turn.npc_memory_flow import apply_npc_memories
+from backend.engine.turn.world_memory_flow import apply_world_memories
 from backend.engine.party.orders import give_companion_order
 from backend.engine.rules.game_clock import apply_gm_time_request
 from backend.engine.rules.npc_damage import blocks_hp_loss, can_be_damaged
@@ -155,7 +155,7 @@ class TurnStateApplier:
         map_dict = MapEngine.augment_map_data(
             map_dict, exits, self.state.current_scene_id, self.state.exit_states
         )
-        from backend.api.routes.map_api import attach_map_sections
+        from backend.engine.interaction.session_map_sections import attach_map_sections
 
         return await attach_map_sections(
             self.db,

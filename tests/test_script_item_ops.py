@@ -3,8 +3,8 @@
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.container_put import put_items_into_container
 from backend.api.routes.adventures.gameplay_logic import GameTurnManager
+from backend.engine.interaction.container_put import put_items_into_container
 from backend.engine.interaction.trigger_service import TriggerService
 from backend.engine.scripting.context import GameContext
 from backend.engine.scripting.item_ops import DESTROYED_SCENE_ID

@@ -27,7 +27,7 @@ from typing import Any, Optional
 from sqlalchemy import func, select
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.container_put import pick_items, split_item_refs
+from backend.engine.interaction.container_put import pick_items, split_item_refs
 from backend.engine.rules.quest_items import quest_item_refusal, split_quest_items
 from backend.engine.scripting.dialog import pending_dialog
 from backend.engine.scripting.item_ops import INVENTORY_SCENE_ID

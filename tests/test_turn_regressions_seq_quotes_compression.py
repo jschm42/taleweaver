@@ -2,9 +2,9 @@
 
 from types import SimpleNamespace
 
-from backend.api.routes.adventures.entity_state_merge import merge_entity_states
-from backend.api.routes.adventures.history_compression_window import messages_to_compress
 from backend.core.llm_router import GameMasterLLM
+from backend.engine.sessions.entity_state_merge import merge_entity_states
+from backend.engine.turn.history_compression_window import messages_to_compress
 
 
 def _turns(count: int) -> list[SimpleNamespace]:

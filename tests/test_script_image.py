@@ -4,8 +4,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from backend.api.routes.adventures import script_image
-from backend.api.routes.adventures.script_image import _tier_options, make_script_image_generator
 from backend.engine.scripting import GameContext, ScriptRunner
 from backend.engine.scripting.image_proxy import (
     MAX_CAPTION_CHARS,
@@ -17,6 +15,8 @@ from backend.engine.scripting.image_proxy import (
     normalize_model_tier,
 )
 from backend.engine.scripting.sandbox import SafeAstInterpreter
+from backend.engine.turn import script_image
+from backend.engine.turn.script_image import _tier_options, make_script_image_generator
 
 IMAGE_URL = "/data/adventures/sessions/g1/script_images/script_1.png"
 

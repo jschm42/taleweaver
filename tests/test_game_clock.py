@@ -6,7 +6,6 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.game_clock_flow import tick_after_narration
 from backend.engine.blueprint import analyze_blueprint
 from backend.engine.debug_commands.debug_engine import DebugEngine
 from backend.engine.debug_commands.time_commands import TIME_CHANGED_MARKER
@@ -24,6 +23,7 @@ from backend.engine.rules.game_clock import (
 from backend.engine.rules.rule_engine import GameEvent
 from backend.engine.scripting.context import GameContext
 from backend.engine.scripting.runner import ScriptRunner
+from backend.engine.turn.game_clock_flow import tick_after_narration
 from backend.models.session_state import SessionState
 
 

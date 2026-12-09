@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from backend.api.routes.adventures.out_of_turn_progress import apply_out_of_turn_progress
-from backend.api.routes.adventures.quest_completion import (
+from backend.engine.turn.quest_completion import (
     announce_completed_quests,
     mark_quests_completed,
 )

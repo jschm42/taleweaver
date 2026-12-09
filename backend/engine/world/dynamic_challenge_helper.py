@@ -10,14 +10,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.dynamic_cluster_context import normalize_match_token
-from backend.api.routes.adventures.dynamic_scene_media import (
+from backend.engine.party.party_state import read_party
+from backend.engine.scripting.sandbox import SafeAstInterpreter
+from backend.engine.world.dynamic_cluster_context import normalize_match_token
+from backend.engine.world.dynamic_required_entities import npcs_to_persist, objects_to_persist
+from backend.engine.world.dynamic_scene_media import (
     extract_tone_text,
     generate_dynamic_object_image,
 )
-from backend.engine.party.party_state import read_party
-from backend.engine.scripting.sandbox import SafeAstInterpreter
-from backend.engine.world.dynamic_required_entities import npcs_to_persist, objects_to_persist
 from backend.engine.world.dynamic_scene_schemas import (
     DynamicGeneratedNpc,
     DynamicGeneratedObject,

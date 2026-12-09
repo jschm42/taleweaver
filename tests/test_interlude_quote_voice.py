@@ -2,7 +2,7 @@
 
 import pytest
 
-from backend.api.routes.adventures import dynamic_interlude_candidates as candidates_mod
+from backend.engine.world import dynamic_interlude_candidates as candidates_mod
 from tests.conftest import TestSessionLocal
 from tests.test_npc_give import _seed_world
 

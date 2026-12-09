@@ -2,10 +2,10 @@
 
 from types import SimpleNamespace
 
-from backend.api.routes.adventures.script_llm import _model_for
 from backend.engine.scripting import GameContext, ScriptRunner
 from backend.engine.scripting.llm_proxy import MAX_CALLS_PER_CONTEXT
 from backend.engine.scripting.sandbox import SafeAstInterpreter
+from backend.engine.turn.script_llm import _model_for
 
 
 class FakeAsker:

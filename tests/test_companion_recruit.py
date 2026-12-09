@@ -3,10 +3,10 @@
 import pytest
 from sqlalchemy import select
 
-from backend.api.routes.adventures.companion_recruit import recruit_companion_command
 from backend.engine.blueprint import analyze_blueprint
 from backend.engine.interaction.command_parser import CommandParser
 from backend.engine.party.companion_config import normalize_companion
+from backend.engine.party.companion_recruit import recruit_companion_command
 from backend.engine.party.party_state import read_party
 from backend.engine.party.party_view import mark_recruitable_npcs
 from backend.engine.scripting.item_transfer import ref_id

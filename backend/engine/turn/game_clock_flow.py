@@ -17,8 +17,6 @@ from typing import Any
 
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.respawn_flow import end_or_respawn
-from backend.api.routes.adventures.turn_pass_flow import sse_role_message
 from backend.engine.rules.game_clock import (
     collect_due_events,
     narration_tick,
@@ -29,6 +27,8 @@ from backend.engine.rules.game_clock import (
 from backend.engine.rules.rule_engine import GameOverError
 from backend.engine.scripting.context import ScriptMessage
 from backend.engine.scripting.runner import SCRIPT_ERROR_PREFIX
+from backend.engine.turn.respawn_flow import end_or_respawn
+from backend.engine.turn.turn_pass_flow import sse_role_message
 
 logger = logging.getLogger(__name__)
 

@@ -15,7 +15,7 @@ from typing import Any
 
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.companion_inventory import reachable_companion
+from backend.engine.party.companion_inventory import reachable_companion
 from backend.engine.party.equipment import (
     can_wear_equipment,
     choose_slot,

@@ -6,9 +6,9 @@ Tina's on_receive_item script never ran.
 
 import pytest
 
-from backend.api.routes.adventures.handover_flow import apply_item_handovers
-from backend.api.routes.adventures.turn_pass_flow import run_guardrail_chain
+from backend.engine.interaction.handover_flow import apply_item_handovers
 from backend.engine.rules.rule_engine import GameEvent
+from backend.engine.turn.turn_pass_flow import run_guardrail_chain
 from tests.conftest import TestSessionLocal
 from tests.test_npc_give import _seed_world
 
@@ -137,9 +137,9 @@ DEAL_SCRIPT = (
 
 @pytest.mark.asyncio
 async def test_receive_dialog_opens_and_recipient_skips_on_interact():
-    from backend.api.routes.adventures.dialog_narration import open_choice_reminder
-    from backend.api.routes.adventures.handover_flow import handover_recipients
+    from backend.engine.interaction.handover_flow import handover_recipients
     from backend.engine.scripting.dialog import pending_dialog
+    from backend.engine.turn.dialog_narration import open_choice_reminder
 
     async with TestSessionLocal() as db:
         # Arrange: the receive trigger asks the player what the deal is.
@@ -163,7 +163,7 @@ async def test_receive_dialog_opens_and_recipient_skips_on_interact():
 
 
 def test_no_reminder_without_open_choice():
-    from backend.api.routes.adventures.dialog_narration import open_choice_reminder
+    from backend.engine.turn.dialog_narration import open_choice_reminder
 
     assert open_choice_reminder({}) is None
     assert open_choice_reminder(None) is None

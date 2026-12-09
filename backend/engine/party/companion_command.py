@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.api.routes.adventures.npc_give import GiveOutcome
+from backend.engine.interaction.npc_give import GiveOutcome
 from backend.engine.party.orders import ORDER_FOLLOW, give_companion_order, normalize_order
 
 COMPANION_USAGE = "Usage: /companion wait | follow"

@@ -12,8 +12,6 @@ from typing import Any, Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.adventures.session_assets import copy_data_asset_to_session
-from backend.api.routes.adventures.session_cloning import clone_entity
 from backend.api.routes.adventures.session_items import (
     backfill_avatar_items_from_template_entities,
 )
@@ -21,6 +19,8 @@ from backend.engine.characters.hero_kit import kit_overrides, roster_item_ids
 from backend.engine.characters.presets import find_preset
 from backend.engine.characters.roster import ghost_sheet, load_roster, sheet_to_session_avatar
 from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.sessions.session_assets import copy_data_asset_to_session
+from backend.engine.sessions.session_cloning import clone_entity
 from backend.engine.world.scene_fields import scene_content
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar

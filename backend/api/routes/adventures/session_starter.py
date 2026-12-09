@@ -14,15 +14,6 @@ from typing import Any, Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.adventures.session_assets import (
-    copy_data_asset_to_session,
-    ensure_session_dir,
-)
-from backend.api.routes.adventures.session_cloning import (
-    clone_entity,
-    clone_exit,
-    clone_scene,
-)
 from backend.api.routes.adventures.session_items import (
     backfill_avatar_items_from_template_entities,
 )
@@ -61,6 +52,15 @@ from backend.engine.scripting.gm_directions import store_gm_directions
 from backend.engine.scripting.narration_skip import store_skip_narration
 from backend.engine.scripting.scene_helpers import runner_for_manifest
 from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.sessions.session_assets import (
+    copy_data_asset_to_session,
+    ensure_session_dir,
+)
+from backend.engine.sessions.session_cloning import (
+    clone_entity,
+    clone_exit,
+    clone_scene,
+)
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.base import utc_now

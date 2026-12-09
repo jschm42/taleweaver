@@ -13,7 +13,6 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.audio_snapshot import build_audio_snapshot
 from backend.api.routes.adventures.chat_history import (
     MAX_PAGE_SIZE,
     visited_sequence_details,
@@ -28,7 +27,6 @@ from backend.api.routes.adventures.chat_snapshot import (
     load_snapshot_history,
     resolve_prompt_suggestions,
 )
-from backend.api.routes.adventures.cutscene_routes import cutscene_snapshot
 from backend.api.routes.adventures.dialog_routes import ensure_no_pending_dialog
 from backend.api.routes.adventures.gameplay_logic import (
     GameTurnManager,
@@ -41,7 +39,6 @@ from backend.api.routes.adventures.schemas import (
     TranslateTextRequest,
     TranslateTextResponse,
 )
-from backend.api.routes.adventures.script_llm import make_script_llm_asker
 from backend.api.routes.adventures.session_debug_payload import build_session_debug_payload
 from backend.api.routes.adventures.unlock_service import (
     SwitchFlipRunner,
@@ -70,6 +67,7 @@ from backend.core.prompts import (
 )
 from backend.core.turn_key_preflight import ensure_turn_providers_available
 from backend.engine.adventures.adventure_updates import is_legacy_session
+from backend.engine.cutscenes.snapshot import cutscene_snapshot
 from backend.engine.interaction.session_exits import (
     resolve_session_exit as _resolve_session_exit,
 )
@@ -79,8 +77,10 @@ from backend.engine.rules.walkthrough_unlocks import walkthrough_payload, walkth
 from backend.engine.scripting.dialog import client_dialog, pending_dialog
 from backend.engine.scripting.llm_proxy import LlmAsker
 from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.sessions.audio_snapshot import build_audio_snapshot
 from backend.engine.sessions.scene_entry import enter_scene
 from backend.engine.sessions.session_adventure import load_session_adventure
+from backend.engine.turn.script_llm import make_script_llm_asker
 from backend.engine.world.exit_labels import exit_sentence_name
 from backend.models.avatar import Avatar
 from backend.models.chat import ChatMessage

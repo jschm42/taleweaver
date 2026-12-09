@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.api.routes.adventures.container_put import pick_items, split_item_refs
+from backend.engine.interaction.container_put import pick_items, split_item_refs
 from backend.engine.party.follow import session_npc
 from backend.engine.party.orders import companion_refusal
 from backend.engine.party.party_state import read_party

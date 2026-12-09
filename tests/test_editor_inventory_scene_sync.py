@@ -147,8 +147,8 @@ async def test_editor_inventory_to_scene_sync(client, setup_test_db):
 async def test_session_copy_asset_and_dynamic_thumbnail(client, tmp_path):
     from PIL import Image
 
-    from backend.api.routes.adventures.session_assets import copy_data_asset_to_session
     from backend.core.config import settings
+    from backend.engine.sessions.session_assets import copy_data_asset_to_session
     from backend.utils.path_security import data_url_to_local_path
 
     # Create dummy source image in DATA_DIR

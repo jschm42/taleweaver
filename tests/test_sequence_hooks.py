@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from backend.api.routes.adventures.sequence_hooks import (
+from backend.engine.turn.sequence_hooks import (
     build_sequence_intro,
     run_sequence_transition_hooks,
 )

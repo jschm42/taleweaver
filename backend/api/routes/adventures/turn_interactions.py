@@ -10,43 +10,43 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.section_triggers import run_section_change_scripts
+from backend.engine.interaction.section_triggers import run_section_change_scripts
 from backend.api.routes.adventures.arrival_narration_flow import narrate_arrival
-from backend.api.routes.adventures.travel_flow import apply_exit_travel
-from backend.api.routes.adventures.container_detach import (
+from backend.engine.interaction.travel_flow import apply_exit_travel
+from backend.engine.interaction.container_detach import (
     carried_ids,
     detach_carried_items,
     entry_id,
 )
-from backend.api.routes.adventures.container_put import (
+from backend.engine.interaction.container_put import (
     put_items_into_container,
     run_container_items_removed_trigger,
 )
-from backend.api.routes.adventures.game_clock_flow import stream_time_events
-from backend.api.routes.adventures.companion_command import companion_order_command
-from backend.api.routes.adventures.companion_inventory import GIVE, TAKE, transfer_companion_items
-from backend.api.routes.adventures.companion_recruit import recruit_companion_command
-from backend.api.routes.adventures.companion_loadout import (
+from backend.engine.turn.game_clock_flow import stream_time_events
+from backend.engine.party.companion_command import companion_order_command
+from backend.engine.party.companion_inventory import GIVE, TAKE, transfer_companion_items
+from backend.engine.party.companion_recruit import recruit_companion_command
+from backend.engine.party.companion_loadout import (
     equip_companion,
     toggle_companion_ability,
     unequip_companion,
 )
-from backend.api.routes.adventures.dynamic_scene_flow import (
+from backend.engine.world.dynamic_scene_flow import (
     prepare_dynamic_traversal_sse,
     sync_dynamic_scene_audio,
 )
-from backend.api.routes.adventures.dynamic_scene_media import drain_pending_dynamic_visuals
-from backend.api.routes.adventures.npc_give import give_items_to_npc
-from backend.api.routes.adventures.walkthrough_reveal import reveal_current_walkthrough
+from backend.engine.world.dynamic_scene_media import drain_pending_dynamic_visuals
+from backend.engine.interaction.npc_give import give_items_to_npc
+from backend.engine.turn.walkthrough_reveal import reveal_current_walkthrough
 from backend.engine.rules.walkthrough_unlocks import mark_revealed, walkthrough_status
 from backend.engine.sessions.session_checkpoint_service import REASON_MANUAL_SAVE
 from backend.engine.sessions.adventure_logic import AdventureLogic
-from backend.api.routes.adventures.sequence_hooks import (
+from backend.engine.turn.sequence_hooks import (
     build_sequence_intro,
     run_sequence_transition_hooks,
 )
-from backend.api.routes.adventures.debug_arrival import stream_debug_arrival
-from backend.api.routes.adventures.scene_scripts import run_global_scene_scripts
+from backend.engine.debug_commands.debug_arrival import stream_debug_arrival
+from backend.engine.interaction.scene_scripts import run_global_scene_scripts
 from backend.engine.debug_commands.debug_engine import DebugEngine
 from backend.engine.debug_commands.navigation_commands import DEBUG_GOTO_MARKER
 from backend.engine.debug_commands.time_commands import TIME_CHANGED_MARKER

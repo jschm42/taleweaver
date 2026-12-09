@@ -16,7 +16,7 @@ An NPC with this block can join the protagonist's party. Example::
 ``recruit_mode`` says how the player recruits the NPC: ``SCRIPT`` (default) only through a
 script (``tw.party.recruit``), ``INSTANT`` with the NPC's *Recruit* action, ``ITEM`` with the
 *Recruit* dialog in which the player offers ``recruit_item_id`` (the NPC keeps it; see
-``api/routes/adventures/companion_recruit.py``). ``recruit_hint`` is the dialog's text.
+``engine/party/companion_recruit.py``). ``recruit_hint`` is the dialog's text.
 ``starts_in_party`` puts it into the party when a session starts.
 """
 

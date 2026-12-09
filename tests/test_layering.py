@@ -17,14 +17,7 @@ DOMAIN_PACKAGES = ("backend/engine", "backend/core", "backend/models", "backend/
 API_PREFIX = "backend.api"
 
 # (importing file, imported module) pairs that still cross the boundary.
-KNOWN_API_IMPORTS: frozenset[tuple[str, str]] = frozenset(
-    {
-        (
-            "backend/engine/interaction/trigger_service.py",
-            "backend.api.routes.adventures.dynamic_teleport",
-        ),
-    }
-)
+KNOWN_API_IMPORTS: frozenset[tuple[str, str]] = frozenset()
 
 
 def _imported_modules(tree: ast.AST) -> set[str]:

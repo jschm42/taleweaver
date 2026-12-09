@@ -18,11 +18,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 import backend.core.database as core_database
-from backend.api.routes.adventures.script_image import _style_instruction
 from backend.core.config import settings
 from backend.core.global_settings import apply_global_settings
 from backend.engine.media.image_prompt_context import build_protagonist_image_prompt
 from backend.engine.media.media_engine import MediaEngine
+from backend.engine.turn.script_image import _style_instruction
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.game_session import GameSession

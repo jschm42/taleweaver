@@ -23,7 +23,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.adventures.hero_routes import playable_adventure
 from backend.api.routes.adventures.library_hero_flow import can_redraw_portrait
-from backend.api.routes.adventures.script_image import _style_instruction
 from backend.api.routes.user_character_access import owned_character
 from backend.api.routes.user_character_portrait import draw_portrait, replace_portrait
 from backend.core.auth import get_current_user
@@ -36,6 +35,7 @@ from backend.engine.characters.portrait_drafts import (
     prune_drafts,
 )
 from backend.engine.characters.presets import hero_data
+from backend.engine.turn.script_image import _style_instruction
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User
 

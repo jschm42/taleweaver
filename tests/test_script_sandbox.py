@@ -417,8 +417,8 @@ tw.story.narrate("Parsed narration.")
 
 
 def test_sse_role_message_carries_raw_flag():
-    from backend.api.routes.adventures.turn_pass_flow import sse_role_message
     from backend.engine.scripting.context import ScriptMessage
+    from backend.engine.turn.turn_pass_flow import sse_role_message
 
     # Act
     raw_event = sse_role_message(ScriptMessage("As is.", role="assistant", raw=True))
