@@ -13,7 +13,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
-AudioProvider = Literal["comfyui", "lyria"]
+AudioProvider = Literal["comfyui", "lyria", "suno"]
 
 MAX_WORKFLOW_BYTES = 512 * 1024
 MAX_WORKFLOW_NODES = 500
@@ -42,6 +42,14 @@ class AudioSettings(BaseModel):
     lyria_full_model: str = Field(default="lyria-3.5", max_length=100)
     lyria_timeout: int = Field(default=300, ge=10, le=1800)
     lyria_wav: bool = False
+    # Suno MCP (Streamable HTTP JSON-RPC, https://api.suno.com/mcp)
+    suno_url: str = "https://api.suno.com/mcp"
+    suno_timeout: int = Field(default=300, ge=10, le=1800)
+    suno_model: str = Field(default="v4", max_length=100)
+    suno_client_id: Optional[str] = None
+    suno_access_token_encrypted: Optional[str] = None
+    suno_refresh_token_encrypted: Optional[str] = None
+    suno_token_expires_at: Optional[float] = None
 
     @field_validator("comfyui_workflow")
     @classmethod
@@ -97,28 +105,44 @@ def public_audio_settings(raw: Optional[dict[str, Any]]) -> dict[str, Any]:
     workflow = settings.pop("comfyui_workflow")
     settings["has_workflow"] = workflow is not None
     settings["workflow_node_count"] = len(workflow or {})
+    has_token = bool(settings.pop("suno_access_token_encrypted", None))
+    settings.pop("suno_refresh_token_encrypted", None)
+    settings["is_suno_connected"] = has_token
     return settings
 
 
 def is_audio_available(raw: Optional[dict[str, Any]]) -> bool:
     """True when audio generation is switched on and configured.
 
-    Lyria additionally needs a Google key, which is checked per request (the key policy can
-    differ per user).
+    Lyria and Suno additionally need credentials, checked per request.
     """
     settings = normalize_audio_settings(raw)
     if not settings["enabled"]:
         return False
-    return settings["provider"] == "lyria" or bool(settings["comfyui_workflow"])
+    if settings["provider"] == "comfyui":
+        return bool(settings["comfyui_workflow"])
+    if settings["provider"] == "suno":
+        return bool(
+            settings.get("suno_access_token_encrypted")
+            or settings.get("suno_refresh_token_encrypted")
+        )
+    return settings["provider"] == "lyria"
+
+
+def _resolve_user_key(user: Any, provider: str) -> Optional[str]:
+    if user is None:
+        return None
+    from backend.core.api_keys import PersonalKeyRequiredError, resolve_api_key
+
+    try:
+        return resolve_api_key(getattr(user, "encrypted_api_keys", None), provider)
+    except PersonalKeyRequiredError:
+        return None
 
 
 def audio_api_key(user: Any, settings: dict[str, Any]) -> Optional[str]:
-    """The Google key Lyria renders with for ``user`` (None for ComfyUI or when unavailable)."""
-    from backend.core.api_keys import PersonalKeyRequiredError, resolve_api_key
-
-    if settings.get("provider") != "lyria" or user is None:
-        return None
-    try:
-        return resolve_api_key(getattr(user, "encrypted_api_keys", None), "google")
-    except PersonalKeyRequiredError:
-        return None
+    """The API key the provider renders with for ``user`` (None for ComfyUI/Suno or when unavailable)."""
+    provider = settings.get("provider")
+    if provider == "lyria":
+        return _resolve_user_key(user, "google")
+    return None

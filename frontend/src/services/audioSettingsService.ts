@@ -3,11 +3,15 @@ import { apiFetch } from '@/services/http'
 /** Admin audio generation settings. Mirrors backend/core/audio_settings.py (workflow summarized). */
 export interface AudioSettings {
   enabled: boolean
-  provider: 'comfyui' | 'lyria'
+  provider: 'comfyui' | 'lyria' | 'suno'
   lyria_clip_model: string
   lyria_full_model: string
   lyria_timeout: number
   lyria_wav: boolean
+  suno_url: string
+  suno_timeout: number
+  suno_model: string
+  is_suno_connected: boolean
   comfyui_url: string
   comfyui_timeout: number
   comfyui_workflow_name: string
@@ -69,6 +73,18 @@ export const audioSettingsService = {
 
   async testStatus(id: string): Promise<AudioTestRun> {
     return readJson<AudioTestRun>(await apiFetch(`/settings/audio/test/${encodeURIComponent(id)}`))
+  },
+
+  /** Retrieves the Suno OAuth authorization URL with PKCE. */
+  async getSunoOAuthUrl(): Promise<string> {
+    const res = await readJson<{ url: string }>(await apiFetch('/settings/audio/suno/oauth/start'))
+    return res.url
+  },
+
+  /** Disconnects the Suno OAuth connection and clears stored credentials. */
+  async disconnectSuno(): Promise<AudioSettings> {
+    const res = await apiFetch('/settings/audio/suno/oauth/disconnect', { method: 'POST' })
+    return readJson<AudioSettings>(res)
   },
 }
 

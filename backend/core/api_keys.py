@@ -55,7 +55,12 @@ SPEECH_KEY_PROVIDERS = [{"id": "custom_openai_tts", "name": "OpenAI-Compatible S
 def key_providers() -> list[dict[str, str]]:
     """Providers that take an API key: ``[{"id", "name"}]``, LLM first, without duplicates."""
     seen: dict[str, str] = {}
-    for provider in (*LLM_PROVIDERS, *IMAGE_PROVIDERS, *TTS_PROVIDERS, *SPEECH_KEY_PROVIDERS):
+    for provider in (
+        *LLM_PROVIDERS,
+        *IMAGE_PROVIDERS,
+        *TTS_PROVIDERS,
+        *SPEECH_KEY_PROVIDERS,
+    ):
         if provider["id"] not in KEYLESS_PROVIDERS:
             seen.setdefault(provider["id"], provider["name"])
     return [{"id": pid, "name": name} for pid, name in seen.items()]

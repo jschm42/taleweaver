@@ -474,6 +474,7 @@ tests = [
     "test_script_image.py",
     "test_session_map_images.py",
     "test_audio_*.py",
+    "test_suno_audio.py",
     "test_tts_*.py",
     "test_browser_tts.py",
     "test_openai_compatible_tts.py",

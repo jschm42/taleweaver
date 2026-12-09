@@ -180,7 +180,7 @@ For tokens intended strictly for debugging or blueprint authoring, choose **Cust
 | `generate_adventure_visuals` | Batch-generate missing or selected visual assets (asynchronous by default). |
 | `get_visual_job_status` | Poll progress and per-target results of a `generate_adventure_visuals` job. |
 | `upload_visual` | Upload a validated base64 PNG/JPEG/WEBP image for a cover, protagonist, scene, npc, object, or cutscene slide. |
-| `render_audio_track` | Trigger server-side audio track rendering (`Google Lyria` or `ComfyUI`). |
+| `render_audio_track` | Trigger server-side audio track rendering (`Google Lyria`, `Suno MCP` or `ComfyUI`). |
 | `get_audio_job_status` | Poll status of a `render_audio_track` background job. |
 | `regenerate_thumbnails` | Generate missing web thumbnails for one adventure or all accessible adventures. |
 

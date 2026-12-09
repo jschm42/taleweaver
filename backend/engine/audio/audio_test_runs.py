@@ -28,9 +28,17 @@ def _save(data: bytes, extension: str) -> str:
 
 def check_provider_ready(settings: dict[str, Any], api_key: Optional[str]) -> None:
     """Raise ``ValueError`` when the configured provider cannot render at all."""
-    if settings.get("provider") == "lyria":
+    provider = settings.get("provider")
+    if provider == "lyria":
         if not api_key:
             raise ValueError("Lyria needs a Google (Gemini) API key in the Provider Vault.")
+        return
+    if provider == "suno":
+        if not api_key and not (
+            settings.get("suno_access_token_encrypted")
+            or settings.get("suno_refresh_token_encrypted")
+        ):
+            raise ValueError("Suno MCP requires connecting your Suno account via OAuth.")
         return
     if not settings.get("comfyui_workflow"):
         raise ValueError("No ComfyUI audio workflow is uploaded.")

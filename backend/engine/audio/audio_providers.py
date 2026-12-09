@@ -18,13 +18,15 @@ from backend.engine.audio.comfyui_audio import AudioResult, render_audio
 from backend.engine.audio.lyria_audio import CLIP_SECONDS, lyria_prompt, render_lyria
 
 LYRIA_PARALLEL_RENDERS = 2
+SUNO_PARALLEL_RENDERS = 2
 
 _limits: dict[str, asyncio.Semaphore] = {}
 
 
 def _limit(provider: str) -> asyncio.Semaphore:
     if provider not in _limits:
-        _limits[provider] = asyncio.Semaphore(LYRIA_PARALLEL_RENDERS if provider == "lyria" else 1)
+        concurrency = 2 if provider in ("lyria", "suno") else 1
+        _limits[provider] = asyncio.Semaphore(concurrency)
     return _limits[provider]
 
 
@@ -78,11 +80,34 @@ async def _render_lyria(
     )
 
 
+async def _render_suno(
+    track: dict[str, Any], settings: dict[str, Any], api_key: Optional[str]
+) -> AudioResult:
+    from backend.engine.audio.suno_audio import render_suno
+    from backend.engine.audio.suno_oauth import get_valid_suno_token
+
+    token = api_key or await get_valid_suno_token(settings) or ""
+    return await render_suno(
+        prompt=str(track.get("prompt") or ""),
+        suno_url=str(settings.get("suno_url") or ""),
+        api_key=token,
+        timeout=int(settings.get("suno_timeout") or 300),
+        model=str(settings.get("suno_model") or "v4"),
+        duration=track.get("duration"),
+        negative_prompt=str(track.get("negative_prompt") or ""),
+        title=str(track.get("title") or "TaleWeaver Track"),
+        instrumental=bool(track.get("instrumental", True)),
+    )
+
+
 async def render_track(
     track: dict[str, Any], settings: dict[str, Any], api_key: Optional[str] = None
 ) -> tuple[bytes, str]:
     """Render one track with the configured provider; returns (audio bytes, extension)."""
-    if settings.get("provider") == "lyria":
+    provider = settings.get("provider")
+    if provider == "suno":
+        result = await _render_suno(track, settings, api_key)
+    elif provider == "lyria":
         result = await _render_lyria(track, settings, api_key)
     else:
         result = await _render_comfyui(track, settings)
