@@ -67,7 +67,7 @@ const isDefeated = () => Boolean(props.entity.is_defeated || props.entity.hp ===
 
         <p
           v-if="props.entity.description"
-          class="npc-poster-shadow text-xs text-slate-200 leading-relaxed italic whitespace-pre-wrap break-words"
+          class="npc-poster-shadow text-xs text-slate-200 leading-relaxed italic whitespace-pre-wrap break-words line-clamp-5"
           v-html="formatEntityRefs(props.entity.description)"
         ></p>
       </div>
