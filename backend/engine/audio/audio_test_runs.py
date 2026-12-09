@@ -14,7 +14,7 @@ from backend.utils.path_security import (
     safe_data_path,
 )
 
-test_jobs = AudioJobs(max_remembered=10)
+test_jobs = AudioJobs(max_remembered=10, registry="admin_test")
 
 
 def _save(data: bytes, extension: str) -> str:
