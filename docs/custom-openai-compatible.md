@@ -6,6 +6,10 @@ Configure OpenAI-compatible endpoints directly within the model cards for Pass 1
 
 For speech, see [OpenAI-Compatible Speech (TTS)](openai-compatible-tts.md); it uses the same Base URL rules and vault key.
 
+## OpenCode Zen (built-in provider)
+
+OpenCode Zen does not need a custom endpoint: choose the provider **OpenCode Zen** (`opencode`) on a pass card. The base URL `https://opencode.ai/zen/v1` is preconfigured and can be overridden for LLM calls server-side with `OPENCODE_API_BASE` (model detection keeps using Zen's public catalog URL). Store the key in the Provider Vault under **OpenCode Zen**, or set `OPENCODE_API_KEY` in the environment. Model detection reads Zen's `/models` catalog and keeps only chat models (embedding, video, transcription and similar entries are dropped). TaleWeaver talks to Zen through Chat Completions only, and structured passes always use prompt-injected JSON mode, because Zen proxies many vendors and schema support depends on the model behind it.
+
 ## Authentication and headers
 
 Store optional API keys in the Provider Vault under **OpenAI-Compatible LLM**. Speech servers have their own entry (**OpenAI-Compatible Speech**, see [OpenAI-compatible speech](openai-compatible-tts.md)), so the LLM key is never sent to them. When pointing an OpenAI-compatible endpoint to OpenRouter (`https://openrouter.ai/api/v1`) without a custom OpenAI key, TaleWeaver automatically falls back to your saved OpenRouter vault key. TaleWeaver sends the key as `Authorization: Bearer <key>`. Endpoints that do not require authentication can leave the vault key empty. TaleWeaver sets standard headers for hosted gateways.

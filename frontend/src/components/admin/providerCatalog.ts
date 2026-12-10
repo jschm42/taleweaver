@@ -114,6 +114,14 @@ export const PROVIDERS: ProviderMeta[] = [
     docsUrl: 'https://platform.moonshot.cn',
   },
   {
+    id: 'opencode',
+    name: 'OpenCode Zen',
+    category: 'specialized',
+    capabilities: ['LLM'],
+    description: 'Curated gateway to Claude, GPT, Gemini, DeepSeek and more through one OpenAI-compatible key.',
+    docsUrl: 'https://opencode.ai/docs/zen/',
+  },
+  {
     id: 'ollama',
     name: 'Ollama',
     category: 'local',

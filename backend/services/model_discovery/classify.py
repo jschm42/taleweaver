@@ -5,6 +5,7 @@ an embedding model as a story model only produces runtime errors, so every list 
 filtered by capability before it reaches the UI.
 """
 
+from collections.abc import Mapping
 from typing import Any, Literal
 
 ModelKind = Literal["llm", "image"]
@@ -63,3 +64,21 @@ def classify_openrouter(item: dict[str, Any]) -> Kinds:
     if "text" in outputs:
         return LLM
     return NONE
+
+
+def classify_opencode(item: Mapping[str, Any]) -> Kinds:
+    """OpenCode Zen's catalog mixes chat, embedding, video and transcription models.
+
+    The explicit ``type`` decides; entries without one fall back to the output modalities.
+    """
+    model_type = item.get("type")
+    if model_type == "chat":
+        return LLM
+    if model_type == "image":
+        return IMAGE
+    if model_type:
+        return NONE
+    outputs = (item.get("modalities") or {}).get("output") or []
+    if "image" in outputs:
+        return IMAGE
+    return LLM

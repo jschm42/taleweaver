@@ -428,6 +428,7 @@ tests = [
     "test_llm_*.py",
     "test_custom_openai*.py",
     "test_openrouter_*.py",
+    "test_opencode_*.py",
     "test_model_*.py",
     "test_claude_thinking.py",
     "test_config_*.py",
