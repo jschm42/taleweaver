@@ -39,15 +39,15 @@ const panel = computed<PanelId>({
   <div class="space-y-6">
     <PageHeader title="Overview" description="Title, play style, story and how the adventure is won or lost." />
     <UiTabs v-model="panel" :tabs="TABS" label="Overview sections" />
-    <div v-show="panel === 'general'">
+    <div v-show="panel === 'general'" class="space-y-6">
       <OverviewDetailsCard />
+      <OverviewContentRatingCard />
     </div>
     <div v-show="panel === 'story'">
       <OverviewStoryCard />
     </div>
-    <div v-show="panel === 'credits'" class="space-y-6">
+    <div v-show="panel === 'credits'">
       <OverviewCreditsCard />
-      <OverviewContentRatingCard />
     </div>
     <div v-show="panel === 'outcome'">
       <OverviewOutcomeCard />

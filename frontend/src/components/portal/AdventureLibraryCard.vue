@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { AdventureLibraryItem } from '@/types/adventureLibrary'
 import { formatAgeRating, formatAgeRatingLong, formatContentWarnings } from '@/utils/contentRating'
 import { formatBytes } from '@/utils/editor_utils'
+import PgRatingIcon from './PgRatingIcon.vue'
 
 type BadgeTone = 'download' | 'installed' | 'update' | 'progress'
 
@@ -163,6 +164,7 @@ function onCardClick() {
         >
           {{ ageRatingLabel }}
         </span>
+        <PgRatingIcon :age-rating="entry.age_rating" :content-warnings="entry.content_warnings" />
         <span
           v-if="entry.deprecated"
           class="px-2 py-1 rounded-md border border-amber-500/40 bg-slate-950/80 text-amber-300 text-[10px] font-black uppercase tracking-widest backdrop-blur-md"
