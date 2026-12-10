@@ -55,6 +55,7 @@ from backend.api.routes import (
     tts_stream_api,
     tts_voices_api,
     user_characters,
+    user_music,
     users_api,
     voice_map_api,
 )
@@ -208,6 +209,8 @@ async def add_security_headers(request, call_next):
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; "
         "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; "
         "connect-src 'self' ws: wss: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
+        # Players' own music plays straight from https URLs (docs/specs/player_music.md).
+        "media-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*; "
         "object-src 'none'; "
         "frame-ancestors 'none'; "
         "base-uri 'self'"
@@ -229,6 +232,7 @@ app.include_router(model_discovery_api.router, prefix="/api")
 app.include_router(adventures.router, prefix="/api")
 app.include_router(avatars.router, prefix="/api")
 app.include_router(user_characters.router, prefix="/api")
+app.include_router(user_music.router, prefix="/api")
 app.include_router(data.router, prefix="/api")
 app.include_router(map_api.router, prefix="/api")
 app.include_router(auth_api.router, prefix="/api")

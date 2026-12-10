@@ -201,6 +201,9 @@ track id, so:
 * next scene, **other track** → cross-fade (3 s),
 * next scene **without track** → fade out.
 
+Players can lay their own playlists over this (fill the gaps, or play their own music first);
+script tracks and `tw.audio.stop()` still win. See [player_music.md](player_music.md).
+
 The snapshot comes with every `GET /chat` and with the `scene_transition` stream event, so the
 audio changes on arrival, before the arrival narration. Session scene copies prefer their own
 `audio_track_id` and fall back to the template scene, and tracks are read from the live template,

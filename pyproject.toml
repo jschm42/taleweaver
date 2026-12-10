@@ -138,6 +138,7 @@ python_version = "3.13"
 files = [
     "backend/engine/rules",
     "backend/engine/characters",
+    "backend/engine/music",
 ]
 exclude = [
     "venv",

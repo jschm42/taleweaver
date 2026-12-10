@@ -26,6 +26,9 @@ export const MIGRATED = [
   // Character library ("My characters")
   'src/views/CharacterLibraryView.vue',
   'src/components/characters',
+  // The player's own music ("My music")
+  'src/views/MusicLibraryView.vue',
+  'src/components/music',
   // Creation (phase 5)
   'src/views/CreateAdventureView.vue',
   'src/components/create-adventure',
