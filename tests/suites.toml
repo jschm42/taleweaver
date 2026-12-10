@@ -22,6 +22,7 @@ tests = [
     "test_migration_heads.py",
     "test_layering.py",
     "test_content_rating.py",
+    "test_content_guidelines.py",
 ]
 sources = [
     "backend/init_db.py",
@@ -353,6 +354,7 @@ tests = [
     "test_adventures_api.py",
     "test_library_*.py",
     "test_content_rating.py",
+    "test_content_guidelines.py",
     "test_default_adventures.py",
     "test_portability.py",
     "test_export_start_scene.py",

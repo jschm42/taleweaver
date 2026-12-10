@@ -290,6 +290,7 @@ class TurnLlmContextBuilder:
             gameover_condition=state.gameover_condition or adventure.gameover_condition,
             is_adventure_generator=adventure.is_adventure_generator,
             age_rating=getattr(adventure, "age_rating", None),
+            content_guidelines=getattr(adventure, "content_guidelines", None),
         )
 
     def _build_state_blocks(

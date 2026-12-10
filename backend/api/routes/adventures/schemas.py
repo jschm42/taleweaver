@@ -4,6 +4,7 @@ from typing import Any, Literal, Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from backend.core.content_rating import normalize_age_rating, normalize_content_warnings
+from backend.core.content_rules import CONTENT_GUIDELINES_MAX_LENGTH, normalize_content_guidelines
 from backend.core.narrator_voices import normalize_voice
 from backend.core.ui_theme import normalize_ui_theme
 from backend.models.adventure_template import ORIGINAL_PROMPT_MAX_LENGTH
@@ -326,6 +327,7 @@ class AdventureTemplateResponse(BaseModel):
     license_url: Optional[str] = None
     age_rating: Optional[int] = None
     content_warnings: list[str] = Field(default_factory=list)
+    content_guidelines: Optional[str] = None
     language: Optional[str] = None
     origin_id: Optional[str] = None
 
@@ -721,6 +723,9 @@ class AdventureTemplateUpdate(BaseModel):
     license_url: Optional[str] = None
     age_rating: Optional[int] = None
     content_warnings: Optional[list[str]] = None
+    content_guidelines: Optional[str] = Field(
+        default=None, max_length=CONTENT_GUIDELINES_MAX_LENGTH
+    )
     language: Optional[str] = None
     intro_text: Optional[str] = None
     original_prompt: Optional[str] = None
@@ -828,6 +833,11 @@ class AdventureTemplateUpdate(BaseModel):
         if value is None:
             return None
         return normalize_content_warnings(value, strict=True)
+
+    @field_validator("content_guidelines", mode="after")
+    @classmethod
+    def validate_content_guidelines(cls, value: Optional[str]) -> Optional[str]:
+        return normalize_content_guidelines(value)
 
     @field_validator("teaser")
     @classmethod

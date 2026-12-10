@@ -5,7 +5,7 @@ import { X, Play, AlertTriangle } from 'lucide-vue-next'
 import LicenseInfoPopup from '@/components/common/LicenseInfoPopup.vue'
 import AdventureCardMenu, { type AdventureCardAction } from './AdventureCardMenu.vue'
 import TaleCardArtwork from './TaleCardArtwork.vue'
-import PgRatingIcon from './PgRatingIcon.vue'
+import FamilyRatingBadge from './FamilyRatingBadge.vue'
 import { useCardTilt } from '@/composables/useCardTilt'
 import { resolveGenreAccent, toneToLabel } from '@/composables/useGenreAccent'
 import { setAmbientAccent } from '@/store/portalAmbient'
@@ -132,7 +132,7 @@ function primaryAction(event: MouseEvent): void {
           <i :class="['ra', accent.icon]" class="text-[10px] sm:text-xs"></i>
           <span class="truncate">{{ toneLabel }}</span>
         </span>
-        <PgRatingIcon
+        <FamilyRatingBadge
           :age-rating="props.template.age_rating"
           :content-warnings="props.template.content_warnings"
           class="tale-hover-fade"

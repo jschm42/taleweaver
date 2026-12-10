@@ -3,7 +3,7 @@ import logging
 from typing import Any, Optional
 
 from backend.core import prompts
-from backend.core.content_rating import age_rating_prompt_block
+from backend.core.content_rules import content_rules_block
 from backend.engine.interaction import location_context
 from backend.engine.rules.stat_aggregator import calculate_total_stats
 from backend.models.avatar import Avatar
@@ -179,6 +179,7 @@ class MemoryManager:
         gameover_condition: Optional[str] = None,
         is_adventure_generator: bool = False,
         age_rating: Optional[int] = None,
+        content_guidelines: Optional[str] = None,
     ) -> str:
         """
         Builds the static GM system prompt (persona, adventure frame, core rules).
@@ -192,7 +193,7 @@ class MemoryManager:
             gameover_condition=gameover_condition or "No specific game over condition set.",
             world_context=world_context,
         )
-        static_prompt += age_rating_prompt_block(age_rating)
+        static_prompt += content_rules_block(age_rating, content_guidelines)
         if is_adventure_generator:
             static_prompt += prompts.ADVENTURE_GENERATOR_INSTRUCTIONS
         return static_prompt

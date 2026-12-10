@@ -9,6 +9,7 @@ import re
 from collections.abc import AsyncGenerator
 from typing import Any
 
+from backend.core.content_rules import adventure_content_rules
 from backend.core.prompts import (
     COMBAT_SPECIAL_EVENT_SYSTEM_PROMPT,
     COMBAT_SPECIAL_EVENT_USER_PROMPT_TEMPLATE,
@@ -63,6 +64,7 @@ class CombatNarrationMixin:
             "You are the Game Master. Write a short aftermath narration after combat ends. "
             "Use 2-4 sentences, stay in-world, no mechanics, no bullet points, no command suggestions."
         )
+        prompt += adventure_content_rules(self.adventure)
         if self.turn_language:
             prompt += f" Respond only in {self.turn_language.upper()}."
         user_prompt = (
@@ -119,7 +121,7 @@ class CombatNarrationMixin:
         enemy_name = str(enemy.get("name") or "Enemy")
         enemy_hp = int(enemy.get("hp") or 0)
         player_hp = int(player.get("hp") or self.avatar.hp or 0)
-        system_prompt = COMBAT_SPECIAL_EVENT_SYSTEM_PROMPT
+        system_prompt = COMBAT_SPECIAL_EVENT_SYSTEM_PROMPT + adventure_content_rules(self.adventure)
         if self.turn_language:
             system_prompt += f" Text must be in {self.turn_language.upper()}."
         user_prompt = COMBAT_SPECIAL_EVENT_USER_PROMPT_TEMPLATE.format(

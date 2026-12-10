@@ -5,7 +5,8 @@ import UiCard from '@/components/ui/UiCard.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiField from '@/components/ui/UiField.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
-import { AGE_RATING_OPTIONS, CONTENT_WARNING_OPTIONS } from '@/utils/contentRating'
+import UiTextarea from '@/components/ui/UiTextarea.vue'
+import { AGE_RATING_OPTIONS, CONTENT_GUIDELINES_MAX_LENGTH, CONTENT_WARNING_OPTIONS } from '@/utils/contentRating'
 
 /** Age rating and content warnings; used by library/import policies and GM guardrails. */
 const editor = useEditor()
@@ -17,6 +18,13 @@ const ageRating = computed<number | null>({
   },
   set: (value) => {
     editor.form.age_rating = typeof value === 'number' ? value : null
+  },
+})
+
+const contentGuidelines = computed<string>({
+  get: () => (typeof editor.form.content_guidelines === 'string' ? editor.form.content_guidelines : ''),
+  set: (value) => {
+    editor.form.content_guidelines = value
   },
 })
 
@@ -41,12 +49,12 @@ function toggleWarning(id: string, checked: boolean): void {
 <template>
   <UiCard
     title="Content rating"
-    description="Used by server library and import policies, GM runtime guardrails, and exported packages."
+    description="Used by server library and import policies, the narrator's content rules, and exported packages."
   >
     <div class="space-y-5">
       <UiField
         label="Age rating"
-        hint="Pick the lowest rating that covers the adventure's themes, visuals, and dialogue."
+        hint="Pick the lowest rating that covers the adventure's themes, visuals, and dialogue. This is your own rating as the author, not an official age rating (USK, FSK or similar)."
       >
         <template #default="{ id }">
           <UiSelect
@@ -54,6 +62,21 @@ function toggleWarning(id: string, checked: boolean): void {
             v-model="ageRating"
             :options="AGE_RATING_OPTIONS"
             placeholder="Unrated"
+          />
+        </template>
+      </UiField>
+
+      <UiField
+        label="Content guidelines"
+        :hint="`Your own rules for every text the narrator writes, on top of the age rating: turn and combat narration, banter, dynamic scenes, choice narration and the epilogue. Up to ${CONTENT_GUIDELINES_MAX_LENGTH} characters.`"
+      >
+        <template #default="{ id }">
+          <UiTextarea
+            :id="id"
+            v-model="contentGuidelines"
+            :rows="3"
+            :maxlength="CONTENT_GUIDELINES_MAX_LENGTH"
+            placeholder="e.g. No blood. Defeated opponents flee instead of dying. Spiders only appear as friendly characters."
           />
         </template>
       </UiField>

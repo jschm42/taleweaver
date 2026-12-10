@@ -65,6 +65,7 @@ async def generate_dynamic_interlude_quote(
     adventure_id: Optional[str] = None,
     game_id: Optional[str] = None,
     language: str = "English",
+    content_rules: str = "",
 ) -> Optional[dict[str, Any]]:
     """Generate a short NPC quote with the fast small model while a dynamic scene loads."""
     del db  # reserved for future settings lookups
@@ -89,6 +90,7 @@ async def generate_dynamic_interlude_quote(
         chosen_npc=chosen_npc,
         language=language or "English",
     )
+    system_prompt += content_rules
 
     try:
         llm = GameMasterLLM(user, provider=provider, model_category="small")
@@ -146,6 +148,7 @@ async def generate_dynamic_scene_payload(
     generation_config: Optional[dict[str, Any]] = None,
     cluster_context: Optional[list[dict[str, Any]]] = None,
     existing_scene_hint: Optional[dict[str, Any]] = None,
+    content_rules: str = "",
 ) -> DynamicGeneratedScenePayload:
     """Generate a structured DynamicGeneratedScenePayload via LLM with deterministic fallback."""
     del db
@@ -191,6 +194,7 @@ async def generate_dynamic_scene_payload(
         cluster_context=cluster_context,
         existing_scene_hint=existing_scene_hint,
     )
+    system_prompt += content_rules
 
     try:
         llm = GameMasterLLM(user, provider=provider, model_category=model_category)

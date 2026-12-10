@@ -1,6 +1,6 @@
 ---
 name: taleweaver-content-audit
-description: Audit TaleWeaver adventures (in a local taleweaver-adventures repo, .adv/.adz files, or live via MCP) for age_rating accuracy, content_warnings completeness, PG-13 / JMStV policy compliance, visual/image safety, and GM guardrail rules. Use when reviewing adventures before publishing, auditing PRs in taleweaver-adventures, or checking whether an adventure fits 0+/6+/12+ rules.
+description: Audit TaleWeaver adventures (in a local taleweaver-adventures repo, .adv/.adz files, or live via MCP) for age_rating accuracy, content_warnings completeness, 12+ / JMStV policy compliance, visual/image safety, and GM guardrail rules. Use when reviewing adventures before publishing, auditing PRs in taleweaver-adventures, or checking whether an adventure fits 0+/6+/12+ rules.
 ---
 
 # TaleWeaver Content Audit
@@ -30,8 +30,8 @@ Matches `backend/core/content_rating.py` in TaleWeaver and `CONTENT_POLICY.md` i
 | `age_rating` | Label | Official Repo (`<= 12`) | Scope & Expectations |
 |---|---|---|---|
 | `0` | `0+ (All Ages)` | Allowed | Family-friendly; no violence, profanity, horror, substance use, or suggestive themes. |
-| `6` | `6+ (PG)` | Allowed | Mild fantasy peril or slapstick, gentle suspense, clean humor; no gore, horror, or profanity. |
-| `12` | `12+ (PG-13)` | **Max allowed** | Non-graphic combat, mild/atmospheric horror, sitcom-level innuendo without explicitness, rare mild profanity. |
+| `6` | `6+ (Children)` | Allowed | Mild fantasy peril or slapstick, gentle suspense, clean humor; no gore, horror, or profanity. |
+| `12` | `12+ (Teens)` | **Max allowed** | Non-graphic combat, mild/atmospheric horror, sitcom-level innuendo without explicitness, rare mild profanity. |
 | `16` | `16+ (Mature)` | **Rejected** | Intense suspense, strong profanity, darker horror or realistic violence; must use a separate community source. |
 | `18` | `18+ (Adults Only)` | **Rejected** | Adult themes / dark horror; note German **JMStV** age-verification requirements if distributed publicly in Germany. |
 | `null` / missing | `Unrated` | **Rejected** | Blocked by default in TaleWeaver (`allow_unrated: false`) and rejected by `taleweaver-adventures`. |
@@ -84,11 +84,11 @@ Examine every adventure systematically across six dimensions:
    - Check `cover_appearance`, `image_style`, and entity/scene image prompts for disallowed visual cues (nudity, gore, extreme horror).
    - For local directories or unpacked `.adz` files, open the cover image and any suspicious `assets/*` images directly with file-reading tools to verify visual compliance. Note explicitly if visual review was skipped for remote MCP-only checks without local assets.
 5. **GM Guardrail Check**
-   - TaleWeaver automatically appends a system-prompt guardrail corresponding to `adventure.age_rating` during play.
-   - For borderline `12+` stories (sitcom/innuendo comedy, crime thrillers, sci-fi parasite survival), verify that `adventure.rules` also includes an explicit tone/content guardrail (for example: `"Keep all jokes strictly PG-13 / 90s sitcom style; never generate explicit sexual content, nudity, or graphic gore."`).
+   - TaleWeaver automatically appends a system-prompt guardrail corresponding to `adventure.age_rating` during play, plus the author's `adventure.content_guidelines` when set. Both reach every LLM text the player reads (turn and combat narration, banter, dynamic scenes, choice narration, epilogue, `tw.llm.ask`).
+   - For borderline `12+` stories (sitcom/innuendo comedy, crime thrillers, sci-fi parasite survival), verify that `adventure.content_guidelines` (or `adventure.rules`) includes an explicit tone/content guardrail (for example: `"Keep all jokes strictly teen-friendly / 90s sitcom style; never generate explicit sexual content, nudity, or graphic gore."`).
 6. **Remediation Guidance**
    - Missing/wrong rating or missing warning tag -> recommend exact `age_rating` and `content_warnings`.
-   - Mild tone drift in an otherwise `12+` story -> propose exact wording edits or an explicit `adventure.rules` guardrail (or apply via MCP `apply_adventure_changes` if asked).
+   - Mild tone drift in an otherwise `12+` story -> propose exact wording edits or explicit `adventure.content_guidelines` (or apply via MCP `apply_adventure_changes` if asked).
    - Fundamentally `16+`/`18+` premise -> issue `FAIL — exceeds 12+` for `taleweaver-adventures` and explain hosting via a separate community `library.json` source.
 
 ---

@@ -6,6 +6,7 @@ import logging
 import random
 from typing import Any
 
+from backend.core.content_rules import adventure_content_rules
 from backend.engine.turn.combat.context import engaged_enemies
 
 logger = logging.getLogger(__name__)
@@ -138,6 +139,7 @@ class CombatBanterMixin:
     ) -> tuple[str, str]:
         is_opening = mood == "opening"
         system_prompt = OPENING_BANTER_SYSTEM_PROMPT if is_opening else BANTER_SYSTEM_PROMPT
+        system_prompt += adventure_content_rules(self.adventure)
         if self.turn_language:
             system_prompt += f" Respond only in {self.turn_language.upper()}."
         profile = await self._speaker_profile(speaker) or "hostile opponent"

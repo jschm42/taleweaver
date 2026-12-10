@@ -1,11 +1,14 @@
 import type { SelectOption } from '@/components/ui/UiSelect.vue'
 
+/** Longest author content guidelines text the server keeps. */
+export const CONTENT_GUIDELINES_MAX_LENGTH = 1000
+
 export const AGE_RATING_VALUES = [0, 6, 12, 16, 18] as const
 
 export const AGE_RATING_OPTIONS: SelectOption[] = [
   { value: 0, label: '0+ (All Ages)' },
-  { value: 6, label: '6+ (PG)' },
-  { value: 12, label: '12+ (PG-13)' },
+  { value: 6, label: '6+ (Children)' },
+  { value: 12, label: '12+ (Teens)' },
   { value: 16, label: '16+ (Mature)' },
   { value: 18, label: '18+ (Adults Only)' },
 ]
@@ -51,13 +54,10 @@ export function formatContentWarnings(warnings?: string[] | null): string {
   return warnings.map((id) => WARNING_LABEL_BY_ID.get(id) ?? id).join(', ')
 }
 
-/** The PG flag of an age rating: `PG` for 6+, `PG-13` for 12+, otherwise null. */
-export function pgFlag(rating?: number | null): 'PG' | 'PG-13' | null {
-  if (rating === 6) {
-    return 'PG'
-  }
-  if (rating === 12) {
-    return 'PG-13'
-  }
-  return null
+/** Note shown with every age rating: the author sets it, no rating body checked it. */
+export const AUTHOR_RATING_NOTE = "Author's rating, not an official age rating"
+
+/** Whether an age rating marks a family-friendly adventure (6+ or 12+). */
+export function isFamilyRating(rating?: number | null): boolean {
+  return rating === 6 || rating === 12
 }

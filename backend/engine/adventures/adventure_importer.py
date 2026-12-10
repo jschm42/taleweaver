@@ -17,6 +17,7 @@ from backend.core.content_rating import (
     manifest_age_rating,
     manifest_content_warnings,
 )
+from backend.core.content_rules import manifest_content_guidelines
 from backend.core.manifest_extensions import EXTENSIONS_KEY, manifest_extensions
 from backend.core.narrator_voices import normalize_voice
 from backend.core.ui_theme import normalize_ui_theme
@@ -304,6 +305,7 @@ class AdventureTemplateImporter:
                     license_url=resolved_license_url,
                     age_rating=manifest_age_rating(manifest_data),
                     content_warnings=manifest_content_warnings(manifest_data),
+                    content_guidelines=manifest_content_guidelines(manifest_data),
                     original_prompt=adv_data.get("original_prompt") or adv_data.get("context"),
                     strict_rules=is_strict,
                     rule_enforcement_mode=enforcement_mode,
@@ -566,6 +568,7 @@ class AdventureTemplateImporter:
                     "license_url": resolved_license_url,
                     "age_rating": new_template.age_rating,
                     "content_warnings": list(new_template.content_warnings or []),
+                    "content_guidelines": new_template.content_guidelines,
                     # apply_manifest stores this dict as original_manifest, which is where the
                     # session reads world scripts and the init_script (tw.dialog handlers) from.
                     "scripts": manifest_data.get("scripts") or adv_data.get("scripts") or [],
@@ -696,6 +699,7 @@ class AdventureTemplateImporter:
             license_url=_resolve_license_url(old_adv.get("license_url"), old_adv.get("license")),
             age_rating=manifest_age_rating(data),
             content_warnings=manifest_content_warnings(data),
+            content_guidelines=manifest_content_guidelines(data),
             original_prompt=old_adv.get("original_prompt") or old_adv.get("context"),
             image_url=old_adv.get("image_url"),
             strict_rules=old_adv.get("strict_rules", True),
@@ -947,6 +951,7 @@ class AdventureTemplateImporter:
             ),
             age_rating=manifest_age_rating(payload),
             content_warnings=manifest_content_warnings(payload),
+            content_guidelines=manifest_content_guidelines(payload),
             original_prompt=adv_meta.get("original_prompt")
             or adv_meta.get("context")
             or manifest.get("description")
