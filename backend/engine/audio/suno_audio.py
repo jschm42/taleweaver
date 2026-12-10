@@ -33,6 +33,8 @@ CREATE_TOOL = "audio-create"
 WAIT_TOOL = "audio-wait"
 DOWNLOAD_TOOL = "audio-download"
 DONE_STATUSES = {"complete", "error"}
+MAX_DOWNLOAD_CALLS = 4
+FILE_URL_KEYS = ("url", "download_url", "audio_url", "file_url")
 
 
 def _parse_body(response: httpx.Response, request_id: int) -> dict[str, Any]:
@@ -207,27 +209,70 @@ async def wait_for_clip(mcp: SunoMcpClient, clip_id: str, deadline: float) -> No
     raise TimeoutError(f"Suno MCP generation timed out for clip {clip_id}.")
 
 
+def _url_of(node: dict[str, Any]) -> Optional[str]:
+    values = (node.get(key) for key in FILE_URL_KEYS)
+    return next((v for v in values if isinstance(v, str) and v.startswith("https://")), None)
+
+
+def find_file_url(result: dict[str, Any]) -> Optional[str]:
+    """The file URL of an ``audio-download`` answer: a URL key in its JSON or a bare URL text."""
+    stack: list[Any] = [tool_data(result)]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, list):
+            stack.extend(node)
+            continue
+        if not isinstance(node, dict):
+            continue
+        url = _url_of(node)
+        if url:
+            return url
+        stack.extend(v for v in node.values() if isinstance(v, (dict, list)))
+    for block in result.get("content") or []:
+        text = str(block.get("text") or "").strip() if isinstance(block, dict) else ""
+        if text.startswith("https://") and " " not in text:
+            return text
+    return None
+
+
+def _answer_excerpt(result: dict[str, Any]) -> str:
+    data = tool_data(result)
+    if data:
+        return json.dumps(data)[:300]
+    texts = [str(b.get("text") or "") for b in result.get("content") or [] if isinstance(b, dict)]
+    return " ".join(texts)[:300] or "empty answer"
+
+
 async def download_url(
     mcp: SunoMcpClient, clip_id: str, deadline: float, spend_credits: bool
 ) -> str:
-    """The mp3 URL from ``audio-download``; spends a download credit only when allowed."""
+    """The mp3 URL from ``audio-download``; spends a download credit only when allowed.
+
+    Every call counts as a suno.com download, so the tool is called again only while Suno
+    answers ``processing`` (the tool itself already waits up to about 50 s), at most
+    ``MAX_DOWNLOAD_CALLS`` times; any other answer without a URL stops the render.
+    """
     args: dict[str, Any] = {"id": clip_id, "format": "mp3"}
-    while time.monotonic() < deadline:
-        data = tool_data(await mcp.call_tool(DOWNLOAD_TOOL, args))
-        url = data.get("url")
-        if isinstance(url, str) and url.startswith("https://"):
+    for _ in range(MAX_DOWNLOAD_CALLS):
+        if time.monotonic() >= deadline:
+            break
+        result = await mcp.call_tool(DOWNLOAD_TOOL, args)
+        url = find_file_url(result)
+        if url:
             return url
-        status = str(data.get("status") or "")
+        status = str(tool_data(result).get("status") or "")
         if status == "requires_credit" and not spend_credits:
             raise ValueError(
                 "Downloading this Suno song needs a suno.com download credit. Allow it in "
                 "Admin > Audio (Suno: spend download credits) or download the song on suno.com."
             )
-        if status == "requires_credit":
+        if status == "requires_credit" and not args.get("confirm"):
             args["confirm"] = True
             continue
+        if status != "processing":
+            raise ValueError(f"Suno audio-download gave no file URL: {_answer_excerpt(result)}")
         await asyncio.sleep(POLL_INTERVAL_SECONDS)
-    raise TimeoutError(f"Suno MCP download timed out for clip {clip_id}.")
+    raise TimeoutError(f"Suno was still preparing the download of clip {clip_id}.")
 
 
 async def _download_audio(client: httpx.AsyncClient, audio_url: str) -> AudioResult:

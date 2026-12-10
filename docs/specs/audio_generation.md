@@ -107,7 +107,9 @@ class AudioProvider(Protocol):
   custom mode with the prompt as `style` and the negative prompt as `negative_style`, others in
   simple mode as `description`; always a fresh `idempotency_key`, reused for the one retry after a
   refused token), `audio-wait` with `until: complete`, then `audio-download` (mp3) for the file
-  URL. When Suno asks for a download credit (`requires_credit`), the render stops unless the
+  URL. Every `audio-download` call counts as a suno.com download, so it is repeated only while
+  Suno answers `processing` (at most 4 calls); an answer without a URL stops the render and
+  quotes the answer. When Suno asks for a download credit (`requires_credit`), the render stops unless the
   admin switched on `suno_spend_download_credits`. Every render costs Suno song credits (two
   songs per call; the first one is used).
 * Suno authentication is the server's Suno account via OAuth 2.1 as the MCP authorization spec
