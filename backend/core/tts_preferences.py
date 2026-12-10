@@ -25,8 +25,16 @@ CLOCK_FORMATS = ("adventure", "24h", "12h")
 # Player switch for background music (login theme, in-game audio tracks, library previews).
 MUSIC_ENABLED_KEY = "music_enabled"
 
+# The player's own music: playback mode and active profile (backend/engine/music/preferences.py).
+PLAYER_MUSIC_KEY = "player_music"
+
 # game_settings keys that belong to one player; they stay in User.game_settings, never in ServerSettings.
-USER_SCOPED_GAME_SETTING_KEYS = (TTS_PREFERENCES_KEY, CLOCK_FORMAT_KEY, MUSIC_ENABLED_KEY)
+USER_SCOPED_GAME_SETTING_KEYS = (
+    TTS_PREFERENCES_KEY,
+    CLOCK_FORMAT_KEY,
+    MUSIC_ENABLED_KEY,
+    PLAYER_MUSIC_KEY,
+)
 
 
 def resolve_tts_preferences(game_settings: Optional[dict[str, Any]]) -> dict[str, Any]:

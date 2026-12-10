@@ -81,6 +81,7 @@ The result is a responsive narrative where player choices carry genuine mechanic
 - **Living NPCs & Companions:** Autonomous movement, memory of interactions, gossip, and recruitable sidekicks.
 - **Milestone Chronicles:** Automatic checkpoints at story beats with full rollback rewind.
 - **Selectable Heroes & Character Library:** Adventures can offer several heroes at session start; players keep their own heroes (portraits in any image style, `.twe` import/export) under *My characters*.
+- **Your Own Music:** Under *My music*, players link their own audio files or streams (e.g. a self-hosted Navidrome) and build playlists for exploring and fights that fill the silence an adventure leaves, or replace its music ([details](docs/specs/player_music.md)).
 - **Play-Agent (Auto-Play):** AI-driven hero mode for automated testing or guided exploration.
 - **Multi-User Server:** Self-registration with admin approval and a short onboarding wizard on the first login ([details](docs/user-registration.md)).
 

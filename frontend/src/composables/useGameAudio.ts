@@ -10,6 +10,8 @@
  *
  * Looping tracks are not looped by the audio element: shortly before the end a second copy
  * starts and the two cross-fade, because generated clips rarely have a seamless loop point.
+ * Tracks that do not loop (the player's own playlists, usePlayerMusic) report their end or a
+ * load error through `onTrackEnded`, so the playlist can move on.
  */
 import { computed, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue'
 import type { AudioSnapshot } from '@/types'
@@ -32,6 +34,13 @@ interface Channel {
   timer?: ReturnType<typeof setInterval>
   onTimeUpdate?: () => void
   onLoadedMetadata?: () => void
+  onEnded?: () => void
+  onError?: () => void
+}
+
+export interface GameAudioOptions {
+  /** A track that does not loop finished (`ended`) or could not be loaded (`error`). */
+  onTrackEnded?: (url: string, reason: 'ended' | 'error') => void
 }
 
 const activeChannels = new Set<Channel>()
@@ -66,6 +75,10 @@ function release(channel: Channel): void {
     channel.audio.removeEventListener('loadedmetadata', channel.onLoadedMetadata)
     channel.onLoadedMetadata = undefined
   }
+  if (channel.onEnded) channel.audio.removeEventListener('ended', channel.onEnded)
+  if (channel.onError) channel.audio.removeEventListener('error', channel.onError)
+  channel.onEnded = undefined
+  channel.onError = undefined
   channel.audio.pause()
   channel.audio.src = ''
   activeChannels.delete(channel)
@@ -88,7 +101,10 @@ export interface GameAudioControls {
   stopAll: () => void
 }
 
-export function useGameAudio(audio: Readonly<Ref<AudioSnapshot | null>>): GameAudioControls {
+export function useGameAudio(
+  audio: Readonly<Ref<AudioSnapshot | null>>,
+  options: GameAudioOptions = {},
+): GameAudioControls {
   const muted = audioMuted
   const playerVolume = audioVolume
   // The player's mute, or music switched off entirely: nothing may be heard.
@@ -108,9 +124,10 @@ export function useGameAudio(audio: Readonly<Ref<AudioSnapshot | null>>): GameAu
   const lastError = computed(() => audio.value?.now?.error || '')
 
   // Player volume x script volume (tw.audio.set_volume) x this playback (tw.audio.play(volume=...))
-  // x ducking (combat dialog open).
+  // x ducking (combat dialog open; not for the player's own combat playlist).
+  const duck = (): number => (audio.value?.now?.duck === false ? 1 : audioDuck.value)
   const targetVolume = (): number =>
-    silenced.value ? 0 : playerVolume.value * (audio.value?.volume ?? 1) * (audio.value?.now?.volume ?? 1) * audioDuck.value
+    silenced.value ? 0 : playerVolume.value * (audio.value?.volume ?? 1) * (audio.value?.now?.volume ?? 1) * duck()
 
   function removeUnlock(): void {
     UNLOCK_EVENTS.forEach((evt) => window.removeEventListener(evt, retryPlayback))
@@ -186,10 +203,19 @@ export function useGameAudio(audio: Readonly<Ref<AudioSnapshot | null>>): GameAu
       audio.loop = loop && audio.duration < LOOP_OVERLAP_SECONDS * 3
     }
     const onTimeUpdate = () => handOffLoop(channel)
+    const report = (reason: 'ended' | 'error') => () => {
+      if (channel === current && !channel.cancelled && (reason === 'error' || !channel.loop)) {
+        options.onTrackEnded?.(channel.url, reason)
+      }
+    }
     channel.onLoadedMetadata = onLoadedMetadata
     channel.onTimeUpdate = onTimeUpdate
+    channel.onEnded = report('ended')
+    channel.onError = report('error')
     audio.addEventListener('loadedmetadata', onLoadedMetadata)
     audio.addEventListener('timeupdate', onTimeUpdate)
+    audio.addEventListener('ended', channel.onEnded)
+    audio.addEventListener('error', channel.onError)
     return channel
   }
 

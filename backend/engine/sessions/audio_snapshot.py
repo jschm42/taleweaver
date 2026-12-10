@@ -181,5 +181,8 @@ async def build_audio_snapshot(
         "rev": audio["rev"],
         "volume": audio["volume"],
         "now": now,
+        # A script silenced the audio on purpose (tw.audio.stop()): the player's own music
+        # (docs/specs/player_music.md) keeps quiet too instead of filling the gap.
+        "silenced": bool(audio["silenced"]) and now is None,
         "speech_stop": audio["speech_stop"],
     }

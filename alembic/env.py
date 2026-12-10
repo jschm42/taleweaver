@@ -20,6 +20,7 @@ import backend.models.session_state  # noqa: F401
 # Import all models so metadata is fully registered for autogenerate.
 import backend.models.user  # noqa: F401
 import backend.models.user_character  # noqa: F401
+import backend.models.user_music  # noqa: F401
 import backend.models.world_entity  # noqa: F401
 import backend.models.world_map  # noqa: F401
 from alembic import context

@@ -306,7 +306,9 @@ async def test_scene_tracks_keep_playing_switch_or_fade_out(
     assert crypt["now"]["id"] == hall["now"]["id"] == "track:calm"
     assert peak["now"]["url"] == storm  # another track: cross-fade
     assert cave is not None and cave["now"] is None  # no track: fade out
+    assert cave["silenced"] is False  # a gap the player's own music may fill
     assert silenced["now"] is None
+    assert silenced["silenced"] is True  # deliberate silence: own music stays quiet too
 
 
 @pytest.mark.asyncio
