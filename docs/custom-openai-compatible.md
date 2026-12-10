@@ -8,7 +8,7 @@ For speech, see [OpenAI-Compatible Speech (TTS)](openai-compatible-tts.md); it u
 
 ## OpenCode Zen (built-in provider)
 
-OpenCode Zen does not need a custom endpoint: choose the provider **OpenCode Zen** (`opencode`) on a pass card. The base URL `https://opencode.ai/zen/v1` is preconfigured (override it server-side with `OPENCODE_API_BASE`). Store the key in the Provider Vault under **OpenCode Zen**, or set `OPENCODE_API_KEY` in the environment. Model detection reads Zen's `/models` catalog and keeps only chat models (embedding, video, transcription and similar entries are dropped). TaleWeaver talks to Zen through Chat Completions only, and structured passes always use prompt-injected JSON mode, because Zen proxies many vendors and schema support depends on the model behind it.
+OpenCode Zen does not need a custom endpoint: choose the provider **OpenCode Zen** (`opencode`) on a pass card. The base URL `https://opencode.ai/zen/v1` is preconfigured and can be overridden for LLM calls server-side with `OPENCODE_API_BASE` (model detection keeps using Zen's public catalog URL). Store the key in the Provider Vault under **OpenCode Zen**, or set `OPENCODE_API_KEY` in the environment. Model detection reads Zen's `/models` catalog and keeps only chat models (embedding, video, transcription and similar entries are dropped). TaleWeaver talks to Zen through Chat Completions only, and structured passes always use prompt-injected JSON mode, because Zen proxies many vendors and schema support depends on the model behind it.
 
 ## Authentication and headers
 
