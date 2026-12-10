@@ -26,6 +26,7 @@ async def _seed_adventure(db: AsyncSession, user_id: str) -> str:
         owner_id=user_id,
         title="Lifecycle Test",
         teaser="A test for export and import.",
+        age_rating=12,
         original_prompt="Full context here.",
         plot="Test plot",
         rules="Test rules",
@@ -287,6 +288,7 @@ async def test_adventure_import_restores_protagonist(auth_client, setup_test_db,
             "adventure": {
                 "title": "Import Protagonist Test",
                 "teaser": "Testing character restoration.",
+                "age_rating": 12,
                 "context": "Context",
                 "plot": "Import plot",
                 "rules": "Import rules",
@@ -522,6 +524,7 @@ async def test_import_adv_manifest_preserves_nested_adventure_metadata(auth_clie
         "adventure": {
             "title": "Round Trip Metadata",
             "teaser": "A teaser that must survive import.",
+            "age_rating": 12,
             "rules": "Rules that must survive import.",
             "language": "English",
             "plot": "Plot that must survive import.",

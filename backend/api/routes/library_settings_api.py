@@ -15,6 +15,11 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.auth import get_current_admin
+from backend.core.content_rating import (
+    AGE_RATINGS,
+    DEFAULT_ALLOW_UNRATED,
+    DEFAULT_MAX_AGE_RATING,
+)
 from backend.core.database import get_db
 from backend.core.global_settings import get_server_settings_for_update, read_server_settings
 from backend.models.user import User
@@ -45,6 +50,8 @@ class LibrarySettingsPayload(BaseModel):
     builtin_enabled: bool = True
     default_source_id: str = Field(default=BUILTIN_SOURCE_ID, max_length=60)
     sources: list[ServerSourceInput] = Field(default_factory=list, max_length=MAX_SERVER_SOURCES)
+    max_age_rating: int = DEFAULT_MAX_AGE_RATING
+    allow_unrated: bool = DEFAULT_ALLOW_UNRATED
 
 
 def _public(config: LibrarySettings) -> dict[str, Any]:
@@ -80,10 +87,17 @@ def _validated(payload: LibrarySettingsPayload) -> LibrarySettings:
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "The default source must be the built-in source or one of the server sources",
         )
+    if payload.max_age_rating not in AGE_RATINGS:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"max_age_rating must be one of {AGE_RATINGS}",
+        )
     return LibrarySettings(
         builtin_enabled=payload.builtin_enabled,
         default_source_id=payload.default_source_id if shared_ids else "",
         sources=sources,
+        max_age_rating=payload.max_age_rating,
+        allow_unrated=payload.allow_unrated,
     )
 
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 
+from backend.core.content_rating import normalize_age_rating, normalize_content_warnings
 from backend.core.style_catalog import build_blueprint_image_styles, build_blueprint_tone
 from backend.engine.blueprint.conversation_converters import (
     conversation_topic,
@@ -112,6 +113,14 @@ WORLD_KEYS: dict[str, FieldSpec] = {
     "narrative_tone": FieldSpec("selected_tone", build_blueprint_tone),
     "plot": FieldSpec("plot"),
     "rules": FieldSpec("rules"),
+    "age_rating": FieldSpec(
+        "age_rating",
+        lambda raw: normalize_age_rating(raw, strict=True),
+    ),
+    "content_warnings": FieldSpec(
+        "content_warnings",
+        lambda raw: normalize_content_warnings(raw, strict=True),
+    ),
     "intro": FieldSpec("intro_text"),
     "teaser": FieldSpec("teaser"),
     "cover": FieldSpec("cover_appearance"),

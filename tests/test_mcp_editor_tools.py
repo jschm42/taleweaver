@@ -225,7 +225,7 @@ async def test_mcp_import_cutscenes_audio_and_delete(client, setup_test_db):
     manifest = {
         "format": "TaleWeaver",
         "version": "1.5.0",
-        "adventure": {"title": "Clockwork Vault", "teaser": "Ticking gears."},
+        "adventure": {"title": "Clockwork Vault", "teaser": "Ticking gears.", "age_rating": 12},
         "protagonist": {"name": "Iris", "role": "Tinker"},
         "scenes": [
             {"id": "FOYER", "label": "Foyer", "description": "Brass lamps hum softly."},

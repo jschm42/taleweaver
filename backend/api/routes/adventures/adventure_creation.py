@@ -177,6 +177,8 @@ def build_template(
         cover_source_adventure_name=cover.name,
         cover_similarity_percent=_similarity_percent(payload),
         allow_reuse_source_assets=bool(payload.allow_reuse_source_assets),
+        age_rating=payload.age_rating,
+        content_warnings=list(payload.content_warnings or []),
         **default_license_fields(
             owner.username,
             version=payload.version,

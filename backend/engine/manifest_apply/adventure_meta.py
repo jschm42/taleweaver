@@ -8,6 +8,7 @@ from typing import Any, Optional
 
 from sqlalchemy import select
 
+from backend.core.content_rating import normalize_age_rating, normalize_content_warnings
 from backend.core.ui_theme import normalize_ui_theme
 from backend.engine.audio.audio_library import normalize_tracks, title_track_or_none
 from backend.engine.conversations.settings import normalize_conversation_settings
@@ -185,6 +186,14 @@ def _apply_narrative(ctx: ApplyContext, adventure: AdventureTemplate) -> None:
         if ref:
             setattr(adventure, field, ref)
     _apply_sections(ctx, adventure)
+    raw_age = adventure_field(ctx.manifest, "age_rating")
+    if raw_age is not None:
+        normalized_age = normalize_age_rating(raw_age, strict=False)
+        if normalized_age is not None:
+            adventure.age_rating = normalized_age  # type: ignore[assignment]
+    raw_warnings = adventure_field(ctx.manifest, "content_warnings")
+    if raw_warnings is not None:
+        adventure.content_warnings = normalize_content_warnings(raw_warnings, strict=False)  # type: ignore[assignment]
     adventure.cover_appearance = clean_appearance(adventure.cover_appearance)  # type: ignore[assignment]
 
     # Legacy manifests with a walkthrough but no sequences get a single main sequence.

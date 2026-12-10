@@ -17,6 +17,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.auth import get_current_user
+from backend.core.content_rating import (
+    AgeRatingPolicyError,
+    check_age_rating_allowed,
+    is_age_rating_allowed,
+)
 from backend.core.database import get_db
 from backend.engine.adventures.adventure_importer import AdventureConflictError
 from backend.models.adventure_template import AdventureTemplate
@@ -33,8 +38,12 @@ from backend.services.adventure_library import (
     is_version_at_least,
 )
 from backend.services.adventure_library.source_access import Sources, load_sources
-from backend.services.adventure_library.sources import LibrarySource, find_source
-from backend.services.adventure_library.updates import fresh_libraries, newest_update
+from backend.services.adventure_library.sources import LibrarySettings, LibrarySource, find_source
+from backend.services.adventure_library.updates import (
+    filter_library_by_policy,
+    fresh_libraries,
+    newest_update,
+)
 
 router = APIRouter(tags=["Adventures"])
 logger = logging.getLogger(__name__)
@@ -97,10 +106,23 @@ def _item_view(
 
 
 async def _library_response(
-    service: LibraryService, library: AdventureLibrary, db: AsyncSession, owner_id: str
+    service: LibraryService,
+    library: AdventureLibrary,
+    db: AsyncSession,
+    owner_id: str,
+    config: LibrarySettings,
 ) -> dict[str, Any]:
-    installed = await _installed_versions(db, owner_id, [e.id for e in library.adventures])
-    items = [_item_view(service, entry, installed.get(entry.id)) for entry in library.adventures]
+    allowed = [
+        entry
+        for entry in library.adventures
+        if is_age_rating_allowed(
+            entry.age_rating,
+            max_age_rating=config.max_age_rating,
+            allow_unrated=config.allow_unrated,
+        )
+    ]
+    installed = await _installed_versions(db, owner_id, [e.id for e in allowed])
+    items = [_item_view(service, entry, installed.get(entry.id)) for entry in allowed]
     items.sort(key=lambda item: item.entry.title.casefold())
     return {
         "items": [item.model_dump(mode="json") for item in items],
@@ -122,9 +144,10 @@ async def load_library(service: LibraryService, *, force_refresh: bool = False) 
 async def _catalog(
     db: AsyncSession, user: User, source_id: str, *, force_refresh: bool
 ) -> dict[str, Any]:
-    service = service_for(await load_sources(db), source_id)
+    sources = await load_sources(db)
+    service = service_for(sources, source_id)
     library = await load_library(service, force_refresh=force_refresh)
-    return await _library_response(service, library, db, user.id)
+    return await _library_response(service, library, db, user.id, sources.config)
 
 
 @router.get("/library/catalog")
@@ -159,8 +182,19 @@ async def get_library_updates(
     """
     sources = await load_sources(db)
     services = [_make_service(source) for source in sources.sources]
-    libraries = await fresh_libraries(services)
-    stale = len(libraries) < len(services) or any(s.is_stale() for s, _ in libraries)
+    raw_libraries = await fresh_libraries(services)
+    stale = len(raw_libraries) < len(services) or any(s.is_stale() for s, _ in raw_libraries)
+    libraries = [
+        (
+            service,
+            filter_library_by_policy(
+                library,
+                max_age_rating=sources.config.max_age_rating,
+                allow_unrated=sources.config.allow_unrated,
+            ),
+        )
+        for service, library in raw_libraries
+    ]
     ids = list({entry.id for _, library in libraries for entry in library.adventures})
     if not ids:
         return {"updates": [], "stale": stale}
@@ -193,16 +227,27 @@ async def install_library_adventure(
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     """Download one adventure from a library source and import it; returns when done."""
-    service = service_for(await load_sources(db), payload.source)
+    sources = await load_sources(db)
+    service = service_for(sources, payload.source)
     entry = service.resolve_entry(await load_library(service), payload.id)
     if entry is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown library id: {payload.id}")
+    try:
+        check_age_rating_allowed(
+            entry.age_rating,
+            max_age_rating=sources.config.max_age_rating,
+            allow_unrated=sources.config.allow_unrated,
+        )
+    except AgeRatingPolicyError as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
     if entry.id in _installing:
         raise HTTPException(status.HTTP_409_CONFLICT, f"{entry.title} is already being installed")
 
     _installing.add(entry.id)
     try:
         template_id = await install_entry(db, entry, owner_id=current_user.id, service=service)
+    except AgeRatingPolicyError as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
     except LibraryError as exc:
         logger.warning("Downloading %s failed: %s", entry.slug, exc)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Download failed: {exc}") from exc

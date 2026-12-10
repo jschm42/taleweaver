@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import re
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from backend.core.adventure_format import is_deprecated_version
+from backend.core.content_rating import normalize_age_rating, normalize_content_warnings
 
 SLUG_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 BLUEPRINT_NAME = "adventure.adv"
@@ -54,7 +56,19 @@ class LibraryEntry(BaseModel):
     # Manifest format version of adventure.adv. Read from the file header when the index
     # does not list it; below DEPRECATED_BELOW_VERSION the entry counts as deprecated.
     format_version: str | None = Field(default=None, max_length=32)
+    age_rating: int | None = None
+    content_warnings: list[str] = Field(default_factory=list)
     files: list[str] = Field(min_length=1)
+
+    @field_validator("age_rating", mode="before")
+    @classmethod
+    def _clean_age_rating(cls, value: Any) -> int | None:
+        return normalize_age_rating(value, strict=False)
+
+    @field_validator("content_warnings", mode="before")
+    @classmethod
+    def _clean_content_warnings(cls, value: Any) -> list[str]:
+        return normalize_content_warnings(value, strict=False)
 
     @model_validator(mode="after")
     def _old_format_is_deprecated(self) -> LibraryEntry:

@@ -121,6 +121,7 @@ async def _seed(owner_id: str, template_id: str = "audio-adv", tracks=None) -> N
                 owner_id=owner_id,
                 title="Audio Test",
                 teaser="Bells under the sea.",
+                age_rating=12,
                 selected_tone={"id": "dark", "name": "Dark", "description": "Grim and slow"},
                 audio_tracks=tracks,
                 original_manifest={"scenes": [{"id": "CRYPT"}, {"id": "HALL"}]},

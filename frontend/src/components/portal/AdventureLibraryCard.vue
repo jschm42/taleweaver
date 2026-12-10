@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { AdventureLibraryItem } from '@/types/adventureLibrary'
+import { formatAgeRating, formatAgeRatingLong, formatContentWarnings } from '@/utils/contentRating'
 import { formatBytes } from '@/utils/editor_utils'
 
 type BadgeTone = 'download' | 'installed' | 'update' | 'progress'
@@ -51,6 +52,13 @@ function onCoverLoad(event: Event) {
 
 const entry = computed(() => props.item.entry)
 const showCover = computed(() => Boolean(props.item.cover_url) && !coverFailed.value)
+
+const ageRatingLabel = computed(() => formatAgeRating(entry.value.age_rating))
+const ageRatingTitle = computed(() => {
+  const base = formatAgeRatingLong(entry.value.age_rating)
+  const warnings = formatContentWarnings(entry.value.content_warnings)
+  return warnings ? `${base} · Content warnings: ${warnings}` : base
+})
 
 const initials = computed(() =>
   entry.value.title
@@ -148,15 +156,23 @@ function onCardClick() {
         />
       </label>
 
-      <span
-        v-if="entry.deprecated"
-        class="px-2 py-1 rounded-md border border-amber-500/40 bg-slate-950/80 text-amber-300 text-[10px] font-black uppercase tracking-widest backdrop-blur-md"
-        :title="entry.format_version
-          ? `Made with adventure format ${entry.format_version} (below 1.3.1). It can still be installed and played.`
-          : 'This adventure no longer meets the current standard. It can still be installed and played.'"
-      >
-        Deprecated
-      </span>
+      <div class="flex flex-wrap items-center justify-end gap-1.5">
+        <span
+          class="px-2 py-1 rounded-md border border-white/20 bg-slate-950/80 text-slate-200 text-[10px] font-black uppercase tracking-widest backdrop-blur-md"
+          :title="ageRatingTitle"
+        >
+          {{ ageRatingLabel }}
+        </span>
+        <span
+          v-if="entry.deprecated"
+          class="px-2 py-1 rounded-md border border-amber-500/40 bg-slate-950/80 text-amber-300 text-[10px] font-black uppercase tracking-widest backdrop-blur-md"
+          :title="entry.format_version
+            ? `Made with adventure format ${entry.format_version} (below 1.3.1). It can still be installed and played.`
+            : 'This adventure no longer meets the current standard. It can still be installed and played.'"
+        >
+          Deprecated
+        </span>
+      </div>
     </div>
 
     <!-- Bottom: text over the shade -->

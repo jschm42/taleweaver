@@ -1727,6 +1727,7 @@ async def test_import_adv_payload_maps_protagonist_and_manifest(client: AsyncCli
     payload = {
         "version": "1.0",
         "title": "Imported Quest",
+        "age_rating": 12,
         "story_idea": "A direct import test.",
         "protagonist": {
             "name": "Aria",
@@ -1778,6 +1779,7 @@ async def test_import_session_bundle_uses_split_route(client: AsyncClient):
         "type": "SESSION_BUNDLE",
         "adventure": {
             "title": "Bundle Quest",
+            "age_rating": 12,
             "context": "Restored context",
             "image_url": None,
             "strict_rules": True,
@@ -1809,6 +1811,7 @@ async def test_import_adv_file_keeps_quests_npcs_and_initial_scene(client: Async
         "type": "ADVENTURE_BLUEPRINT",
         "adventure": {
             "title": "ADV File Import Quest",
+            "age_rating": 12,
             "context": "Imported from file",
             "strict_rules": True,
             "rule_enforcement_mode": "story",
@@ -1922,6 +1925,7 @@ async def test_import_adv_file_missing_start_scene_id_uses_fallback(client: Asyn
         "type": "ADVENTURE_BLUEPRINT",
         "adventure": {
             "title": "ADV Missing Start Scene Import",
+            "age_rating": 12,
             "context": "Imported from file without explicit start scene ids",
             "strict_rules": True,
             "rule_enforcement_mode": "story",
@@ -2004,6 +2008,7 @@ async def test_import_adv_file_npc_inventory_dict_entries(client: AsyncClient):
         "type": "ADVENTURE_BLUEPRINT",
         "adventure": {
             "title": "ADV NPC Inventory Dict Import",
+            "age_rating": 12,
             "context": "Inventory entries provided as dicts",
             "strict_rules": True,
         },
@@ -2068,6 +2073,7 @@ async def test_import_adz_file_marks_template_ready(client: AsyncClient):
         "type": "ADVENTURE_BLUEPRINT",
         "adventure": {
             "title": "ADZ Ready Import Quest",
+            "age_rating": 12,
             "context": "Imported from bundled ADZ",
             "strict_rules": True,
             "rule_enforcement_mode": "rpg",
@@ -2136,6 +2142,7 @@ async def test_import_adz_duplicate_returns_409_with_conflict_info(client: Async
         "type": "ADVENTURE_BLUEPRINT",
         "adventure": {
             "title": "Conflict Repro Quest",
+            "age_rating": 12,
             "context": "First import",
             "version": "1.2.0",
             "strict_rules": True,
@@ -2195,6 +2202,7 @@ async def test_import_adv_preserves_item_stats_from_starting_inventory_dict(clie
         "type": "ADVENTURE_BLUEPRINT",
         "adventure": {
             "title": "ADV Keep Item Stats",
+            "age_rating": 12,
             "context": "Stat roundtrip check",
             "strict_rules": True,
         },
@@ -2276,6 +2284,7 @@ async def test_import_adv_preserves_consumable_effects_in_avatar_inventory(clien
         ],
         "adventure": {
             "title": "ADV Keep Consumable Effects",
+            "age_rating": 12,
             "context": "Consumable effect roundtrip check",
             "strict_rules": True,
             "sequences": [
@@ -2381,6 +2390,7 @@ async def test_chat_snapshot_inventory_readable_uses_text_log_content(client: As
         ],
         "adventure": {
             "title": "ADV Readable Inventory Snapshot",
+            "age_rating": 12,
             "context": "Readable text log payload check",
             "strict_rules": True,
             "sequences": [
@@ -2474,6 +2484,7 @@ async def test_export_adv_reimport_keeps_item_stats(client: AsyncClient):
         "type": "ADVENTURE_BLUEPRINT",
         "adventure": {
             "title": "ADV Stat Roundtrip Source",
+            "age_rating": 12,
             "context": "Roundtrip stat test",
             "strict_rules": True,
         },

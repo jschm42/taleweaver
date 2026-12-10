@@ -2,6 +2,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
+from backend.core.content_rating import normalize_age_rating, normalize_content_warnings
 from backend.models.adventure_template import ORIGINAL_PROMPT_MAX_LENGTH
 
 
@@ -97,6 +98,8 @@ class AdventureTemplateBase(BaseModel):
     copyright: Optional[str] = Field(None, max_length=100)
     license: Optional[str] = Field(None, max_length=100)
     license_url: Optional[str] = Field(None, max_length=500)
+    age_rating: Optional[int] = None
+    content_warnings: list[str] = Field(default_factory=list)
     original_prompt: Optional[str] = Field(None, max_length=ORIGINAL_PROMPT_MAX_LENGTH)
     rule_enforcement_mode: Optional[Literal["rpg", "story", "chat"]] = "rpg"
     sequence_progression_mode: Optional[Literal["linear", "dynamic"]] = "linear"
@@ -173,6 +176,8 @@ class AdventureTemplateUpdate(BaseModel):
     copyright: Optional[str] = Field(None, max_length=100)
     license: Optional[str] = Field(None, max_length=100)
     license_url: Optional[str] = Field(None, max_length=500)
+    age_rating: Optional[int] = None
+    content_warnings: Optional[list[str]] = None
     original_prompt: Optional[str] = Field(None, max_length=ORIGINAL_PROMPT_MAX_LENGTH)
     rule_enforcement_mode: Optional[Literal["rpg", "story", "chat", "strict"]] = None
     sequence_progression_mode: Optional[Literal["linear", "dynamic"]] = None
@@ -241,6 +246,18 @@ class AdventureTemplateUpdate(BaseModel):
         if isinstance(v, str):
             return {"id": v, "name": v.capitalize()}
         return v
+
+    @field_validator("age_rating", mode="before")
+    @classmethod
+    def validate_age_rating(cls, v: Any) -> Optional[int]:
+        return normalize_age_rating(v, strict=True)
+
+    @field_validator("content_warnings", mode="before")
+    @classmethod
+    def validate_content_warnings(cls, v: Any) -> Optional[list[str]]:
+        if v is None:
+            return None
+        return normalize_content_warnings(v, strict=True)
 
     @field_validator("selected_image_styles", mode="before")
     @classmethod

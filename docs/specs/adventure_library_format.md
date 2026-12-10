@@ -46,6 +46,8 @@ validation, conflict detection). The download of one adventure is capped by
       "size_bytes": 7340032,
       "format_version": "1.6.0",
       "deprecated": false,
+      "age_rating": 12,
+      "content_warnings": ["mild_horror"],
       "files": ["adventure.adv", "assets/cover.jpg", "assets/scenes/clearing.jpg"]
     }
   ]
@@ -65,6 +67,8 @@ validation, conflict detection). The download of one adventure is capped by
 | `size_bytes` | no | Total download size, shown before installing. |
 | `format_version` | no | Manifest format version of `adventure.adv`. When missing, the server reads it from the first 512 bytes of the file. Below `1.3.1` the entry counts as deprecated. |
 | `deprecated` | no | Marks an entry as no longer up to standard; still installable, listed after the current ones. |
+| `age_rating` | no | Content age rating (`0`, `6`, `12`, `16`, or `18`; omitted/`null` means unrated). Filtered against the server's `max_age_rating` and `allow_unrated` settings. |
+| `content_warnings` | no | Optional list of content warning tags (`mild_humor`, `suggestive_themes`, `fantasy_violence`, `mild_horror`, `horror`, `strong_language`, `substance_use`, `graphic_violence`, `sexual_content`). |
 | `files` | yes | Every file of the entry: `adventure.adv` (required) and paths below `assets/`. No absolute paths, `..`, `.`, empty segments, backslashes or `:?#%`. |
 
 Unknown fields are ignored, so newer indexes stay readable by older servers.
@@ -98,7 +102,11 @@ The admin also
 
 - picks the **default source** (the built-in one or a server source) that the dialog opens
   first; a player's last pick is remembered per browser,
-- can hide the built-in source (`builtin_enabled: false`).
+- can hide the built-in source (`builtin_enabled: false`),
+- sets the **content rating policy** (`max_age_rating`: `0`, `6`, `12` default, `16`, or `18`;
+  `allow_unrated`: `false` default). Entries above the limit or unrated when disallowed are
+  hidden from the catalog/updates and rejected on library install, manual import, and MCP
+  import (verified against the downloaded `adventure.adv` manifest as well).
 
 Each source has its own cache: memory for `ADVENTURE_LIBRARY_TTL` seconds, then the network,
 then the last good copy on disk (`DATA_DIR/adventure_library/library_cache*.json`), so a
@@ -131,7 +139,7 @@ every source; when an adventure is listed in several, the highest version wins.
 | `POST /api/adventures/library/refresh?source=<id>` | Same, bypassing the cache. |
 | `POST /api/adventures/library/install` | `{"id": "<entry id>", "source": "<source id>"}`. |
 | `GET /api/adventures/library/updates` | Installed adventures with a newer version in any source (`source_id` per update). |
-| `GET` / `PUT /api/settings/library` | Admin only: `builtin_enabled`, `default_source_id`, `sources`. |
+| `GET` / `PUT /api/settings/library` | Admin only: `builtin_enabled`, `default_source_id`, `sources`, `max_age_rating`, `allow_unrated`. |
 
 MCP: `list_library_catalog` takes `source_id`, `import_adventure_manifest` takes
 `library_source_id` next to `library_id` (see [mcp_server.md](mcp_server.md)).

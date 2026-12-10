@@ -632,6 +632,8 @@ export interface AdventureTemplateSummary {
   copyright?: string | null
   license?: string | null
   license_url?: string | null
+  age_rating?: number | null
+  content_warnings?: string[]
   image_url: string | null
   is_ready: boolean
   creation_status?: string | null
@@ -680,6 +682,8 @@ export interface CreateAdventurePayload {
   creator?: string | null
   copyright?: string | null
   license?: string | null
+  age_rating?: number | null
+  content_warnings?: string[]
   image_url?: string | null
   strict_rules?: boolean
   rule_enforcement_mode?: 'rpg' | 'story' | 'chat'

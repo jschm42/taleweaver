@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import OverviewContentRatingCard from '@/components/editor/overview/OverviewContentRatingCard.vue'
 import OverviewCreditsCard from '@/components/editor/overview/OverviewCreditsCard.vue'
 import OverviewDetailsCard from '@/components/editor/overview/OverviewDetailsCard.vue'
 import OverviewOutcomeCard from '@/components/editor/overview/OverviewOutcomeCard.vue'
@@ -44,8 +45,9 @@ const panel = computed<PanelId>({
     <div v-show="panel === 'story'">
       <OverviewStoryCard />
     </div>
-    <div v-show="panel === 'credits'">
+    <div v-show="panel === 'credits'" class="space-y-6">
       <OverviewCreditsCard />
+      <OverviewContentRatingCard />
     </div>
     <div v-show="panel === 'outcome'">
       <OverviewOutcomeCard />

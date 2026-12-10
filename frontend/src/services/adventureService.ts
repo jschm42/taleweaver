@@ -13,6 +13,8 @@ export interface Adventure {
   copyright?: string
   license?: string
   license_url?: string
+  age_rating?: number | null
+  content_warnings?: string[]
   original_prompt?: string
   rule_enforcement_mode: 'rpg' | 'story' | 'chat'
   time_per_turn: number

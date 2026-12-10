@@ -22,6 +22,11 @@ from urllib.parse import urlsplit, urlunsplit
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from backend.core.config import settings
+from backend.core.content_rating import (
+    AGE_RATINGS,
+    DEFAULT_ALLOW_UNRATED,
+    DEFAULT_MAX_AGE_RATING,
+)
 
 BUILTIN_SOURCE_ID = "official"
 BUILTIN_SOURCE_NAME = "TaleWeaver Adventures"
@@ -105,6 +110,15 @@ class LibrarySettings(BaseModel):
     builtin_enabled: bool = True
     default_source_id: str = BUILTIN_SOURCE_ID
     sources: list[StoredSource] = Field(default_factory=list, max_length=MAX_SERVER_SOURCES)
+    max_age_rating: int = DEFAULT_MAX_AGE_RATING
+    allow_unrated: bool = DEFAULT_ALLOW_UNRATED
+
+    @field_validator("max_age_rating")
+    @classmethod
+    def _valid_max_age_rating(cls, value: int) -> int:
+        if isinstance(value, bool) or value not in AGE_RATINGS:
+            raise ValueError(f"max_age_rating must be one of {AGE_RATINGS}")
+        return value
 
 
 class LibrarySource(BaseModel):

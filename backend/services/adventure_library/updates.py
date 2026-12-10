@@ -23,6 +23,7 @@ from typing import Any, Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.core.content_rating import is_age_rating_allowed
 from backend.engine.adventures.adventure_updates import (
     check_template_update,
     delete_replaced_template,
@@ -69,6 +70,25 @@ def library_update(template: Any, library: Optional[AdventureLibrary]) -> Option
 def library_update_for(library: AdventureLibrary, template: Any) -> Optional[LibraryEntry]:
     """``library_update`` with the arguments in catalog order (used by ``GET /library/updates``)."""
     return library_update(template, library)
+
+
+def filter_library_by_policy(
+    library: AdventureLibrary,
+    *,
+    max_age_rating: int,
+    allow_unrated: bool,
+) -> AdventureLibrary:
+    """Return a copy of ``library`` containing only entries allowed by the age rating policy."""
+    allowed = [
+        entry
+        for entry in library.adventures
+        if is_age_rating_allowed(
+            entry.age_rating,
+            max_age_rating=max_age_rating,
+            allow_unrated=allow_unrated,
+        )
+    ]
+    return library.model_copy(update={"adventures": allowed})
 
 
 def merged_library(libraries: list[Optional[AdventureLibrary]]) -> Optional[AdventureLibrary]:

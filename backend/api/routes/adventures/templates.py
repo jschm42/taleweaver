@@ -33,6 +33,7 @@ from backend.api.routes.adventures.schemas import (
 from backend.api.routes.adventures.template_audio_preview import title_track_urls
 from backend.api.routes.adventures.template_reset import rebuild_template_world
 from backend.core.auth import get_current_user
+from backend.core.content_rating import AgeRatingPolicyError
 from backend.core.database import get_db
 from backend.core.llm_router import GameMasterLLM
 from backend.core.prompts import (
@@ -515,13 +516,28 @@ async def list_templates(
         scan_available_adventure_files,
     )
     from backend.services.adventure_library.source_access import load_sources
-    from backend.services.adventure_library.updates import merge_library_update, merged_library
+    from backend.services.adventure_library.updates import (
+        filter_library_by_policy,
+        merge_library_update,
+        merged_library,
+    )
 
     available_files = scan_available_adventure_files()
     audio_previews = title_track_urls(templates)
     # Cached indexes only: the list must not wait for remote libraries.
     library_sources = await load_sources(db)
-    library = merged_library([service.peek_library() for service in library_sources.services()])
+    library = merged_library(
+        [
+            filter_library_by_policy(
+                lib,
+                max_age_rating=library_sources.config.max_age_rating,
+                allow_unrated=library_sources.config.allow_unrated,
+            )
+            if lib is not None
+            else None
+            for lib in (service.peek_library() for service in library_sources.services())
+        ]
+    )
 
     response = []
     for template in templates:
@@ -540,6 +556,8 @@ async def list_templates(
                 copyright=template.copyright,
                 license=template.license,
                 license_url=template.license_url,
+                age_rating=template.age_rating,
+                content_warnings=list(template.content_warnings or []),
                 image_url=template.image_url,
                 is_ready=template.is_ready,
                 creation_status=template.creation_status,
@@ -609,6 +627,8 @@ async def update_adventure_template(
     try:
         services = (await load_sources(db)).services()
         return await update_template(db, template_id, current_user.id, services)
+    except AgeRatingPolicyError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
     except LibraryError as e:
         raise HTTPException(status_code=502, detail=f"Download failed: {e}") from e
     except ValueError as e:

@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from backend.api.routes.adventures.editing.change_set import OPERATION_MODELS, OPERATIONS
+from backend.core.content_rating import is_age_rating_allowed
 from backend.mcp.context import McpRequestContext
 from backend.mcp.registry import ToolSpec, mcp_registry
 from backend.models.adventure_template import AdventureTemplate
@@ -130,7 +131,16 @@ async def _tool_list_library_catalog(
         result["online_source_id"] = service.source.id
         try:
             library = await service.get_library(force_refresh=args.force_refresh)
-            installed = await _installed_versions(ctx, [e.id for e in library.adventures])
+            allowed = [
+                entry
+                for entry in library.adventures
+                if is_age_rating_allowed(
+                    entry.age_rating,
+                    max_age_rating=sources.config.max_age_rating,
+                    allow_unrated=sources.config.allow_unrated,
+                )
+            ]
+            installed = await _installed_versions(ctx, [e.id for e in allowed])
             entries = [
                 {
                     "id": entry.id,
@@ -138,10 +148,12 @@ async def _tool_list_library_catalog(
                     "version": entry.version,
                     "language": entry.language,
                     "teaser": entry.teaser,
+                    "age_rating": entry.age_rating,
+                    "content_warnings": entry.content_warnings,
                     "installed_version": installed.get(entry.id),
                     "update_available": is_newer_version(entry.version, installed.get(entry.id)),
                 }
-                for entry in sorted(library.adventures, key=lambda e: e.title.casefold())
+                for entry in sorted(allowed, key=lambda e: e.title.casefold())
             ]
             result["online_catalog"] = entries
         except LibraryError as exc:

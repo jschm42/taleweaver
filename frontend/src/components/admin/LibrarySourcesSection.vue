@@ -19,6 +19,7 @@ import {
   type LibrarySettings,
   type LibrarySettingsResponse,
 } from '@/services/librarySettingsService'
+import { AGE_RATING_OPTIONS } from '@/utils/contentRating'
 
 const MAX_SERVER_SOURCES = 20
 
@@ -36,6 +37,8 @@ const saved = computed<LibrarySettings | null>(() => {
     builtin_enabled: value.builtin_enabled,
     default_source_id: value.default_source_id,
     sources: value.sources.map(({ id, name, url }) => ({ id, name, url })),
+    max_age_rating: value.max_age_rating ?? 12,
+    allow_unrated: value.allow_unrated ?? false,
   }
 })
 
@@ -160,6 +163,31 @@ onMounted(() => {
               />
             </template>
           </UiField>
+        </div>
+      </UiCard>
+
+      <UiCard
+        title="Content rating policy"
+        description="Controls which adventures appear in the Adventure Library and which files may be imported."
+      >
+        <div class="space-y-5">
+          <UiField
+            label="Maximum allowed age rating"
+            hint="Adventures rated above this limit are hidden in the Adventure Library and rejected on import."
+          >
+            <template #default="{ id }">
+              <UiSelect
+                :id="id"
+                v-model="settings.max_age_rating"
+                :options="AGE_RATING_OPTIONS"
+              />
+            </template>
+          </UiField>
+          <UiToggle
+            v-model="settings.allow_unrated"
+            label="Allow unrated adventures"
+            description="Allow browsing and importing legacy adventures that have no age rating."
+          />
         </div>
       </UiCard>
 

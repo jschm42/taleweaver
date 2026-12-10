@@ -13,6 +13,8 @@ export interface LibrarySettings {
   /** `official` or `server:<id>`. */
   default_source_id: string
   sources: ServerLibrarySource[]
+  max_age_rating: number
+  allow_unrated: boolean
 }
 
 export interface LibrarySettingsResponse extends LibrarySettings {
