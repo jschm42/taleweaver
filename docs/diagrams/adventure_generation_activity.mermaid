@@ -1,30 +1,32 @@
 flowchart TD
-    Start([Start World Generation]) --> CreateShell[Create Template Shell & Avatar in DB]
-    CreateShell --> StartBG[Launch Async Background Task]
+    Start(["Start World Generation"]) --> CreateShell["Create Template Shell & Avatar in DB"]
+    CreateShell --> StartBG["Launch Async Background Task"]
+    StartBG --> BackgroundTask
     
-    subgraph BackgroundTask [World Generation Pipeline]
+    subgraph BackgroundTask["World Generation Pipeline"]
         direction TB
-        Init[Resolve Tone, Style Guidelines & Catalog] --> CallLLM[LLM: Generate Complete WorldManifesto]
-        CallLLM --> ValidateManifest{Manifest Valid & Connected?}
-        ValidateManifest -- No --> Retry[Auto-Fix / Retry LLM Generation]
+        Init["Resolve Tone, Style Guidelines & Catalog"] --> CallLLM["LLM: Generate Complete WorldManifesto"]
+        CallLLM --> ValidateManifest{"Manifest Valid & Connected?"}
+        ValidateManifest -->|"No"| Retry["Auto-Fix / Retry LLM Generation"]
         Retry --> CallLLM
-        ValidateManifest -- Yes --> ApplyManifest[WorldManifestApplier: Write to Database]
+        ValidateManifest -->|"Yes"| ApplyManifest["WorldManifestApplier: Write to Database"]
         
-        subgraph ApplyLogic [Entity & Asset Application]
+        subgraph ApplyLogic["Entity & Asset Application"]
             direction TB
-            ClearDB[Clear Existing Template Data] --> Protagonist[Sync Protagonist Avatar & Stats]
-            Protagonist --> Meta[Save Plot, Rules, Sequences & Win/Loss Conditions]
-            Meta --> Quests[Initialize Quests & Achievements]
-            Quests --> Scenes[Create Scenes & Generate Background Visuals]
-            Scenes --> NPCs[Create NPCs with Voice Tags & Portraits]
-            NPCs --> Objects[Create Items, Containers & Switches with Art]
-            Objects --> Exits[Connect Map via Directional/Bidirectional Exits]
+            ClearDB["Clear Existing Template Data"] --> Protagonist["Sync Protagonist Avatar & Stats"]
+            Protagonist --> Meta["Save Plot, Rules, Sequences & Win/Loss Conditions"]
+            Meta --> Quests["Initialize Quests & Achievements"]
+            Quests --> Scenes["Create Scenes & Generate Background Visuals"]
+            Scenes --> NPCs["Create NPCs with Voice Tags & Portraits"]
+            NPCs --> Objects["Create Items, Containers & Switches with Art"]
+            Objects --> Exits["Connect Map via Directional/Bidirectional Exits"]
         end
         
-        ApplyManifest --> Finalize[Set Adventure Status: Ready]
+        ApplyManifest --> ApplyLogic
+        ApplyLogic --> Finalize["Set Adventure Status: Ready"]
     end
     
-    Finalize --> End([Generation Complete & Ready for Play])
+    Finalize --> EndGen(["Generation Complete & Ready for Play"])
     
     style BackgroundTask fill:#f9f9f9,stroke:#333,stroke-width:2px
     style ApplyLogic fill:#fff,stroke:#666,stroke-dasharray: 5 5
