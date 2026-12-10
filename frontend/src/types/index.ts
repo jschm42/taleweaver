@@ -458,8 +458,10 @@ export interface AudioNowPlaying {
   fade: number
   /** Volume of this playback only (0..1), from tw.audio.play(volume=...). */
   volume?: number
-  /** Who chose the track: a script (tw.audio), the scene's loop or the main theme. */
-  source?: 'script' | 'scene' | 'theme'
+  /** Who chose the track: a script (tw.audio), the scene's loop, the main theme or the player's own music. */
+  source?: 'script' | 'scene' | 'theme' | 'player'
+  /** False: an open fight does not lower this track (the player's own combat playlist plays). */
+  duck?: boolean
 }
 
 export interface AudioSnapshot {
@@ -469,6 +471,8 @@ export interface AudioSnapshot {
   /** Script volume 0..1, multiplied with the player's own audio volume. */
   volume: number
   now: AudioNowPlaying | null
+  /** A script silenced the audio on purpose (tw.audio.stop()); the player's own music stays quiet too. */
+  silenced?: boolean
   /** tw.audio.stop_speech(): fade out the TTS when `rev` changes (`fade` in seconds). */
   speech_stop?: { rev: number; fade: number }
 }

@@ -412,6 +412,7 @@ onUnmounted(() => {
       @section="pushSection($event)"
       @admin="router.push('/admin')"
       @characters="router.push({ name: 'characters' })"
+      @music="router.push({ name: 'music' })"
       @about="showAboutModal = true"
       @close-mobile="closeMobileSidebar"
     />

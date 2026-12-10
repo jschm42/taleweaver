@@ -22,7 +22,14 @@ const POLL_MS = 2000
 const PROVIDERS = [
   { value: 'lyria', label: 'Google Lyria (Gemini API key)' },
   { value: 'suno', label: 'Suno (MCP Server)' },
+  { value: 'elevenlabs', label: 'ElevenLabs (ElevenLabs API key)' },
   { value: 'comfyui', label: 'ComfyUI workflow (local, experimental)' },
+]
+
+const ELEVENLABS_FORMATS = [
+  { value: 'mp3_44100_128', label: 'MP3 44.1 kHz 128 kbps' },
+  { value: 'mp3_44100_192', label: 'MP3 44.1 kHz 192 kbps' },
+  { value: 'mp3_48000_192', label: 'MP3 48 kHz 192 kbps' },
 ]
 
 const toast = useToast()
@@ -101,6 +108,10 @@ async function save(): Promise<void> {
         suno_model: s.suno_model,
         suno_spend_download_credits: s.suno_spend_download_credits,
         is_suno_connected: s.is_suno_connected,
+        elevenlabs_model: s.elevenlabs_model,
+        elevenlabs_timeout: s.elevenlabs_timeout,
+        elevenlabs_force_instrumental: s.elevenlabs_force_instrumental,
+        elevenlabs_output_format: s.elevenlabs_output_format,
       })
     })
     if (result) saved.value = result
@@ -296,6 +307,34 @@ onBeforeUnmount(stopPolling)
             v-model="settings.suno_spend_download_credits"
             label="Spend download credits"
             description="Each track costs Suno song credits. When Suno also asks for a download credit to fetch the file, spend it; otherwise the render stops with a notice."
+          />
+        </div>
+      </UiCard>
+
+      <UiCard
+        v-if="settings.provider === 'elevenlabs'"
+        title="ElevenLabs"
+        description="Uses the ElevenLabs key from API keys and its key policy."
+      >
+        <div class="space-y-5">
+          <p class="wb-body text-wb-muted">
+            Tracks are 10 seconds to 5 minutes long and instrumental by default. Each render costs ElevenLabs credits.
+          </p>
+          <div class="grid gap-4 sm:grid-cols-3">
+            <UiField label="Model" hint="Default music_v1.">
+              <UiInput v-model="settings.elevenlabs_model" class="wb-mono" />
+            </UiField>
+            <UiField label="Timeout" hint="Seconds, 10–1800.">
+              <UiInput v-model="settings.elevenlabs_timeout" type="number" min="10" max="1800" />
+            </UiField>
+            <UiField label="Output format">
+              <UiSelect v-model="settings.elevenlabs_output_format" :options="ELEVENLABS_FORMATS" />
+            </UiField>
+          </div>
+          <UiCheckbox
+            v-model="settings.elevenlabs_force_instrumental"
+            label="Force instrumental"
+            description="Leave on to block vocals and lyrics."
           />
         </div>
       </UiCard>

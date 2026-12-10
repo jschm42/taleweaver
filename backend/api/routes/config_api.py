@@ -318,6 +318,7 @@ _OPENAI_COMPATIBLE_PROVIDERS = {
     "openrouter": {"default_base": "https://openrouter.ai/api/v1", "env_key": "OPENROUTER_API_KEY"},
     "deepseek": {"default_base": "https://api.deepseek.com/v1", "env_key": "DEEPSEEK_API_KEY"},
     "kimi": {"default_base": "https://api.moonshot.ai/v1", "env_key": "KIMI_API_KEY"},
+    "opencode": {"default_base": "https://opencode.ai/zen/v1", "env_key": "OPENCODE_API_KEY"},
 }
 
 

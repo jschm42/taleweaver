@@ -52,6 +52,7 @@ import { configState, refreshConfig } from '@/store/config'
 import { useGameSocket } from '@/composables/useGameSocket'
 import { useNotifications } from '@/composables/useNotifications'
 import { useGameAutoSpeak } from '@/composables/useGameAutoSpeak'
+import { usePlayerMusic } from '@/composables/usePlayerMusic'
 import { useGameAudio } from '@/composables/useGameAudio'
 import { useCutscenePlayer } from '@/composables/useCutscenePlayer'
 import CutsceneOverlay from '@/components/game/immersive/CutsceneOverlay.vue'
@@ -312,9 +313,11 @@ const {
 
 // Set from showCombatDialog further down: a lost fight is shown before the outcome cut-scene and ending.
 const combatDialogOpen = ref(false)
+// The player's own playlists (docs/specs/player_music.md) fill gaps in, or replace, the adventure's audio.
+const playerMusic = usePlayerMusic(audio, combatDialogOpen)
 // Cut-scenes (adventure intro/win/game-over, chapter intro, tw.cutscene.play): shown once; their track replaces the scene audio.
-const cutscenePlayer = useCutscenePlayer(cutscene, () => props.id, audio, combatDialogOpen)
-const gameAudio = useGameAudio(cutscenePlayer.effectiveAudio)
+const cutscenePlayer = useCutscenePlayer(cutscene, () => props.id, playerMusic.effectiveAudio, combatDialogOpen)
+const gameAudio = useGameAudio(cutscenePlayer.effectiveAudio, { onTrackEnded: playerMusic.trackEnded })
 const { activeSkin: cutsceneSkin, skinStyle: cutsceneSkinStyle } = useSheetSkin(() => sheet.value)
 const { muted: audioMuted, playerVolume: audioVolume, hasAudio, isGenerating: isAudioGenerating, lastError: audioError, isPlaying: isAudioPlaying } = gameAudio
 const { autoSpeakSettings, applyAutoSpeakSettings } = useSessionAutoSpeakSettings(sheet)

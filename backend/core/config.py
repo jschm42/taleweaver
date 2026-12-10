@@ -40,6 +40,7 @@ _ENV_API_KEY_ATTRS: dict[str, tuple[str, ...]] = {
     "black_forest_labs": ("BLACK_FOREST_LABS_API_KEY",),
     "lumigen": ("LUMIGEN_API_KEY",),
     "minimax": ("MINIMAX_API_KEY",),
+    "opencode": ("OPENCODE_API_KEY",),
     "elevenlabs": ("ELEVENLABS_API_KEY",),
 }
 
@@ -247,6 +248,8 @@ class Settings(BaseSettings):
     DEEPSEEK_API_KEY: Optional[str] = None
     KIMI_API_KEY: Optional[str] = None
     KIMI_API_BASE: str = "https://api.moonshot.ai/v1"
+    OPENCODE_API_KEY: Optional[str] = None
+    OPENCODE_API_BASE: str = "https://opencode.ai/zen/v1"
     MISTRAL_API_KEY: Optional[str] = None
     GROQ_API_KEY: Optional[str] = None
     BLACK_FOREST_LABS_API_KEY: Optional[str] = None

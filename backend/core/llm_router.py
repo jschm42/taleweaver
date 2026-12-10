@@ -759,6 +759,10 @@ class GameMasterLLM:
             getattr(settings, "MINIMAX_API_BASE", "https://api.minimax.io/v1")
             or "https://api.minimax.io/v1"
         ).rstrip("/")
+        self.opencode_api_base = (
+            getattr(settings, "OPENCODE_API_BASE", "https://opencode.ai/zen/v1")
+            or "https://opencode.ai/zen/v1"
+        ).rstrip("/")
 
     def _resolve_enable_thinking(
         self, llm_settings: dict, prefix: str, model_category: str
@@ -1031,6 +1035,7 @@ class GameMasterLLM:
             api_base=self.api_base,
             kimi_api_base=self.kimi_api_base,
             minimax_api_base=self.minimax_api_base,
+            opencode_api_base=self.opencode_api_base,
             ollama_num_ctx=settings.OLLAMA_NUM_CTX,
         )
 
@@ -1110,6 +1115,7 @@ class GameMasterLLM:
             api_base=self.api_base,
             kimi_api_base=self.kimi_api_base,
             minimax_api_base=self.minimax_api_base,
+            opencode_api_base=self.opencode_api_base,
             ollama_num_ctx=settings.OLLAMA_NUM_CTX,
         )
 
@@ -1196,6 +1202,7 @@ class GameMasterLLM:
             api_base=self.api_base,
             kimi_api_base=self.kimi_api_base,
             minimax_api_base=self.minimax_api_base,
+            opencode_api_base=self.opencode_api_base,
             ollama_num_ctx=settings.OLLAMA_NUM_CTX,
         )
 
@@ -1274,6 +1281,7 @@ class GameMasterLLM:
             api_base=self.api_base,
             kimi_api_base=self.kimi_api_base,
             minimax_api_base=self.minimax_api_base,
+            opencode_api_base=self.opencode_api_base,
             ollama_num_ctx=settings.OLLAMA_NUM_CTX,
         )
         self._apply_request_routing(kwargs)

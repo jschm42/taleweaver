@@ -5,7 +5,7 @@ Status (2026-11-07): **Phases 0–3 implemented**, Phase 4 and some cross-cuttin
 | Phase | Status | Main modules |
 | --- | --- | --- |
 | 0: ComfyUI provider + `tw.audio` | done | `engine/audio/comfyui_audio.py`, `audio_state.py`, `scripting/audio_proxy.py` |
-| 1: Provider abstraction + Lyria | done | `engine/audio/audio_providers.py`, `lyria_audio.py`, `core/audio_settings.py` |
+| 1: Provider abstraction + Lyria (later Suno MCP, ElevenLabs music) | done | `engine/audio/audio_providers.py`, `lyria_audio.py`, `suno_audio.py`, `elevenlabs_music.py`, `core/audio_settings.py` |
 | 2: Audio library + scene tracks (editor Audio tab, playback, ADZ) | done (sequence overrides open) | `api/routes/adventures/editor_audio.py`, `editor_audio_tracks.py`, `audio_snapshot.py`, `engine/audio/audio_library.py`, `audio_assets.py`, `audio_prompt_context.py`, `components/editor/AudioTab.vue`, `SceneAudioSelect.vue` |
 | 3: World-Builder (`audio_tracks` / `audio_track_id` in schemas, prompt, blueprint `[Audio]`, AI fix) | done | `world_schemas.py`, `core/prompts.py`, `blueprint/field_specs.py`, `ai_fix_*` |
 | 4: Lyria RealTime adaptive score | open | – |
@@ -125,16 +125,25 @@ class AudioProvider(Protocol):
   with the verifier only encrypted inside the signed `state`; `resource` (RFC 8707) on every authorize and token request. Tokens are
   stored Fernet-encrypted in `ServerSettings.audio_settings`; an expiring or refused access token
   is refreshed under a lock and the (possibly rotated) refresh token is written back at once.
-* `AudioSettings.provider` is `Literal["comfyui", "lyria", "suno"]` plus `lyria_clip_model` /
-  `lyria_full_model` and `suno_url` / `suno_model` (empty = the plan's default model) /
-  `suno_timeout` / `suno_spend_download_credits`; the admin view reports only
-  `is_suno_connected`, never tokens.
+* ElevenLabs music (provider id `elevenlabs`, `engine/audio/elevenlabs_music.py`) posts
+  `{prompt, music_length_ms, model_id, force_instrumental, seed?}` to
+  `https://api.elevenlabs.io/v1/music` with `output_format` (MP3 only) as query parameter and
+  streams the MP3 back (capped at 96 MiB). The track length is clamped to 10 s – 5 min, vocals
+  are blocked by default (`elevenlabs_force_instrumental`), and the key is the ElevenLabs key of
+  the Provider Vault (the TTS key, same key policy). 401 / 403 (plan without music) / 429 and
+  `bad_prompt` rejections (with ElevenLabs' prompt suggestion) become readable errors. Every
+  render costs ElevenLabs credits.
+* `AudioSettings.provider` is `Literal["comfyui", "lyria", "suno", "elevenlabs"]` plus
+  `lyria_clip_model` / `lyria_full_model`, `suno_url` / `suno_model` (empty = the plan's default
+  model) / `suno_timeout` / `suno_spend_download_credits` and `elevenlabs_model` (`music_v1`) /
+  `elevenlabs_timeout` / `elevenlabs_force_instrumental` / `elevenlabs_output_format`; the admin
+  view reports only `is_suno_connected`, never tokens.
 * `audio_generation._generate` resolves the provider from the settings. The background task
   needs the user's effective keys, so `ensure_generation` receives them from the snapshot
   builder (the request user has `apply_global_settings` applied).
 * Model discovery (`services/model_discovery`) gains a "audio" capability for the model picker.
-* The concurrency lock becomes per provider: ComfyUI keeps one job at a time (local GPU), Lyria
-  and Suno allow a small number of parallel requests (default 2).
+* The concurrency lock becomes per provider: ComfyUI keeps one job at a time (local GPU), Lyria,
+  Suno and ElevenLabs allow a small number of parallel requests (default 2).
 
 ## 4. Audio library and scene tracks (Phase 2)
 
@@ -191,6 +200,9 @@ track id, so:
 * next scene, **same track** → keeps playing without interruption,
 * next scene, **other track** → cross-fade (3 s),
 * next scene **without track** → fade out.
+
+Players can lay their own playlists over this (fill the gaps, or play their own music first);
+script tracks and `tw.audio.stop()` still win. See [player_music.md](player_music.md).
 
 The snapshot comes with every `GET /chat` and with the `scene_transition` stream event, so the
 audio changes on arrival, before the arrival narration. Session scene copies prefer their own

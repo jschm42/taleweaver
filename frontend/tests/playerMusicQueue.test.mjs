@@ -1,0 +1,87 @@
+import { test, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, writeFileSync, unlinkSync } from 'node:fs'
+import ts from 'typescript'
+
+const source = readFileSync(new URL('../src/services/playerMusicQueue.ts', import.meta.url), 'utf8')
+const js = ts.transpileModule(source, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText
+const tempFile = new URL('./__temp_playerMusicQueue.mjs', import.meta.url)
+writeFileSync(tempFile, js)
+after(() => { try { unlinkSync(tempFile) } catch { /* best-effort cleanup */ } })
+const { playlistFor, shuffled, PlaylistCursor } = await import(tempFile.href)
+
+const track = (id) => ({ id, kind: 'url', title: id, artist: null, url: `https://m.example/${id}.mp3` })
+const profile = (situations) => ({ id: 'p', name: 'P', shuffle: false, situations })
+const sceneAudio = { enabled: true, rev: 1, volume: 1, now: { id: 'track:calm', status: 'ready', url: '/x', loop: true, fade: 1, source: 'scene' } }
+const gap = { enabled: true, rev: 1, volume: 1, now: null, silenced: false }
+
+test('fill mode plays own music only where the adventure has none', () => {
+  const active = { mode: 'fill', profile: profile({ explore: [track('a')] }) }
+
+  assert.equal(playlistFor(active, sceneAudio, false), null)
+  assert.equal(playlistFor(active, gap, false).situation, 'explore')
+  assert.equal(playlistFor(active, null, false).situation, 'explore')
+})
+
+test('own mode replaces scene tracks but never script tracks or script silence', () => {
+  const active = { mode: 'own', profile: profile({ explore: [track('a')] }) }
+  const script = { ...sceneAudio, now: { ...sceneAudio.now, source: 'script' } }
+  const silenced = { ...gap, silenced: true }
+
+  assert.equal(playlistFor(active, sceneAudio, false).situation, 'explore')
+  assert.equal(playlistFor(active, script, false), null)
+  assert.equal(playlistFor(active, silenced, false), null)
+})
+
+test('an own combat playlist plays in fights, else exploring goes on', () => {
+  const withCombat = { mode: 'fill', profile: profile({ explore: [track('a')], combat: [track('b')] }) }
+  const withoutCombat = { mode: 'fill', profile: profile({ explore: [track('a')] }) }
+
+  assert.equal(playlistFor(withCombat, sceneAudio, true).situation, 'combat')
+  assert.equal(playlistFor(withoutCombat, gap, true).situation, 'explore')
+  assert.equal(playlistFor(withoutCombat, sceneAudio, true), null)
+})
+
+test('adventure mode and a missing profile leave the adventure audio alone', () => {
+  assert.equal(playlistFor({ mode: 'adventure', profile: profile({ explore: [track('a')] }) }, gap, false), null)
+  assert.equal(playlistFor({ mode: 'fill', profile: null }, gap, false), null)
+  assert.equal(playlistFor(null, gap, false), null)
+})
+
+test('a new shuffled round never starts with the track just played', () => {
+  for (let seed = 0; seed < 50; seed += 1) {
+    const order = shuffled(['a', 'b', 'c'], 'a', () => ((seed * 7919) % 100) / 100)
+    assert.notEqual(order[0], 'a')
+    assert.deepEqual([...order].sort(), ['a', 'b', 'c'])
+  }
+})
+
+test('the cursor walks the playlist in order and wraps around', () => {
+  const tracks = [track('a'), track('b')]
+  const cursor = new PlaylistCursor()
+
+  const first = cursor.current(tracks, false).id
+  cursor.advance(false)
+  const second = cursor.current(tracks, false).id
+  cursor.advance(false)
+  const third = cursor.current(tracks, false).id
+
+  assert.deepEqual([first, second, third], ['a', 'b', 'a'])
+})
+
+test('a changed playlist starts from its beginning', () => {
+  const cursor = new PlaylistCursor()
+  cursor.current([track('a'), track('b')], false)
+  cursor.advance(false)
+
+  assert.equal(cursor.current([track('c'), track('d')], false).id, 'c')
+})
+
+test('displayed URLs hide credentials', async () => {
+  const { maskTrackUrl } = await import(tempFile.href)
+  const masked = maskTrackUrl('https://bob:pw@nd.example/rest/stream?id=42&u=bob&t=abc&s=salt')
+
+  assert.equal(masked, 'https://***@nd.example/rest/stream?id=42&u=***&t=***&s=***')
+})

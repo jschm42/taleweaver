@@ -14,6 +14,7 @@ const emit = defineEmits<{
   (e: 'section', section: Section): void
   (e: 'admin'): void
   (e: 'characters'): void
+  (e: 'music'): void
   (e: 'about'): void
   (e: 'close-mobile'): void
 }>()
@@ -105,6 +106,14 @@ function itemClass(active: boolean): string {
         >
           <i class="ra ra-player text-lg w-5 text-center"></i>
           <span class="font-fantasy font-bold text-[15px] tracking-wider" :class="isCollapsed ? 'lg:hidden' : ''">My characters</span>
+        </button>
+        <button
+          :class="[itemClass(false), isCollapsed ? 'lg:justify-center lg:px-0' : '']"
+          :title="isCollapsed ? 'My music' : undefined"
+          @click="emit('music'); emit('close-mobile')"
+        >
+          <i class="ra ra-ocarina text-lg w-5 text-center"></i>
+          <span class="font-fantasy font-bold text-[15px] tracking-wider" :class="isCollapsed ? 'lg:hidden' : ''">My music</span>
         </button>
         <button
           v-if="props.isAdmin"

@@ -40,6 +40,10 @@ def check_provider_ready(settings: dict[str, Any], api_key: Optional[str]) -> No
         ):
             raise ValueError("Suno MCP requires connecting your Suno account via OAuth.")
         return
+    if provider == "elevenlabs":
+        if not api_key:
+            raise ValueError("ElevenLabs needs an ElevenLabs API key in the Provider Vault.")
+        return
     if not settings.get("comfyui_workflow"):
         raise ValueError("No ComfyUI audio workflow is uploaded.")
 

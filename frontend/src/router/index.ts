@@ -75,6 +75,13 @@ const router = createRouter({
       component: () => import('@/views/CharacterLibraryView.vue'),
     },
     {
+      // The player's own music (docs/specs/player_music.md): tracks, playback, one profile.
+      path: '/music/:page?',
+      name: 'music',
+      component: () => import('@/views/MusicLibraryView.vue'),
+      props: true,
+    },
+    {
       path: '/characters/:characterId',
       name: 'character-edit',
       component: () => import('@/views/CharacterLibraryView.vue'),
