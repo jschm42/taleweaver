@@ -50,3 +50,14 @@ export function formatContentWarnings(warnings?: string[] | null): string {
   }
   return warnings.map((id) => WARNING_LABEL_BY_ID.get(id) ?? id).join(', ')
 }
+
+/** The PG flag of an age rating: `PG` for 6+, `PG-13` for 12+, otherwise null. */
+export function pgFlag(rating?: number | null): 'PG' | 'PG-13' | null {
+  if (rating === 6) {
+    return 'PG'
+  }
+  if (rating === 12) {
+    return 'PG-13'
+  }
+  return null
+}
