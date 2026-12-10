@@ -14,6 +14,7 @@ from backend.api.routes.adventures.schemas import ImportCheckItem, ImportCheckRe
 from backend.core.adventure_identity import manifest_origin_id
 from backend.core.auth import get_current_user
 from backend.core.config import settings
+from backend.core.content_rating import AgeRatingPolicyError
 from backend.core.database import get_db
 from backend.engine.adventures.adventure_import_support import find_existing_template
 from backend.engine.adventures.adventure_importer import (
@@ -198,6 +199,20 @@ async def reimport_defaults(
     return {"status": "success", "message": "Default adventures re-imported successfully."}
 
 
+async def _latest_imported_template(
+    db: AsyncSession, owner_id: str, title: str | None
+) -> AdventureTemplate | None:
+    if not title:
+        return None
+    res = await db.execute(
+        select(AdventureTemplate)
+        .where(AdventureTemplate.owner_id == owner_id, AdventureTemplate.title == title)
+        .order_by(AdventureTemplate.created_at.desc())
+        .limit(1)
+    )
+    return res.scalars().first()
+
+
 @router.post("/import", status_code=201)
 async def import_adventure(
     payload: dict[str, Any],
@@ -228,21 +243,12 @@ async def import_adventure(
         title = manifest_payload.get("title") or (manifest_payload.get("adventure") or {}).get(
             "title"
         )
-        if title:
-            res = await db.execute(
-                select(AdventureTemplate)
-                .where(
-                    AdventureTemplate.owner_id == current_user.id, AdventureTemplate.title == title
-                )
-                .order_by(AdventureTemplate.created_at.desc())
-                .limit(1)
+        tmpl = await _latest_imported_template(db, current_user.id, title)
+        if tmpl:
+            return JSONResponse(
+                status_code=201,
+                content={"adventure_id": tmpl.id, **import_notice(manifest_payload)},
             )
-            tmpl = res.scalars().first()
-            if tmpl:
-                return JSONResponse(
-                    status_code=201,
-                    content={"adventure_id": tmpl.id, **import_notice(manifest_payload)},
-                )
 
         return JSONResponse(
             status_code=201,
@@ -265,6 +271,8 @@ async def import_adventure(
                 },
             },
         )
+    except AgeRatingPolicyError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
     except HTTPException:
         raise
     except Exception as e:
@@ -324,6 +332,8 @@ async def import_session_bundle(
                 },
             },
         )
+    except AgeRatingPolicyError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
     except HTTPException:
         raise
     except Exception as e:
@@ -366,6 +376,8 @@ async def import_adventure_adz(
                 },
             },
         )
+    except AgeRatingPolicyError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
     except HTTPException:
         raise
     except Exception as e:
@@ -407,6 +419,8 @@ async def import_adventure_adv(
                 },
             },
         )
+    except AgeRatingPolicyError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
     except HTTPException:
         raise
     except Exception as e:

@@ -173,6 +173,8 @@ class AdventureTemplate(Base, TimestampMixin):
     copyright: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     license: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     license_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    age_rating: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
+    content_warnings: Mapped[Optional[list[str]]] = mapped_column(JSON, nullable=True)
 
     @property
     def scripts(self) -> list[dict[str, Any]]:

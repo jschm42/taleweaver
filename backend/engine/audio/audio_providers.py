@@ -1,8 +1,9 @@
-"""Audio providers: one ``render`` entry point for ComfyUI workflows and Google Lyria.
+"""Audio providers: one ``render`` entry point for ComfyUI workflows, Google Lyria, Suno MCP and
+ElevenLabs music.
 
 Every render (session audio, editor scene audio, admin test) goes through ``render_exclusive``,
-which limits how many renders run at once per provider: ComfyUI one (a local GPU), Lyria a few
-parallel API calls. Each render is logged as ``audio.render`` for the telemetry tools.
+which limits how many renders run at once per provider: ComfyUI one (a local GPU), Lyria, Suno
+and ElevenLabs a few parallel API calls. Each render is logged as ``audio.render`` for the telemetry tools.
 """
 
 from __future__ import annotations
@@ -19,15 +20,18 @@ from backend.engine.audio.lyria_audio import CLIP_SECONDS, lyria_prompt, render_
 
 LYRIA_PARALLEL_RENDERS = 2
 SUNO_PARALLEL_RENDERS = 2
+ELEVENLABS_PARALLEL_RENDERS = 2
 
 _limits: dict[str, asyncio.Semaphore] = {}
 
 
 def _limit(provider: str) -> asyncio.Semaphore:
     if provider not in _limits:
-        concurrency = {"lyria": LYRIA_PARALLEL_RENDERS, "suno": SUNO_PARALLEL_RENDERS}.get(
-            provider, 1
-        )
+        concurrency = {
+            "lyria": LYRIA_PARALLEL_RENDERS,
+            "suno": SUNO_PARALLEL_RENDERS,
+            "elevenlabs": ELEVENLABS_PARALLEL_RENDERS,
+        }.get(provider, 1)
         _limits[provider] = asyncio.Semaphore(concurrency)
     return _limits[provider]
 
@@ -116,6 +120,34 @@ async def _render_suno(
         return await render_suno(prompt, access_token=token, **options)
 
 
+def _track_seed(track: dict[str, Any]) -> Optional[int]:
+    """The track's seed when it is a whole number, else None (ElevenLabs then picks one)."""
+    seed = track.get("seed")
+    if seed is None or isinstance(seed, bool):
+        return None
+    try:
+        return int(seed)
+    except (TypeError, ValueError):
+        return None
+
+
+async def _render_elevenlabs(
+    track: dict[str, Any], settings: dict[str, Any], api_key: Optional[str]
+) -> AudioResult:
+    from backend.engine.audio.elevenlabs_music import render_elevenlabs_music
+
+    return await render_elevenlabs_music(
+        str(track.get("prompt") or ""),
+        api_key=api_key or "",
+        model=settings["elevenlabs_model"],
+        duration_seconds=track_duration(track, settings),
+        force_instrumental=bool(settings.get("elevenlabs_force_instrumental", True)),
+        seed=_track_seed(track),
+        timeout=int(settings["elevenlabs_timeout"]),
+        output_format=settings["elevenlabs_output_format"],
+    )
+
+
 async def render_track(
     track: dict[str, Any], settings: dict[str, Any], api_key: Optional[str] = None
 ) -> tuple[bytes, str]:
@@ -125,6 +157,8 @@ async def render_track(
         result = await _render_suno(track, settings, api_key)
     elif provider == "lyria":
         result = await _render_lyria(track, settings, api_key)
+    elif provider == "elevenlabs":
+        result = await _render_elevenlabs(track, settings, api_key)
     else:
         result = await _render_comfyui(track, settings)
     return result.data, result.extension

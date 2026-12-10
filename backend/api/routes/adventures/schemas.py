@@ -3,6 +3,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from backend.core.content_rating import normalize_age_rating, normalize_content_warnings
 from backend.core.narrator_voices import normalize_voice
 from backend.core.ui_theme import normalize_ui_theme
 from backend.models.adventure_template import ORIGINAL_PROMPT_MAX_LENGTH
@@ -22,6 +23,8 @@ class CreateAdventureTemplatePayload(BaseModel):
     copyright: Optional[str] = None
     license: Optional[str] = None
     license_url: Optional[str] = None
+    age_rating: Optional[int] = None
+    content_warnings: list[str] = Field(default_factory=list)
     language: Optional[str] = None
     original_prompt: Optional[str] = None
     intro_text: Optional[str] = None
@@ -116,6 +119,16 @@ class CreateAdventureTemplatePayload(BaseModel):
         if len(value) > 500:
             raise ValueError("license_url must be at most 500 characters")
         return value.strip()
+
+    @field_validator("age_rating", mode="before")
+    @classmethod
+    def validate_age_rating(cls, value: Any) -> Optional[int]:
+        return normalize_age_rating(value, strict=True)
+
+    @field_validator("content_warnings", mode="before")
+    @classmethod
+    def validate_content_warnings(cls, value: Any) -> list[str]:
+        return normalize_content_warnings(value, strict=True)
 
     @field_validator("teaser")
     @classmethod
@@ -311,6 +324,8 @@ class AdventureTemplateResponse(BaseModel):
     copyright: Optional[str] = None
     license: Optional[str] = None
     license_url: Optional[str] = None
+    age_rating: Optional[int] = None
+    content_warnings: list[str] = Field(default_factory=list)
     language: Optional[str] = None
     origin_id: Optional[str] = None
 
@@ -374,6 +389,16 @@ class AdventureTemplateResponse(BaseModel):
     @classmethod
     def normalize_theme(cls, v):
         return normalize_ui_theme(v)
+
+    @field_validator("age_rating", mode="before")
+    @classmethod
+    def clean_age_rating(cls, v: Any) -> Optional[int]:
+        return normalize_age_rating(v, strict=False)
+
+    @field_validator("content_warnings", mode="before")
+    @classmethod
+    def clean_content_warnings(cls, v: Any) -> list[str]:
+        return normalize_content_warnings(v, strict=False)
 
     @field_validator("selected_tone", mode="before")
     @classmethod
@@ -477,6 +502,8 @@ class AdventureTemplateSummaryResponse(BaseModel):
     copyright: Optional[str] = None
     license: Optional[str] = None
     license_url: Optional[str] = None
+    age_rating: Optional[int] = None
+    content_warnings: list[str] = Field(default_factory=list)
     language: Optional[str] = None
     image_url: Optional[str] = None
     is_ready: bool = True
@@ -521,6 +548,16 @@ class AdventureTemplateSummaryResponse(BaseModel):
         if isinstance(v, str):
             return {"id": v, "name": v.capitalize()}
         return v
+
+    @field_validator("age_rating", mode="before")
+    @classmethod
+    def clean_age_rating(cls, v: Any) -> Optional[int]:
+        return normalize_age_rating(v, strict=False)
+
+    @field_validator("content_warnings", mode="before")
+    @classmethod
+    def clean_content_warnings(cls, v: Any) -> list[str]:
+        return normalize_content_warnings(v, strict=False)
 
     @field_validator("selected_image_styles", mode="before")
     @classmethod
@@ -682,6 +719,8 @@ class AdventureTemplateUpdate(BaseModel):
     copyright: Optional[str] = None
     license: Optional[str] = None
     license_url: Optional[str] = None
+    age_rating: Optional[int] = None
+    content_warnings: Optional[list[str]] = None
     language: Optional[str] = None
     intro_text: Optional[str] = None
     original_prompt: Optional[str] = None
@@ -778,6 +817,18 @@ class AdventureTemplateUpdate(BaseModel):
             raise ValueError("license_url must be at most 500 characters")
         return value.strip()
 
+    @field_validator("age_rating", mode="before")
+    @classmethod
+    def validate_age_rating(cls, value: Any) -> Optional[int]:
+        return normalize_age_rating(value, strict=True)
+
+    @field_validator("content_warnings", mode="before")
+    @classmethod
+    def validate_content_warnings(cls, value: Any) -> Optional[list[str]]:
+        if value is None:
+            return None
+        return normalize_content_warnings(value, strict=True)
+
     @field_validator("teaser")
     @classmethod
     def validate_teaser_length(cls, value: Optional[str]) -> Optional[str]:
@@ -834,6 +885,16 @@ class AdventureTemplateUpdate(BaseModel):
     @classmethod
     def normalize_theme(cls, v):
         return normalize_ui_theme(v)
+
+    @field_validator("age_rating", mode="before")
+    @classmethod
+    def clean_age_rating(cls, v: Any) -> Optional[int]:
+        return normalize_age_rating(v, strict=False)
+
+    @field_validator("content_warnings", mode="before")
+    @classmethod
+    def clean_content_warnings(cls, v: Any) -> list[str]:
+        return normalize_content_warnings(v, strict=False)
 
     @field_validator("selected_tone", mode="before")
     @classmethod

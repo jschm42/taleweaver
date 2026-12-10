@@ -21,6 +21,7 @@ from backend.engine.adventures.format_upgrade import (
     upgrade_file_bytes,
     upgrade_manifest,
 )
+from tests.server_settings_helpers import seed_server_settings
 
 ROOT = Path(__file__).resolve().parent.parent
 PORTRAIT = "assets/hero_portrait.jpg"
@@ -160,7 +161,13 @@ def test_bundled_default_adventures_are_current() -> None:
 
 
 @pytest.mark.asyncio
-async def test_import_reports_the_conversion(auth_client: AsyncClient) -> None:
+async def test_import_reports_the_conversion(auth_client: AsyncClient, db_session) -> None:
+    # Arrange: legacy 1.5.0 manifests are unrated; allow unrated imports for this conversion check.
+    await seed_server_settings(
+        db_session, library_settings={"max_age_rating": 12, "allow_unrated": True}
+    )
+    await db_session.commit()
+
     # Act
     resp = await auth_client.post(
         "/api/adventures/import/adz",

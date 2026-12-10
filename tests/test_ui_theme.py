@@ -83,6 +83,7 @@ async def test_import_adv_manifest_reads_nested_ui_theme(auth_client, setup_test
         "version": "1.2",
         "adventure": {
             "title": "Skin Import Quest",
+            "age_rating": 12,
             "rule_enforcement_mode": "rpg",
             "ui_theme": {"skin": "terminal", "accent": "#22D3EE", "stylesheet": "evil.css"},
         },

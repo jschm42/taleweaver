@@ -11,6 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.core.adventure_format import validate_manifest_version
 from backend.core.adventure_identity import manifest_origin_id
 from backend.core.config import settings
+from backend.core.content_rating import (
+    AgeRatingPolicyError,
+    enforce_manifest_age_rating,
+    manifest_age_rating,
+    manifest_content_warnings,
+)
 from backend.core.manifest_extensions import EXTENSIONS_KEY, manifest_extensions
 from backend.core.narrator_voices import normalize_voice
 from backend.core.ui_theme import normalize_ui_theme
@@ -261,6 +267,7 @@ class AdventureTemplateImporter:
                 manifest_data = read_adz_manifest(zip_file)
                 if manifest_data is None:
                     return False
+                await enforce_manifest_age_rating(db, manifest_data)
                 adv_data = manifest_data["adventure"]
 
                 # Check if template with this title or origin_id already exists for this owner
@@ -295,6 +302,8 @@ class AdventureTemplateImporter:
                     copyright=adv_data.get("copyright") or manifest_data.get("copyright"),
                     license=resolved_license,
                     license_url=resolved_license_url,
+                    age_rating=manifest_age_rating(manifest_data),
+                    content_warnings=manifest_content_warnings(manifest_data),
                     original_prompt=adv_data.get("original_prompt") or adv_data.get("context"),
                     strict_rules=is_strict,
                     rule_enforcement_mode=enforcement_mode,
@@ -555,6 +564,8 @@ class AdventureTemplateImporter:
                     "copyright": adv_data.get("copyright") or manifest_data.get("copyright"),
                     "license": adv_data.get("license") or manifest_data.get("license"),
                     "license_url": resolved_license_url,
+                    "age_rating": new_template.age_rating,
+                    "content_warnings": list(new_template.content_warnings or []),
                     # apply_manifest stores this dict as original_manifest, which is where the
                     # session reads world scripts and the init_script (tw.dialog handlers) from.
                     "scripts": manifest_data.get("scripts") or adv_data.get("scripts") or [],
@@ -608,7 +619,7 @@ class AdventureTemplateImporter:
 
                 await MediaEngine.ensure_thumbnails(new_template_id)
                 return True
-        except AdventureConflictError:
+        except (AdventureConflictError, AgeRatingPolicyError):
             raise
         except Exception:
             logger.exception("ADZ Import failed")
@@ -631,6 +642,7 @@ class AdventureTemplateImporter:
                 logger.error("Invalid ADV format: %s", exc)
                 return False
 
+            await enforce_manifest_age_rating(db, payload)
             is_session = payload.get("type") == "SESSION_BUNDLE"
             title = (
                 payload.get("adventure", {}).get("title")
@@ -657,7 +669,7 @@ class AdventureTemplateImporter:
             return await AdventureTemplateImporter._import_blueprint(
                 db, payload, owner_id, user, origin_id
             )
-        except AdventureConflictError:
+        except (AdventureConflictError, AgeRatingPolicyError):
             raise
         except Exception:
             logger.exception("ADV Import failed")
@@ -682,6 +694,8 @@ class AdventureTemplateImporter:
             copyright=old_adv.get("copyright"),
             license=old_adv.get("license"),
             license_url=_resolve_license_url(old_adv.get("license_url"), old_adv.get("license")),
+            age_rating=manifest_age_rating(data),
+            content_warnings=manifest_content_warnings(data),
             original_prompt=old_adv.get("original_prompt") or old_adv.get("context"),
             image_url=old_adv.get("image_url"),
             strict_rules=old_adv.get("strict_rules", True),
@@ -931,6 +945,8 @@ class AdventureTemplateImporter:
                 adv_meta.get("license_url") or manifest.get("license_url"),
                 adv_meta.get("license") or manifest.get("license"),
             ),
+            age_rating=manifest_age_rating(payload),
+            content_warnings=manifest_content_warnings(payload),
             original_prompt=adv_meta.get("original_prompt")
             or adv_meta.get("context")
             or manifest.get("description")

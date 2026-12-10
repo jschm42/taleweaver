@@ -3,7 +3,7 @@ import { apiFetch } from '@/services/http'
 /** Admin audio generation settings. Mirrors backend/core/audio_settings.py (workflow summarized). */
 export interface AudioSettings {
   enabled: boolean
-  provider: 'comfyui' | 'lyria' | 'suno'
+  provider: 'comfyui' | 'lyria' | 'suno' | 'elevenlabs'
   lyria_clip_model: string
   lyria_full_model: string
   lyria_timeout: number
@@ -13,6 +13,10 @@ export interface AudioSettings {
   suno_model: string
   suno_spend_download_credits: boolean
   is_suno_connected: boolean
+  elevenlabs_model: string
+  elevenlabs_timeout: number
+  elevenlabs_force_instrumental: boolean
+  elevenlabs_output_format: string
   comfyui_url: string
   comfyui_timeout: number
   comfyui_workflow_name: string

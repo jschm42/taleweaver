@@ -50,6 +50,7 @@ async def _seed_full_adventure(db, owner_id: str) -> None:
             teaser="Verifying every single field.",
             version="1.0.0",
             language="English",
+            age_rating=12,
             plot="The plot must survive.",
             rules="The rules must be preserved.",
             intro_text="Welcome to the test.",

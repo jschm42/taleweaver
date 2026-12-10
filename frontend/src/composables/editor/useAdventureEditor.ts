@@ -697,6 +697,8 @@ const form = ref({
   copyright: '',
   license: '',
   license_url: '',
+  age_rating: null as number | null,
+  content_warnings: [] as string[],
   original_prompt: '',
   rule_enforcement_mode: 'rpg' as 'rpg' | 'story' | 'chat',
   time_per_turn: 5,
@@ -890,6 +892,8 @@ async function fetchAdventure() {
     form.value.copyright = data.copyright || ''
     form.value.license = data.license || ''
     form.value.license_url = data.license_url || ''
+    form.value.age_rating = data.age_rating ?? null
+    form.value.content_warnings = Array.isArray(data.content_warnings) ? [...data.content_warnings] : []
     form.value.original_prompt = data.original_prompt || ''
     form.value.rule_enforcement_mode = (data.rule_enforcement_mode as 'rpg' | 'story' | 'chat') || 'rpg'
     form.value.time_per_turn = data.time_per_turn || 5

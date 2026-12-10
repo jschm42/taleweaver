@@ -33,6 +33,7 @@ class SourceStub(LibraryService):
             slug=slug,
             title=slug,
             version="1.0.0",
+            age_rating=12,
             cover="assets/cover.jpg",
             files=["adventure.adv", "assets/cover.jpg"],
         )

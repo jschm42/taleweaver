@@ -19,6 +19,7 @@ from backend.api.routes.adventures.editing.change_set import (
 )
 from backend.api.routes.adventures.editing.validation import execute_validation_run
 from backend.core.config import PROJECT_ROOT
+from backend.core.content_rating import AgeRatingPolicyError, check_age_rating_allowed
 from backend.engine.adventures.adventure_importer import (
     AdventureConflictError,
     AdventureTemplateImporter,
@@ -211,6 +212,8 @@ async def _import_from_manifest(
         ok = await AdventureTemplateImporter.import_adv_manifest(
             ctx.db, payload, owner_id=ctx.user.id, overwrite=overwrite
         )
+    except AgeRatingPolicyError as exc:
+        raise ValueError(str(exc)) from exc
     except AdventureConflictError as exc:
         raise ValueError(
             f"Adventure '{exc.title}' already exists (template_id={exc.template_id}, "
@@ -237,7 +240,8 @@ async def _import_from_manifest(
 async def _import_from_library(
     ctx: McpRequestContext, library_id: str, source_id: str = ""
 ) -> AdventureTemplate:
-    service = (await load_sources(ctx.db)).service(source_id)
+    sources = await load_sources(ctx.db)
+    service = sources.service(source_id)
     if service is None:
         raise LookupError(f"Unknown library source '{source_id}'.")
     try:
@@ -245,8 +249,13 @@ async def _import_from_library(
         entry = service.resolve_entry(library, library_id.strip())
         if entry is None:
             raise LookupError(f"Unknown library entry '{library_id}'.")
+        check_age_rating_allowed(
+            entry.age_rating,
+            max_age_rating=sources.config.max_age_rating,
+            allow_unrated=sources.config.allow_unrated,
+        )
         installed = await install_entry(ctx.db, entry, owner_id=ctx.user.id, service=service)
-    except (LibraryError, AdventureInstallError) as exc:
+    except (AgeRatingPolicyError, LibraryError, AdventureInstallError) as exc:
         raise ValueError(str(exc)) from exc
     except AdventureConflictError as exc:
         raise ValueError(

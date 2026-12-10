@@ -98,7 +98,7 @@ async def test_mcp_full_admin_to_client_lifecycle(client, setup_test_db):
     manifest = {
         "format": "TaleWeaver",
         "version": "1.5.0",
-        "adventure": {"title": "E2E Manor", "teaser": "Dusty portraits."},
+        "adventure": {"title": "E2E Manor", "teaser": "Dusty portraits.", "age_rating": 12},
         "protagonist": {"name": "Nora", "role": "Archivist"},
         "scenes": [{"id": "PORCH", "label": "Front Porch", "description": "Rain patters softly."}],
         "exits": [],

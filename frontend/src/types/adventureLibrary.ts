@@ -20,6 +20,8 @@ export interface AdventureCatalogEntry {
   deprecated: boolean
   /** Manifest format version of adventure.adv (from the index or the file header); null if unknown. */
   format_version?: string | null
+  age_rating?: number | null
+  content_warnings?: string[]
   files: string[]
 }
 

@@ -8,8 +8,9 @@ passed to the manifest applier.
 
 from typing import Any, Literal, Optional
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
+from backend.core.content_rating import normalize_age_rating, normalize_content_warnings
 from backend.engine.world.combat_profile_schemas import (
     NpcMainAttackSchema,
     SpecialEffectSchema,
@@ -990,6 +991,14 @@ class WorldManifesto(WorldBaseSchema):
     language: str = Field(
         ..., description="The target language for all generated content, e.g. 'English'."
     )
+    age_rating: Optional[int] = Field(
+        default=None,
+        description="Optional content age rating: one of 0 (All Ages), 6 (PG), 12 (PG-13), 16 (Mature), or 18 (Adults Only).",
+    )
+    content_warnings: list[str] = Field(
+        default_factory=list,
+        description="Optional content warning tags from: mild_humor, suggestive_themes, fantasy_violence, mild_horror, horror, strong_language, substance_use, graphic_violence, sexual_content.",
+    )
     plot: str = Field(
         ..., description="The main plotline, goals, and narrative arc of the adventure."
     )
@@ -1116,5 +1125,15 @@ class WorldManifesto(WorldBaseSchema):
     cover_similarity_percent: int = 50
     allow_reuse_source_assets: bool = True
     cover_source_asset_id: Optional[str] = None
+
+    @field_validator("age_rating", mode="before")
+    @classmethod
+    def _clean_age_rating(cls, value: Any) -> Optional[int]:
+        return normalize_age_rating(value, strict=False)
+
+    @field_validator("content_warnings", mode="before")
+    @classmethod
+    def _clean_content_warnings(cls, value: Any) -> list[str]:
+        return normalize_content_warnings(value, strict=False)
 
     model_config = {"extra": "ignore"}

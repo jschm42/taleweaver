@@ -29,6 +29,7 @@ def _entry(slug: str, title: str, version: str = "1.0.0", **overrides: Any) -> L
         "slug": slug,
         "title": title,
         "version": version,
+        "age_rating": 12,
         "cover": "assets/cover.jpg",
         "files": ["adventure.adv", "assets/cover.jpg"],
     }

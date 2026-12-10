@@ -65,7 +65,9 @@ WORLD_GENERATION_SYSTEM_PROMPT = (
     "`intro_text` (1-2 paragraphs) introduces the adventure and sets the mood when starting.\n"
     "CRITICAL RULE: `intro_text` MUST describe ONLY the starting scene (the first entry in `scenes`). It is STRICTLY FORBIDDEN to move the player to a different room, open doors to adjacent scenes, or introduce NPCs from other scenes inside `intro_text`. The player must always begin in that starting scene, and other scenes/NPCs will only be discovered when the player explicitly moves to them.\n\n"
     "MANDATORY FIELDS & DEFAULTS:\n"
-    'Every required schema field must be present. If not applicable, use defaults: empty string "", empty list [], false for booleans, and 0 for numbers.\n\n'
+    'Every required schema field must be present. If not applicable, use defaults: empty string "", empty list [], false for booleans, and 0 for numbers.\n'
+    "Optionally set `age_rating` to one of `0` (All Ages), `6` (PG), `12` (PG-13), `16` (Mature), or `18` (Adults Only), "
+    "and `content_warnings` to matching tags (`mild_humor`, `suggestive_themes`, `fantasy_violence`, `mild_horror`, `horror`, `strong_language`, `substance_use`, `graphic_violence`, `sexual_content`).\n\n"
     "NPC & OBJECT SPATIAL LOGIC:\n"
     "Every NPC and Object must have a 'spatial_position' relative to items in the room.\n"
     "NPC 'description' (bio) MUST be max 400 characters.\n"

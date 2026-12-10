@@ -23,6 +23,7 @@ def _library(version: str) -> AdventureLibrary:
         slug="dark-forest",
         title="Dark Forest",
         version=version,
+        age_rating=12,
         files=["adventure.adv"],
     )
     return AdventureLibrary(schema=1, adventures=[entry])
