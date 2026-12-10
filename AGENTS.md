@@ -89,6 +89,7 @@ Each skill is a folder with a `SKILL.md` entry file. Read it before doing the ta
 * [taleweaver-adventure-builder](.claude/skills/taleweaver-adventure-builder/SKILL.md) — Build and import a complete adventure (manifest, scripts, validation, and visuals) from a blueprint directly against a running TaleWeaver server via `python scripts/adventure_api.py`.
 * [taleweaver-telemetry](.claude/skills/taleweaver-telemetry/SKILL.md) — LLM telemetry, latency percentiles (p50/p90/p95), and token analysis.
 * [taleweaver-music-prompts](.claude/skills/taleweaver-music-prompts/SKILL.md) — Generate Suno and Stable Audio music prompts for an adventure's main track, chapters, cutscenes, or scenes from the DB.
+* [taleweaver-content-audit](.claude/skills/taleweaver-content-audit/SKILL.md) — Audit adventures (local repo, `.adv`/`.adz`, or live via MCP) for `age_rating` accuracy, `content_warnings`, PG-13 policy compliance, and GM guardrails.
 * [taleweaver-commit-message](.claude/skills/taleweaver-commit-message/SKILL.md) — Write a Conventional Commits message (project scopes, why + behavior, migration and breaking-change notes) for the current changes, or split mixed changes into several commits.
 
 ---
