@@ -27,8 +27,8 @@ _CONTENT_WARNING_SET = frozenset(CONTENT_WARNING_IDS)
 
 AGE_RATING_LABELS: dict[int, str] = {
     0: "0+ (All Ages)",
-    6: "6+ (PG)",
-    12: "12+ (PG-13)",
+    6: "6+ (Children)",
+    12: "12+ (Teens)",
     16: "16+ (Mature)",
     18: "18+ (Adults Only)",
 }
@@ -67,11 +67,11 @@ _PROMPT_GUIDANCE: dict[int, str] = {
         "family-friendly. Avoid violence, horror, profanity, substance use, or suggestive themes."
     ),
     6: (
-        "CONTENT RATING (6+ / PG): Keep action mild and non-graphic, suspense gentle, "
+        "CONTENT RATING (6+ / Children): Keep action mild and non-graphic, suspense gentle, "
         "and humor clean. Avoid profanity, gore, horror, or suggestive content."
     ),
     12: (
-        "CONTENT RATING (12+ / PG-13): Keep violence non-graphic, horror atmospheric rather than "
+        "CONTENT RATING (12+ / Teens): Keep violence non-graphic, horror atmospheric rather than "
         "gory, and adult humor strictly sitcom-mild. Never generate explicit sexual content, "
         "nudity, graphic gore, or strong profanity."
     ),

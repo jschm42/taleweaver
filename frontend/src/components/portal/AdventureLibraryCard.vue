@@ -1,9 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { AdventureLibraryItem } from '@/types/adventureLibrary'
-import { formatAgeRating, formatAgeRatingLong, formatContentWarnings } from '@/utils/contentRating'
+import { ShieldCheck } from 'lucide-vue-next'
+import {
+  AUTHOR_RATING_NOTE,
+  formatAgeRating,
+  formatAgeRatingLong,
+  formatContentWarnings,
+  isFamilyRating,
+} from '@/utils/contentRating'
 import { formatBytes } from '@/utils/editor_utils'
-import PgRatingIcon from './PgRatingIcon.vue'
 
 type BadgeTone = 'download' | 'installed' | 'update' | 'progress'
 
@@ -55,8 +61,12 @@ const entry = computed(() => props.item.entry)
 const showCover = computed(() => Boolean(props.item.cover_url) && !coverFailed.value)
 
 const ageRatingLabel = computed(() => formatAgeRating(entry.value.age_rating))
+const familyRating = computed(() => isFamilyRating(entry.value.age_rating))
 const ageRatingTitle = computed(() => {
-  const base = formatAgeRatingLong(entry.value.age_rating)
+  const rating = entry.value.age_rating
+  const base = rating === null || rating === undefined
+    ? formatAgeRatingLong(rating)
+    : `${formatAgeRatingLong(rating)} · ${AUTHOR_RATING_NOTE}`
   const warnings = formatContentWarnings(entry.value.content_warnings)
   return warnings ? `${base} · Content warnings: ${warnings}` : base
 })
@@ -159,12 +169,13 @@ function onCardClick() {
 
       <div class="flex flex-wrap items-center justify-end gap-1.5">
         <span
-          class="px-2 py-1 rounded-md border border-white/20 bg-slate-950/80 text-slate-200 text-[10px] font-black uppercase tracking-widest backdrop-blur-md"
+          class="inline-flex items-center gap-1 px-2 py-1 rounded-md border bg-slate-950/80 text-[10px] font-black uppercase tracking-widest backdrop-blur-md"
+          :class="familyRating ? 'border-emerald-400/40 text-emerald-300' : 'border-white/20 text-slate-200'"
           :title="ageRatingTitle"
         >
+          <ShieldCheck v-if="familyRating" class="w-3 h-3" aria-hidden="true" />
           {{ ageRatingLabel }}
         </span>
-        <PgRatingIcon :age-rating="entry.age_rating" :content-warnings="entry.content_warnings" />
         <span
           v-if="entry.deprecated"
           class="px-2 py-1 rounded-md border border-amber-500/40 bg-slate-950/80 text-amber-300 text-[10px] font-black uppercase tracking-widest backdrop-blur-md"

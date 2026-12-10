@@ -11,6 +11,7 @@ from typing import Any, Literal, Optional
 from pydantic import Field, field_validator, model_validator
 
 from backend.core.content_rating import normalize_age_rating, normalize_content_warnings
+from backend.core.content_rules import normalize_content_guidelines
 from backend.engine.world.combat_profile_schemas import (
     NpcMainAttackSchema,
     SpecialEffectSchema,
@@ -993,11 +994,15 @@ class WorldManifesto(WorldBaseSchema):
     )
     age_rating: Optional[int] = Field(
         default=None,
-        description="Optional content age rating: one of 0 (All Ages), 6 (PG), 12 (PG-13), 16 (Mature), or 18 (Adults Only).",
+        description="Optional content age rating: one of 0 (All Ages), 6 (Children), 12 (Teens), 16 (Mature), or 18 (Adults Only).",
     )
     content_warnings: list[str] = Field(
         default_factory=list,
         description="Optional content warning tags from: mild_humor, suggestive_themes, fantasy_violence, mild_horror, horror, strong_language, substance_use, graphic_violence, sexual_content.",
+    )
+    content_guidelines: Optional[str] = Field(
+        default=None,
+        description="Optional author content rules every narration follows on top of the age rating, e.g. 'No blood; defeated opponents flee instead of dying.' Null unless the story idea asks for such limits.",
     )
     plot: str = Field(
         ..., description="The main plotline, goals, and narrative arc of the adventure."
@@ -1135,5 +1140,10 @@ class WorldManifesto(WorldBaseSchema):
     @classmethod
     def _clean_content_warnings(cls, value: Any) -> list[str]:
         return normalize_content_warnings(value, strict=False)
+
+    @field_validator("content_guidelines", mode="before")
+    @classmethod
+    def _clean_content_guidelines(cls, value: Any) -> Optional[str]:
+        return normalize_content_guidelines(value)
 
     model_config = {"extra": "ignore"}

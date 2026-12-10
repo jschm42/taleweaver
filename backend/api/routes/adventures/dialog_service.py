@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
 from backend.api.routes.adventures.dialog_tree_service import DialogTreeStep
+from backend.core.content_rules import adventure_content_rules
 from backend.core.llm_router import GameMasterLLM
 from backend.engine.rules.rule_engine import GameOverError
 from backend.engine.scripting.dialog import (
@@ -198,7 +199,7 @@ class DialogChoiceResolver:
         )
         model = settings.get("small_model") or "gpt-4o-mini"
         visible = [m for m in outcome if not str(m).startswith("[DEBUG")]
-        system_prompt = _NARRATION_SYSTEM_PROMPT
+        system_prompt = _NARRATION_SYSTEM_PROMPT + adventure_content_rules(self.manager.adventure)
         if language:
             system_prompt += f" Respond only in {language}."
         payload = {

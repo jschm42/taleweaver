@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import type { AdventureTemplateSummary } from '@/types'
-import PgRatingIcon from './PgRatingIcon.vue'
+import FamilyRatingBadge from './FamilyRatingBadge.vue'
 import {
   Play,
   Edit3,
@@ -243,7 +243,7 @@ function getModeBadge(mode?: string): { label: string; class: string; icon: any 
                   <span v-if="template.version" class="text-[10px] px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-slate-400 font-mono">
                     v{{ template.version }}
                   </span>
-                  <PgRatingIcon :age-rating="template.age_rating" :content-warnings="template.content_warnings" />
+                  <FamilyRatingBadge :age-rating="template.age_rating" :content-warnings="template.content_warnings" />
                   <span
                     v-if="template.is_deprecated && !template.is_legacy_format && template.can_start !== false"
                     class="text-[10px] px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 font-black uppercase tracking-widest"

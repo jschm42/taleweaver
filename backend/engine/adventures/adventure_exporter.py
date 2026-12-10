@@ -448,6 +448,7 @@ def _build_adventure_section(adv: AdventureTemplate) -> dict[str, Any]:
         "license_url": adv.license_url,
         "age_rating": adv.age_rating,
         "content_warnings": list(adv.content_warnings or []),
+        "content_guidelines": adv.content_guidelines,
         "language": adv.language,
         "original_prompt": adv.original_prompt,
         "image_url": adv.image_url,

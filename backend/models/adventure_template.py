@@ -1,7 +1,7 @@
 from typing import Any, Optional
 
 import uuid6
-from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String
+from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.models.base import Base, TimestampMixin
@@ -175,6 +175,8 @@ class AdventureTemplate(Base, TimestampMixin):
     license_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     age_rating: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
     content_warnings: Mapped[Optional[list[str]]] = mapped_column(JSON, nullable=True)
+    # The author's own content rules, injected with the age rating into every LLM text for players.
+    content_guidelines: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     @property
     def scripts(self) -> list[dict[str, Any]]:

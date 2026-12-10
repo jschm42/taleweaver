@@ -100,6 +100,7 @@ class AdventureTemplateBase(BaseModel):
     license_url: Optional[str] = Field(None, max_length=500)
     age_rating: Optional[int] = None
     content_warnings: list[str] = Field(default_factory=list)
+    content_guidelines: Optional[str] = Field(None, max_length=1000)
     original_prompt: Optional[str] = Field(None, max_length=ORIGINAL_PROMPT_MAX_LENGTH)
     rule_enforcement_mode: Optional[Literal["rpg", "story", "chat"]] = "rpg"
     sequence_progression_mode: Optional[Literal["linear", "dynamic"]] = "linear"
@@ -178,6 +179,7 @@ class AdventureTemplateUpdate(BaseModel):
     license_url: Optional[str] = Field(None, max_length=500)
     age_rating: Optional[int] = None
     content_warnings: Optional[list[str]] = None
+    content_guidelines: Optional[str] = Field(None, max_length=1000)
     original_prompt: Optional[str] = Field(None, max_length=ORIGINAL_PROMPT_MAX_LENGTH)
     rule_enforcement_mode: Optional[Literal["rpg", "story", "chat", "strict"]] = None
     sequence_progression_mode: Optional[Literal["linear", "dynamic"]] = None

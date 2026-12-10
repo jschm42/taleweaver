@@ -105,7 +105,7 @@ def test_content_rating_normalization_and_policy_checks():
     with pytest.raises(AgeRatingPolicyError):
         check_age_rating_allowed(16, max_age_rating=12, allow_unrated=False)
 
-    assert "PG-13" in age_rating_prompt_block(12)
+    assert "12+ / Teens" in age_rating_prompt_block(12)
     assert age_rating_prompt_block(None) == ""
 
 
@@ -462,4 +462,4 @@ def test_blueprint_world_schema_and_gm_prompt_include_age_rating():
     assert manifest.content_warnings == ["mild_humor"]
 
     static_prompt = MemoryManager.build_static_prompt("World", age_rating=12)
-    assert "CONTENT RATING (12+ / PG-13)" in static_prompt
+    assert "CONTENT RATING (12+ / Teens)" in static_prompt

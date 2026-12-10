@@ -11,6 +11,7 @@ from typing import Any, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
+from backend.core.content_rules import adventure_content_rules
 from backend.engine.world.dynamic_challenge_helper import (
     apply_cluster_key_and_climax_progression,
     apply_dynamic_scripts_and_locks,
@@ -321,6 +322,7 @@ async def _generate_new_scene_payload(
                 max_npcs_default=int(dyn_cfg.get("max_npcs", 2)),
                 generation_config=dyn_cfg,
                 cluster_context=cluster_context,
+                content_rules=adventure_content_rules(adventure),
             )
         )
     except Exception:

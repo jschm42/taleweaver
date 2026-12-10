@@ -49,6 +49,7 @@ from backend.engine.turn.silent_protagonist import (
 from backend.engine.turn.script_image import make_script_image_generator
 from backend.engine.turn.script_llm import make_script_llm_asker
 from backend.engine.sessions.session_adventure import SessionAdventure, load_session_adventure
+from backend.core.content_rules import adventure_content_rules
 from backend.core.narration_budget import log_narration_budget
 from backend.core.narration_styles import (
     narration_max_tokens,
@@ -3091,6 +3092,7 @@ class GameTurnManager:
                 game_id=self.game_id,
                 adventure_id=self.state.template_id,
                 language=turn_lang,
+                content_rules=adventure_content_rules(self.adventure),
             ),
             image_generator=make_script_image_generator(self.user, self.adventure, self.game_id),
             active_sequence_id=self.state.active_sequence_id,

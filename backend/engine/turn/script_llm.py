@@ -47,14 +47,18 @@ def make_script_llm_asker(
     game_id: Optional[str] = None,
     adventure_id: Optional[str] = None,
     language: Optional[str] = None,
+    content_rules: str = "",
 ) -> LlmAsker:
-    """Returns the callback ``tw.llm.ask`` uses for this user and session."""
+    """Returns the callback ``tw.llm.ask`` uses for this user and session.
+
+    ``content_rules`` (age rating and author guidelines) are appended to every system prompt.
+    """
 
     def ask(prompt: str, system: str, tier: str) -> str:
         provider, model, category = _model_for(user, tier)
         llm = GameMasterLLM(user, provider=provider, model_category=category)
         llm.max_tokens = min(int(llm.max_tokens or SCRIPT_LLM_MAX_TOKENS), SCRIPT_LLM_MAX_TOKENS)
-        system_prompt = system or DEFAULT_SYSTEM_PROMPT
+        system_prompt = (system or DEFAULT_SYSTEM_PROMPT) + content_rules
         if language:
             system_prompt += f" Respond only in {language.upper()}."
         future = _EXECUTOR.submit(

@@ -276,6 +276,7 @@ def _create_cloned_template_entity(
         content_warnings=(
             deepcopy(original.content_warnings) if original.content_warnings is not None else None
         ),
+        content_guidelines=original.content_guidelines,
     )
     return template
 

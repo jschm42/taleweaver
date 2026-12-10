@@ -162,7 +162,9 @@ def _walk_texts(node: Any, path: str, out: list[tuple[str, str]]) -> None:
             _walk_texts(value, child, out)
 
 
-def _check_metadata(adventure: dict[str, Any], max_age: int) -> tuple[list[str], list[str], list[str]]:
+def _check_metadata(
+    adventure: dict[str, Any], max_age: int
+) -> tuple[list[str], list[str], list[str]]:
     errors: list[str] = []
     notes: list[str] = []
     warnings: list[str] = []
@@ -184,7 +186,7 @@ def _check_metadata(adventure: dict[str, Any], max_age: int) -> tuple[list[str],
         notes.append("Missing adventure.language.")
     rules = str(adventure.get("rules") or "")
     if rating == 12 and not GUARDRAIL_HINT_RE.search(rules):
-        notes.append("12+ adventure.rules has no explicit tone/PG-13 boundary statement.")
+        notes.append("12+ adventure.rules has no explicit tone/12+ boundary statement.")
     return warnings, errors, notes
 
 
@@ -196,7 +198,7 @@ def _validate_warning_list(raw: list[str], max_age: int, errors: list[str]) -> l
             errors.append(f"Unknown content warning {item!r}.")
             continue
         if max_age <= 12 and tag in PROHIBITED_PG13_WARNINGS:
-            errors.append(f"Content warning {tag!r} is prohibited under PG-13 (--max-age={max_age}).")
+            errors.append(f"Content warning {tag!r} is prohibited under 12+ (--max-age={max_age}).")
         if tag not in clean:
             clean.append(tag)
     return clean
@@ -339,7 +341,9 @@ def main(argv: list[str] | None = None) -> int:
     """CLI entry point for adventure content audit pre-scanning."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", type=Path, help=".adv file, .adz bundle, folder, or repo root")
-    parser.add_argument("--all", action="store_true", help="Scan every */adventure.adv under target")
+    parser.add_argument(
+        "--all", action="store_true", help="Scan every */adventure.adv under target"
+    )
     parser.add_argument("--max-age", type=int, default=12, help="Maximum allowed age_rating")
     parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
     args = parser.parse_args(argv)

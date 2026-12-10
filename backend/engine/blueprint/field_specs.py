@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 
 from backend.core.content_rating import normalize_age_rating, normalize_content_warnings
+from backend.core.content_rules import normalize_content_guidelines
 from backend.core.style_catalog import build_blueprint_image_styles, build_blueprint_tone
 from backend.engine.blueprint.conversation_converters import (
     conversation_topic,
@@ -121,6 +122,8 @@ WORLD_KEYS: dict[str, FieldSpec] = {
         "content_warnings",
         lambda raw: normalize_content_warnings(raw, strict=True),
     ),
+    "content_guidelines": FieldSpec("content_guidelines", normalize_content_guidelines),
+    "content_rules": FieldSpec("content_guidelines", normalize_content_guidelines),
     "intro": FieldSpec("intro_text"),
     "teaser": FieldSpec("teaser"),
     "cover": FieldSpec("cover_appearance"),

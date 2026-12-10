@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy.orm.attributes import flag_modified
 
+from backend.core.content_rules import adventure_content_rules
 from backend.core.llm_router import GameMasterLLM
 from backend.core.prompts import (
     FINAL_REPORT_COMPLETED_FALLBACK,
@@ -549,6 +550,7 @@ class TurnAdventureGenManager:
         else:
             system_prompt = FINAL_REPORT_GAMEOVER_SYSTEM_PROMPT
             fallback = FINAL_REPORT_GAMEOVER_FALLBACK
+        system_prompt += adventure_content_rules(self.manager.adventure)
 
         if language:
             system_prompt += f" Respond only in {language.upper()}."
