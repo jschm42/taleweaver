@@ -32,7 +32,7 @@ export interface AudioLibrary {
   audio_enabled: boolean
   /** Track played on the adventure's library tile; null = no title track. */
   title_track_id: string | null
-  generation: { enabled: boolean; provider: 'comfyui' | 'lyria' }
+  generation: { enabled: boolean; provider: 'comfyui' | 'lyria' | 'suno' | 'elevenlabs' }
 }
 
 export interface NewTrack {

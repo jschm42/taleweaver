@@ -13,7 +13,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
-AudioProvider = Literal["comfyui", "lyria", "suno"]
+AudioProvider = Literal["comfyui", "lyria", "suno", "elevenlabs"]
 
 # Suno OAuth connection fields: kept when the admin saves the form, cleared on disconnect.
 SUNO_OAUTH_FIELDS = (
@@ -71,6 +71,11 @@ class AudioSettings(BaseModel):
     suno_access_token_encrypted: Optional[str] = None
     suno_refresh_token_encrypted: Optional[str] = None
     suno_token_expires_at: Optional[float] = None
+    # ElevenLabs music (POST https://api.elevenlabs.io/v1/music, ElevenLabs key from the vault).
+    elevenlabs_model: str = Field(default="music_v1", max_length=100)
+    elevenlabs_timeout: int = Field(default=300, ge=10, le=1800)
+    elevenlabs_force_instrumental: bool = True
+    elevenlabs_output_format: str = Field(default="mp3_44100_128", pattern=r"^mp3_\d{5}_\d{3}$")
 
     @field_validator("suno_model")
     @classmethod
@@ -144,7 +149,7 @@ def public_audio_settings(raw: Optional[dict[str, Any]]) -> dict[str, Any]:
 def is_audio_available(raw: Optional[dict[str, Any]]) -> bool:
     """True when audio generation is switched on and configured.
 
-    Lyria and Suno additionally need credentials, checked per request.
+    Lyria, ElevenLabs and Suno additionally need credentials, checked per request.
     """
     settings = normalize_audio_settings(raw)
     if not settings["enabled"]:
@@ -156,7 +161,7 @@ def is_audio_available(raw: Optional[dict[str, Any]]) -> bool:
             settings.get("suno_access_token_encrypted")
             or settings.get("suno_refresh_token_encrypted")
         )
-    return settings["provider"] == "lyria"
+    return settings["provider"] in ("lyria", "elevenlabs")
 
 
 def _resolve_user_key(user: Any, provider: str) -> Optional[str]:
@@ -171,8 +176,13 @@ def _resolve_user_key(user: Any, provider: str) -> Optional[str]:
 
 
 def audio_api_key(user: Any, settings: dict[str, Any]) -> Optional[str]:
-    """The API key the provider renders with for ``user`` (None for ComfyUI/Suno or when unavailable)."""
+    """The key Lyria (Google) or ElevenLabs renders with for ``user``.
+
+    None for ComfyUI/Suno or when the key is unavailable.
+    """
     provider = settings.get("provider")
     if provider == "lyria":
         return _resolve_user_key(user, "google")
+    if provider == "elevenlabs":
+        return _resolve_user_key(user, "elevenlabs")
     return None

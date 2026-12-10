@@ -48,7 +48,7 @@ class AudioSettingsPayload(BaseModel):
     default_duration: int = Field(default=30, ge=5, le=300)
     max_duration: int = Field(default=120, ge=5, le=600)
     max_generations_per_session: int = Field(default=20, ge=0, le=500)
-    provider: Literal["comfyui", "lyria", "suno"] = "comfyui"
+    provider: Literal["comfyui", "lyria", "suno", "elevenlabs"] = "comfyui"
     lyria_clip_model: str = Field(default="lyria-3-clip-preview", min_length=1, max_length=100)
     lyria_full_model: str = Field(default="lyria-3.5", min_length=1, max_length=100)
     lyria_timeout: int = Field(default=300, ge=10, le=1800)
@@ -57,6 +57,10 @@ class AudioSettingsPayload(BaseModel):
     suno_timeout: int = Field(default=300, ge=10, le=1800)
     suno_model: str = Field(default="", max_length=100)
     suno_spend_download_credits: bool = False
+    elevenlabs_model: str = Field(default="music_v1", min_length=1, max_length=100)
+    elevenlabs_timeout: int = Field(default=300, ge=10, le=1800)
+    elevenlabs_force_instrumental: bool = True
+    elevenlabs_output_format: str = Field(default="mp3_44100_128", pattern=r"^mp3_\d{5}_\d{3}$")
 
 
 class AudioTestPayload(BaseModel):

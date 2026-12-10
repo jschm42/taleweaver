@@ -50,9 +50,11 @@ let pollTimer: ReturnType<typeof setInterval> | undefined
 
 const tracks = computed((): AudioTrack[] => library.value?.tracks ?? [])
 const generationOn = computed((): boolean => !!library.value?.generation.enabled)
+const PROVIDER_LABELS: Record<string, string> = {
+  lyria: 'Google Lyria', suno: 'Suno', elevenlabs: 'ElevenLabs', comfyui: 'ComfyUI',
+}
 const providerLabel = computed((): string =>
-  library.value?.generation.provider === 'lyria' ? 'Google Lyria' : 'ComfyUI',
-)
+  PROVIDER_LABELS[library.value?.generation.provider ?? ''] ?? 'ComfyUI')
 const sceneLabels = computed((): Record<string, string> =>
   Object.fromEntries(props.scenes.map((s) => [s.id, s.label || s.name || s.id])),
 )

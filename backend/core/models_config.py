@@ -36,6 +36,7 @@ AUDIO_PROVIDERS = [
     {"id": "comfyui", "name": "ComfyUI (Local, Experimental)"},
     {"id": "lyria", "name": "Google Lyria"},
     {"id": "suno", "name": "Suno MCP"},
+    {"id": "elevenlabs", "name": "ElevenLabs Music"},
 ]
 
 PREDEFINED_LLM_MODELS = {
