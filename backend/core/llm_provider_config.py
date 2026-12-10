@@ -12,7 +12,7 @@ from backend.core.llm_request_tuning import compact_json_schema
 OPENROUTER_API_BASE = "https://openrouter.ai/api/v1"
 # OpenAI-compatible providers whose keys may also start with "sk-or-v1" and must never be
 # auto-routed to OpenRouter.
-OPENAI_COMPATIBLE_PROVIDERS = ("kimi", "minimax", "deepseek", "custom_openai")
+OPENAI_COMPATIBLE_PROVIDERS = ("kimi", "minimax", "opencode", "deepseek", "custom_openai")
 
 # provider -> (custom_llm_provider, fixed api_base)
 _FIXED_ENDPOINTS: dict[str, tuple[str, str | None]] = {
@@ -75,6 +75,11 @@ def _normalize_default(model: str) -> str:
     return model.split("/", 1)[1].strip() if "/" in model else model
 
 
+def _normalize_opencode(model: str) -> str:
+    # OpenCode Zen chat ids carry no slash; only drop a literal opencode/ wrapper.
+    return _normalize_default(_strip_wrapper_prefix(model, "opencode"))
+
+
 _MODEL_NORMALIZERS = {
     "ollama": lambda model: model,
     # LiteLLM removes one adapter prefix; always add it so raw vendor/openai slashes survive.
@@ -86,6 +91,7 @@ _MODEL_NORMALIZERS = {
     # Kimi (Moonshot) and MiniMax use OpenAI-compatible endpoints with raw model ids.
     "kimi": lambda model: _strip_wrapper_prefix(model, "kimi"),
     "minimax": lambda model: _strip_wrapper_prefix(model, "minimax"),
+    "opencode": _normalize_opencode,
 }
 
 
@@ -105,6 +111,7 @@ def apply_provider_endpoint(
     api_base: str | None,
     kimi_api_base: str,
     minimax_api_base: str,
+    opencode_api_base: str,
     ollama_num_ctx: int | None = None,
 ) -> None:
     """Sets api_key/api_base/custom_llm_provider for a non-streaming or streaming request."""
@@ -128,6 +135,7 @@ def apply_provider_endpoint(
         **_FIXED_ENDPOINTS,
         "kimi": ("openai", kimi_api_base),
         "minimax": ("openai", minimax_api_base),
+        "opencode": ("openai", opencode_api_base),
     }
     custom_provider, fixed_base = endpoints.get(provider, (None, None))
     if custom_provider:
@@ -153,6 +161,9 @@ def uses_json_mode_fallback(provider: str, normalized_model: str) -> bool:
     Anthropic (24-optional-parameter grammar limit), DeepSeek, Kimi, MiniMax and OpenRouter
     often fail with complex Pydantic schemas. Direct Gemini supports response_schema. Only an
     explicit openrouter provider counts: key-prefix detection would falsely match other keys.
+    OpenCode Zen is a translating proxy in front of many vendors, so per-model schema support
+    is not knowable from the model id; prompt-injected JSON mode is the safe default (same
+    reasoning as for custom_openai).
     """
     model = normalized_model.lower()
     return (
@@ -164,7 +175,7 @@ def uses_json_mode_fallback(provider: str, normalized_model: str) -> bool:
         or "moonshot" in model
         or provider == "kimi"
         or is_minimax_model(provider, normalized_model)
-        or provider in ("openrouter", "custom_openai")
+        or provider in ("openrouter", "custom_openai", "opencode")
     )
 
 

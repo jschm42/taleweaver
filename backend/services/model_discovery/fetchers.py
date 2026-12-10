@@ -18,6 +18,7 @@ from backend.services.model_discovery.classify import (
     Kinds,
     classify_google,
     classify_openai,
+    classify_opencode,
     classify_openrouter,
 )
 
@@ -95,6 +96,18 @@ async def fetch_openai_compatible(
     """DeepSeek, Kimi and MiniMax only serve chat models from /models."""
     payload = await _get_json(client, f"{base_url}/models", headers=_bearer(api_key))
     models = (_model(i.get("id"), i.get("name") or i.get("id"), LLM) for i in _items(payload))
+    return [m for m in models if m]
+
+
+async def fetch_opencode(
+    client: httpx.AsyncClient, api_key: Optional[str], base_url: str
+) -> list[DiscoveredModel]:
+    """OpenCode Zen lists every model type; keep only the ones a role can use."""
+    payload = await _get_json(client, f"{base_url}/models", headers=_bearer(api_key))
+    models = (
+        _model(i.get("id"), i.get("name") or i.get("id"), classify_opencode(i))
+        for i in _items(payload)
+    )
     return [m for m in models if m]
 
 

@@ -30,6 +30,7 @@ export const KEY_PROVIDERS: KeyProvider[] = [
   { id: 'deepseek', name: 'DeepSeek', uses: 'Text' },
   { id: 'kimi', name: 'Kimi (Moonshot)', uses: 'Text' },
   { id: 'minimax', name: 'MiniMax', uses: 'Text' },
+  { id: 'opencode', name: 'OpenCode Zen', uses: 'Text' },
   { id: 'black_forest_labs', name: 'Black Forest Labs', uses: 'Images' },
   { id: 'lumigen', name: 'Lumigen MCP', uses: 'Images' },
   { id: 'elevenlabs', name: 'ElevenLabs', uses: 'Voice' },
@@ -43,6 +44,7 @@ export const LLM_PRESETS: Record<string, ModelPreset> = {
   deepseek: { fast: 'deepseek-flash', story: 'deepseek-v4-pro' },
   kimi: { fast: 'kimi-k2.5', story: 'kimi-k2.6' },
   minimax: { fast: 'MiniMax-M2.7-highspeed', story: 'MiniMax-M3' },
+  opencode: { fast: 'claude-haiku-4-5', story: 'claude-sonnet-4-6' },
   openrouter: { fast: 'openai/gpt-5-mini', story: 'openai/gpt-5-chat' },
 }
 
