@@ -18,7 +18,9 @@ from backend.core.oauth_common import fetch_public_json
 from backend.core.public_url import canonical_mcp_resource, public_base_url
 from backend.models.oauth_client import OAuthClient
 
-SCOPES_SUPPORTED = ["openid", "profile", "email", "mcp:read", "mcp:write"]
+INTERNAL_SCOPES_SUPPORTED = ["openid", "profile", "email"]
+MCP_SCOPES_SUPPORTED = ["mcp:read", "mcp:write"]
+SCOPES_SUPPORTED = [*INTERNAL_SCOPES_SUPPORTED, *MCP_SCOPES_SUPPORTED]
 CLIENT_AUTH_NONE = "none"
 _DANGEROUS_REDIRECT_SCHEMES = {"javascript", "data", "file", "vbscript", "blob", "about"}
 
