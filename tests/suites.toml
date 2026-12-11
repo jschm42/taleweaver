@@ -536,6 +536,8 @@ sources = [
     "backend/core/oauth_common.py",
     "backend/core/oauth_keys.py",
     "backend/core/oidc_client.py",
+    "backend/core/external_identity.py",
+    "backend/core/public_url.py",
     "backend/models/external_identity.py",
     "backend/models/mcp_token.py",
     "backend/models/oauth_client.py",
