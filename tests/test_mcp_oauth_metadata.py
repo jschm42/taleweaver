@@ -129,3 +129,53 @@ async def test_external_issuer_matching_the_server_is_listed_once(client, setup_
     res = await client.get(PROTECTED_RESOURCE)
     assert res.status_code == 200
     assert res.json()["authorization_servers"] == ["http://test"]
+
+
+MCP_ON = {"enabled": True, "features": {"read_adventures": True}}
+EXTERNAL_READY = {
+    "external_enabled": True,
+    "external_issuer_url": EXTERNAL_ISSUER,
+    "external_audience": "taleweaver-mcp",
+}
+
+
+async def _mcp_401_header(client, mcp_oauth: dict, auth: str | None) -> str:
+    async with TestSessionLocal() as db:
+        await seed_server_settings(
+            db,
+            mcp_settings=MCP_ON,
+            auth_settings=normalize_auth_settings({"mcp_oauth": mcp_oauth}),
+        )
+        await db.commit()
+    headers = {"Authorization": auth} if auth else {}
+    res = await client.post(
+        "/mcp", headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+    )
+    assert res.status_code == 401
+    return res.headers.get("www-authenticate", "")
+
+
+@pytest.mark.parametrize("auth", [None, "Bearer tw_mcp_unknown"])
+async def test_mcp_401_without_oauth_points_nowhere(client, setup_test_db, auth):
+    # Static tokens only: a client must not be sent into an OAuth discovery that 404s.
+    www = await _mcp_401_header(client, {"internal_enabled": False}, auth)
+    assert www.startswith("Bearer")
+    assert "resource_metadata=" not in www
+    assert "resource=" not in www
+
+
+@pytest.mark.parametrize(
+    "mcp_oauth", [{"internal_enabled": True}, {"internal_enabled": False, **EXTERNAL_READY}]
+)
+async def test_mcp_401_with_oauth_advertises_metadata(client, setup_test_db, mcp_oauth):
+    www = await _mcp_401_header(client, mcp_oauth, "Bearer tw_mcp_unknown")
+    assert f'resource_metadata="http://test{PROTECTED_RESOURCE}"' in www
+    assert 'resource="http://test/mcp"' in www
+    assert 'error="invalid_token"' in www
+
+
+async def test_mcp_401_with_incomplete_external_setup_points_nowhere(client, setup_test_db):
+    www = await _mcp_401_header(
+        client, {**EXTERNAL_READY, "external_audience": ""}, "Bearer tw_mcp_unknown"
+    )
+    assert "resource_metadata=" not in www
