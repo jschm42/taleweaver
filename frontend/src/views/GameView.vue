@@ -67,7 +67,7 @@ import { refreshUser } from '@/store/auth'
 import { exitDisplayName as exitNameOf } from '@/utils/exitLabel'
 import { audioService } from '@/services/audioService'
 import { waitForSpeechToFinish } from '@/services/speechWait'
-import { useListeningMode } from '@/composables/useListeningMode'
+import { useListeningMode, useListeningShortcut } from '@/composables/useListeningMode'
 import { type GameSettings } from '@/services/gameViewService'
 import { GIVE_TO_PREFIX, OPEN_COMPANION_SHEET_PREFIX, RECRUIT_PREFIX, gameCommandService } from '@/services/gameCommandService'
 import { gameActionService } from '@/services/gameActionService'
@@ -505,13 +505,18 @@ watch(status, (current, previous) => {
 watch(isInlinePromptOpen, () => {
   hoveredEntity.value = null
 })
-const isActionInputBlocked = computed(() => inputLocked.value || isPassRunning.value || isDialogOpen.value)
+const isTurnInputBlocked = computed(() => inputLocked.value || isPassRunning.value || isDialogOpen.value)
 // Listening mode: NPCs present keep talking; each step waits until the last one was read aloud.
 const listening = useListeningMode({
   sendMessage,
-  canListen: () => status.value === 'connected' && !isActionInputBlocked.value && !combat.value?.active,
+  canListen: () => status.value === 'connected' && !isTurnInputBlocked.value && !combat.value?.active,
   listenPossible: () => sheet.value?.npc_chatter?.listen_possible !== false,
 })
+// While listening, every other player input stays locked until the player switches it off.
+const isActionInputBlocked = computed(() => isTurnInputBlocked.value || listening.active.value)
+const listenAvailable = computed(() => sheet.value?.npc_chatter?.listen_possible !== false && !sheet.value?.agent_active)
+useListeningShortcut(listening, () => listenAvailable.value && status.value === 'connected'
+  && !isTurnInputBlocked.value && !combat.value?.active)
 const dialogChoiceBusy = ref(false)
 const dialogChoiceError = ref('')
 
@@ -2086,6 +2091,7 @@ usePlayAgentAutoLoop()
       :adventure-title="displayAdventureTitle"
       :has-inline-prompt="isChoicePanelOpen || isInlinePromptOpen"
       :listening-active="listening.active.value"
+      :listen-available="listenAvailable"
       @send="handlePlayerInput"
       @toggle-listening="listening.toggle()"
       @retry-turn="retryLastAction"

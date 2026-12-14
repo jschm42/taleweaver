@@ -31,8 +31,8 @@
     },
     {
       "path": "docs/world-builder-syntax.md",
-      "sha256": "07122bd2d33f3192e8fe4bec999df9b83824fc2647e3fd8d89412c2843cdbdce",
-      "size": 46168
+      "sha256": "a0e55fe5b4b8a1bc70d7243f0039a7620f0d87eb5e8e9f2d87c2896bf32da4d4",
+      "size": 46284
     },
     {
       "path": "package.json",
