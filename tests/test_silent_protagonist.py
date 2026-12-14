@@ -25,6 +25,7 @@ from tests.conftest import TestSessionLocal
 from tests.test_game_loop import _llm_call_text, _seed_game_context
 
 SILENT_REMINDER = "SILENT PROTAGONIST: Hero stays silent"
+SPEAKING_REMINDER = "SPEAKING PROTAGONIST: Hero is the protagonist and speaks too"
 
 
 def test_has_state_settings_detects_silent_protagonist():
@@ -64,9 +65,9 @@ def test_rule_and_reminder_follow_the_switch():
 
     # Act / Assert
     assert silent_protagonist_rule(silent) == prompts.GM_SILENT_PROTAGONIST_RULE
-    assert silent_protagonist_rule(talking) == ""
+    assert silent_protagonist_rule(talking) == prompts.GM_SPEAKING_PROTAGONIST_RULE
     assert silent_protagonist_reminder(silent, hero).startswith(SILENT_REMINDER)
-    assert silent_protagonist_reminder(talking, hero) == ""
+    assert silent_protagonist_reminder(talking, hero).startswith(SPEAKING_REMINDER)
     assert "The protagonist stays silent" in silent_protagonist_reminder(silent, None)
 
 
@@ -118,6 +119,9 @@ async def test_narration_prompt_follows_silent_protagonist(setup_test_db, monkey
     # Assert
     assert (prompts.GM_SILENT_PROTAGONIST_RULE in text) is silent
     assert (SILENT_REMINDER in text) is silent
+    # Off (the default), the hero gets its own voice: the narration rules only let PRESENT NPCs speak.
+    assert (prompts.GM_SPEAKING_PROTAGONIST_RULE in text) is not silent
+    assert (SPEAKING_REMINDER in text) is not silent
 
 
 async def test_session_update_stores_silent_protagonist(auth_client):

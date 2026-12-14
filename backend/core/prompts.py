@@ -488,8 +488,8 @@ GM_DIALOGUE_FORMAT_REMINDER = (
     '(or Name: [tag] "Dialogue"). WRONG: Pip leans closer. "Careful now." '
     'RIGHT: the paragraph Pip leans closer. then a blank line, then the line Pip: "Careful now." '
     "Fix any paragraph that still contains a quotation mark by moving the speech to its own Name: line. "
-    "Before the colon, write the speaker's full name exactly as listed under PRESENT NPCs, never a shortened "
-    "or altered form (prose may still use short names)."
+    "Before the colon, write the speaker's full name exactly as listed under PRESENT NPCs (or the protagonist's "
+    "full name), never a shortened or altered form (prose may still use short names)."
 )
 """
 Dialogue format reminder, placed last in the Pass 2 turn message where small models weigh it most.
@@ -1160,4 +1160,16 @@ GM_SILENT_PROTAGONIST_RULE = (
     "Do NOT generate any dialogue or spoken lines for the protagonist unless the player explicitly wrote dialogue "
     "for them in their current input (e.g. speaking in quotes or saying something). "
     "The protagonist remains completely silent unless directly voiced by the player."
+)
+
+# Appended to the Pass 2 system prompt while the protagonist may speak (silent protagonist off,
+# the default): the hero is the one speaker outside PRESENT NPCs.
+GM_SPEAKING_PROTAGONIST_RULE = (
+    "SPEAKING PROTAGONIST RULE: The protagonist is a voiced character, not a mute camera. "
+    "Besides the PRESENT NPCs, the protagonist is the only character who may speak. "
+    "Give the protagonist short spoken lines of their own where they fit: answering a question, greeting, "
+    "reacting to what they see, commenting on their own action. Speak in line with their Character and Goal. "
+    'Use the same format as for NPCs, with the protagonist\'s full name before the colon: Name: "Dialogue". '
+    "When the player wrote words for the protagonist, say those (in the target language, polished but faithful) "
+    "instead of inventing others. Never let the protagonist make decisions, promises or moves the player did not choose."
 )
