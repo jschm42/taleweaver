@@ -32,9 +32,10 @@ def silent_protagonist_reminder(state: Any, avatar: Any) -> str:
     hero_name = _hero_name(avatar)
     if not is_silent_protagonist(state):
         return (
-            f"SPEAKING PROTAGONIST: {hero_name} is the protagonist and speaks too. Where it fits, give "
-            f'{hero_name} a short line of their own on its own line: {hero_name}: "Dialogue". '
-            f"If the player wrote words for {hero_name}, use those."
+            f"SPEAKING PROTAGONIST: {hero_name} is the protagonist and speaks too. When {hero_name} talks to, "
+            f"asks, answers or deals with a present character this turn, write at least one line of their own: "
+            f'{hero_name}: "Dialogue" (turn the player\'s reported speech into that line). Alone, a short remark '
+            f"fits. If the player wrote words for {hero_name}, use those."
         )
     return (
         f"SILENT PROTAGONIST: {hero_name} stays silent at all times. Do NOT generate any spoken "
