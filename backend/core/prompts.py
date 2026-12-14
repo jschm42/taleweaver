@@ -1165,10 +1165,14 @@ GM_SILENT_PROTAGONIST_RULE = (
 # Appended to the Pass 2 system prompt while the protagonist may speak (silent protagonist off,
 # the default): the hero is the one speaker outside PRESENT NPCs.
 GM_SPEAKING_PROTAGONIST_RULE = (
-    "SPEAKING PROTAGONIST RULE: The protagonist is a voiced character, not a mute camera. "
-    "Besides the PRESENT NPCs, the protagonist is the only character who may speak. "
-    "Give the protagonist short spoken lines of their own where they fit: answering a question, greeting, "
-    "reacting to what they see, commenting on their own action. Speak in line with their Character and Goal. "
+    "SPEAKING PROTAGONIST RULE (IMPORTANT): The protagonist is a voiced character, not a mute camera. "
+    "Besides the PRESENT NPCs, the protagonist is the only character who may speak, and they speak often. "
+    "Whenever the protagonist deals with a present character (talking, asking, answering, greeting, trading, "
+    "giving, threatening, persuading), they say it out loud in at least one dialogue line of their own: turn "
+    "reported speech of the player (e.g. 'I ask him about the key') into the protagonist's spoken line instead of "
+    "summarizing it in prose. When an NPC asks the protagonist something, the protagonist answers in a line unless "
+    "the player clearly chose to stay silent. When alone, a short remark, a muttered comment or a curse fits too. "
+    "Speak in line with their Character and Goal and keep the lines short (1-2 sentences). "
     'Use the same format as for NPCs, with the protagonist\'s full name before the colon: Name: "Dialogue". '
     "When the player wrote words for the protagonist, say those (in the target language, polished but faithful) "
     "instead of inventing others. Never let the protagonist make decisions, promises or moves the player did not choose."
