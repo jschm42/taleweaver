@@ -6,22 +6,24 @@
  * backend lets the same pair go on with its talk (engine/conversations/chatter.py). Without
  * auto-speech the next step waits a short reading pause instead.
  *
- * It switches itself off when the player acts, a dialog or fight starts, the game cannot take
- * input, nobody here can hold a conversation (`sheet.npc_chatter.listen_possible`) or after
- * `MAX_LISTEN_STEPS` steps (cost guard; switching it on again goes on). Every switch on or off
- * is reported with `/listen_mode <code>`, which saves a system message in the story.
+ * It runs until the player switches it off again (ear button next to the input, `Alt+L` or
+ * `/listen off`); meanwhile the play view locks every other input. It also ends on its own when a
+ * dialog or fight starts, the game cannot take input or nobody here can hold a conversation
+ * (`sheet.npc_chatter.listen_possible`). Every switch on or off is reported with
+ * `/listen_mode <code>`, which saves a system message in the story.
  */
-import { ref, type Ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import { audioService } from '@/services/audioService'
 import { waitForSpeechToFinish } from '@/services/speechWait'
 
 export const LISTEN_COMMAND = '/listen'
-export const MAX_LISTEN_STEPS = 12
+/** Keyboard shortcut that switches listening mode on or off (`KeyboardEvent.code`, so it works on any layout). */
+export const LISTEN_SHORTCUT_LABEL = 'Alt+L'
 /** Reading time between two steps when nothing is read aloud. */
 export const LISTEN_READ_PAUSE_MS = 7000
 
 /** Switch reasons; the backend saves the matching system message (listen_mode_command.py). */
-export type ListenModeCode = 'on' | 'off' | 'nobody' | 'interrupted' | 'limit'
+export type ListenModeCode = 'on' | 'off' | 'nobody' | 'interrupted'
 export const LISTEN_MODE_COMMAND = '/listen_mode'
 
 export interface ListeningModeOptions {
@@ -83,15 +85,13 @@ export function useListeningMode(options: ListeningModeOptions): ListeningMode {
   }
 
   /** Why the loop ends before the next step; null when it may go on. */
-  function stopCode(steps: number): ListenModeCode | null {
+  function stopCode(): ListenModeCode | null {
     if (!options.listenPossible()) return 'nobody'
     if (!options.canListen()) return 'interrupted'
-    if (steps >= MAX_LISTEN_STEPS) return 'limit'
     return null
   }
 
   async function loop(runId: number): Promise<void> {
-    let steps = 0
     const current = (): boolean => active.value && run === runId
     while (current()) {
       if (!options.canListen()) {
@@ -100,11 +100,10 @@ export function useListeningMode(options: ListeningModeOptions): ListeningMode {
       }
       inFlight = options.sendMessage(LISTEN_COMMAND)
       await inFlight
-      steps += 1
       if (!current()) return
       await waitBeforeNextStep(runId)
       if (!current()) return
-      const code = stopCode(steps)
+      const code = stopCode()
       if (code) {
         await stop(code)
         return
@@ -131,4 +130,27 @@ export function useListeningMode(options: ListeningModeOptions): ListeningMode {
   }
 
   return { active, toggle, stop, start }
+}
+
+/** True for the listening shortcut (Alt+L without other modifiers). */
+export function isListenShortcut(event: KeyboardEvent): boolean {
+  return event.code === 'KeyL' && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+}
+
+/**
+ * Binds `Alt+L` for the lifetime of the calling component: it stops a running listening mode,
+ * or starts one when `canStart()` allows it.
+ */
+export function useListeningShortcut(mode: ListeningMode, canStart: () => boolean): void {
+  function onKeydown(event: KeyboardEvent): void {
+    if (!isListenShortcut(event) || event.repeat) return
+    event.preventDefault()
+    if (mode.active.value) {
+      void mode.stop()
+      return
+    }
+    if (canStart()) mode.start()
+  }
+  onMounted(() => window.addEventListener('keydown', onKeydown))
+  onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 }

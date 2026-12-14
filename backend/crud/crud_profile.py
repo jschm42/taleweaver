@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.tts_preferences import (
     resolve_clock_format,
-    resolve_empty_send_listens,
     resolve_music_enabled,
     resolve_tts_preferences,
 )
@@ -75,5 +74,4 @@ async def build_user_profile_data(db: AsyncSession, user: User) -> dict[str, Any
         "tts_preferences": resolve_tts_preferences(user.game_settings),
         "clock_format": resolve_clock_format(user.game_settings),
         "music_enabled": resolve_music_enabled(user.game_settings),
-        "empty_send_listens": resolve_empty_send_listens(user.game_settings),
     }

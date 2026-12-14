@@ -10,7 +10,7 @@ import CommandPopup from '@/components/game/CommandPopup.vue'
 import { getFilteredCommands } from '@/utils/commands'
 import { useVoiceInput } from '@/composables/useVoiceInput'
 import { Mic, SendHorizontal, AlertTriangle, RotateCcw, Ear } from 'lucide-vue-next'
-import { LISTEN_COMMAND } from '@/composables/useListeningMode'
+import { LISTEN_COMMAND, LISTEN_SHORTCUT_LABEL } from '@/composables/useListeningMode'
 
 const props = defineProps<{
   canSendInput?: boolean
@@ -21,11 +21,14 @@ const props = defineProps<{
   agentActive?: boolean
   debugMode?: boolean
   turnError?: { message: string; action: string } | null
-  /** An empty send means `/listen`: the send button turns into a listen button. */
-  listenOnEmpty?: boolean
+  /** Someone here can talk, so listening mode may start (the listen button is shown). */
+  listenAvailable?: boolean
+  /** Listening mode is on: the button stops it, every other input stays locked. */
+  listeningActive?: boolean
 }>()
 
 const emit = defineEmits<{
+  toggleListening: []
   send: [content: string]
   retryTurn: []
   cancelTurnError: []
@@ -62,20 +65,28 @@ function navigateHistory(direction: 'up' | 'down') {
   }
 }
 
-/** The input is empty and the send button listens instead (never the Enter key). */
-const listensOnEmpty = computed(() => !!props.listenOnEmpty && !inputText.value.trim())
-
-function handleSendButton() {
-  if (listensOnEmpty.value) {
-    if (props.canSendInput) emit('send', LISTEN_COMMAND)
-    return
-  }
-  handleSend()
-}
+const showListenButton = computed(() => !!props.listeningActive || (!!props.listenAvailable && !props.agentActive))
+const listenButtonTitle = computed(() => props.listeningActive
+  ? `Listening: click to stop (${LISTEN_SHORTCUT_LABEL})`
+  : `Listen: keep quiet while the characters here talk with each other (${LISTEN_SHORTCUT_LABEL})`)
+const inputPlaceholder = computed(() => {
+  if (props.lockedText) return props.lockedText
+  if (props.listeningActive) return `Listening to the characters here... (${LISTEN_SHORTCUT_LABEL} or the ear button to stop)`
+  if (props.agentActive) return 'Tell the Play-Agent what to do next...'
+  if (props.isEvaluating) return props.statusText || 'GM is deciding...'
+  return props.listenAvailable
+    ? 'What do you do next? (TAB for /say, / for commands, Enter to listen)'
+    : 'What do you do next? (TAB for /say, / for commands)'
+})
 
 function handleSend() {
   const trimmed = inputText.value.trim()
-  if (!trimmed || !props.canSendInput) return
+  if (!props.canSendInput) return
+  if (!trimmed) {
+    // Enter on an empty input: one listen step (the characters here talk on), never the whole mode.
+    if (props.listenAvailable && !props.agentActive && !props.listeningActive) emit('send', LISTEN_COMMAND)
+    return
+  }
   addToHistory(trimmed)
   historyIndex.value = -1
   emit('send', trimmed)
@@ -340,7 +351,7 @@ defineExpose({
           v-model="inputText"
           type="text"
           :disabled="!props.canSendInput"
-          :placeholder="props.lockedText ? props.lockedText : props.agentActive ? 'Tell the Play-Agent what to do next...' : props.isEvaluating ? (props.statusText || 'GM is deciding...') : 'What do you do next? (TAB for /say, / for commands)'"
+          :placeholder="inputPlaceholder"
           class="w-full bg-slate-900/90 border-2 border-slate-700/70 focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20 rounded-xl py-2.5 pl-4 pr-10 text-sm sm:text-base text-slate-100 placeholder-slate-500 outline-none transition-all disabled:opacity-50 font-medium"
           @keydown.tab.prevent.stop="insertSayCommand"
           @keydown="handleKeydown"
@@ -348,27 +359,32 @@ defineExpose({
 
         <!-- Send Button inside input -->
         <button
-          v-if="listensOnEmpty"
-          type="button"
-          :disabled="!props.canSendInput"
-          @click="handleSendButton"
-          class="absolute right-1.5 top-1/2 -translate-y-1/2 p-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 disabled:opacity-30 disabled:cursor-not-allowed transition-all shadow-md active:scale-90 cursor-pointer"
-          title="Listen: keep quiet while the characters here talk (/listen)"
-          aria-label="Listen"
-        >
-          <Ear class="w-4 h-4" />
-        </button>
-        <button
-          v-else
           type="button"
           :disabled="!props.canSendInput || !inputText.trim()"
-          @click="handleSendButton"
+          @click="handleSend"
           class="absolute right-1.5 top-1/2 -translate-y-1/2 p-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 disabled:opacity-30 disabled:cursor-not-allowed transition-all shadow-md active:scale-90 cursor-pointer"
           title="Send Action (Enter)"
         >
           <SendHorizontal class="w-4 h-4" />
         </button>
       </div>
+
+      <!-- Listening mode switch: on until clicked again; meanwhile all other input is locked. -->
+      <button
+        v-if="showListenButton"
+        type="button"
+        :disabled="!props.listeningActive && !props.canSendInput"
+        :aria-pressed="!!props.listeningActive"
+        :aria-label="props.listeningActive ? 'Stop listening' : 'Start listening'"
+        :title="listenButtonTitle"
+        @click="emit('toggleListening')"
+        class="flex items-center justify-center w-11 h-11 rounded-xl border transition-all shadow-md active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer"
+        :class="props.listeningActive
+          ? 'bg-sky-500 border-sky-300 text-slate-950 hover:bg-sky-400 animate-pulse'
+          : 'bg-slate-900 border-slate-700/80 text-slate-300 hover:border-sky-400/60 hover:bg-sky-500/10 hover:text-sky-300'"
+      >
+        <Ear class="w-5 h-5" />
+      </button>
     </div>
   </div>
 </template>
