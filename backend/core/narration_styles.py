@@ -43,7 +43,7 @@ _STYLE_RULES: Final[dict[str, str]] = {
         "open with one extra beat of up to 2 sentences. Narration stays below a third of the words of the "
         "turn. Present NPCs speak in short lines of 1-2 sentences, and a turn usually holds 3-6 dialogue "
         "lines: several quick exchanges, interruptions and replies instead of one long speech. When no NPC "
-        "is present, write 1-3 narrator beats and never invent speakers. Never label narration with "
+        "is present, write 1-3 narrator beats and never invent speakers besides the protagonist. Never label narration with "
         "'Narrator:' or any other speaker name."
     ),
     "balanced": (
