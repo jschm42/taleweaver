@@ -37,6 +37,8 @@ export interface User {
   clock_format?: ClockFormat
   /** False when the player switched background music off in the profile. */
   music_enabled?: boolean
+  /** False when the player does not want an empty send to mean `/listen`. */
+  empty_send_listens?: boolean
 }
 
 export type ClockFormat = 'adventure' | '24h' | '12h'

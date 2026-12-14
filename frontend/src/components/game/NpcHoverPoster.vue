@@ -3,8 +3,10 @@
  * NpcHoverPoster — Hover card for characters with a portrait: the 2:3 portrait fills the card
  * and name, vitals, possessions and description sit on a soft fade over its lower part.
  * The card keeps the portrait's 2:3 shape and shrinks with the space the tooltip gets.
+ * Holding Shift hides the fade and the text so the whole portrait shows (the card itself
+ * ignores the pointer, so a click cannot toggle it).
  */
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import StatBar from '@/components/game/StatBar.vue'
 import { getImageUrl, getItemIcon } from '@/utils/game_icons'
 import { formatEntityRefs } from '@/utils/entityRefs'
@@ -22,10 +24,33 @@ const emit = defineEmits<{
 const blurb = computed(() => props.entity.teaser || props.entity.description || '')
 
 const isDefeated = () => Boolean(props.entity.is_defeated || props.entity.hp === 0)
+
+/** True while Shift is held: the portrait shows without the text over it. */
+const portraitOnly = ref(false)
+
+function syncShift(event: KeyboardEvent) {
+  portraitOnly.value = event.shiftKey
+}
+
+function clearShift() {
+  portraitOnly.value = false
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', syncShift)
+  window.addEventListener('keyup', syncShift)
+  window.addEventListener('blur', clearShift)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', syncShift)
+  window.removeEventListener('keyup', syncShift)
+  window.removeEventListener('blur', clearShift)
+})
 </script>
 
 <template>
-  <div class="npc-poster">
+  <div class="npc-poster" :class="{ 'npc-poster--portrait-only': portraitOnly }">
     <img
       :src="getImageUrl(props.entity.image_url)"
       :alt="props.entity.name"
@@ -74,6 +99,8 @@ const isDefeated = () => Boolean(props.entity.is_defeated || props.entity.hp ===
           class="npc-poster-shadow text-xs text-slate-200 leading-relaxed italic whitespace-pre-wrap break-words line-clamp-5"
           v-html="formatEntityRefs(blurb)"
         ></p>
+
+        <div class="npc-poster-shadow text-[10px] text-slate-400 uppercase tracking-[0.14em]">Hold Shift for the full portrait</div>
       </div>
     </div>
   </div>
@@ -105,6 +132,16 @@ const isDefeated = () => Boolean(props.entity.is_defeated || props.entity.hp ===
       rgba(15, 23, 42, 0) 74%
     ),
     linear-gradient(to bottom, rgba(2, 6, 23, 0.35) 0%, rgba(2, 6, 23, 0) 18%);
+}
+
+.npc-poster-fade,
+.npc-poster-copy {
+  transition: opacity 150ms ease;
+}
+
+.npc-poster--portrait-only .npc-poster-fade,
+.npc-poster--portrait-only .npc-poster-copy {
+  opacity: 0;
 }
 
 .npc-poster-copy {
