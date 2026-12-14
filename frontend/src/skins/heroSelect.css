@@ -7,10 +7,13 @@
  * viewport.
  */
 
-.tw-hero-pick-frame {
-  width: 100%;
-  max-width: 80rem;
-  height: min(94vh, 62rem);
+.tw-dialog.tw-hero-pick-frame {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
 }
 
 .tw-hero-pick-grid {

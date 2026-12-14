@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * Hero selection when a session starts (docs/specs/selectable_protagonists.md). Wears the
+ * Hero selection when a session starts (docs/specs/selectable_protagonists.md), filling the whole
+ * view. Wears the
  * adventure's dialog skin (no session skin exists yet) and sizes the hero posters by how many
  * heroes are offered. When there is more than one way to get a hero, a column of buttons on the
  * left (HeroSourceNav) switches between them: the adventure's prepared heroes (shown first),
@@ -17,7 +18,6 @@ import HeroCreateStep from './HeroCreateStep.vue'
 import HeroDetailView from './HeroDetailView.vue'
 import HeroPickCard, { type HeroPickSize } from './HeroPickCard.vue'
 import HeroSourceNav, { type HeroSourceKind } from './HeroSourceNav.vue'
-import { HERO_STATS, originalValue, statValue } from './heroStats'
 
 type Step = HeroSourceKind
 
@@ -226,7 +226,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     >
       <div
         v-if="props.isOpen && props.choices"
-        class="tw-skin tw-dialog-backdrop fixed inset-0 z-[230] flex items-center justify-center p-2 sm:p-4"
+        class="tw-skin tw-dialog-backdrop fixed inset-0 z-[230] flex items-stretch justify-stretch"
         :data-skin="activeSkin"
         :style="skinStyle"
         @click.self="emit('close')"
@@ -301,16 +301,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             </div>
           </div>
 
-          <div class="tw-dialog-header tw-dialog-divider shrink-0 border-t px-5 py-4 sm:px-6 flex flex-col lg:flex-row lg:items-center gap-4">
-            <dl v-if="selected && !showDetails && !isCreating" class="flex flex-wrap gap-2 flex-1" :aria-label="`${selected.name}: vitals and attributes`">
-              <div v-for="stat in HERO_STATS" :key="stat.key" class="tw-hero-pick-stat">
-                <dt class="tw-muted text-[11px] font-bold">{{ stat.label }}</dt>
-                <dd class="tw-dialog-title text-base">
-                  {{ statValue(selected, stat.key) }}
-                  <s v-if="originalValue(selected, stat.key) !== null" class="tw-muted text-xs" :aria-label="`was ${originalValue(selected, stat.key)}`">{{ originalValue(selected, stat.key) }}</s>
-                </dd>
-              </div>
-            </dl>
+          <div class="tw-dialog-header tw-dialog-divider shrink-0 border-t px-5 py-4 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-end gap-4">
             <label v-if="canRedraw" class="tw-hero-pick-redraw flex items-center gap-2 text-sm shrink-0">
               <input v-model="redrawPortrait" type="checkbox" class="tw-hero-pick-checkbox" />
               <span>Redraw portrait in this adventure's style</span>

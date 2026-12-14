@@ -260,7 +260,8 @@ three fill the dialog's height, four and more shrink into rows. Clicking a tile 
 the tiles: portrait, identity, vitals and attributes, backstory, goal, personality, starting items
 (worn ones with their slot, picture and description) and talents and special actions with their
 cost. The footer's Play button stays available there; the back arrow or Esc returns to the tiles.
-The footer shows the selected hero's vitals and attributes on the tile view. Arrow keys move the
+The screen fills the whole view; its footer holds only the buttons (and the portrait redraw
+option for own characters), the vitals and attributes are in the detail view. Arrow keys move the
 selection, Enter starts, Esc goes back or closes. The new character preview (`HeroCreateStep`)
 uses the same detail view.
 
@@ -273,8 +274,8 @@ library character, none for the Ghost; ids the adventure lacks are left out
 
 ### 5.2 Selection screen
 
-Cards with portrait, name, role, teaser, tags (matching `known_tags` highlighted) and the footer
-with the selected hero's vitals and attributes.
+Cards with portrait, name, role, teaser and tags (matching `known_tags` highlighted); vitals and
+attributes in the Details view.
 
 **Phase 3 as built:** with own characters offered the `/heroes` cards also include the player's library
 characters (id `library:<character id>`, `source: "library"`, last changed first) with the
