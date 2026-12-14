@@ -214,14 +214,15 @@ The portal (`composables/useHeroSelection.ts`) opens the selection screen when `
 otherwise starts with the preselected character. An adventure that is not playable opens with the
 title "No playable character", the message and the Ghost card. The screen has steps:
 
-- **Kind** (`HeroSourceStep.vue`): up to three equal tiles, "Prepared heroes" (count and fanned
-  portraits; not with `hero_sources: library`), "My characters" (fanned portraits; only while the
-  player has own characters) and "Create a new hero" (with own characters allowed). The step is
-  shown when more than one tile is on offer; with exactly one the screen opens on that step
-  (`hero_sources: adventure` on the prepared heroes, `library` without own characters on the new
-  character).
+- **Kind** (`HeroSourceNav.vue`): a column of up to three large buttons left of the heroes,
+  "Prepared heroes" (count; not with `hero_sources: library`), "My characters" (only while the
+  player has own characters) and "Create a new hero" (with own characters allowed). A click
+  switches the view beside it; there is no separate step to go back to. The screen opens on the
+  prepared heroes, else on the first way on offer. With only one way the column is left out
+  (`hero_sources: adventure` shows just the prepared heroes, `library` without own characters
+  just the new character). On narrow screens the column becomes a row above the view.
 - **Prepared heroes** / **Your characters**: the hero grid of that kind. The back arrow (or Esc)
-  returns to the kind step.
+  leaves a hero's Details view.
 - **Create your hero** (`HeroCreateStep.vue`): name (optional), a description with "Suggest an
   idea" / "Improve description", "Fit the hero to this adventure" (on by default) and "Generate
   hero" (profile and stats, small model) via `POST /{template_id}/heroes/generate` and
@@ -259,7 +260,8 @@ three fill the dialog's height, four and more shrink into rows. Clicking a tile 
 the tiles: portrait, identity, vitals and attributes, backstory, goal, personality, starting items
 (worn ones with their slot, picture and description) and talents and special actions with their
 cost. The footer's Play button stays available there; the back arrow or Esc returns to the tiles.
-The footer shows the selected hero's vitals and attributes on the tile view. Arrow keys move the
+The screen fills the whole view; its footer holds only the buttons (and the portrait redraw
+option for own characters), the vitals and attributes are in the detail view. Arrow keys move the
 selection, Enter starts, Esc goes back or closes. The new character preview (`HeroCreateStep`)
 uses the same detail view.
 
@@ -272,8 +274,8 @@ library character, none for the Ghost; ids the adventure lacks are left out
 
 ### 5.2 Selection screen
 
-Cards with portrait, name, role, teaser, tags (matching `known_tags` highlighted) and the footer
-with the selected hero's vitals and attributes.
+Cards with portrait, name, role, teaser and tags (matching `known_tags` highlighted); vitals and
+attributes in the Details view.
 
 **Phase 3 as built:** with own characters offered the `/heroes` cards also include the player's library
 characters (id `library:<character id>`, `source: "library"`, last changed first) with the
