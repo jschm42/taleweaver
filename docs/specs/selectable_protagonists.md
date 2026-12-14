@@ -214,14 +214,15 @@ The portal (`composables/useHeroSelection.ts`) opens the selection screen when `
 otherwise starts with the preselected character. An adventure that is not playable opens with the
 title "No playable character", the message and the Ghost card. The screen has steps:
 
-- **Kind** (`HeroSourceStep.vue`): up to three equal tiles, "Prepared heroes" (count and fanned
-  portraits; not with `hero_sources: library`), "My characters" (fanned portraits; only while the
-  player has own characters) and "Create a new hero" (with own characters allowed). The step is
-  shown when more than one tile is on offer; with exactly one the screen opens on that step
-  (`hero_sources: adventure` on the prepared heroes, `library` without own characters on the new
-  character).
+- **Kind** (`HeroSourceNav.vue`): a column of up to three large buttons left of the heroes,
+  "Prepared heroes" (count; not with `hero_sources: library`), "My characters" (only while the
+  player has own characters) and "Create a new hero" (with own characters allowed). A click
+  switches the view beside it; there is no separate step to go back to. The screen opens on the
+  prepared heroes, else on the first way on offer. With only one way the column is left out
+  (`hero_sources: adventure` shows just the prepared heroes, `library` without own characters
+  just the new character). On narrow screens the column becomes a row above the view.
 - **Prepared heroes** / **Your characters**: the hero grid of that kind. The back arrow (or Esc)
-  returns to the kind step.
+  leaves a hero's Details view.
 - **Create your hero** (`HeroCreateStep.vue`): name (optional), a description with "Suggest an
   idea" / "Improve description", "Fit the hero to this adventure" (on by default) and "Generate
   hero" (profile and stats, small model) via `POST /{template_id}/heroes/generate` and

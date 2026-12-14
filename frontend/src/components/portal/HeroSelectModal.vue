@@ -2,12 +2,12 @@
 /**
  * Hero selection when a session starts (docs/specs/selectable_protagonists.md). Wears the
  * adventure's dialog skin (no session skin exists yet) and sizes the hero posters by how many
- * heroes are offered. When there is more than one way to get a hero, the player first picks it
- * (HeroSourceStep): the adventure's prepared heroes, their own characters (when they have any)
- * or a new character (HeroCreateStep); with only one way that step is skipped. A tile's Details
- * button opens the full view of
- * that hero (HeroDetailView: backstory, items, abilities); the player may also pick a tile
- * straight away. Arrow keys move the selection, Enter starts, Esc goes back or closes.
+ * heroes are offered. When there is more than one way to get a hero, a column of buttons on the
+ * left (HeroSourceNav) switches between them: the adventure's prepared heroes (shown first),
+ * their own characters (when they have any) or a new character (HeroCreateStep); with only one
+ * way the column is left out. A tile's Details button opens the full view of that hero
+ * (HeroDetailView: backstory, items, abilities); the player may also pick a tile straight away.
+ * Arrow keys move the selection, Enter starts, Esc leaves the Details view or closes.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, X } from 'lucide-vue-next'
@@ -16,10 +16,10 @@ import { resolveAccent, resolveSkin, type AdventureUiTheme } from '@/skins/skinR
 import HeroCreateStep from './HeroCreateStep.vue'
 import HeroDetailView from './HeroDetailView.vue'
 import HeroPickCard, { type HeroPickSize } from './HeroPickCard.vue'
-import HeroSourceStep, { type HeroSourceKind } from './HeroSourceStep.vue'
+import HeroSourceNav, { type HeroSourceKind } from './HeroSourceNav.vue'
 import { HERO_STATS, originalValue, statValue } from './heroStats'
 
-type Step = 'sources' | HeroSourceKind | 'create'
+type Step = HeroSourceKind
 
 const props = defineProps<{
   isOpen: boolean
@@ -49,7 +49,6 @@ const LAYOUTS: { max: number; size: HeroPickSize; cols: string; fill: boolean }[
 ]
 
 const TITLES: Record<Step, string> = {
-  sources: 'Choose your hero',
   adventure: 'Choose your hero',
   library: 'Your characters',
   create: 'Create your hero',
@@ -87,8 +86,10 @@ const sourceKinds = computed<HeroSourceKind[]>(() => {
   if (offersOwn && canCreate.value && props.templateId) kinds.push('create')
   return kinds
 })
-const firstStep = computed<Step>(() => (sourceKinds.value.length > 1 ? 'sources' : (sourceKinds.value[0] ?? 'adventure')))
-const canGoBack = computed(() => showDetails.value || step.value !== firstStep.value)
+/** Prepared heroes come first; the column of ways is shown only when there is a choice. */
+const firstStep = computed<Step>(() => sourceKinds.value[0] ?? 'adventure')
+const showSourceNav = computed(() => sourceKinds.value.length > 1)
+const canGoBack = computed(() => showDetails.value)
 const confirmLabel = computed(() => {
   if (props.isStarting) return props.progressLabel || 'Starting...'
   if (isCreating.value) return `Create and play${newSheet.value?.name ? ` as ${newSheet.value.name}` : ''}`
@@ -117,6 +118,7 @@ async function goTo(next: Step): Promise<void> {
 }
 
 function pickSource(kind: HeroSourceKind): void {
+  if (kind === step.value && !showDetails.value) return
   void goTo(kind)
 }
 
@@ -133,11 +135,7 @@ async function closeDetails(): Promise<void> {
 }
 
 function goBack(): void {
-  if (showDetails.value) {
-    void closeDetails()
-    return
-  }
-  void goTo(firstStep.value)
+  if (showDetails.value) void closeDetails()
 }
 
 watch(
@@ -150,7 +148,7 @@ watch(
 )
 
 function focusSelected(): void {
-  const target = step.value === 'create' ? '#hero-create-prompt' : step.value === 'sources' ? '.tw-hero-source' : '.tw-hero-pick.is-selected'
+  const target = step.value === 'create' ? '#hero-create-prompt' : '.tw-hero-pick.is-selected'
   dialogRef.value?.querySelector<HTMLElement>(target)?.focus()
 }
 
@@ -259,42 +257,51 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             </button>
           </div>
 
-          <div class="tw-dialog-scroll flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
-            <HeroSourceStep v-if="step === 'sources'" :kinds="sourceKinds" :prepared="prepared" :own="own" @pick="pickSource" />
-            <HeroCreateStep
-              v-else-if="step === 'create' && templateId"
-              ref="createRef"
-              :template-id="templateId"
-              :known-tags="knownTags"
-              :locked="props.isStarting"
-              :can-draw-portrait="Boolean(props.choices?.can_draw_portrait)"
-              @change="newSheet = $event"
-              @busy="creating = $event"
+          <div class="tw-hero-pick-body flex-1 min-h-0 flex flex-col md:flex-row">
+            <HeroSourceNav
+              v-if="showSourceNav"
+              :kinds="sourceKinds"
+              :active="step"
+              :prepared="prepared"
+              :own="own"
+              @pick="pickSource"
             />
-            <HeroDetailView v-else-if="showDetails && selected" :hero="selected" :known-tags="knownTags" />
-            <div
-              v-else
-              class="tw-hero-pick-grid grid-cols-1"
-              :class="layout.cols"
-              :data-fill="layout.fill ? '' : undefined"
-              role="radiogroup"
-              aria-labelledby="hero-select-title"
-            >
-              <HeroPickCard
-                v-for="hero in heroes"
-                :key="hero.id"
-                :hero="hero"
-                :size="layout.size"
-                :selected="hero.id === selectedId"
+            <div class="tw-dialog-scroll flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
+              <HeroCreateStep
+                v-if="step === 'create' && templateId"
+                ref="createRef"
+                :template-id="templateId"
                 :known-tags="knownTags"
-                @select="selectedId = hero.id"
-                @confirm="onConfirm"
-                @details="openDetails(hero.id)"
+                :locked="props.isStarting"
+                :can-draw-portrait="Boolean(props.choices?.can_draw_portrait)"
+                @change="newSheet = $event"
+                @busy="creating = $event"
               />
+              <HeroDetailView v-else-if="showDetails && selected" :hero="selected" :known-tags="knownTags" />
+              <div
+                v-else
+                class="tw-hero-pick-grid grid-cols-1"
+                :class="layout.cols"
+                :data-fill="layout.fill ? '' : undefined"
+                role="radiogroup"
+                aria-labelledby="hero-select-title"
+              >
+                <HeroPickCard
+                  v-for="hero in heroes"
+                  :key="hero.id"
+                  :hero="hero"
+                  :size="layout.size"
+                  :selected="hero.id === selectedId"
+                  :known-tags="knownTags"
+                  @select="selectedId = hero.id"
+                  @confirm="onConfirm"
+                  @details="openDetails(hero.id)"
+                />
+              </div>
             </div>
           </div>
 
-          <div v-if="step !== 'sources'" class="tw-dialog-header tw-dialog-divider shrink-0 border-t px-5 py-4 sm:px-6 flex flex-col lg:flex-row lg:items-center gap-4">
+          <div class="tw-dialog-header tw-dialog-divider shrink-0 border-t px-5 py-4 sm:px-6 flex flex-col lg:flex-row lg:items-center gap-4">
             <dl v-if="selected && !showDetails && !isCreating" class="flex flex-wrap gap-2 flex-1" :aria-label="`${selected.name}: vitals and attributes`">
               <div v-for="stat in HERO_STATS" :key="stat.key" class="tw-hero-pick-stat">
                 <dt class="tw-muted text-[11px] font-bold">{{ stat.label }}</dt>
