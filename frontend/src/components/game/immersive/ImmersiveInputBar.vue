@@ -9,7 +9,8 @@ import { ref, computed, watch, nextTick, toRef } from 'vue'
 import CommandPopup from '@/components/game/CommandPopup.vue'
 import { getFilteredCommands } from '@/utils/commands'
 import { useVoiceInput } from '@/composables/useVoiceInput'
-import { Mic, SendHorizontal, AlertTriangle, RotateCcw } from 'lucide-vue-next'
+import { Mic, SendHorizontal, AlertTriangle, RotateCcw, Ear } from 'lucide-vue-next'
+import { LISTEN_COMMAND } from '@/composables/useListeningMode'
 
 const props = defineProps<{
   canSendInput?: boolean
@@ -20,6 +21,8 @@ const props = defineProps<{
   agentActive?: boolean
   debugMode?: boolean
   turnError?: { message: string; action: string } | null
+  /** An empty send means `/listen`: the send button turns into a listen button. */
+  listenOnEmpty?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -57,6 +60,17 @@ function navigateHistory(direction: 'up' | 'down') {
       inputText.value = ''
     }
   }
+}
+
+/** The input is empty and the send button listens instead (never the Enter key). */
+const listensOnEmpty = computed(() => !!props.listenOnEmpty && !inputText.value.trim())
+
+function handleSendButton() {
+  if (listensOnEmpty.value) {
+    if (props.canSendInput) emit('send', LISTEN_COMMAND)
+    return
+  }
+  handleSend()
 }
 
 function handleSend() {
@@ -334,9 +348,21 @@ defineExpose({
 
         <!-- Send Button inside input -->
         <button
+          v-if="listensOnEmpty"
+          type="button"
+          :disabled="!props.canSendInput"
+          @click="handleSendButton"
+          class="absolute right-1.5 top-1/2 -translate-y-1/2 p-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 disabled:opacity-30 disabled:cursor-not-allowed transition-all shadow-md active:scale-90 cursor-pointer"
+          title="Listen: keep quiet while the characters here talk (/listen)"
+          aria-label="Listen"
+        >
+          <Ear class="w-4 h-4" />
+        </button>
+        <button
+          v-else
           type="button"
           :disabled="!props.canSendInput || !inputText.trim()"
-          @click="handleSend"
+          @click="handleSendButton"
           class="absolute right-1.5 top-1/2 -translate-y-1/2 p-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 disabled:opacity-30 disabled:cursor-not-allowed transition-all shadow-md active:scale-90 cursor-pointer"
           title="Send Action (Enter)"
         >

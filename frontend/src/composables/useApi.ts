@@ -1146,6 +1146,7 @@ export const api = {
     tts_preferences?: TtsPreferences
     clock_format?: 'adventure' | '24h' | '12h'
     music_enabled?: boolean
+    empty_send_listens?: boolean
   }): Promise<any> {
     return request('/users/me/preferences', { method: 'PUT', body: JSON.stringify(payload) })
   },

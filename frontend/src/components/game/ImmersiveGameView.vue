@@ -44,6 +44,7 @@ import { useTextDensity } from '@/skins/useTextDensity'
 import { useTextScale } from '@/skins/useTextScale'
 import { useSheetSkin } from '@/skins/useSheetSkin'
 import AwardUnlockedOverlay from './immersive/AwardUnlockedOverlay.vue'
+import { authState } from '@/store/auth'
 
 const props = defineProps<{
   messages: ChatMessage[]
@@ -296,6 +297,14 @@ function handleTraverseExit(exit: any) {
   showStory()
   emit('traverseExit', exit)
 }
+
+// An empty send listens (/listen) while someone here can talk and the player keeps the profile switch on.
+const listenOnEmpty = computed(() =>
+  authState.user?.empty_send_listens !== false &&
+  props.sheet?.npc_chatter?.listen_possible !== false &&
+  !props.sheet?.agent_active &&
+  !props.listeningActive
+)
 
 // Input Bar Template Ref
 const inputBarRef = ref<InstanceType<typeof ImmersiveInputBar> | null>(null)
@@ -579,6 +588,7 @@ defineExpose({
         :agent-active="props.sheet?.agent_active"
         :debug-mode="!!props.sheet?.debug_mode"
         :turn-error="props.turnError"
+        :listen-on-empty="listenOnEmpty"
         @send="handleSend"
         @retry-turn="emit('retryTurn')"
         @cancel-turn-error="emit('cancelTurnError')"

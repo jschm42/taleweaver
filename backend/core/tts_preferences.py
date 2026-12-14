@@ -28,12 +28,16 @@ MUSIC_ENABLED_KEY = "music_enabled"
 # The player's own music: playback mode and active profile (backend/engine/music/preferences.py).
 PLAYER_MUSIC_KEY = "player_music"
 
+# Player switch: the send button sends `/listen` while the input is empty (on unless switched off).
+EMPTY_SEND_LISTENS_KEY = "empty_send_listens"
+
 # game_settings keys that belong to one player; they stay in User.game_settings, never in ServerSettings.
 USER_SCOPED_GAME_SETTING_KEYS = (
     TTS_PREFERENCES_KEY,
     CLOCK_FORMAT_KEY,
     MUSIC_ENABLED_KEY,
     PLAYER_MUSIC_KEY,
+    EMPTY_SEND_LISTENS_KEY,
 )
 
 
@@ -52,6 +56,11 @@ def resolve_clock_format(game_settings: Optional[dict[str, Any]]) -> str:
 def resolve_music_enabled(game_settings: Optional[dict[str, Any]]) -> bool:
     """Whether the player wants background music; on unless switched off."""
     return (game_settings or {}).get(MUSIC_ENABLED_KEY) is not False
+
+
+def resolve_empty_send_listens(game_settings: Optional[dict[str, Any]]) -> bool:
+    """Whether an empty send means `/listen` for this player; on unless switched off."""
+    return (game_settings or {}).get(EMPTY_SEND_LISTENS_KEY) is not False
 
 
 def with_user_scoped_settings(

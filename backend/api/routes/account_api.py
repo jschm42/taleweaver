@@ -24,6 +24,7 @@ from backend.core.global_settings import personal_game_settings
 from backend.core.tts_preferences import (
     CLOCK_FORMAT_KEY,
     DEFAULT_TTS_PREFERENCES,
+    EMPTY_SEND_LISTENS_KEY,
     MUSIC_ENABLED_KEY,
     TTS_PREFERENCES_KEY,
 )
@@ -69,6 +70,7 @@ class PreferencesUpdateRequest(BaseModel):
     tts_preferences: Optional[dict[str, Any]] = None
     clock_format: Optional[Literal["adventure", "24h", "12h"]] = None
     music_enabled: Optional[bool] = None
+    empty_send_listens: Optional[bool] = None
 
 
 def _clean_tts_preferences(raw: dict[str, Any]) -> dict[str, bool]:
@@ -189,6 +191,12 @@ async def update_my_preferences(
         current_user.game_settings = {
             **personal_game_settings(current_user.game_settings),
             MUSIC_ENABLED_KEY: request.music_enabled,
+        }
+        flag_modified(current_user, "game_settings")
+    if request.empty_send_listens is not None:
+        current_user.game_settings = {
+            **personal_game_settings(current_user.game_settings),
+            EMPTY_SEND_LISTENS_KEY: request.empty_send_listens,
         }
         flag_modified(current_user, "game_settings")
     await db.commit()

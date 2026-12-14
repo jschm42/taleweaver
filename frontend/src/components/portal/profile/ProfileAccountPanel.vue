@@ -6,6 +6,7 @@ import ChangeCredentialsModal from '@/components/portal/ChangeCredentialsModal.v
 import AutoSpeakPreferencesCard from './AutoSpeakPreferencesCard.vue'
 import ClockFormatCard from './ClockFormatCard.vue'
 import MusicPreferenceCard from './MusicPreferenceCard.vue'
+import ListenPreferenceCard from './ListenPreferenceCard.vue'
 import PersonalApiKeysCard from './PersonalApiKeysCard.vue'
 import RecoveryCodesCard from './RecoveryCodesCard.vue'
 
@@ -81,6 +82,8 @@ async function saveLanguage(): Promise<void> {
       <ClockFormatCard @notify="(message, type) => emit('notify', message, type)" />
 
       <MusicPreferenceCard @notify="(message, type) => emit('notify', message, type)" />
+
+      <ListenPreferenceCard @notify="(message, type) => emit('notify', message, type)" />
 
       <AutoSpeakPreferencesCard @notify="(message, type) => emit('notify', message, type)" />
 
