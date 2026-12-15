@@ -70,6 +70,11 @@ export type EntityFormProps = {
     effects_stamina: number
     effects_mana: number
     stat_modifier_strength: number
+    stat_modifier_dexterity: number
+    stat_modifier_intelligence: number
+    stat_modifier_wisdom: number
+    stat_modifier_charisma: number
+    stat_modifier_armor_class: number
     is_item_type_fixed?: boolean
     is_wearable_slots_fixed?: boolean
     moveable?: boolean
@@ -117,6 +122,12 @@ export function useEntityForm(props: EntityFormProps, emit: EntityFormEmits) {
 
 type FormTab = 'simple' | 'stats' | 'movement' | 'inventory' | 'combat' | 'companion' | 'conversations' | 'advanced'
 const FORM_TABS: FormTab[] = ['simple', 'stats', 'movement', 'inventory', 'combat', 'companion', 'conversations', 'advanced']
+
+/** Equipment stat modifiers are whole numbers; empty or invalid input counts as 0. */
+function toModifier(value: unknown): number {
+  const n = Number(value)
+  return Number.isFinite(n) ? Math.trunc(n) : 0
+}
 const activeTab = ref<FormTab>('simple')
 const isPage = computed(() => props.variant === 'page')
 
@@ -814,6 +825,12 @@ function handleSave() {
     on_success_script: String(localForm.value.on_success_script || '').trim(),
     on_failure_script: String(localForm.value.on_failure_script || '').trim(),
     effects: parsedEffects,
+    stat_modifier_strength: toModifier(localForm.value.stat_modifier_strength),
+    stat_modifier_dexterity: toModifier(localForm.value.stat_modifier_dexterity),
+    stat_modifier_intelligence: toModifier(localForm.value.stat_modifier_intelligence),
+    stat_modifier_wisdom: toModifier(localForm.value.stat_modifier_wisdom),
+    stat_modifier_charisma: toModifier(localForm.value.stat_modifier_charisma),
+    stat_modifier_armor_class: toModifier(localForm.value.stat_modifier_armor_class),
     combination_ingredients: parsedIngredients,
     result_item_ids: (localForm.value.result_item_ids_input || []).map((s: string) => String(s).trim().toUpperCase()).filter(Boolean),
     kept_ingredients: (localForm.value.kept_ingredients_input || [])
