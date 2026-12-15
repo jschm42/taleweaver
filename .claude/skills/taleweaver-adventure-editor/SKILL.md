@@ -101,7 +101,8 @@ fields are rejected (no silent typos).
   Weapons: `damage_dice`, `weapon_category` (`MELEE`/`RANGED`/`MAGIC`), `weapon_hit_stat`,
   `weapon_cost_type`/`weapon_cost_value`, `weapon_effects`. Equipment bonuses while worn or held:
   `stat_modifier_strength`, `_dexterity`, `_intelligence`, `_wisdom`, `_charisma`,
-  `_armor_class` (also accepted by `create_entity`), plus `wearable_slots` (`Head`, `Chest`,
+  `_armor_class` (also accepted by `create_entity`; the editor item form shows them under
+  "Stat modifiers" for WEAPON and WEARABLE items), plus `wearable_slots` (`Head`, `Chest`,
   `Arms`, `Legs`, `Hands`, `Feet`, `Ring_1`, `Ring_2`, `Neck`, `MainHand`, `OffHand`).
 - **npc**: `goal`, `character`, `inventory`, `reveal_guard_expression` (hidden NPC appears once it is True; the GM never discovers hidden NPCs), `memory_slots` (0-8: facts about the protagonist the character remembers; 0 = off, leave it off for enemies), `relations` (full list `[{npc_id, kind, note}]`, kind FRIEND/FAMILY/PARTNER/ALLY/COLLEAGUE/SUPERIOR/SUBORDINATE/RIVAL/ENEMY), `chatty` (false = stays out of NPC chatter), `conversation_topics` (full list `[{id, topic, with_npc_id, must_convey, guard_expression, repeatable, on_heard_script, on_heard_text}]`), `on_interact_*`, `on_defeat_*`,
   `on_protagonist_enters_scene_*`, `on_receive_item_*`, ... Combat behaviour (attack mode, attack

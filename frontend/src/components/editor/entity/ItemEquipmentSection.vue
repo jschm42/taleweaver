@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useEntityFormContext } from '@/composables/editor/entityFormContext'
 import WeaponCombatSettings from '@/components/editor/WeaponCombatSettings.vue'
+import ItemStatModifiersSection from '@/components/editor/entity/ItemStatModifiersSection.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiField from '@/components/ui/UiField.vue'
 
@@ -35,4 +36,6 @@ function toggleSlot(slot: string, checked: boolean): void {
       />
     </div>
   </UiField>
+
+  <ItemStatModifiersSection />
 </template>
