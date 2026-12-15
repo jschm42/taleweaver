@@ -93,7 +93,7 @@ def _create_request(patch: FixProposalEntityPatch) -> EntityCreateRequest:
         scene_id=str(updates.get("current_scene_id") or "").strip().upper(),
         name=str(updates.get("name") or "").strip(),
         description=str(updates.get("description") or "").strip(),
-        appearance=str(updates.get("appearance") or "").strip()[:100] or None,
+        appearance=str(updates.get("appearance") or "").strip()[:300] or None,
         item_type=str(updates.get("item_type") or "DEFAULT").upper() if is_object else None,
         is_portable=updates.get("is_portable") if is_object else None,
         goal=updates.get("goal"),

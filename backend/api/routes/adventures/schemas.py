@@ -715,7 +715,7 @@ class AdventureTemplateUpdate(BaseModel):
 
     title: Optional[str] = None
     teaser: Optional[str] = None
-    cover_appearance: Optional[str] = Field(default=None, max_length=100)
+    cover_appearance: Optional[str] = Field(default=None, max_length=300)
     version: Optional[str] = None
     creator: Optional[str] = None
     copyright: Optional[str] = None

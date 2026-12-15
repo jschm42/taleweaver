@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import UiField from '@/components/ui/UiField.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 
-const APPEARANCE_MAX_LENGTH = 100
+const APPEARANCE_MAX_LENGTH = 300
 
 const props = defineProps<{
   modelValue: string | null | undefined

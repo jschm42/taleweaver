@@ -406,7 +406,7 @@ class WorldNPCSchema(WorldBaseSchema):
     )
     appearance: str = Field(
         default="",
-        description="Comma-separated English visual keywords for the image generator (build, face, hair, clothing, distinctive marks), max 100 characters.",
+        description="Comma-separated English visual keywords for the image generator (build, face, hair, clothing, distinctive marks), max 300 characters.",
     )
     start_scene_id: str = Field(..., description="The ID of the scene where the NPC starts.")
     spatial_position: str = Field(
@@ -857,7 +857,7 @@ class ProtagonistSchema(WorldBaseSchema):
     )
     appearance: str = Field(
         default="",
-        description="Comma-separated English visual keywords for the image generator (build, face, hair, clothing, gear), max 100 characters.",
+        description="Comma-separated English visual keywords for the image generator (build, face, hair, clothing, gear), max 300 characters.",
     )
     strength: int = Field(10, description="Base strength stat (1-99)")
     dexterity: int = Field(10, description="Base dexterity stat (1-99)")
@@ -987,7 +987,7 @@ class WorldManifesto(WorldBaseSchema):
     )
     cover_appearance: str = Field(
         default="",
-        description="Comma-separated English visual keywords for the cover image (key motif, setting, colors, mood), max 100 characters.",
+        description="Comma-separated English visual keywords for the cover image (key motif, setting, colors, mood), max 300 characters.",
     )
     language: str = Field(
         ..., description="The target language for all generated content, e.g. 'English'."

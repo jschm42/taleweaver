@@ -19,7 +19,7 @@ class WorldObjectSchema(WorldBaseSchema):
     description: str = Field(..., description="Physical characteristics and details.")
     appearance: str = Field(
         default="",
-        description="Comma-separated English visual keywords for the image generator (material, shape, color, condition), max 100 characters.",
+        description="Comma-separated English visual keywords for the image generator (material, shape, color, condition), max 300 characters.",
     )
     start_scene_id: str = Field(..., description="The ID of the scene where the object starts.")
     spatial_position: str = Field(
