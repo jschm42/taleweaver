@@ -21,6 +21,7 @@ from backend.core.content_rules import manifest_content_guidelines
 from backend.core.manifest_extensions import EXTENSIONS_KEY, manifest_extensions
 from backend.core.narrator_voices import normalize_voice
 from backend.core.ui_theme import normalize_ui_theme
+from backend.engine.adventures import gm_summary
 from backend.engine.adventures.adventure_import_support import (
     check_adz_limits,
     collect_existing_image_urls,
@@ -307,6 +308,8 @@ class AdventureTemplateImporter:
                     content_warnings=manifest_content_warnings(manifest_data),
                     content_guidelines=manifest_content_guidelines(manifest_data),
                     original_prompt=adv_data.get("original_prompt") or adv_data.get("context"),
+                    gm_summary=gm_summary.manifest_gm_summary(adv_data, manifest_data) or None,
+                    use_gm_summary=gm_summary.manifest_use_gm_summary(adv_data, manifest_data),
                     strict_rules=is_strict,
                     rule_enforcement_mode=enforcement_mode,
                     time_per_turn=adv_data.get("time_per_turn", 5),
@@ -598,6 +601,7 @@ class AdventureTemplateImporter:
                     user=user,
                     existing_images=image_urls,
                 )
+                await gm_summary.store_generated_gm_summary(db, new_template, user)
 
                 # apply_manifest toggles readiness during persistence; imports must remain ready.
                 new_template.is_ready = True
@@ -701,6 +705,8 @@ class AdventureTemplateImporter:
             content_warnings=manifest_content_warnings(data),
             content_guidelines=manifest_content_guidelines(data),
             original_prompt=old_adv.get("original_prompt") or old_adv.get("context"),
+            gm_summary=gm_summary.manifest_gm_summary(old_adv, data) or None,
+            use_gm_summary=gm_summary.manifest_use_gm_summary(old_adv, data),
             image_url=old_adv.get("image_url"),
             strict_rules=old_adv.get("strict_rules", True),
             rule_enforcement_mode=old_adv.get("rule_enforcement_mode")
@@ -797,6 +803,7 @@ class AdventureTemplateImporter:
         await db.flush()
 
         await WorldGenerator.apply_manifest(db, new_template.id, data, user=user)
+        await gm_summary.store_generated_gm_summary(db, new_template, user)
 
         # Imported session bundles should not enter generation polling state.
         new_template.is_ready = True
@@ -956,6 +963,8 @@ class AdventureTemplateImporter:
             or adv_meta.get("context")
             or manifest.get("description")
             or "Restored from blueprint.",
+            gm_summary=gm_summary.manifest_gm_summary(adv_meta, manifest) or None,
+            use_gm_summary=gm_summary.manifest_use_gm_summary(adv_meta, manifest),
             image_url=adv_meta.get("image_url") or manifest.get("image_url"),
             strict_rules=is_strict,
             rule_enforcement_mode=enforcement_mode,
@@ -1112,6 +1121,7 @@ class AdventureTemplateImporter:
         )
 
         await WorldGenerator.apply_manifest(db, new_template.id, manifest, user=user)
+        await gm_summary.store_generated_gm_summary(db, new_template, user)
 
         # Imports populate world data directly; mark template as fully ready.
         new_template.is_ready = True

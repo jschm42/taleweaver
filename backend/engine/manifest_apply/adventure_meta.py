@@ -310,6 +310,16 @@ async def apply_adventure_meta(ctx: ApplyContext) -> None:
     await ctx.db.flush()
 
 
+def _apply_gm_summary(ctx: ApplyContext, adventure: Any) -> None:
+    """Takes the manifest's GM summary only when none is stored (an edited summary survives a
+    reset from an older manifest); the switch only when the manifest sets it."""
+    if not adventure.gm_summary:
+        adventure.gm_summary = adventure_field(ctx.manifest, "gm_summary") or None
+    use_summary = adventure_field(ctx.manifest, "use_gm_summary")
+    if use_summary is not None:
+        adventure.use_gm_summary = bool(use_summary)
+
+
 def apply_final_adventure_fields(ctx: ApplyContext) -> None:
     """Writes the remaining adventure fields and stores the manifest as the template source."""
     adventure = ctx.adventure
@@ -325,6 +335,7 @@ def apply_final_adventure_fields(ctx: ApplyContext) -> None:
     adventure.original_prompt = adventure_field(  # type: ignore[assignment]
         ctx.manifest, "original_prompt", adventure.original_prompt or ""
     )
+    _apply_gm_summary(ctx, adventure)
     adventure.scripts_generation_enabled = adventure_field(  # type: ignore[assignment]
         ctx.manifest,
         "scripts_generation_enabled",

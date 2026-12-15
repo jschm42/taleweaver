@@ -11,6 +11,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from backend.core import prompts
 from backend.core.llm_logger import log_structured_event
+from backend.engine.adventures.gm_summary import world_context_for_adventure
 from backend.engine.conversations.relations import relations_prompt_block
 from backend.engine.party.party_prompt import companion_prompt_block
 from backend.engine.rules.container_contents import contained_item_ids
@@ -282,7 +283,7 @@ class TurnLlmContextBuilder:
         adventure = self.manager.adventure
         walkthrough, end_condition = resolve_sequence_guidance(adventure, state)
         return MemoryManager.build_static_prompt(
-            adventure.original_prompt or "",
+            world_context_for_adventure(adventure),
             plot=state.plot or adventure.plot,
             rules=state.rules or adventure.rules,
             walkthrough=walkthrough,
