@@ -1,3 +1,8 @@
+from typing import Any, Optional
+
+from backend.engine.rules.status_effect_runtime import (
+    effect_id_of,
+)
 from backend.models.avatar import Avatar
 
 # A static map defining standard status effect modifiers for stats.
@@ -45,13 +50,36 @@ def _apply_item_modifiers(total_stats: dict, item: dict) -> None:
             total_stats[stat_key] += value
 
 
-def calculate_total_stats(avatar: Avatar) -> dict:
+def _apply_entry_status_modifiers(
+    total_stats: dict[str, Any],
+    entry: Any,
+    status_catalog: Optional[dict[str, dict[str, Any]]],
+) -> None:
+    eid = effect_id_of(entry)
+    defn = status_catalog.get(eid) if status_catalog else None
+    stacks = int(entry.get("stacks", 1) or 1) if isinstance(entry, dict) else 1
+    mods = defn.get("stat_modifiers") if defn else None
+    if not mods and isinstance(entry, dict) and isinstance(entry.get("stat_modifiers"), dict):
+        mods = entry["stat_modifiers"]
+    if not mods and isinstance(entry, str):
+        mods = STATUS_MODIFIERS.get(entry)
+    if not isinstance(mods, dict):
+        return
+    for stat, value in mods.items():
+        if isinstance(value, int) and not isinstance(value, bool):
+            total_stats[stat] = total_stats.get(stat, 0) + int(value) * stacks
+
+
+def calculate_total_stats(
+    avatar: Avatar,
+    status_catalog: Optional[dict[str, dict[str, Any]]] = None,
+) -> dict:
     """
     Computes total O(1) representation of the Avatar's stats.
     Base Stats + Equipment Modifiers + Status Effects.
     """
     # Start with base stats from the avatar columns
-    total_stats = {
+    total_stats: dict[str, Any] = {
         "strength": avatar.strength,
         "dexterity": avatar.dexterity,
         "intelligence": avatar.intelligence,
@@ -71,9 +99,7 @@ def calculate_total_stats(avatar: Avatar) -> dict:
             _apply_item_modifiers(total_stats, item)
 
     # 2. Add Status Effect modifiers
-    status_effects = avatar.status_effects or []
-    for status in status_effects:
-        for stat, value in STATUS_MODIFIERS.get(status, {}).items():
-            total_stats[stat] = total_stats.get(stat, 0) + value
+    for status in avatar.status_effects or []:
+        _apply_entry_status_modifiers(total_stats, status, status_catalog)
 
     return total_stats

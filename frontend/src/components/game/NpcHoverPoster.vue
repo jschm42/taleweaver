@@ -8,6 +8,7 @@ import { computed } from 'vue'
 import StatBar from '@/components/game/StatBar.vue'
 import { getImageUrl, getItemIcon } from '@/utils/game_icons'
 import { formatEntityRefs } from '@/utils/entityRefs'
+import { normalizeStatusList, statusBadgeTitle } from '@/utils/statusEffects'
 
 const props = defineProps<{
   entity: any
@@ -20,6 +21,7 @@ const emit = defineEmits<{
 
 /** The hero's teaser when it has one, else the description (clamped to 5 lines). */
 const blurb = computed(() => props.entity.teaser || props.entity.description || '')
+const statusBadges = computed(() => normalizeStatusList(props.entity.status_effects))
 
 const isDefeated = () => Boolean(props.entity.is_defeated || props.entity.hp === 0)
 </script>
@@ -55,6 +57,22 @@ const isDefeated = () => Boolean(props.entity.is_defeated || props.entity.hp ===
           <StatBar v-if="props.entity.hp != null" label="HP" :value="Number(props.entity.hp)" :max="Number(props.entity.max_hp || 100)" color="crimson" size="sm" />
           <StatBar v-if="props.entity.stamina != null" label="STA" :value="Number(props.entity.stamina)" :max="Number(props.entity.max_stamina || 100)" color="emerald" size="sm" />
           <StatBar v-if="props.entity.mana != null && props.ruleMode === 'rpg'" label="MP" :value="Number(props.entity.mana)" :max="Number(props.entity.max_mana || 100)" color="sapphire" size="sm" />
+        </div>
+
+        <div v-if="statusBadges.length > 0" class="flex flex-wrap gap-1">
+          <div
+            v-for="eff in statusBadges"
+            :key="eff.key"
+            :title="statusBadgeTitle(eff)"
+            class="px-1.5 py-0.5 rounded bg-slate-950/80 border text-xxs text-slate-100 flex items-center gap-1"
+            :style="{ borderColor: `${eff.color}88` }"
+          >
+            <span class="w-1.5 h-1.5 rounded-full shrink-0" :style="{ backgroundColor: eff.color }"></span>
+            <span class="font-semibold">{{ eff.name }}</span>
+            <span v-if="eff.stacks > 1" class="font-mono text-[9px] text-slate-300">x{{ eff.stacks }}</span>
+            <span v-if="eff.remainingLabel" class="font-mono text-[9px] text-slate-400">({{ eff.remainingLabel }})</span>
+            <span v-else-if="eff.tickIntervalLabel" class="font-mono text-[9px] text-slate-400">(/{{ eff.tickIntervalLabel }})</span>
+          </div>
         </div>
 
         <div v-if="Array.isArray(props.entity.inventory) && props.entity.inventory.length > 0" class="flex flex-wrap gap-1">

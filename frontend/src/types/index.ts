@@ -58,6 +58,26 @@ export interface CompanionSheet {
   banter: string
 }
 
+export interface ActiveStatusEffect {
+  id: string
+  effect_id: string
+  name: string
+  description?: string
+  category?: string
+  icon?: string
+  color?: string
+  stacks?: number
+  remaining_ticks?: number | null
+  remaining_label?: string | null
+  next_tick_in?: number | null
+  next_tick_label?: string | null
+  tick_interval_ticks?: number | null
+  tick_interval_label?: string | null
+  tick_mode?: 'time_ticks' | 'turns' | string
+  stat_modifiers?: Record<string, number>
+  ad_hoc?: boolean
+}
+
 export interface CharacterSheet {
   name: string
   /** Older snapshots name the scene `current_scene_id`. */
@@ -94,7 +114,7 @@ export interface CharacterSheet {
   equipment: Record<string, InventoryItem | null>
   /** The active companion's page of the hero dialog (null without a companion). */
   companion?: CompanionSheet | null
-  status_effects: string[]
+  status_effects: Array<string | ActiveStatusEffect>
   in_game_time: number  // minutes or units elapsed in-game
   start_datetime?: string | null
   time_system?: 'calendar' | 'units' | 'relative' | string

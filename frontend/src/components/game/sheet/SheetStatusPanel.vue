@@ -2,46 +2,22 @@
 /**
  * SheetStatusPanel — Active ailments and buffs of the hero.
  */
+import { computed } from 'vue'
+import type { ActiveStatusEffect } from '@/types'
+import { normalizeStatusList } from '@/utils/statusEffects'
+
 const props = defineProps<{
-  effects: string[]
+  effects: Array<string | ActiveStatusEffect>
 }>()
 
-const POSITIVE_KEYWORDS = ['bless', 'boost', 'strength', 'regen', 'shield', 'grace', 'haste', 'focus', 'sharp', 'vitality', 'aura', 'vigor', 'protect', 'might']
-
-// First matching keyword group wins.
-const STATUS_ICONS: [string[], string][] = [
-  [['poison', 'venom'], 'ra-poison-cloud'],
-  [['bleed', 'wound'], 'ra-bleeding-hearts'],
-  [['burn', 'fire'], 'ra-burning-embers'],
-  [['freeze', 'frost', 'chill'], 'ra-frost-fire'],
-  [['curse'], 'ra-skull'],
-  [['blind', 'dark'], 'ra-eyeball'],
-  [['stun', 'daze', 'paralyz'], 'ra-lightning-trio'],
-  [['fatigue', 'exhaust', 'tired'], 'ra-droplet'],
-  [['bless', 'holy'], 'ra-sun'],
-  [['shield', 'armor', 'protect'], 'ra-shield'],
-  [['haste', 'speed', 'quick'], 'ra-player-dodge'],
-  [['strength', 'might', 'rage'], 'ra-muscle-up'],
-]
-
-const isPositive = (effect: string): boolean => {
-  const name = effect.toLowerCase()
-  return POSITIVE_KEYWORDS.some((kw) => name.includes(kw))
-}
-
-const statusIcon = (effect: string): string => {
-  const name = effect.toLowerCase()
-  const match = STATUS_ICONS.find(([keywords]) => keywords.some((kw) => name.includes(kw)))
-  if (match) return match[1]
-  return isPositive(effect) ? 'ra-aura' : 'ra-heart-burn'
-}
+const normalizedEffects = computed(() => normalizeStatusList(props.effects))
 </script>
 
 <template>
   <div class="flex flex-col h-full">
     <!-- No effects: peak condition -->
     <div
-      v-if="props.effects.length === 0"
+      v-if="normalizedEffects.length === 0"
       class="tw-dialog-slot !border-solid flex-grow flex flex-col items-center justify-center p-8 text-center my-auto"
     >
       <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mb-4 shadow-[0_0_30px_rgba(16,185,129,0.15)]">
@@ -61,36 +37,72 @@ const statusIcon = (effect: string): string => {
     <div v-else class="space-y-3">
       <div class="flex items-center justify-between mb-2">
         <h4 class="tw-panel-title tw-muted">Active Effects</h4>
-        <span class="tw-dialog-eyebrow text-xxs font-mono">{{ props.effects.length }} active</span>
+        <span class="tw-dialog-eyebrow text-xxs font-mono">{{ normalizedEffects.length }} active</span>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div
-          v-for="effect in props.effects"
-          :key="effect"
+          v-for="effect in normalizedEffects"
+          :key="effect.key"
           class="tw-card p-4 border-l-4 flex items-start gap-3.5 shadow-lg"
-          :class="isPositive(effect) ? '!border-l-emerald-500' : '!border-l-rose-500'"
+          :style="{ borderLeftColor: effect.color }"
         >
           <div
             class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border"
-            :class="isPositive(effect) ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-500' : 'bg-rose-500/15 border-rose-500/30 text-rose-500'"
+            :style="{ borderColor: `${effect.color}55`, backgroundColor: `${effect.color}1a`, color: effect.color }"
           >
-            <i :class="['ra text-xl', statusIcon(effect)]"></i>
+            <i :class="['ra text-xl', effect.icon]"></i>
           </div>
 
           <div class="min-w-0 flex-grow">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-sm font-bold capitalize truncate">{{ effect }}</span>
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-sm font-bold truncate">{{ effect.name }}</span>
+                <span
+                  v-if="effect.stacks > 1"
+                  class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-800/80 text-slate-100 border border-slate-600/60"
+                >
+                  x{{ effect.stacks }}
+                </span>
+              </div>
               <span
                 class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded border shrink-0"
-                :class="isPositive(effect) ? 'bg-emerald-500/20 text-emerald-600 border-emerald-500/40' : 'bg-rose-500/20 text-rose-600 border-rose-500/40'"
+                :style="{ borderColor: `${effect.color}66`, backgroundColor: `${effect.color}22`, color: effect.color }"
               >
-                {{ isPositive(effect) ? 'Buff' : 'Ailment' }}
+                {{ effect.categoryLabel }}
               </span>
             </div>
-            <div class="flex items-center gap-2 mt-1.5">
-              <span class="w-1.5 h-1.5 rounded-full" :class="isPositive(effect) ? 'bg-emerald-400' : 'bg-rose-400'"></span>
-              <span class="tw-muted text-[11px] italic">Currently active effect</span>
+
+            <p v-if="effect.description" class="tw-muted text-[11px] leading-snug mt-1">
+              {{ effect.description }}
+            </p>
+
+            <div class="flex flex-wrap items-center gap-2 mt-1.5">
+              <span v-if="effect.remainingLabel" class="tw-muted text-[11px] font-mono">
+                Remains: {{ effect.remainingLabel }}
+              </span>
+              <span v-if="effect.tickIntervalLabel" class="tw-muted text-[11px] font-mono">
+                Every {{ effect.tickIntervalLabel }}
+              </span>
+              <span v-if="effect.nextTickLabel" class="tw-muted text-[11px] font-mono">
+                Next tick: {{ effect.nextTickLabel }}
+              </span>
+              <span
+                v-if="!effect.remainingLabel && !effect.tickIntervalLabel"
+                class="tw-muted text-[11px] italic"
+              >
+                Currently active
+              </span>
+            </div>
+
+            <div v-if="effect.statModifierChips.length" class="flex flex-wrap gap-1 mt-2">
+              <span
+                v-for="chip in effect.statModifierChips"
+                :key="chip"
+                class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900/60 border border-slate-700/60 text-slate-200"
+              >
+                {{ chip }}
+              </span>
             </div>
           </div>
         </div>

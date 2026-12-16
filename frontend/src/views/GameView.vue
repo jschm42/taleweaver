@@ -1552,7 +1552,8 @@ const npcs = computed(() => {
       max_mana: typeof sheet.value.max_mana === 'number' ? sheet.value.max_mana : 50,
       stamina: typeof sheet.value.stamina === 'number' ? sheet.value.stamina : 50,
       max_stamina: typeof sheet.value.max_stamina === 'number' ? sheet.value.max_stamina : 50,
-      inventory: Array.isArray(sheet.value.inventory) ? sheet.value.inventory : []
+      inventory: Array.isArray(sheet.value.inventory) ? sheet.value.inventory : [],
+      status_effects: Array.isArray(sheet.value.status_effects) ? sheet.value.status_effects : []
     }
     return [playerEntity, ...worldNpcs]
   }

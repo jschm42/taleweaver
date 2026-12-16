@@ -10,11 +10,15 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.engine.rules.item_logic import normalize_equipment_keys
 from backend.engine.rules.stat_aggregator import calculate_total_stats
+from backend.engine.rules.status_effect_runtime import (
+    remove_status_effect as remove_status_effect_entry,
+)
 from backend.models.avatar import Avatar
 from backend.models.user import User
 from backend.schemas.avatar import Avatar as AvatarSchema
@@ -134,11 +138,14 @@ async def remove_status_effect(
     if not avatar:
         raise HTTPException(status_code=404, detail="Avatar not found.")
 
-    current_effects = list(avatar.status_effects or [])
-    if effect_name not in current_effects:
+    updated_effects, removed, _defn = remove_status_effect_entry(
+        avatar.status_effects or [],
+        effect_name,
+    )
+    if removed is None:
         raise HTTPException(status_code=404, detail=f"Status effect '{effect_name}' not found.")
 
-    current_effects.remove(effect_name)
-    avatar.status_effects = current_effects
+    avatar.status_effects = updated_effects
+    flag_modified(avatar, "status_effects")
     await db.commit()
     logger.info("Removed status effect '%s' from avatar %s", effect_name, avatar_id)

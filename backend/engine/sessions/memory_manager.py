@@ -6,6 +6,7 @@ from backend.core import prompts
 from backend.core.content_rules import content_rules_block
 from backend.engine.interaction import location_context
 from backend.engine.rules.stat_aggregator import calculate_total_stats
+from backend.engine.rules.status_effect_runtime import effect_label_of
 from backend.engine.time.adapter import TimeFormatAdapter
 from backend.models.avatar import Avatar
 
@@ -148,7 +149,18 @@ class MemoryManager:
         return static_prompt
 
     @staticmethod
-    def build_character_sheet(avatar: Avatar) -> dict:
+    def build_character_sheet(
+        avatar: Avatar,
+        status_catalog: Optional[dict[str, dict[str, Any]]] = None,
+    ) -> dict:
+        projected_effects = [
+            (
+                f"{effect_label_of(e, status_catalog)} (x{int(e.get('stacks', 1) or 1)})"
+                if isinstance(e, dict) and int(e.get("stacks", 1) or 1) > 1
+                else effect_label_of(e, status_catalog)
+            )
+            for e in (avatar.status_effects or [])
+        ]
         character_sheet = {
             "name": avatar.name,
             "role": getattr(avatar, "role", None),
@@ -156,12 +168,12 @@ class MemoryManager:
             "hp": avatar.hp,
             "stamina": avatar.stamina,
             "mana": avatar.mana,
-            "stats": calculate_total_stats(avatar),
+            "stats": calculate_total_stats(avatar, status_catalog=status_catalog),
             "equipment": MemoryManager._project_equipment(avatar.equipment),
             "inventory": [
                 MemoryManager._project_inventory_item(i) for i in (avatar.inventory or [])
             ],
-            "status_effects": avatar.status_effects,
+            "status_effects": projected_effects,
         }
         return MemoryManager._prune_payload(character_sheet)
 
@@ -179,6 +191,7 @@ class MemoryManager:
         scene_map: Optional[dict[str, str]] = None,
         hidden_entities: Optional[list] = None,
         region: str = "",
+        status_catalog: Optional[dict[str, dict[str, Any]]] = None,
     ) -> str:
         """
         Builds the volatile CURRENT STATE block (time, location, NPCs, character sheet).
@@ -195,7 +208,9 @@ class MemoryManager:
             hidden_entities_context=location_context.build_hidden_entities_context(
                 hidden_entities, for_narration=location_detail_level == "full"
             ),
-            sheet_json=MemoryManager._compact_json(MemoryManager.build_character_sheet(avatar)),
+            sheet_json=MemoryManager._compact_json(
+                MemoryManager.build_character_sheet(avatar, status_catalog=status_catalog)
+            ),
         )
 
     @staticmethod

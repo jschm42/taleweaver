@@ -30,6 +30,7 @@ from backend.engine.rules.rule_engine import GameOverError
 from backend.engine.scripting.context import ScriptMessage
 from backend.engine.scripting.runner import SCRIPT_ERROR_PREFIX
 from backend.engine.turn.respawn_flow import end_or_respawn
+from backend.engine.turn.status_effect_flow import process_due_clock_status_effects
 from backend.engine.turn.turn_pass_flow import sse_role_message
 
 logger = logging.getLogger(__name__)
@@ -40,7 +41,8 @@ MAX_EVENT_ROUNDS = 5
 def _store_clock(manager: Any, states: dict[str, Any], clock: dict[str, Any]) -> None:
     write_clock(states, clock)
     manager.state.entity_states = states
-    flag_modified(manager.state, "entity_states")
+    if hasattr(manager.state, "_sa_instance_state"):
+        flag_modified(manager.state, "entity_states")
 
 
 def _time_settings(manager: Any) -> tuple[str, dict[str, Any]]:
@@ -104,16 +106,35 @@ async def _run_event(manager: Any, runner: Any, event: dict[str, Any]) -> list[A
     return messages
 
 
-async def run_due_time_events(manager: Any) -> list[Any]:
-    """Fires every due time event; returns the applied script messages. May raise GameOverError."""
+async def run_due_time_events(
+    manager: Any,
+    *,
+    is_travel_jump: bool = False,
+) -> list[Any]:
+    """Fires due time events and status-effect ticks chronologically. May raise GameOverError."""
     messages: list[Any] = []
     for _ in range(MAX_EVENT_ROUNDS):
         runner = manager._get_script_runner()
         events = _take_due_events(manager, runner.scripts)
-        if not events:
-            break
+        round_start = len(messages)
         for event in events:
+            messages.extend(
+                await process_due_clock_status_effects(
+                    manager,
+                    up_to_tick=event.get("at"),
+                    is_travel_jump=is_travel_jump,
+                )
+            )
             messages.extend(await _run_event(manager, runner, event))
+        messages.extend(
+            await process_due_clock_status_effects(
+                manager,
+                up_to_tick=get_elapsed_ticks(manager.state),
+                is_travel_jump=is_travel_jump,
+            )
+        )
+        if not events and len(messages) == round_start:
+            break
     return messages
 
 
@@ -127,10 +148,15 @@ def apply_narration_tick(manager: Any) -> int:
     return elapsed
 
 
-async def stream_time_events(manager: Any, game_event: Any = None) -> AsyncGenerator[str]:
+async def stream_time_events(
+    manager: Any,
+    game_event: Any = None,
+    *,
+    is_travel_jump: bool = False,
+) -> AsyncGenerator[str]:
     """Fires due time events and streams their messages; a game over ends the session."""
     try:
-        for message in await run_due_time_events(manager):
+        for message in await run_due_time_events(manager, is_travel_jump=is_travel_jump):
             yield sse_role_message(message)
     except GameOverError as goe:
         await end_or_respawn(manager, goe, game_event)
@@ -150,5 +176,5 @@ async def tick_after_narration(manager: Any, game_event: Any = None) -> AsyncGen
     manager.travel_events_pending = False
     if tick:
         apply_narration_tick(manager)
-    async for event in stream_time_events(manager, game_event):
+    async for event in stream_time_events(manager, game_event, is_travel_jump=travelled):
         yield event

@@ -2,6 +2,11 @@ from typing import Annotated, Any, Literal, Optional
 
 from pydantic import AliasChoices, BaseModel, BeforeValidator, ConfigDict, Field
 
+from backend.engine.rules.status_effect_runtime import apply_status_effect
+from backend.engine.rules.status_effect_stepper import (
+    LEGACY_STATUS_TICKS,
+    step_turn_status_effects,
+)
 from backend.models.avatar import Avatar
 
 
@@ -432,47 +437,30 @@ class GameEvent(BaseModel):
 # Maximum resource cap
 RESOURCE_CAP = 200
 
-# Maps status-effect names to per-turn resource deltas.
-STATUS_EFFECT_TICKS: dict = {
-    "Poisoned": {"hp": -5},
-    "Burning": {"hp": -10},
-    "Bleeding": {"hp": -3, "stamina": -2},
-    "Regenerating": {"hp": 5},
-    "Resting": {"stamina": 3, "mana": 3},
-}
+# Maps legacy bare-string status-effect names to per-turn resource deltas.
+STATUS_EFFECT_TICKS: dict = LEGACY_STATUS_TICKS
 
 
 class RuleEngine:
     @staticmethod
-    def apply_ticks(avatar: Avatar) -> list[str]:
+    def apply_ticks(
+        avatar: Avatar,
+        status_catalog: Optional[dict[str, dict[str, Any]]] = None,
+        *,
+        is_paused: bool = False,
+        elapsed_ticks: int = 0,
+    ) -> list[str]:
         """
-        Applies per-turn resource changes for all active status effects.
+        Applies per-turn resource changes for active turn-mode or legacy status effects.
         Returns a list of messages describing what happened.
         """
-        messages: list[str] = []
-        for effect in list(avatar.status_effects or []):
-            if effect not in STATUS_EFFECT_TICKS:
-                continue
-
-            deltas = STATUS_EFFECT_TICKS[effect]
-            parts: list[str] = []
-
-            if "hp" in deltas:
-                avatar.hp = max(0, min(RESOURCE_CAP, avatar.hp + deltas["hp"]))
-                parts.append(f"HP {deltas['hp']:+d}")
-
-            if "stamina" in deltas:
-                avatar.stamina = max(0, min(RESOURCE_CAP, avatar.stamina + deltas["stamina"]))
-                parts.append(f"Stamina {deltas['stamina']:+d}")
-
-            if "mana" in deltas:
-                avatar.mana = max(0, min(RESOURCE_CAP, avatar.mana + deltas["mana"]))
-                parts.append(f"Mana {deltas['mana']:+d}")
-
-            if parts:
-                messages.append(f"[{effect}] {', '.join(parts)}")
-
-        return messages
+        result = step_turn_status_effects(
+            avatar,
+            status_catalog,
+            is_paused=is_paused,
+            elapsed_ticks=elapsed_ticks,
+        )
+        return list(result["messages"])
 
     @staticmethod
     def _find_item_index(inventory: list[dict], item_id: str | None) -> int | None:
@@ -508,7 +496,13 @@ class RuleEngine:
         avatar.inventory = new_inv
 
     @staticmethod
-    def apply_event(avatar: Avatar, event: GameEvent) -> str:
+    def apply_event(
+        avatar: Avatar,
+        event: GameEvent,
+        *,
+        status_catalog: Optional[dict[str, dict[str, Any]]] = None,
+        elapsed_ticks: int = 0,
+    ) -> str:
         """
         Applies a validated GameEvent struct to an Avatar model.
         Throws GameOverError if HP drops below or to 0.
@@ -529,10 +523,16 @@ class RuleEngine:
         avatar.mana = max(avatar.mana, 0)
 
         if event.new_status_effects:
-            # Prevent duplicates
-            current_effects = set(avatar.status_effects)
-            current_effects.update(event.new_status_effects)
-            avatar.status_effects = list(current_effects)
+            updated = list(avatar.status_effects or [])
+            for raw_eff in event.new_status_effects:
+                updated, _ = apply_status_effect(
+                    updated,
+                    raw_eff,
+                    catalog=status_catalog,
+                    elapsed_ticks=elapsed_ticks,
+                    source_id="gm_event",
+                )
+            avatar.status_effects = updated
 
         if event.updated_inventory_items:
             RuleEngine._apply_inventory_updates(avatar, event.updated_inventory_items)

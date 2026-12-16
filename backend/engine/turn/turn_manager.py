@@ -31,6 +31,16 @@ from backend.engine.agent.agent_commands import (
     console_args,
     handle_playagent_command,
 )
+from backend.engine.rules.game_clock import get_elapsed_ticks
+from backend.engine.rules.status_effect_runtime import (
+    apply_status_effect,
+    get_status_catalog,
+    remove_status_effect,
+)
+from backend.engine.turn.status_effect_flow import (
+    apply_status_apply_hooks,
+    apply_status_cure_hooks,
+)
 from backend.engine.turn.after_narration import run_after_narration
 from backend.engine.turn.fast_travel import handle_fast_travel, is_fast_travel_command
 from backend.engine.turn.game_clock_flow import tick_after_narration
@@ -3235,10 +3245,40 @@ class GameTurnManager:
             self.avatar.inventory = inv
 
         if changeset.player_status_effects_add or changeset.player_status_effects_remove:
-            effs = set(self.avatar.status_effects or [])
-            effs.update(changeset.player_status_effects_add)
-            effs.difference_update(changeset.player_status_effects_remove)
-            self.avatar.status_effects = list(effs)
+            elapsed_ticks = get_elapsed_ticks(self.state)
+            status_catalog = get_status_catalog(
+                self.adventure, getattr(self.state, "entity_states", None)
+            )
+            effs = list(self.avatar.status_effects or [])
+            applied_infos: list[dict[str, Any]] = []
+            cured_scripts: list[tuple[str, dict[str, Any]]] = []
+            for raw_add in changeset.player_status_effects_add:
+                effs, info = apply_status_effect(
+                    effs,
+                    raw_add,
+                    catalog=status_catalog,
+                    elapsed_ticks=elapsed_ticks,
+                    source_id="script",
+                )
+                applied_infos.append(info)
+            for raw_rem in changeset.player_status_effects_remove:
+                effs, rem_entry, rem_defn = remove_status_effect(
+                    effs,
+                    raw_rem,
+                    catalog=status_catalog,
+                    elapsed_ticks=elapsed_ticks,
+                )
+                if rem_entry and rem_defn and rem_defn.get("on_cure_script"):
+                    cured_scripts.append((str(rem_defn["on_cure_script"]), rem_entry))
+            self.avatar.status_effects = effs
+            if hasattr(self.avatar, "_sa_instance_state"):
+                flag_modified(self.avatar, "status_effects")
+            if applied_infos:
+                system_messages.extend(
+                    await apply_status_apply_hooks(self, self.avatar, applied_infos)
+                )
+            if cured_scripts:
+                system_messages.extend(await apply_status_cure_hooks(self, cured_scripts))
             if not getattr(self, "_in_protagonist_status_trigger", False):
                 self._in_protagonist_status_trigger = True
                 try:

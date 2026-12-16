@@ -73,7 +73,7 @@ class Avatar(Base, TimestampMixin):
         nullable=False,
     )
 
-    status_effects: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    status_effects: Mapped[list[Any]] = mapped_column(JSON, default=list, nullable=False)
 
     # Legacy alias for backward compatibility during migration rollout.
     adventure_id = synonym("template_id")
