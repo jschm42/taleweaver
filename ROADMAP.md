@@ -1,6 +1,6 @@
 # Roadmap
 
-This roadmap plans the features from [discussion #172](https://github.com/jschm42/taleweaver/discussions/172) (open-world ideas). Each feature is an issue, and each phase is a milestone. Dates are estimates. They assume the current work (staged world generation phase A, stricter CI) lands first.
+This roadmap plans the features from [discussion #172](https://github.com/jschm42/taleweaver/discussions/172) (open-world ideas). Each feature is an issue, and each phase is a milestone. There are no dates: a phase is done when it is done. The order matters, and it assumes the current work (staged world generation phase A, stricter CI) lands first.
 
 **Rule for every new feature:** once Phase T is done, each feature is built as a module in the feature registry ([#185](https://github.com/jschm42/taleweaver/issues/185)). That means its own schema fields, prompt blocks, an auto-off condition and a token estimate, so adventures that do not use it pay no tokens for it.
 
@@ -8,18 +8,18 @@ This roadmap plans the features from [discussion #172](https://github.com/jschm4
 
 ```mermaid
 flowchart TD
-    T["Phase T: Token budget and feature modules<br/>Jan to Feb 2027"] --> A["Phase A: AI assistant in the editor<br/>Mar to Apr 2027"]
-    A --> Q["Phase 0: Quick wins<br/>May 2027"]
-    Q --> R["Phase 1: Living day<br/>May to Jun 2027"]
-    R --> E["Phase 2: Economy<br/>Jul to Sep 2027"]
-    E --> C["Phase 4: Clothing<br/>Oct to Nov 2027"]
-    C --> P["Phase 5: Assistant in play<br/>from Dec 2027"]
-    S["Phase 3: Sites<br/>from Jul 2027, independent"]
+    T["Phase T: Token budget and feature modules"] --> A["Phase A: AI assistant in the editor"]
+    A --> Q["Phase 0: Quick wins"]
+    Q --> R["Phase 1: Living day"]
+    R --> E["Phase 2: Economy"]
+    E --> C["Phase 4: Clothing"]
+    C --> P["Phase 5: Assistant in play"]
+    S["Phase 3: Sites<br/>independent"]
 ```
 
 ## Phase T: Token budget and feature modules
 
-[Milestone](https://github.com/jschm42/taleweaver/milestone/1) · Jan to Feb 2027 · comes before all other features.
+[Milestone](https://github.com/jschm42/taleweaver/milestone/1) · comes before all other features.
 
 | Issue | Feature |
 | --- | --- |
@@ -36,7 +36,7 @@ Gate: the registry is in place, and every new feature is built as a module.
 
 ## Phase A: AI assistant in the editor
 
-[Milestone](https://github.com/jschm42/taleweaver/milestone/7) · Mar to Apr 2027 · right after Phase T. It only touches the editor, not the turn pipeline.
+[Milestone](https://github.com/jschm42/taleweaver/milestone/7) · right after Phase T. It only touches the editor, not the turn pipeline.
 
 A collapsible assistant column in every editor dialog. It knows the page and its content, can take in the whole adventure, answers questions, suggests prompts and proposes changes like the AI validator. It replaces the one-shot World-Builder drawer (Ctrl+K).
 
@@ -52,7 +52,7 @@ Gate: the assistant (stages 1 and 2) is in use in the editor.
 
 ## Phase 0: Quick wins
 
-[Milestone](https://github.com/jschm42/taleweaver/milestone/2) · May 2027.
+[Milestone](https://github.com/jschm42/taleweaver/milestone/2).
 
 | Issue | Feature |
 | --- | --- |
@@ -66,7 +66,7 @@ Already done: empty send triggers `/listen`, and the full NPC portrait on Shift 
 
 ## Phase 1: Living day
 
-[Milestone](https://github.com/jschm42/taleweaver/milestone/3) · May to Jun 2027.
+[Milestone](https://github.com/jschm42/taleweaver/milestone/3).
 
 | Issue | Feature |
 | --- | --- |
@@ -80,7 +80,7 @@ Gate: spec `docs/specs/npc_routines.md` accepted.
 
 ## Phase 2: Economy
 
-[Milestone](https://github.com/jschm42/taleweaver/milestone/4) · Jul to Sep 2027 · rule modes rpg and story, not chat.
+[Milestone](https://github.com/jschm42/taleweaver/milestone/4) · rule modes rpg and story, not chat.
 
 | Issue | Feature |
 | --- | --- |
@@ -92,7 +92,7 @@ Gate: economy spec and balancing concept.
 
 ## Phase 3: Sites
 
-[Milestone](https://github.com/jschm42/taleweaver/milestone/5) · from Jul 2027 · independent, can run in parallel.
+[Milestone](https://github.com/jschm42/taleweaver/milestone/5) · independent, can run in parallel.
 
 | Issue | Feature |
 | --- | --- |
@@ -101,7 +101,7 @@ Gate: economy spec and balancing concept.
 
 ## Phase 4: Clothing
 
-[Milestone](https://github.com/jschm42/taleweaver/milestone/6) · Oct to Nov 2027.
+[Milestone](https://github.com/jschm42/taleweaver/milestone/6).
 
 | Issue | Feature |
 | --- | --- |
@@ -114,7 +114,7 @@ Gate: clothing spec, and the validator warns about a missing age rating ([#191](
 
 ## Phase 5: Assistant in play
 
-[Milestone](https://github.com/jschm42/taleweaver/milestone/8) · from Dec 2027.
+[Milestone](https://github.com/jschm42/taleweaver/milestone/8).
 
 | Issue | Feature |
 | --- | --- |
