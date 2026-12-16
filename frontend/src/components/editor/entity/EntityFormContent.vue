@@ -49,6 +49,7 @@ const NPC_TABS = [
 
 const tabs = computed(() => [
   { id: 'simple' as const, label: 'General' },
+  ...(ef.type === 'object' && ef.currentItemType === 'CONSUMABLE' ? [{ id: 'effects' as const, label: 'Effects' }] : []),
   ...(ef.type === 'npc' ? NPC_TABS : []),
   { id: 'advanced' as const, label: ef.type === 'scene' ? 'Triggers' : 'Advanced' },
 ])
@@ -78,13 +79,20 @@ const tabs = computed(() => [
         <ItemBasicsSection />
         <ItemVisibilitySection />
         <ItemEquipmentSection />
-        <ItemConsumableSection />
         <ItemRecipeSection />
         <ItemSwitchSection />
         <ItemContainerSection />
         <ItemReadableSection />
       </div>
       <EntityDescriptionSection />
+    </div>
+
+    <div
+      v-if="ef.type === 'object' && ef.currentItemType === 'CONSUMABLE'"
+      v-show="ef.activeTab === 'effects'"
+      class="space-y-6"
+    >
+      <ItemConsumableSection />
     </div>
 
     <div v-if="ef.type === 'npc'" v-show="ef.activeTab === 'stats'">

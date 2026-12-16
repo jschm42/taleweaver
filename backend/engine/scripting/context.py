@@ -38,6 +38,7 @@ from backend.engine.scripting.npc_vitals import NPCVitalsManagerMixin, NPCVitals
 from backend.engine.scripting.party_proxy import PartyProxy
 from backend.engine.scripting.player_inventory import InventoryProxy, PlayerInventoryMixin
 from backend.engine.scripting.player_profile import PlayerProfileMixin
+from backend.engine.scripting.status_proxies import NPCStatusMixin, PlayerStatusMixin
 from backend.engine.scripting.switch_proxy import SwitchesProxy, SwitchProxy
 from backend.engine.scripting.time_proxy import TimeProxy, default_clock_view
 from backend.engine.scripting.travel_proxy import FastTravelMixin
@@ -98,6 +99,8 @@ class ScriptChangeset:
     player_removed_item_ids: list[str] = field(default_factory=list)
     player_status_effects_add: list[str] = field(default_factory=list)
     player_status_effects_remove: list[str] = field(default_factory=list)
+    player_status_effect_ops: list[dict[str, Any]] = field(default_factory=list)
+    pending_status_hooks: list[dict[str, Any]] = field(default_factory=list)
 
     teleport_scene_id: Optional[str] = None
     teleport_dynamic_request: Optional[dict[str, Any]] = None
@@ -179,6 +182,8 @@ class ScriptChangeset:
             or self.player_removed_item_ids
             or self.player_status_effects_add
             or self.player_status_effects_remove
+            or self.player_status_effect_ops
+            or self.pending_status_hooks
             or self.teleport_scene_id
             or self.teleport_dynamic_request
             or self.entity_movements
@@ -221,12 +226,21 @@ class ScriptChangeset:
         )
 
 
-class PlayerProxy(PlayerInventoryMixin, PlayerProfileMixin):
+class PlayerProxy(PlayerInventoryMixin, PlayerProfileMixin, PlayerStatusMixin):
     """Safe proxy for inspecting and mutating the player character."""
 
-    def __init__(self, avatar_data: dict[str, Any], changeset: ScriptChangeset):
+    def __init__(
+        self,
+        avatar_data: dict[str, Any],
+        changeset: ScriptChangeset,
+        *,
+        status_catalog: Optional[dict[str, dict[str, Any]]] = None,
+        elapsed_ticks: int = 0,
+    ):
         self._avatar = avatar_data
         self._changeset = changeset
+        self._status_catalog = status_catalog or {}
+        self._elapsed_ticks = int(elapsed_ticks or 0)
 
     @property
     def hp(self) -> int:
@@ -283,11 +297,27 @@ class PlayerProxy(PlayerInventoryMixin, PlayerProfileMixin):
         else:
             self._changeset.var_updates[f"__stat_{name_lower}"] = val
 
-    def modify_mana(self, delta: int) -> None:
-        self._changeset.player_mana_change += int(delta)
+    def _resource_cap(self, key: str, default_cap: int = 200) -> int:
+        raw = self._avatar.get(f"max_{key}")
+        return (
+            int(raw)
+            if isinstance(raw, int) and not isinstance(raw, bool) and raw > 0
+            else default_cap
+        )
 
-    def modify_stamina(self, delta: int) -> None:
-        self._changeset.player_stamina_change += int(delta)
+    def modify_mana(self, delta: int) -> int:
+        cap = self._resource_cap("mana")
+        target = max(0, min(cap, self.mana + int(delta)))
+        base = int(self._avatar.get("mana", 50))
+        self._changeset.player_mana_change = target - base
+        return target
+
+    def modify_stamina(self, delta: int) -> int:
+        cap = self._resource_cap("stamina")
+        target = max(0, min(cap, self.stamina + int(delta)))
+        base = int(self._avatar.get("stamina", 100))
+        self._changeset.player_stamina_change = target - base
+        return target
 
     def modify_xp(self, delta: int) -> None:
         self._changeset.player_xp_change += int(delta)
@@ -312,21 +342,6 @@ class PlayerProxy(PlayerInventoryMixin, PlayerProfileMixin):
     ) -> None:
         """Alias for give_item()."""
         self.give_item(item_id, name, description)
-
-    def add_status_effect(self, effect_name: str) -> None:
-        if effect_name not in self._changeset.player_status_effects_add:
-            self._changeset.player_status_effects_add.append(effect_name)
-
-    def remove_status_effect(self, effect_name: str) -> None:
-        if effect_name not in self._changeset.player_status_effects_remove:
-            self._changeset.player_status_effects_remove.append(effect_name)
-
-    def has_status_effect(self, effect_name: str) -> bool:
-        if effect_name in self._changeset.player_status_effects_remove:
-            return False
-        if effect_name in self._changeset.player_status_effects_add:
-            return True
-        return effect_name in (self._avatar.get("status_effects") or [])
 
 
 class SceneProxy:
@@ -585,6 +600,7 @@ class NPCProxy(
     NPCCloneMixin,
     NPCDirectionMixin,
     NPCVitalsMixin,
+    NPCStatusMixin,
     NPCVisibilityMixin,
     NPCMemoryMixin,
     ItemHolderMixin,
@@ -1840,13 +1856,19 @@ class GameContext:
         travel: Optional[dict[str, Any]] = None,
         player_message: str = "",
         language: Optional[str] = None,
+        status_catalog: Optional[dict[str, dict[str, Any]]] = None,
     ):
         raw_vars = dict(script_vars if script_vars is not None else (variables or {}))
         self.is_debug_enabled = bool(is_debug_enabled)
         self.changeset = ScriptChangeset()
         self.turn = TurnProxy(player_message=player_message, language=language)
         self.player_turn = self.turn
-        self.player = PlayerProxy(avatar_data or {}, self.changeset)
+        self.player = PlayerProxy(
+            avatar_data or {},
+            self.changeset,
+            status_catalog=status_catalog,
+            elapsed_ticks=in_game_time,
+        )
         self.inventory = InventoryProxy(self.player)
         entity_dict = entities or {}
         npc_entities = {
@@ -1864,6 +1886,8 @@ class GameContext:
             current_player_scene_id=current_scene_id,
             item_entities=object_entities,
         )
+        self.npcs._status_catalog = status_catalog or {}  # type: ignore[attr-defined]
+        self.npcs._elapsed_ticks = int(in_game_time or 0)  # type: ignore[attr-defined]
         self.objects = ObjectManagerProxy(
             object_entities,
             self.changeset,

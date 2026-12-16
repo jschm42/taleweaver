@@ -103,8 +103,8 @@ const toNumber = (value: string | number | null): number | null => (value === nu
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
         <UiField
           label="Time per turn"
-          hint="Passes after every narrated player message."
-          info="1–10,000 of the chosen unit. Scripts can change it in-game with tw.time.set_minutes_per_tick()."
+          hint="Advances after each narrated message and drives status effects & timers."
+          info="In calendar mode, 1 minute equals 1 engine step. If a poison effect repeats every 5 minutes and Time per turn is 5 Minutes, it triggers once per turn. Scripts can adjust this live via tw.time.set_ticks_per_turn()."
           :error="errors.pacing"
         >
           <div class="flex gap-2">

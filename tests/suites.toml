@@ -116,6 +116,7 @@ tests = [
     "test_time_adapter.py",
     "test_time_systems.py",
     "test_status_effects_runtime.py",
+    "test_consumable_status_pipeline.py",
     "test_respawn.py",
     "test_fast_travel.py",
     "test_dice_command.py",

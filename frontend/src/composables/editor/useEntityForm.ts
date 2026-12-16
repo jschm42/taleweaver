@@ -92,6 +92,12 @@ export type EntityFormProps = {
     on_read_script?: string
     weapon_config?: WeaponConfig
     on_read_text?: string
+    apply_status_effects?: any[]
+    cure_status_effects?: string[]
+    cure_categories?: string[]
+    cure_tags?: string[]
+    on_consume_script?: string
+    on_consume_text?: string
     on_leave_scene_script?: string
     on_leave_scene_text?: string
     helpers_script?: string
@@ -115,8 +121,8 @@ export type EntityFormEmits = {
 export function useEntityForm(props: EntityFormProps, emit: EntityFormEmits) {
 
 
-type FormTab = 'simple' | 'stats' | 'movement' | 'inventory' | 'combat' | 'companion' | 'conversations' | 'advanced'
-const FORM_TABS: FormTab[] = ['simple', 'stats', 'movement', 'inventory', 'combat', 'companion', 'conversations', 'advanced']
+type FormTab = 'simple' | 'effects' | 'stats' | 'movement' | 'inventory' | 'combat' | 'companion' | 'conversations' | 'advanced'
+const FORM_TABS: FormTab[] = ['simple', 'effects', 'stats', 'movement', 'inventory', 'combat', 'companion', 'conversations', 'advanced']
 const activeTab = ref<FormTab>('simple')
 const isPage = computed(() => props.variant === 'page')
 
@@ -541,9 +547,10 @@ const weaponInvalid = computed(() => {
     || config.effects.some((e) => !AMOUNT_PATTERN.test(e.amount.replace(/\s/g, '')))
 })
 
-// Items switched to WEAPON in the editor start with the default combat settings.
+// Items switched to WEAPON start with default combat settings; non-consumables leave Effects tab.
 watch(currentItemType, (type) => {
   if (type === 'WEAPON' && !localForm.value.weapon_config) localForm.value.weapon_config = readWeaponConfig()
+  if (type !== 'CONSUMABLE' && activeTab.value === 'effects') activeTab.value = 'simple'
 })
 
 watch(() => props.initialForm, (newVal) => {
@@ -878,6 +885,12 @@ function handleSave() {
     conversation_topics: localForm.value.conversation_topics,
     on_interact_script: localForm.value.on_interact_script,
     on_interact_text: localForm.value.on_interact_text,
+    apply_status_effects: Array.isArray(localForm.value.apply_status_effects) ? localForm.value.apply_status_effects : [],
+    cure_status_effects: Array.isArray(localForm.value.cure_status_effects) ? localForm.value.cure_status_effects : [],
+    cure_categories: Array.isArray(localForm.value.cure_categories) ? localForm.value.cure_categories : [],
+    cure_tags: Array.isArray(localForm.value.cure_tags) ? localForm.value.cure_tags : [],
+    on_consume_script: String(localForm.value.on_consume_script || '').trim(),
+    on_consume_text: String(localForm.value.on_consume_text || '').trim(),
   })
 }
 const isGenerating = ref<Record<string, boolean>>({})

@@ -148,10 +148,13 @@ INLINE_TRIGGERS: dict[str, tuple[tuple[str, str], ...]] = {
 # `tw` API reference. Only members that exist in engine/scripting/context.py.
 TW_API_REFERENCE = (
     "AVAILABLE `tw` API (use ONLY these members, scripts run in a sandbox):\n"
-    "- tw.player: hp, mana, stamina, xp, name, role, tags, attributes, max_hp | has_tag(tag), "
-    "has_talent(id_or_name), damage(n), heal(n), modify_hp/mana/stamina/xp(delta), "
+    "- tw.player: hp, mana, stamina, xp, name, role, tags, attributes, max_hp, status_effects | "
+    "has_tag(tag), has_talent(id_or_name), damage(n), heal(n), modify_hp(delta), "
+    "modify_mana(delta) -> int, modify_stamina(delta) -> int, modify_xp(delta), "
     "give_item(item_id, name=None, description=None), remove_item(item_id), has_item(item_id), "
-    "add_status_effect(name), remove_status_effect(name), has_status_effect(name) | "
+    "add_status_effect(id_or_name, duration_ticks=None, tick_interval_ticks=None, stacks=1, source_id='script') -> bool, "
+    "remove_status_effect(id_or_name) -> bool, cure_status_effect(id_or_name) -> bool, "
+    "clear_status_effects(category=None, tag=None) -> int, has_status_effect(id_or_name) -> bool | "
     "inventory (list of item dicts), item_ids, take_item(item_id) (moves an existing item from "
     "wherever it is into the inventory), drop_item(item_id, scene_id=None), "
     "transfer_item(item_id, target_id) (to an NPC or a container in the scene)\n"

@@ -58,6 +58,38 @@ export interface CompanionSheet {
   banter: string
 }
 
+export interface ConsumableApplyStatusDef {
+  effect_id: string
+  duration_ticks?: number | null
+  tick_interval_ticks?: number | null
+  stacks?: number
+  chance?: number
+}
+
+export interface StatusEffectDef {
+  id: string
+  name: string
+  description?: string
+  category?: string
+  icon?: string
+  color?: string
+  duration_ticks?: number | null
+  tick_interval_ticks?: number | null
+  max_ticks?: number | null
+  tick_mode?: 'time_ticks' | 'turns'
+  stacking?: 'refresh' | 'stack' | 'ignore'
+  max_stacks?: number
+  on_apply_effects?: Record<string, number | string> | null
+  tick_effects?: Record<string, number | string> | null
+  stat_modifiers?: Record<string, number> | null
+  cure_tags?: string[]
+  gm_narration_hint?: string
+  on_apply_script?: string
+  on_tick_script?: string
+  on_expire_script?: string
+  on_cure_script?: string
+}
+
 export interface ActiveStatusEffect {
   id: string
   effect_id: string

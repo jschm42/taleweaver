@@ -1,5 +1,6 @@
 import type { ConversationTopic, NpcRelation } from '@/components/editor/entity/npcConversationTypes'
 import { API_BASE, authHeaders } from '@/services/http'
+import type { ConsumableApplyStatusDef } from '@/types'
 
 export interface EntityEditData {
   target_type: string
@@ -23,6 +24,12 @@ export interface EntityEditData {
   on_craft_failure_text?: string
   on_read_script?: string
   on_read_text?: string
+  apply_status_effects?: ConsumableApplyStatusDef[]
+  cure_status_effects?: string[]
+  cure_categories?: string[]
+  cure_tags?: string[]
+  on_consume_script?: string
+  on_consume_text?: string
   /** NPC kind (HUMANOID, BEING, ANIMAL, MONSTER). */
   npc_type?: string
   target_id: string

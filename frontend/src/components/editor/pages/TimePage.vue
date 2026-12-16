@@ -5,10 +5,12 @@ import PageHeader from '@/components/workbench/PageHeader.vue'
 import TimeCalendarFields from '@/components/editor/time/TimeCalendarFields.vue'
 import TimeClockPreview from '@/components/editor/time/TimeClockPreview.vue'
 import TimeUnitsFields from '@/components/editor/time/TimeUnitsFields.vue'
+import UiNotice from '@/components/ui/UiNotice.vue'
 import UiRadioCards, { type RadioCardOption } from '@/components/ui/UiRadioCards.vue'
 import UiSection from '@/components/ui/UiSection.vue'
 import UiToggle from '@/components/ui/UiToggle.vue'
 import { useTimeSettings } from '@/composables/editor/useTimeSettings'
+import { formatHumanTicks, getAdventureClockContext } from '@/utils/tickDuration'
 
 /**
  * Time & pacing: the in-game clock (game days or custom units), its start, the time per turn,
@@ -48,6 +50,15 @@ const gmTimeControl = computed({
     form.gm_time_control = value
   },
 })
+
+const clockCtx = computed(() => getAdventureClockContext(form))
+const turnStepSummary = computed(() => {
+  const stepText = formatHumanTicks(clockCtx.value.ticksPerTurn, 'time_ticks', clockCtx.value)
+  if (!clockCtx.value.isUnits) {
+    return `Each narrated turn advances the clock by ${stepText} (${clockCtx.value.ticksPerTurn} internal steps, where 1 minute = 1 step). Status effects, scheduled timers, and exit travel times all run on this clock.`
+  }
+  return `Each narrated turn advances the clock by ${stepText}. Status effects, scheduled timers, and exit travel times all run on this shared counter.`
+})
 </script>
 
 <template>
@@ -61,6 +72,10 @@ const gmTimeControl = computed({
     />
 
     <template v-if="clockEnabled">
+      <UiNotice tone="info" title="How the clock, turns and status effects work together">
+        {{ turnStepSummary }}
+      </UiNotice>
+
       <UiSection title="Time system" class="border-t border-wb-line pt-6">
         <UiRadioCards v-model="system" :options="SYSTEMS" label="Time system" />
       </UiSection>

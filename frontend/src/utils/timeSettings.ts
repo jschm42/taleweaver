@@ -51,7 +51,8 @@ function inLargestUnit(minutes: number): number {
   return minutes
 }
 
-export const isUnitsSystem = (form: TimeForm): boolean => form.time_system === 'units'
+export const isUnitsSystem = (form: TimeForm): boolean =>
+  form.time_system === 'units' || form.time_system === 'custom_units'
 
 export function pacingUnit(form: TimeForm): string {
   return form.time_config?.calendar_pacing_unit || 'Minutes'

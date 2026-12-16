@@ -11,7 +11,10 @@ from backend.engine.rules.game_clock import get_elapsed_ticks, read_clock
 from backend.engine.rules.rule_engine import ProtagonistDownError
 from backend.engine.rules.status_effect_runtime import (
     apply_resource_deltas,
+    apply_status_effect,
+    clear_status_effects,
     get_status_catalog,
+    remove_status_effect,
 )
 from backend.engine.rules.status_effect_stepper import (
     DEFAULT_MAX_CATCHUP_TICKS,
@@ -161,7 +164,7 @@ async def apply_status_apply_hooks(
         if not isinstance(defn, dict):
             continue
         stacks_added = int(info.get("stacks_added", 0) or 0)
-        if stacks_added > 0 and defn.get("on_apply_effects"):
+        if not info.get("effects_applied") and stacks_added > 0 and defn.get("on_apply_effects"):
             apply_resource_deltas(target, defn["on_apply_effects"], stacks=stacks_added)
         script_code = str(defn.get("on_apply_script") or "").strip()
         if script_code and (info.get("is_new") or stacks_added > 0):
@@ -180,6 +183,94 @@ async def apply_status_apply_hooks(
     if is_avatar and old_hp > 0 and int(getattr(target, "hp", 0) or 0) <= 0:
         target.hp = 0
         raise ProtagonistDownError(f"{getattr(target, 'name', 'Hero')} has fallen! Game Over.")
+    return messages
+
+
+def _replay_ops_list(
+    effs: list[Any],
+    ops: list[dict[str, Any]],
+    catalog: dict[str, dict[str, Any]],
+    elapsed: int,
+) -> tuple[list[Any], list[dict[str, Any]], list[tuple[str, dict[str, Any]]]]:
+    applied_infos: list[dict[str, Any]] = []
+    cured_scripts: list[tuple[str, dict[str, Any]]] = []
+    for op in ops:
+        kind = op.get("op")
+        if kind == "add":
+            effs, info = apply_status_effect(
+                effs,
+                op.get("effect_id"),
+                catalog=catalog,
+                elapsed_ticks=elapsed,
+                duration_ticks=op.get("duration_ticks"),
+                tick_interval_ticks=op.get("tick_interval_ticks"),
+                stacks=int(op.get("stacks") or 1),
+                source_id=str(op.get("source_id") or "script"),
+            )
+            applied_infos.append(info)
+        elif kind == "remove":
+            effs, rem_entry, rem_defn = remove_status_effect(
+                effs, op.get("effect_id"), catalog=catalog, elapsed_ticks=elapsed
+            )
+            if rem_entry and rem_defn and rem_defn.get("on_cure_script"):
+                cured_scripts.append((str(rem_defn["on_cure_script"]), rem_entry))
+        elif kind == "clear":
+            effs, cleared = clear_status_effects(
+                effs,
+                catalog=catalog,
+                category=op.get("category"),
+                tag=op.get("tag"),
+                elapsed_ticks=elapsed,
+            )
+            for rem_entry, rem_defn in cleared:
+                if rem_defn and rem_defn.get("on_cure_script"):
+                    cured_scripts.append((str(rem_defn["on_cure_script"]), rem_entry))
+    return effs, applied_infos, cured_scripts
+
+
+async def apply_script_status_changeset(manager: Any, changeset: Any) -> list[Any]:
+    """Replays player status ops and queued NPC status hooks from a ``ScriptChangeset``."""
+    messages: list[Any] = []
+    avatar = getattr(manager, "avatar", None)
+    state = getattr(manager, "state", None)
+    entity_states = getattr(state, "entity_states", None) if state is not None else None
+    catalog = get_status_catalog(getattr(manager, "adventure", None), entity_states)
+    elapsed = get_elapsed_ticks(state) if state is not None else 0
+
+    ops = list(getattr(changeset, "player_status_effect_ops", None) or [])
+    legacy_add = list(getattr(changeset, "player_status_effects_add", None) or [])
+    legacy_rem = list(getattr(changeset, "player_status_effects_remove", None) or [])
+    if not ops and (legacy_add or legacy_rem):
+        ops = [{"op": "add", "effect_id": a} for a in legacy_add] + [
+            {"op": "remove", "effect_id": r} for r in legacy_rem
+        ]
+
+    if avatar is not None and ops:
+        old_status = list(getattr(avatar, "status_effects", None) or [])
+        effs, applied_infos, cured_scripts = _replay_ops_list(
+            list(old_status), ops, catalog, elapsed
+        )
+        avatar.status_effects = effs
+        _mark_modified(avatar, "status_effects")
+        if applied_infos:
+            messages.extend(await apply_status_apply_hooks(manager, avatar, applied_infos))
+        if cured_scripts:
+            messages.extend(await apply_status_cure_hooks(manager, cured_scripts))
+        if list(avatar.status_effects or []) != old_status:
+            messages.extend(
+                await fire_protagonist_vital_triggers(
+                    manager, int(getattr(avatar, "hp", 0) or 0), old_status
+                )
+            )
+
+    for hook in getattr(changeset, "pending_status_hooks", None) or []:
+        code = str(hook.get("code") or "").strip()
+        if code:
+            messages.extend(
+                await _run_lifecycle_script(
+                    manager, code, str(hook.get("name") or "status_hook"), hook.get("extra") or {}
+                )
+            )
     return messages
 
 

@@ -2,6 +2,7 @@ import { API_BASE, authHeaders } from '@/services/http'
 import { isNpcEntity, isObjectEntity, mergeUniqueById } from '@/utils/editor_utils'
 import type { NarratorVoice } from '@/services/narratorVoiceService'
 import type { DynamicGenerationConfig } from '@/components/editor/DynamicGenerationSection.vue'
+import type { StatusEffectDef } from '@/types'
 
 export interface Adventure {
   id: string
@@ -42,6 +43,7 @@ export interface Adventure {
   min_text_logs?: number | null
   max_text_logs?: number | null
   awards?: any[]
+  status_effects?: StatusEffectDef[]
   scripts?: any[]
   init_script?: string | null
   /** How the GM narrates; null = engine default (see narratorVoiceService). */
@@ -104,6 +106,7 @@ export interface AdventureFormData {
   min_text_logs: number | null
   max_text_logs: number | null
   awards: any[]
+  status_effects?: StatusEffectDef[]
   scripts?: any[]
   init_script?: string | null
   allow_dynamic_items: boolean

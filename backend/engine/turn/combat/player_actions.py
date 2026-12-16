@@ -21,6 +21,7 @@ from backend.engine.combat.special_attacks import (
 )
 from backend.engine.combat.weapons import apply_on_hit_effects
 from backend.engine.rules import skill_check
+from backend.engine.rules.rule_engine import ProtagonistDownError
 from backend.engine.rules.stat_aggregator import calculate_total_stats
 from backend.engine.turn.combat.attacks import (
     apply_strength_bonus,
@@ -29,6 +30,7 @@ from backend.engine.turn.combat.attacks import (
     on_hit_suffix,
 )
 from backend.engine.turn.combat.context import engaged_enemies, find_enemy, is_enemy_alive
+from backend.engine.turn.consumable_flow import execute_protagonist_consume
 
 REST_STAMINA = 40
 NO_DAMAGE_MSG = "The protagonist cannot damage NPCs in this adventure. Use Run, Rest, or /consume."
@@ -253,9 +255,19 @@ class CombatPlayerMixin:
     async def _player_consume(self, combat: dict[str, Any], arg: str) -> dict[str, Any]:
         if not self._find_consumable(arg):
             return action_error(f"You do not have the consumable '{arg}'.")
-        text = self._consume_item_now(arg)
+        mgr = getattr(self, "manager", None)
+        if mgr is not None:
+            try:
+                res = await execute_protagonist_consume(mgr, arg)
+                text = res["message"]
+                deltas = res.get("deltas") or {}
+            except ProtagonistDownError:
+                text = f"{self.avatar.name} uses {arg} and collapses!"
+                deltas = getattr(self, "_last_consumable_deltas", {}) or {}
+        else:
+            text = self._consume_item_now(arg)
+            deltas = getattr(self, "_last_consumable_deltas", {}) or {}
         self._sync_combat_player_snapshot(combat)
-        deltas = getattr(self, "_last_consumable_deltas", {}) or {}
         effects = [
             {"entity": PLAYER_ID, "name": self.avatar.name, "stat": k, "delta": v}
             for k, v in deltas.items()

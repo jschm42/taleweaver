@@ -22,6 +22,9 @@ from backend.engine.interaction.container_put import (
     put_items_into_container,
     run_container_items_removed_trigger,
 )
+from backend.engine.rules.rule_engine import ProtagonistDownError
+from backend.engine.turn.consumable_flow import execute_protagonist_consume
+from backend.engine.turn.respawn_flow import end_or_respawn
 from backend.engine.turn.game_clock_flow import stream_time_events
 from backend.engine.party.companion_command import companion_order_command
 from backend.engine.party.companion_inventory import GIVE, TAKE, transfer_companion_items
@@ -1515,10 +1518,17 @@ class TurnInteractionsManager:
 
         if response.startswith("[TRIGGER_CONSUME]"):
             item_name = response.replace("[TRIGGER_CONSUME]", "").strip()
-            action_msg = self._consume_item_now(item_name)
-            await self._save_chat_message("system", action_msg)
-            yield f"event: system\ndata: {json.dumps({'role': 'system', 'content': action_msg})}\n\n"
-            response = action_msg  # Allow it to fall through to persist and yield final state
+            try:
+                consume_res = await execute_protagonist_consume(self.manager, item_name)
+                for extra_msg in consume_res.get("extra_messages") or []:
+                    role = str(getattr(extra_msg, "role", "system"))
+                    yield f"event: {role}\ndata: {json.dumps({'role': role, 'content': str(extra_msg)})}\n\n"
+                action_msg = consume_res["message"]
+                await self._save_chat_message("system", action_msg)
+                yield f"event: system\ndata: {json.dumps({'role': 'system', 'content': action_msg})}\n\n"
+            except ProtagonistDownError as goe:
+                await end_or_respawn(self.manager, goe)
+            response = ""
 
         # PERSIST AND YIELD RESPONSE (For all commands including equip/unequip)
         if response and not response.startswith("[TRIGGER_"):
