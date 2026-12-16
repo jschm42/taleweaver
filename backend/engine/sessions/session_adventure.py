@@ -132,6 +132,7 @@ def _state_fallbacks(state: SessionState) -> dict[str, Any]:
         "gameover_condition": state.gameover_condition,
         "tts_director_notes": state.tts_director_notes,
         "allow_dynamic_items": False,
+        "status_effects": [],
     }
 
 

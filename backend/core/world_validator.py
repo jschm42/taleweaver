@@ -24,6 +24,7 @@ from backend.core.world_validation import (
     progression,
     recipes,
     sections,
+    status_effects,
     story,
     topology,
     travel,
@@ -74,6 +75,9 @@ CHECKS: tuple[Check, ...] = (
     story.check_story_fields,
     story.check_decorative_objects_overflow,
     story.check_hard_rule_references,
+    status_effects.check_status_effect_definitions,
+    status_effects.check_consumable_status_references,
+    status_effects.check_uncureable_status_effects,
 )
 
 _SEVERITY_ORDER = {"error": 0, "warn": 1}

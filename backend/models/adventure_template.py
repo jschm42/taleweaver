@@ -153,6 +153,8 @@ class AdventureTemplate(Base, TimestampMixin):
 
     # Award System
     awards: Mapped[Optional[list[dict[str, Any]]]] = mapped_column(JSON, nullable=True)
+    # Declarative status effect catalog (manifest format 1.7.0)
+    status_effects: Mapped[Optional[list[dict[str, Any]]]] = mapped_column(JSON, nullable=True)
     award_generation_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     min_awards: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
     max_awards: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)

@@ -20,7 +20,7 @@ The manifest represents the complete blueprint of a generated or exported world.
 ```json
 {
   "format": "TaleWeaver",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "adventure": { ... },
   "protagonist": { ... },
   "sections": [ ... ],
@@ -30,6 +30,7 @@ The manifest represents the complete blueprint of a generated or exported world.
   "exits": [ ... ],
   "quests": [ ... ],
   "awards": [ ... ],
+  "status_effects": [ ... ],
   "scripts": [ ... ],
   "extensions": { ... }
 }
@@ -45,7 +46,8 @@ publish adventures (unpacked bundles plus a `library.json` index) is described i
 
 | Manifest version | Status |
 | --- | --- |
-| `1.6.0` (current) | Current format. Every playable character is a full sheet in `adventure.character_presets` with its own `starting_inventory`, `starting_equipment`, `exp` and triggers, marked by `character_selection.roster_version: 2`; `starting_kit_extras` is gone and `character_selection.library_kit` equips players' own characters. The top-level `protagonist` block is a copy of the preselected character, for older readers. |
+| `1.7.0` (current) | Current format. Adds the top-level `status_effects` catalog (declarative duration, tick interval, tick effects, stat modifiers, stacking, cure tags, and lifecycle scripts) and `CONSUMABLE` status-trigger fields (`apply_status_effects`, `cure_status_effects`, `cure_categories`, `cure_tags`, `on_consume_script`, `on_consume_text`). |
+| `1.6.0` up to below `1.7.0` | Supported: additive upgrade sets `status_effects: []`. Every playable character is a full sheet in `adventure.character_presets` with its own `starting_inventory`, `starting_equipment`, `exp` and triggers, marked by `character_selection.roster_version: 2`; `starting_kit_extras` is gone and `character_selection.library_kit` equips players' own characters. The top-level `protagonist` block is a copy of the preselected character, for older readers. |
 | `1.5.0` up to below `1.6.0` | Supported: the `protagonist` becomes the character `HERO`, presets without items get its starting items, and `starting_kit_extras` are folded into the characters with the tag. Adds world sections (regions: top-level `sections`, scene `section_id`), travel time on exits (`travel_minutes`, `travel_label`), fast travel (scene `is_fast_travel_point` / `fast_travel_unlock`, adventure `fast_travel_enabled`, sequence `fast_travel_allowed`) and cut-scenes (adventure `cutscenes`, sequence `start_cutscene_id`). |
 | `1.4.0` up to below `1.5.0` | Supported: importable and playable without restrictions (no world sections). Adds dynamic scenes (`dynamic_generation` / `dynamic_zone`), item visuals, companions (NPC `companion`, exit and sequence `companions_allowed`), and respawning (`game_over_rules.on_zero_hp`, scene `is_respawn_point`, sequence `respawn_allowed`). |
 | `1.3.1` up to below `1.4.0` | Supported: importable and playable without restrictions (predates optional `dynamic_generation` / `dynamic_zone` fields, companions, and respawning). |
@@ -53,7 +55,7 @@ publish adventures (unpacked bundles plus a `library.json` index) is described i
 | `1.0` up to below `1.3` | **Legacy**: importable, but must be migrated before it can be played (*Migrate adventure*). Only the version decides: an adventure without sequences stays playable. |
 | below `1.0` | Rejected on import. |
 
-**Converting files.** Importing an older file converts it in the database, but the file itself stays old; the portal then shows *Converted from format X to 1.6.0. Export the adventure to save it in the new format.* (the import responses carry `converted_from` and `format_version`). To convert a file without importing it, run `poetry run python scripts/convert_adventure.py <file.adz|file.adv> [-o out | --in-place | --check]` (`backend/engine/adventures/format_upgrade.py`): it applies the same character conversion as the importer, sets the current version and copies every other bundle file unchanged. Files below `1.3.1` and session bundles are refused; import and export them instead.
+**Converting files.** Importing an older file converts it in the database, but the file itself stays old; the portal then shows *Converted from format X to 1.7.0. Export the adventure to save it in the new format.* (the import responses carry `converted_from` and `format_version`). To convert a file without importing it, run `poetry run python scripts/convert_adventure.py <file.adz|file.adv> [-o out | --in-place | --check]` (`backend/engine/adventures/format_upgrade.py`): it applies the same character conversion as the importer, sets the current version and copies every other bundle file unchanged. Files below `1.3.1` and session bundles are refused; import and export them instead.
 
 ---
 
@@ -303,6 +305,11 @@ Interactive elements, items, containers, and state machines.
 | `weapon_category` | `string` | `WEAPON` items: `MELEE` (default), `RANGED` or `MAGIC`. |
 | `weapon_hit_stat` | `string` | `WEAPON` items: stat added to the d20 attack roll: `strength`, `dexterity` (default), `intelligence`, `wisdom` or `charisma`. |
 | `weapon_effects` | `array` | `WEAPON` items: up to 4 extra effects applied on a hit, in the special-attack effect format `{target: "target" \| "self", stat, amount}` (e.g. poison `{"target": "target", "stat": "stamina", "amount": "-1d4"}`). |
+| `apply_status_effects` | `array` | `CONSUMABLE` items: status effects applied on consume (`[{effect_id, duration_ticks?, tick_interval_ticks?, stacks?, chance?}]`). *(since 1.7.0)* |
+| `cure_status_effects` | `array` | `CONSUMABLE` items: exact status effect IDs cured on consume. *(since 1.7.0)* |
+| `cure_categories` | `array` | `CONSUMABLE` items: status effect categories cured on consume (e.g. `["poison"]`, `["all"]`). *(since 1.7.0)* |
+| `cure_tags` | `array` | `CONSUMABLE` items: tags matched against `status_effects[].cure_tags` (e.g. `["antidote"]`). *(since 1.7.0)* |
+| `on_consume_script` / `on_consume_text` | `string` | `CONSUMABLE` items: optional script or text executed when the item is consumed. *(since 1.7.0)* |
 
 ---
 
@@ -331,6 +338,31 @@ Achievements players can unlock through specific actions.
 | `title` | `string` | Achievement display title. |
 | `tier` | `string` | Achievement rank: `"bronze"`, `"silver"`, or `"gold"`. |
 | `requirement` | `string` | Exact trigger condition evaluated during turn execution. |
+
+---
+
+### 2.8a Status Effects (`status_effects`) *(since 1.7.0)*
+
+Adventure-wide declarative status effects (poisons, diseases, needs, buffs, debuffs, curses).
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `id` | `string` | Unique `UPPER_SNAKE_CASE` ID (e.g. `"POISONED"`, `"REGENERATING"`). |
+| `name` | `string` | Display name in UI, system messages, and GM context. |
+| `description` | `string` | Player-facing description of the condition. |
+| `category` | `string` | Group category for curing: `"poison"`, `"disease"`, `"ailment"`, `"need"`, `"buff"`, `"debuff"`, or `"curse"`. |
+| `icon` / `color` | `string` | Optional UI badge icon name and hex color (e.g. `"biohazard"`, `"#22c55e"`). |
+| `duration_ticks` | `integer \| null` | Total duration in internal ticks; `null` means persistent until cured. |
+| `tick_interval_ticks` | `integer \| null` | Ticks (or turns when `tick_mode` is `"turns"`) between periodic triggers; `null` for passive effects. |
+| `max_ticks` | `integer \| null` | Optional cap on total periodic triggers before expiring. |
+| `tick_mode` | `string` | `"time_ticks"` (default, advances with clock) or `"turns"` (advances on turn boundaries). |
+| `stacking` | `string` | Re-application behavior: `"refresh"` (default), `"stack"`, or `"ignore"`. |
+| `max_stacks` | `integer` | Maximum stack count when `stacking` is `"stack"` (default `1`). |
+| `on_apply_effects` / `tick_effects` | `object \| null` | Resource deltas (`hp`, `stamina`, `mana`) as integers or dice strings (e.g. `{"hp": -5}` or `{"hp": "-1d4"}`). |
+| `stat_modifiers` | `object \| null` | Temporary attribute/AC modifiers while active (`strength`, `dexterity`, `intelligence`, `wisdom`, `charisma`, `armor_class`). |
+| `cure_tags` | `array` | Tags that consumables can match via `cure_tags` (e.g. `["antidote", "panacea"]`). |
+| `gm_narration_hint` | `string` | Short hint passed to the Game Master while the effect is active. |
+| `on_apply_script` / `on_tick_script` / `on_expire_script` / `on_cure_script` | `string` | Optional sandboxed lifecycle hooks (`effect` in scope). |
 
 ---
 

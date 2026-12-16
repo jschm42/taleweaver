@@ -35,7 +35,9 @@ NPC_SCRIPT_FIELDS = (
         "on_recruit_failure",
     ),
 )
-ITEM_EVENT_FIELDS = _hooks("on_pickup", "on_drop", "on_equip", "on_unequip", "on_interact")
+ITEM_EVENT_FIELDS = _hooks(
+    "on_pickup", "on_drop", "on_equip", "on_unequip", "on_interact", "on_consume"
+)
 OBJECT_SCRIPT_FIELDS = (
     "unlock_expression",
     *_hooks(

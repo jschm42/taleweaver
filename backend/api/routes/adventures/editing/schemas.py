@@ -152,6 +152,13 @@ class EntityUpdateRequest(BaseModel):
     on_craft_success_text: Optional[str] = None
     on_craft_failure_script: Optional[str] = None
     on_craft_failure_text: Optional[str] = None
+    # CONSUMABLE status triggers (format 1.7.0)
+    apply_status_effects: Optional[list[dict[str, Any]]] = None
+    cure_status_effects: Optional[list[str]] = None
+    cure_categories: Optional[list[str]] = None
+    cure_tags: Optional[list[str]] = None
+    on_consume_script: Optional[str] = None
+    on_consume_text: Optional[str] = None
     # WEAPON items (see backend/engine/combat/weapons.py)
     damage_dice: Optional[str] = None
     weapon_cost_type: Optional[str] = None

@@ -295,6 +295,7 @@ description = "World generation, blueprints, manifests, validation, AI fix"
 tests = [
     "test_world_*.py",
     "test_manifest_*.py",
+    "test_status_effects_manifest.py",
     "test_validation_*.py",
     "test_ai_fix_*.py",
     "test_post_generation_auto_fix.py",
@@ -353,6 +354,7 @@ sources = [
 description = "Library, import/export, sessions, saves, maps"
 tests = [
     "test_adventure_*.py",
+    "test_status_effects_manifest.py",
     "test_adventures_api.py",
     "test_library_*.py",
     "test_content_rating.py",

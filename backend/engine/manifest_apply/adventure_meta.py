@@ -20,6 +20,7 @@ from backend.engine.manifest_apply.context import ApplyContext, generator_module
 from backend.engine.manifest_apply.visuals import publish_status, t2i_config
 from backend.engine.media.image_prompt_context import clean_appearance
 from backend.engine.rules.sequence_walkthrough import apply_legacy_walkthrough
+from backend.engine.rules.status_effects import normalize_status_effects
 from backend.engine.world.sections import ensure_sections, manifest_sections
 from backend.models.adventure_template import AdventureTemplate
 
@@ -309,12 +310,26 @@ async def _ensure_cover(ctx: ApplyContext) -> None:
         logger.warning("Failed to generate adventure cover for %s: %s", ctx.template_id, exc)
 
 
+def _apply_status_effects(ctx: ApplyContext, adventure: AdventureTemplate) -> None:
+    raw = ctx.manifest.get("status_effects")
+    if raw is None:
+        raw = adventure_field(ctx.manifest, "status_effects")
+    if raw is not None:
+        normalized = normalize_status_effects(raw)
+        adventure.status_effects = normalized  # type: ignore[assignment]
+        ctx.manifest["status_effects"] = normalized
+        return
+    if adventure.status_effects is None:
+        adventure.status_effects = []  # type: ignore[assignment]
+
+
 async def apply_adventure_meta(ctx: ApplyContext) -> None:
     """Syncs adventure-level fields to the template and to running sessions, then the cover."""
     adventure = ctx.adventure
     if not adventure:
         return
     quests, _awards = _apply_quests_awards_sequences(ctx, adventure)
+    _apply_status_effects(ctx, adventure)
     _apply_narrative(ctx, adventure)
     _apply_runtime_settings(ctx, adventure)
     await _sync_sessions(ctx, adventure, quests)

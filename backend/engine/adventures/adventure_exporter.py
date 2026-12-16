@@ -21,6 +21,10 @@ from backend.engine.characters.storage import protagonist_block
 from backend.engine.characters.transfer import export_hero_section
 from backend.engine.conversations.settings import normalize_conversation_settings
 from backend.engine.cutscenes.transfer import localized_cutscenes
+from backend.engine.rules.status_effects import (
+    CONSUMABLE_STATUS_FIELDS,
+    CONSUMABLE_STATUS_LIST_FIELDS,
+)
 from backend.engine.sessions.start_scene import resolve_initial_scene_id
 from backend.engine.world.sections import normalize_sections
 from backend.models.adventure_template import AdventureTemplate
@@ -98,6 +102,12 @@ _OBJECT_ENTITY_KEYS = {
     "on_craft_success_text",
     "on_craft_failure_script",
     "on_craft_failure_text",
+    "apply_status_effects",
+    "cure_status_effects",
+    "cure_categories",
+    "cure_tags",
+    "on_consume_script",
+    "on_consume_text",
 }
 
 _NPC_ENTITY_KEYS = {
@@ -207,6 +217,8 @@ _INLINE_OBJECT_SCRIPT_KEYS = (
     "on_craft_success_text",
     "on_craft_failure_script",
     "on_craft_failure_text",
+    "on_consume_script",
+    "on_consume_text",
 )
 
 
@@ -294,6 +306,19 @@ def _export_container_metadata(
         metadata["locked"] = True
 
 
+def _export_consumable_metadata(
+    filtered: dict[str, Any], metadata: dict[str, Any], is_consumable: bool
+) -> None:
+    if not is_consumable:
+        for status_key in CONSUMABLE_STATUS_FIELDS:
+            metadata.pop(status_key, None)
+        return
+    for status_key in CONSUMABLE_STATUS_LIST_FIELDS:
+        val = metadata.pop(status_key, None)
+        if val:
+            filtered[status_key] = val
+
+
 def _normalize_exported_object_metadata(filtered: dict[str, Any]) -> None:
     if not isinstance(filtered.get("metadata_json"), dict):
         return
@@ -335,6 +360,7 @@ def _normalize_exported_object_metadata(filtered: dict[str, Any]) -> None:
         metadata.pop("on_craft_failure_script", None)
         metadata.pop("on_craft_failure_text", None)
 
+    _export_consumable_metadata(filtered, metadata, item_type == "CONSUMABLE")
     _extract_item_switch_metadata(metadata, filtered, item_type)
     _extract_item_script_metadata(metadata, filtered)
 
@@ -637,6 +663,7 @@ class AdventureExporter:
             ],
             "quests": adv.quests or [],
             "awards": adv.awards or [],
+            "status_effects": deepcopy(adv.status_effects or []),
             "sequences": adv.sequences or [],
             "scripts": (adv.original_manifest or {}).get("scripts", []),
             "init_script": adv.init_script or "",
