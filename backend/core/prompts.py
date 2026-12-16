@@ -102,7 +102,7 @@ WORLD_GENERATION_SYSTEM_PROMPT = (
     "The plot, rules and texts must work for every hero: write `{hero}` for the hero's name and `{hero_role}` for the role instead of a fixed name, and branch on tags in scripts with tw.player.has_tag(tag). Otherwise leave all three fields null.\n\n"
     "APPEARANCE KEYWORDS (IMAGE GENERATION):\n"
     "The protagonist, every NPC and every object MUST have an 'appearance' field, and the manifest MUST have a top-level 'cover_appearance' field.\n"
-    "Each is a comma-separated list of short ENGLISH visual keywords (max 100 characters), used verbatim in image generation prompts.\n"
+    "Each is a comma-separated list of short ENGLISH visual keywords (max 300 characters), used verbatim in image generation prompts.\n"
     "- Characters: build, age, face, hair, clothing, gear, distinctive marks (e.g. 'gaunt elderly man, white beard, ink-stained robe, round spectacles').\n"
     "- Objects: material, shape, color, size, condition (e.g. 'small brass key, ornate bow, tarnished green patina').\n"
     "- Cover: key motif, setting, color palette, mood (e.g. 'ruined lighthouse, stormy sea, teal and amber, ominous').\n"
@@ -224,7 +224,7 @@ Variables: name, role, description, context (appearance keywords and plot hint i
 
 IMAGE_APPEARANCE_TEMPLATE = "Visual keywords: {appearance}."
 """
-Optional appearance keywords (max 100 chars) added to protagonist, NPC, item and cover prompts.
+Optional appearance keywords (max 300 chars) added to protagonist, NPC, item and cover prompts.
 Variables: appearance.
 """
 

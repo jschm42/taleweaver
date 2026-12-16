@@ -27,7 +27,7 @@ class Avatar(Base, TimestampMixin):
     goal: Mapped[Optional[str]] = mapped_column(String(1000), nullable=True)
     character: Mapped[Optional[str]] = mapped_column(String(1000), nullable=True)
     appearance: Mapped[Optional[str]] = mapped_column(
-        String(100), nullable=True
+        String(300), nullable=True
     )  # Visual keywords for image prompts
     profile_image: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     # ElevenLabs voice id ("custom:<id>" for a hand-picked id); None = cast automatically.

@@ -65,7 +65,7 @@ of `character.normalize_character`.
 | `name` | Required, max 100. |
 | `teaser` | One line for the selection card, max 160. |
 | `description`, `goal`, `character` | Max 1000 each. |
-| `appearance` | English image keywords, max 100. |
+| `appearance` | English image keywords, max 300. |
 | `profile_image` | `assets/...` in `.adz` / `.twe`, `/data/...` in the database. |
 | `voice` | Voice-list id or `custom:<ElevenLabs id>`. |
 | `tags` | 0-12 tags, each `^[a-z0-9_-]{1,32}$`, stored lower case and unique. Scripts branch on them (section 7). |

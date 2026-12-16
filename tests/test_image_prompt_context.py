@@ -1,3 +1,10 @@
+import pytest
+from pydantic import ValidationError
+
+from backend.api.routes.adventures.editing.schemas import (
+    EntityCreateRequest,
+    EntityUpdateRequest,
+)
 from backend.engine.media.image_prompt_context import (
     MAX_APPEARANCE_LENGTH,
     MAX_PLOT_CONTEXT_LENGTH,
@@ -67,7 +74,7 @@ def test_protagonist_prompt_without_plot_has_no_context():
 
 def test_clean_appearance_collapses_whitespace_and_clips():
     # Act
-    cleaned = clean_appearance("  tall,\n  scarred   face " + "x" * 200)
+    cleaned = clean_appearance("  tall,\n  scarred   face " + "x" * 400)
 
     # Assert
     assert cleaned is not None
@@ -75,6 +82,46 @@ def test_clean_appearance_collapses_whitespace_and_clips():
     assert len(cleaned) == MAX_APPEARANCE_LENGTH
     assert clean_appearance("   ") is None
     assert clean_appearance(None) is None
+
+
+def test_appearance_limit_is_300_characters():
+    # Arrange
+    exact = "a" * 300
+    too_long = "b" * 301
+
+    # Act
+    kept = clean_appearance(exact)
+    clipped = clean_appearance(too_long)
+
+    # Assert
+    assert MAX_APPEARANCE_LENGTH == 300
+    assert kept == exact
+    assert clipped is not None
+    assert len(clipped) == 300
+
+
+@pytest.mark.parametrize("schema", [EntityUpdateRequest, EntityCreateRequest])
+def test_editor_entity_schemas_accept_300_char_appearance(schema):
+    # Arrange
+    base = (
+        {"target_type": "object", "target_id": "LAMP"}
+        if schema is EntityUpdateRequest
+        else {
+            "entity_id": "LAMP",
+            "entity_type": "OBJECT",
+            "scene_id": "HALL",
+            "name": "Lamp",
+            "description": "A brass lamp.",
+        }
+    )
+
+    # Act
+    accepted = schema(**base, appearance="a" * 300)
+
+    # Assert
+    assert accepted.appearance == "a" * 300
+    with pytest.raises(ValidationError):
+        schema(**base, appearance="a" * 301)
 
 
 def test_npc_and_object_prompts_include_appearance():

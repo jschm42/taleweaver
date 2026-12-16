@@ -516,7 +516,7 @@ const isFormInvalid = computed(() => {
   const personaInvalid = (localForm.value.goal || '').length > 200 ||
          (localForm.value.character || '').length > 200
   const teaserInvalid = (localForm.value.teaser || '').length > 300 ||
-         (localForm.value.appearance || '').length > 100
+         (localForm.value.appearance || '').length > 300
   const hasEditableId = props.isCreateEntityMode || (props.context && ['npc', 'object', 'scene'].includes(props.context.type))
   const currentIdVal = (localForm.value.entity_id || '').trim().toUpperCase()
   const isUnchangedLegacy = !props.isCreateEntityMode && currentIdVal === originalEntityId.value

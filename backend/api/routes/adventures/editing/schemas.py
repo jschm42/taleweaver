@@ -34,7 +34,7 @@ class EntityUpdateRequest(BaseModel):
     # NPC TTS voice; an empty string clears it so the voice is cast automatically.
     voice: Optional[str] = None
     # Visual keywords for image prompts; maps to ``cover_appearance`` for the cover.
-    appearance: Optional[str] = Field(default=None, max_length=100)
+    appearance: Optional[str] = Field(default=None, max_length=300)
     npc_type: Optional[str] = None
     is_killable: Optional[bool] = None
     item_type: Optional[str] = None
@@ -222,7 +222,7 @@ class EntityCreateRequest(BaseModel):
     scene_id: str
     name: str
     description: str
-    appearance: Optional[str] = Field(default=None, max_length=100)
+    appearance: Optional[str] = Field(default=None, max_length=300)
     image_url: Optional[str] = None
     item_type: Optional[str] = None
     is_portable: Optional[bool] = None

@@ -31,7 +31,7 @@ class AdventureTemplate(Base, TimestampMixin):
     title: Mapped[str] = mapped_column(String(50), nullable=False)
     teaser: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
     cover_appearance: Mapped[Optional[str]] = mapped_column(
-        String(100), nullable=True
+        String(300), nullable=True
     )  # Visual keywords for the cover image
     version: Mapped[Optional[str]] = mapped_column(String(15), nullable=True)
     language: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)

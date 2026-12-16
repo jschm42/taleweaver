@@ -38,7 +38,7 @@ class HeroPresetSchema(WorldBaseSchema):
     character: str = Field(default="", description="Personality and quirks, max 200 characters.")
     appearance: str = Field(
         default="",
-        description="Comma-separated English visual keywords for the portrait, max 100 characters.",
+        description="Comma-separated English visual keywords for the portrait, max 300 characters.",
     )
     tags: list[str] = Field(
         default=[],
