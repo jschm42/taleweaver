@@ -66,13 +66,12 @@ General configuration, narrative constraints, and gameplay settings.
 | `title` | `string` | The title of the adventure. |
 | `teaser` | `string` | A short, atmospheric hook/summary (max 300 chars). |
 | `context` | `string` | Foundational world-building lore and background for the AI Game Master. |
-| `plot` | `string` | Compact plot overview and story milestones for AI narrative consistency. |
+| `plot` | `string` | The author's overview of the whole arc, used by the AI authoring tools. Never sent to the Game Master (only as a fallback while `premise` is empty); chapter secrets belong in `sequences[].gm_brief` (secret Game Master notes for that chapter only). |
 | `rules` | `string` | Special world rules (e.g. "Magic requires physical sacrifice", "NPCs cannot be harmed"). |
 | `completed_condition` | `string` | Custom condition defining game victory (defaults to all main quests in RPG mode). |
 | `gameover_condition` | `string` | Custom condition defining game over (defaults to player HP <= 0 in RPG mode). |
-| `original_prompt` | `string` | The full story text (Story Idea) used during generation. The Game Master receives it as WORLD CONTEXT when there is no GM summary or `use_gm_summary` is `false`. |
-| `gm_summary` | `string` | Optional GM summary: the story text condensed by the small model (about 500 tokens, at most 5000 characters) with all secrets and twists kept. Written once on generation or import when missing, editable in the editor (Overview → Story). Sent to the Game Master as WORLD CONTEXT instead of `original_prompt`. Empty or absent: the full `original_prompt` is used automatically. |
-| `use_gm_summary` | `boolean` | Default `true`. `false` sends the full `original_prompt` to the Game Master even when a GM summary exists. |
+| `original_prompt` | `string` | The full story text (Story Idea) used during generation. Informational only: the Game Master never receives it. |
+| `premise` | `string` | The Game Master's setting frame for the whole game (at most 2000 characters): world, era, tone, starting situation and goal, characters known from the start, no twists. Sent with every turn instead of the plot. Written by the World-Builder; an import without one drafts it once from `plot` and the chapter titles. Empty: the Game Master falls back to `plot`. See [gm_context.md](gm_context.md). Older files may carry `gm_summary` / `use_gm_summary`; they are ignored. |
 | `image_url` | `string` | Relative path (`assets/...`) or canonical URL (`/data/...`) to the cover visual. |
 | `rule_enforcement_mode` | `string` | `"rpg"` (strict mechanics & dice checks), `"story"` (streamlined mechanics), or `"chat"` (pure narrative). |
 | `time_per_turn` | `number` | In-game minutes that pass after every narrated player message (the narration tick, default: 5). Scripts can override it per session with `tw.time.set_minutes_per_tick()`. |
@@ -318,6 +317,7 @@ Narrative and mechanical objectives.
 | `goal` | `string` | Concrete completion requirement for the logic engine. |
 | `is_main` | `boolean` | `true` for main story objectives; `false` for side quests. |
 | `exp_reward` | `number` | Experience points granted to the protagonist upon completion. |
+| `sequence_id` | `string` | Optional `id` of the chapter (`sequences` entry) the quest belongs to. The Game Master sees the quest from that chapter on (linear progression) or only while it is active (dynamic). Empty or unknown: adventure-wide. |
 
 ---
 
@@ -331,6 +331,7 @@ Achievements players can unlock through specific actions.
 | `title` | `string` | Achievement display title. |
 | `tier` | `string` | Achievement rank: `"bronze"`, `"silver"`, or `"gold"`. |
 | `requirement` | `string` | Exact trigger condition evaluated during turn execution. |
+| `sequence_id` | `string` | Optional chapter the award belongs to; same visibility as for quests. |
 
 ---
 

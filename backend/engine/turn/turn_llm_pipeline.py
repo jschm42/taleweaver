@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 import time
 from dataclasses import dataclass
@@ -11,7 +10,6 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from backend.core import prompts
 from backend.core.llm_logger import log_structured_event
-from backend.engine.adventures.gm_summary import world_context_for_adventure
 from backend.engine.conversations.relations import relations_prompt_block
 from backend.engine.party.party_prompt import companion_prompt_block
 from backend.engine.rules.container_contents import contained_item_ids
@@ -25,14 +23,15 @@ from backend.engine.rules.soft_rules import (
 )
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.memory_manager import MemoryManager
+from backend.engine.turn.gm_context import build_gm_static_context
 from backend.engine.turn.turn_context_helpers import (
     TECHNICAL_TURN_INSTRUCTION,
     apply_entity_overrides,
     bable_fish_instruction,
     orient_exits,
     resolve_model_settings,
-    resolve_sequence_guidance,
 )
+from backend.engine.turn.unlock_rules_prompt import build_unlock_rules_prompt_block
 from backend.engine.world.sections import region_line
 from backend.models.chat import ChatMessage
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
@@ -90,93 +89,6 @@ class TurnLlmContextBuilder:
 
     def __init__(self, manager: Any):
         self.manager = manager
-
-    @staticmethod
-    def _is_entity_locked_by_requirements(entity: WorldEntity, overrides: dict[str, Any]) -> bool:
-        state_locked = (
-            (overrides.get(entity.id) or {}).get("locked") if isinstance(overrides, dict) else None
-        )
-        if isinstance(state_locked, bool):
-            return state_locked
-
-        metadata = dict(getattr(entity, "metadata_json", None) or {})
-        return bool(
-            str(metadata.get("code_to_unlock") or "").strip()
-            or str(metadata.get("item_to_unlock") or "").strip()
-            or str(metadata.get("rule_to_unlock") or "").strip()
-        )
-
-    def _build_global_unlock_rules_prompt_block(
-        self,
-        all_entities: list[WorldEntity],
-        all_exits: list[WorldExit],
-        all_scenes: list[WorldScene],
-        overrides: dict[str, Any],
-    ) -> str:
-        scene_label_map = {str(scene.id): str(scene.label or scene.id) for scene in all_scenes}
-
-        container_rules: list[dict[str, str]] = []
-        for ent in all_entities:
-            if str(getattr(ent, "entity_type", "") or "").upper() != "OBJECT":
-                continue
-            if str(getattr(ent, "item_type", "") or "").upper() != "CONTAINER":
-                continue
-            if not self._is_entity_locked_by_requirements(ent, overrides):
-                continue
-
-            metadata = dict(getattr(ent, "metadata_json", None) or {})
-            rule_to_unlock = str(metadata.get("rule_to_unlock") or "").strip()
-            if not rule_to_unlock:
-                continue
-
-            scene_id = str(getattr(ent, "current_scene_id", "") or "")
-            container_rules.append(
-                {
-                    "entity_id": str(ent.id or "").strip(),
-                    "name": str(ent.name or ent.id or "container").strip(),
-                    "scene_id": scene_id,
-                    "scene_label": scene_label_map.get(scene_id, scene_id),
-                    "rule_to_unlock": rule_to_unlock,
-                }
-            )
-
-        exit_rules: list[dict[str, str]] = []
-        for ex in all_exits:
-            if not bool(getattr(ex, "is_locked", False)):
-                continue
-            rule_to_unlock = str(getattr(ex, "rule_to_unlock", "") or "").strip()
-            if not rule_to_unlock:
-                continue
-
-            from_scene_id = str(getattr(ex, "from_scene_id", "") or "")
-            to_scene_id = str(getattr(ex, "to_scene_id", "") or "")
-            exit_rules.append(
-                {
-                    "from_scene_id": from_scene_id,
-                    "from_scene_label": scene_label_map.get(from_scene_id, from_scene_id),
-                    "to_scene_id": to_scene_id,
-                    "to_scene_label": scene_label_map.get(to_scene_id, to_scene_id),
-                    "label": str(getattr(ex, "label", "") or "").strip(),
-                    "rule_to_unlock": rule_to_unlock,
-                }
-            )
-
-        if not container_rules and not exit_rules:
-            return ""
-
-        payload = {
-            "containers": container_rules,
-            "exits": exit_rules,
-        }
-
-        return (
-            "\n\nGLOBAL SOFT UNLOCK RULES (ADVENTURE-WIDE):\n"
-            "- These locks may be unlocked from ANY scene when the player's action clearly fulfills the rule this turn.\n"
-            "- For container unlocks, emit `updated_entities` with the exact `entity_id` and `locked=false`.\n"
-            "- For exit unlocks, emit `updated_exits` with exact `from_scene_id`, `to_scene_id`, and `is_locked=false`.\n"
-            "- Do not unlock speculatively; only unlock when the action actually satisfies the rule.\n"
-            f"RULE_LOCKS_JSON: {json.dumps(payload, ensure_ascii=False, separators=(',', ':'))}"
-        )
 
     async def _load_recent_history(self) -> list[dict[str, str]]:
         hist_res = await self.manager.db.execute(
@@ -279,16 +191,16 @@ class TurnLlmContextBuilder:
         ]
 
     def _build_static_prompt(self) -> str:
-        state = self.manager.state
         adventure = self.manager.adventure
-        walkthrough, end_condition = resolve_sequence_guidance(adventure, state)
+        gm = build_gm_static_context(adventure, self.manager.state)
         return MemoryManager.build_static_prompt(
-            world_context_for_adventure(adventure),
-            plot=state.plot or adventure.plot,
-            rules=state.rules or adventure.rules,
-            walkthrough=walkthrough,
-            completed_condition=end_condition,
-            gameover_condition=state.gameover_condition or adventure.gameover_condition,
+            gm.premise,
+            story_so_far=gm.story_so_far,
+            chapter=gm.chapter,
+            rules=gm.rules,
+            walkthrough=gm.walkthrough,
+            completed_condition=gm.completed_condition,
+            gameover_condition=gm.gameover_condition,
             is_adventure_generator=adventure.is_adventure_generator,
             age_rating=getattr(adventure, "age_rating", None),
             content_guidelines=getattr(adventure, "content_guidelines", None),
@@ -378,11 +290,12 @@ class TurnLlmContextBuilder:
         world = await self._load_world()
         visible, hidden = self._partition_scene_entities(world.all_entities)
         await self._remember_scene_npcs(visible)
-        global_unlock_rules_prompt_block = self._build_global_unlock_rules_prompt_block(
-            all_entities=world.all_entities,
-            all_exits=world.all_exits,
-            all_scenes=world.all_scenes,
-            overrides=self.manager.state.entity_states or {},
+        global_unlock_rules_prompt_block = build_unlock_rules_prompt_block(
+            world.all_entities,
+            world.all_exits,
+            world.all_scenes,
+            self.manager.state.entity_states or {},
+            self.manager.state.current_scene_id,
         )
         db_duration = time.perf_counter() - db_start
         logger.debug("[Turn %s] LLM Context DB prep took %.4fs", self.manager.game_id, db_duration)

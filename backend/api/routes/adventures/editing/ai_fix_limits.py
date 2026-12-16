@@ -16,6 +16,7 @@ _FIELD_LIMITS: dict[tuple[str, str], int] = {
     ("adventure", "title"): 50,
     ("adventure", "teaser"): 300,
     ("adventure", "plot"): 5000,
+    ("adventure", "premise"): 2000,
     ("adventure", "rules"): 5000,
     ("adventure", "tts_director_notes"): 5000,
     ("adventure", "intro_text"): 20000,

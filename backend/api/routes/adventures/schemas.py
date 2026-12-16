@@ -7,7 +7,7 @@ from backend.core.content_rating import normalize_age_rating, normalize_content_
 from backend.core.content_rules import CONTENT_GUIDELINES_MAX_LENGTH, normalize_content_guidelines
 from backend.core.narrator_voices import normalize_voice
 from backend.core.ui_theme import normalize_ui_theme
-from backend.models.adventure_template import GM_SUMMARY_MAX_LENGTH, ORIGINAL_PROMPT_MAX_LENGTH
+from backend.models.adventure_template import ORIGINAL_PROMPT_MAX_LENGTH, PREMISE_MAX_LENGTH
 from backend.schemas.adventure import AdventureTemplateDebugResponse
 
 
@@ -28,8 +28,7 @@ class CreateAdventureTemplatePayload(BaseModel):
     content_warnings: list[str] = Field(default_factory=list)
     language: Optional[str] = None
     original_prompt: Optional[str] = None
-    gm_summary: Optional[str] = Field(default=None, max_length=GM_SUMMARY_MAX_LENGTH)
-    use_gm_summary: bool = True
+    premise: Optional[str] = Field(default=None, max_length=PREMISE_MAX_LENGTH)
     intro_text: Optional[str] = None
     rule_enforcement_mode: Optional[Literal["rpg", "story", "chat"]] = "rpg"
     sequence_progression_mode: Optional[Literal["linear", "dynamic"]] = "linear"
@@ -360,8 +359,7 @@ class AdventureTemplateResponse(BaseModel):
     fast_travel_enabled: bool = True
     ui_theme: Optional[dict[str, Any]] = None
     original_prompt: Optional[str] = None
-    gm_summary: Optional[str] = None
-    use_gm_summary: bool = True
+    premise: Optional[str] = None
     sequences: Optional[list[dict[str, Any]]] = None
     quests: Optional[list[dict[str, Any]]] = None
     awards: Optional[list[dict[str, Any]]] = None
@@ -733,8 +731,7 @@ class AdventureTemplateUpdate(BaseModel):
     language: Optional[str] = None
     intro_text: Optional[str] = None
     original_prompt: Optional[str] = None
-    gm_summary: Optional[str] = Field(default=None, max_length=GM_SUMMARY_MAX_LENGTH)
-    use_gm_summary: Optional[bool] = None
+    premise: Optional[str] = Field(default=None, max_length=PREMISE_MAX_LENGTH)
     rule_enforcement_mode: Optional[Literal["rpg", "story", "chat"]] = None
     sequence_progression_mode: Optional[Literal["linear", "dynamic"]] = None
     dynamic_generation: Optional[dict[str, Any]] = None
@@ -988,15 +985,16 @@ class TemplateFieldGenerationResponse(BaseModel):
     generated_text: str
 
 
-class GMSummaryGenerationRequest(BaseModel):
-    """Draft request for a GM summary; unsaved editor values win over the stored ones."""
+class PremiseGenerationRequest(BaseModel):
+    """Draft request for a premise; unsaved editor values win over the stored ones. The source
+    is the plot and the chapters, never the story text (docs/specs/gm_context.md)."""
 
     title: Optional[str] = None
-    original_prompt: Optional[str] = Field(default=None, max_length=ORIGINAL_PROMPT_MAX_LENGTH)
+    plot: Optional[str] = Field(default=None, max_length=5000)
     language: Optional[str] = None
 
 
-class GMSummaryGenerationResponse(BaseModel):
+class PremiseGenerationResponse(BaseModel):
     generated_text: str
 
 

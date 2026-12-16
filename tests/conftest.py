@@ -218,13 +218,13 @@ def _patch_external_generation_and_media(monkeypatch, request):
         raising=False,
     )
 
-    # Generation and imports condense the story text into a GM summary with the small model.
-    async def _no_gm_summary(*args, **kwargs):
+    # Generation and imports draft a missing premise from the plot with the small model.
+    async def _no_premise(*args, **kwargs):
         return ""
 
     monkeypatch.setattr(
-        "backend.engine.adventures.gm_summary.generate_gm_summary",
-        _no_gm_summary,
+        "backend.engine.adventures.premise.generate_premise",
+        _no_premise,
         raising=False,
     )
 

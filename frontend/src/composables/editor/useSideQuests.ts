@@ -68,6 +68,7 @@ export function useSideQuests(editor: EditorContext): SideQuests {
       required_scene_id: '',
       required_defeated_npc_id: '',
       guard_expression: '',
+      sequence_id: '',
     }
   }
 
@@ -85,6 +86,7 @@ export function useSideQuests(editor: EditorContext): SideQuests {
       required_scene_id: quest.required_scene_id || '',
       required_defeated_npc_id: quest.required_defeated_npc_id || '',
       guard_expression: quest.guard_expression || quest.completion_guard_expression || '',
+      sequence_id: quest.sequence_id || '',
     }
   }
 

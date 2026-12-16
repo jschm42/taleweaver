@@ -159,6 +159,7 @@ def _build_sequences_requirement(
             "  * `title`: evocative title of the chapter\n"
             "  * `description`: atmospheric lore and narrative premise for this chapter (max 250 characters). CRITICAL: This text is shown directly to the player in the chapter banner! It must ONLY describe the narrative atmosphere or situation without spoiling ANY puzzles, twists, codes, or solutions! NEVER put walkthrough steps or solutions here.\n"
             "  * `walkthrough`: the DEDICATED, step-by-step walkthrough and puzzle solutions specifically for this sequence! How the player overcomes this chapter's obstacles, finds keys/codes, interacts with NPCs, and reaches the sequence objective. All puzzle solutions and steps belong strictly here.\n"
+            "  * `gm_brief`: secret Game Master notes for THIS chapter only: what is true now, hidden motives, the twist that may be revealed here. The Game Master only sees the active chapter's brief, so later twists go into later chapters' briefs.\n"
             "  * `end_condition`: technical or narrative condition to complete this sequence and unlock the next sequence (e.g. 'The player unlocks the iron gate with the brass key and enters the sewer tunnels')\n"
             "  * DETERMINISTIC HARD RULES (optional completion triggers, populate where applicable for clear mechanical progression):\n"
             "    - `required_item_id`: ID of an existing item the protagonist must obtain to complete this sequence (e.g. 'BRASS_KEY'). Empty string if no item trigger.\n"
@@ -204,7 +205,8 @@ def _build_sequences_requirement(
         ]
         req_info = f" [Hard Rules: {', '.join(reqs)}]" if reqs else ""
         end_cond = f" [End Condition: {s.get('end_condition')}]" if s.get("end_condition") else ""
-        seq_text += f"[{s.get('order', 0)}] {s.get('title', 'Unknown')}: {s.get('description', '')}{end_cond}{req_info}\n"
+        brief = f" [GM Brief: {s.get('gm_brief')}]" if s.get("gm_brief") else ""
+        seq_text += f"[{s.get('order', 0)}] {s.get('title', 'Unknown')}: {s.get('description', '')}{end_cond}{brief}{req_info}\n"
 
     seq_text += (
         "\nCRITICAL REQUIREMENT FOR SEQUENCES:\n"
@@ -215,6 +217,7 @@ def _build_sequences_requirement(
         "  * `title`: chapter title\n"
         "  * `description`: atmospheric lore and narrative premise for this chapter (shown to player in chapter banner; strictly NO spoilers, solutions, or walkthrough steps)\n"
         "  * `walkthrough`: DEDICATED step-by-step walkthrough and puzzle solutions specifically for this sequence. All puzzle answers and steps belong strictly here.\n"
+        "  * `gm_brief`: secret Game Master notes for this chapter only (what is true now, the twist it may reveal); keep the user's brief when one is given\n"
         "  * `end_condition`: condition that triggers transition to the next sequence\n"
         "  * `required_item_id`: ID of item protagonist must obtain (or empty string)\n"
         "  * `required_scene_id`: ID of scene protagonist must enter (or empty string)\n"

@@ -27,7 +27,7 @@ from backend.core.narrator_voices import narrator_voice_rules
 from backend.core.prose_craft import PROSE_CRAFT_RULES
 from backend.engine.interaction.llm_intents import MechanicsIntent
 from backend.engine.sessions.memory_manager import MemoryManager
-from backend.engine.turn.turn_context_helpers import resolve_sequence_guidance
+from backend.engine.turn.gm_context import build_gm_static_context
 from backend.engine.turn.turn_prompt_layout import format_recent_narration
 
 CHARS_PER_TOKEN = 4
@@ -212,28 +212,26 @@ def _non_empty(parts: Sequence[PromptPart]) -> tuple[PromptPart, ...]:
 
 def static_prompt_fields(adventure: Any, state: Any) -> list[PromptPart]:
     """The texts ``TurnLlmContextBuilder`` inserts into the static GM prompt."""
-    walkthrough, end_condition = resolve_sequence_guidance(adventure, state)
-    plot = getattr(state, "plot", None) or adventure.plot
-    rules = getattr(state, "rules", None) or adventure.rules
-    gameover = getattr(state, "gameover_condition", None) or adventure.gameover_condition
+    gm = build_gm_static_context(adventure, state)
     fields = [
-        PromptPart("story_text", "Story text (original prompt)", adventure.original_prompt or ""),
-        PromptPart("plot", "Plot", plot or "Explore and survive."),
-        PromptPart("rules", "Adventure rules", rules or "Standard RPG rules apply."),
+        PromptPart("premise", "Premise", gm.premise or "Explore and survive."),
+        PromptPart("story_so_far", "Story so far (finished chapters)", gm.story_so_far),
+        PromptPart("chapter", "Current chapter (description, GM brief)", gm.chapter),
+        PromptPart("rules", "Adventure rules", gm.rules or "Standard RPG rules apply."),
         PromptPart(
             "walkthrough",
             "Walkthrough (active chapter guidance)",
-            walkthrough or "No specific walkthrough guidance available.",
+            gm.walkthrough or "No specific walkthrough guidance available.",
         ),
         PromptPart(
             "completed_condition",
             "Win condition",
-            end_condition or "No specific win condition set.",
+            gm.completed_condition or "No specific win condition set.",
         ),
         PromptPart(
             "gameover_condition",
             "Game over condition",
-            gameover or "No specific game over condition set.",
+            gm.gameover_condition or "No specific game over condition set.",
         ),
         PromptPart(
             "content_rules",

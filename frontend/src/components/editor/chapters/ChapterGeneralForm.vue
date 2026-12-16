@@ -75,8 +75,14 @@ function toReward(value: string | number | null): number {
         aria-label="Chapter ID"
       />
     </UiField>
-    <UiField label="Description" hint="What happens in this chapter; story backdrop for the Game Master.">
+    <UiField label="Description" hint="The chapter's situation, shown to the player in the chapter banner. No spoilers.">
       <UiTextarea v-model="chapter.description" :rows="3" />
+    </UiField>
+    <UiField
+      label="GM brief (secret)"
+      hint="What is true in this chapter and the twist it may reveal. Only the Game Master sees it, and only while this chapter is active; later twists go into later chapters."
+    >
+      <UiTextarea v-model="chapter.gm_brief" :rows="3" />
     </UiField>
     <UiField label="Game Master walkthrough" hint="Solution steps for this chapter.">
       <UiTextarea v-model="chapter.walkthrough" :rows="2" />

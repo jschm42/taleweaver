@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { Plus, ScrollText, Sparkles } from 'lucide-vue-next'
 import { useEditor } from '@/composables/editor/editorContext'
+import { chapterOptions } from '@/composables/editor/useChapters'
 import { useEntityReferences } from '@/composables/editor/useEntityReferences'
 import { useSideQuests, type Quest } from '@/composables/editor/useSideQuests'
 import { useConfirm } from '@/composables/useDialogs'
@@ -18,6 +19,7 @@ const editor = useEditor()
 const regionOptions = computed(() =>
   sectionsOf(editor.debugData?.adventure).map((s) => ({ value: s.id, label: s.label })),
 )
+const chapters = computed(() => chapterOptions((editor.adventure as Record<string, unknown> | null)?.sequences))
 const confirm = useConfirm()
 const list = useSideQuests(editor)
 const references = useEntityReferences(editor)
@@ -113,6 +115,7 @@ async function remove(quest: Quest): Promise<void> {
       :generating-quest="list.isGeneratingQuest.value"
       :generating-description="list.isGeneratingDescription.value"
       :region-options="regionOptions"
+      :chapter-options="chapters"
       @save="save"
       @draft-quest="redraft"
       @draft-description="list.draftDescription(draft)"

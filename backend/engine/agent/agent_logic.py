@@ -42,7 +42,7 @@ from backend.engine.agent.agent_world_view import (
 )
 from backend.engine.interaction.fast_travel_plan import load_travel_plan
 from backend.engine.turn.turn_context_helpers import (
-    _find_active_sequence,
+    find_active_sequence,
     resolve_sequence_guidance,
 )
 from backend.engine.turn.turn_llm_pipeline import TurnLlmContextBuilder
@@ -210,7 +210,7 @@ def _build_agent_objective_and_walkthrough(
         return objective, walkthrough_text
 
     seq_walkthrough, _ = resolve_sequence_guidance(adventure, state)
-    active_seq = _find_active_sequence(adventure, state)
+    active_seq = find_active_sequence(adventure, state)
     seq_title = ""
     if active_seq:
         seq_title = active_seq.get("title") or active_seq.get("name") or ""

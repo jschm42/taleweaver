@@ -1,17 +1,25 @@
 <script setup lang="ts">
 import FormTextField from '@/components/editor/overview/FormTextField.vue'
+import OverviewPremiseField from '@/components/editor/overview/OverviewPremiseField.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 
-/** The hidden plot, the world's special rules and the opening text. */
+/**
+ * The premise the Game Master gets, the author's plot overview, the world's special rules and
+ * the opening text (docs/specs/gm_context.md).
+ */
 </script>
 
 <template>
-  <UiCard title="Story" description="Only the Game Master sees the plot and rules; players see the intro once at the start.">
+  <UiCard
+    title="Story"
+    description="The Game Master gets the premise, the rules and the active chapter (with its GM brief), never the whole plot. Players see the intro once at the start."
+  >
     <div class="space-y-6">
+      <OverviewPremiseField />
       <FormTextField
         field="plot"
-        label="Plot"
-        hint="Main plotline, hidden goals and core narrative. Reference entities with ##ID."
+        label="Plot (author overview)"
+        hint="The whole arc for you and the AI tools; the Game Master never sees it. Put chapter secrets into each chapter's GM brief. Reference entities with ##ID."
         placeholder="The main plotline, hidden goals, and core narrative..."
         :rows="8"
         generatable
