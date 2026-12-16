@@ -87,7 +87,7 @@ def orient_exits(db_exits: list[WorldExit], current_scene_id: str) -> list[World
     return exits
 
 
-def _find_active_sequence(adventure: Any, state: Any) -> dict | None:
+def find_active_sequence(adventure: Any, state: Any) -> dict | None:
     sequences = getattr(adventure, "sequences", None) or []
     ordered = sorted(sequences, key=lambda seq: seq.get("order", 1))
     for index, seq in enumerate(ordered):
@@ -114,7 +114,7 @@ def resolve_sequence_guidance(adventure: Any, state: Any) -> tuple[str, str]:
     """Returns (walkthrough, end_condition) for the active sequence (chapter)."""
     walkthrough = ""
     end_condition = state.completed_condition or adventure.completed_condition
-    active_seq = _find_active_sequence(adventure, state)
+    active_seq = find_active_sequence(adventure, state)
     if active_seq is not None:
         walkthrough = active_seq.get("walkthrough", "")
         end_condition = _sequence_end_condition(active_seq)

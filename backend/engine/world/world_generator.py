@@ -32,7 +32,7 @@ from backend.core.config import settings
 from backend.core.llm_logger import log_structured_event
 from backend.core.llm_router import GameMasterLLM
 from backend.core.style_catalog import resolve_tone_instruction
-from backend.engine.adventures import gm_summary
+from backend.engine.adventures import premise
 from backend.engine.blueprint import Blueprint, apply_blueprint, prepare_blueprint
 
 # --- Re-exports so existing imports stay valid ---
@@ -660,12 +660,13 @@ def _apply_blueprint_to_manifest(
     )
 
 
-async def _store_gm_summary(db: AsyncSession, template_id: str, user: User) -> None:
-    """Condenses the story text into the GM summary; a failure never fails the generation."""
+async def _store_missing_premise(db: AsyncSession, template_id: str, user: User) -> None:
+    """Drafts the premise from the plot when the World-Builder wrote none; a failure never fails
+    the generation."""
     adventure = await db.get(AdventureTemplate, template_id)
     if adventure is None:
         return
-    if await gm_summary.store_generated_gm_summary(db, adventure, user):
+    if await premise.store_generated_premise(db, adventure, user):
         await db.commit()
 
 
@@ -1039,7 +1040,7 @@ class WorldGenerator:
             source_assets=cover_source_assets,
             status_callback=status_callback,
         )
-        await _store_gm_summary(db, template_id, user)
+        await _store_missing_premise(db, template_id, user)
 
         log_structured_event(
             "adventure.generation.world_applied",

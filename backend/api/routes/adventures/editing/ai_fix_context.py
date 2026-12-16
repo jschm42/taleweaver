@@ -108,6 +108,7 @@ def _summarize_world_for_fix(payload: Any) -> dict[str, Any]:
         "title",
         "teaser",
         "plot",
+        "premise",
         "rules",
         "intro_text",
         "tts_director_notes",

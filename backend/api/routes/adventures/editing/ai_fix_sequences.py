@@ -57,6 +57,7 @@ def sequence_detail(seq: dict[str, Any]) -> dict[str, Any]:
     detail.update(
         description=_short(seq.get("description"), _DETAIL_TEXT_LIMIT),
         walkthrough=_short(seq.get("walkthrough"), _DETAIL_TEXT_LIMIT),
+        gm_brief=_short(seq.get("gm_brief"), _DETAIL_TEXT_LIMIT),
         end_condition=_short(seq.get("end_condition"), _DETAIL_TEXT_LIMIT),
         on_start_sequence_text=_short(seq.get("on_start_sequence_text"), _OUTLINE_TEXT_LIMIT),
         on_end_sequence_text=_short(seq.get("on_end_sequence_text"), _OUTLINE_TEXT_LIMIT),

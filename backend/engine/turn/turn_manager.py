@@ -34,6 +34,7 @@ from backend.engine.agent.agent_commands import (
 from backend.engine.turn.after_narration import run_after_narration
 from backend.engine.turn.fast_travel import handle_fast_travel, is_fast_travel_command
 from backend.engine.turn.game_clock_flow import tick_after_narration
+from backend.engine.turn.gm_context import region_scenes
 from backend.engine.turn.history_compression_window import messages_to_compress
 from backend.engine.turn.story_continuation import (
     CONTINUE_STORY_COMMAND,
@@ -1721,7 +1722,9 @@ class GameTurnManager:
             reduced_quests = self._build_chat_progression_quests()
             reduced_awards = self._build_chat_progression_awards(mechanics_awards)
             reduced_npcs = self._build_chat_progression_npcs(entities)
-            reduced_scenes = self._build_chat_progression_scenes(all_scenes)
+            reduced_scenes = self._build_chat_progression_scenes(
+                region_scenes(all_scenes, self.state.current_scene_id, exits)
+            )
             reduced_exits = self._build_chat_progression_exits(exits)
             locked_containers = self._build_chat_progression_locked_containers(
                 entities, self.state.entity_states or {}

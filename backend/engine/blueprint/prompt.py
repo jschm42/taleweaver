@@ -137,6 +137,7 @@ def blueprint_sequences(blueprint: Blueprint) -> list[dict[str, Any]]:
                 "description": description[:500],
                 "walkthrough": walkthrough or description,
                 "end_condition": values.get("end_condition") or "Complete the sequence objectives.",
+                "gm_brief": values.get("gm_brief", ""),
                 "required_item_id": values.get("required_item_id", ""),
                 "required_scene_id": values.get("required_scene_id", ""),
                 "required_defeated_npc_id": values.get("required_defeated_npc_id", ""),

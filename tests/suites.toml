@@ -79,6 +79,8 @@ description = "Turn pipeline: Pass 1/1.5/2, guardrails, narration, quests, clock
 tests = [
     "test_game_loop.py",
     "test_prompt_token_budget.py",
+    "test_gm_context.py",
+    "test_gm_context_authoring.py",
     "test_guardrails_behaviour.py",
     "test_prompts_guardrails.py",
     "test_turn_*.py",
@@ -373,7 +375,7 @@ tests = [
     "test_character_library.py",
     "test_library_heroes.py",
     "test_character_generation.py",
-    "test_gm_summary.py",
+    "test_premise.py",
 ]
 sources = [
     "backend/engine/characters/*",
@@ -400,7 +402,7 @@ sources = [
     "backend/api/routes/adventures/imports.py",
     "backend/api/routes/adventures/manifest_export.py",
     "backend/api/routes/adventures/cloning.py",
-    "backend/api/routes/adventures/gm_summary_routes.py",
+    "backend/api/routes/adventures/premise_routes.py",
     "backend/api/routes/adventures/session_*.py",
     "backend/api/routes/adventures/expansion_routes.py",
     "backend/api/routes/adventures/sessions.py",

@@ -17,8 +17,7 @@ export interface Adventure {
   content_warnings?: string[]
   content_guidelines?: string | null
   original_prompt?: string
-  gm_summary?: string
-  use_gm_summary?: boolean
+  premise?: string
   rule_enforcement_mode: 'rpg' | 'story' | 'chat'
   time_per_turn: number
   pacing_minutes?: number
@@ -82,8 +81,7 @@ export interface AdventureFormData {
   copyright: string
   license: string
   original_prompt: string
-  gm_summary?: string
-  use_gm_summary?: boolean
+  premise?: string
   rule_enforcement_mode: 'rpg' | 'story' | 'chat'
   time_per_turn: number
   pacing_minutes?: number
@@ -233,19 +231,20 @@ export const adventureService = {
     return res.json()
   },
 
-  async generateGmSummary(adventureId: string, data: {
+  /** Drafts the Game Master's premise from the plot (never from the story text). */
+  async generatePremise(adventureId: string, data: {
     title?: string
-    original_prompt?: string
+    plot?: string
     language?: string
   }): Promise<{ generated_text: string }> {
-    const res = await fetch(`${API_BASE}/adventures/${adventureId}/generate-gm-summary`, {
+    const res = await fetch(`${API_BASE}/adventures/${adventureId}/generate-premise`, {
       method: 'POST',
       headers: authHeaders(true),
       body: JSON.stringify(data),
     })
     if (!res.ok) {
       const respData = await res.json().catch(() => ({}))
-      throw new Error(respData.detail || 'Failed to generate the GM summary.')
+      throw new Error(respData.detail || 'Failed to generate the premise.')
     }
     return res.json()
   },

@@ -16,6 +16,7 @@ def _empty_adventure(**overrides):
             "teaser": "A teaser",
             "rules": "x" * 200,
             "plot": "Plot",
+            "premise": "Premise",
             "intro_text": "Intro",
             "walkthrough": "x" * 100,
             "completed_condition": "Done",

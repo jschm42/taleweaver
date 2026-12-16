@@ -662,6 +662,14 @@ class SequenceSchema(WorldBaseSchema):
             "It must NEVER reveal spoilers, puzzle solutions, walkthrough steps, codes, or secrets."
         ),
     )
+    gm_brief: Optional[str] = Field(
+        default="",
+        description=(
+            "Secret Game Master notes for THIS chapter only: what is true now, hidden motives "
+            "and the twist that may be revealed in this chapter. Never shown to the player. "
+            "Facts of later chapters belong in their own gm_brief."
+        ),
+    )
     walkthrough: Optional[str] = Field(
         default="",
         description=(
@@ -783,6 +791,13 @@ class QuestSchema(WorldBaseSchema):
         default="",
         description="Deterministic Python boolean expression evaluated against tw context. Quest only completes when True.",
     )
+    sequence_id: Optional[str] = Field(
+        default="",
+        description=(
+            "Optional `id` of the chapter (sequence) this quest belongs to. The Game Master only "
+            "sees quests of the current and earlier chapters. Empty = adventure-wide."
+        ),
+    )
     section_id: Optional[str] = Field(
         default="",
         description=(
@@ -819,6 +834,13 @@ class AwardTemplateSchema(WorldBaseSchema):
     guard_expression: Optional[str] = Field(
         default="",
         description="Deterministic Python boolean expression evaluated against tw context. Award is granted when True.",
+    )
+    sequence_id: Optional[str] = Field(
+        default="",
+        description=(
+            "Optional `id` of the chapter (sequence) this award belongs to. The Game Master only "
+            "sees awards of the current and earlier chapters. Empty = adventure-wide."
+        ),
     )
 
     model_config = {"extra": "ignore"}
@@ -1005,7 +1027,20 @@ class WorldManifesto(WorldBaseSchema):
         description="Optional author content rules every narration follows on top of the age rating, e.g. 'No blood; defeated opponents flee instead of dying.' Null unless the story idea asks for such limits.",
     )
     plot: str = Field(
-        ..., description="The main plotline, goals, and narrative arc of the adventure."
+        ...,
+        description=(
+            "The main plotline, goals, and narrative arc of the adventure (author overview; "
+            "the Game Master never sees it, it gets `premise` and the chapter `gm_brief`s)."
+        ),
+    )
+    premise: str = Field(
+        default="",
+        description=(
+            "The Game Master's setting frame for the whole game, max 1200 characters: world, era, "
+            "tone, the protagonist's starting situation and overall goal, the stakes, characters "
+            "known from the start. NO twists, revelations, hidden motives or later events: those "
+            "go into the `gm_brief` of the chapter where they matter."
+        ),
     )
     rules: str = Field(
         ..., description="Special rules or mechanics specific to this adventure world."

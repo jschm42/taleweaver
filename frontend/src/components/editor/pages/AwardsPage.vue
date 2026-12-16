@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { Award as AwardIcon, Plus } from 'lucide-vue-next'
 import { useEditor } from '@/composables/editor/editorContext'
 import { useAwards, type Award } from '@/composables/editor/useAwards'
+import { chapterOptions } from '@/composables/editor/useChapters'
 import { useEntityReferences } from '@/composables/editor/useEntityReferences'
 import { useConfirm } from '@/composables/useDialogs'
 import AwardCard from '@/components/editor/awards/AwardCard.vue'
@@ -21,6 +22,7 @@ const references = useEntityReferences(editor)
 const dialogOpen = ref(false)
 const isNew = ref(false)
 const draft = ref<Award>(list.blankAward())
+const chapters = computed(() => chapterOptions((editor.adventure as Record<string, unknown> | null)?.sequences))
 const takenKeys = computed(() => list.awards.value.map((a) => String(a.key || '')))
 
 function openNew(): void {
@@ -91,6 +93,7 @@ async function remove(award: Award): Promise<void> {
       :taken-keys="takenKeys"
       :references="references.all.value"
       :text-references="editor.referenceOptions || []"
+      :chapter-options="chapters"
       @save="save"
     />
   </div>

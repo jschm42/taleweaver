@@ -116,6 +116,7 @@ async def test_budget_for_real_turn_context(setup_test_db):
         user, adv, _avatar, _state = await _seed_game_context(db)
         adv.original_prompt = STORY_TEXT
         adv.plot = "Find the stolen lamp before dawn."
+        adv.premise = "A stormy coast; the last lamp is gone."
         await db.commit()
 
         manager = GameTurnManager(db, "session-1", user)
@@ -143,9 +144,12 @@ async def test_budget_for_real_turn_context(setup_test_db):
         assert pass1["mechanics_schema"].tokens == math.ceil(len(schema) / 4)
         assert 1500 < pass1["mechanics_schema"].tokens < 3500
 
-        assert pass1["story_text"].chars == len(manager.adventure.original_prompt)
-        assert pass1["story_text"].chars == len(STORY_TEXT)
-        assert pass2["story_text"].chars == len(STORY_TEXT)
+        # The story text and the plot never reach the GM; the premise does.
+        assert "story_text" not in pass1 and "plot" not in pass1
+        assert pass1["premise"].chars == len(manager.adventure.premise)
+        assert pass2["premise"].chars == len(manager.adventure.premise)
+        assert STORY_TEXT.strip() not in ctx.mechanics_static_prompt
+        assert manager.adventure.plot not in ctx.mechanics_static_prompt
 
         sheet = character_sheet_json(manager.avatar)
         for blocks in (pass1, pass2):

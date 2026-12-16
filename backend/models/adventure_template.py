@@ -8,8 +8,8 @@ from backend.models.base import Base, TimestampMixin
 
 # Maximum length of the Story Idea (original_prompt) a user can submit.
 ORIGINAL_PROMPT_MAX_LENGTH = 50000
-# Maximum length of the GM summary (the condensed story text sent to the Game Master).
-GM_SUMMARY_MAX_LENGTH = 5000
+# Maximum length of the premise (the setting frame the Game Master gets instead of the plot).
+PREMISE_MAX_LENGTH = 2000
 
 
 class GenerationCancelledError(Exception):
@@ -146,12 +146,9 @@ class AdventureTemplate(Base, TimestampMixin):
     original_prompt: Mapped[Optional[str]] = mapped_column(
         String(ORIGINAL_PROMPT_MAX_LENGTH), nullable=True
     )
-    # Condensed story text for the GM prompt (engine/adventures/gm_summary.py).
-    gm_summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    # Author switch: GM prompts use the GM summary (when present) instead of the full story text.
-    use_gm_summary: Mapped[bool] = mapped_column(
-        Boolean, default=True, nullable=False, server_default="1"
-    )
+    # The Game Master's setting frame (no future twists); the plot and the story text never reach
+    # the GM prompt (engine/adventures/premise.py, docs/specs/gm_context.md).
+    premise: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     starting_timestamp: Mapped[int] = mapped_column(
         Integer, default=0, nullable=False
     )  # Minutes from Day 1, 00:00
