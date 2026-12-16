@@ -4,6 +4,7 @@ import uuid6
 from sqlalchemy import JSON, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, synonym
 
+from backend.engine.rules.equipment_slots import empty_equipment
 from backend.models.base import Base, TimestampMixin
 
 
@@ -57,19 +58,7 @@ class Avatar(Base, TimestampMixin):
     # Default equipment slots setup
     equipment: Mapped[dict[str, Any]] = mapped_column(
         JSON,
-        default=lambda: {
-            "Head": None,
-            "Chest": None,
-            "Arms": None,
-            "Legs": None,
-            "Hands": None,
-            "Feet": None,
-            "Ring_1": None,
-            "Ring_2": None,
-            "Neck": None,
-            "MainHand": None,
-            "OffHand": None,
-        },
+        default=empty_equipment,
         nullable=False,
     )
 

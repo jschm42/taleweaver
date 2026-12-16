@@ -78,7 +78,7 @@ def build_scene_prompts(
             "and list the child object ID(s) in the container's `inventory` field.\n"
             "- MIXED LOOT & ITEM STATS: Mix useful gear/consumables with occasional flavor trinkets (STANDARD/READABLE with 0 stats). "
             "For CONSUMABLE items set hp_change, stamina_change, or mana_change (e.g. 20 to 35). "
-            "For WEARABLE items set wearable_slots (e.g. ['Ring'], ['Neck'], ['Head'], ['Chest'], ['Hands'], ['Feet']) and 1-2 light stat modifiers (+1 or +2 on strength/dexterity/intelligence/wisdom/charisma/armor_class). "
+            "For WEARABLE items set wearable_slots (one of Head, Neck, Chest, Back, Arms, Hands, Waist, Legs, Feet, Ring, e.g. ['Ring'] or ['Back']) and 1-2 light stat modifiers (+1 or +2 on strength/dexterity/intelligence/wisdom/charisma/armor_class). "
             "For WEAPON items set damage_dice (e.g. '1d8+1', '2d6+2', or '2d8+2') and optional +1 stat modifier."
         )
     )

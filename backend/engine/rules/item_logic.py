@@ -1,9 +1,14 @@
 from typing import Optional
 
+from backend.engine.rules.equipment_slots import canonical_slot, empty_equipment
+
 # Keyword table for wearables, checked in order: the first slot with a matching
 # keyword in the item name wins.
 _WEARABLE_SLOT_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("Hands", ("bracers", "gauntlets", "gloves", "mittens", "vambrace", "armguard")),
+    ("Hands", ("gauntlets", "gloves", "mittens")),
+    ("Arms", ("bracers", "bracer", "vambrace", "armguard", "bracelet", "wristband")),
+    ("Back", ("cloak", "cape", "mantle", "backpack", "quiver")),
+    ("Waist", ("belt", "sash", "girdle")),
     ("Head", ("helmet", "cap", "circlet", "crown", "hood", "hat", "mask", "head")),
     (
         "Chest",
@@ -51,55 +56,10 @@ def get_item_slot(name: str, item_type: str) -> Optional[str]:
 
 
 def normalize_equipment_keys(equipment: Optional[dict]) -> dict:
-    """Normalizes equipment slot keys to the standard PascalCase keys expected by the frontend."""
-    if not equipment:
-        return {
-            "Head": None,
-            "Chest": None,
-            "Arms": None,
-            "Legs": None,
-            "Hands": None,
-            "Feet": None,
-            "Ring_1": None,
-            "Ring_2": None,
-            "Neck": None,
-            "MainHand": None,
-            "OffHand": None,
-        }
-
-    key_mapping = {
-        "head": "Head",
-        "chest": "Chest",
-        "arms": "Arms",
-        "legs": "Legs",
-        "hands": "Hands",
-        "feet": "Feet",
-        "ring_1": "Ring_1",
-        "ring_2": "Ring_2",
-        "neck": "Neck",
-        "main_hand": "MainHand",
-        "mainhand": "MainHand",
-        "off_hand": "OffHand",
-        "offhand": "OffHand",
-    }
-
-    normalized = {
-        "Head": None,
-        "Chest": None,
-        "Arms": None,
-        "Legs": None,
-        "Hands": None,
-        "Feet": None,
-        "Ring_1": None,
-        "Ring_2": None,
-        "Neck": None,
-        "MainHand": None,
-        "OffHand": None,
-    }
-
-    for k, v in equipment.items():
-        mapped_key = key_mapping.get(k.lower(), k)
-        if mapped_key in normalized:
-            normalized[mapped_key] = v
-
+    """Every standard slot under its canonical key (``ring_1`` -> ``Ring_1``); unknown keys drop."""
+    normalized: dict = empty_equipment()
+    for key, value in (equipment or {}).items():
+        slot = key if key in normalized else canonical_slot(key)
+        if slot and normalized.get(slot) is None:
+            normalized[slot] = value
     return normalized

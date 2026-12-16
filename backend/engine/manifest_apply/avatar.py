@@ -27,10 +27,6 @@ from backend.engine.media.image_prompt_context import (
     build_protagonist_image_prompt,
 )
 
-EQUIPMENT_SLOTS = (
-    "Head", "Chest", "Arms", "Legs", "Hands", "Feet", "Ring_1", "Ring_2", "Neck", "MainHand", "OffHand",
-)  # fmt: skip
-
 
 @dataclass
 class StartingItems:
@@ -39,10 +35,6 @@ class StartingItems:
     equipped_ids: dict[str, str] = field(default_factory=dict)  # item_id -> slot
     inventory_ids: set[str] = field(default_factory=set)
     item_defs: dict[str, dict[str, Any]] = field(default_factory=dict)
-
-
-def empty_equipment() -> dict[str, None]:
-    return dict.fromkeys(EQUIPMENT_SLOTS)
 
 
 def collect_starting_items(prot: dict[str, Any]) -> StartingItems:

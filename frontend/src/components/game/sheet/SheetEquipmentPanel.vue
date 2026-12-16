@@ -8,6 +8,7 @@ import type { InventoryItem } from '@/types'
 import type { EquipmentSheet } from './types'
 import { getItemIcon, getTypeColor, getImageUrl } from '@/utils/game_icons'
 import { useBrokenImages } from './sheetItems'
+import { slotNameFits } from '@/utils/equipmentSlots'
 
 const props = defineProps<{
   sheet: EquipmentSheet
@@ -42,6 +43,8 @@ const SLOTS: Record<string, { top: string; left: string; icon: string }> = {
   Head: { top: '10%', left: '50%', icon: 'ra-knight-helmet' },
   Neck: { top: '18%', left: '76%', icon: 'ra-gem-pendant' },
   Chest: { top: '30%', left: '50%', icon: 'ra-vest' },
+  Back: { top: '12%', left: '22%', icon: 'ra-ammo-bag' },
+  Waist: { top: '47%', left: '50%', icon: 'ra-chain' },
   Arms: { top: '26%', left: '20%', icon: 'ra-muscle-up' },
   Hands: { top: '46%', left: '16%', icon: 'ra-hand' },
   MainHand: { top: '68%', left: '16%', icon: 'ra-sword' },
@@ -54,9 +57,6 @@ const SLOTS: Record<string, { top: string; left: string; icon: string }> = {
 
 function isItemMatchingSlot(item: any, slot: string): boolean {
   if (!item) return false
-  const norm = (s: string) => String(s || '').toLowerCase().replace(/_/g, '')
-  const targetNorm = norm(slot)
-
   // 1. Wearable slots list or string
   const wearables: string[] = Array.isArray(item.wearable_slots)
     ? item.wearable_slots
@@ -64,20 +64,10 @@ function isItemMatchingSlot(item: any, slot: string): boolean {
       ? [item.wearable_slots]
       : []
 
-  for (const w of wearables) {
-    const wNorm = norm(w)
-    if (wNorm === targetNorm) return true
-    if (targetNorm.startsWith('ring') && wNorm.startsWith('ring')) return true
-    if (targetNorm === 'hands' && (wNorm === 'hand' || wNorm === 'hands')) return true
-  }
+  if (wearables.some((w) => slotNameFits(w, slot))) return true
 
   // 2. Explicit slot field
-  if (item.slot) {
-    const sNorm = norm(item.slot)
-    if (sNorm === targetNorm) return true
-    if (targetNorm.startsWith('ring') && sNorm.startsWith('ring')) return true
-    if (targetNorm === 'hands' && (sNorm === 'hand' || sNorm === 'hands')) return true
-  }
+  if (item.slot && slotNameFits(item.slot, slot)) return true
 
   // 3. Weapons fit MainHand or OffHand
   const itemType = String(item.item_type || item.metadata_json?.item_type || '').toUpperCase()

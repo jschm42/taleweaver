@@ -14,21 +14,14 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from backend.engine.interaction.location_context import normalize_npc_type
+from backend.engine.rules.equipment_slots import (
+    EQUIPMENT_SLOTS,
+    canonical_slot,
+    item_slot_candidates,
+    slot_candidates,
+)
 from backend.engine.scripting.item_transfer import ref_id
 
-EQUIPMENT_SLOTS = (
-    "Head",
-    "Neck",
-    "Chest",
-    "Arms",
-    "Hands",
-    "MainHand",
-    "OffHand",
-    "Ring_1",
-    "Ring_2",
-    "Legs",
-    "Feet",
-)
 EQUIPMENT_KEY = "equipment"
 STAT_MODIFIER_FIELDS = {
     "strength": "stat_modifier_strength",
@@ -38,7 +31,6 @@ STAT_MODIFIER_FIELDS = {
     "charisma": "stat_modifier_charisma",
     "armor_class": "stat_modifier_armor_class",
 }
-_SLOT_ALIASES = {"hand": "Hands", "ring": "Ring_1", "weapon": "MainHand", "shield": "OffHand"}
 _EQUIPPABLE_TYPES = {"WEAPON", "WEARABLE"}
 # NPC types with hands, heads and the wits to use gear.
 EQUIPMENT_NPC_TYPES = frozenset({"HUMANOID", "BEING"})
@@ -86,17 +78,12 @@ def _store(entity_states: dict[str, Any], npc_id: str, equipment: dict[str, str]
 
 
 def normalize_slot(raw: Any) -> Optional[str]:
-    text = str(raw or "").strip()
-    if not text:
-        return None
-    by_lower = {slot.lower(): slot for slot in EQUIPMENT_SLOTS}
-    return by_lower.get(text.lower()) or _SLOT_ALIASES.get(text.lower())
+    """The canonical slot of a slot name or alias (``Finger`` -> ``Ring_1``)."""
+    return canonical_slot(raw)
 
 
 def _wearable_slots(item: dict[str, Any]) -> list[str]:
-    raw = item.get("wearable_slots")
-    values = raw if isinstance(raw, list) else [raw] if raw else []
-    return [slot for slot in (normalize_slot(v) for v in values) if slot]
+    return item_slot_candidates(item.get("wearable_slots") or [])
 
 
 def is_equippable(item: dict[str, Any]) -> bool:
@@ -111,8 +98,8 @@ def choose_slot(item: dict[str, Any], requested: Any, equipment: dict[str, str])
     candidates = _wearable_slots(item)
     if not candidates and str(item.get("item_type") or "").upper() == "WEAPON":
         candidates = ["MainHand", "OffHand"]
-    if not candidates and normalize_slot(item.get("slot")):
-        candidates = [normalize_slot(item.get("slot"))]
+    if not candidates:
+        candidates = list(slot_candidates(item.get("slot")))
     free = [slot for slot in candidates if slot not in equipment]
     return (free or candidates or [None])[0]
 
