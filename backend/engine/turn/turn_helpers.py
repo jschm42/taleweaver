@@ -231,6 +231,7 @@ class TurnProgressionBuilder:
             discovered_entity_ids=intent.discovered_entity_ids,
             deleted_entities=intent.deleted_entities,
             extra_time_minutes=intent.extra_time_minutes,
+            extra_time_units=intent.extra_time_units,
         )
 
 

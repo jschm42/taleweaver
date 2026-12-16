@@ -31,6 +31,7 @@ from backend.engine.sessions.session_adventure import (
     load_session_adventure,
 )
 from backend.engine.sessions.session_start_settings import resolve_start_datetime
+from backend.engine.time.adapter import format_ticks
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
@@ -299,6 +300,8 @@ async def build_sheet_snapshot(
     current_scene = await _current_scene(db, state)
     inventory = _sync_inventory(avatar, entity_lookup, image_map, dict(state.entity_states or {}))
     await mark_carried_quest_items(db, state.session_id, inventory)
+    time_system = state.time_system or ctx.get("time_system", "relative")
+    time_config = state.time_config or ctx.get("time_config")
     return {
         **_avatar_fields(avatar, calculate_total_stats(avatar)),
         "profile_image": await _profile_image(db, state, session_profile_image),
@@ -309,6 +312,10 @@ async def build_sheet_snapshot(
         # The hero dialog's switch to the active companion (None without one).
         "companion": await build_companion_sheet(db, state, image_map),
         "in_game_time": state.in_game_time,
+        "elapsed_ticks": state.in_game_time,
+        "formatted_time": format_ticks(
+            state.in_game_time, time_system=time_system, time_config=time_config
+        ),
         "start_datetime": await _start_datetime(state, ctx),
         "current_scene": current_scene.label if current_scene else state.current_scene_id,
         "scene_id": state.current_scene_id,

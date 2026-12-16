@@ -73,11 +73,13 @@ General configuration, narrative constraints, and gameplay settings.
 | `original_prompt` | `string` | The original prompt used during generation (for documentation purposes). |
 | `image_url` | `string` | Relative path (`assets/...`) or canonical URL (`/data/...`) to the cover visual. |
 | `rule_enforcement_mode` | `string` | `"rpg"` (strict mechanics & dice checks), `"story"` (streamlined mechanics), or `"chat"` (pure narrative). |
-| `time_per_turn` | `number` | In-game minutes that pass after every narrated player message (the narration tick, default: 5). Scripts can override it per session with `tw.time.set_minutes_per_tick()`. |
-| `max_time_per_turn` | `number \| null` | Optional cap for the narration tick plus the GM's extra time of one message. |
-| `gm_time_control` | `boolean` | Whether the Game Master may change the in-game time (`extra_time_minutes`, time overrides). Default: `true`; missing in older files means `true`. Scripts can override it per session with `tw.time.allow_gm_time()`. |
+| `time_per_turn` | `number` | Atomic ticks (minutes in `calendar`/`relative`) that pass after every narrated player message (the narration tick, default: 5). Also accepts `ticks_per_turn` as an alias/config key. Scripts can override it per session with `tw.time.set_ticks_per_turn()`. |
+| `max_time_per_turn` | `number \| null` | Optional cap in ticks for the narration tick plus the GM's extra time of one message. Also accepts `max_ticks_per_turn`. |
+| `gm_time_control` | `boolean` | Whether the Game Master may change the in-game time (`extra_time_minutes`, `extra_time_units`, time overrides). Default: `true`; missing in older files means `true`. Scripts can override it per session with `tw.time.allow_gm_time()`. |
 | `pacing_minutes` | `number` | Frequency of world background heartbeats / scheduled events. |
 | `clock_enabled` | `boolean` | Whether to track and display in-game time / calendar. |
+| `time_system` | `string` | Clock display mode: `"calendar"`, `"relative"`, `"units"` (legacy 1:1 counter), or `"custom_units"` (atomic ticks mapped to custom primary and sub-units like Hourglasses/Grains). |
+| `time_config` | `object \| null` | Time system configuration. For `"custom_units"`: `ticks_per_unit` (int, default 60), `unit_name`, `unit_name_plural`, `sub_unit_name`, `sub_unit_plural`, `display_mode` (`"mixed"` or `"decimal"`), `ticks_per_turn`, `max_ticks_per_turn`, `initial_ticks`. |
 | `ingame_timestamp` | `string` | Formatted starting in-game timestamp (e.g. `"Day 1, 08:00"`). |
 | `selected_tone` | `string` | Narrative tone identifier or description (e.g. `"Dark Fantasy"`, `"Cyberpunk"`). |
 | `audio_tracks` | `array` | Optional audio library: `[{"id", "name", "prompt", "url", "source", "reference_scene_id", "created_at"}]`. `id` is a slug (`A-Z a-z 0-9 _ -`, max 50, accepted on import); IDs set in the editor use upper-case letters, digits and underscores, max 30 (e.g. `CRYPT_THEME`). `url` is an `assets/` path in `.adz` bundles and a `/data/` URL into the adventure's own library folder in the database; anything else (other adventures' files, external URLs, `.adv` uploads without the file) is dropped, leaving a *planned* track that the editor can render from its `prompt`. `source`: `generated`, `uploaded` or `planned`. |
@@ -224,7 +226,7 @@ Connections and passageways between scenes.
 | `is_locked` | `boolean` | Whether the exit is initially locked/blocked. |
 | `is_revealed` | `boolean` | Optional, default `false`. The target scene is known from the start: the exit tile shows its image and `→ Target`, and the map shows the scene, before the player has visited it. |
 | `companions_allowed` | `boolean` | Optional, default `true`. `false` makes a solo passage: the protagonist's active companion stays behind when the exit is used. *(since 1.4.0)* |
-| `travel_minutes` | `integer` \| `null` | Optional in-game minutes the way takes (a long road, a ship passage). Using the exit advances the clock by this time instead of the narration tick, uncapped by `max_time_per_turn`; a paused clock stays put. `null`/`0`: no travel time. *(since 1.5.0)* |
+| `travel_minutes` | `integer` \| `null` | Optional travel duration in internal ticks (minutes in `calendar`/`relative`; also reads `travel_ticks` as a manifest alias). Using the exit advances the clock by this time instead of the narration tick, uncapped by `max_time_per_turn`; a paused clock stays put. `null`/`0`: no travel time. *(since 1.5.0)* |
 | `travel_label` | `string` \| `null` | Optional description of the journey (max 100 chars), shown as "The journey (two days by ship) takes 2 d." *(since 1.5.0)* |
 | `code_to_unlock` | `string \| null` | Code/word required to unlock (case-insensitive in gameplay). |
 | `item_to_unlock` | `string \| null` | Key item ID required in player inventory to open the exit. |

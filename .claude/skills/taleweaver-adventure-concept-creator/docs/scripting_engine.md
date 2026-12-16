@@ -697,35 +697,38 @@ tw.story.narrate("The runes glow. You will find your way back here.")
 > A sequence completes when its hard rules hold (`required_item_id`, `required_scene_id`, `required_defeated_npc_id`, and its guard). `completion_guard_expression` is an alias of `guard_expression`; set only one of them. If both are set, `guard_expression` is the one that counts.
 
 ### `tw.time` (In-Game Clock)
-The in-game time is the number of minutes (units for the *units* time system) that passed since the adventure started.
+Internally, the in-game clock counts neutral monotonic **atomic ticks** (`elapsed_ticks`, 1 tick = 1 minute in `calendar` and `relative` modes, or the configured `sub_unit_name` in `custom_units` mode).
 
 **How time passes**
-- **Narration tick**: after every narrated player message the clock advances by the *minutes per tick* (the adventure's **Round Pacing** in the editor's **Time & Pacing** tab, `time_per_turn`, default 5). One player message is one tick, even when it chains a follow-up narration. The opening prologue, choice dialogs and script output (`tw.narrate`, dialog narration) do not tick.
-- **Game Master**: when **GM May Change Time** is enabled in the editor's **Time & Pacing** tab (`gm_time_control`, default on), the GM may add extra time for long actions ("the search took 20 minutes", `extra_time_minutes`) or jump the clock (`time_override_minutes`, `start_datetime_override`). Tick plus extra time of one message is capped by **Max Time per Turn (GM Limit)**. With the flag off, while the clock is paused, or after `tw.time.allow_gm_time(False)`, GM time requests are ignored and Pass 1 is told `TIME CONTROL: LOCKED`.
-- **Travel time**: an exit with a travel time (the exit's **Travel time** in the editor, `travel_minutes`) adds that time when the player uses it, instead of the narration tick, and is not capped by the GM limit. Fast travel adds the travel time of every exit on its route. A paused clock stays put. Timers and `on_time_reached` scripts that came due on the way fire on arrival, after the narration.
+- **Narration tick**: after every narrated player message the clock advances by the *ticks per turn* (the adventure's **Round Pacing** in the editor's **Time & Pacing** tab, `ticks_per_turn` / `time_per_turn`, default 5). One player message is one tick, even when it chains a follow-up narration. The opening prologue, choice dialogs and script output (`tw.narrate`, dialog narration) do not tick.
+- **Game Master**: when **GM May Change Time** is enabled in the editor's **Time & Pacing** tab (`gm_time_control`, default on), the GM may add extra time for long actions ("the search took 20 minutes", `extra_time_minutes`, or `extra_time_units` in `custom_units` adventures) or jump the clock (`time_override_minutes`, `time_override_units`, `start_datetime_override`). Turn pacing plus extra time of one message is capped by **Max Time per Turn (GM Limit)** (`max_ticks_per_turn` / `max_time_per_turn`). With the flag off, while the clock is paused, or after `tw.time.allow_gm_time(False)`, GM time requests are ignored and Pass 1 is told `TIME CONTROL: LOCKED`.
+- **Travel time**: an exit with a travel time (the exit's **Travel time** in the editor, `travel_ticks` / `travel_minutes`) adds that time when the player uses it, instead of the narration tick, and is not capped by the GM limit. Fast travel adds the travel time of every exit on its route. A paused clock stays put. Timers and `on_time_reached` scripts that came due on the way fire on arrival, after the narration.
 - **Scripts and debug commands** can set or move the time at any moment, also while the clock is paused.
 
 **Reading**
-- `tw.time.now` / `tw.time.minutes`: elapsed minutes (includes changes made earlier in the same script).
+- `tw.time.elapsed_ticks`: canonical elapsed atomic time ticks since the start (includes changes made earlier in the same script). `tw.time.now` and `tw.time.minutes` are aliases for `elapsed_ticks`.
 - `tw.time.day`, `tw.time.hour`, `tw.time.minute`: the clock of day (from the adventure's start time, default `08:00`, and its initial day).
-- `tw.time.format()`: the time as the player sees it, e.g. `"Day 2, 14:30"`.
-- `tw.time.ticks`: how many narration ticks advanced the clock.
-- `tw.time.is_paused`, `tw.time.minutes_per_tick`, `tw.time.default_minutes_per_tick`, `tw.time.gm_can_change_time`.
-- `tw.time.parse(value)`: converts `"1h 30m"`, `"2d"`, `"1:30"` or `90` to minutes (`None` if it is no time amount).
+- `tw.time.format()`: the time as the player sees it, e.g. `"Day 2, 14:30"` or `"1 Hourglass, 30 Grains"`.
+- `tw.time.format_ticks(ticks)`: formats an elapsed tick value in the adventure's time system.
+- `tw.time.format_duration(ticks)`: formats a tick duration without the start offset (e.g. `"2 h 30 min"` or `"1 Hourglass, 30 Grains"`).
+- `tw.time.to_units(ticks=None)`: converts ticks (default: current `elapsed_ticks`) to floating-point primary units (`ticks / ticks_per_unit`).
+- `tw.time.turn_count`: how many narration turns advanced the clock so far. (`tw.time.ticks` is kept as a deprecated alias for `turn_count`.)
+- `tw.time.is_paused`, `tw.time.ticks_per_turn`, `tw.time.default_ticks_per_turn`, `tw.time.minutes_per_tick`, `tw.time.default_minutes_per_tick`, `tw.time.gm_can_change_time`.
+- `tw.time.parse(value)`: converts `"1h 30m"`, `"2d"`, `"1:30"`, `"5t"` (ticks), `"2u"` / `"1.5u"` (primary units), or `90` to ticks (`None` if invalid).
 
-**Changing** (every time amount accepts minutes or text like `"2h 30m"`, `"1d"`, `"1w"`, `"1:30"`)
-- `tw.time.set(t)`: sets the elapsed time. `tw.time.advance(t)` / `tw.time.rewind(t)`: moves it forward / back (never below 0).
-- `tw.time.set_minutes_per_tick(t)` / `tw.time.reset_minutes_per_tick()`: changes the time per narration tick for the rest of the session (e.g. `0` in a frozen dream world) / goes back to the adventure's pacing.
+**Changing** (every time amount accepts integer ticks or text like `"2h 30m"`, `"1d"`, `"1w"`, `"1:30"`, `"5t"`, `"1.5u"`)
+- `tw.time.set(t)`: sets the elapsed ticks. `tw.time.advance(t)` / `tw.time.rewind(t)`: moves it forward / back (never below 0).
+- `tw.time.set_ticks_per_turn(t)` / `tw.time.reset_ticks_per_turn()` (aliases `set_minutes_per_tick(t)` / `reset_minutes_per_tick()`): changes the ticks per narration turn for the rest of the session (e.g. `0` in a frozen dream world) / goes back to the adventure's pacing.
 - `tw.time.pause()` / `tw.time.resume()`: stops and restarts the narration ticks; GM time requests are ignored while paused.
 - `tw.time.allow_gm_time(allowed=True)` / `tw.time.reset_gm_time()`: overrides the editor's **GM May Change Time** flag for this session / goes back to it.
 
 **Timers (time event handlers)**
-- `tw.time.at(t, handler, timer_id=None, data=None)`: runs `handler` once when the clock reaches the elapsed time `t`.
-- `tw.time.after(t, handler, timer_id=None, data=None)`: runs `handler` once when `t` has passed from now.
-- `tw.time.every(t, handler, timer_id=None, data=None, start=None)`: runs `handler` each time `t` has passed (first at `start`, default now + `t`). A big jump runs it once, not once per missed interval.
+- `tw.time.at(t, handler, timer_id=None, data=None)`: runs `handler` once when the clock reaches the elapsed ticks `t`.
+- `tw.time.after(t, handler, timer_id=None, data=None)`: runs `handler` once when `t` ticks have passed from now.
+- `tw.time.every(t, handler, timer_id=None, data=None, start=None)`: runs `handler` each time `t` ticks have passed (first at `start`, default now + `t`). A big jump runs it once, not once per missed interval.
 - `tw.time.cancel(timer_id)`, `tw.time.has_timer(timer_id)`, `tw.time.timers` (list of `{id, at, handler, every, data}`).
 - `handler` is a function of the init script, or its name (like `tw.dialog` handlers). Each call returns the timer id (`None` if it was rejected); registering an existing `timer_id` again replaces that timer. `data` must be plain values (text, numbers, lists, dicts). At most 50 timers can be active.
-- A handler with one parameter receives `time_event`: `{"id", "at", "now", "data", "repeats"}`. `on_time_reached` scripts can read the same `time_event` variable.
+- A handler with one parameter receives `time_event`: `{"id", "at", "now", "elapsed_ticks", "data", "repeats"}`. `on_time_reached` scripts can read the same `time_event` variable.
 
 **When time events fire**: after the narration tick of a player message (after `on_narration_done`), after `/debug time` commands that move the clock, and after `/script` commands that changed the time. A time change inside other scripts (e.g. a dialog choice handler) fires its events at the next of these points. Due events run oldest first; a handler may change the time or register timers again (at most 5 rounds per check). The runtime state (pause, overrides, timers, fired `on_time_reached` scripts) is stored in the session and is part of every save.
 

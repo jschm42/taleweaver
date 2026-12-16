@@ -279,6 +279,7 @@ class AdventureGeneratorToolIntent(BaseModel):
     deleted_entities: Optional[list[str]] = None
 
     extra_time_minutes: int = 0
+    extra_time_units: Optional[float] = None
     companion_order: Optional[Literal["wait", "follow"]] = Field(
         None,
         description=(
@@ -351,16 +352,26 @@ class GameEvent(BaseModel):
     # Time Management
     extra_time_minutes: int = Field(
         0,
-        validation_alias=AliasChoices(
-            "extra_time_minutes", "extra_time", "extra_time_units", "time_passed"
+        validation_alias=AliasChoices("extra_time_minutes", "extra_time", "time_passed"),
+    )  # Extra minutes this action takes (added to turn base)
+    extra_time_units: Optional[float] = Field(
+        None,
+        description=(
+            "Extra time in the adventure's custom units (e.g. 0.5 or 2) when TIME SCALE "
+            "specifies custom units; leave null for standard calendar minutes."
         ),
-    )  # Extra time or units this action takes (added to turn base)
+    )
     time_override_minutes: Optional[int] = Field(
         None,
-        validation_alias=AliasChoices(
-            "time_override_minutes", "time_override", "time_override_units"
+        validation_alias=AliasChoices("time_override_minutes", "time_override"),
+    )  # Absolute override for in_game_time (minutes)
+    time_override_units: Optional[float] = Field(
+        None,
+        description=(
+            "Absolute time override in the adventure's custom units; leave null unless "
+            "jumping time in a custom-unit adventure."
         ),
-    )  # Absolute override for in_game_time
+    )
     start_datetime_override: Optional[str] = (
         None  # ISO string for start_datetime (shifts the entire calendar)
     )

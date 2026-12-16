@@ -17,7 +17,7 @@ from backend.engine.manifest_apply.visuals import (
 )
 from backend.engine.media.image_prompt_context import build_scene_image_prompt
 from backend.engine.rules.fast_travel import normalize_unlock_mode
-from backend.engine.rules.travel_time import normalize_travel_label, normalize_travel_minutes
+from backend.engine.rules.travel_time import normalize_travel_label, normalize_travel_ticks
 from backend.engine.world.dynamic_scene_schemas import normalize_dynamic_zone
 from backend.engine.world.scene_fields import SCENE_SCRIPT_FIELDS
 from backend.engine.world.sections import scene_section_id, section_id_or_none
@@ -177,7 +177,11 @@ def persist_exits(db: AsyncSession, template_id: str, exits: list[dict[str, Any]
                 is_locked=bool(exit_def.get("is_locked", False)),
                 is_revealed=bool(exit_def.get("is_revealed", False)),
                 companions_allowed=exit_def.get("companions_allowed") is not False,
-                travel_minutes=normalize_travel_minutes(exit_def.get("travel_minutes")),
+                travel_minutes=normalize_travel_ticks(
+                    exit_def.get("travel_ticks")
+                    if exit_def.get("travel_ticks") is not None
+                    else exit_def.get("travel_minutes")
+                ),
                 travel_label=normalize_travel_label(exit_def.get("travel_label")),
                 lock_description=exit_def.get("lock_description"),
                 code_to_unlock=code_to_unlock,

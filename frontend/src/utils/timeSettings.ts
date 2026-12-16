@@ -10,6 +10,14 @@ export type TimeConfig = Record<string, unknown> & {
   initial_day?: number
   time_format?: '24h' | '12h'
   unit_name?: string
+  unit_name_plural?: string
+  sub_unit_name?: string
+  sub_unit_plural?: string
+  ticks_per_unit?: number
+  display_mode?: 'mixed' | 'decimal'
+  ticks_per_turn?: number
+  max_ticks_per_turn?: number
+  initial_ticks?: number
   initial_value?: number
   calendar_pacing_value?: number | null
   calendar_pacing_unit?: string

@@ -206,10 +206,23 @@ def _apply_narrative(ctx: ApplyContext, adventure: AdventureTemplate) -> None:
 
 def _apply_runtime_settings(ctx: ApplyContext, adventure: AdventureTemplate) -> None:
     for key, convert, truthy_only in _RUNTIME_SETTINGS:
-        value = ctx.manifest.get(key)
+        value = adventure_field(ctx.manifest, key)
         if (truthy_only and not value) or value is None:
             continue
         setattr(adventure, key, convert(value) if convert else value)
+
+    time_cfg = adventure.time_config if isinstance(adventure.time_config, dict) else {}
+    ticks_per_turn = adventure_field(ctx.manifest, "ticks_per_turn")
+    if ticks_per_turn is None:
+        ticks_per_turn = time_cfg.get("ticks_per_turn")
+    if ticks_per_turn is not None:
+        adventure.time_per_turn = int(ticks_per_turn)  # type: ignore[assignment]
+
+    max_ticks_per_turn = adventure_field(ctx.manifest, "max_ticks_per_turn")
+    if max_ticks_per_turn is None:
+        max_ticks_per_turn = time_cfg.get("max_ticks_per_turn")
+    if max_ticks_per_turn is not None:
+        adventure.max_time_per_turn = int(max_ticks_per_turn)  # type: ignore[assignment]
 
     ui_theme = adventure_field(ctx.manifest, "ui_theme")
     if ui_theme is not None:

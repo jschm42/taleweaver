@@ -24,6 +24,7 @@ from backend.engine.rules.soft_rules import (
 )
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.memory_manager import MemoryManager
+from backend.engine.time.adapter import gm_time_scale_note
 from backend.engine.turn.turn_context_helpers import (
     TECHNICAL_TURN_INSTRUCTION,
     apply_entity_overrides,
@@ -326,6 +327,10 @@ class TurnLlmContextBuilder:
         )
         if not gm_time_allowed(read_clock(state.entity_states), adventure):
             mechanics_state_block += prompts.GM_TIME_LOCKED_NOTE
+        else:
+            mechanics_state_block += gm_time_scale_note(
+                state_kwargs["time_system"], state_kwargs["time_config"]
+            )
         # Keep off-scene NPC metadata out of narration context to avoid
         # unintended dialogue from NPCs that are not physically present.
         narration_state_block = MemoryManager.build_state_block(

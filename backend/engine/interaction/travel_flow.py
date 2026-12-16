@@ -21,9 +21,15 @@ def apply_exit_travel(manager: Any, world_exit: Any) -> list[str]:
     """Advances the session clock by the exit's travel time; returns the chat notes."""
     if world_exit is None:
         return []
-    minutes = advance_travel_time(manager.state, travel_minutes_of(world_exit))
-    if not minutes:
+    ticks = advance_travel_time(manager.state, travel_minutes_of(world_exit))
+    if not ticks:
         return []
     manager.clock_tick_pending = False
     manager.travel_events_pending = True
-    return [travel_note(world_exit, minutes)]
+    state = manager.state
+    adv = getattr(manager, "adventure", None)
+    time_system = str(
+        getattr(state, "time_system", None) or getattr(adv, "time_system", None) or "calendar"
+    )
+    time_config = getattr(state, "time_config", None) or getattr(adv, "time_config", None) or {}
+    return [travel_note(world_exit, ticks, time_system=time_system, time_config=time_config)]

@@ -919,9 +919,14 @@ async def traverse_exit(
     for msg in await enter_scene(db, state, current_scene_id, world_exit=world_exit):
         db.add(ChatMessage(session_id=state.session_id, role="system", content=msg))
     # No turn runs here: the clock moves now, due time events fire with the next message.
-    journey_minutes = advance_travel_time(state, travel_minutes_of(world_exit))
-    if journey_minutes:
-        note = travel_note(world_exit, journey_minutes)
+    journey_ticks = advance_travel_time(state, travel_minutes_of(world_exit))
+    if journey_ticks:
+        note = travel_note(
+            world_exit,
+            journey_ticks,
+            time_system=state.time_system or "calendar",
+            time_config=state.time_config,
+        )
         db.add(ChatMessage(session_id=state.session_id, role="system", content=note))
 
     db.add(

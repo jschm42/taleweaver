@@ -13,7 +13,7 @@ __all__ = ["resolve_initial_scene_id", "resolve_start_datetime"]
 
 logger = logging.getLogger(__name__)
 
-_RELATIVE_TIME_SYSTEMS = ("relative", "units")
+_RELATIVE_TIME_SYSTEMS = ("relative", "units", "custom_units")
 _DEFAULT_START_TIME = "08:00"
 _DEFAULT_START_HOUR_MINUTE = (8, 0)
 _DEFAULT_START_YEAR = 2026
