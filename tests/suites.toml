@@ -78,6 +78,7 @@ sources = [
 description = "Turn pipeline: Pass 1/1.5/2, guardrails, narration, quests, clock"
 tests = [
     "test_game_loop.py",
+    "test_prompt_token_budget.py",
     "test_guardrails_behaviour.py",
     "test_prompts_guardrails.py",
     "test_turn_*.py",
