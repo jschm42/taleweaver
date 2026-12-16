@@ -135,7 +135,7 @@ every source; when an adventure is listed in several, the highest version wins.
 | --- | --- |
 | `GET /api/adventures/library/sources` | Available sources (`id`, `name`, `url`, `kind`) and `default_source_id`. |
 | `GET /api/adventures/library/image-origins` | `{"origins": [...]}` for the image CSP; no sign-in needed (the dev server reads it). |
-| `GET /api/adventures/library/catalog?source=<id>` | Entries of one source with the player's install state, plus `source_id`, `library_name`, `library_description`, `stale`. Empty `source` = default source. |
+| `GET /api/adventures/library/catalog?source=<id>` | Entries of one source with the player's install state, plus `source_id`, `library_name`, `library_description`, `stale`, `rating_hidden_count` (entries the age rating policy left out; the browser shows a notice when it is above 0) and `max_age_rating`. Empty `source` = default source. |
 | `POST /api/adventures/library/refresh?source=<id>` | Same, bypassing the cache. |
 | `POST /api/adventures/library/install` | `{"id": "<entry id>", "source": "<source id>"}`. |
 | `GET /api/adventures/library/updates` | Installed adventures with a newer version in any source (`source_id` per update). |

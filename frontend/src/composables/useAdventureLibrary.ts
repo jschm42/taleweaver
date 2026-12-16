@@ -31,6 +31,9 @@ export interface UseAdventureLibraryResult {
   loading: Ref<boolean>
   error: Ref<string | null>
   staleCatalog: Ref<boolean>
+  /** How many catalog entries the server's age rating policy hid, and that limit. */
+  ratingHiddenCount: Ref<number>
+  maxAgeRating: Ref<number | null>
   selectedIds: Ref<Set<string>>
   selectedCount: ComputedRef<number>
   selectedTotalBytes: ComputedRef<number>
@@ -89,6 +92,8 @@ export function useAdventureLibrary(options: UseAdventureLibraryOptions = {}): U
   const loading = ref(false)
   const error = ref<string | null>(null)
   const staleCatalog = ref(false)
+  const ratingHiddenCount = ref(0)
+  const maxAgeRating = ref<number | null>(null)
   const selectedIds = ref<Set<string>>(new Set())
   const isSubmitting = ref(false)
   const installingId = ref<string | null>(null)
@@ -160,6 +165,8 @@ export function useAdventureLibrary(options: UseAdventureLibraryOptions = {}): U
     staleCatalog.value = response.stale
     libraryName.value = response.library_name ?? ''
     libraryDescription.value = response.library_description ?? ''
+    ratingHiddenCount.value = response.rating_hidden_count ?? 0
+    maxAgeRating.value = response.max_age_rating ?? null
     pruneSelection()
   }
 
@@ -194,6 +201,8 @@ export function useAdventureLibrary(options: UseAdventureLibraryOptions = {}): U
     libraryName.value = ''
     libraryDescription.value = ''
     staleCatalog.value = false
+    ratingHiddenCount.value = 0
+    maxAgeRating.value = null
     clearSelection()
   }
 
@@ -293,6 +302,8 @@ export function useAdventureLibrary(options: UseAdventureLibraryOptions = {}): U
     loading,
     error,
     staleCatalog,
+    ratingHiddenCount,
+    maxAgeRating,
     selectedIds,
     selectedCount,
     selectedTotalBytes,

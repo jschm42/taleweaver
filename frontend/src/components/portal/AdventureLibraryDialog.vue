@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { UseAdventureLibraryResult } from '@/composables/useAdventureLibrary'
 import { formatBytes } from '@/utils/editor_utils'
+import { formatAgeRating } from '@/utils/contentRating'
 import AdventureLibraryCard from './AdventureLibraryCard.vue'
 import LibrarySourcePicker from './LibrarySourcePicker.vue'
 
@@ -31,6 +32,8 @@ const {
   installStatus,
   isSubmitting,
   libraryDescription,
+  ratingHiddenCount,
+  maxAgeRating,
 } = lib
 
 const hasSelectable = computed(() => visibleItems.value.some(lib.isSelectable))
@@ -43,6 +46,17 @@ const subtitle = computed(() => {
   const count = visibleItems.value.length
   const noun = count === 1 ? 'adventure' : 'adventures'
   return `${count} ${noun} · ${formatBytes(catalogTotalBytes.value)} total`
+})
+
+/** Tells the player that the server's content rating policy left adventures out. */
+const ratingNotice = computed(() => {
+  const count = ratingHiddenCount.value
+  if (count <= 0) {
+    return ''
+  }
+  const noun = count === 1 ? 'adventure is' : 'adventures are'
+  const limit = maxAgeRating.value === null ? '' : ` (this server allows up to ${formatAgeRating(maxAgeRating.value)})`
+  return `${count} ${noun} not shown because of the content rating${limit}.`
 })
 
 const statusTitle = computed(() => {
@@ -109,6 +123,10 @@ function toggleAll() {
           <p v-if="staleCatalog" class="text-xs text-amber-300/80 mt-1">
             <i class="ra ra-warning mr-1"></i>
             The catalog could not be refreshed; showing a cached copy.
+          </p>
+          <p v-if="ratingNotice" class="text-xs text-slate-400 mt-1">
+            <i class="ra ra-locked mr-1"></i>
+            {{ ratingNotice }}
           </p>
           <LibrarySourcePicker :library="lib" />
         </div>
