@@ -716,6 +716,8 @@ const form = ref({
   content_warnings: [] as string[],
   content_guidelines: '',
   original_prompt: '',
+  gm_summary: '',
+  use_gm_summary: true,
   rule_enforcement_mode: 'rpg' as 'rpg' | 'story' | 'chat',
   time_per_turn: 5,
   max_time_per_turn: null as number | null,
@@ -912,6 +914,8 @@ async function fetchAdventure() {
     form.value.content_warnings = Array.isArray(data.content_warnings) ? [...data.content_warnings] : []
     form.value.content_guidelines = data.content_guidelines || ''
     form.value.original_prompt = data.original_prompt || ''
+    form.value.gm_summary = data.gm_summary || ''
+    form.value.use_gm_summary = data.use_gm_summary !== false
     form.value.rule_enforcement_mode = (data.rule_enforcement_mode as 'rpg' | 'story' | 'chat') || 'rpg'
     form.value.time_per_turn = data.time_per_turn || 5
     form.value.max_time_per_turn = data.max_time_per_turn !== undefined ? data.max_time_per_turn : null

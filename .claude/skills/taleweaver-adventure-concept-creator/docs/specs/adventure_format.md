@@ -70,7 +70,9 @@ General configuration, narrative constraints, and gameplay settings.
 | `rules` | `string` | Special world rules (e.g. "Magic requires physical sacrifice", "NPCs cannot be harmed"). |
 | `completed_condition` | `string` | Custom condition defining game victory (defaults to all main quests in RPG mode). |
 | `gameover_condition` | `string` | Custom condition defining game over (defaults to player HP <= 0 in RPG mode). |
-| `original_prompt` | `string` | The original prompt used during generation (for documentation purposes). |
+| `original_prompt` | `string` | The full story text (Story Idea) used during generation. The Game Master receives it as WORLD CONTEXT when there is no GM summary or `use_gm_summary` is `false`. |
+| `gm_summary` | `string` | Optional GM summary: the story text condensed by the small model (about 500 tokens, at most 5000 characters) with all secrets and twists kept. Written once on generation or import when missing, editable in the editor (Overview → Story). Sent to the Game Master as WORLD CONTEXT instead of `original_prompt`. Empty or absent: the full `original_prompt` is used automatically. |
+| `use_gm_summary` | `boolean` | Default `true`. `false` sends the full `original_prompt` to the Game Master even when a GM summary exists. |
 | `image_url` | `string` | Relative path (`assets/...`) or canonical URL (`/data/...`) to the cover visual. |
 | `rule_enforcement_mode` | `string` | `"rpg"` (strict mechanics & dice checks), `"story"` (streamlined mechanics), or `"chat"` (pure narrative). |
 | `time_per_turn` | `number` | In-game minutes that pass after every narrated player message (the narration tick, default: 5). Scripts can override it per session with `tw.time.set_minutes_per_tick()`. |

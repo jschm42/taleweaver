@@ -6,6 +6,7 @@ import OverviewCreditsCard from '@/components/editor/overview/OverviewCreditsCar
 import OverviewDetailsCard from '@/components/editor/overview/OverviewDetailsCard.vue'
 import OverviewOutcomeCard from '@/components/editor/overview/OverviewOutcomeCard.vue'
 import OverviewStoryCard from '@/components/editor/overview/OverviewStoryCard.vue'
+import OverviewStoryContextCard from '@/components/editor/overview/OverviewStoryContextCard.vue'
 import PageHeader from '@/components/workbench/PageHeader.vue'
 import UiTabs from '@/components/ui/UiTabs.vue'
 
@@ -44,6 +45,7 @@ const panel = computed<PanelId>({
       <OverviewContentRatingCard />
     </div>
     <div v-show="panel === 'story'">
+      <OverviewStoryContextCard />
       <OverviewStoryCard />
     </div>
     <div v-show="panel === 'credits'">

@@ -132,6 +132,8 @@ def build_template(
         origin_id=new_origin_id(),
         title=payload.title,
         original_prompt=payload.original_prompt,
+        gm_summary=payload.gm_summary,
+        use_gm_summary=payload.use_gm_summary,
         world_sections=[default_section(payload.title)],
         strict_rules=payload.rule_enforcement_mode != "chat",
         rule_enforcement_mode=payload.rule_enforcement_mode or "rpg",

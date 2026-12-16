@@ -373,6 +373,7 @@ tests = [
     "test_character_library.py",
     "test_library_heroes.py",
     "test_character_generation.py",
+    "test_gm_summary.py",
 ]
 sources = [
     "backend/engine/characters/*",
@@ -399,6 +400,7 @@ sources = [
     "backend/api/routes/adventures/imports.py",
     "backend/api/routes/adventures/manifest_export.py",
     "backend/api/routes/adventures/cloning.py",
+    "backend/api/routes/adventures/gm_summary_routes.py",
     "backend/api/routes/adventures/session_*.py",
     "backend/api/routes/adventures/expansion_routes.py",
     "backend/api/routes/adventures/sessions.py",

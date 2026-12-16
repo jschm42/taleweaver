@@ -855,6 +855,34 @@ TEMPLATE_FIELD_GENERATION_USER_PROMPT_TEMPLATE = (
 User prompt for the template field generator. Variables: label, title, original_prompt, other_fields_block, max_len.
 """
 
+# --- Adventure: GM summary (condensed story text for the Game Master) ---
+
+GM_SUMMARY_GENERATION_SYSTEM_PROMPT = (
+    "You condense the story text of an interactive text adventure into a compact GM summary. "
+    "The summary replaces the full story text as WORLD CONTEXT in the Game Master's system prompt, "
+    "so it must carry everything the Game Master needs to run the story.\n"
+    "Write the summary in {language}.\n"
+    "Length: at most about 500 tokens (roughly 2000 characters).\n"
+    "KEEP: all secrets, hidden motives, twists, revelations, lies, true identities, key locations, "
+    "named characters, important items, special rules, win and loss conditions and every "
+    "story-specific constraint. The Game Master is allowed to know the spoilers.\n"
+    "REMOVE: repetition, meta-instructions about generating the world and blueprint syntax tags "
+    "([World], [Scene], [NPC], [Item], [Exit], [Sequence], ...) once their narrative content is "
+    "captured.\n"
+    "Never invent facts and never drop a twist. Output plain compact prose or short bullet groups. "
+    "No preamble, no title, no code fences."
+)
+"""
+System prompt of the GM summary generator (``engine/adventures/gm_summary.py``). Variables: language.
+"""
+
+GM_SUMMARY_GENERATION_USER_PROMPT_TEMPLATE = (
+    "Adventure title: {title}\n\nSTORY TEXT:\n{original_prompt}\n\nWrite the GM summary now:"
+)
+"""
+User prompt of the GM summary generator. Variables: title, original_prompt.
+"""
+
 # --- User Profile ---
 
 USER_BIO_GENERATION_SYSTEM_PROMPT = (

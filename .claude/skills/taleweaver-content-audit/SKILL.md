@@ -76,7 +76,7 @@ Examine every adventure systematically across six dimensions:
    - Verify every tag in `adventure.content_warnings` is accurate, canonical, and none of the prohibited tags (`horror`, `strong_language`, `graphic_violence`, `sexual_content`) appear on `<= 12` submissions.
    - Check `language`, `teaser`, `version`, `creator`/`author`, `license`, and `image_url` (cover).
 2. **Narrative Text Coverage**
-   - Inspect `teaser`, `plot`, `rules`, `original_prompt`, `intro_text`, `completed_condition`, `gameover_condition`, `scenes[].description`, `npcs[]` (`description`, `on_interact_text`, dialogue samples), `objects[]` (`description`, `text_log_content` on `READABLE` items), `sequences[]`, `cutscenes[].slides[].text`, and `quests[]`.
+   - Inspect `teaser`, `plot`, `rules`, `original_prompt`, `gm_summary`, `intro_text`, `completed_condition`, `gameover_condition`, `scenes[].description`, `npcs[]` (`description`, `on_interact_text`, dialogue samples), `objects[]` (`description`, `text_log_content` on `READABLE` items), `sequences[]`, `cutscenes[].slides[].text`, and `quests[]`.
 3. **Python Scripts & Event Handlers**
    - Inspect `init_script`, `scripts[].code`, and entity handlers (`on_interact`, `on_use`, `on_receive_item`, `on_items_added`).
    - Check strings inside `tw.story.narrate(...)`, `tw.npcs.say(...)`, `tw.npcs.say_directed(...)`, and `tw.dialog.choose(...)` for tone leaks, explicit jokes, profanity, or graphic descriptions.

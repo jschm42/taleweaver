@@ -29,6 +29,8 @@ export const FORM_LIMITS: Record<string, number> = {
   completed_guard_expression: 2000,
   gameover_guard_expression: 2000,
   tts_director_notes: 5000,
+  original_prompt: 50000,
+  gm_summary: 5000,
 }
 
 const URL_PATTERN = /^(https?:\/\/)[^\s/$.?#].[^\s]*$/i
