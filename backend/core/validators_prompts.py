@@ -184,6 +184,7 @@ FIX_PATCH_FIELD_RULES = """- Allowed `target_type` values: scene, object, npc, e
     - object (READABLE only): text_log_content, text_log_format, on_read_script, on_read_text
     - object (WEAPON/WEARABLE only): on_equip_script, on_equip_text, on_unequip_script,
       on_unequip_text
+    - object (CONSUMABLE only): on_consume_script, on_consume_text
     - object (CONSTRUCTABLE only): craft_guard_expression, on_craft_success_script,
       on_craft_success_text, on_craft_failure_script, on_craft_failure_text
     - npc: name, description, goal, character, is_killable, current_scene_id, is_hidden,
