@@ -170,6 +170,16 @@ The Triggers page shows a "Characters" group with one node per character.
 - Starting items are template world items held in `INVENTORY`. At session start the chosen
   hero's items stay there; every other character's item in `INVENTORY` moves to `__DESTROYED__`,
   so each item stays in exactly one holder (`ItemMover` rule, `engine/characters/hero_kit.py`).
+- Assigning an item in the editor moves it on save: an item newly given to a character, NPC or
+  container leaves the NPC, container or characters that held it
+  (`editing/entity_update/item_holders.py`). Characters and the library kit may share an item,
+  because only one of them is played. Saving without new items takes nothing from anybody.
+- The item pickers (`components/editor/items/ItemAssignPicker.vue`, used for characters, the
+  library kit, NPC inventories and container contents) show who holds each item or where it
+  lies, offer "Unassigned only", and ask before an item is taken from its holder. **Give a copy**
+  clones the item at once (`POST .../editor/entity/{id}/clone`) and puts the copy into the draft;
+  the copy has its own ID, so locks, quests and scripts that name the original do not accept it.
+  Containers cannot be copied here, because a copy would list the same contents again.
 - Validator (`core/world_validation/heroes.py`): `no_characters` (error, roster payloads that offer
   prepared characters; an adventure played with own characters only needs none), and
   `character_item_missing` for an item id no object has (location `character:<id>`). The

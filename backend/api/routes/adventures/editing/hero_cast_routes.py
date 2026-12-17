@@ -17,7 +17,10 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.adventures.editing.common import _get_owned_adventure_or_404
-from backend.api.routes.adventures.editing.roster_item_sync import sync_roster_items
+from backend.api.routes.adventures.editing.roster_item_sync import (
+    carried_item_ids,
+    sync_roster_items,
+)
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.engine.audio.elevenlabs_voices import storable_voice_or_none
@@ -51,7 +54,8 @@ async def update_hero_cast(
     adventure = await _get_owned_adventure_or_404(db, template_id, current_user.id)
     presets = _with_stored_voices(payload.presets) if payload.presets is not None else None
     await ensure_roster(db, adventure)
+    previous_ids = carried_item_ids(adventure)
     section = store_roster(adventure, presets, payload.selection)
-    await sync_roster_items(db, adventure)
+    await sync_roster_items(db, adventure, previous_ids)
     await db.commit()
     return section
