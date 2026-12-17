@@ -779,6 +779,11 @@ export const api = {
     return request(`/adventures/${templateId}`)
   },
 
+  /** Story idea and settings an own adventure was requested with ("Edit & retry" of a failed one). */
+  getGenerationRequest(templateId: string): Promise<Record<string, any>> {
+    return request(`/adventures/${templateId}/generation-request`)
+  },
+
   /** Import an adventure JSON payload (parsed .adv) and open creation flow on the server. */
   importAdventure(payload: AdventureImportPayload): Promise<{ game_id: string; adventure_id: string; avatar_id: string }> {
     return request('/adventures/import', { method: 'POST', body: JSON.stringify(payload), timeoutMs: 120000 })

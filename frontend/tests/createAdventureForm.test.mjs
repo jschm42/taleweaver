@@ -10,7 +10,7 @@ const js = ts.transpileModule(source, {
 const tempFile = new URL('./__temp_createAdventureForm.mjs', import.meta.url)
 writeFileSync(tempFile, js)
 after(() => { try { unlinkSync(tempFile) } catch { /* best-effort cleanup */ } })
-const { defaultForm, applySimpleDefaults, deriveTitle, buildCreatePayload, applySurprisePreset, applyCoverSource } =
+const { defaultForm, applySimpleDefaults, deriveTitle, buildCreatePayload, applySurprisePreset, applyCoverSource, applyGenerationRequest } =
   await import(tempFile.href)
 
 const catalogs = {
@@ -85,4 +85,35 @@ test('a cover source prefills only empty fields and maps the legacy strict mode'
   assert.equal(form.selected_style_id, 'film-noir')
   assert.equal(form.selected_tone_id, 'horror')
   assert.equal(form.rule_enforcement_mode, 'rpg')
+})
+
+test('a stored request restores the form it was built from', () => {
+  const form = {
+    ...defaultForm(),
+    title: 'Glass Tide',
+    storyIdea: 'A harbor mystery.',
+    selected_style_id: 'film-noir',
+    selected_tone_id: 'horror',
+    min_sequences: 2,
+    max_sequences: 4,
+    auto_validate_and_fix: false,
+    generate_npc_images: false,
+    language: 'de',
+    time_auto: false,
+    time_system: 'units',
+    time_config: { unit_name: 'Bells', initial_units: 1, units_per_turn: 2, max_units_per_turn: null },
+  }
+  const request = JSON.parse(JSON.stringify(buildCreatePayload(form, catalogs, null, 'x')))
+  const restored = defaultForm()
+  applyGenerationRequest(restored, request)
+  assert.deepEqual(buildCreatePayload(restored, catalogs, null, 'x'), buildCreatePayload({ ...form, time_config: request.time_config, pacing_minutes: 2 }, catalogs, null, 'x'))
+})
+
+test('a request without a setting keeps the form default', () => {
+  const form = defaultForm()
+  applyGenerationRequest(form, { title: 'Old', original_prompt: 'Idea', time_config: null, min_scenes: null })
+  assert.equal(form.storyIdea, 'Idea')
+  assert.equal(form.auto_validate_and_fix, true)
+  assert.equal(form.min_scenes, null)
+  assert.equal(form.time_auto, true)
 })

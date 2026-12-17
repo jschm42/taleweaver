@@ -28,8 +28,8 @@ logger = logging.getLogger(__name__)
 
 SESSION_MANIFEST_SNAPSHOT_KEY = "__manifest_snapshot__"
 
-# Generation logs are large and never used at play time; the manifest is stored on its own.
-_EXCLUDED_COLUMNS = frozenset({"generation_logs", "original_manifest"})
+# Generation data is large and never used at play time; the manifest is stored on its own.
+_EXCLUDED_COLUMNS = frozenset({"generation_logs", "generation_request", "original_manifest"})
 
 
 def _column_keys() -> list[str]:
