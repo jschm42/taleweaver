@@ -137,6 +137,26 @@ pinned provider was not used, a warning names the provider that served the reque
 Pick a model the pinned provider hosts, or clear the field. The engine still logs every
 fallback as a server warning (`OpenRouter provider routing failed ...`).
 
+## Request timeout
+
+Every pass has a **Request timeout** (1–3600 seconds): under **Advanced parameters** of passes 1 to
+3, directly on the card of the Play-Agent and the memory pass. Empty uses the default:
+
+| Pass | Default | Ollama |
+| :--- | :--- | :--- |
+| World-Builder | 600 s (`WORLDBUILDING_TIMEOUT`) | the same, at least 300 s |
+| All others | 60 s (`INTELLIGENCE_TIMEOUT`) | the same, at least 300 s |
+
+- While streaming, the first token has to arrive within 40 seconds and a pause may last 12 seconds
+  (`STREAM_INITIAL_TIMEOUT`, `STREAM_CHUNK_TIMEOUT`). With Ollama or a timeout of its own, the pass
+  uses the request timeout for both.
+- A request that exceeds the timeout is sent once more. The World-Builder and Ollama do not repeat
+  it, so raise the timeout when a model is slow. Rate limits and dropped connections are retried up
+  to three times.
+- Some editor helpers, for example AI fix suggestions, stop earlier (`AI_FIX_SUGGEST_TIMEOUT_SECONDS`).
+- OpenAI-compatible endpoints have the field next to their Base URL, see
+  [custom-openai-compatible.md](custom-openai-compatible.md).
+
 ## How to compare models
 
 1. Let the [Play-Agent](play-agent.md) play the same route (e.g. the Test-Lab) once per

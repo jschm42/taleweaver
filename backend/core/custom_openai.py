@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel
 
 from backend.core.api_keys import is_blocked
+from backend.core.llm_timeouts import is_request_timeout
 from backend.utils.path_security import _resolve_host_ips, validate_provider_url
 
 logger = logging.getLogger(__name__)
@@ -83,21 +84,6 @@ def configure_custom_router(router: Any, llm_settings: dict, prefix: str = "") -
     router.stream_chunk_timeout = router.request_timeout
 
 
-def _is_request_timeout(exc: BaseException) -> bool:
-    """True when the server took longer than the configured request timeout to answer.
-
-    LiteLLM reports read and connect timeouts alike, only the wrapped httpx error tells them apart.
-    """
-    current: BaseException | None = exc
-    seen: set[int] = set()
-    while current is not None and id(current) not in seen:
-        if isinstance(current, httpx.ReadTimeout):
-            return True
-        seen.add(id(current))
-        current = current.__cause__ or current.__context__
-    return False
-
-
 def _is_transient_custom_error(exc: Exception) -> bool:
     """Detect rate limits, upstream quotas, connect timeouts, or socket drops.
 
@@ -105,7 +91,7 @@ def _is_transient_custom_error(exc: Exception) -> bool:
     """
     if getattr(exc, "status_code", None) in {429, 502, 503, 504}:
         return True
-    if _is_request_timeout(exc):
+    if is_request_timeout(exc):
         return False
     err_type = type(exc).__name__.lower()
     if any(

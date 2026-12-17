@@ -128,7 +128,7 @@ async def _ask_model(
     )
     model = llm_settings.get("play_agent_model") or llm_settings.get("small_model") or "gpt-4o-mini"
     try:
-        llm = GameMasterLLM(user=manager.user, provider=provider, model_category="small")
+        llm = GameMasterLLM(user=manager.user, provider=provider, model_category="play_agent")
         return await llm.aexecute_complex_task(
             system_prompt=system_prompt,
             user_prompt=user_prompt,

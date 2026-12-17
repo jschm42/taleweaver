@@ -9,6 +9,7 @@ _CATEGORY_LABELS = {
     "complex": "Complex Model",
     "generator": "World Generator",
     "compression": "Compression Model",
+    "play_agent": "Play-Agent Model",
 }
 
 # A cutoff far below the configured budget means the provider capped the output itself.

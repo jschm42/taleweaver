@@ -1052,7 +1052,12 @@ export const api = {
 
   /** Testing */
   testLlm(payload: any): Promise<any> {
-    return request('/settings/test-llm', { method: 'POST', body: JSON.stringify(payload), timeoutMs: 60000 })
+    // Local models may need minutes to load: wait a little longer than the server does.
+    const serverTimeout = payload.provider === 'custom_openai'
+      ? payload.custom_openai_timeout
+      : payload.request_timeout ?? (payload.provider === 'ollama' ? 300 : 0)
+    const timeoutMs = Math.max(60, (Number(serverTimeout) || 0) + 30) * 1000
+    return request('/settings/test-llm', { method: 'POST', body: JSON.stringify(payload), timeoutMs })
   },
 
   testVision(payload: any): Promise<any> {
