@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ImagePlus, RefreshCw } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
-import type { TileSize } from './itemList'
+import type { TileSize } from '@/composables/editor/useListState'
 
 /** One item group of the Items page: heading with counts, image batch actions and the tile grid. */
 defineProps<{

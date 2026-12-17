@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Upload } from 'lucide-vue-next'
+import { useItemHolders } from '@/composables/editor/useItemHolders'
+import { SIZE_OPTIONS, useListState, VIEW_OPTIONS } from '@/composables/editor/useListState'
 import { hasAnyScript } from '@/utils/editor_utils'
 import type { WorldSection } from '@/services/sectionService'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -11,7 +13,8 @@ import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import PlaceFilterBar from '@/components/editor/filters/PlaceFilterBar.vue'
 import { groupsByScene, placeKey, sectionMapOf, usePlaceFilter } from '@/components/editor/filters/placeFilter'
-import { itemTypeOptions, matchesItem, useItemList, type ItemView, type TileSize } from '@/components/editor/items/itemList'
+import { itemTypeOptions, matchesItem } from '@/components/editor/items/itemList'
+import { holderFilterOptions, isHeldBy } from '@/components/editor/items/itemHolders'
 import ItemTable from '@/components/editor/items/ItemTable.vue'
 import ItemTileSection from '@/components/editor/items/ItemTileSection.vue'
 import ItemTile from './ItemTile.vue'
@@ -150,22 +153,16 @@ const placeFilter = usePlaceFilter({
   groups: () => groupsByScene(worldItems.value, props.editorScenes),
 })
 
-const { search, type, view, size } = useItemList(props.adventureId || '')
-const viewOptions: { value: ItemView; label: string }[] = [
-  { value: 'tiles', label: 'Tiles' },
-  { value: 'table', label: 'Table' },
-]
-const sizeOptions: { value: TileSize; label: string }[] = [
-  { value: 'sm', label: 'Small' },
-  { value: 'md', label: 'Medium' },
-  { value: 'lg', label: 'Large' },
-]
+const { holders } = useItemHolders()
+const { search, filters, view, size, clear: clearSearch } = useListState('items', props.adventureId || '', ['type', 'holder'])
 
 const allItems = computed(() => [...worldItems.value, ...(props.editorConstructables || [])])
 const typeOptions = computed(() => itemTypeOptions(allItems.value))
 // A remembered type whose last item is gone counts as "all types".
-const activeType = computed(() => (typeOptions.value.some((o) => o.value === type.value) ? type.value : ''))
-const isSearching = computed(() => Boolean(search.value.trim() || activeType.value))
+const activeType = computed(() => (typeOptions.value.some((o) => o.value === filters.type) ? filters.type : ''))
+const holderOptions = computed(() => holderFilterOptions(holders.value, worldItems.value.map((item) => String(item.id))))
+const activeHolder = computed(() => (holderOptions.value.some((o) => o.value === filters.holder) ? filters.holder : ''))
+const isSearching = computed(() => Boolean(search.value.trim() || activeType.value || activeHolder.value))
 const sceneNames = computed(() => new Map((props.editorScenes || []).map((s) => [placeKey(s.id), s.name || s.label || s.id])))
 
 function sceneName(sceneId: string | null | undefined): string {
@@ -174,6 +171,12 @@ function sceneName(sceneId: string | null | undefined): string {
 
 function inPlace(item: any): boolean {
   return placeFilter.matches(sceneNames.value.has(placeKey(item?.current_scene_id)) ? item.current_scene_id : null)
+}
+
+/** Recipes are never in the world, so a holder filter hides them. */
+function passesPlaceAndHolder(item: any, inWorld: boolean): boolean {
+  if (!inWorld) return !activeHolder.value
+  return inPlace(item) && isHeldBy(holders.value.get(String(item.id)), activeHolder.value)
 }
 
 interface ItemGroup {
@@ -189,7 +192,7 @@ interface ItemGroup {
 
 function group(kind: string, title: string, items: any[], accentClass: string, badges: ItemGroup['badges']): ItemGroup {
   const inWorld = kind !== 'constructable'
-  const shown = items.filter((item) => matchesItem(item, search.value.trim(), activeType.value) && (!inWorld || inPlace(item)))
+  const shown = items.filter((item) => matchesItem(item, search.value.trim(), activeType.value) && passesPlaceAndHolder(item, inWorld))
   return { kind, title, items, shown, accentClass, inWorld, badges }
 }
 
@@ -213,19 +216,14 @@ function marksOf(obj: any): string[] {
 function showsStatsDot(kind: string, obj: any): boolean {
   return kind === 'object' && props.ruleEnforcementMode !== 'chat' && Object.keys(obj.stats || {}).length > 0
 }
-
-function clearSearch(): void {
-  search.value = ''
-  type.value = ''
-}
 </script>
 
 <template>
   <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-end gap-3">
       <template v-if="allItems.length">
-        <UiSegmented v-if="view === 'tiles'" v-model="size" :options="sizeOptions" label="Tile size" />
-        <UiSegmented v-model="view" :options="viewOptions" label="View" />
+        <UiSegmented v-if="view === 'tiles'" v-model="size" :options="SIZE_OPTIONS" label="Tile size" />
+        <UiSegmented v-model="view" :options="VIEW_OPTIONS" label="View" />
       </template>
       <UiButton size="sm" :icon="Upload" @click="emit('import-entity', 'item')">Import item</UiButton>
     </div>
@@ -235,7 +233,10 @@ function clearSearch(): void {
           <UiInput v-model="search" type="search" size="sm" placeholder="ID, name or type" />
         </UiField>
         <UiField label="Type" class="w-full sm:w-48">
-          <UiSelect :model-value="activeType" :options="typeOptions" size="sm" @update:model-value="type = String($event ?? '')" />
+          <UiSelect :model-value="activeType" :options="typeOptions" size="sm" @update:model-value="filters.type = String($event ?? '')" />
+        </UiField>
+        <UiField label="Held by" class="w-full sm:w-64">
+          <UiSelect :model-value="activeHolder" :options="holderOptions" size="sm" @update:model-value="filters.holder = String($event ?? '')" />
         </UiField>
       </PlaceFilterBar>
 

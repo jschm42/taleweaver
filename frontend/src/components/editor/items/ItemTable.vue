@@ -3,12 +3,13 @@
  * The adventure's items as a table: image, name and ID, type, place or holder, marks and the
  * item menu. A click (or Enter) on a row opens the item.
  */
-import { computed, ref } from 'vue'
-import { ArrowDown, ArrowUp, Copy, Download, FileDown, MapPin, Pencil, RefreshCw, Shapes, Trash2, Upload, Wand2 } from 'lucide-vue-next'
+import { Copy, Download, FileDown, MapPin, Pencil, RefreshCw, Shapes, Trash2, Upload, Wand2 } from 'lucide-vue-next'
 import { useItemHolders } from '@/composables/editor/useItemHolders'
+import { useTableSort } from '@/composables/useTableSort'
 import { getItemIcon, getTypeColor } from '@/utils/game_icons'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiMenu, { type MenuItem } from '@/components/ui/UiMenu.vue'
+import UiSortHeader from '@/components/ui/UiSortHeader.vue'
 import UiSpinner from '@/components/ui/UiSpinner.vue'
 import { holderNames } from './itemHolders'
 import { itemTypeLabel, itemTypeOf, type ListedItem } from './itemList'
@@ -50,8 +51,6 @@ const COLUMNS: { key: SortKey; label: string }[] = [
 ]
 
 const { holders } = useItemHolders()
-const sortKey = ref<SortKey>('name')
-const ascending = ref(true)
 
 const isRecipe = (item: ItemRow): boolean => itemTypeOf(item) === 'CONSTRUCTABLE'
 
@@ -61,27 +60,11 @@ function placeOf(item: ItemRow): string {
   return held ? `Held by ${holderNames(held)}` : props.sceneName(item.current_scene_id)
 }
 
-const rows = computed(() => {
-  const all = props.items.map((item) => ({
-    item,
-    name: item.name || item.id,
-    id: item.id,
-    type: itemTypeLabel(itemTypeOf(item)),
-    place: placeOf(item),
-  }))
-  all.sort((a, b) => a[sortKey.value].localeCompare(b[sortKey.value]) || a.name.localeCompare(b.name))
-  return ascending.value ? all : all.reverse()
-})
-
-function sortBy(key: SortKey): void {
-  ascending.value = sortKey.value === key ? !ascending.value : true
-  sortKey.value = key
+function rowOf(item: ItemRow): Record<SortKey, string> & { item: ItemRow } {
+  return { item, name: item.name || item.id, id: item.id, type: itemTypeLabel(itemTypeOf(item)), place: placeOf(item) }
 }
 
-function ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' {
-  if (sortKey.value !== key) return 'none'
-  return ascending.value ? 'ascending' : 'descending'
-}
+const { sorted: rows, sortBy, orderOf } = useTableSort<SortKey, ReturnType<typeof rowOf>>(() => props.items.map(rowOf), 'name')
 
 function open(item: ItemRow): void {
   emit('open-text-edit', 'object', item.id, item.name || item.id, item.description || '')
@@ -115,20 +98,11 @@ function menuOf(item: ItemRow): MenuItem[] {
 </script>
 
 <template>
-  <div class="overflow-x-auto rounded-xl border border-wb-line bg-wb-surface">
+  <div class="relative overflow-x-auto rounded-xl border border-wb-line bg-wb-surface">
     <table class="w-full min-w-[48rem] border-collapse text-left">
       <thead class="border-b border-wb-line">
         <tr class="wb-label text-wb-muted">
-          <th v-for="column in COLUMNS" :key="column.key" scope="col" class="px-3 py-2" :aria-sort="ariaSort(column.key)">
-            <button
-              type="button"
-              class="flex items-center gap-1 rounded-md hover:text-wb-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wb-accent"
-              @click="sortBy(column.key)"
-            >
-              {{ column.label }}
-              <component :is="ascending ? ArrowUp : ArrowDown" v-if="sortKey === column.key" class="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </th>
+          <UiSortHeader v-for="column in COLUMNS" :key="column.key" :label="column.label" :order="orderOf(column.key)" @sort="sortBy(column.key)" />
           <th scope="col" class="px-3 py-2">Marks</th>
           <th scope="col" class="px-3 py-2"><span class="sr-only">Actions</span></th>
         </tr>

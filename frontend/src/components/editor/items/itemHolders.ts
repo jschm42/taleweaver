@@ -10,6 +10,8 @@ export interface ItemHolder {
   kind: ItemHolderKind
   id: string
   name: string
+  /** An NPC that can join the party (sidekick). */
+  companion?: boolean
 }
 
 type ItemRef = string | { id?: string } | null | undefined
@@ -20,6 +22,7 @@ export interface HoldingEntity {
   entity_type?: string
   item_type?: string | null
   inventory?: ItemRef[] | null
+  metadata_json?: { companion?: unknown } | null
 }
 
 export interface HoldingCharacter {
@@ -46,7 +49,9 @@ export function isContainerType(itemType: string | null | undefined): boolean {
 function entityHolder(entity: HoldingEntity): ItemHolder | null {
   const id = String(entity.id ?? '')
   const name = entity.name || id
-  if (String(entity.entity_type ?? '').toUpperCase() === 'NPC') return { kind: 'npc', id, name }
+  if (String(entity.entity_type ?? '').toUpperCase() === 'NPC') {
+    return entity.metadata_json?.companion ? { kind: 'npc', id, name, companion: true } : { kind: 'npc', id, name }
+  }
   return isContainerType(entity.item_type) ? { kind: 'container', id, name } : null
 }
 
@@ -94,4 +99,49 @@ export function holdersLosingItem(holders: ItemHolder[], target: ItemHolder): It
 
 export function holderNames(holders: ItemHolder[]): string {
   return holders.map((holder) => holder.name).join(', ')
+}
+
+/** Filter value for items nobody holds. */
+export const UNHELD = 'unheld'
+
+const FILTER_GROUPS: { label: string; includes: (holder: ItemHolder) => boolean }[] = [
+  { label: 'Protagonist', includes: isPlayable },
+  { label: 'Companion', includes: (holder) => holder.kind === 'npc' && Boolean(holder.companion) },
+  { label: 'NPC', includes: (holder) => holder.kind === 'npc' && !holder.companion },
+  { label: 'Container', includes: (holder) => holder.kind === 'container' },
+]
+
+export function holderKey(holder: ItemHolder): string {
+  return `${holder.kind}:${holder.id}`
+}
+
+/** Everyone who holds one of `itemIds`, with counts: protagonists, companions, NPCs, containers. */
+export function holderFilterOptions(holders: Map<string, ItemHolder[]>, itemIds: string[]): { value: string; label: string }[] {
+  const found = new Map<string, { holder: ItemHolder; count: number }>()
+  let unheld = 0
+  for (const itemId of itemIds) {
+    const held = holders.get(itemId) ?? []
+    if (!held.length) unheld += 1
+    for (const holder of held) {
+      const key = holderKey(holder)
+      found.set(key, { holder, count: (found.get(key)?.count ?? 0) + 1 })
+    }
+  }
+  const entries = [...found].sort(([, a], [, b]) => a.holder.name.localeCompare(b.holder.name))
+  return [
+    { value: '', label: 'Anyone or nobody' },
+    ...FILTER_GROUPS.flatMap((group) =>
+      entries
+        .filter(([, { holder }]) => group.includes(holder))
+        .map(([value, { holder, count }]) => ({ value, label: `${group.label}: ${holder.name} (${count})` })),
+    ),
+    { value: UNHELD, label: `Nobody (${unheld})` },
+  ]
+}
+
+/** Whether an item with these holders passes the filter value ('' lets every item pass). */
+export function isHeldBy(holders: ItemHolder[] | undefined, filter: string): boolean {
+  if (!filter) return true
+  if (filter === UNHELD) return !holders?.length
+  return (holders ?? []).some((holder) => holderKey(holder) === filter)
 }
