@@ -5,6 +5,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
 from backend.api.routes.adventures.editing.common import (
     _get_owned_adventure_or_404,
@@ -14,6 +15,7 @@ from backend.api.routes.adventures.editing.schemas import (
     AwardCreateRequest,
     QuestCreateRequest,
     ScriptCreateRequest,
+    StatusEffectUpsertRequest,
 )
 from backend.api.routes.adventures.schemas import (
     ScriptValidateRequest,
@@ -23,6 +25,12 @@ from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.engine.rules.award_keys import normalize_award_key
 from backend.engine.rules.game_clock import TIME_TRIGGER, to_minutes
+from backend.engine.rules.status_effects import (
+    MAX_STATUS_EFFECTS,
+    STATUS_EFFECT_SCRIPT_FIELDS,
+    normalize_effect_id,
+    normalize_status_effect_def,
+)
 from backend.engine.scripting import SafeAstInterpreter
 from backend.models.user import User
 
@@ -263,3 +271,75 @@ async def delete_editor_script(
     adv.scripts = filtered
     await db.commit()
     return {"status": "success", "deleted_script_id": script_id, "scripts": filtered}
+
+
+def _validate_status_effect_scripts(payload: StatusEffectUpsertRequest) -> None:
+    for field in STATUS_EFFECT_SCRIPT_FIELDS:
+        code = str(getattr(payload, field, "") or "").strip()
+        if not code:
+            continue
+        errors = SafeAstInterpreter.check_syntax(code)
+        if errors:
+            raise HTTPException(status_code=400, detail=f"{field}: {errors[0]}")
+
+
+@router.post("/{template_id}/editor/status-effect")
+async def save_editor_status_effect(
+    template_id: str,
+    payload: StatusEffectUpsertRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """Creates or updates one declarative status effect in the adventure's catalog."""
+    adv = await _get_owned_adventure_or_404(db, template_id, current_user.id)
+
+    effect_id = normalize_effect_id(_sanitize_editor_id(payload.id, "id"))
+    if not str(payload.name or "").strip():
+        raise HTTPException(status_code=400, detail="name is required")
+    _validate_status_effect_scripts(payload)
+
+    effect_data = normalize_status_effect_def({**payload.model_dump(), "id": effect_id})
+    if effect_data is None:
+        raise HTTPException(status_code=400, detail="Invalid status effect definition")
+
+    effects = list(adv.status_effects or [])
+    existing_idx = next(
+        (i for i, e in enumerate(effects) if normalize_effect_id(e.get("id")) == effect_id),
+        None,
+    )
+    if existing_idx is not None:
+        effects[existing_idx] = effect_data
+    elif len(effects) >= MAX_STATUS_EFFECTS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"At most {MAX_STATUS_EFFECTS} status effects are allowed per adventure.",
+        )
+    else:
+        effects.append(effect_data)
+
+    adv.status_effects = effects
+    flag_modified(adv, "status_effects")
+    await db.commit()
+    return {"status": "success", "status_effect": effect_data, "status_effects": effects}
+
+
+@router.delete("/{template_id}/editor/status-effect/{effect_id}")
+async def delete_editor_status_effect(
+    template_id: str,
+    effect_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """Deletes a declarative status effect from the adventure's catalog."""
+    adv = await _get_owned_adventure_or_404(db, template_id, current_user.id)
+    target_id = normalize_effect_id(_sanitize_editor_id(effect_id, "effect_id"))
+
+    effects = list(adv.status_effects or [])
+    filtered = [e for e in effects if normalize_effect_id(e.get("id")) != target_id]
+    if len(filtered) == len(effects):
+        raise HTTPException(status_code=404, detail="Status effect not found")
+
+    adv.status_effects = filtered
+    flag_modified(adv, "status_effects")
+    await db.commit()
+    return {"status": "success", "deleted_effect_id": target_id, "status_effects": filtered}

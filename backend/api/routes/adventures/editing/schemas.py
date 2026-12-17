@@ -175,6 +175,14 @@ class EntityUpdateRequest(BaseModel):
     moveable: Optional[bool] = None
     allowed_scenes: Optional[list[str]] = None
     notes: Optional[str] = None
+    # CONSUMABLE fields (format 1.7.0)
+    effects: Optional[dict[str, Any]] = None
+    apply_status_effects: Optional[list[dict[str, Any]]] = None
+    cure_status_effects: Optional[list[str]] = None
+    cure_categories: Optional[list[str]] = None
+    cure_tags: Optional[list[str]] = None
+    on_consume_script: Optional[str] = None
+    on_consume_text: Optional[str] = None
     dynamic_zone: Optional[dict[str, Any]] = None
 
 
@@ -259,6 +267,14 @@ class EntityCreateRequest(BaseModel):
     moveable: Optional[bool] = None
     allowed_scenes: Optional[list[str]] = None
     notes: Optional[str] = None
+    # CONSUMABLE fields (format 1.7.0)
+    effects: Optional[dict[str, Any]] = None
+    apply_status_effects: Optional[list[dict[str, Any]]] = None
+    cure_status_effects: Optional[list[str]] = None
+    cure_categories: Optional[list[str]] = None
+    cure_tags: Optional[list[str]] = None
+    on_consume_script: Optional[str] = None
+    on_consume_text: Optional[str] = None
 
 
 class QuestCreateRequest(BaseModel):
@@ -288,3 +304,27 @@ class ScriptCreateRequest(BaseModel):
     code: str = ""
     priority: int = 100
     is_active: bool = True
+
+
+class StatusEffectUpsertRequest(BaseModel):
+    id: str
+    name: str
+    description: str = ""
+    category: str = "debuff"
+    icon: str = ""
+    color: str = ""
+    duration_ticks: Optional[int] = None
+    tick_interval_ticks: Optional[int] = None
+    max_ticks: Optional[int] = None
+    tick_mode: Literal["time_ticks", "turns"] = "time_ticks"
+    stacking: Literal["refresh", "stack", "ignore"] = "refresh"
+    max_stacks: int = 1
+    on_apply_effects: Optional[dict[str, int | str]] = None
+    tick_effects: Optional[dict[str, int | str]] = None
+    stat_modifiers: Optional[dict[str, int]] = None
+    cure_tags: list[str] = Field(default_factory=list)
+    gm_narration_hint: str = ""
+    on_apply_script: str = ""
+    on_tick_script: str = ""
+    on_expire_script: str = ""
+    on_cure_script: str = ""

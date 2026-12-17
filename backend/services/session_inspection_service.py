@@ -12,7 +12,10 @@ from backend.api.routes.adventures.session_items import (
     iter_avatar_items,
 )
 from backend.api.routes.adventures.sessions import ITEM_INTEGRITY_FIELDS
+from backend.engine.rules.status_effect_presenter import enrich_status_effects_for_ui
+from backend.engine.rules.status_effect_runtime import get_status_catalog
 from backend.engine.sessions.session_expansion import pending_sections
+from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.chat import ChatMessage
 from backend.models.game_session import GameSession
@@ -143,9 +146,23 @@ async def _session_world_entities(
     return entities
 
 
-def _serialize_avatar(avatar: Optional[Avatar]) -> Optional[dict[str, Any]]:
+def _serialize_avatar(
+    avatar: Optional[Avatar],
+    *,
+    catalog: Optional[dict[str, dict[str, Any]]] = None,
+    elapsed_ticks: int = 0,
+    time_system: str = "calendar",
+    time_config: Optional[dict[str, Any]] = None,
+) -> Optional[dict[str, Any]]:
     if avatar is None:
         return None
+    enriched_effects = enrich_status_effects_for_ui(
+        avatar.status_effects or [],
+        catalog,
+        elapsed_ticks,
+        time_system=time_system,
+        time_config=time_config,
+    )
     return {
         "id": avatar.id,
         "name": avatar.name,
@@ -166,7 +183,7 @@ def _serialize_avatar(avatar: Optional[Avatar]) -> Optional[dict[str, Any]]:
         },
         "inventory": avatar.inventory or [],
         "equipment": avatar.equipment or {},
-        "status_effects": avatar.status_effects or [],
+        "status_effects": enriched_effects,
     }
 
 
@@ -178,7 +195,9 @@ def _serialize_state(
     return {
         "current_scene_id": state.current_scene_id,
         "in_game_time": state.in_game_time,
+        "elapsed_ticks": state.in_game_time,
         "time_system": state.time_system,
+        "time_config": state.time_config,
         "active_sequence_id": state.active_sequence_id,
         "active_sequence_order": state.active_sequence_order,
         "discovered_scenes": state.discovered_scenes or [],
@@ -206,6 +225,11 @@ async def get_session_state(
     """Return full runtime state, avatar inventory/stats, and overrides for a session."""
     game, state, avatar, user = await resolve_game_session(db, session_id, owner_id=owner_id)
     pending = await pending_sections(db, state) if state else []
+    template = await db.get(AdventureTemplate, game.template_id) if game.template_id else None
+    catalog = get_status_catalog(template, state.entity_states if state else None)
+    elapsed_ticks = int(state.in_game_time or 0) if state else 0
+    time_system = str(state.time_system or "calendar") if state else "calendar"
+    time_config = state.time_config if state else None
     payload: dict[str, Any] = {
         "session": {
             "id": game.id,
@@ -218,7 +242,13 @@ async def get_session_state(
             "created_at": game.created_at.isoformat() if game.created_at else None,
             "updated_at": game.updated_at.isoformat() if game.updated_at else None,
         },
-        "avatar": _serialize_avatar(avatar),
+        "avatar": _serialize_avatar(
+            avatar,
+            catalog=catalog,
+            elapsed_ticks=elapsed_ticks,
+            time_system=time_system,
+            time_config=time_config,
+        ),
         "state": _serialize_state(state, pending),
     }
     if include_entities:

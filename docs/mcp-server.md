@@ -138,16 +138,16 @@ For tokens intended strictly for debugging or blueprint authoring, choose **Cust
 |---|---|
 | `list_adventures` | List adventure templates stored in the database. |
 | `list_library_catalog` | Browse the catalog of one adventure library source (`source_id`, default source when empty) and local `.adv`/`.adz` files on disk. |
-| `get_adventure_summary` | Compact ID index of scenes, exits (`FROM->TO`), NPCs, objects, scripts, quests, sections, and init script line count. |
-| `get_adventure_details` | Full editor payload, filtered sections, or a single scene slice with neighboring routes and entities. |
-| `export_adventure_manifest` | Export an adventure template as a complete `.adv` JSON manifest (Format `1.5.0`). |
+| `get_adventure_summary` | Compact ID index of scenes, exits (`FROM->TO`), NPCs, objects, scripts, status effects, quests, sections, and init script line count. |
+| `get_adventure_details` | Full editor payload, filtered sections (including `status_effects`), or a single scene slice with neighboring routes and entities. |
+| `export_adventure_manifest` | Export an adventure template as a complete `.adv` JSON manifest (Format `1.7.0`). |
 | `list_change_set_operations` | Inspect supported operation names and allowed field schemas for `apply_adventure_changes`. |
 
 #### `read_sessions` — Session State & Gameplay Inspection
 | Tool | Purpose |
 |---|---|
 | `list_sessions` | List recent game sessions with player, active scene, and status metadata. |
-| `get_session_state` | Runtime session snapshot: avatar stats, inventory/equipment, entity/exit overrides, quests, variables, and pending expansions. |
+| `get_session_state` | Runtime session snapshot: avatar stats, enriched `status_effects`, inventory/equipment, entity/exit overrides, `elapsed_ticks`, quests, variables, and pending expansions. |
 | `get_session_chat` | Paginated User, Assistant, and System conversation turns. |
 | `get_session_checkpoints` | Saved Chronicles Timeline checkpoints for a session. |
 | `check_session_integrity` | Verify session avatar inventory and equipment fields against template object definitions. |
@@ -157,7 +157,7 @@ For tokens intended strictly for debugging or blueprint authoring, choose **Cust
 |---|---|
 | `validate_blueprint` | Run structural/script checks (`analyze_blueprint`) on a tagged Story Idea / Markdown blueprint. |
 | `validate_adventure` | Run structural validation on an existing template (`include_ai=true` also requires `generate_adventures`). |
-| `apply_adventure_changes` | Execute a transactional change set; defaults to `commit=false` (dry run) and blocks commits introducing new errors unless `allow_errors=true`. |
+| `apply_adventure_changes` | Execute a transactional change set (including `set_status_effect`, `delete_status_effect`, and consumable status triggers); defaults to `commit=false` (dry run) and blocks commits introducing new errors unless `allow_errors=true`. |
 | `import_adventure_manifest` | Import an inline `.adv` JSON manifest or install an adventure from a library source (`library_id`, `library_source_id`) / disk catalog. |
 | `manage_cutscenes` | Read or replace an adventure's cutscenes and intro/win/game-over cutscene IDs. |
 | `manage_audio_tracks` | List, create, update, delete, or assign planned audio tracks (including Suno and Stable Audio prompts). |

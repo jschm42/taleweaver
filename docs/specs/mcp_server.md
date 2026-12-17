@@ -32,15 +32,15 @@ Every MCP tool, resource, and prompt belongs to one of six feature groups. Disab
 Covers `taleweaver-inspector` (`list-adventures`, `list-disk-adventures`, `show-adventure`, `dump-manifest`), `edit_adventure.py` (`summary`, `export`, `ops`), and the online library catalog:
 - `list_adventures`: List adventure templates in the database.
 - `list_library_catalog`: Browse the online library catalog of one library source (`source_id`: `official` or `server:<id>`; empty = default; the result lists `online_sources`), available updates, and `.adv`/`.adz` files on disk (`adventures/`, `data/imports/`).
-- `get_adventure_summary`: Compact ID index of scenes, exits (`FROM->TO`), NPCs, objects, scripts, quests, sections, and init script line count.
-- `get_adventure_details`: Full or filtered editor payload (`scenes`, `exits`, `npcs`, `objects`, `quests`, `awards`, `scripts`, `cutscenes`, `audio_tracks`, `sections`, or a single scene slice with neighbors).
-- `export_adventure_manifest`: Export the `.adv` JSON manifest (Format `1.5.0`).
+- `get_adventure_summary`: Compact ID index of scenes, exits (`FROM->TO`), NPCs, objects, scripts, status effects, quests, sections, and init script line count.
+- `get_adventure_details`: Full or filtered editor payload (`scenes`, `exits`, `npcs`, `objects`, `quests`, `awards`, `scripts`, `status_effects`, `cutscenes`, `audio_tracks`, `sections`, or a single scene slice with neighbors).
+- `export_adventure_manifest`: Export the `.adv` JSON manifest (Format `1.7.0`).
 - `list_change_set_operations`: Inspect schemas and allowed fields for all change-set operations.
 
 ### 3.2 `read_sessions` — Session State & Gameplay Inspection
 Covers `taleweaver-inspector` (`list-sessions`, `show-session`) and session integrity checks. Game sessions remain **strictly read-only** over MCP (automated play stays with the built-in Play-Agent):
 - `list_sessions`: List active and recent game sessions (filterable by adventure, user, limit).
-- `get_session_state`: Full or focused runtime state (avatar stats, inventory/equipment, current scene, `entity_states` overrides, `exit_states`, quests, flags/vars, active conditions, pending region expansions).
+- `get_session_state`: Full or focused runtime state (avatar stats, enriched `avatar.status_effects` with tick/expiration fields, inventory/equipment, current scene, `elapsed_ticks`, `entity_states` overrides, `exit_states`, quests, flags/vars, active conditions, pending region expansions).
 - `get_session_chat`: Paginated dialogue history (User, Assistant, System turns).
 - `get_session_checkpoints`: List saved checkpoints (Chronicles Timeline) for a session.
 - `check_session_integrity`: Run item/inventory integrity checks.
@@ -49,7 +49,7 @@ Covers `taleweaver-inspector` (`list-sessions`, `show-session`) and session inte
 Covers `taleweaver-adventure-editor` (`edit_adventure.py`), `adventure_api.py` (`import`, `validate`, `validate-blueprint`), cutscenes, and audio track metadata:
 - `validate_blueprint`: Run `analyze_blueprint` on a tagged Story Idea / Markdown blueprint.
 - `validate_adventure`: Run structural validation (`validate_adventure`) on an existing template (`include_ai=true` also requires `generate_adventures`).
-- `apply_adventure_changes`: Execute a transactional change set via `apply_change_set` + `DeferredCommitSession`. Defaults to `commit=false` (dry run) and reports only newly introduced validation findings; new `error` findings block commit unless `allow_errors=true`. For CWE-22 safety, `{"$file": ...}` disk reads are disabled over MCP (script code is passed inline).
+- `apply_adventure_changes`: Execute a transactional change set (including `set_status_effect`, `delete_status_effect`, and consumable `apply_status_effects` / `cure_*` fields) via `apply_change_set` + `DeferredCommitSession`. Defaults to `commit=false` (dry run) and reports only newly introduced validation findings; new `error` findings block commit unless `allow_errors=true`. For CWE-22 safety, `{"$file": ...}` disk reads are disabled over MCP (script code is passed inline).
 - `import_adventure_manifest`: Import a `.adv` JSON manifest (or install `library_id` from the library source `library_source_id`, or from disk) with optional post-import validation.
 - `manage_cutscenes`: Read or update an adventure's `cutscenes` definitions.
 - `manage_audio_tracks`: List, create, update, or delete `audio_tracks` (including Suno/Stable Audio prompts) and assign scene tracks or `title_track_id`.

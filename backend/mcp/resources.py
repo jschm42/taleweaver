@@ -19,38 +19,48 @@ from backend.services.inspection_service import (
     resolve_adventure_template,
 )
 
-_DOC_RESOURCES: tuple[tuple[str, str, str, Path], ...] = (
+_DOC_RESOURCES: tuple[tuple[str, str, str, str], ...] = (
     (
         "taleweaver://docs/world-builder-syntax",
         "World-Builder Blueprint Syntax",
         "Full key reference for World-Builder Story Idea blueprint tags.",
-        PROJECT_ROOT / "docs" / "world-builder-syntax.md",
+        "docs/world-builder-syntax.md",
     ),
     (
         "taleweaver://docs/blueprint-manual",
         "World-Builder Blueprint Manual",
         "Workflow, tag overview, and puzzle design advice for Story Idea blueprints.",
-        PROJECT_ROOT / "docs" / "world-builder-blueprint-manual.md",
+        "docs/world-builder-blueprint-manual.md",
     ),
     (
         "taleweaver://docs/scripting-engine",
         "TaleWeaver Scripting Engine",
         "Sandboxed Python tw.* scripting API reference and triggers.",
-        PROJECT_ROOT / "docs" / "scripting_engine.md",
+        "docs/scripting_engine.md",
     ),
     (
         "taleweaver://docs/adventure-format",
         "Adventure Manifest Format",
         "Specification of .adv and .adz adventure bundle formats.",
-        PROJECT_ROOT / "docs" / "specs" / "adventure_format.md",
+        "docs/specs/adventure_format.md",
     ),
 )
 
 
-def _doc_reader(path: Path):
+def _resolve_doc_path(rel_path: str) -> Path | None:
+    """Resolve documentation files across editable checkouts and container images."""
+    for root in (PROJECT_ROOT, Path.cwd()):
+        candidate = (root / rel_path).resolve()
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _doc_reader(rel_path: str):
     async def read(_ctx: McpRequestContext, _params: dict[str, str]) -> tuple[str, str]:
-        if not path.is_file():
-            raise LookupError(f"Documentation file not found: {path.name}")
+        path = _resolve_doc_path(rel_path)
+        if path is None:
+            raise LookupError(f"Documentation file not found: {Path(rel_path).name}")
         return path.read_text(encoding="utf-8"), "text/markdown"
 
     return read
@@ -82,7 +92,7 @@ async def _read_session_state(ctx: McpRequestContext, params: dict[str, str]) ->
 
 def register_resources() -> None:
     """Register static and parameterized MCP resources."""
-    for uri, name, desc, path in _DOC_RESOURCES:
+    for uri, name, desc, rel_path in _DOC_RESOURCES:
         mcp_registry.register_resource(
             ResourceSpec(
                 uri=uri,
@@ -90,7 +100,7 @@ def register_resources() -> None:
                 description=desc,
                 mime_type="text/markdown",
                 feature="read_adventures",
-                reader=_doc_reader(path),
+                reader=_doc_reader(rel_path),
             )
         )
 

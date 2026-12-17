@@ -45,6 +45,9 @@ RUN poetry install --without dev
 # Copy adventures (for automatic import)
 COPY adventures/ ./adventures/
 
+# Copy documentation for MCP resources (taleweaver://docs/*)
+COPY docs/ ./docs/
+
 # Copy built frontend from stage 1
 COPY --from=frontend-builder /app/frontend/dist ./frontend_dist
 
