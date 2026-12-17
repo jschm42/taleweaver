@@ -100,6 +100,7 @@ tests = [
     "test_after_narration_callbacks.py",
     "test_chat_*.py",
     "test_command_parser.py",
+    "test_equipment_slots.py",
     "test_stream_timeout.py",
     "test_soft_rules.py",
     "test_quest_*.py",

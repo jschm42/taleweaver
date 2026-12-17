@@ -19,6 +19,7 @@ import { api } from '@/composables/useApi'
 import type { TtsVoiceList } from '@/types'
 import type { TriggerTreeNode } from '@/services/triggerTree'
 import { readWeaponConfig, weaponPayload } from '@/utils/weaponConfig'
+import { itemSlotName } from '@/utils/equipmentSlots'
 // Utilities
 import { 
   fixNewlines, 
@@ -341,13 +342,7 @@ function createItemForCharacter(target: { type: 'equipment' | 'inventory'; key?:
   
   if (target.type === 'equipment' && target.key) {
     const itemType = target.key === 'MainHand' ? 'WEAPON' : 'WEARABLE'
-    let mappedSlot = target.key
-    if (target.key === 'Arms') {
-      mappedSlot = 'Wrist'
-    } else if (target.key === 'Ring_1' || target.key === 'Ring_2') {
-      mappedSlot = 'Finger'
-    }
-    handleItemTypeSelected(itemType, true, [mappedSlot], true)
+    handleItemTypeSelected(itemType, true, [itemSlotName(target.key)], true)
   } else {
     showItemTypeSelector.value = true
   }

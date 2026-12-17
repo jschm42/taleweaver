@@ -5,7 +5,7 @@
  * Connects to the given game session and displays the chat,
  * intercepting commands and showing the character sheet + world map.
  */
-import { ref, watch, computed, onBeforeUnmount, onMounted } from 'vue'
+import { ref, watch, computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import CharacterSheetModal from '@/components/game/CharacterSheetModal.vue'
 import { applyOptimisticEquip, applyOptimisticUnequip } from '@/components/game/sheet/optimisticEquipment'
@@ -13,6 +13,8 @@ import MapModal from '@/components/game/MapModal.vue'
 import GameAudioToggle from '@/components/game/GameAudioToggle.vue'
 import QuestsModal from '@/components/game/QuestsModal.vue'
 import WalkthroughModal from '@/components/game/WalkthroughModal.vue'
+import GameHubDialog from '@/components/game/hub/GameHubDialog.vue'
+import { useGameHub, useHubShortcuts, type HubTabId } from '@/composables/useGameHub'
 import ImmersiveGameView from '@/components/game/ImmersiveGameView.vue'
 import { usePlayAgentAutoLoop } from '@/composables/usePlayAgent'
 import FightDialogModal from '@/components/game/FightDialogModal.vue'
@@ -81,13 +83,15 @@ const props = defineProps<{
 
 const router = useRouter()
 const route = useRoute()
-const showSheet = ref(false)
+/** The action bar's pages share one full-screen dialog; each flag is a view of its open page. */
+const gameHub = useGameHub()
+const showSheet = gameHub.flag('hero')
 /** Tab the hero dialog opens on (the hero portrait asks for 'hero'); null keeps the last tab. */
 const sheetInitialTab = ref<SheetTabId | null>(null)
 /** Whose page the hero dialog opens on: the protagonist or the active companion. */
 const sheetInitialSubject = ref<'hero' | 'companion'>('hero')
 const sheetDirty = ref(false)
-const showMap = ref(false)
+const showMap = gameHub.flag('map')
 
 /** Fast travel chosen on the map: close it and walk the route as one player message. */
 async function handleFastTravel(sceneId: string, minutes?: number): Promise<void> {
@@ -109,7 +113,7 @@ async function handleFastTravel(sceneId: string, minutes?: number): Promise<void
     sceneTransitionTarget.value = null
   }
 }
-const showQuests = ref(false)
+const showQuests = gameHub.flag('quests')
 const isQuestTrackerHidden = ref(localStorage.getItem('tw_quest_tracker_hidden') === 'true')
 watch(isQuestTrackerHidden, (val) => {
   localStorage.setItem('tw_quest_tracker_hidden', val ? 'true' : 'false')
@@ -117,7 +121,7 @@ watch(isQuestTrackerHidden, (val) => {
 const showDebugLog = ref(false)
 const showNoteModal = ref(false)
 const isSavingNote = ref(false)
-const showChroniclesModal = ref(false)
+const showChroniclesModal = gameHub.flag('log')
 const showRestoreConfirmModal = ref(false)
 const showExitModal = ref(false)
 const handleExitSession = () => {
@@ -197,7 +201,7 @@ const saveSessionNote = async (note: string) => {
 
 const showSettingsModal = ref(false)
 const settingsInitialTab = ref<SettingsTabId>('memory')
-const showMemoriesModal = ref(false)
+const showMemoriesModal = gameHub.flag('memories')
 const isSavingSettings = ref(false)
 
 const skinPreference = computed(() => skinPreferenceOf(sheet.value?.ui_skin))
@@ -1735,6 +1739,7 @@ const {
   showMap,
   showSheet,
   showQuests,
+  showWalkthrough: gameHub.flag('hints'),
   addNotification,
   emitSystemMessage,
 })
@@ -1780,6 +1785,49 @@ watch(
   },
   { flush: 'post' },
 )
+
+/** Opens a page of the game hub with what it loads first (checkpoints, walkthrough). */
+function openHubPage(tab: HubTabId, sheetTab?: SheetTabId): void {
+  if (tab === 'log') {
+    void openChroniclesModal()
+    return
+  }
+  if (tab === 'hints') {
+    void openWalkthroughPanel()
+    return
+  }
+  if (tab === 'hero') {
+    sheetInitialTab.value = null
+    if (sheetTab) void nextTick(() => { sheetInitialTab.value = sheetTab })
+  }
+  gameHub.activeTab.value = tab
+}
+
+// Leaving the hero page (closing the hub or switching pages) ends the companion view.
+watch(showSheet, (open, wasOpen) => {
+  if (open || !wasOpen) return
+  sheetInitialSubject.value = 'hero'
+  if (sheetDirty.value) handleSheetChanged()
+})
+
+const hubBadges = computed((): Partial<Record<HubTabId, number>> => ({
+  hero: inventoryItems.value.length,
+  memories: worldMemories.value.length,
+}))
+
+useHubShortcuts({
+  activeTab: gameHub.activeTab,
+  open: openHubPage,
+  close: gameHub.close,
+  blocked: () =>
+    isCombatActive.value ||
+    cutscenePlayer.isActive.value ||
+    showSettingsModal.value ||
+    showExitModal.value ||
+    showDebug.value ||
+    showNoteModal.value ||
+    showRestoreConfirmModal.value,
+})
 
 const handleTrackQuest = (questId: string | null) => {
   setTrackedQuest(questId)
@@ -2253,27 +2301,94 @@ usePlayAgentAutoLoop()
       </template>
     </ImmersiveGameView>
 
-    <!-- Modals -->
-    <CharacterSheetModal 
-      :open="showSheet" 
-      :sheet="sheet" 
-      :is-debug="!!sheet?.debug_mode"
-      :initial-tab="sheetInitialTab"
-      :initial-subject="sheetInitialSubject"
-      @close="() => { showSheet = false; sheetInitialSubject = 'hero'; if (sheetDirty) handleSheetChanged(); }"
-      @command="handleSheetCommand"
-      @equip="handleEquipFromSheet"
-      @unequip="handleUnequipFromSheet"
-      @consume="handleConsumeFromSheet"
-      @open-container="openContainerFromInventoryItem"
-      @read-item="openTextLogFromEntity"
-      @changed="handleSheetChanged"
-      @item-hover="(item, event) => handleHover({ ...item, entity_type: 'ITEM', description: item.description || 'A mysterious item in your possession.' }, event)"
-      @item-leave="hoveredEntity = null"
-      @item-contextmenu="(item, event) => openInventoryContextMenu(item, event)"
-      @inspect-item="handleInspectInventoryItem"
-      @flip-switch="handleFlipInventorySwitch"
-    />
+    <!-- The action bar's pages: one full-screen dialog (hero, quests, map, log, hints, memories) -->
+    <GameHubDialog
+      :active-tab="gameHub.activeTab.value"
+      :badges="hubBadges"
+      @select="(tab: HubTabId) => openHubPage(tab)"
+      @close="gameHub.close()"
+    >
+      <template #hero>
+        <CharacterSheetModal
+          :open="true"
+          embedded
+          :sheet="sheet" 
+          :is-debug="!!sheet?.debug_mode"
+          :initial-tab="sheetInitialTab"
+          :initial-subject="sheetInitialSubject"
+          @close="showSheet = false"
+          @command="handleSheetCommand"
+          @equip="handleEquipFromSheet"
+          @unequip="handleUnequipFromSheet"
+          @consume="handleConsumeFromSheet"
+          @open-container="openContainerFromInventoryItem"
+          @read-item="openTextLogFromEntity"
+          @changed="handleSheetChanged"
+          @item-hover="(item, event) => handleHover({ ...item, entity_type: 'ITEM', description: item.description || 'A mysterious item in your possession.' }, event)"
+          @item-leave="hoveredEntity = null"
+          @item-contextmenu="(item, event) => openInventoryContextMenu(item, event)"
+          @inspect-item="handleInspectInventoryItem"
+          @flip-switch="handleFlipInventorySwitch"
+        />
+      </template>
+      <template #quests>
+        <QuestsModal
+          is-open
+          embedded
+          :quests="quests" 
+          :active-sequence="activeSequence"
+          :awards="awards"
+          :tracked-quest-id="trackedQuestId" 
+          :tracker-hidden="isQuestTrackerHidden"
+          @close="showQuests = false" 
+          @track-quest="handleTrackQuest"
+          @toggle-tracker="(val: boolean) => isQuestTrackerHidden = val"
+        />
+      </template>
+      <template #map>
+        <MapModal
+          :open="true"
+          embedded
+          :map-data="mapData"
+          :nodes="nodes"
+          :is-debug="!!sheet?.debug_mode"
+          :game-id="props.id"
+          @close="showMap = false"
+          @travel="handleFastTravel"
+        />
+      </template>
+      <template #log>
+        <ChroniclesModal
+          :open="true"
+          embedded
+          :checkpoints="checkpoints"
+          :loading="isLoadingCheckpoints"
+          :restoring-id="restoringCheckpointId"
+          @close="showChroniclesModal = false"
+          @restore="restoreCheckpoint"
+        />
+      </template>
+      <template #hints>
+        <WalkthroughModal
+          :open="true"
+          embedded
+          :data="walkthroughData"
+          :entities="entities"
+          @close="showWalkthrough = false"
+          @reveal="revealWalkthrough"
+          @item-hover="(item, event) => handleHover({ ...item, entity_type: 'ITEM', description: item.description || 'A mysterious item in your possession.' }, event)"
+          @item-leave="hoveredEntity = null"
+        />
+      </template>
+      <template #memories>
+        <WorldMemoriesModal
+          embedded
+          :memories="worldMemories"
+          :compressed-history="sheet?.compressed_history"
+          @close="showMemoriesModal = false"
+        />
+      </template>
+    </GameHubDialog>
     <CutsceneOverlay
       :cutscene="cutscenePlayer.active.value"
       :auto-speech="audioService.autoSpeechEnabled.value && audioService.isUnlocked.value"
@@ -2282,35 +2397,6 @@ usePlayAgentAutoLoop()
       @finished="cutscenePlayer.finish"
     />
 
-    <MapModal
-      :open="showMap"
-      :map-data="mapData"
-      :nodes="nodes"
-      :is-debug="!!sheet?.debug_mode"
-      :game-id="props.id"
-      @close="showMap = false"
-      @travel="handleFastTravel"
-    />
-    <QuestsModal 
-      :is-open="showQuests" 
-      :quests="quests" 
-      :active-sequence="activeSequence"
-      :awards="awards"
-      :tracked-quest-id="trackedQuestId" 
-      :tracker-hidden="isQuestTrackerHidden"
-      @close="showQuests = false" 
-      @track-quest="handleTrackQuest"
-      @toggle-tracker="(val: boolean) => isQuestTrackerHidden = val"
-    />
-    <WalkthroughModal
-      :open="showWalkthrough"
-      :data="walkthroughData"
-      :entities="entities"
-      @close="showWalkthrough = false"
-      @reveal="revealWalkthrough"
-      @item-hover="(item, event) => handleHover({ ...item, entity_type: 'ITEM', description: item.description || 'A mysterious item in your possession.' }, event)"
-      @item-leave="hoveredEntity = null"
-    />
     <SessionNoteModal
       v-if="showNoteModal"
       :initial-note="statusNote || ''"
@@ -2340,20 +2426,6 @@ usePlayAgentAutoLoop()
       :is-saving="isSavingSettings"
       @close="showSettingsModal = false"
       @save="saveSessionSettings"
-    />
-    <WorldMemoriesModal
-      v-if="showMemoriesModal"
-      :memories="worldMemories"
-      :compressed-history="sheet?.compressed_history"
-      @close="showMemoriesModal = false"
-    />
-    <ChroniclesModal
-      :open="showChroniclesModal"
-      :checkpoints="checkpoints"
-      :loading="isLoadingCheckpoints"
-      :restoring-id="restoringCheckpointId"
-      @close="showChroniclesModal = false"
-      @restore="restoreCheckpoint"
     />
     <CheckpointRestoreConfirmModal
       :open="showRestoreConfirmModal"

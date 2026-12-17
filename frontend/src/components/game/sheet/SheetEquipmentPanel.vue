@@ -8,6 +8,7 @@ import type { InventoryItem } from '@/types'
 import type { EquipmentSheet } from './types'
 import { getItemIcon, getTypeColor, getImageUrl } from '@/utils/game_icons'
 import { useBrokenImages } from './sheetItems'
+import { slotNameFits } from '@/utils/equipmentSlots'
 
 const props = defineProps<{
   sheet: EquipmentSheet
@@ -42,6 +43,8 @@ const SLOTS: Record<string, { top: string; left: string; icon: string }> = {
   Head: { top: '10%', left: '50%', icon: 'ra-knight-helmet' },
   Neck: { top: '18%', left: '76%', icon: 'ra-gem-pendant' },
   Chest: { top: '30%', left: '50%', icon: 'ra-vest' },
+  Back: { top: '12%', left: '22%', icon: 'ra-ammo-bag' },
+  Waist: { top: '47%', left: '50%', icon: 'ra-chain' },
   Arms: { top: '26%', left: '20%', icon: 'ra-muscle-up' },
   Hands: { top: '46%', left: '16%', icon: 'ra-hand' },
   MainHand: { top: '68%', left: '16%', icon: 'ra-sword' },
@@ -54,9 +57,6 @@ const SLOTS: Record<string, { top: string; left: string; icon: string }> = {
 
 function isItemMatchingSlot(item: any, slot: string): boolean {
   if (!item) return false
-  const norm = (s: string) => String(s || '').toLowerCase().replace(/_/g, '')
-  const targetNorm = norm(slot)
-
   // 1. Wearable slots list or string
   const wearables: string[] = Array.isArray(item.wearable_slots)
     ? item.wearable_slots
@@ -64,20 +64,10 @@ function isItemMatchingSlot(item: any, slot: string): boolean {
       ? [item.wearable_slots]
       : []
 
-  for (const w of wearables) {
-    const wNorm = norm(w)
-    if (wNorm === targetNorm) return true
-    if (targetNorm.startsWith('ring') && wNorm.startsWith('ring')) return true
-    if (targetNorm === 'hands' && (wNorm === 'hand' || wNorm === 'hands')) return true
-  }
+  if (wearables.some((w) => slotNameFits(w, slot))) return true
 
   // 2. Explicit slot field
-  if (item.slot) {
-    const sNorm = norm(item.slot)
-    if (sNorm === targetNorm) return true
-    if (targetNorm.startsWith('ring') && sNorm.startsWith('ring')) return true
-    if (targetNorm === 'hands' && (sNorm === 'hand' || sNorm === 'hands')) return true
-  }
+  if (item.slot && slotNameFits(item.slot, slot)) return true
 
   // 3. Weapons fit MainHand or OffHand
   const itemType = String(item.item_type || item.metadata_json?.item_type || '').toUpperCase()
@@ -155,11 +145,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 relative">
-    <!-- Core RPG Attributes Strip -->
-    <div v-if="props.sheet.rule_enforcement_mode === 'rpg'" class="tw-dialog-slot !border-solid p-3 sm:p-4">
+  <div class="flex flex-col gap-5 relative">
+    <!-- Core RPG attributes: one row, no frame of its own -->
+    <div v-if="props.sheet.rule_enforcement_mode === 'rpg'" class="w-full max-w-3xl mx-auto">
       <div class="tw-panel-title tw-muted mb-2">Character Attributes</div>
-      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-3">
+      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
         <div
           v-for="attr in coreAttributes"
           :key="attr.label"
@@ -177,8 +167,8 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Silhouette with slot badges -->
-    <div class="flex flex-col items-center justify-center my-auto">
-      <div class="tw-dialog-slot !border-solid relative w-full max-w-md sm:max-w-lg h-[360px] sm:h-[440px] flex items-center justify-center overflow-hidden">
+    <div class="flex flex-col items-center justify-center min-w-0">
+      <div class="relative aspect-[7/6] h-[340px] sm:h-[440px] lg:h-[min(62vh,640px)] max-w-full flex items-center justify-center">
         <img
           src="@/assets/svg/full-body-human-silhouette.svg"
           alt=""
@@ -199,7 +189,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div
-            class="tw-card w-12 h-12 sm:w-14 sm:h-14 border-2 flex items-center justify-center overflow-hidden transition-all shadow-xl cursor-pointer"
+            class="tw-card w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 border-2 flex items-center justify-center overflow-hidden transition-all shadow-xl cursor-pointer"
             :class="equipment[slot] ? 'tw-dialog-slot-filled scale-105 z-10' : 'opacity-70 hover:opacity-100 hover:border-amber-400/60'"
             @click="selectedSlot = slot"
             @contextmenu.prevent="contextSlot(slot, $event)"

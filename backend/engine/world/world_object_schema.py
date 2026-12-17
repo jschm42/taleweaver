@@ -33,7 +33,10 @@ class WorldObjectSchema(WorldBaseSchema):
     )
     wearable_slots: list[str] = Field(
         default_factory=list,
-        description="If WEARABLE, which slots? e.g. ['Head'], ['MainHand']. Use [] if none.",
+        description=(
+            "If WEARABLE or WEAPON, the slots it fits: Head, Neck, Chest, Back, Arms, Hands, "
+            "Waist, Legs, Feet, Ring (either ring slot), MainHand, OffHand. Use [] if none."
+        ),
     )
     is_hidden: bool = Field(
         ..., description="If True, the player must SEARCH or trigger an event to see this."

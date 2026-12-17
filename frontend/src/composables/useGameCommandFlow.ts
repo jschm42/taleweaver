@@ -15,6 +15,8 @@ type UseGameCommandFlowOptions = {
   showMap: Ref<boolean>
   showSheet: Ref<boolean>
   showQuests: Ref<boolean>
+  /** Open flag of the walkthrough page (the game hub's Hints page). */
+  showWalkthrough?: Ref<boolean>
   addNotification: (message: string, type?: 'info' | 'success' | 'error') => void
   emitSystemMessage: (message: string) => void
 }
@@ -35,7 +37,7 @@ export function useGameCommandFlow(options: UseGameCommandFlowOptions) {
     emitSystemMessage,
   } = options
 
-  const showWalkthrough = ref(false)
+  const showWalkthrough = options.showWalkthrough ?? ref(false)
   const showDebug = ref(false)
   const walkthroughData = ref<any | null>(null)
   const fullWorldDebug = ref<any | null>(null)

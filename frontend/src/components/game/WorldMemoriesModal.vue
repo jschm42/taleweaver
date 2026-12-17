@@ -13,6 +13,8 @@ const props = defineProps<{
     updated_at?: string
     [key: string]: any
   } | string | null
+  /** Shown as a page of the game hub: no backdrop, no close buttons. */
+  embedded?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -71,9 +73,10 @@ function getEmotionBadge(emotion?: string) {
 <template>
   <div
     class="tw-skin tw-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 animate-fade-in"
+    :class="{ 'tw-embedded tw-embedded--reading': embedded }"
     :data-skin="activeSkin"
     :style="skinStyle"
-    @click.self="emit('close')"
+    @click.self="!embedded && emit('close')"
   >
     <div class="tw-dialog w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden" role="dialog" aria-modal="true" aria-label="World Memories" @click.stop>
       <!-- Header -->
@@ -87,7 +90,7 @@ function getEmotionBadge(emotion?: string) {
             </p>
           </div>
         </div>
-        <button type="button" class="tw-dialog-icon-button p-2" title="Close" aria-label="Close" @click="emit('close')">
+        <button v-if="!embedded" type="button" class="tw-dialog-icon-button p-2" title="Close" aria-label="Close" @click="emit('close')">
           <X class="w-5 h-5" />
         </button>
       </div>
@@ -192,7 +195,7 @@ function getEmotionBadge(emotion?: string) {
       </div>
 
       <!-- Footer -->
-      <div class="tw-dialog-divider px-6 py-4 border-t flex justify-end shrink-0">
+      <div v-if="!embedded" class="tw-dialog-divider px-6 py-4 border-t flex justify-end shrink-0">
         <button type="button" class="tw-dialog-button tw-dialog-button--ghost" @click="emit('close')">
           Close
         </button>

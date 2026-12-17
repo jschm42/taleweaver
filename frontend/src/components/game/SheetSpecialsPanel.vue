@@ -51,7 +51,7 @@ function unlockConditions(raw: SpecialAttack): string[] {
 
     <section v-if="available.length" class="space-y-3">
       <h4 class="tw-panel-title tw-muted">Ready to use</h4>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
         <article v-for="s in available" :key="s.id" class="tw-card p-4 border-l-4 !border-l-violet-500 flex gap-3">
           <div class="w-10 h-10 rounded-xl border border-violet-500/40 bg-violet-500/15 flex items-center justify-center shrink-0">
             <i :class="['ra text-lg text-violet-500', CATEGORY_META[s.category].icon]"></i>
@@ -73,7 +73,7 @@ function unlockConditions(raw: SpecialAttack): string[] {
 
     <section v-if="locked.length" class="space-y-3">
       <h4 class="tw-panel-title tw-muted">Locked</h4>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
         <article v-for="s in locked" :key="s.id" class="tw-card p-4 flex gap-3 opacity-70">
           <div class="tw-dialog-slot w-10 h-10 flex items-center justify-center shrink-0">
             <Lock class="w-4 h-4 tw-muted" />

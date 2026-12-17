@@ -849,8 +849,17 @@ class AwardTemplateSchema(WorldBaseSchema):
 class EquipmentSchema(WorldBaseSchema):
     Head: Optional[str] = Field(default="", description="Item ID for head slot or empty string")
     Chest: Optional[str] = Field(default="", description="Item ID for chest slot or empty string")
+    Back: Optional[str] = Field(
+        default="", description="Item ID for back slot (cloak, backpack) or empty string"
+    )
+    Arms: Optional[str] = Field(
+        default="", description="Item ID for arms slot (bracers) or empty string"
+    )
     Hands: Optional[str] = Field(default="", description="Item ID for hands slot or empty string")
     Legs: Optional[str] = Field(default="", description="Item ID for legs slot or empty string")
+    Waist: Optional[str] = Field(
+        default="", description="Item ID for waist slot (belt) or empty string"
+    )
     Feet: Optional[str] = Field(default="", description="Item ID for feet slot or empty string")
     Neck: Optional[str] = Field(default="", description="Item ID for neck slot or empty string")
     Ring_1: Optional[str] = Field(default="", description="Item ID for ring 1 slot or empty string")

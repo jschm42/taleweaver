@@ -80,6 +80,7 @@ The result is a responsive narrative where player choices carry genuine mechanic
 - **Tactical Combat:** Turn initiative, weapon attack cards, status effects, and choreographed animations.
 - **Living NPCs & Companions:** Autonomous movement, memory of interactions, gossip, and recruitable sidekicks.
 - **Milestone Chronicles:** Automatic checkpoints at story beats with full rollback rewind.
+- **Adventure Journal:** Hero, quests, map, log, hints and memories share one full-screen dialog with a page column on the left; keys open each page directly (`C` hero, `I` inventory, `Q` quests, `M` map, `J` log, `H` hints, `R` memories; with `Alt` also while typing), `Esc` closes it.
 - **Selectable Heroes & Character Library:** Adventures can offer several heroes at session start; players keep their own heroes (portraits in any image style, `.twe` import/export) under *My characters*.
 - **Your Own Music:** Under *My music*, players link their own audio files or streams (e.g. a self-hosted Navidrome) and build playlists for exploring and fights that fill the silence an adventure leaves, or replace its music ([details](docs/specs/player_music.md)).
 - **Play-Agent (Auto-Play):** AI-driven hero mode for automated testing or guided exploration.

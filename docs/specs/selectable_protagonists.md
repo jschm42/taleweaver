@@ -73,7 +73,7 @@ of `character.normalize_character`.
 | attributes | `strength`, `dexterity`, `intelligence`, `wisdom`, `charisma`, `armor_class` (1-99). |
 | `talents`, `special_actions` | As on NPCs and the old protagonist (`engine/rules/talents.py`, `engine/combat/special_attacks.py`). |
 | `exp` | Starting experience (characters only). |
-| `starting_inventory`, `starting_equipment` | Item ids of the adventure's objects, at most 40; equipment slots `Head`, `Neck`, `Chest`, `Arms`, `Hands`, `Legs`, `Feet`, `Ring_1`, `Ring_2`, `MainHand`, `OffHand` (characters only). |
+| `starting_inventory`, `starting_equipment` | Item ids of the adventure's objects, at most 40; equipment slots `Head`, `Neck`, `Chest`, `Back`, `Arms`, `Hands`, `Waist`, `Legs`, `Feet`, `Ring_1`, `Ring_2`, `MainHand`, `OffHand` (aliases such as `Ring`, `Finger`, `Wrist`, `Belt`, `Cloak` are mapped by `engine/rules/equipment_slots.py`) (characters only). |
 | triggers | `on_hp_change_script/_text`, `on_status_change_script/_text`, run while this character is played (characters only). |
 
 ---

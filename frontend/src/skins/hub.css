@@ -1,0 +1,251 @@
+/* Game hub (components/game/hub/GameHubDialog.vue): one full-screen dialog with a page column on
+   the left. The pages are the former single dialogs in embedded mode (`.tw-embedded` on their
+   root): no backdrop, no size limits, they fill the page area. */
+
+.tw-hub {
+  border-width: 0;
+  border-radius: 0;
+}
+
+.tw-hub-nav {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  width: 16rem;
+  padding: 0.75rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* A tint instead of a border sets the column off from the page. */
+  background: var(--tw-dialog-header-bg);
+  transition: width 0.2s ease;
+}
+
+.tw-hub-nav.is-collapsed {
+  width: 4.25rem;
+  align-items: center;
+}
+
+.tw-hub-nav-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.tw-hub-nav.is-collapsed .tw-hub-nav-tools {
+  flex-direction: column;
+}
+
+.tw-hub-tool {
+  padding: 0.5rem;
+}
+
+/* Flat page buttons: no frame, the active page gets a tint and an accent bar. */
+.tw-hub-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  text-align: left;
+  color: var(--tw-panel-ink);
+  background: transparent;
+  border: 0;
+  border-radius: var(--tw-card-radius);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.tw-hub-nav.is-collapsed .tw-hub-tab {
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+}
+
+.tw-hub-tab:hover {
+  background: color-mix(in srgb, var(--tw-panel-ink) 7%, transparent);
+}
+
+.tw-hub-tab:focus-visible {
+  outline: 2px solid var(--tw-accent);
+  outline-offset: 1px;
+}
+
+.tw-hub-tab.is-active {
+  background: color-mix(in srgb, var(--tw-accent) 16%, transparent);
+  box-shadow: inset 3px 0 0 var(--tw-accent);
+}
+
+.tw-hub-tab-icon-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.tw-hub-tab-icon {
+  width: 1.4rem;
+  height: 1.4rem;
+  color: var(--tw-accent);
+}
+
+.tw-hub-tab-dot {
+  position: absolute;
+  top: -0.15rem;
+  right: -0.2rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: var(--tw-accent);
+}
+
+.tw-hub-tab-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tw-hub-tab-title {
+  font-size: 1.05rem;
+  line-height: 1.2;
+}
+
+.tw-hub-tab-text {
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tw-hub-tab-badge {
+  flex-shrink: 0;
+  min-width: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--tw-accent);
+  color: #0b0b0f;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+  text-align: center;
+}
+
+.tw-hub-kbd {
+  flex-shrink: 0;
+  min-width: 1.25rem;
+  padding: 0 0.3rem;
+  border: 1px solid color-mix(in srgb, var(--tw-panel-ink) 25%, transparent);
+  border-radius: 0.3rem;
+  font-family: ui-monospace, monospace;
+  font-size: 0.7rem;
+  line-height: 1.15rem;
+  text-align: center;
+  opacity: 0.6;
+}
+
+.tw-hub-page {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Phones: a slim top bar with the page name; the page list is a drawer over the page. */
+.tw-hub.is-phone {
+  flex-direction: column;
+}
+
+.tw-hub-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  padding: 0.4rem 0.5rem;
+  background: var(--tw-dialog-header-bg);
+}
+
+.tw-hub-bar-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1.1rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tw-hub-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.tw-hub-nav.is-drawer {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 4;
+  width: min(17rem, 85vw);
+  padding-top: 0.6rem;
+  background: linear-gradient(var(--tw-dialog-bg), var(--tw-dialog-bg)), #0b0d14;
+  box-shadow: 12px 0 32px rgba(0, 0, 0, 0.6);
+}
+
+/* An embedded former dialog: its backdrop becomes a plain container that fills the page. */
+.tw-embedded {
+  position: relative !important;
+  inset: auto !important;
+  z-index: auto !important;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  padding: 0 !important;
+  background: none !important;
+  backdrop-filter: none !important;
+}
+
+.tw-embedded > .tw-dialog {
+  flex: 1 1 auto;
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+  max-height: none !important;
+  min-height: 0;
+  border-width: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  animation: none !important;
+}
+
+.tw-embedded .tw-dialog-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none !important;
+}
+
+/* List and text pages keep a readable line length: the content is centered, the header and
+   dividers still span the page. */
+.tw-embedded--reading > .tw-dialog > * {
+  padding-inline: max(1.5rem, calc((100% - 60rem) / 2)) !important;
+}
+
+/* Inside the hub the pages drop the header band and its line: the page list already frames
+   them. Tab rows keep their single underline. */
+.tw-embedded .tw-dialog-header {
+  background: none !important;
+  border-bottom-width: 0 !important;
+}
