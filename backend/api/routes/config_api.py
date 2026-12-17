@@ -3,7 +3,7 @@ import os
 import re
 import time
 import uuid
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -478,6 +478,9 @@ class ApiKeyPayload(BaseModel):
     api_key: str
 
 
+CustomResponseFormat = Literal["prompt", "json_object", "json_schema"]
+
+
 class SettingsPayload(BaseModel):
     small_model: str
     small_model_provider: str
@@ -528,9 +531,18 @@ class SettingsPayload(BaseModel):
     play_agent_custom_openai_url: Optional[str] = ""
     compression_custom_openai_url: Optional[str] = ""
     custom_openai_timeout: int = Field(default=300, ge=1, le=3600)
-    custom_openai_response_format: str = Field(
-        default="prompt", pattern="^(prompt|json_object|json_schema)$"
-    )
+    custom_openai_response_format: CustomResponseFormat = "prompt"
+    # Per-pass endpoint options; None inherits the shared value above.
+    small_custom_openai_timeout: Optional[int] = Field(default=None, ge=1, le=3600)
+    complex_custom_openai_timeout: Optional[int] = Field(default=None, ge=1, le=3600)
+    generator_custom_openai_timeout: Optional[int] = Field(default=None, ge=1, le=3600)
+    play_agent_custom_openai_timeout: Optional[int] = Field(default=None, ge=1, le=3600)
+    compression_custom_openai_timeout: Optional[int] = Field(default=None, ge=1, le=3600)
+    small_custom_openai_response_format: Optional[CustomResponseFormat] = None
+    complex_custom_openai_response_format: Optional[CustomResponseFormat] = None
+    generator_custom_openai_response_format: Optional[CustomResponseFormat] = None
+    play_agent_custom_openai_response_format: Optional[CustomResponseFormat] = None
+    compression_custom_openai_response_format: Optional[CustomResponseFormat] = None
 
 
 class T2ISettingsPayload(ComfySettings):
