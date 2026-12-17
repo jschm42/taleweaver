@@ -391,6 +391,7 @@ sources = [
     "backend/api/routes/adventures/editing/hero_*.py",
     "backend/services/adventure_library/*",
     "backend/services/default_adventures.py",
+    "scripts/build_library.py",
     "backend/services/session_activity.py",
     "backend/utils/download_headers.py",
     "backend/engine/adventures/*",
