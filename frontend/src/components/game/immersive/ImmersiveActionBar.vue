@@ -24,6 +24,7 @@ import {
 } from 'lucide-vue-next'
 import { useDockMagnification } from '@/composables/useDockMagnification'
 import { getImageUrl, getOriginalImageUrl } from '@/utils/game_icons'
+import { HUB_SHORTCUTS, type HubTabId } from '@/composables/useGameHub'
 import FooterClock from './FooterClock.vue'
 import FooterXp from './FooterXp.vue'
 import type { GameTimeView } from './gameClockTime'
@@ -89,6 +90,12 @@ function onHeroArtError(): void {
   heroArtStage.value = heroArtStage.value === 'thumb' ? 'full' : 'generic'
 }
 
+/** Card tooltip with the page's key (see useGameHub). */
+function withKey(title: string, tab: HubTabId, extra?: string): string {
+  const key = HUB_SHORTCUTS[tab]
+  return extra ? `${title} (${key}, ${extra})` : `${title} (${key})`
+}
+
 interface DockItem {
   id: string
   label: string
@@ -112,7 +119,7 @@ const dockItems = computed<DockItem[]>(() => {
       id: 'quests',
       art: questsArt,
       label: 'Quests',
-      title: 'Open Quest Log',
+      title: withKey('Open Quest Log', 'quests'),
       icon: Scroll,
       tint: '#fbbf24',
       glow: props.questGlow,
@@ -123,7 +130,7 @@ const dockItems = computed<DockItem[]>(() => {
       id: 'map',
       art: mapArt,
       label: 'Map',
-      title: 'Open World Map',
+      title: withKey('Open World Map', 'map'),
       icon: MapIcon,
       tint: '#38bdf8',
       glow: props.mapGlow,
@@ -134,7 +141,7 @@ const dockItems = computed<DockItem[]>(() => {
       art: heroCardArt.value,
       portrait: heroCardArt.value !== heroArt,
       label: 'Hero',
-      title: 'Open Character Sheet & Inventory',
+      title: withKey('Open Character Sheet & Inventory', 'hero', 'I for the inventory'),
       icon: User,
       tint: '#34d399',
       glow: props.inventoryGlow,
@@ -145,7 +152,7 @@ const dockItems = computed<DockItem[]>(() => {
       id: 'log',
       art: logArt,
       label: 'Log',
-      title: 'Open Chronicles Timeline',
+      title: withKey('Open Chronicles Timeline', 'log'),
       icon: History,
       tint: '#818cf8',
       action: () => emit('openChronicles'),
@@ -154,7 +161,7 @@ const dockItems = computed<DockItem[]>(() => {
       id: 'hints',
       art: hintsArt,
       label: 'Hints',
-      title: 'Adventure Hints & Walkthrough',
+      title: withKey('Adventure Hints & Walkthrough', 'hints'),
       icon: HelpCircle,
       tint: '#f59e0b',
       action: () => emit('openWalkthrough'),
@@ -163,7 +170,7 @@ const dockItems = computed<DockItem[]>(() => {
       id: 'memories',
       art: memoriesArt,
       label: 'Memories',
-      title: 'World Memories & Chronicle',
+      title: withKey('World Memories & Chronicle', 'memories'),
       icon: BrainCircuit,
       tint: '#c084fc',
       badge: props.worldMemories?.length || 0,

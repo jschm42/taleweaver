@@ -8,6 +8,8 @@ const props = defineProps<{
   checkpoints: SessionCheckpoint[]
   loading?: boolean
   restoringId?: string | null
+  /** Shown as a page of the game hub: no backdrop, no close buttons. */
+  embedded?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -42,11 +44,12 @@ function reasonBadge(reason: SessionCheckpoint['trigger_reason']): string {
   <div
     v-if="open"
     class="tw-skin tw-dialog-backdrop fixed inset-0 z-[70] flex items-center justify-center p-4"
+    :class="{ 'tw-embedded tw-embedded--reading': embedded }"
     :data-skin="activeSkin"
     :style="skinStyle"
-    @click="emit('close')"
+    @click="!embedded && emit('close')"
   >
-    <div class="tw-dialog w-full max-w-2xl overflow-hidden" role="dialog" aria-modal="true" aria-label="Chronicles Timeline" @click.stop>
+    <div class="tw-dialog w-full max-w-2xl overflow-hidden flex flex-col" role="dialog" aria-modal="true" aria-label="Chronicles Timeline" @click.stop>
       <div class="tw-dialog-header px-6 py-5 flex items-center justify-between">
         <div class="flex items-center gap-3">
           <History class="w-6 h-6 shrink-0 tw-dialog-eyebrow" />
@@ -55,7 +58,7 @@ function reasonBadge(reason: SessionCheckpoint['trigger_reason']): string {
             <p class="tw-muted text-xs mt-0.5">Select a checkpoint to weave time backward.</p>
           </div>
         </div>
-        <button type="button" class="tw-dialog-icon-button p-2" aria-label="Close" @click="emit('close')">
+        <button v-if="!embedded" type="button" class="tw-dialog-icon-button p-2" aria-label="Close" @click="emit('close')">
           <X class="w-5 h-5" />
         </button>
       </div>
@@ -102,7 +105,7 @@ function reasonBadge(reason: SessionCheckpoint['trigger_reason']): string {
         </article>
       </div>
 
-      <div class="tw-dialog-divider px-6 py-4 border-t flex justify-end">
+      <div v-if="!embedded" class="tw-dialog-divider px-6 py-4 border-t flex justify-end">
         <button type="button" class="tw-dialog-button tw-dialog-button--ghost" @click="emit('close')">
           Close
         </button>
