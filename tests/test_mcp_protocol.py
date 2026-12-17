@@ -438,7 +438,8 @@ async def test_mcp_www_authenticate_on_missing_token(client, setup_test_db):
     assert res.status_code == 401
     www = res.headers.get("www-authenticate", "")
     assert "Bearer" in www
-    assert "resource_metadata=" in www
+    # MCP OAuth is off here: only static tokens work, so no OAuth metadata is advertised.
+    assert "resource_metadata=" not in www
 
 
 async def test_listen_stream_is_time_bounded(monkeypatch):

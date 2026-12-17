@@ -407,7 +407,7 @@ class WorldNPCSchema(WorldBaseSchema):
     )
     appearance: str = Field(
         default="",
-        description="Comma-separated English visual keywords for the image generator (build, face, hair, clothing, distinctive marks), max 100 characters.",
+        description="Comma-separated English visual keywords for the image generator (build, face, hair, clothing, distinctive marks), max 300 characters.",
     )
     start_scene_id: str = Field(..., description="The ID of the scene where the NPC starts.")
     spatial_position: str = Field(
@@ -663,6 +663,14 @@ class SequenceSchema(WorldBaseSchema):
             "It must NEVER reveal spoilers, puzzle solutions, walkthrough steps, codes, or secrets."
         ),
     )
+    gm_brief: Optional[str] = Field(
+        default="",
+        description=(
+            "Secret Game Master notes for THIS chapter only: what is true now, hidden motives "
+            "and the twist that may be revealed in this chapter. Never shown to the player. "
+            "Facts of later chapters belong in their own gm_brief."
+        ),
+    )
     walkthrough: Optional[str] = Field(
         default="",
         description=(
@@ -784,6 +792,13 @@ class QuestSchema(WorldBaseSchema):
         default="",
         description="Deterministic Python boolean expression evaluated against tw context. Quest only completes when True.",
     )
+    sequence_id: Optional[str] = Field(
+        default="",
+        description=(
+            "Optional `id` of the chapter (sequence) this quest belongs to. The Game Master only "
+            "sees quests of the current and earlier chapters. Empty = adventure-wide."
+        ),
+    )
     section_id: Optional[str] = Field(
         default="",
         description=(
@@ -821,6 +836,13 @@ class AwardTemplateSchema(WorldBaseSchema):
         default="",
         description="Deterministic Python boolean expression evaluated against tw context. Award is granted when True.",
     )
+    sequence_id: Optional[str] = Field(
+        default="",
+        description=(
+            "Optional `id` of the chapter (sequence) this award belongs to. The Game Master only "
+            "sees awards of the current and earlier chapters. Empty = adventure-wide."
+        ),
+    )
 
     model_config = {"extra": "ignore"}
 
@@ -828,8 +850,17 @@ class AwardTemplateSchema(WorldBaseSchema):
 class EquipmentSchema(WorldBaseSchema):
     Head: Optional[str] = Field(default="", description="Item ID for head slot or empty string")
     Chest: Optional[str] = Field(default="", description="Item ID for chest slot or empty string")
+    Back: Optional[str] = Field(
+        default="", description="Item ID for back slot (cloak, backpack) or empty string"
+    )
+    Arms: Optional[str] = Field(
+        default="", description="Item ID for arms slot (bracers) or empty string"
+    )
     Hands: Optional[str] = Field(default="", description="Item ID for hands slot or empty string")
     Legs: Optional[str] = Field(default="", description="Item ID for legs slot or empty string")
+    Waist: Optional[str] = Field(
+        default="", description="Item ID for waist slot (belt) or empty string"
+    )
     Feet: Optional[str] = Field(default="", description="Item ID for feet slot or empty string")
     Neck: Optional[str] = Field(default="", description="Item ID for neck slot or empty string")
     Ring_1: Optional[str] = Field(default="", description="Item ID for ring 1 slot or empty string")
@@ -858,7 +889,7 @@ class ProtagonistSchema(WorldBaseSchema):
     )
     appearance: str = Field(
         default="",
-        description="Comma-separated English visual keywords for the image generator (build, face, hair, clothing, gear), max 100 characters.",
+        description="Comma-separated English visual keywords for the image generator (build, face, hair, clothing, gear), max 300 characters.",
     )
     strength: int = Field(10, description="Base strength stat (1-99)")
     dexterity: int = Field(10, description="Base dexterity stat (1-99)")
@@ -988,7 +1019,7 @@ class WorldManifesto(WorldBaseSchema):
     )
     cover_appearance: str = Field(
         default="",
-        description="Comma-separated English visual keywords for the cover image (key motif, setting, colors, mood), max 100 characters.",
+        description="Comma-separated English visual keywords for the cover image (key motif, setting, colors, mood), max 300 characters.",
     )
     language: str = Field(
         ..., description="The target language for all generated content, e.g. 'English'."
@@ -1006,7 +1037,20 @@ class WorldManifesto(WorldBaseSchema):
         description="Optional author content rules every narration follows on top of the age rating, e.g. 'No blood; defeated opponents flee instead of dying.' Null unless the story idea asks for such limits.",
     )
     plot: str = Field(
-        ..., description="The main plotline, goals, and narrative arc of the adventure."
+        ...,
+        description=(
+            "The main plotline, goals, and narrative arc of the adventure (author overview; "
+            "the Game Master never sees it, it gets `premise` and the chapter `gm_brief`s)."
+        ),
+    )
+    premise: str = Field(
+        default="",
+        description=(
+            "The Game Master's setting frame for the whole game, max 1200 characters: world, era, "
+            "tone, the protagonist's starting situation and overall goal, the stakes, characters "
+            "known from the start. NO twists, revelations, hidden motives or later events: those "
+            "go into the `gm_brief` of the chapter where they matter."
+        ),
     )
     rules: str = Field(
         ..., description="Special rules or mechanics specific to this adventure world."

@@ -42,6 +42,10 @@ export interface AdventureCatalogResponse {
   /** Optional `name` / `description` of the source's `library.json`. */
   library_name: string
   library_description: string
+  /** Entries of the index the server's age rating policy left out. */
+  rating_hidden_count?: number
+  /** The server's highest allowed age rating (e.g. 12 for 12+). */
+  max_age_rating?: number
 }
 
 /**

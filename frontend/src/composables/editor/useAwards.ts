@@ -59,6 +59,7 @@ export function useAwards(editor: EditorContext): Awards {
       required_scene_id: award.required_scene_id || '',
       required_defeated_npc_id: award.required_defeated_npc_id || '',
       guard_expression: award.guard_expression || '',
+      sequence_id: award.sequence_id || '',
     }
   }
 

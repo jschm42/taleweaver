@@ -352,3 +352,22 @@ async def test_template_update_reports_a_failed_library_download(
     # Assert
     assert response.status_code == 502
     assert response.json()["detail"] == "Download failed: unexpected HTTP status 503"
+
+
+async def test_catalog_reports_entries_hidden_by_the_age_rating(auth_client, library):
+    # Arrange: the default policy allows up to 12+ and no unrated entries.
+    library(
+        _entry("family", "Family Trip", age_rating=6),
+        _entry("teen", "Teen Heist", age_rating=12),
+        _entry("grim", "Grim Night", age_rating=16),
+        _entry("unknown", "Unknown Road", age_rating=None),
+    )
+
+    # Act
+    response = await auth_client.get(f"{LIBRARY}/catalog")
+
+    # Assert
+    body = response.json()
+    assert [item["entry"]["slug"] for item in body["items"]] == ["family", "teen"]
+    assert body["rating_hidden_count"] == 2
+    assert body["max_age_rating"] == 12

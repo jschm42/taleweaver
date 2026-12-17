@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 from fastapi import HTTPException
-from litellm import APIError
+from litellm import APIError, Timeout
 from pydantic import BaseModel
 
 from backend.api.routes import config_api
@@ -463,6 +463,87 @@ def test_custom_openai_falls_back_to_openrouter_vault_key_when_pointing_to_openr
     router = GameMasterLLM(user, provider="custom_openai", model_category="complex")
     assert router.api_base == "https://openrouter.ai/api/v1"
     assert router.api_key == "sk-or-v1-secret-key"
+
+
+LLM_PASSES = ("small", "complex", "generator", "play_agent", "compression")
+
+
+@pytest.mark.asyncio
+async def test_per_pass_endpoint_options_survive_saving(auth_client, local_policy):
+    payload = (await auth_client.get("/api/settings")).json()["llm_settings"]
+    expected = {f"{name}_custom_openai_timeout": 601 + i for i, name in enumerate(LLM_PASSES)}
+    expected |= {f"{name}_custom_openai_response_format": "json_schema" for name in LLM_PASSES}
+
+    response = await auth_client.post("/api/settings/llm", json={**payload, **expected})
+
+    assert response.status_code == 200
+    restored = (await auth_client.get("/api/settings")).json()["llm_settings"]
+    assert {key: restored[key] for key in expected} == expected
+
+
+@pytest.mark.asyncio
+async def test_per_pass_timeout_out_of_range_is_rejected(auth_client):
+    payload = (await auth_client.get("/api/settings")).json()["llm_settings"]
+    payload["generator_custom_openai_timeout"] = 3601
+    response = await auth_client.post("/api/settings/llm", json=payload)
+    assert response.status_code == 422
+
+
+def test_passes_without_own_endpoint_options_inherit_the_shared_ones():
+    normalized = config_api._normalize_llm_settings(
+        {
+            "custom_openai_timeout": 900,
+            "custom_openai_response_format": "json_object",
+            "small_custom_openai_timeout": 120,
+            "complex_custom_openai_timeout": None,
+        }
+    )
+    assert normalized["small_custom_openai_timeout"] == 120
+    assert normalized["complex_custom_openai_timeout"] == 900
+    assert normalized["generator_custom_openai_timeout"] == 900
+    assert normalized["generator_custom_openai_response_format"] == "json_object"
+
+
+async def _run_call(router, mode):
+    kwargs = {"model": "openai/m", "messages": [{"role": "user", "content": "hi"}]}
+    if mode == "sync":
+        return custom_openai.complete(router, kwargs)
+    if mode == "async":
+        return await custom_openai.acomplete(router, kwargs)
+    stream = await custom_openai.acomplete(router, {**kwargs, "stream": True})
+    return [chunk async for chunk in stream]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["sync", "async", "stream"])
+@pytest.mark.parametrize(
+    ("error", "expected_calls"), [(httpx.ReadTimeout, 1), (httpx.ConnectTimeout, 3)]
+)
+async def test_only_connection_timeouts_are_retried(
+    monkeypatch, local_policy, mode, error, expected_calls
+):
+    calls = []
+
+    def fail(request):
+        calls.append(request)
+        raise error("timeout", request=request)
+
+    async def fail_async(request):
+        fail(request)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", lambda _self, req: fail(req))
+    monkeypatch.setattr(
+        httpx.AsyncHTTPTransport, "handle_async_request", lambda _self, req: fail_async(req)
+    )
+    monkeypatch.setattr(custom_openai.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(custom_openai.asyncio, "sleep", AsyncMock())
+    user = User(username="timeouts", llm_settings={"custom_openai_url": BASE})
+    router = GameMasterLLM(user, provider="custom_openai", model_category="generator")
+
+    with pytest.raises(Timeout):
+        await _run_call(router, mode)
+
+    assert len(calls) == expected_calls
 
 
 def test_custom_openai_transient_error_detection():

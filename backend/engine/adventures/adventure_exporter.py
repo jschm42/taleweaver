@@ -477,6 +477,7 @@ def _build_adventure_section(adv: AdventureTemplate) -> dict[str, Any]:
         "content_guidelines": adv.content_guidelines,
         "language": adv.language,
         "original_prompt": adv.original_prompt,
+        "premise": adv.premise or "",
         "image_url": adv.image_url,
         "rule_enforcement_mode": adv.rule_enforcement_mode,
         "sequence_progression_mode": adv.sequence_progression_mode,

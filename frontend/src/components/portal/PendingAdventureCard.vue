@@ -16,6 +16,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'removeFailed', adventureId: string, kind: 'creation' | 'import'): void
+  (e: 'retry', adventureId: string): void
   (e: 'cancel', adventureId: string): void
   (e: 'click'): void
 }>()
@@ -120,7 +121,15 @@ onUnmounted(() => {
         </span>
       </div>
 
-      <div class="mt-auto pt-2 sm:pt-4">
+      <div class="mt-auto pt-2 sm:pt-4 flex flex-col gap-2">
+        <button
+          v-if="props.pending.hasError && isCreation"
+          type="button"
+          class="w-full py-2 sm:py-3.5 rounded-lg sm:rounded-xl bg-aether-primary/15 border border-aether-primary/30 text-aether-primary text-[10px] sm:text-xs font-black uppercase tracking-widest hover:bg-aether-primary/25 transition-colors cursor-pointer"
+          @click.stop="emit('retry', props.pending.adventureId)"
+        >
+          Edit &amp; retry
+        </button>
         <button
           v-if="props.pending.hasError"
           class="w-full py-2 sm:py-3.5 rounded-lg sm:rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 text-[10px] sm:text-xs font-black uppercase tracking-widest hover:bg-red-500/25 transition-colors cursor-pointer"

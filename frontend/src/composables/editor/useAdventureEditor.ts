@@ -19,6 +19,7 @@ import { api } from '@/composables/useApi'
 import type { TtsVoiceList } from '@/types'
 import type { TriggerTreeNode } from '@/services/triggerTree'
 import { readWeaponConfig, weaponPayload } from '@/utils/weaponConfig'
+import { itemSlotName } from '@/utils/equipmentSlots'
 // Utilities
 import { 
   fixNewlines, 
@@ -145,6 +146,11 @@ function emptyEditForm() {
     on_consume_script: '',
     on_consume_text: '',
     stat_modifier_strength: 0,
+    stat_modifier_dexterity: 0,
+    stat_modifier_intelligence: 0,
+    stat_modifier_wisdom: 0,
+    stat_modifier_charisma: 0,
+    stat_modifier_armor_class: 0,
     is_item_type_fixed: false,
     is_wearable_slots_fixed: false,
   }
@@ -324,6 +330,11 @@ function openCreateNpc(targetSceneId?: string) {
     on_consume_script: '',
     on_consume_text: '',
     stat_modifier_strength: 0,
+    stat_modifier_dexterity: 0,
+    stat_modifier_intelligence: 0,
+    stat_modifier_wisdom: 0,
+    stat_modifier_charisma: 0,
+    stat_modifier_armor_class: 0,
     is_item_type_fixed: false,
     is_wearable_slots_fixed: false,
   }
@@ -343,13 +354,7 @@ function createItemForCharacter(target: { type: 'equipment' | 'inventory'; key?:
   
   if (target.type === 'equipment' && target.key) {
     const itemType = target.key === 'MainHand' ? 'WEAPON' : 'WEARABLE'
-    let mappedSlot = target.key
-    if (target.key === 'Arms') {
-      mappedSlot = 'Wrist'
-    } else if (target.key === 'Ring_1' || target.key === 'Ring_2') {
-      mappedSlot = 'Finger'
-    }
-    handleItemTypeSelected(itemType, true, [mappedSlot], true)
+    handleItemTypeSelected(itemType, true, [itemSlotName(target.key)], true)
   } else {
     showItemTypeSelector.value = true
   }
@@ -412,6 +417,11 @@ function handleItemTypeSelected(itemType: string, isFixed = false, preselectedSl
     on_consume_script: '',
     on_consume_text: '',
     stat_modifier_strength: 0,
+    stat_modifier_dexterity: 0,
+    stat_modifier_intelligence: 0,
+    stat_modifier_wisdom: 0,
+    stat_modifier_charisma: 0,
+    stat_modifier_armor_class: 0,
     is_item_type_fixed: isFixed,
     is_wearable_slots_fixed: isSlotsFixed,
   }
@@ -719,6 +729,7 @@ const form = ref({
   content_warnings: [] as string[],
   content_guidelines: '',
   original_prompt: '',
+  premise: '',
   rule_enforcement_mode: 'rpg' as 'rpg' | 'story' | 'chat',
   time_per_turn: 5,
   max_time_per_turn: null as number | null,
@@ -915,6 +926,7 @@ async function fetchAdventure() {
     form.value.content_warnings = Array.isArray(data.content_warnings) ? [...data.content_warnings] : []
     form.value.content_guidelines = data.content_guidelines || ''
     form.value.original_prompt = data.original_prompt || ''
+    form.value.premise = data.premise || ''
     form.value.rule_enforcement_mode = (data.rule_enforcement_mode as 'rpg' | 'story' | 'chat') || 'rpg'
     form.value.time_per_turn = data.time_per_turn || 5
     form.value.max_time_per_turn = data.max_time_per_turn !== undefined ? data.max_time_per_turn : null
@@ -1197,7 +1209,12 @@ function loadEntityEditor(type: string, id: string, currentName: string, current
       : [],
     on_consume_script: selectedObject?.on_consume_script || metadata?.on_consume_script || '',
     on_consume_text: selectedObject?.on_consume_text || metadata?.on_consume_text || '',
-    stat_modifier_strength: selectedObject?.stat_modifier_strength || metadata?.stat_modifier_strength || 0,
+    stat_modifier_strength: selectedObject?.stat_modifier_strength ?? metadata?.stat_modifier_strength ?? 0,
+    stat_modifier_dexterity: selectedObject?.stat_modifier_dexterity ?? metadata?.stat_modifier_dexterity ?? 0,
+    stat_modifier_intelligence: selectedObject?.stat_modifier_intelligence ?? metadata?.stat_modifier_intelligence ?? 0,
+    stat_modifier_wisdom: selectedObject?.stat_modifier_wisdom ?? metadata?.stat_modifier_wisdom ?? 0,
+    stat_modifier_charisma: selectedObject?.stat_modifier_charisma ?? metadata?.stat_modifier_charisma ?? 0,
+    stat_modifier_armor_class: selectedObject?.stat_modifier_armor_class ?? metadata?.stat_modifier_armor_class ?? 0,
     is_item_type_fixed: false,
     is_wearable_slots_fixed: false,
     on_pickup_script: selectedObject?.on_pickup_script || metadata?.on_pickup_script || '',
@@ -1411,7 +1428,12 @@ async function saveEntityText(data: any) {
           combination_ingredients: data.combination_ingredients || undefined,
           result_item_ids: itemType === 'CONSTRUCTABLE' ? data.result_item_ids : undefined,
           kept_ingredients: itemType === 'CONSTRUCTABLE' ? data.kept_ingredients : undefined,
-          stat_modifier_strength: data.stat_modifier_strength || undefined,
+          stat_modifier_strength: Number(data.stat_modifier_strength) || 0,
+          stat_modifier_dexterity: Number(data.stat_modifier_dexterity) || 0,
+          stat_modifier_intelligence: Number(data.stat_modifier_intelligence) || 0,
+          stat_modifier_wisdom: Number(data.stat_modifier_wisdom) || 0,
+          stat_modifier_charisma: Number(data.stat_modifier_charisma) || 0,
+          stat_modifier_armor_class: Number(data.stat_modifier_armor_class) || 0,
           is_hidden: data.is_hidden,
           reveal_rule: data.reveal_rule || undefined,
           on_pickup_script: data.on_pickup_script || undefined,
@@ -1606,7 +1628,12 @@ async function saveEntityText(data: any) {
       on_success_script: editEntityContext.value.type === 'object' ? data.on_success_script : undefined,
       on_failure_script: editEntityContext.value.type === 'object' ? data.on_failure_script : undefined,
       effects: editEntityContext.value.type === 'object' ? data.effects : undefined,
-      stat_modifier_strength: editEntityContext.value.type === 'object' ? data.stat_modifier_strength : undefined,
+      stat_modifier_strength: editEntityContext.value.type === 'object' ? Number(data.stat_modifier_strength) || 0 : undefined,
+      stat_modifier_dexterity: editEntityContext.value.type === 'object' ? Number(data.stat_modifier_dexterity) || 0 : undefined,
+      stat_modifier_intelligence: editEntityContext.value.type === 'object' ? Number(data.stat_modifier_intelligence) || 0 : undefined,
+      stat_modifier_wisdom: editEntityContext.value.type === 'object' ? Number(data.stat_modifier_wisdom) || 0 : undefined,
+      stat_modifier_charisma: editEntityContext.value.type === 'object' ? Number(data.stat_modifier_charisma) || 0 : undefined,
+      stat_modifier_armor_class: editEntityContext.value.type === 'object' ? Number(data.stat_modifier_armor_class) || 0 : undefined,
       is_hidden: ['npc', 'object'].includes(editEntityContext.value.type) ? data.is_hidden : undefined,
       reveal_rule: ['npc', 'object'].includes(editEntityContext.value.type) ? data.reveal_rule : undefined,
       on_pickup_script: editEntityContext.value.type === 'object' ? data.on_pickup_script : undefined,

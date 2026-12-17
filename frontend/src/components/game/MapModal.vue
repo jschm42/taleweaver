@@ -27,6 +27,8 @@ const props = defineProps<{
   isDebug?: boolean
   /** Session id; enables the regions and fast travel strip. */
   gameId?: string
+  /** Shown as a page of the game hub: no backdrop, no close button. */
+  embedded?: boolean
 }>()
 
 const emit = defineEmits<{ (e: 'close'): void; (e: 'travel', sceneId: string, minutes?: number): void }>()
@@ -563,16 +565,18 @@ onMounted(() => {
 
 <template>
   <!-- Backdrop -->
-  <Teleport to="body">
+  <Teleport to="body" :disabled="embedded">
     <Transition name="fade">
       <div
         v-if="open"
         class="tw-skin fixed inset-0 z-50 flex items-center justify-center p-4"
+        :class="{ 'tw-embedded': embedded }"
         :data-skin="activeSkin"
         :style="skinStyle"
       >
         <!-- Overlay -->
         <div
+          v-if="!embedded"
           class="tw-dialog-backdrop absolute inset-0"
           @click="emit('close')"
         />
@@ -683,6 +687,8 @@ onMounted(() => {
               </div>
 
               <button
+                v-if="!embedded"
+                type="button"
                 @click="emit('close')"
                 class="tw-dialog-icon-button p-1.5 sm:p-2"
                 title="Close"

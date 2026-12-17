@@ -429,7 +429,8 @@ async def test_game_loop_session_overrides_template(setup_test_db, monkeypatch):
         spy_context = {}
 
         def mock_build(*args, **kwargs):
-            spy_context["plot"] = kwargs.get("plot")
+            # Without a premise the session plot is the premise fallback.
+            spy_context["premise"] = args[0] if args else kwargs.get("premise")
             spy_context["rules"] = kwargs.get("rules")
             return original_build(*args, **kwargs)
 
@@ -466,7 +467,7 @@ async def test_game_loop_session_overrides_template(setup_test_db, monkeypatch):
             pass
 
         # Assert
-        assert spy_context["plot"] == "SESSION PLOT"
+        assert spy_context["premise"] == "SESSION PLOT"
         assert spy_context["rules"] == "SESSION RULES"
 
 
@@ -4221,7 +4222,7 @@ async def test_build_context_includes_global_soft_unlock_rules(setup_test_db):
         ctx = await builder.build_context(user_msg="I talk to Betty", language=None)
 
         prompt = ctx.mechanics_system_prompt
-        assert "GLOBAL SOFT UNLOCK RULES (ADVENTURE-WIDE)" in prompt
+        assert "SOFT UNLOCK RULES (CURRENT REGION)" in prompt
         assert "CASH_REGISTER" in prompt
         assert "Protagonist distracts Betty" in prompt
         assert "DINER_FLOOR" in prompt
@@ -4359,7 +4360,7 @@ async def test_off_scene_rule_unlock_flow_unlocks_container_globally(setup_test_
         mechanics_prompt = _llm_call_text(
             mock_llm_instance.aexecute_complex_task.await_args_list[0]
         )
-        assert "GLOBAL SOFT UNLOCK RULES (ADVENTURE-WIDE)" in mechanics_prompt
+        assert "SOFT UNLOCK RULES (CURRENT REGION)" in mechanics_prompt
         assert "CASH_REGISTER" in mechanics_prompt
         assert "Protagonist distracts Betty" in mechanics_prompt
 

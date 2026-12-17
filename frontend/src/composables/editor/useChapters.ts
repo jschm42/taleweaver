@@ -44,6 +44,14 @@ function parseSequences(raw: unknown): Chapter[] {
   return [...list].sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
 }
 
+/** Select options for "the chapter this quest / award belongs to" (`sequence_id`). */
+export function chapterOptions(rawSequences: unknown): Array<{ value: string; label: string }> {
+  return parseSequences(rawSequences).map((seq) => ({
+    value: String(seq.id || ''),
+    label: `${seq.order}. ${seq.title || seq.id}`,
+  }))
+}
+
 function renumber(list: Chapter[]): Chapter[] {
   return list.map((item, i) => ({ ...item, order: i + 1 }))
 }
@@ -76,6 +84,7 @@ export function useChapters(editor: EditorContext): Chapters {
       title: seq.title || '',
       description: seq.description || '',
       walkthrough: seq.walkthrough || '',
+      gm_brief: seq.gm_brief || '',
       end_condition: seq.end_condition || '',
       required_item_id: seq.required_item_id || '',
       required_scene_id: seq.required_scene_id || '',

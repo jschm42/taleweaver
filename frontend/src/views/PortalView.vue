@@ -318,6 +318,10 @@ function openCoverCreate(templateId: string) {
   router.push({ name: 'adventure-create', query: { cover_from: templateId } })
 }
 
+function openRetryCreate(templateId: string) {
+  router.push({ name: 'adventure-create', query: { retry_from: templateId } })
+}
+
 const showMigrateModal = ref(false)
 const templateToMigrate = ref<AdventureTemplateSummary | null>(null)
 
@@ -507,6 +511,7 @@ onUnmounted(() => {
               @generate-world="openCreateModal"
               @open-library="openAdventureLibrary"
               @remove-failed-pending="removeFailedPendingCard"
+              @retry-pending="openRetryCreate"
               @cancel-pending="cancelAdventure"
               @start-session="startSession"
               @resume-session="playSession"
@@ -538,6 +543,7 @@ onUnmounted(() => {
               @generate-world="openCreateModal"
               @open-library="openAdventureLibrary"
               @remove-failed-pending="removeFailedPendingCard"
+              @retry-pending="openRetryCreate"
               @cancel-pending="cancelAdventure"
               @start-session="startSession"
               @update-adventure="updateAdventure"

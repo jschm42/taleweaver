@@ -23,6 +23,7 @@ from backend.engine.blueprint.converters import (
     ability_cost,
     ability_damage,
     boolean,
+    chapter_ref,
     choice,
     dynamic_entity_depth,
     dynamic_entity_types,
@@ -113,6 +114,9 @@ WORLD_KEYS: dict[str, FieldSpec] = {
     "tone": FieldSpec("selected_tone", build_blueprint_tone),
     "narrative_tone": FieldSpec("selected_tone", build_blueprint_tone),
     "plot": FieldSpec("plot"),
+    # The Game Master's setting frame (no twists); the GM never sees the plot.
+    "premise": FieldSpec("premise"),
+    "setting": FieldSpec("premise"),
     "rules": FieldSpec("rules"),
     "age_rating": FieldSpec(
         "age_rating",
@@ -492,6 +496,8 @@ SEQUENCE_KEYS: dict[str, FieldSpec] = {
     "description": FieldSpec("description"),
     "end": FieldSpec("end_condition"),
     "walkthrough": FieldSpec("walkthrough"),
+    # Secret GM notes for this chapter only (what is true now, the twist it may reveal).
+    "gm_brief": FieldSpec("gm_brief"),
     # Entering this scene starts the sequence (mainly for dynamic progression).
     "activation": _ref("activation_scene_id"),
     # Solo chapter: the companion does not follow into new scenes.
@@ -502,6 +508,8 @@ SEQUENCE_KEYS: dict[str, FieldSpec] = {
     # No fast travel while this chapter is active.
     "fast_travel": FieldSpec("fast_travel_allowed", boolean),
 }
+for _alias in ("brief", "gm", "secret", "secrets", "gm_notes"):
+    SEQUENCE_KEYS[_alias] = SEQUENCE_KEYS["gm_brief"]
 for _alias in ("lore", "intro", "chapter_description"):
     SEQUENCE_KEYS[_alias] = SEQUENCE_KEYS["description"]
 for _alias in ("activation_scene", "activation_scene_id", "start_in"):
@@ -574,10 +582,15 @@ SIDEQUEST_KEYS: dict[str, FieldSpec] = {
     # The region where the quest continues (a hint for the player and the Play-Agent).
     "section": _ref("section_id"),
     "region": _ref("section_id"),
+    # The chapter the quest belongs to: the GM sees it from that chapter on.
+    "chapter": FieldSpec("sequence_id", chapter_ref),
+    "sequence": FieldSpec("sequence_id", chapter_ref),
 }
 
 AWARD_KEYS: dict[str, FieldSpec] = {
     **{key: spec for key, spec in _GOAL_KEYS.items() if key != "xp"},
+    "chapter": FieldSpec("sequence_id", chapter_ref),
+    "sequence": FieldSpec("sequence_id", chapter_ref),
     "tier": FieldSpec("tier", choice("bronze", "silver", "gold", "negative")),
     "requires": FieldSpec("requirement"),
 }

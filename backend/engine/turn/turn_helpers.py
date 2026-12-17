@@ -9,6 +9,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from backend.engine.rules.rule_engine import AdventureGeneratorToolIntent, GameEvent
 from backend.engine.rules.world_memories import world_memories_prompt_block
+from backend.engine.turn.gm_context import chapter_scoped
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 
 
@@ -36,12 +37,17 @@ class TurnProgressionBuilder:
         self.gm_chat_rule_pass_npcs_max_items = gm_chat_rule_pass_npcs_max_items
         self.gm_chat_prompt_template = gm_chat_prompt_template
 
+    def _chapter_scoped(self, entries: Iterable[Any]) -> list[Any]:
+        """Quests / awards of the current and earlier chapters plus the adventure-wide ones."""
+        return chapter_scoped(entries, self.manager.adventure, self.manager.state)
+
     @staticmethod
     def compact_json(payload: object) -> str:
         return json.dumps(payload, separators=(",", ":"))
 
     def build_mechanics_awards(self) -> list[dict]:
-        awards = list(self.manager.adventure.awards or [])
+        # Awards of later chapters stay hidden (docs/specs/gm_context.md).
+        awards = self._chapter_scoped(self.manager.adventure.awards or [])
         earned_awards = list(self.manager.user.earned_awards or [])
         earned_keys = {
             entry.get("key")
@@ -72,7 +78,7 @@ class TurnProgressionBuilder:
 
     def build_mechanics_quests(self) -> list[dict]:
         reduced_quests = []
-        for quest in list(self.manager.state.quests or []):
+        for quest in self._chapter_scoped(self.manager.state.quests or []):
             if not isinstance(quest, dict):
                 continue
             status = quest.get("status")
@@ -93,7 +99,7 @@ class TurnProgressionBuilder:
 
     def build_chat_progression_quests(self) -> list[dict]:
         reduced_quests = []
-        for quest in list(self.manager.state.quests or []):
+        for quest in self._chapter_scoped(self.manager.state.quests or []):
             status = quest.get("status")
             if status == "completed":
                 continue

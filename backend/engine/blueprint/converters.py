@@ -73,6 +73,13 @@ def ident(raw: str) -> str:
     return normalize_id(raw)
 
 
+def chapter_ref(raw: str) -> str:
+    """A chapter reference: ``2``, ``SEQ_2`` or ``Sequence 2`` -> ``SEQ_2`` (blueprint chapters
+    are numbered); any other id is kept as written."""
+    match = re.fullmatch(r"\s*(?:(?:seq|sequence|chapter)[\s_-]*)?(\d+)\s*", raw, re.IGNORECASE)
+    return f"SEQ_{int(match.group(1))}" if match else normalize_id(raw)
+
+
 def time_amount(raw: str) -> str:
     """``2h 30m`` / ``1d`` / ``1:30`` / ``90`` -> elapsed minutes as text (kept when unparsable)."""
     minutes = to_minutes(raw)

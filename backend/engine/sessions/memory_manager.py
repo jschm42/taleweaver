@@ -121,8 +121,9 @@ class MemoryManager:
 
     @staticmethod
     def build_static_prompt(
-        world_context: str,
-        plot: Optional[str] = None,
+        premise: str,
+        story_so_far: str = "",
+        chapter: str = "",
         rules: Optional[str] = None,
         walkthrough: Optional[str] = None,
         completed_condition: Optional[str] = None,
@@ -134,14 +135,16 @@ class MemoryManager:
         """
         Builds the static GM system prompt (persona, adventure frame, core rules).
         It only changes on sequence changes, so it forms a cacheable prompt prefix.
+        The texts come from ``engine/turn/gm_context.py`` (docs/specs/gm_context.md).
         """
         static_prompt = prompts.GAME_MASTER_SYSTEM_PROMPT_TEMPLATE.format(
-            plot=plot or "Explore and survive.",
+            premise=premise or "Explore and survive.",
+            story_so_far=story_so_far,
+            chapter=chapter,
             rules=rules or "Standard RPG rules apply.",
             walkthrough=walkthrough or "No specific walkthrough guidance available.",
             completed_condition=completed_condition or "No specific win condition set.",
             gameover_condition=gameover_condition or "No specific game over condition set.",
-            world_context=world_context,
         )
         static_prompt += content_rules_block(age_rating, content_guidelines)
         if is_adventure_generator:
@@ -212,71 +215,3 @@ class MemoryManager:
                 MemoryManager.build_character_sheet(avatar, status_catalog=status_catalog)
             ),
         )
-
-    @staticmethod
-    def build_system_prompt(
-        avatar: Avatar,
-        world_context: str,
-        current_scene=None,
-        entities=None,
-        exits=None,
-        in_game_time: int = 0,
-        awards: Optional[list[dict]] = None,
-        plot: Optional[str] = None,
-        rules: Optional[str] = None,
-        walkthrough: Optional[str] = None,
-        completed_condition: Optional[str] = None,
-        gameover_condition: Optional[str] = None,
-        time_system: str = "calendar",
-        time_config: Optional[dict] = None,
-        is_adventure_generator: bool = False,
-        age_rating: Optional[int] = None,
-        location_detail_level: str = "full",
-        other_npcs: Optional[list] = None,
-        scene_map: Optional[dict[str, str]] = None,
-        hidden_entities: Optional[list] = None,
-    ) -> str:
-        """
-        Builds a single self-contained system prompt (static part + CURRENT STATE).
-        Used by single-shot callers; the turn pipeline uses the split builders instead.
-        """
-        _ = awards
-        static_prompt = MemoryManager.build_static_prompt(
-            world_context,
-            plot=plot,
-            rules=rules,
-            walkthrough=walkthrough,
-            completed_condition=completed_condition,
-            gameover_condition=gameover_condition,
-            is_adventure_generator=is_adventure_generator,
-            age_rating=age_rating,
-        )
-        state_block = MemoryManager.build_state_block(
-            avatar,
-            current_scene=current_scene,
-            entities=entities,
-            exits=exits,
-            in_game_time=in_game_time,
-            time_system=time_system,
-            time_config=time_config,
-            location_detail_level=location_detail_level,
-            other_npcs=other_npcs,
-            scene_map=scene_map,
-            hidden_entities=hidden_entities,
-        )
-        return f"{static_prompt}\n\n{state_block}"
-
-    @staticmethod
-    def build_context(
-        avatar: Avatar,
-        world_context: str,
-        recent_history: list[dict],
-        **kwargs: Any,
-    ) -> list[dict]:
-        """
-        Combines the System Prompt with the sliding window of history and structured world state.
-        """
-        sys_prompt = MemoryManager.build_system_prompt(avatar, world_context, **kwargs)
-        messages = [{"role": "system", "content": sys_prompt}]
-        messages.extend(recent_history[-MemoryManager.MAX_HISTORY_LENGTH :])
-        return messages

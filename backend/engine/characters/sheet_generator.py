@@ -37,7 +37,7 @@ class CharacterDraftSchema(BaseModel):
         ...,
         description=(
             "Comma-separated ENGLISH visual keywords for the portrait (build, age, face, hair, "
-            "clothing, gear), max 100 characters. No names."
+            "clothing, gear), max 300 characters. No names."
         ),
     )
     tags: list[str] = Field(

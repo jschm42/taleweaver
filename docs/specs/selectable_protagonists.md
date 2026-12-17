@@ -65,7 +65,7 @@ of `character.normalize_character`.
 | `name` | Required, max 100. |
 | `teaser` | One line for the selection card, max 160. |
 | `description`, `goal`, `character` | Max 1000 each. |
-| `appearance` | English image keywords, max 100. |
+| `appearance` | English image keywords, max 300. |
 | `profile_image` | `assets/...` in `.adz` / `.twe`, `/data/...` in the database. |
 | `voice` | Voice-list id or `custom:<ElevenLabs id>`. |
 | `tags` | 0-12 tags, each `^[a-z0-9_-]{1,32}$`, stored lower case and unique. Scripts branch on them (section 7). |
@@ -73,7 +73,7 @@ of `character.normalize_character`.
 | attributes | `strength`, `dexterity`, `intelligence`, `wisdom`, `charisma`, `armor_class` (1-99). |
 | `talents`, `special_actions` | As on NPCs and the old protagonist (`engine/rules/talents.py`, `engine/combat/special_attacks.py`). |
 | `exp` | Starting experience (characters only). |
-| `starting_inventory`, `starting_equipment` | Item ids of the adventure's objects, at most 40; equipment slots `Head`, `Neck`, `Chest`, `Arms`, `Hands`, `Legs`, `Feet`, `Ring_1`, `Ring_2`, `MainHand`, `OffHand` (characters only). |
+| `starting_inventory`, `starting_equipment` | Item ids of the adventure's objects, at most 40; equipment slots `Head`, `Neck`, `Chest`, `Back`, `Arms`, `Hands`, `Waist`, `Legs`, `Feet`, `Ring_1`, `Ring_2`, `MainHand`, `OffHand` (aliases such as `Ring`, `Finger`, `Wrist`, `Belt`, `Cloak` are mapped by `engine/rules/equipment_slots.py`) (characters only). |
 | triggers | `on_hp_change_script/_text`, `on_status_change_script/_text`, run while this character is played (characters only). |
 
 ---
@@ -170,6 +170,16 @@ The Triggers page shows a "Characters" group with one node per character.
 - Starting items are template world items held in `INVENTORY`. At session start the chosen
   hero's items stay there; every other character's item in `INVENTORY` moves to `__DESTROYED__`,
   so each item stays in exactly one holder (`ItemMover` rule, `engine/characters/hero_kit.py`).
+- Assigning an item in the editor moves it on save: an item newly given to a character, NPC or
+  container leaves the NPC, container or characters that held it
+  (`editing/entity_update/item_holders.py`). Characters and the library kit may share an item,
+  because only one of them is played. Saving without new items takes nothing from anybody.
+- The item pickers (`components/editor/items/ItemAssignPicker.vue`, used for characters, the
+  library kit, NPC inventories and container contents) show who holds each item or where it
+  lies, offer "Unassigned only", and ask before an item is taken from its holder. **Give a copy**
+  clones the item at once (`POST .../editor/entity/{id}/clone`) and puts the copy into the draft;
+  the copy has its own ID, so locks, quests and scripts that name the original do not accept it.
+  Containers cannot be copied here, because a copy would list the same contents again.
 - Validator (`core/world_validation/heroes.py`): `no_characters` (error, roster payloads that offer
   prepared characters; an adventure played with own characters only needs none), and
   `character_item_missing` for an item id no object has (location `character:<id>`). The
@@ -214,14 +224,15 @@ The portal (`composables/useHeroSelection.ts`) opens the selection screen when `
 otherwise starts with the preselected character. An adventure that is not playable opens with the
 title "No playable character", the message and the Ghost card. The screen has steps:
 
-- **Kind** (`HeroSourceStep.vue`): up to three equal tiles, "Prepared heroes" (count and fanned
-  portraits; not with `hero_sources: library`), "My characters" (fanned portraits; only while the
-  player has own characters) and "Create a new hero" (with own characters allowed). The step is
-  shown when more than one tile is on offer; with exactly one the screen opens on that step
-  (`hero_sources: adventure` on the prepared heroes, `library` without own characters on the new
-  character).
+- **Kind** (`HeroSourceNav.vue`): a column of up to three large buttons left of the heroes,
+  "Prepared heroes" (count; not with `hero_sources: library`), "My characters" (only while the
+  player has own characters) and "Create a new hero" (with own characters allowed). A click
+  switches the view beside it; there is no separate step to go back to. The screen opens on the
+  prepared heroes, else on the first way on offer. With only one way the column is left out
+  (`hero_sources: adventure` shows just the prepared heroes, `library` without own characters
+  just the new character). On narrow screens the column becomes a row above the view.
 - **Prepared heroes** / **Your characters**: the hero grid of that kind. The back arrow (or Esc)
-  returns to the kind step.
+  leaves a hero's Details view.
 - **Create your hero** (`HeroCreateStep.vue`): name (optional), a description with "Suggest an
   idea" / "Improve description", "Fit the hero to this adventure" (on by default) and "Generate
   hero" (profile and stats, small model) via `POST /{template_id}/heroes/generate` and
@@ -259,7 +270,8 @@ three fill the dialog's height, four and more shrink into rows. Clicking a tile 
 the tiles: portrait, identity, vitals and attributes, backstory, goal, personality, starting items
 (worn ones with their slot, picture and description) and talents and special actions with their
 cost. The footer's Play button stays available there; the back arrow or Esc returns to the tiles.
-The footer shows the selected hero's vitals and attributes on the tile view. Arrow keys move the
+The screen fills the whole view; its footer holds only the buttons (and the portrait redraw
+option for own characters), the vitals and attributes are in the detail view. Arrow keys move the
 selection, Enter starts, Esc goes back or closes. The new character preview (`HeroCreateStep`)
 uses the same detail view.
 
@@ -272,8 +284,8 @@ library character, none for the Ghost; ids the adventure lacks are left out
 
 ### 5.2 Selection screen
 
-Cards with portrait, name, role, teaser, tags (matching `known_tags` highlighted) and the footer
-with the selected hero's vitals and attributes.
+Cards with portrait, name, role, teaser and tags (matching `known_tags` highlighted); vitals and
+attributes in the Details view.
 
 **Phase 3 as built:** with own characters offered the `/heroes` cards also include the player's library
 characters (id `library:<character id>`, `source: "library"`, last changed first) with the

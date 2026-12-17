@@ -121,6 +121,8 @@ async def _library_response(
             allow_unrated=config.allow_unrated,
         )
     ]
+    # Lets the browser say that the rating policy hid adventures; only the count leaves the server.
+    rating_hidden_count = len(library.adventures) - len(allowed)
     installed = await _installed_versions(db, owner_id, [e.id for e in allowed])
     items = [_item_view(service, entry, installed.get(entry.id)) for entry in allowed]
     items.sort(key=lambda item: item.entry.title.casefold())
@@ -130,6 +132,8 @@ async def _library_response(
         "source_id": service.source.id,
         "library_name": library.name,
         "library_description": library.description,
+        "rating_hidden_count": rating_hidden_count,
+        "max_age_rating": config.max_age_rating,
     }
 
 

@@ -113,6 +113,8 @@ const props = defineProps<{
   hasInlinePrompt?: boolean
   /** Listening mode is on: the NPCs present keep talking with each other. */
   listeningActive?: boolean
+  /** Someone here can talk, so the listen button next to the input is offered. */
+  listenAvailable?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -391,10 +393,7 @@ defineExpose({
         :debug-mode="!!props.sheet?.debug_mode"
         :has-scene-image="Boolean(activeSceneImageUrl)"
         :progression-mode="props.sheet?.sequence_progression_mode || props.activeSequence?.progression_mode"
-        :listening-active="!!props.listeningActive"
-        :can-listen="props.status === 'connected' && !props.inputLocked && !props.sheet?.agent_active"
         @view-scene-image="showSceneImage = true"
-        @toggle-listening="emit('toggleListening')"
         @open-chronicles="emit('openChronicles')"
         @open-quests="emit('openQuests')"
         @open-memories="emit('openMemories')"
@@ -579,7 +578,10 @@ defineExpose({
         :agent-active="props.sheet?.agent_active"
         :debug-mode="!!props.sheet?.debug_mode"
         :turn-error="props.turnError"
+        :listen-available="!!props.listenAvailable"
+        :listening-active="!!props.listeningActive"
         @send="handleSend"
+        @toggle-listening="emit('toggleListening')"
         @retry-turn="emit('retryTurn')"
         @cancel-turn-error="emit('cancelTurnError')"
       >

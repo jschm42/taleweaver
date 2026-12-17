@@ -25,7 +25,7 @@ TEXT_LIMITS = {
     "description": 1000,
     "goal": 1000,
     "character": 1000,
-    "appearance": 100,
+    "appearance": 300,
     "voice": 50,
 }
 _IMAGE_PREFIXES = ("/data/", "assets/")

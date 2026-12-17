@@ -779,6 +779,11 @@ export const api = {
     return request(`/adventures/${templateId}`)
   },
 
+  /** Story idea and settings an own adventure was requested with ("Edit & retry" of a failed one). */
+  getGenerationRequest(templateId: string): Promise<Record<string, any>> {
+    return request(`/adventures/${templateId}/generation-request`)
+  },
+
   /** Import an adventure JSON payload (parsed .adv) and open creation flow on the server. */
   importAdventure(payload: AdventureImportPayload): Promise<{ game_id: string; adventure_id: string; avatar_id: string }> {
     return request('/adventures/import', { method: 'POST', body: JSON.stringify(payload), timeoutMs: 120000 })
@@ -1047,7 +1052,12 @@ export const api = {
 
   /** Testing */
   testLlm(payload: any): Promise<any> {
-    return request('/settings/test-llm', { method: 'POST', body: JSON.stringify(payload), timeoutMs: 60000 })
+    // Local models may need minutes to load: wait a little longer than the server does.
+    const serverTimeout = payload.provider === 'custom_openai'
+      ? payload.custom_openai_timeout
+      : payload.request_timeout ?? (payload.provider === 'ollama' ? 300 : 0)
+    const timeoutMs = Math.max(60, (Number(serverTimeout) || 0) + 30) * 1000
+    return request('/settings/test-llm', { method: 'POST', body: JSON.stringify(payload), timeoutMs })
   },
 
   testVision(payload: any): Promise<any> {

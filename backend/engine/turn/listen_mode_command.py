@@ -17,7 +17,6 @@ LISTEN_MODE_MESSAGES = {
     "off": "Listening mode off.",
     "nobody": "Listening mode off: nobody here is talking.",
     "interrupted": "Listening mode off: the situation changed.",
-    "limit": "Listening mode off after a long conversation. Switch it on again to keep listening.",
 }
 
 

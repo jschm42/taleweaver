@@ -8,6 +8,8 @@ from backend.models.base import Base, TimestampMixin
 
 # Maximum length of the Story Idea (original_prompt) a user can submit.
 ORIGINAL_PROMPT_MAX_LENGTH = 50000
+# Maximum length of the premise (the setting frame the Game Master gets instead of the plot).
+PREMISE_MAX_LENGTH = 2000
 
 
 class GenerationCancelledError(Exception):
@@ -31,7 +33,7 @@ class AdventureTemplate(Base, TimestampMixin):
     title: Mapped[str] = mapped_column(String(50), nullable=False)
     teaser: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
     cover_appearance: Mapped[Optional[str]] = mapped_column(
-        String(100), nullable=True
+        String(300), nullable=True
     )  # Visual keywords for the cover image
     version: Mapped[Optional[str]] = mapped_column(String(15), nullable=True)
     language: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
@@ -113,6 +115,8 @@ class AdventureTemplate(Base, TimestampMixin):
     creation_status: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     creation_error: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     generation_logs: Mapped[Optional[list[dict[str, Any]]]] = mapped_column(JSON, nullable=True)
+    # The create request, kept until the generation succeeds ("Edit & retry" of a failed one).
+    generation_request: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
 
     # Metadata
     original_manifest: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
@@ -144,6 +148,9 @@ class AdventureTemplate(Base, TimestampMixin):
     original_prompt: Mapped[Optional[str]] = mapped_column(
         String(ORIGINAL_PROMPT_MAX_LENGTH), nullable=True
     )
+    # The Game Master's setting frame (no future twists); the plot and the story text never reach
+    # the GM prompt (engine/adventures/premise.py, docs/specs/gm_context.md).
+    premise: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     starting_timestamp: Mapped[int] = mapped_column(
         Integer, default=0, nullable=False
     )  # Minutes from Day 1, 00:00

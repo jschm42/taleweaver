@@ -254,6 +254,7 @@ def _create_cloned_template_entity(
         gameover_guard_expression=original.gameover_guard_expression,
         tts_director_notes=original.tts_director_notes,
         original_prompt=original.original_prompt,
+        premise=original.premise,
         starting_timestamp=original.starting_timestamp,
         allow_dynamic_items=original.allow_dynamic_items,
         can_damage_npcs=original.can_damage_npcs,

@@ -1,7 +1,7 @@
 """Context enrichment for image generation prompts.
 
 Protagonist, NPC, item and cover prompts carry the optional ``appearance`` keywords
-(max 100 chars). Scene images are described by their description and decorative
+(max 300 chars). Scene images are described by their description and decorative
 objects only; protagonist portraits borrow setting and mood from the plot.
 """
 
@@ -12,7 +12,7 @@ from typing import Any, Optional
 
 from backend.core import prompts
 
-MAX_APPEARANCE_LENGTH = 100
+MAX_APPEARANCE_LENGTH = 300
 MAX_SCENE_DECORATIONS = 7
 MAX_PLOT_CONTEXT_LENGTH = 1000
 
@@ -25,7 +25,7 @@ def _clip(text: Any, limit: int) -> str:
 
 
 def clean_appearance(value: Any) -> Optional[str]:
-    """Normalizes appearance keywords to a single line of at most 100 characters (None if empty)."""
+    """Normalizes appearance keywords to a single line of at most 300 characters (None if empty)."""
     if not isinstance(value, str):
         return None
     text = " ".join(value.split())[:MAX_APPEARANCE_LENGTH].strip()

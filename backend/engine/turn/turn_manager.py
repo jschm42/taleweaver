@@ -36,6 +36,7 @@ from backend.engine.turn.status_effect_flow import apply_script_status_changeset
 from backend.engine.turn.after_narration import run_after_narration
 from backend.engine.turn.fast_travel import handle_fast_travel, is_fast_travel_command
 from backend.engine.turn.game_clock_flow import tick_after_narration
+from backend.engine.turn.gm_context import region_scenes
 from backend.engine.turn.history_compression_window import messages_to_compress
 from backend.engine.turn.story_continuation import (
     CONTINUE_STORY_COMMAND,
@@ -56,10 +57,12 @@ from backend.core.narration_budget import log_narration_budget
 from backend.core.narration_styles import (
     narration_max_tokens,
     narration_style_reminder,
-    narration_style_rules,
 )
-from backend.core.narrator_voices import narrator_voice_rules
-from backend.core.prose_craft import PROSE_CRAFT_RULES
+from backend.engine.turn.prompt_token_budget import (
+    join_parts,
+    mechanics_system_parts,
+    narration_system_parts,
+)
 from backend.core.voice_tags import vocal_tag_reminder
 from backend.engine.characters.hero_profile import script_avatar_data
 from backend.engine.cutscenes.queue import apply_cutscene_ops, queue_cutscene
@@ -1390,12 +1393,12 @@ class GameTurnManager:
                 yield f"event: error\ndata: {json.dumps({'detail': 'Mechanics model configuration is invalid. Please check your settings and try again.'})}\n\n"
                 return
 
-            mechanics_suffix = prompts.GM_MECHANICS_SUFFIX
-            if self.adventure.rule_enforcement_mode == "story":
-                mechanics_suffix = prompts.GM_STORY_MECHANICS_SUFFIX
-
             # Static system prompt (cacheable); quests, awards and live state go to the user message.
-            mechanics_prompt = ctx.mechanics_static_prompt + "\n\n" + mechanics_suffix
+            mechanics_prompt = join_parts(
+                mechanics_system_parts(
+                    ctx.mechanics_static_prompt, self.adventure.rule_enforcement_mode
+                )
+            )
             mechanics_user_prompt = build_pass1_user_prompt(
                 ctx.mechanics_state_block,
                 user_msg,
@@ -1721,7 +1724,9 @@ class GameTurnManager:
             reduced_quests = self._build_chat_progression_quests()
             reduced_awards = self._build_chat_progression_awards(mechanics_awards)
             reduced_npcs = self._build_chat_progression_npcs(entities)
-            reduced_scenes = self._build_chat_progression_scenes(all_scenes)
+            reduced_scenes = self._build_chat_progression_scenes(
+                region_scenes(all_scenes, self.state.current_scene_id, exits)
+            )
             reduced_exits = self._build_chat_progression_exits(exits)
             locked_containers = self._build_chat_progression_locked_containers(
                 entities, self.state.entity_states or {}
@@ -1959,18 +1964,17 @@ class GameTurnManager:
         # Static system prompt (cacheable across turns); everything per-turn goes into the
         # latest user message via the TURN RESOLUTION block.
         tts_provider = tts_settings.get("provider", "google")
-        narration_prompt_parts = [
-            ctx.narration_static_prompt,
-            prompts.GM_NARRATION_TURN_CONTRACT,
-            prompts.GM_NARRATION_MANDATORY_FORMATTING,
-            PROSE_CRAFT_RULES,
-            narration_style_rules(getattr(self.state, "narration_style", None)),
-            narrator_voice_rules(getattr(self.adventure, "narrator_voice", None)),
-            prompts.get_vocal_direction_prompt(tts_provider) if use_vocal_tags else "",
-            prompts.GM_CHAT_NARRATION_SUFFIX if is_chat_mode else "",
-            silent_protagonist_rule(self.state),
-        ]
-        narration_prompt = "\n\n".join(part for part in narration_prompt_parts if part)
+        narration_prompt = join_parts(
+            narration_system_parts(
+                ctx.narration_static_prompt,
+                narration_style=getattr(self.state, "narration_style", None),
+                narrator_voice=getattr(self.adventure, "narrator_voice", None),
+                tts_provider=tts_provider,
+                use_vocal_tags=use_vocal_tags,
+                is_chat_mode=is_chat_mode,
+                silent_protagonist_rule_text=silent_protagonist_rule(self.state),
+            )
+        )
 
         # The dialogue format reminder is appended last by build_narration_turn_block.
         reminders: list[str] = [

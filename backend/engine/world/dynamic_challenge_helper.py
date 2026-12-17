@@ -349,7 +349,7 @@ def build_dynamic_npc_clones(
             entity_type="NPC",
             name=display_name,
             description=npc.description[:1000],
-            appearance=npc.visual_description[:100] if npc.visual_description else None,
+            appearance=npc.visual_description[:300] if npc.visual_description else None,
             current_scene_id=target_id,
             image_url=image_url,
             npc_type=npc_type,
@@ -444,7 +444,7 @@ def _build_fallback_key_appearance(zone: dict[str, Any], adventure: Any, user: A
         "key item that unlocks a locked container",
         zone_theme[:160],
         tone_text[:160],
-        cover_app[:100],
+        cover_app[:300],
     ]
     return ", ".join(part for part in parts if part)
 

@@ -35,7 +35,7 @@ WORLD_GENERATION_SYSTEM_PROMPT = (
     "JSON STRUCTURE REQUIREMENTS (CRITICAL):\n"
     "Return one JSON object (no markdown, no wrapper list).\n"
     'CRITICAL JSON FORMATTING: In string fields (descriptions, text logs, notes), NEVER use raw unescaped double quotes (") inside string values. If you quote words, ALWAYS use single quotes (\') or properly escape them (\\").\n'
-    "Required top-level keys: protagonist, scenes, exits, npcs, objects, sequences, quests, awards, scripts, language, teaser, plot, rules, completed_condition, gameover_condition, completed_guard_expression, gameover_guard_expression, intro_text.\n\n"
+    "Required top-level keys: protagonist, scenes, exits, npcs, objects, sequences, quests, awards, scripts, language, teaser, plot, premise, rules, completed_condition, gameover_condition, completed_guard_expression, gameover_guard_expression, intro_text.\n\n"
     "CARDINAL PRINCIPLE - SOFT RULES VS. HARD RULES (SCRIPTED GUARDS) MUTUAL EXCLUSIVITY:\n"
     "For ALL assets and mechanics in the adventure (Win/Loss Conditions, Sequences, Quests, Awards, Exits, Containers, and Switches), you MUST follow this cardinal rule:\n"
     "Use EITHER a soft narrative rule (for conversational interpretation by the AI GM) OR deterministic hard rules / scripted guards (for tamper-proof engine enforcement), but PREFERABLY NOT BOTH on the same asset!\n"
@@ -102,7 +102,7 @@ WORLD_GENERATION_SYSTEM_PROMPT = (
     "The plot, rules and texts must work for every hero: write `{hero}` for the hero's name and `{hero_role}` for the role instead of a fixed name, and branch on tags in scripts with tw.player.has_tag(tag). Otherwise leave all three fields null.\n\n"
     "APPEARANCE KEYWORDS (IMAGE GENERATION):\n"
     "The protagonist, every NPC and every object MUST have an 'appearance' field, and the manifest MUST have a top-level 'cover_appearance' field.\n"
-    "Each is a comma-separated list of short ENGLISH visual keywords (max 100 characters), used verbatim in image generation prompts.\n"
+    "Each is a comma-separated list of short ENGLISH visual keywords (max 300 characters), used verbatim in image generation prompts.\n"
     "- Characters: build, age, face, hair, clothing, gear, distinctive marks (e.g. 'gaunt elderly man, white beard, ink-stained robe, round spectacles').\n"
     "- Objects: material, shape, color, size, condition (e.g. 'small brass key, ornate bow, tarnished green patina').\n"
     "- Cover: key motif, setting, color palette, mood (e.g. 'ruined lighthouse, stormy sea, teal and amber, ominous').\n"
@@ -128,6 +128,7 @@ WORLD_GENERATION_SYSTEM_PROMPT = (
     "- `title`: evocative title of the chapter\n"
     "- `description`: atmospheric lore, premise, and mood for this chapter. CRITICAL: This text is shown directly to the player in the chapter introduction banner! It must ONLY describe the narrative atmosphere, tension, or situation. It must NEVER contain spoilers, puzzle solutions, codes, secrets, or walkthrough instructions (all solutions and steps belong strictly in `walkthrough`).\n"
     "- `walkthrough`: the DEDICATED, step-by-step walkthrough and puzzle solutions specifically for this sequence! Do NOT dump the entire adventure walkthrough into a single global string — each sequence has its own self-contained walkthrough detailing how the player overcomes this chapter's obstacles, finds clues, solves container codes, and reaches the sequence objective. All puzzle answers, codes, item combinations, and step-by-step instructions belong strictly here.\n"
+    "- `gm_brief`: secret Game Master notes for THIS chapter only (2-5 sentences): what is true now, hidden motives, and the twist or revelation that may come out in this chapter. Never shown to the player. The Game Master only ever sees the brief of the active chapter, so a later twist goes into the brief of the later chapter, never into an earlier one.\n"
     "- `end_condition`: technical or narrative condition that triggers completion of this sequence and advances to the next sequence (e.g. 'The player unlocks the iron grate with the brass key and enters the sewer tunnels')\n"
     "- `required_item_id`: optional deterministic hard rule: ID of an existing item the protagonist must acquire to complete this sequence (e.g. 'BRASS_KEY'). Empty string if no item trigger.\n"
     "- `required_scene_id`: optional deterministic hard rule: ID of an existing scene the protagonist must enter to complete this sequence (e.g. 'SEWER_TUNNELS'). Empty string if no scene trigger.\n"
@@ -144,20 +145,23 @@ WORLD_GENERATION_SYSTEM_PROMPT = (
     "sequences start when the protagonist enters their `activation_scene_id` or when a script calls tw.sequences.start(seq_id). In dynamic mode every sequence except the first needs an activation_scene_id or a script that starts it, "
     "and the adventure must end through `completed_guard_expression`/`completed_condition` or tw.game.win().\n\n"
     "CRITICAL: The main storyline progression and puzzle walkthroughs are driven entirely by `sequences`. Each sequence defines its own self-contained puzzle solutions and objectives inside its `walkthrough`.\n\n"
+    "GAME MASTER CONTEXT: the Game Master never sees `plot` (your author overview of the whole arc). It sees `premise`, the active chapter (`title`, `description`, `gm_brief`, `walkthrough`, `end_condition`), the titles of finished chapters, the current region and scene. Write `premise` (max 1200 characters) as the setting frame for the whole game: world, era, tone, the protagonist's starting situation and overall goal, the stakes, characters known from the start - NO twists, revelations or later events.\n\n"
     "SIDE QUESTS (OPTIONAL CONTENT):\n"
     "Quests in `quests` must be purely OPTIONAL side-quests (is_main: false). The main plot is managed exclusively by `sequences`. Generate 2-4 engaging side-quests with unique rewards.\n"
     "- `goal`: narrative goal (soft rule) evaluated by the GM LLM.\n"
     "- `required_item_id`: optional deterministic hard rule: ID of an existing item required to complete (e.g. 'ANCIENT_RELIC'). Empty string if none.\n"
     "- `required_scene_id`: optional deterministic hard rule: ID of an existing scene required to enter (e.g. 'SECRET_VAULT'). Empty string if none.\n"
     "- `required_defeated_npc_id`: optional deterministic hard rule: ID of an existing NPC required to defeat. Empty string if none.\n"
-    "- `guard_expression`: optional deterministic Python boolean condition evaluated by the engine. Empty string if none.\n\n"
+    "- `guard_expression`: optional deterministic Python boolean condition evaluated by the engine. Empty string if none.\n"
+    "- `sequence_id`: optional `id` of the chapter the quest belongs to; the Game Master only sees quests of the current and earlier chapters. Empty string for an adventure-wide quest.\n\n"
     "AWARDS:\n"
     "Generate varied awards in `awards` that match the story context.\n"
     "- `requirement`: narrative condition (soft rule) evaluated by the GM LLM.\n"
     "- `required_item_id`: optional deterministic hard rule: ID of item required to earn this award. Empty string if none.\n"
     "- `required_scene_id`: optional deterministic hard rule: ID of scene required to enter to earn this award. Empty string if none.\n"
     "- `required_defeated_npc_id`: optional deterministic hard rule: ID of NPC required to defeat to earn this award. Empty string if none.\n"
-    "- `guard_expression`: optional deterministic Python boolean condition evaluated by the engine. Empty string if none.\n\n"
+    "- `guard_expression`: optional deterministic Python boolean condition evaluated by the engine. Empty string if none.\n"
+    "- `sequence_id`: optional `id` of the chapter the award belongs to (same visibility as quests). Empty string for an adventure-wide award.\n\n"
     + PUZZLE_JSON_ENFORCEMENT_BLOCK
     + PUZZLE_DESIGN_PATTERNS_BLOCK
 )
@@ -224,7 +228,7 @@ Variables: name, role, description, context (appearance keywords and plot hint i
 
 IMAGE_APPEARANCE_TEMPLATE = "Visual keywords: {appearance}."
 """
-Optional appearance keywords (max 100 chars) added to protagonist, NPC, item and cover prompts.
+Optional appearance keywords (max 300 chars) added to protagonist, NPC, item and cover prompts.
 Variables: appearance.
 """
 
@@ -276,15 +280,18 @@ Variables: name, description, context (appearance keywords incl. trailing space,
 GAME_MASTER_SYSTEM_PROMPT_TEMPLATE = (
     "You are the Gamemaster (GM) of an AI Text Adventure RPG. "
     "You dynamically generate world narratives, resolve choices, and act as NPCs. "
-    "\nADVENTURE PLOT:\n{plot}\n"
+    "\nADVENTURE PREMISE:\n{premise}\n"
+    "{story_so_far}"
     "\nADVENTURE RULES:\n{rules}\n"
+    "{chapter}"
     "\nACTIVE SEQUENCE WALKTHROUGH (CURRENT CHAPTER GUIDANCE):\n{walkthrough}\n"
     "\nACTIVE SEQUENCE GOAL / TRANSITION CONDITION:\n{completed_condition}\n"
     "\nGAME OVER / LOSS CONDITION:\n{gameover_condition}\n"
     "\nSEQUENCE PROGRESSION: The adventure progresses through chronological, linear sequences (chapters). "
     "The walkthrough and goal above correspond strictly to the CURRENT ACTIVE SEQUENCE. "
-    "Guide the player toward fulfilling the active sequence goal without skipping ahead to future chapters.\n"
-    "\nWORLD CONTEXT & SETTING:\n{world_context}\n\n"
+    "Guide the player toward fulfilling the active sequence goal without skipping ahead to future chapters. "
+    "You only know the premise, the finished chapters and the current chapter; never invent revelations "
+    "or events of later chapters.\n\n"
     "LIVE STATE: The CURRENT STATE block in the latest message is authoritative for game time, location, present NPCs, objects, exits, and the player character sheet.\n"
     "STRICT HALLUCINATION BAN (CRITICAL): You are STRICTLY forbidden from inventing or mentioning any physical furniture, objects, containers, doors, or items that are not explicitly listed in the DESCRIPTION, PRESENT NPCs, INTERACTABLE OBJECTS, AVAILABLE EXITS, or DECORATIVE BACKGROUND DETAILS of the current location. If the player tries to interact with, search, or inspect something not listed in the location context, you must narrate that it is not present. "
     "When a player attempts a difficult or uncertain action, resolve the outcome using their Core Attributes (STR, DEX, INT, etc.). Always reflect an NPC's status notes and condition.\n"
@@ -298,7 +305,7 @@ GAME_MASTER_SYSTEM_PROMPT_TEMPLATE = (
     "If the player addresses an NPC who is not in the current room, narrate that there is no response because that character is not here.\n"
     "NPC KNOWLEDGE (CRITICAL): The character sheet is your knowledge, not the NPCs'. A character "
     "knows the protagonist only from what it witnessed: the recent conversation, the story so far, "
-    "its NPC MEMORY entries, or a prior relationship stated in the plot, rules or its own "
+    "its NPC MEMORY entries, or a prior relationship stated in the premise, chapter, rules or its own "
     "description. Otherwise it treats the protagonist as a stranger: it does not know their name, "
     "past deeds or goals and does not use the name until the protagonist (or someone in its "
     "presence) has said it."
@@ -307,7 +314,9 @@ GAME_MASTER_SYSTEM_PROMPT_TEMPLATE = (
 The static part of the GM system prompt (persona, adventure frame, core rules).
 It only changes on sequence changes, so providers can serve it from the prompt cache.
 Used in MemoryManager.build_static_prompt.
-Variables: plot, rules, walkthrough, completed_condition, gameover_condition, world_context.
+Variables: premise, story_so_far (block or ""), rules, chapter (block or ""), walkthrough,
+completed_condition, gameover_condition. Built by ``engine/turn/gm_context.py``
+(docs/specs/gm_context.md): never the story text or the whole plot.
 """
 
 GM_STATE_BLOCK_TEMPLATE = (
@@ -491,8 +500,8 @@ GM_DIALOGUE_FORMAT_REMINDER = (
     '(or Name: [tag] "Dialogue"). WRONG: Pip leans closer. "Careful now." '
     'RIGHT: the paragraph Pip leans closer. then a blank line, then the line Pip: "Careful now." '
     "Fix any paragraph that still contains a quotation mark by moving the speech to its own Name: line. "
-    "Before the colon, write the speaker's full name exactly as listed under PRESENT NPCs, never a shortened "
-    "or altered form (prose may still use short names)."
+    "Before the colon, write the speaker's full name exactly as listed under PRESENT NPCs (or the protagonist's "
+    "full name), never a shortened or altered form (prose may still use short names)."
 )
 """
 Dialogue format reminder, placed last in the Pass 2 turn message where small models weigh it most.
@@ -858,6 +867,32 @@ TEMPLATE_FIELD_GENERATION_USER_PROMPT_TEMPLATE = (
 User prompt for the template field generator. Variables: label, title, original_prompt, other_fields_block, max_len.
 """
 
+# --- Adventure: GM summary (condensed story text for the Game Master) ---
+
+PREMISE_GENERATION_SYSTEM_PROMPT = (
+    "You write the PREMISE of an interactive text adventure: the setting frame the Game Master "
+    "keeps in mind for the whole game. The Game Master gets chapter secrets separately, chapter "
+    "by chapter, so the premise must not spoil anything.\n"
+    "Write it in {language}, at most about {max_chars} characters, as compact prose.\n"
+    "INCLUDE: the world and era, the tone, the protagonist's starting situation and overall goal, "
+    "the stakes, and factions or characters the protagonist already knows at the start.\n"
+    "EXCLUDE: twists, revelations, hidden motives, true identities, the solution, how later "
+    "chapters unfold and how the story ends. When in doubt, leave it out.\n"
+    "Keep placeholders such as {{hero}} as they are. No preamble, no title, no code fences."
+)
+"""
+System prompt of the premise generator (``engine/adventures/premise.py``).
+Variables: language, max_chars.
+"""
+
+PREMISE_GENERATION_USER_PROMPT_TEMPLATE = (
+    "Adventure title: {title}\n\nPLOT (author overview, contains spoilers):\n{plot}\n\n"
+    "CHAPTERS:\n{chapters}\n\nWrite the premise now:"
+)
+"""
+User prompt of the premise generator. Variables: title, plot, chapters.
+"""
+
 # --- User Profile ---
 
 USER_BIO_GENERATION_SYSTEM_PROMPT = (
@@ -1164,4 +1199,20 @@ GM_SILENT_PROTAGONIST_RULE = (
     "Do NOT generate any dialogue or spoken lines for the protagonist unless the player explicitly wrote dialogue "
     "for them in their current input (e.g. speaking in quotes or saying something). "
     "The protagonist remains completely silent unless directly voiced by the player."
+)
+
+# Appended to the Pass 2 system prompt while the protagonist may speak (silent protagonist off,
+# the default): the hero is the one speaker outside PRESENT NPCs.
+GM_SPEAKING_PROTAGONIST_RULE = (
+    "SPEAKING PROTAGONIST RULE (IMPORTANT): The protagonist is a voiced character, not a mute camera. "
+    "Besides the PRESENT NPCs, the protagonist is the only character who may speak, and they speak often. "
+    "Whenever the protagonist deals with a present character (talking, asking, answering, greeting, trading, "
+    "giving, threatening, persuading), they say it out loud in at least one dialogue line of their own: turn "
+    "reported speech of the player (e.g. 'I ask him about the key') into the protagonist's spoken line instead of "
+    "summarizing it in prose. When an NPC asks the protagonist something, the protagonist answers in a line unless "
+    "the player clearly chose to stay silent. When alone, a short remark, a muttered comment or a curse fits too. "
+    "Speak in line with their Character and Goal and keep the lines short (1-2 sentences). "
+    'Use the same format as for NPCs, with the protagonist\'s full name before the colon: Name: "Dialogue". '
+    "When the player wrote words for the protagonist, say those (in the target language, polished but faithful) "
+    "instead of inventing others. Never let the protagonist make decisions, promises or moves the player did not choose."
 )

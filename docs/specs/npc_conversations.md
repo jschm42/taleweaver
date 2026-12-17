@@ -56,15 +56,19 @@ Scripting API: [scripting_engine.md](../scripting_engine.md#twnpcs).
 
 ## Listening mode (client)
 
-`frontend/src/composables/useListeningMode.ts`, toggled by the ear button of the play view's
-top bar or `/listen on|off`. Every switch is reported with `/listen_mode <on|off|nobody|
-interrupted|limit>` (`engine/turn/listen_mode_command.py`), which saves a system
+`frontend/src/composables/useListeningMode.ts`, toggled by the ear button next to the play
+view's input (`ImmersiveInputBar.vue`), the shortcut `Alt+L` (`useListeningShortcut`) or
+`/listen on|off`. Enter on an empty input sends a single `/listen` instead (only while
+`listen_possible`, not while the mode runs). The mode runs until the player switches it off; meanwhile the play view locks all
+other input (`GameView` `isActionInputBlocked`). Every switch is reported with
+`/listen_mode <on|off|nobody|interrupted>` (`engine/turn/listen_mode_command.py`), which saves a system
 message (no LLM call) and is hidden in the feed. It loops `/listen` → wait for TTS (`waitForSpeechToFinish`; without auto-speech a 7 s
 reading pause) → next `/listen`. The backend tracks `listen_streak`: a `/listen` right after a
 `/listen` beat continues `last_pair` (`Beat.continues`, "go on with their conversation") unless
 an open topic wins. `sheet.npc_chatter.listen_possible` (two speakers at the last message's
-place) ends the loop; so do a player action, a dialog, combat, locked input and
-`MAX_LISTEN_STEPS` (12, cost guard). `/listen` is hidden in the story feed.
+place) ends the loop; so do a dialog, combat and input locked by the game. There is no step
+limit: every step is a paid turn, so the mode only stops when the player stops it or the
+situation changes. `/listen` is hidden in the story feed.
 
 ## Limits
 

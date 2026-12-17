@@ -8,13 +8,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.oauth_api.common import (
+    MCP_SCOPES_SUPPORTED,
     SCOPES_SUPPORTED,
     auth_settings,
     base_url,
     canonical_resource,
 )
 from backend.core.database import get_db
-from backend.core.mcp_oauth import validate_internal_oauth_token
+from backend.core.mcp_oauth import external_oauth_config, validate_internal_oauth_token
 from backend.core.oauth_common import random_token, sha256_hex
 from backend.core.oauth_keys import SIGNING_ALGORITHM, get_public_jwks
 from backend.models.oauth_client import OAuthClient
@@ -29,15 +30,41 @@ async def _require_internal_oauth_enabled(db: AsyncSession) -> dict[str, Any]:
     return settings_data
 
 
+async def _require_mcp_oauth_config(db: AsyncSession) -> tuple[bool, str]:
+    """Return ``(internal_enabled, external_issuer)``, or raise 404 when neither applies.
+
+    The protected-resource metadata is not tied to the built-in authorization
+    server: an external-only setup (Keycloak and friends) still needs it so that
+    auto-discovering MCP clients can find the right authorization server. The
+    external setup only counts once issuer and audience are configured, matching
+    what ``/mcp`` will actually accept.
+    """
+    settings_data = await auth_settings(db)
+    mcp_oauth = settings_data.get("mcp_oauth") or {}
+    external = external_oauth_config(settings_data)
+    internal = bool(mcp_oauth.get("internal_enabled"))
+    external_issuer = external[0] if external else ""
+    if not internal and not external_issuer:
+        raise HTTPException(status_code=404, detail="MCP OAuth is not enabled")
+    return internal, external_issuer
+
+
 @router.get("/.well-known/oauth-protected-resource")
 async def oauth_protected_resource(
     request: Request, db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
-    await _require_internal_oauth_enabled(db)
+    internal, external_issuer = await _require_mcp_oauth_config(db)
+    authorization_servers: list[str] = []
+    scopes: list[str] = list(MCP_SCOPES_SUPPORTED)
+    if internal:
+        authorization_servers.append(base_url(request))
+        scopes = list(SCOPES_SUPPORTED)
+    if external_issuer and external_issuer not in authorization_servers:
+        authorization_servers.append(external_issuer)
     return {
         "resource": canonical_resource(request),
-        "authorization_servers": [base_url(request)],
-        "scopes_supported": SCOPES_SUPPORTED,
+        "authorization_servers": authorization_servers,
+        "scopes_supported": scopes,
         "bearer_methods_supported": ["header"],
     }
 

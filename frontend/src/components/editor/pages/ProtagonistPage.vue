@@ -31,6 +31,7 @@ import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import ProtagonistEquipmentPanel from '@/components/editor/protagonist/ProtagonistEquipmentPanel.vue'
 import ProtagonistInventoryPanel from '@/components/editor/protagonist/ProtagonistInventoryPanel.vue'
+import { LIBRARY_KIT_HOLDER } from '@/components/editor/items/itemHolders'
 import LibraryHeroSettings from '@/components/editor/protagonist/heroes/LibraryHeroSettings.vue'
 import { MAX_PRESETS, castOf, cleanTags, newCharacter } from '@/components/editor/protagonist/heroes/heroCast'
 import type { HeroSources } from '@/types/heroes'
@@ -66,6 +67,11 @@ const heroSources = computed({
     draft.value.hero_sources = value
   },
 })
+
+const kitItemIds = computed(() => [
+  ...draft.value.library_kit.inventory,
+  ...Object.values(draft.value.library_kit.equipment),
+])
 
 const modeOptions = [
   { value: 'fixed' as const, label: 'Fixed character' },
@@ -205,12 +211,16 @@ async function save(): Promise<void> {
           <ProtagonistInventoryPanel
             v-model="draft.library_kit.inventory"
             :reference-options="editor.referenceOptions"
+            :holder="LIBRARY_KIT_HOLDER"
+            :assigned-ids="kitItemIds"
             :can-create="false"
             hint="Carried at the start."
           />
           <ProtagonistEquipmentPanel
             v-model="draft.library_kit.equipment"
             :reference-options="editor.referenceOptions"
+            :holder="LIBRARY_KIT_HOLDER"
+            :assigned-ids="kitItemIds"
             :can-create="false"
             hint="Worn at the start."
           />

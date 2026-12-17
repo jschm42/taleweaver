@@ -24,6 +24,7 @@ import ProtagonistInventoryPanel from '@/components/editor/protagonist/Protagoni
 import ProtagonistStatsPanel from '@/components/editor/protagonist/ProtagonistStatsPanel.vue'
 import ProtagonistTriggersPanel from '@/components/editor/protagonist/ProtagonistTriggersPanel.vue'
 import type { CreateItemTarget } from '@/components/editor/protagonist/protagonistTypes'
+import type { ItemHolder } from '@/components/editor/items/itemHolders'
 import NpcVoicePicker from '@/components/editor/NpcVoicePicker.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCard from '@/components/ui/UiCard.vue'
@@ -114,6 +115,12 @@ function portraitAction(kind: 'draw' | 'upload'): void {
   if (kind === 'draw') editor.openRegenerateDialog('protagonist', character.id, character.name)
   else editor.openUploadPicker('protagonist', character.id, character.name)
 }
+
+const holder = computed<ItemHolder>(() => ({ kind: 'character', id: heroId.value, name: draft.value?.name || heroId.value }))
+const assignedIds = computed(() => [
+  ...(draft.value?.starting_inventory ?? []),
+  ...Object.values(draft.value?.starting_equipment ?? {}),
+])
 
 /** A new item goes into the slot or inventory row it was created for (saved with the draft). */
 function createItem(target: CreateItemTarget): void {
@@ -229,12 +236,16 @@ async function remove(): Promise<void> {
             v-if="panel === 'equipment'"
             v-model="draft.starting_equipment"
             :reference-options="editor.referenceOptions"
+            :holder="holder"
+            :assigned-ids="assignedIds"
             @create-new-item="createItem"
           />
           <ProtagonistInventoryPanel
             v-if="panel === 'inventory'"
             v-model="draft.starting_inventory"
             :reference-options="editor.referenceOptions"
+            :holder="holder"
+            :assigned-ids="assignedIds"
             @create-new-item="createItem"
           />
           <CharacterCombatPanel v-if="panel === 'combat'" :character="draft" />

@@ -148,7 +148,13 @@ async def validate_internal_oauth_token(
     )
 
 
-def _external_config(auth_settings: dict[str, Any]) -> tuple[str, str] | None:
+def external_oauth_config(auth_settings: dict[str, Any]) -> tuple[str, str] | None:
+    """Return ``(issuer, audience)`` for an active external OAuth setup.
+
+    Both fields are required: without an audience every account at the issuer
+    would be accepted, so such a configuration is treated as disabled here and
+    by the metadata endpoints.
+    """
     cfg = auth_settings.get("mcp_oauth") or {}
     if not cfg.get("external_enabled"):
         return None
@@ -201,7 +207,7 @@ async def _decode_external(
 
 async def _external_claims(raw_token: str, auth_settings: dict[str, Any]) -> dict[str, Any] | None:
     """Verify an external OAuth/OIDC JWT using discovered issuer metadata."""
-    config = _external_config(auth_settings)
+    config = external_oauth_config(auth_settings)
     if config is None:
         return None
     issuer, audience = config

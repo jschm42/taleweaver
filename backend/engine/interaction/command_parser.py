@@ -1,5 +1,10 @@
 from typing import Any
 
+from backend.engine.rules.equipment_slots import (
+    EQUIPMENT_SLOTS,
+    canonical_slot,
+    item_slot_candidates,
+)
 from backend.models.avatar import Avatar
 
 # Canonical stat names for display
@@ -108,22 +113,6 @@ _FIXED_TRIGGERS = {
 
 _SHEET_COMMANDS = {"/sheet", "/inventory", "/stats"}
 
-# Standard equipment slots created on demand for older avatars.
-_DEFAULT_SLOTS = (
-    "Head",
-    "Chest",
-    "Arms",
-    "Legs",
-    "Hands",
-    "Feet",
-    "Ring_1",
-    "Ring_2",
-    "Neck",
-    "MainHand",
-    "OffHand",
-)
-
-_SLOT_ALIASES = {"Hand": "Hands", "Ring": "Ring_1"}
 _OFFHAND_KEYWORDS = ("shield", "buckler", "torch")
 
 
@@ -139,38 +128,14 @@ def _find_inventory_index(avatar: Avatar, item_name: str) -> int:
     return -1
 
 
-def _is_compatible_with_preferred_slot(item: dict, pref: str) -> bool:
-    norm_pref = _SLOT_ALIASES.get(pref, pref)
-    wearable = item.get("wearable_slots")
-    if isinstance(wearable, list):
-        norm_wearables = {_SLOT_ALIASES.get(s, s).lower() for s in wearable}
-        if norm_pref.lower() in norm_wearables:
-            return True
-    elif (
-        isinstance(wearable, str)
-        and norm_pref.lower() == _SLOT_ALIASES.get(wearable, wearable).lower()
-    ):
-        return True
-
-    item_slot = item.get("slot")
-    if item_slot and _SLOT_ALIASES.get(item_slot, item_slot).lower() == norm_pref.lower():
-        return True
-    if item.get("item_type") == "WEAPON" and norm_pref in ("MainHand", "OffHand"):
-        return True
-    return norm_pref in _DEFAULT_SLOTS
-
-
 def _resolve_wearable_slot(wearable: Any, avatar: Avatar | None) -> str | None:
-    if isinstance(wearable, str) and wearable:
-        return _SLOT_ALIASES.get(wearable, wearable)
-    if not (isinstance(wearable, list) and wearable):
+    """The first free slot the item fits in, else the first one it fits in."""
+    candidates = item_slot_candidates(wearable or [])
+    if not candidates:
         return None
     equipment = getattr(avatar, "equipment", None) or {}
-    for candidate in wearable:
-        cand_norm = _SLOT_ALIASES.get(candidate, candidate)
-        if equipment.get(cand_norm) is None:
-            return cand_norm
-    return _SLOT_ALIASES.get(wearable[0], wearable[0])
+    free = [slot for slot in candidates if equipment.get(slot) is None]
+    return (free or candidates)[0]
 
 
 def _resolve_equip_slot(
@@ -179,16 +144,17 @@ def _resolve_equip_slot(
     """Determines the target slot for an item, taking preferred_slot or wearable_slots into account."""
     from backend.engine.rules.item_logic import get_item_slot
 
-    if preferred_slot and _is_compatible_with_preferred_slot(item, preferred_slot):
-        return _SLOT_ALIASES.get(preferred_slot, preferred_slot)
+    preferred = canonical_slot(preferred_slot)
+    if preferred:
+        return preferred
 
     wearable_res = _resolve_wearable_slot(item.get("wearable_slots"), avatar)
     if wearable_res:
         return wearable_res
 
-    slot = item.get("slot")
-    if slot and slot != "None":
-        return _SLOT_ALIASES.get(slot, slot)
+    slot = canonical_slot(item.get("slot"))
+    if slot:
+        return slot
 
     item_type = item.get("item_type")
     name = item.get("name", "").lower()
@@ -203,10 +169,10 @@ def _ensure_equipment_slot(avatar: Avatar, slot: str) -> bool:
     """Self-heals missing standard slots; returns False when the slot is unknown."""
     if slot in avatar.equipment:
         return True
-    if slot not in _DEFAULT_SLOTS:
+    if slot not in EQUIPMENT_SLOTS:
         return False
     new_equipment = dict(avatar.equipment)
-    for s in _DEFAULT_SLOTS:
+    for s in EQUIPMENT_SLOTS:
         new_equipment.setdefault(s, None)
     avatar.equipment = new_equipment
     return True

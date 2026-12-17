@@ -13,7 +13,10 @@ from backend.api.routes.adventures.editing.entity_update.fields import (
     given,
 )
 from backend.api.routes.adventures.editing.entity_update.loadout import resolve_loadout
-from backend.api.routes.adventures.editing.roster_item_sync import sync_roster_items
+from backend.api.routes.adventures.editing.roster_item_sync import (
+    carried_item_ids,
+    sync_roster_items,
+)
 from backend.api.routes.adventures.editing.schemas import EntityUpdateRequest
 from backend.engine.audio.elevenlabs_voices import storable_voice_or_none
 from backend.engine.characters.character_view import CharacterAvatar as Avatar
@@ -73,6 +76,7 @@ async def _update_items(
         if given(payload, "equipment")
         else normalize_equipment_keys(avatar.equipment)
     )
+    previous_ids = carried_item_ids(adv)
     avatar.inventory, avatar.equipment = resolve_loadout(
         avatar.inventory, avatar.equipment, inventory, equipment
     )
@@ -80,7 +84,7 @@ async def _update_items(
     mark_modified(avatar, "equipment")
 
     # Items of every character (and the library kit) stay in the inventory location.
-    await sync_roster_items(db, adv)
+    await sync_roster_items(db, adv, previous_ids)
 
 
 def update_protagonist_scripts(

@@ -43,6 +43,8 @@ export const MIGRATED = [
   'src/components/editor/pages',
   'src/components/editor/region-builder',
   'src/components/editor/regions',
+  'src/components/editor/scenes',
+  'src/components/editor/ScenesTab.vue',
   'src/composables/regionBuilder',
   'src/components/editor/EditorModals.vue',
   'src/components/editor/WorldBuilderDrawer.vue',

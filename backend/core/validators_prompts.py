@@ -207,9 +207,9 @@ FIX_PATCH_FIELD_RULES = """- Allowed `target_type` values: scene, object, npc, e
     - protagonist: name, description, goal, character, hp, mana, stamina, strength, intelligence,
       wisdom, dexterity, charisma, armor_class, exp, on_hp_change_script, on_hp_change_text,
       on_status_change_script, on_status_change_text
-    - adventure: title, teaser, plot, rules, intro_text, tts_director_notes,
+    - adventure: title, teaser, plot, premise, rules, intro_text, tts_director_notes,
       completed_condition, gameover_condition
-    - sequence: title, description, walkthrough, end_condition, required_item_id,
+    - sequence: title, description, walkthrough, gm_brief, end_condition, required_item_id,
       required_scene_id, required_defeated_npc_id, guard_expression,
       completion_guard_expression, on_start_sequence_text, on_end_sequence_text,
       on_start_sequence_script, on_end_sequence_script, helpers_script,

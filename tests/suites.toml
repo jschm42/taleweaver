@@ -78,6 +78,9 @@ sources = [
 description = "Turn pipeline: Pass 1/1.5/2, guardrails, narration, quests, clock"
 tests = [
     "test_game_loop.py",
+    "test_prompt_token_budget.py",
+    "test_gm_context.py",
+    "test_gm_context_authoring.py",
     "test_guardrails_behaviour.py",
     "test_prompts_guardrails.py",
     "test_turn_*.py",
@@ -97,6 +100,7 @@ tests = [
     "test_after_narration_callbacks.py",
     "test_chat_*.py",
     "test_command_parser.py",
+    "test_equipment_slots.py",
     "test_stream_timeout.py",
     "test_soft_rules.py",
     "test_quest_*.py",
@@ -378,6 +382,7 @@ tests = [
     "test_character_library.py",
     "test_library_heroes.py",
     "test_character_generation.py",
+    "test_premise.py",
 ]
 sources = [
     "backend/engine/characters/*",
@@ -392,6 +397,7 @@ sources = [
     "backend/api/routes/adventures/editing/hero_*.py",
     "backend/services/adventure_library/*",
     "backend/services/default_adventures.py",
+    "scripts/build_library.py",
     "backend/services/session_activity.py",
     "backend/utils/download_headers.py",
     "backend/engine/adventures/*",
@@ -404,6 +410,8 @@ sources = [
     "backend/api/routes/adventures/imports.py",
     "backend/api/routes/adventures/manifest_export.py",
     "backend/api/routes/adventures/cloning.py",
+    "backend/api/routes/adventures/premise_routes.py",
+    "backend/api/routes/adventures/generation_request.py",
     "backend/api/routes/adventures/session_*.py",
     "backend/api/routes/adventures/expansion_routes.py",
     "backend/api/routes/adventures/sessions.py",
@@ -542,6 +550,8 @@ sources = [
     "backend/core/oauth_common.py",
     "backend/core/oauth_keys.py",
     "backend/core/oidc_client.py",
+    "backend/core/external_identity.py",
+    "backend/core/public_url.py",
     "backend/models/external_identity.py",
     "backend/models/mcp_token.py",
     "backend/models/oauth_client.py",

@@ -112,13 +112,13 @@ CREATING NPCS AND OBJECTS
   UPPER_SNAKE_CASE, only A-Z, 0-9 and _, at most 30 characters, and not used by any scene,
   NPC or object in the context (e.g. "OLD_FISHERMAN", "BRASS_KEY").
 - Required field_updates: name, description, current_scene_id (an existing scene id).
-- new_npc may also set: goal, character, appearance (max 100 chars), is_killable, hp,
+- new_npc may also set: goal, character, appearance (max 300 chars), is_killable, hp,
   is_hidden. A hidden NPC appears only through scripts or its reveal_guard_expression (set it
   with a regular "npc" patch after the creation patch). The same goes for memory_slots (0-8,
   facts the character remembers about the protagonist; only for recurring characters), and
   for relations, chatty and conversation_topics (NPCs talking with each other).
 - new_object may also set: item_type (DEFAULT, CONSUMABLE, READABLE, WEARABLE, WEAPON or
-  CONTAINER; default DEFAULT), is_portable, appearance (max 100 chars), is_hidden,
+  CONTAINER; default DEFAULT), is_portable, appearance (max 300 chars), is_hidden,
   reveal_rule. SWITCH, CONTAINER_SWITCH and CONSTRUCTABLE items cannot be created here.
 - To configure the new entity further (e.g. a readable text, a lock, or another entity
   referring to it), add regular "npc"/"object" patches with the new id AFTER its creation

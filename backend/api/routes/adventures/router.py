@@ -26,11 +26,13 @@ from backend.api.routes.adventures.editor_special_actions import (
 from backend.api.routes.adventures.editor_talents import router as editor_talents_router
 from backend.api.routes.adventures.expansion_routes import router as expansion_router
 from backend.api.routes.adventures.gameplay import router as gameplay_router
+from backend.api.routes.adventures.generation_request import router as generation_request_router
 from backend.api.routes.adventures.hero_routes import router as hero_router
 from backend.api.routes.adventures.imports import router as imports_router
 from backend.api.routes.adventures.library import router as library_router
 from backend.api.routes.adventures.library_sources import router as library_sources_router
 from backend.api.routes.adventures.new_hero_portrait import router as new_hero_portrait_router
+from backend.api.routes.adventures.premise_routes import router as premise_router
 from backend.api.routes.adventures.session_debug_exports import (
     router as session_debug_exports_router,
 )
@@ -71,6 +73,8 @@ router.include_router(editor_audio_router)
 router.include_router(cloning_router)
 
 # 6. Templates (parameterized paths like /{template_id})
+router.include_router(premise_router)
+router.include_router(generation_request_router)
 router.include_router(templates_router)
 
 # 7. Gameplay (parameterized paths like /{game_id}/chat)

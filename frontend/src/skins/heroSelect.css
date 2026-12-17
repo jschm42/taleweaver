@@ -7,10 +7,13 @@
  * viewport.
  */
 
-.tw-hero-pick-frame {
-  width: 100%;
-  max-width: 80rem;
-  height: min(94vh, 62rem);
+.tw-dialog.tw-hero-pick-frame {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
 }
 
 .tw-hero-pick-grid {
@@ -259,33 +262,35 @@
   background: color-mix(in srgb, #ef4444 12%, transparent);
 }
 
-/* Both kinds of heroes offered: the first step picks prepared heroes or own characters. */
-.tw-hero-source-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: 1.25rem;
-  height: 100%;
-  min-height: 20rem;
+/* More than one way to a hero: a column of large buttons left of the heroes (a row on narrow screens). */
+.tw-hero-source-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  flex-shrink: 0;
+  width: 17rem;
+  padding: 1.5rem 0 1.5rem 1.5rem;
 }
 
 .tw-hero-source {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  overflow: hidden;
+  align-items: center;
+  gap: 1rem;
+  min-height: 6rem;
+  padding: 1rem 1.25rem;
   text-align: left;
   background: var(--tw-card-bg);
   border: 2px solid var(--tw-card-border);
   border-radius: var(--tw-card-radius);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
   cursor: pointer;
-  transition: transform 0.25s ease, border-color 0.25s ease;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
 }
 
 .tw-hero-source:hover,
 .tw-hero-source:focus-visible {
   border-color: var(--tw-accent);
-  transform: translateY(-3px);
+  transform: translateX(3px);
   outline: none;
 }
 
@@ -293,52 +298,48 @@
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--tw-accent) 35%, transparent);
 }
 
-.tw-hero-source-portraits {
-  position: relative;
-  display: flex;
-  flex: 1;
-  min-height: 12rem;
-  align-items: center;
-  justify-content: center;
-  background: color-mix(in srgb, var(--tw-accent) 8%, transparent);
-}
-
-.tw-hero-source-portraits img {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(55%, 15rem);
-  max-height: 85%;
-  aspect-ratio: 2 / 3;
-  object-fit: cover;
-  object-position: top;
-  border: 2px solid var(--tw-card-border);
-  border-radius: var(--tw-card-radius);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
-  /* Fanned around the centre: --o runs from -1 to 1 (0 for a single portrait). */
-  transform: translate(calc(-50% + var(--o) * 55%), -50%) rotate(calc(var(--o) * 6deg));
-}
-
-.tw-hero-source-portraits img:nth-child(2) {
-  z-index: 1;
+.tw-hero-source.is-active {
+  border-color: var(--tw-accent);
+  background: color-mix(in srgb, var(--tw-accent) 16%, var(--tw-card-bg));
 }
 
 .tw-hero-source-icon {
-  width: 3.5rem;
-  height: 3.5rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
   color: var(--tw-accent);
 }
 
 .tw-hero-source-copy {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  min-height: 8rem;
-  padding: 1.25rem 1.5rem 1.5rem;
+  gap: 0.25rem;
+  min-width: 0;
 }
 
 .tw-hero-source-title {
-  font-size: 1.6rem;
+  font-size: 1.2rem;
+  line-height: 1.2;
+}
+
+@media (max-width: 767px) {
+  .tw-hero-source-nav {
+    flex-direction: row;
+    width: auto;
+    overflow-x: auto;
+    padding: 1rem 1rem 0;
+  }
+
+  .tw-hero-source {
+    flex: 1 0 11rem;
+    min-height: 0;
+    padding: 0.75rem 1rem;
+  }
+
+  .tw-hero-source-icon {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
 }
 
 /* The "New character" tile among own characters. */

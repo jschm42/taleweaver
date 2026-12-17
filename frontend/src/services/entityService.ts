@@ -89,6 +89,11 @@ export interface EntityEditData {
   switch_transitions?: any[] | null
   effects?: Record<string, any> | null
   stat_modifier_strength?: number | null
+  stat_modifier_dexterity?: number | null
+  stat_modifier_intelligence?: number | null
+  stat_modifier_wisdom?: number | null
+  stat_modifier_charisma?: number | null
+  stat_modifier_armor_class?: number | null
   current_scene_id?: string
   strength?: number
   intelligence?: number
@@ -206,6 +211,11 @@ export interface EntityCreateData {
   result_item_ids?: string[]
   kept_ingredients?: string[]
   stat_modifier_strength?: number
+  stat_modifier_dexterity?: number
+  stat_modifier_intelligence?: number
+  stat_modifier_wisdom?: number
+  stat_modifier_charisma?: number
+  stat_modifier_armor_class?: number
   inventory?: any[]
   on_pickup_script?: string
   on_pickup_text?: string

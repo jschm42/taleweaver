@@ -11,6 +11,7 @@ from sqlalchemy import select
 from backend.core.content_rating import normalize_age_rating, normalize_content_warnings
 from backend.core.content_rules import normalize_content_guidelines
 from backend.core.ui_theme import normalize_ui_theme
+from backend.engine.adventures.premise import manifest_premise
 from backend.engine.audio.audio_library import normalize_tracks, title_track_or_none
 from backend.engine.conversations.settings import normalize_conversation_settings
 from backend.engine.cutscenes.library import cutscene_ref_or_none
@@ -338,6 +339,15 @@ async def apply_adventure_meta(ctx: ApplyContext) -> None:
     await ctx.db.flush()
 
 
+def _apply_premise(ctx: ApplyContext, adventure: Any) -> None:
+    """Takes the manifest's premise when it has one; a manifest without one (older files) keeps
+    the stored premise."""
+    adv_block = ctx.manifest.get("adventure") if isinstance(ctx.manifest, dict) else None
+    manifest_value = manifest_premise(adv_block, ctx.manifest)
+    if manifest_value:
+        adventure.premise = manifest_value
+
+
 def apply_final_adventure_fields(ctx: ApplyContext) -> None:
     """Writes the remaining adventure fields and stores the manifest as the template source."""
     adventure = ctx.adventure
@@ -353,6 +363,7 @@ def apply_final_adventure_fields(ctx: ApplyContext) -> None:
     adventure.original_prompt = adventure_field(  # type: ignore[assignment]
         ctx.manifest, "original_prompt", adventure.original_prompt or ""
     )
+    _apply_premise(ctx, adventure)
     adventure.scripts_generation_enabled = adventure_field(  # type: ignore[assignment]
         ctx.manifest,
         "scripts_generation_enabled",

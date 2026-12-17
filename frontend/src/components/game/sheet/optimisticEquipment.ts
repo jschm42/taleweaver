@@ -1,4 +1,5 @@
 import type { CharacterSheet } from '@/types'
+import { slotCandidates } from '@/utils/equipmentSlots'
 
 /**
  * Optimistic equip/unequip on the character sheet, applied by the sheet's owner right before
@@ -7,19 +8,15 @@ import type { CharacterSheet } from '@/types'
 
 /** The slot an inventory item goes to: a free wearable slot, its own slot, else by type. */
 export function resolveSheetItemSlot(sheet: CharacterSheet | null | undefined, item: any): string {
-  const wearables = Array.isArray(item.wearable_slots)
-    ? item.wearable_slots
-    : typeof item.wearable_slots === 'string'
-      ? [item.wearable_slots]
-      : []
+  const named: unknown[] = Array.isArray(item.wearable_slots) ? item.wearable_slots : [item.wearable_slots]
+  // Older slot names (Finger, Wrist, ...) map to the character's slots, as on the server.
+  const wearables = [...new Set(named.flatMap((name) => slotCandidates(name)))]
   if (wearables.length > 0) {
     const eq = sheet?.equipment || {}
-    for (const s of wearables) {
-      if (!eq[s]) return s
-    }
-    return wearables[0]
+    return wearables.find((s) => !eq[s]) ?? wearables[0]
   }
-  if (item.slot) return item.slot
+  const ownSlot = slotCandidates(item.slot)[0]
+  if (ownSlot) return ownSlot
   const itemType = String(item.item_type || item.metadata_json?.item_type || '').toUpperCase()
   if (itemType === 'WEAPON') return 'MainHand'
   return 'Hands'

@@ -218,6 +218,16 @@ def _patch_external_generation_and_media(monkeypatch, request):
         raising=False,
     )
 
+    # Generation and imports draft a missing premise from the plot with the small model.
+    async def _no_premise(*args, **kwargs):
+        return ""
+
+    monkeypatch.setattr(
+        "backend.engine.adventures.premise.generate_premise",
+        _no_premise,
+        raising=False,
+    )
+
     monkeypatch.setattr(
         "backend.engine.media.media_engine.MediaEngine.generate_entity_image",
         _fake_generate_entity_image,

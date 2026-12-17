@@ -110,6 +110,19 @@ All the goals you give must be met.
 
 > **Pitfall:** a goal that is already true when the chapter starts completes it at once. Choose items that only become obtainable in this chapter, and scenes the player has not reached yet.
 
+**What the Game Master knows.** The Game Master never reads your story text or the `[World]` `plot`. It gets the `premise` (the setting frame: world, era, tone, starting situation and goal, no twists), the titles of the chapters already finished, and the **active** chapter: its title, description, walkthrough and secret `brief`. So a secret belongs in the `brief` of the chapter where it matters; a twist that comes out in chapter 3 goes into chapter 3's brief, not into the premise:
+
+```text
+[World]
+premise: A storm-cut lighthouse coast. {hero}, the keeper's apprentice, must relight the lamp before the fleet returns.
+
+[Sequence: 3] The Keeper's Secret
+brief: The keeper staged his own disappearance; he hides in the cellar and sabotaged the lamp.
+end: The apprentice confronts the keeper.
+```
+
+Without a premise the Game Master falls back to the plot (with every twist); the validator warns about it. Details: [What the Game Master knows](specs/gm_context.md).
+
 ### Layer 2: the entities that matter
 
 Declare the places, people and things your plot depends on. Put them right after the chapter where they first appear:
@@ -601,6 +614,7 @@ Combine this with the `STORM_CLOCK` script from Layer 4.
 [Sidequest: LOST_CAT] The Keeper's Cat
 goal: Bring Whiskers back to the tower.
 goal_item: WHISKERS
+chapter: 2
 xp: 50
 
 [Award: NO_BLOOD] Peacekeeper
@@ -608,6 +622,8 @@ tier: gold
 requires: Finish the adventure without defeating anyone.
 guard: not tw.vars.get('anyone_defeated', False)
 ```
+
+`chapter: 2` ties the quest to chapter 2: the Game Master only sees it from then on. Without it, quests and awards count for the whole adventure.
 
 ---
 
@@ -841,6 +857,7 @@ When you click **Generate**:
 | A chapter completes immediately | Its goal is already true at the start. See the pitfall in Layer 1. |
 | A script does nothing in the game | The **Event Scripts Engine** is off in the generator settings. |
 | The AI invented a different code | The code was written as a hint (`~`) or not at all. Fix it: `code: 4711`. |
+| The generation failed or was cancelled | Click **Edit & retry** on the adventure's card in the portal. The **Generate adventure** page opens with your story idea and all settings. The failed adventure stays until you remove it. |
 | The Story Idea is rejected as too long | The field holds at most 50,000 characters. Leave descriptions open and fix only what matters. |
 
 ---

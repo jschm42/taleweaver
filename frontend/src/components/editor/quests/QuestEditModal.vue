@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { Check, Sparkles } from 'lucide-vue-next'
 import type { EntityReference } from '@/composables/editor/useEntityReferences'
 import { QUEST_DESCRIPTION_MAX, QUEST_TITLE_MAX, type Quest } from '@/composables/editor/useSideQuests'
+import ChapterScopeField from '@/components/editor/ChapterScopeField.vue'
 import HardRuleTriggersEditor, { type HardRule } from '@/components/editor/HardRuleTriggersEditor.vue'
 import ReferenceTextarea from '@/components/editor/ReferenceTextarea.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -24,6 +25,8 @@ const props = defineProps<{
   generatingDescription: boolean
   /** Regions of the adventure; the select is shown only when there are some. */
   regionOptions?: SelectOption[]
+  /** Chapters of the adventure, for the quest's chapter. */
+  chapterOptions?: SelectOption[]
 }>()
 
 const emit = defineEmits<{ save: []; 'draft-quest': []; 'draft-description': [] }>()
@@ -119,6 +122,8 @@ function toReward(value: string | number | null): number {
           @update:model-value="(v) => (quest.section_id = String(v || ''))"
         />
       </UiField>
+
+      <ChapterScopeField v-model="quest.sequence_id" :options="chapterOptions || []" />
 
       <UiField label="Goal (soft rule)" hint="Judged by the Game Master to decide when the quest is done.">
         <UiInput v-model="quest.goal" placeholder="e.g. Return the merchant's lost ledger to him in the marketplace." />

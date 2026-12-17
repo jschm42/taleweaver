@@ -78,7 +78,7 @@ fields are rejected (no silent typos).
 | `set_init_script` / `append_init_script` | Replace / extend the global init script (helpers, dialog handlers, dialogue trees) | `code` |
 | `create_quest` / `create_award` | Quest / award | see `ops` |
 | `set_start_scene` | Start scene | `scene_id` |
-| `update_adventure` | Adventure settings (plot, rules, sequences, ...; `game_over_rules: {on_zero_hp: "respawn", respawn_hp_percent: 25}` turns on respawning at 0 HP; `fast_travel_enabled: false` switches fast travel off; a quest's `section_id` names the region where it continues; scripts may use the triggers `on_enter_section` / `on_leave_section` (target = region id); a sequence's `fast_travel_allowed: false` forbids it in that chapter) | see `ops` |
+| `update_adventure` | Adventure settings (plot, rules, sequences, ...; `game_over_rules: {on_zero_hp: "respawn", respawn_hp_percent: 25}` turns on respawning at 0 HP; `fast_travel_enabled: false` switches fast travel off; a quest's `section_id` names the region where it continues; `premise` is the Game Master's setting frame (it never sees `plot` or `original_prompt`); a sequence's `gm_brief` holds that chapter's secret GM notes; a quest's or award's `sequence_id` hides it from the GM until that chapter; scripts may use the triggers `on_enter_section` / `on_leave_section` (target = region id); a sequence's `fast_travel_allowed: false` forbids it in that chapter) | see `ops` |
 | `set_sections` | Replace the whole region (world section) list; keep at least one built region; scenes of regions left out move to the first remaining built one | `sections` (`[{id, label, description, map_x, map_y, status: built/stub, brief, planned_links: [{to_section_id, travel_minutes, note}]}]`) |
 | `assign_section` | Move scenes into a region (required: every scene has one); a planned region becomes built | `section_id`, `scene_ids` |
 | `delete_scene` / `delete_exit` / `delete_entity` / `delete_script` / `delete_status_effect` / `delete_quest` / `delete_award` | Remove | the one ID field |
@@ -106,8 +106,9 @@ fields are rejected (no silent typos).
   `cure_status_effects`, `cure_categories`, `cure_tags`, `on_consume_script`, `on_consume_text`.
   Equipment bonuses while worn or held:
   `stat_modifier_strength`, `_dexterity`, `_intelligence`, `_wisdom`, `_charisma`,
-  `_armor_class` (also accepted by `create_entity`), plus `wearable_slots` (`Head`, `Chest`,
-  `Arms`, `Legs`, `Hands`, `Feet`, `Ring_1`, `Ring_2`, `Neck`, `MainHand`, `OffHand`).
+  `_armor_class` (also accepted by `create_entity`; the editor item form shows them under
+  "Stat modifiers" for WEAPON and WEARABLE items), plus `wearable_slots` (`Head`, `Neck`, `Chest`,
+  `Back`, `Arms`, `Hands`, `Waist`, `Legs`, `Feet`, `Ring` (either ring slot), `MainHand`, `OffHand`).
 - **npc**: `goal`, `character`, `inventory`, `reveal_guard_expression` (hidden NPC appears once it is True; the GM never discovers hidden NPCs), `memory_slots` (0-8: facts about the protagonist the character remembers; 0 = off, leave it off for enemies), `relations` (full list `[{npc_id, kind, note}]`, kind FRIEND/FAMILY/PARTNER/ALLY/COLLEAGUE/SUPERIOR/SUBORDINATE/RIVAL/ENEMY), `chatty` (false = stays out of NPC chatter), `conversation_topics` (full list `[{id, topic, with_npc_id, must_convey, guard_expression, repeatable, on_heard_script, on_heard_text}]`), `on_interact_*`, `on_defeat_*`,
   `on_protagonist_enters_scene_*`, `on_receive_item_*`, ... Combat behaviour (attack mode, attack
   trigger, special chance, combat group, assist mode) is not an `update` field: use `set_npc_combat`.

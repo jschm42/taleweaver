@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Brain } from 'lucide-vue-next'
+import type { TileSize } from '@/composables/editor/useListState'
 import { getItemIcon, getTypeColor } from '@/utils/game_icons'
 
 /** A badge in the top-left corner of the tile. */
@@ -9,7 +10,7 @@ export interface ItemTileBadge {
   class: string
 }
 
-/** One item card of the Items tab, with its context menu. */
+/** One item card of the Items tab, with its context menu; a click on the card opens the details. */
 const props = defineProps<{
   obj: any
   /** Border colour class of the card. */
@@ -28,6 +29,8 @@ const props = defineProps<{
   imageUrl?: string
   isGenerating?: boolean
   menuOpen?: boolean
+  /** Larger tiles show the name and ID in readable text, the large one wraps long names. */
+  size?: TileSize
 }>()
 
 const emit = defineEmits<{
@@ -55,6 +58,25 @@ const hoverPayload = computed(() => props.hoverEntity || {
   stats: props.obj.stats,
 })
 
+const NAME_CLASS: Record<TileSize, string> = {
+  sm: 'text-[10px] font-black uppercase tracking-wider truncate',
+  md: 'text-xs font-bold truncate',
+  lg: 'text-sm font-bold line-clamp-2',
+}
+const nameClass = computed(() => NAME_CLASS[props.size ?? 'sm'])
+
+function editDetails(): void {
+  emit('open-text-edit', 'object', props.obj.id, props.obj.name, props.obj.description || '')
+}
+
+function openFromCard(): void {
+  // With the menu open, a click beside it only closes the menu (window listener of the editor).
+  if (props.menuOpen) return
+  // The card unmounts without a mouseleave, so the tooltip is closed here.
+  emit('clear-hover')
+  editDetails()
+}
+
 const menuItemClass = 'w-full px-3 py-2 text-left text-xs font-bold text-slate-200 hover:text-white transition-all'
 </script>
 
@@ -68,7 +90,15 @@ const menuItemClass = 'w-full px-3 py-2 text-left text-xs font-bold text-slate-2
       menuOpen ? 'z-[180]' : 'z-0',
     ]"
   >
-    <div class="absolute inset-0 rounded-xl overflow-hidden">
+    <div
+      class="absolute inset-0 rounded-xl overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wb-accent"
+      role="button"
+      tabindex="0"
+      :aria-label="`Edit ${obj.name || obj.id}`"
+      @click="openFromCard"
+      @keydown.enter="openFromCard"
+      @keydown.space.prevent="openFromCard"
+    >
       <!-- Items without image actions (CONSTRUCTABLE) always show their type icon, even if an old image is stored. -->
       <img v-if="imageActions && imageUrl" :src="imageUrl" class="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
       <div v-else-if="!imageActions" class="absolute inset-0 flex items-center justify-center pb-6">
@@ -96,8 +126,8 @@ const menuItemClass = 'w-full px-3 py-2 text-left text-xs font-bold text-slate-2
         </div>
       </div>
       <div class="absolute bottom-0 left-0 right-0 p-2">
-        <div class="text-[10px] font-black text-white uppercase tracking-wider truncate drop-shadow-md">{{ obj.name }}</div>
-        <div class="text-[9px] font-mono text-slate-200/80 tracking-widest mt-1 truncate" :title="obj.id">ID: {{ obj.id }}</div>
+        <div :class="['text-white drop-shadow-md', nameClass]" :title="obj.name">{{ obj.name }}</div>
+        <div :class="['font-mono text-slate-200/80 mt-1 truncate', (size ?? 'sm') === 'sm' ? 'text-[9px] tracking-widest' : 'text-xs']" :title="obj.id">ID: {{ obj.id }}</div>
         <div v-if="showStatsDot" class="flex gap-1 mt-1">
           <div class="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_5px_rgba(16,185,129,0.5)]"></div>
         </div>
@@ -119,7 +149,7 @@ const menuItemClass = 'w-full px-3 py-2 text-left text-xs font-bold text-slate-2
           <button @click="emit('open-upload-picker', 'object', obj.id, obj.name)" :class="[menuItemClass, 'hover:bg-amber-500']">Upload Image</button>
           <button v-if="obj.image_url" @click="emit('download-asset', obj.image_url, `${obj.name || 'object'}_image`)" :class="[menuItemClass, 'hover:bg-violet-500']">Download Image</button>
         </template>
-        <button @click="emit('open-text-edit', 'object', obj.id, obj.name, (obj.description || ''))" :class="[menuItemClass, 'hover:bg-blue-500']">Edit Details</button>
+        <button @click="editDetails" :class="[menuItemClass, 'hover:bg-blue-500']">Edit Details</button>
         <div class="my-1 border-t border-white/5"></div>
         <button @click="emit('request-change-item-type', obj.id, obj.name, obj.item_type || 'DEFAULT')" :class="[menuItemClass, 'hover:bg-amber-500']">Change Type…</button>
         <button v-if="movable" @click="emit('request-move-item-to-scene', obj.id, obj.name, obj.current_scene_id || '')" :class="[menuItemClass, 'hover:bg-sky-500']">Move to Scene…</button>

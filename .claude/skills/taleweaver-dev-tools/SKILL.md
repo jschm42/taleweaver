@@ -1,6 +1,6 @@
 ---
 name: taleweaver-dev-tools
-description: Developer toolkit for TaleWeaver administration, security key generation, admin credential resets, catalog management, media thumbnail regeneration, ADZ archive extraction, adventure file format conversion, and agent skill bundling.
+description: Developer toolkit for TaleWeaver administration, security key generation, admin credential resets, catalog management, media thumbnail regeneration, ADZ archive extraction, adventure file format conversion, custom adventure library building/validation, and agent skill bundling.
 ---
 
 # TaleWeaver Developer & Administration Tools
@@ -105,6 +105,27 @@ poetry run python scripts/convert_adventure.py adventures/default/*.adz --check
 poetry run python scripts/convert_adventure.py old.adz
 poetry run python scripts/convert_adventure.py old.adz -o new.adz
 poetry run python scripts/convert_adventure.py adventures/default/*.adz --in-place
+```
+
+### Building & validating custom adventure libraries
+
+Unpack `.adz` exports into `<slug>/` folders, generate/update `library.json`, and validate every entry and file against TaleWeaver's library schema ([guide](../../../docs/custom-adventure-library.md)).
+
+Script: [scripts/build_library.py](../../../scripts/build_library.py)
+
+```bash
+# Unpack .adz exports and generate library.json
+poetry run python scripts/build_library.py unpack /path/to/my-library *.adz --name "My Library"
+
+# Update an existing adventure (reuses folder matching origin_id)
+poetry run python scripts/build_library.py unpack /path/to/my-library updated.adz --overwrite
+
+# Rebuild library.json from unpacked folders (or preview with --dry-run)
+poetry run python scripts/build_library.py build /path/to/my-library --dry-run
+poetry run python scripts/build_library.py build /path/to/my-library
+
+# Validate library.json, manifests, rating fields, and assets (--strict fails on warnings)
+poetry run python scripts/build_library.py check /path/to/my-library --strict
 ```
 
 ---

@@ -4,6 +4,7 @@ import { Check } from 'lucide-vue-next'
 import type { EntityReference } from '@/composables/editor/useEntityReferences'
 import { AWARD_DESCRIPTION_MAX, AWARD_TITLE_MAX, type Award, type AwardTier } from '@/composables/editor/useAwards'
 import EditorIdInput from '@/components/editor/EditorIdInput.vue'
+import ChapterScopeField from '@/components/editor/ChapterScopeField.vue'
 import HardRuleTriggersEditor, { type HardRule } from '@/components/editor/HardRuleTriggersEditor.vue'
 import ReferenceTextarea from '@/components/editor/ReferenceTextarea.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -23,6 +24,8 @@ defineProps<{
   takenKeys: string[]
   references: EntityReference[]
   textReferences: Array<{ id: string; name?: string; imageUrl?: string | null }>
+  /** Chapters of the adventure, for the award's chapter. */
+  chapterOptions?: Array<{ value: string; label: string }>
 }>()
 
 const emit = defineEmits<{ save: [] }>()
@@ -115,6 +118,7 @@ const canSave = computed(
           placeholder="e.g. Solve the riddle of the sphinx without using violence."
         />
       </UiField>
+      <ChapterScopeField v-model="award.sequence_id" :options="chapterOptions || []" />
       <HardRuleTriggersEditor
         v-model="grant"
         :reference-options="references"

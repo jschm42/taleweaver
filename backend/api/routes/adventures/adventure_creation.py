@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.api.routes.adventures.generation_request import stored_request
 from backend.api.routes.adventures.schemas import CreateAdventureTemplatePayload
 from backend.api.routes.adventures.session_materializer import (
     materialize_initial_session_from_template,
@@ -132,6 +133,7 @@ def build_template(
         origin_id=new_origin_id(),
         title=payload.title,
         original_prompt=payload.original_prompt,
+        premise=payload.premise,
         world_sections=[default_section(payload.title)],
         strict_rules=payload.rule_enforcement_mode != "chat",
         rule_enforcement_mode=payload.rule_enforcement_mode or "rpg",
@@ -168,6 +170,7 @@ def build_template(
         npcs_can_damage_protagonist=payload.npcs_can_damage_protagonist,
         is_ready=bool(payload.skip_generation),
         creation_status="Ready" if payload.skip_generation else "Initializing...",
+        generation_request=None if payload.skip_generation else stored_request(payload),
         original_manifest=payload.original_manifest,
         teaser=payload.teaser,
         language=payload.language,
@@ -446,6 +449,7 @@ async def _record_generation_failure(
     if error_entry is None:
         adv.is_ready = True
         adv.creation_status = "Ready"
+        adv.generation_request = None
         adv.creation_error = _IMAGE_MODERATION_NOTICE
     else:
         adv.creation_status = "Failed"
@@ -479,6 +483,7 @@ async def _generate_and_finalize(db: AsyncSession, job: GenerationJob) -> None:
     if adv:
         adv.is_ready = True
         adv.creation_status = "Ready"
+        adv.generation_request = None
         await db.commit()
 
 

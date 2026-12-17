@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from backend.engine.blueprint.chapter_refs import resolve_chapter_refs
 from backend.engine.blueprint.cutscene_blocks import apply_cutscene_blocks, cutscene_from_block
 from backend.engine.blueprint.hero_blocks import (
     default_hero,
@@ -153,6 +154,7 @@ def apply_blueprint(
             if entry is not None:
                 _apply_children(entry, block, violations)
     _strip_virtual_dynamic_scenes(manifest, blueprint)
+    resolve_chapter_refs(manifest)
     apply_cutscene_blocks(manifest, blueprint)
     return violations
 
