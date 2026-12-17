@@ -186,6 +186,7 @@ logic and stay under 200 lines.
 | `UiNotice` | Warning / info boxes | Tones `info`, `warn`, `danger`, `success`, `ai`; optional title and action slot. |
 | `UiRadioCards` | Mode, role and type tiles | Generic value type; `radiogroup` with arrow keys. |
 | `UiSegmented` | Filter chips, two-way switches | "All / Ready / Missing", "Standard / High fidelity". |
+| `UiSortHeader` | Hand-made sortable table headers | Header cell with sort arrow and `aria-sort`; state from `composables/useTableSort.ts`. |
 | `UiInfoPopover` | `InfoPopoverButton`, long help paragraphs | Moved from `create-adventure/`. |
 | `UiIdTag` | `object-id-tag`, mono ID chips | Copy on click. |
 | `UiSaveBar` | Save buttons per field and section | See 6.1. |
@@ -289,6 +290,12 @@ The **Items** page (`ItemsTab.vue`, parts in `components/editor/items/`) searche
 and type, filters by type, holder ("Held by": protagonists, companions, NPCs and containers with
 what they carry, wear or contain, or nobody), region and scene, and shows tiles (small, medium, large) or a sortable
 table with each item's place or holder. View and tile size are kept in the browser.
+
+The **Characters** page (`InhabitantsTab.vue`, parts in `components/editor/characters/`) works the
+same way for the NPCs: search by ID, name, role and type, filters for type, party (companions or
+other NPCs), region and scene, tiles grouped by scene in three sizes, or a sortable table with
+scene, HP and carried items. On both pages a click on a tile or table row opens the details; the menu
+holds the other actions. Both pages share `composables/editor/useListState.ts`.
 
 Validation moves to a pinned entry at the bottom of the sidebar with its status badge.
 The World-Builder prompt leaves the top of every page and becomes an AI panel: an `ai`
