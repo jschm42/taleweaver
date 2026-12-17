@@ -294,8 +294,15 @@ table with each item's place or holder. View and tile size are kept in the brows
 The **Characters** page (`InhabitantsTab.vue`, parts in `components/editor/characters/`) works the
 same way for the NPCs: search by ID, name, role and type, filters for type, party (companions or
 other NPCs), region and scene, tiles grouped by scene in three sizes, or a sortable table with
-scene, HP and carried items. On both pages a click on a tile or table row opens the details; the menu
-holds the other actions. Both pages share `composables/editor/useListState.ts`.
+scene, HP and carried items.
+
+The **Scenes** page (`ScenesTab.vue`, parts in `components/editor/scenes/`) searches by ID and name
+and filters by region and property (without image, exits or content; scripts, own music, revival and
+fast travel points, dynamic zones). Tiles are grouped by region when there are several; the sortable
+table counts each scene's exits, characters and items. Rooms generated in play are listed below.
+
+On all three pages a click on a tile or table row opens the details; the menu holds the other
+actions. They share `composables/editor/useListState.ts`.
 
 Validation moves to a pinned entry at the bottom of the sidebar with its status badge.
 The World-Builder prompt leaves the top of every page and becomes an AI panel: an `ai`

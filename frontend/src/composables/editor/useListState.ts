@@ -1,5 +1,5 @@
 /**
- * Search, filters and view settings of an editor list page (Items, Characters). View and tile
+ * Search, filters and view settings of an editor list page (Items, Characters, Scenes). View and tile
  * size are kept in the browser; search and filters survive a trip to an entry and back.
  */
 import { reactive, ref, watch, type Ref } from 'vue'
