@@ -14,13 +14,16 @@ from backend.api.routes.adventures.editing.entity_update.fields import (
     given,
     validated_scene_ref,
 )
+from backend.api.routes.adventures.editing.entity_update.item_holders import (
+    INVENTORY_LOCATION,
+    take_new_items,
+)
 from backend.api.routes.adventures.editing.schemas import ITEM_STAT_MODIFIERS, EntityUpdateRequest
 from backend.engine.characters.roster_items import remove_roster_item
 from backend.engine.rules.crafting_recipes import is_recipe, recipe_results
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.world_entity import WorldEntity
 
-INVENTORY_LOCATION = "INVENTORY"
 ITEM_TYPES = (
     "DEFAULT",
     "CONSUMABLE",
@@ -164,7 +167,9 @@ async def update_item(
             status_code=400,
             detail="description must be at most 200 characters for READABLE objects.",
         )
+    previous_contents = item.inventory
     _update_metadata(item, payload, item_type, new_type is not None)
+    await take_new_items(db, adv, item, previous_contents)
     _update_columns(item, payload)
     _update_visibility(item, payload, new_type is not None)
     await hide_recipe_results(db, template_id, item)

@@ -285,6 +285,10 @@ async function remove(): Promise<void> {
 | **Presentation** | Visual style, Tone, Audio |
 | **Settings** | Advanced |
 
+The **Items** page (`ItemsTab.vue`, parts in `components/editor/items/`) searches by ID, name
+and type, filters by type, region and scene, and shows tiles (small, medium, large) or a sortable
+table with each item's place or holder. View and tile size are kept in the browser.
+
 Validation moves to a pinned entry at the bottom of the sidebar with its status badge.
 The World-Builder prompt leaves the top of every page and becomes an AI panel: an `ai`
 button in the page header and the shortcut `Ctrl+K` open it as a drawer (decision D3).

@@ -1,16 +1,25 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Backpack, Hammer, Plus, Trash2 } from 'lucide-vue-next'
-import EntityReferenceCombobox from '@/components/editor/EntityReferenceCombobox.vue'
+import ItemAssignPicker from '@/components/editor/items/ItemAssignPicker.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
+import type { ItemHolder } from '@/components/editor/items/itemHolders'
 import type { CreateItemTarget, ReferenceOption } from './protagonistTypes'
 
 /** Items carried at the start (item ids; part of a draft). Empty rows are dropped on save. */
 const items = defineModel<string[]>({ required: true })
 
-const props = withDefaults(defineProps<{ referenceOptions: ReferenceOption[]; canCreate?: boolean; hint?: string }>(), {
+const props = withDefaults(defineProps<{
+  referenceOptions: ReferenceOption[]
+  /** The character (or library kit) these items belong to. */
+  holder: ItemHolder
+  /** Everything the holder carries or wears in the draft. */
+  assignedIds: string[]
+  canCreate?: boolean
+  hint?: string
+}>(), {
   canCreate: true,
   hint: 'Items in the backpack at the start.',
 })
@@ -50,11 +59,11 @@ function removeItem(index: number): void {
       <li v-for="(itemId, index) in items" :key="index" class="flex items-center gap-2">
         <span class="wb-hint w-6 shrink-0 tabular-nums">{{ index + 1 }}</span>
         <div class="min-w-0 flex-grow">
-          <EntityReferenceCombobox
+          <ItemAssignPicker
             :model-value="itemId"
             :options="objectOptions"
-            placeholder="Select an item"
-            :enable-search="true"
+            :target="props.holder"
+            :assigned-ids="props.assignedIds"
             @update:model-value="updateItem(index, $event)"
           />
         </div>
