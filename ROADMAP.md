@@ -1,6 +1,6 @@
 # Roadmap
 
-This roadmap plans the features from [discussion #172](https://github.com/jschm42/taleweaver/discussions/172) (open-world ideas). Each feature is an issue, and each phase is a milestone. There are no dates: a phase is done when it is done. The order matters, and it assumes the current work (staged world generation phase A, stricter CI) lands first.
+This roadmap plans the features from [discussion #172](https://github.com/jschm42/taleweaver/discussions/172) (open-world ideas) and character progression (Phase P). Each feature is an issue, and each phase is a milestone. There are no dates: a phase is done when it is done. The order matters, and it assumes the current work (staged world generation phase A, stricter CI) lands first.
 
 **Rule for every new feature:** once Phase T is done, each feature is built as a module in the feature registry ([#185](https://github.com/jschm42/taleweaver/issues/185)). That means its own schema fields, prompt blocks, an auto-off condition and a token estimate, so adventures that do not use it pay no tokens for it.
 
@@ -15,6 +15,7 @@ flowchart TD
     E --> C["Phase 4: Clothing"]
     C --> P["Phase 5: Assistant in play"]
     S["Phase 3: Sites<br/>independent"]
+    T --> PP["Phase P: Character progression<br/>parallel to A and 0"]
 ```
 
 ## Phase T: Token budget and feature modules
@@ -122,6 +123,20 @@ Gate: clothing spec, and the validator warns about a missing age rating ([#191](
 | [#218](https://github.com/jschm42/taleweaver/issues/218) | 5b: player sandbox, world edits only in the session (idea 6.2) |
 
 Gate: the editor assistant is proven, and player world edits are a module each adventure switches on.
+
+## Phase P: Character progression
+
+[Milestone](https://github.com/jschm42/taleweaver/milestone/9) · after Phase T, in parallel to Phases A and 0. P1 has no dependency and can start at once. Rule mode rpg only, off by default. Spec: [`docs/specs/character_progression.md`](docs/specs/character_progression.md).
+
+| Issue | Feature |
+| --- | --- |
+| [#228](https://github.com/jschm42/taleweaver/issues/228) | P1: central XP grant and earned XP |
+| [#229](https://github.com/jschm42/taleweaver/issues/229) | P2: levels, stat points and level-up UI |
+| [#230](https://github.com/jschm42/taleweaver/issues/230) | P3: attributes add damage in progression mode |
+| [#231](https://github.com/jschm42/taleweaver/issues/231) | P4: enemy scaling by hero level |
+| [#232](https://github.com/jschm42/taleweaver/issues/232) | P5: editor, World-Builder, scripting and Play-Agent |
+
+Gate: a simulation test confirms the default curve (2 points per level, cap 20, 8 % enemy scaling). Skills come in a later stage.
 
 ## For every phase
 
