@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Upload } from 'lucide-vue-next'
+import { useItemHolders } from '@/composables/editor/useItemHolders'
 import { hasAnyScript } from '@/utils/editor_utils'
 import type { WorldSection } from '@/services/sectionService'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -12,6 +13,7 @@ import UiSelect from '@/components/ui/UiSelect.vue'
 import PlaceFilterBar from '@/components/editor/filters/PlaceFilterBar.vue'
 import { groupsByScene, placeKey, sectionMapOf, usePlaceFilter } from '@/components/editor/filters/placeFilter'
 import { itemTypeOptions, matchesItem, useItemList, type ItemView, type TileSize } from '@/components/editor/items/itemList'
+import { holderFilterOptions, isHeldBy } from '@/components/editor/items/itemHolders'
 import ItemTable from '@/components/editor/items/ItemTable.vue'
 import ItemTileSection from '@/components/editor/items/ItemTileSection.vue'
 import ItemTile from './ItemTile.vue'
@@ -150,7 +152,8 @@ const placeFilter = usePlaceFilter({
   groups: () => groupsByScene(worldItems.value, props.editorScenes),
 })
 
-const { search, type, view, size } = useItemList(props.adventureId || '')
+const { holders } = useItemHolders()
+const { search, type, holder, view, size } = useItemList(props.adventureId || '')
 const viewOptions: { value: ItemView; label: string }[] = [
   { value: 'tiles', label: 'Tiles' },
   { value: 'table', label: 'Table' },
@@ -165,7 +168,9 @@ const allItems = computed(() => [...worldItems.value, ...(props.editorConstructa
 const typeOptions = computed(() => itemTypeOptions(allItems.value))
 // A remembered type whose last item is gone counts as "all types".
 const activeType = computed(() => (typeOptions.value.some((o) => o.value === type.value) ? type.value : ''))
-const isSearching = computed(() => Boolean(search.value.trim() || activeType.value))
+const holderOptions = computed(() => holderFilterOptions(holders.value, worldItems.value.map((item) => String(item.id))))
+const activeHolder = computed(() => (holderOptions.value.some((o) => o.value === holder.value) ? holder.value : ''))
+const isSearching = computed(() => Boolean(search.value.trim() || activeType.value || activeHolder.value))
 const sceneNames = computed(() => new Map((props.editorScenes || []).map((s) => [placeKey(s.id), s.name || s.label || s.id])))
 
 function sceneName(sceneId: string | null | undefined): string {
@@ -174,6 +179,12 @@ function sceneName(sceneId: string | null | undefined): string {
 
 function inPlace(item: any): boolean {
   return placeFilter.matches(sceneNames.value.has(placeKey(item?.current_scene_id)) ? item.current_scene_id : null)
+}
+
+/** Recipes are never in the world, so a holder filter hides them. */
+function passesPlaceAndHolder(item: any, inWorld: boolean): boolean {
+  if (!inWorld) return !activeHolder.value
+  return inPlace(item) && isHeldBy(holders.value.get(String(item.id)), activeHolder.value)
 }
 
 interface ItemGroup {
@@ -189,7 +200,7 @@ interface ItemGroup {
 
 function group(kind: string, title: string, items: any[], accentClass: string, badges: ItemGroup['badges']): ItemGroup {
   const inWorld = kind !== 'constructable'
-  const shown = items.filter((item) => matchesItem(item, search.value.trim(), activeType.value) && (!inWorld || inPlace(item)))
+  const shown = items.filter((item) => matchesItem(item, search.value.trim(), activeType.value) && passesPlaceAndHolder(item, inWorld))
   return { kind, title, items, shown, accentClass, inWorld, badges }
 }
 
@@ -217,6 +228,7 @@ function showsStatsDot(kind: string, obj: any): boolean {
 function clearSearch(): void {
   search.value = ''
   type.value = ''
+  holder.value = ''
 }
 </script>
 
@@ -236,6 +248,9 @@ function clearSearch(): void {
         </UiField>
         <UiField label="Type" class="w-full sm:w-48">
           <UiSelect :model-value="activeType" :options="typeOptions" size="sm" @update:model-value="type = String($event ?? '')" />
+        </UiField>
+        <UiField label="Held by" class="w-full sm:w-64">
+          <UiSelect :model-value="activeHolder" :options="holderOptions" size="sm" @update:model-value="holder = String($event ?? '')" />
         </UiField>
       </PlaceFilterBar>
 

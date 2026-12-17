@@ -65,11 +65,13 @@ function storedView(): { view: ItemView; size: TileSize } {
   }
 }
 
-const lastSearch = new Map<string, { search: string; type: string }>()
+const lastSearch = new Map<string, { search: string; type: string; holder: string }>()
 
 export interface ItemListState {
   search: Ref<string>
   type: Ref<string>
+  /** Key of the holder whose items are shown (`itemHolders.ts`), empty for all. */
+  holder: Ref<string>
   view: Ref<ItemView>
   size: Ref<TileSize>
 }
@@ -78,10 +80,11 @@ export function useItemList(adventureId: string): ItemListState {
   const saved = lastSearch.get(adventureId)
   const search = ref(saved?.search ?? '')
   const type = ref(saved?.type ?? '')
+  const holder = ref(saved?.holder ?? '')
   const stored = storedView()
   const view = ref<ItemView>(stored.view)
   const size = ref<TileSize>(stored.size)
-  watch([search, type], () => lastSearch.set(adventureId, { search: search.value, type: type.value }))
+  watch([search, type, holder], () => lastSearch.set(adventureId, { search: search.value, type: type.value, holder: holder.value }))
   watch([view, size], () => {
     try {
       localStorage.setItem(VIEW_KEY, JSON.stringify({ view: view.value, size: size.value }))
@@ -89,5 +92,5 @@ export function useItemList(adventureId: string): ItemListState {
       // Storage blocked: the choice lasts until the page is left.
     }
   })
-  return { search, type, view, size }
+  return { search, type, holder, view, size }
 }

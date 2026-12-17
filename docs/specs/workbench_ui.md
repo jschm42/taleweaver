@@ -286,7 +286,8 @@ async function remove(): Promise<void> {
 | **Settings** | Advanced |
 
 The **Items** page (`ItemsTab.vue`, parts in `components/editor/items/`) searches by ID, name
-and type, filters by type, region and scene, and shows tiles (small, medium, large) or a sortable
+and type, filters by type, holder ("Held by": protagonists, companions, NPCs and containers with
+what they carry, wear or contain, or nobody), region and scene, and shows tiles (small, medium, large) or a sortable
 table with each item's place or holder. View and tile size are kept in the browser.
 
 Validation moves to a pinned entry at the bottom of the sidebar with its status badge.
