@@ -85,6 +85,12 @@ const baseUrl = computed((): string => {
   return ''
 })
 
+/** Timeout the server uses while the field is empty. OpenAI-compatible endpoints have their own field. */
+const defaultTimeout = computed((): string => {
+  const kind = provider.value === 'ollama' ? 'ollama' : 'default'
+  return String(props.availableConstants?.default_request_timeouts?.[kind]?.[props.pass] ?? '')
+})
+
 const customModelsKey = computed(() => providerModelsKey('custom_openai', 'llm', baseUrl.value))
 const isDetecting = computed(() => getProviderModelsEntry(customModelsKey.value)?.status === 'loading')
 const detectedCount = computed(
@@ -126,6 +132,7 @@ function runTest(capabilities = false): void {
     customOpenaiUrl: baseUrl.value,
     customOpenaiResponseFormat: form.value[key('custom_openai_response_format')] || form.value.custom_openai_response_format,
     customOpenaiTimeout: form.value[key('custom_openai_timeout')] || form.value.custom_openai_timeout,
+    requestTimeout: form.value[key('request_timeout')] || undefined,
   })
 }
 </script>
@@ -200,15 +207,22 @@ function runTest(capabilities = false): void {
         <UiInput v-model="form[key('openrouter_provider')]" :placeholder="openrouterPlaceholder" class="wb-mono" />
       </UiField>
 
+      <UiField v-if="provider !== 'custom_openai' && !hasAdvanced" class="sm:max-w-xs" label="Request timeout" hint="Seconds, 1–3600. Empty uses the default.">
+        <UiInput v-model="form[key('request_timeout')]" type="number" min="1" max="3600" :placeholder="defaultTimeout" />
+      </UiField>
+
       <TestResultNote :result="testResult" />
 
       <slot />
 
-      <UiDisclosure v-if="hasAdvanced" v-model:open="showAdvanced" label="Advanced parameters" hint="tokens, thinking, routing">
+      <UiDisclosure v-if="hasAdvanced" v-model:open="showAdvanced" label="Advanced parameters" hint="tokens, timeout, thinking, routing">
         <div class="space-y-4">
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <UiField v-if="maxTokens" label="Max generation tokens" :hint="`${maxTokens.min}–${maxTokens.max}.`">
               <UiInput v-model="form[key('max_tokens')]" type="number" :min="maxTokens.min" :max="maxTokens.max" />
+            </UiField>
+            <UiField v-if="provider !== 'custom_openai'" label="Request timeout" hint="Seconds, 1–3600. Empty uses the default.">
+              <UiInput v-model="form[key('request_timeout')]" type="number" min="1" max="3600" :placeholder="defaultTimeout" />
             </UiField>
             <UiField v-if="provider === 'openrouter'" label="OpenRouter provider routing" hint="Optional.">
               <UiInput v-model="form[key('openrouter_provider')]" :placeholder="openrouterPlaceholder" class="wb-mono" />

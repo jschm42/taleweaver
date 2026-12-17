@@ -31,6 +31,7 @@ interface TestPayload {
   customOpenaiUrl?: string
   customOpenaiResponseFormat?: string
   customOpenaiTimeout?: number
+  requestTimeout?: number
   capabilities?: boolean
 }
 

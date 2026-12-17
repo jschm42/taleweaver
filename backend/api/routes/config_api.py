@@ -46,6 +46,7 @@ from backend.core.global_settings import (
     shared_game_settings,
 )
 from backend.core.llm_router import GameMasterLLM
+from backend.core.llm_timeouts import default_timeouts_payload
 from backend.core.model_capability_probe import run_capability_probes
 from backend.core.model_speed_rating import speed_payload
 from backend.core.models_config import (
@@ -412,6 +413,7 @@ async def _build_available_constants(
         "tts_providers": TTS_PROVIDERS,
         "predefined_llm_models": predefined_llm_models,
         "predefined_image_models": predefined_image_models,
+        "default_request_timeouts": default_timeouts_payload(),
     }
 
 
@@ -532,6 +534,12 @@ class SettingsPayload(BaseModel):
     compression_custom_openai_url: Optional[str] = ""
     custom_openai_timeout: int = Field(default=300, ge=1, le=3600)
     custom_openai_response_format: CustomResponseFormat = "prompt"
+    # Per-pass timeout of all other providers; None uses the server default.
+    small_request_timeout: Optional[int] = Field(default=None, ge=1, le=3600)
+    complex_request_timeout: Optional[int] = Field(default=None, ge=1, le=3600)
+    generator_request_timeout: Optional[int] = Field(default=None, ge=1, le=3600)
+    play_agent_request_timeout: Optional[int] = Field(default=None, ge=1, le=3600)
+    compression_request_timeout: Optional[int] = Field(default=None, ge=1, le=3600)
     # Per-pass endpoint options; None inherits the shared value above.
     small_custom_openai_timeout: Optional[int] = Field(default=None, ge=1, le=3600)
     complex_custom_openai_timeout: Optional[int] = Field(default=None, ge=1, le=3600)
@@ -926,6 +934,7 @@ class TestLLMPayload(BaseModel):
     custom_openai_url: Optional[str] = None
     custom_openai_timeout: Optional[int] = None
     custom_openai_response_format: Optional[str] = None
+    request_timeout: Optional[int] = Field(default=None, ge=1, le=3600)
     pass_key: Optional[str] = None
     # Run the pass-specific capability probes instead of the plain connection test.
     capabilities: bool = False
@@ -942,6 +951,8 @@ def _build_test_llm_settings(old_settings: dict, payload: TestLLMPayload) -> dic
         temp["openrouter_provider"] = payload.openrouter_provider
     if payload.provider == "custom_openai":
         _apply_custom_openai_test_overrides(temp, payload)
+    if payload.pass_key:
+        temp[f"{payload.pass_key}_request_timeout"] = payload.request_timeout
     return temp
 
 

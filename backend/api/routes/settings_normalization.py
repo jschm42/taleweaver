@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from backend.core.comfyui import ComfySettings
+from backend.core.llm_timeouts import LLM_PASSES
 from backend.core.tts_voices import GOOGLE_TTS_VOICE_CATALOG, GOOGLE_TTS_VOICE_LIST
 from backend.engine.audio.browser_tts import normalize_browser_voices
 
@@ -134,7 +135,7 @@ _FULL_MODEL_FIELDS = (
     "enable_thinking",
     "max_thinking_tokens",
 )
-_LLM_PASS_PREFIXES = ("small", "complex", "generator", "play_agent", "compression")
+_LLM_PASS_PREFIXES = LLM_PASSES
 
 
 def normalize_openrouter_model(model: Optional[str]) -> Optional[str]:
@@ -240,10 +241,12 @@ def _inherit_custom_openai_options(normalized: dict[str, Any], stored: dict[str,
 def normalize_llm_settings(llm_settings: Optional[dict]) -> dict:
     """Return LLM settings with separate providers, tokens and thinking modes."""
     if not llm_settings:
-        return dict(_LLM_FALLBACK)
+        return {**_LLM_FALLBACK, **{f"{prefix}_request_timeout": None for prefix in LLM_PASSES}}
 
     normalized = {**_CUSTOM_OPENAI_DEFAULTS, **llm_settings}
     _inherit_custom_openai_options(normalized, llm_settings)
+    for prefix in _LLM_PASS_PREFIXES:
+        normalized.setdefault(f"{prefix}_request_timeout", None)
     _apply_derived_defaults(normalized, _LLM_DERIVED_DEFAULTS)
     _apply_model_fallbacks(normalized)
     _apply_play_agent_options(normalized)
