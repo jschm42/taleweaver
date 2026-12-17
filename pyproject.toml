@@ -137,6 +137,7 @@ python_version = "3.13"
 # Add a package here once it is clean. `mypy backend` still checks everything (informational).
 files = [
     "backend/engine/rules",
+    "backend/engine/time",
     "backend/engine/characters",
     "backend/engine/music",
 ]

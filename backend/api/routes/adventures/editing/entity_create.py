@@ -15,8 +15,57 @@ from backend.api.routes.adventures.editing.schemas import ITEM_STAT_MODIFIERS, E
 from backend.engine.interaction.location_context import normalize_npc_type
 from backend.engine.media.image_prompt_context import clean_appearance
 from backend.engine.rules.crafting_recipes import KEPT_FIELD, RESULT_FIELD, normalize_ids
+from backend.engine.rules.status_effects import (
+    normalize_consumable_apply_list,
+    normalize_id_list,
+    normalize_tag_list,
+)
+from backend.engine.scripting.sandbox import SafeAstInterpreter
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.world_entity import WorldEntity, WorldScene
+
+
+def _apply_consumable_text_field(
+    metadata_json: dict[str, object], field: str, raw: object, *, validate_script: bool = False
+) -> None:
+    if raw is None:
+        return
+    cleaned = str(raw or "").strip()
+    if not cleaned:
+        metadata_json.pop(field, None)
+        return
+    if validate_script:
+        errors = SafeAstInterpreter.check_syntax(cleaned)
+        if errors:
+            raise HTTPException(status_code=400, detail=f"{field} has invalid syntax ({errors[0]})")
+    metadata_json[field] = cleaned
+
+
+def _apply_consumable_create_metadata(
+    metadata_json: dict[str, object], payload: EntityCreateRequest
+) -> None:
+    """Stores normalized consumable effects, status triggers, and consume hooks on creation."""
+    if payload.effects is not None:
+        metadata_json["effects"] = payload.effects
+    list_normalizers = (
+        ("apply_status_effects", normalize_consumable_apply_list),
+        ("cure_status_effects", normalize_id_list),
+        ("cure_categories", normalize_tag_list),
+        ("cure_tags", normalize_tag_list),
+    )
+    for field, normalizer in list_normalizers:
+        raw_val = getattr(payload, field)
+        if raw_val is None:
+            continue
+        cleaned = normalizer(raw_val)
+        if cleaned:
+            metadata_json[field] = cleaned
+        else:
+            metadata_json.pop(field, None)
+    _apply_consumable_text_field(
+        metadata_json, "on_consume_script", payload.on_consume_script, validate_script=True
+    )
+    _apply_consumable_text_field(metadata_json, "on_consume_text", payload.on_consume_text)
 
 
 async def create_template_entity(
@@ -63,6 +112,8 @@ async def create_template_entity(
         metadata_json[KEPT_FIELD] = normalize_ids(payload.kept_ingredients)
     if item_type in {"SWITCH", "CONTAINER_SWITCH"}:
         metadata_json["switch"] = validated_switch(dict(metadata_json.get("switch") or {}))
+    if item_type == "CONSUMABLE":
+        _apply_consumable_create_metadata(metadata_json, payload)
 
     default_portable = item_type not in {"STATIC", "SWITCH", "CONTAINER_SWITCH"}
     entity = WorldEntity(

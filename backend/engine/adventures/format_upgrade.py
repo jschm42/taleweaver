@@ -2,12 +2,11 @@
 
 The importer reads every supported older format on the fly, but the file itself stays old.
 ``upgrade_manifest`` writes the same result back, so an author can keep their ``.adv`` /
-``.adz`` in the current format (``scripts/convert_adventure.py``). The only shape change so far
-is the 1.6.0 character roster: the ``protagonist`` block, item-free presets and
-``starting_kit_extras`` become full characters (``legacy_roster.upgrade_legacy_roster``, the
-conversion the importer and the database migration use). Everything else from 1.3.1 on is
-additive, so it is kept as it is. Older files lack fields that cannot be made up (crafting
-recipes, chapters) and are refused.
+``.adz`` in the current format (``scripts/convert_adventure.py``). Format ``1.6.0`` introduced
+the character roster (``legacy_roster.upgrade_legacy_roster``, the conversion the importer and the
+database migration use), and ``1.7.0`` adds the declarative ``status_effects`` catalog (defaulting
+to ``[]``). Everything else from 1.3.1 on is additive, so it is kept as it is. Older files lack
+fields that cannot be made up (crafting recipes, chapters) and are refused.
 """
 
 from __future__ import annotations
@@ -33,6 +32,7 @@ from backend.engine.characters.presets import find_preset
 from backend.engine.characters.storage import protagonist_block
 from backend.engine.characters.transfer import LEGACY_HERO_KEYS, export_hero_section
 from backend.engine.manifest_apply.roster_apply import incoming_roster
+from backend.engine.rules.status_effects import normalize_status_effects
 
 MANIFEST_NAME = "adventure.adv"
 
@@ -95,6 +95,14 @@ def _write_roster(manifest: dict[str, Any]) -> None:
     manifest["protagonist"] = protagonist_block(default)
 
 
+def _write_status_effects(manifest: dict[str, Any]) -> None:
+    """Ensures 1.7.0 top-level ``status_effects`` exists without dropping existing definitions."""
+    raw = manifest.get("status_effects")
+    if raw is None and isinstance(manifest.get("adventure"), dict):
+        raw = manifest["adventure"].pop("status_effects", None)
+    manifest["status_effects"] = normalize_status_effects(raw)
+
+
 def upgrade_manifest(manifest: Any) -> dict[str, Any]:
     """A copy of ``manifest`` in the current format (unchanged when it already is)."""
     version = _check_upgradable(manifest)
@@ -102,6 +110,7 @@ def upgrade_manifest(manifest: Any) -> dict[str, Any]:
     if not is_version_below(version, CURRENT_VERSION):
         return result
     _write_roster(result)
+    _write_status_effects(result)
     result["format"] = FORMAT_NAME
     result["version"] = CURRENT_VERSION
     return result

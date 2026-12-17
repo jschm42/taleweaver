@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ItemConsumableStatusSection from '@/components/editor/entity/ItemConsumableStatusSection.vue'
 import { useEntityFormContext } from '@/composables/editor/entityFormContext'
 import UiField from '@/components/ui/UiField.vue'
 import UiInput from '@/components/ui/UiInput.vue'
@@ -12,7 +13,6 @@ const ef = useEntityFormContext()
     v-if="ef.currentItemType === 'CONSUMABLE'"
     title="Effects when consumed"
     description="Positive values restore, negative values drain."
-    class="border-t border-wb-line pt-6"
   >
     <div class="grid grid-cols-3 gap-4">
       <UiField label="Health (HP)">
@@ -25,5 +25,6 @@ const ef = useEntityFormContext()
         <UiInput v-model="ef.localForm.effects_mana" type="number" min="-999" max="999" />
       </UiField>
     </div>
+    <ItemConsumableStatusSection />
   </UiSection>
 </template>

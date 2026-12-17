@@ -74,13 +74,14 @@ fields are rejected (no silent typos).
 | `set_npc_combat` | NPC combat behaviour (the Aggression section in the NPC dialog's Combat tab) | `npc_id`, `attack_mode` (`PASSIVE`/`ATTACK_ON_SIGHT`), `attack_trigger`, `special_chance`, `combat_group`, `assist_mode` (`GROUP`/`ANYONE`/`NEVER`); omitted fields keep their current value |
 | `set_npc_companion` | Make an NPC a companion (sidekick) who travels with the protagonist (the NPC dialog's Companion tab) | `npc_id`, `companion` (`{recruitable, starts_in_party, tactics: BALANCED/OFFENSIVE/DEFENSIVE/SUPPORT, banter: NORMAL/QUIET/CHATTY, downed_recovery: 0.01-1, recruit_mode: SCRIPT/INSTANT/ITEM, recruit_item_id, recruit_hint}`; `null` = ordinary NPC again). Success/failure narration: NPC `update` fields `on_recruit_success_script/_text`, `on_recruit_failure_script/_text` |
 | `set_script` | Add/replace a global script | `id`, `name`, `trigger`, `target`, `code`, `priority`, `is_active` |
+| `set_status_effect` | Add/replace a declarative status effect (format 1.7.0) | `id`, `name`, `description`, `category`, `icon`, `color`, `duration_ticks`, `tick_interval_ticks`, `max_ticks`, `tick_mode` (`time_ticks`/`turns`), `stacking` (`refresh`/`stack`/`ignore`), `max_stacks`, `on_apply_effects`, `tick_effects`, `stat_modifiers`, `cure_tags`, `gm_narration_hint`, `on_apply_script`/`on_tick_script`/`on_expire_script`/`on_cure_script` |
 | `set_init_script` / `append_init_script` | Replace / extend the global init script (helpers, dialog handlers, dialogue trees) | `code` |
 | `create_quest` / `create_award` | Quest / award | see `ops` |
 | `set_start_scene` | Start scene | `scene_id` |
 | `update_adventure` | Adventure settings (plot, rules, sequences, ...; `game_over_rules: {on_zero_hp: "respawn", respawn_hp_percent: 25}` turns on respawning at 0 HP; `fast_travel_enabled: false` switches fast travel off; a quest's `section_id` names the region where it continues; `premise` is the Game Master's setting frame (it never sees `plot` or `original_prompt`); a sequence's `gm_brief` holds that chapter's secret GM notes; a quest's or award's `sequence_id` hides it from the GM until that chapter; scripts may use the triggers `on_enter_section` / `on_leave_section` (target = region id); a sequence's `fast_travel_allowed: false` forbids it in that chapter) | see `ops` |
 | `set_sections` | Replace the whole region (world section) list; keep at least one built region; scenes of regions left out move to the first remaining built one | `sections` (`[{id, label, description, map_x, map_y, status: built/stub, brief, planned_links: [{to_section_id, travel_minutes, note}]}]`) |
 | `assign_section` | Move scenes into a region (required: every scene has one); a planned region becomes built | `section_id`, `scene_ids` |
-| `delete_scene` / `delete_exit` / `delete_entity` / `delete_script` / `delete_quest` / `delete_award` | Remove | the one ID field |
+| `delete_scene` / `delete_exit` / `delete_entity` / `delete_script` / `delete_status_effect` / `delete_quest` / `delete_award` | Remove | the one ID field |
 
 ### Field mapping of `update` (editor naming)
 
@@ -99,7 +100,11 @@ fields are rejected (no silent typos).
   switch fields, `is_hidden`, `reveal_rule` (`"script"` = only scripts may reveal it),
   `current_scene_id`, ...
   Weapons: `damage_dice`, `weapon_category` (`MELEE`/`RANGED`/`MAGIC`), `weapon_hit_stat`,
-  `weapon_cost_type`/`weapon_cost_value`, `weapon_effects`. Equipment bonuses while worn or held:
+  `weapon_cost_type`/`weapon_cost_value`, `weapon_effects`.
+  Consumables (also accepted on `create_entity`): `effects` (`{hp, stamina, mana}`),
+  `apply_status_effects` (`[{effect_id, duration_ticks, tick_interval_ticks, stacks, chance}]`),
+  `cure_status_effects`, `cure_categories`, `cure_tags`, `on_consume_script`, `on_consume_text`.
+  Equipment bonuses while worn or held:
   `stat_modifier_strength`, `_dexterity`, `_intelligence`, `_wisdom`, `_charisma`,
   `_armor_class` (also accepted by `create_entity`; the editor item form shows them under
   "Stat modifiers" for WEAPON and WEARABLE items), plus `wearable_slots` (`Head`, `Neck`, `Chest`,

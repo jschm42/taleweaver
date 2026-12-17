@@ -31,6 +31,8 @@ from backend.engine.agent.agent_commands import (
     console_args,
     handle_playagent_command,
 )
+from backend.engine.rules.status_effect_runtime import get_status_catalog
+from backend.engine.turn.status_effect_flow import apply_script_status_changeset
 from backend.engine.turn.after_narration import run_after_narration
 from backend.engine.turn.fast_travel import handle_fast_travel, is_fast_travel_command
 from backend.engine.turn.game_clock_flow import tick_after_narration
@@ -3106,6 +3108,7 @@ class GameTurnManager:
             ),
             player_message=user_msg,
             language=turn_lang,
+            status_catalog=get_status_catalog(self.adventure, session_overrides),
         )
 
     def _get_script_runner(self) -> ScriptRunner:
@@ -3238,27 +3241,13 @@ class GameTurnManager:
             ]
             self.avatar.inventory = inv
 
-        if changeset.player_status_effects_add or changeset.player_status_effects_remove:
-            effs = set(self.avatar.status_effects or [])
-            effs.update(changeset.player_status_effects_add)
-            effs.difference_update(changeset.player_status_effects_remove)
-            self.avatar.status_effects = list(effs)
-            if not getattr(self, "_in_protagonist_status_trigger", False):
-                self._in_protagonist_status_trigger = True
-                try:
-                    prot_meta = getattr(self.avatar, "stats", None) or {}
-                    if prot_meta.get("on_status_change_script"):
-                        st_msgs = await self._execute_inline_script(
-                            prot_meta["on_status_change_script"], "on_status_change", "protagonist"
-                        )
-                        system_messages.extend(st_msgs)
-                    if prot_meta.get("on_status_change_text"):
-                        await self._save_chat_message("system", prot_meta["on_status_change_text"])
-                        system_messages.append(
-                            ScriptMessage(prot_meta["on_status_change_text"], role="system")
-                        )
-                finally:
-                    self._in_protagonist_status_trigger = False
+        if (
+            changeset.player_status_effect_ops
+            or changeset.player_status_effects_add
+            or changeset.player_status_effects_remove
+            or changeset.pending_status_hooks
+        ):
+            system_messages.extend(await apply_script_status_changeset(self, changeset))
 
         # Party changes first, so a companion recruited by this script follows its teleport.
         apply_session_party_ops(self.state, changeset.party_ops)

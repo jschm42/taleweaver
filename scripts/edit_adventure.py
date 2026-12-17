@@ -72,6 +72,7 @@ _OP_FIELDS = {
     "delete_exit": "exit_id ($ref, FROM->TO or id)",
     "delete_entity": "entity_id",
     "delete_script": "script_id",
+    "delete_status_effect": "effect_id",
     "delete_quest": "quest_id",
     "delete_award": "award_key",
 }
@@ -161,6 +162,9 @@ def _summary(data: dict[str, Any]) -> dict[str, Any]:
         "adventure": {k: adventure.get(k) for k in ("id", "title", "start_scene_id")},
         "init_script_lines": len(str(adventure.get("init_script") or "").splitlines()),
         "scripts": [f"{s.get('id')} ({s.get('trigger')})" for s in adventure.get("scripts") or []],
+        "status_effects": [
+            e.get("id") for e in adventure.get("status_effects") or [] if isinstance(e, dict)
+        ],
         "quests": [q.get("id") for q in adventure.get("quests") or []],
         "scenes": {s.get("id"): s.get("label") for s in data.get("scenes", [])},
         "exits": [

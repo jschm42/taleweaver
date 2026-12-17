@@ -34,8 +34,10 @@ from backend.engine.sessions.scene_entry import enter_scene
 from backend.engine.turn.npc_memory_flow import apply_npc_memories
 from backend.engine.turn.world_memory_flow import apply_world_memories
 from backend.engine.party.orders import give_companion_order
-from backend.engine.rules.game_clock import apply_gm_time_request
+from backend.engine.rules.game_clock import apply_gm_time_request, get_elapsed_ticks
 from backend.engine.rules.npc_damage import blocks_hp_loss, can_be_damaged
+from backend.engine.rules.status_effect_runtime import apply_status_effect, get_status_catalog
+from backend.engine.turn.status_effect_flow import apply_status_apply_hooks
 from backend.engine.scripting.item_ops import INVENTORY_SCENE_ID
 from backend.engine.rules.rule_engine import (
     EntityMovement,
@@ -440,9 +442,39 @@ class TurnStateApplier:
                 await self._save_chat_message("system", msg)
                 system_messages.append(msg)
 
+        elapsed_ticks = get_elapsed_ticks(self.state)
+        status_catalog = get_status_catalog(
+            self.adventure, getattr(self.state, "entity_states", None)
+        )
         old_hp = self.avatar.hp
         old_status = list(self.avatar.status_effects or [])
-        RuleEngine.apply_event(self.avatar, event)
+        new_effects = list(event.new_status_effects or [])
+        event_without_status = event.model_copy(update={"new_status_effects": []})
+        RuleEngine.apply_event(
+            self.avatar,
+            event_without_status,
+            status_catalog=status_catalog,
+            elapsed_ticks=elapsed_ticks,
+        )
+        applied_infos: list[dict[str, Any]] = []
+        if new_effects:
+            updated_effects = list(self.avatar.status_effects or [])
+            for eff in new_effects:
+                updated_effects, info = apply_status_effect(
+                    updated_effects,
+                    eff,
+                    catalog=status_catalog,
+                    elapsed_ticks=elapsed_ticks,
+                    source_id="gm_event",
+                )
+                applied_infos.append(info)
+            self.avatar.status_effects = updated_effects
+            if hasattr(self.avatar, "_sa_instance_state"):
+                flag_modified(self.avatar, "status_effects")
+        if applied_infos:
+            apply_msgs = await apply_status_apply_hooks(self.manager, self.avatar, applied_infos)
+            for msg in apply_msgs:
+                system_messages.append(str(msg))
         prot_meta = getattr(self.avatar, "stats", None) or {}
         if self.avatar.hp != old_hp:
             if prot_meta.get("on_hp_change_script"):

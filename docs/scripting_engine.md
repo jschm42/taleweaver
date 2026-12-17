@@ -389,12 +389,18 @@ The global `tw` object is injected into every script execution environment.
 
 ### `tw.player`
 Inspects and modifies the avatar's state:
-- `tw.player.hp` *(int)*: Current avatar health points.
+- `tw.player.hp`, `tw.player.stamina`, `tw.player.mana` *(int)*: Current avatar health, stamina, and mana points (including changes made earlier in the same script).
 - `tw.player.name` *(str)*: Protagonist's name.
 - `tw.player.inventory` *(list[dict])*: The items the avatar carries right now (`id`, `name`, ...), including changes made earlier in the same script.
 - `tw.player.item_ids` *(list[str])*: IDs of the carried items.
 - `tw.player.heal(amount: int)`: Restores `amount` HP (up to avatar maximum).
 - `tw.player.damage(amount: int)`: Inflicts `amount` direct damage to the avatar.
+- `tw.player.modify_hp(delta: int)` / `modify_stamina(delta: int) -> int` / `modify_mana(delta: int) -> int`: Adjusts HP, stamina, or mana (`modify_stamina` and `modify_mana` clamp to `0..max_*` and return the new value).
+- `tw.player.status_effects` *(list[dict], read-only copy)*: Active status-effect dictionaries (`id`, `name`, `category`, `stacks`, `ticks_fired`, `remaining_ticks`, `next_tick_in`, `tick_mode`, `source_id`), including changes made earlier in the same script.
+- `tw.player.has_status_effect(effect_id: str) -> bool`: Matches either normalized status ID (`"POISONED"`) or display name (`"Poisoned"`).
+- `tw.player.add_status_effect(effect_id_or_name: str, *, duration_ticks: int | None = None, tick_interval_ticks: int | None = None, stacks: int = 1, source_id: str = "script") -> bool`: Looks up the manifest's `status_effects` definition first and applies/stacks/refreshes it with optional duration/interval overrides; falls back to an ad-hoc tag effect if not defined in the manifest.
+- `tw.player.remove_status_effect(effect_id: str) -> bool` (alias `tw.player.cure_status_effect(effect_id: str)`): Removes a matching status effect and triggers its `on_cure_script` when defined.
+- `tw.player.clear_status_effects(category: str | None = None, tag: str | None = None) -> int`: Removes active effects matching `category` (e.g. `"poison"`, `"all"`) and/or `tag` (from `cure_tags`), returning how many were removed (with no filters, clears all).
 - `tw.player.xp` *(int)*: The protagonist's experience points, including changes made earlier in the same script.
 - `tw.player.add_xp(amount: int)` (also `modify_xp(delta)`): Gives the protagonist `amount` XP; a negative amount takes XP away (never below 0). The player sees `You gain 25 XP (Script).`
 - `tw.player.has_item(item_id: str) -> bool` (alias `tw.player.has(item_id)`): Returns `True` if `item_id` is in the inventory (case-insensitive).
@@ -475,7 +481,9 @@ Inspects, dialogues with, moves, and manages Non-Player Characters:
 - `tw.npcs.drop_item(npc_id: str, item_id: str, scene_id: str = None, spatial_position: str = "")`: Transfers an item from an NPC's inventory into a scene. If `scene_id` is omitted, it drops into the NPC's current scene; passing `"current"` drops it into the player's scene.
 - `tw.npcs.give_item(npc_id: str, item_id: str)`: Transfers an item from a scene into an NPC's inventory and conceals it from the scene view.
 - `tw.npcs.give_to_player(npc_id: str, item_id: str) -> dict | None`: Hands an item the NPC carries directly to the protagonist. The item leaves the NPC's inventory and keeps its world entity data (name, description, image, stats). Returns the new inventory entry, or `None` (and changes nothing) if the NPC doesn't hold the item, so scripts can't conjure items.
-- `tw.npcs.consume(npc_id: str, item_id: str) -> dict | None`: Lets the NPC use a consumable it carries (`item_type` `CONSUMABLE`). The item is destroyed and its HP, Mana and Stamina effects apply to the NPC, read the same way as for the protagonist's `/consume` (fields such as `hp_change`, `mana_change`, `stamina_change`, else amounts named in the description). Values stay between 0 and the NPC's maximum; HP reaching 0 defeats the NPC. Returns the applied effects, e.g. `{"hp": 25, "stamina": -4}`, or `None` (and changes nothing) if the NPC does not carry the item or it is not a consumable. To let an NPC drink a potion from the scene or from the player, move it first: `tw.npcs.get('BRAM').put_item('POTION')`. The GM sees the new values from the next narration on; describe the moment yourself if needed (e.g. with `tw.npcs.say_directed`).
+- `tw.npcs.consume(npc_id: str, item_id: str) -> dict | None`: Lets the NPC use a consumable it carries (`item_type` `CONSUMABLE`). The item is destroyed and its HP, Mana and Stamina effects apply to the NPC (read the same way as for the protagonist's `/consume`), along with declarative status triggers (`cure_status_effects`, `cure_categories`, `cure_tags`, `apply_status_effects`, `on_consume_text`, and lifecycle hooks `on_cure_script` / `on_apply_script` / `on_consume_script`). Values stay between 0 and the NPC's maximum; HP reaching 0 defeats the NPC. Returns the base resource effects, e.g. `{"hp": 25, "stamina": -4}`, or `None` (and changes nothing) if the NPC does not carry the item or it is not a consumable. To let an NPC drink a potion from the scene or from the player, move it first: `tw.npcs.get('BRAM').put_item('POTION')`. The GM sees the new values from the next narration on; describe the moment yourself if needed (e.g. with `tw.npcs.say_directed`).
+- `tw.npcs.modify_mana(npc_id: str, delta: int) -> int` / `tw.npcs.modify_stamina(npc_id: str, delta: int) -> int`: Adjusts NPC mana or stamina clamped to `0..max_*`, returning the new value.
+- `tw.npcs.has_status_effect(npc_id: str, effect_id: str) -> bool`, `tw.npcs.add_status_effect(npc_id: str, effect_id_or_name: str, *, duration_ticks=None, tick_interval_ticks=None, stacks=1, source_id="script") -> bool`, `tw.npcs.remove_status_effect(npc_id: str, effect_id: str) -> bool` (alias `cure_status_effect`), `tw.npcs.clear_status_effects(npc_id: str, category=None, tag=None) -> int`: Convenience shortcuts delegating to `tw.npcs.get(npc_id)`.
 - `tw.npcs.kill(npc_id: str, drop_inventory: bool = True)`: Kills the NPC, setting HP to 0 and marking `is_defeated: True`. When `drop_inventory=True` (default), all items held by the NPC are dropped into their scene. An NPC whose **NPC can be damaged** is off is not killed; the chat shows a script error that the kill was ignored.
 - `tw.npcs.attack(npc_id: str)`: Makes an NPC attack the protagonist. Turn-based combat starts right after the current turn if the NPC is in the protagonist's scene, alive and attackable (ignored while a fight is already running). Example (`on_turn_end`): `if tw.player.has_item('IDOL') and not tw.vars.get('alarm'): tw.vars.set('alarm', True); tw.npcs.attack('TEMPLE_GUARD')`.
 - `tw.npcs.hide(npc_id: str) -> bool` / `tw.npcs.reveal(npc_id: str) -> bool`: Takes an NPC out of the story or brings it back. A hidden NPC disappears from its scene: it is not listed, cannot be talked to, attacked, given items or targeted by talents, and the Game Master no longer sees it as present. Unless its reveal rule is `script`, the Game Master still knows it as a *hidden* NPC and may reveal it again when the player searches the scene (or by its reveal condition); set the reveal rule to `script` (`reveal: script` in a blueprint) when only scripts may bring it back. `reveal` brings it back where it stands; call `tw.npcs.move(npc_id, scene_id)` first to make it reappear somewhere else. Returns `False` (and changes nothing) for an unknown NPC ID. Also available as `tw.npcs.get(npc_id).hide()` / `.reveal()`; `.is_hidden` reads the current state.
@@ -508,7 +516,8 @@ Inspects, dialogues with, moves, and manages Non-Player Characters:
   - `.kill(drop_inventory: bool = True)` / `.die()`
   - `.attack()` (see `tw.npcs.attack`)
   - `.hide()` / `.reveal()` / `.is_hidden` (see `tw.npcs.hide`)
-  - `.modify_hp(delta: int)` / `.damage(amount: int)` / `.heal(amount: int)` (healing stops at the NPC's maximum HP). Damage that brings HP to 0 defeats the NPC. When **NPC can be damaged** is off, every HP loss is blocked (also when assigning `.hp` a lower value); healing still works.
+  - `.modify_hp(delta: int)` / `.damage(amount: int)` / `.heal(amount: int)` / `.modify_mana(delta: int) -> int` / `.modify_stamina(delta: int) -> int` (healing stops at the NPC's maximum HP; mana/stamina clamp to `0..max_*`). Damage that brings HP to 0 defeats the NPC. When **NPC can be damaged** is off, every HP loss is blocked (also when assigning `.hp` a lower value); healing still works.
+  - `.status_effects` *(list[dict])*, `.has_status_effect(effect_id: str) -> bool`, `.add_status_effect(effect_id_or_name, *, duration_ticks=None, tick_interval_ticks=None, stacks=1, source_id="script") -> bool`, `.remove_status_effect(effect_id: str) -> bool` (alias `.cure_status_effect`), `.clear_status_effects(category=None, tag=None) -> int`: Parity with `tw.player` status-effect methods (also ticked automatically by the runtime clock when present). In status lifecycle hooks (`on_apply_script`, `on_tick_script`, `on_expire_script`, `on_cure_script`), the read-only `effect` dict (and `npc_id` for NPCs) is injected into scope; `on_consume_script` receives `item`.
   - `.is_killable` *(bool)*: `False` when **NPC can be damaged** is off in the editor (or the game switched it off). The field keeps its historical name `is_killable`.
   - `.consume(item_id: str) -> dict | None` (see `tw.npcs.consume`)
   - `.character`, `.goal` *(read/write)*: assigning (`npc.character = "Gruff, impatient"`) is the same as calling `.set_character()` / `.set_goal()`
@@ -697,35 +706,38 @@ tw.story.narrate("The runes glow. You will find your way back here.")
 > A sequence completes when its hard rules hold (`required_item_id`, `required_scene_id`, `required_defeated_npc_id`, and its guard). `completion_guard_expression` is an alias of `guard_expression`; set only one of them. If both are set, `guard_expression` is the one that counts.
 
 ### `tw.time` (In-Game Clock)
-The in-game time is the number of minutes (units for the *units* time system) that passed since the adventure started.
+Internally, the in-game clock counts neutral monotonic **atomic ticks** (`elapsed_ticks`, 1 tick = 1 minute in `calendar` and `relative` modes, or the configured `sub_unit_name` in `custom_units` mode).
 
 **How time passes**
-- **Narration tick**: after every narrated player message the clock advances by the *minutes per tick* (the adventure's **Round Pacing** in the editor's **Time & Pacing** tab, `time_per_turn`, default 5). One player message is one tick, even when it chains a follow-up narration. The opening prologue, choice dialogs and script output (`tw.narrate`, dialog narration) do not tick.
-- **Game Master**: when **GM May Change Time** is enabled in the editor's **Time & Pacing** tab (`gm_time_control`, default on), the GM may add extra time for long actions ("the search took 20 minutes", `extra_time_minutes`) or jump the clock (`time_override_minutes`, `start_datetime_override`). Tick plus extra time of one message is capped by **Max Time per Turn (GM Limit)**. With the flag off, while the clock is paused, or after `tw.time.allow_gm_time(False)`, GM time requests are ignored and Pass 1 is told `TIME CONTROL: LOCKED`.
-- **Travel time**: an exit with a travel time (the exit's **Travel time** in the editor, `travel_minutes`) adds that time when the player uses it, instead of the narration tick, and is not capped by the GM limit. Fast travel adds the travel time of every exit on its route. A paused clock stays put. Timers and `on_time_reached` scripts that came due on the way fire on arrival, after the narration.
+- **Narration tick**: after every narrated player message the clock advances by the *ticks per turn* (the adventure's **Round Pacing** in the editor's **Time & Pacing** tab, `ticks_per_turn` / `time_per_turn`, default 5). One player message is one tick, even when it chains a follow-up narration. The opening prologue, choice dialogs and script output (`tw.narrate`, dialog narration) do not tick.
+- **Game Master**: when **GM May Change Time** is enabled in the editor's **Time & Pacing** tab (`gm_time_control`, default on), the GM may add extra time for long actions ("the search took 20 minutes", `extra_time_minutes`, or `extra_time_units` in `custom_units` adventures) or jump the clock (`time_override_minutes`, `time_override_units`, `start_datetime_override`). Turn pacing plus extra time of one message is capped by **Max Time per Turn (GM Limit)** (`max_ticks_per_turn` / `max_time_per_turn`). With the flag off, while the clock is paused, or after `tw.time.allow_gm_time(False)`, GM time requests are ignored and Pass 1 is told `TIME CONTROL: LOCKED`.
+- **Travel time**: an exit with a travel time (the exit's **Travel time** in the editor, `travel_ticks` / `travel_minutes`) adds that time when the player uses it, instead of the narration tick, and is not capped by the GM limit. Fast travel adds the travel time of every exit on its route. A paused clock stays put. Timers and `on_time_reached` scripts that came due on the way fire on arrival, after the narration.
 - **Scripts and debug commands** can set or move the time at any moment, also while the clock is paused.
 
 **Reading**
-- `tw.time.now` / `tw.time.minutes`: elapsed minutes (includes changes made earlier in the same script).
+- `tw.time.elapsed_ticks`: canonical elapsed atomic time ticks since the start (includes changes made earlier in the same script). `tw.time.now` and `tw.time.minutes` are aliases for `elapsed_ticks`.
 - `tw.time.day`, `tw.time.hour`, `tw.time.minute`: the clock of day (from the adventure's start time, default `08:00`, and its initial day).
-- `tw.time.format()`: the time as the player sees it, e.g. `"Day 2, 14:30"`.
-- `tw.time.ticks`: how many narration ticks advanced the clock.
-- `tw.time.is_paused`, `tw.time.minutes_per_tick`, `tw.time.default_minutes_per_tick`, `tw.time.gm_can_change_time`.
-- `tw.time.parse(value)`: converts `"1h 30m"`, `"2d"`, `"1:30"` or `90` to minutes (`None` if it is no time amount).
+- `tw.time.format()`: the time as the player sees it, e.g. `"Day 2, 14:30"` or `"1 Hourglass, 30 Grains"`.
+- `tw.time.format_ticks(ticks)`: formats an elapsed tick value in the adventure's time system.
+- `tw.time.format_duration(ticks)`: formats a tick duration without the start offset (e.g. `"2 h 30 min"` or `"1 Hourglass, 30 Grains"`).
+- `tw.time.to_units(ticks=None)`: converts ticks (default: current `elapsed_ticks`) to floating-point primary units (`ticks / ticks_per_unit`).
+- `tw.time.turn_count`: how many narration turns advanced the clock so far. (`tw.time.ticks` is kept as a deprecated alias for `turn_count`.)
+- `tw.time.is_paused`, `tw.time.ticks_per_turn`, `tw.time.default_ticks_per_turn`, `tw.time.minutes_per_tick`, `tw.time.default_minutes_per_tick`, `tw.time.gm_can_change_time`.
+- `tw.time.parse(value)`: converts `"1h 30m"`, `"2d"`, `"1:30"`, `"5t"` (ticks), `"2u"` / `"1.5u"` (primary units), or `90` to ticks (`None` if invalid).
 
-**Changing** (every time amount accepts minutes or text like `"2h 30m"`, `"1d"`, `"1w"`, `"1:30"`)
-- `tw.time.set(t)`: sets the elapsed time. `tw.time.advance(t)` / `tw.time.rewind(t)`: moves it forward / back (never below 0).
-- `tw.time.set_minutes_per_tick(t)` / `tw.time.reset_minutes_per_tick()`: changes the time per narration tick for the rest of the session (e.g. `0` in a frozen dream world) / goes back to the adventure's pacing.
+**Changing** (every time amount accepts integer ticks or text like `"2h 30m"`, `"1d"`, `"1w"`, `"1:30"`, `"5t"`, `"1.5u"`)
+- `tw.time.set(t)`: sets the elapsed ticks. `tw.time.advance(t)` / `tw.time.rewind(t)`: moves it forward / back (never below 0).
+- `tw.time.set_ticks_per_turn(t)` / `tw.time.reset_ticks_per_turn()` (aliases `set_minutes_per_tick(t)` / `reset_minutes_per_tick()`): changes the ticks per narration turn for the rest of the session (e.g. `0` in a frozen dream world) / goes back to the adventure's pacing.
 - `tw.time.pause()` / `tw.time.resume()`: stops and restarts the narration ticks; GM time requests are ignored while paused.
 - `tw.time.allow_gm_time(allowed=True)` / `tw.time.reset_gm_time()`: overrides the editor's **GM May Change Time** flag for this session / goes back to it.
 
 **Timers (time event handlers)**
-- `tw.time.at(t, handler, timer_id=None, data=None)`: runs `handler` once when the clock reaches the elapsed time `t`.
-- `tw.time.after(t, handler, timer_id=None, data=None)`: runs `handler` once when `t` has passed from now.
-- `tw.time.every(t, handler, timer_id=None, data=None, start=None)`: runs `handler` each time `t` has passed (first at `start`, default now + `t`). A big jump runs it once, not once per missed interval.
+- `tw.time.at(t, handler, timer_id=None, data=None)`: runs `handler` once when the clock reaches the elapsed ticks `t`.
+- `tw.time.after(t, handler, timer_id=None, data=None)`: runs `handler` once when `t` ticks have passed from now.
+- `tw.time.every(t, handler, timer_id=None, data=None, start=None)`: runs `handler` each time `t` ticks have passed (first at `start`, default now + `t`). A big jump runs it once, not once per missed interval.
 - `tw.time.cancel(timer_id)`, `tw.time.has_timer(timer_id)`, `tw.time.timers` (list of `{id, at, handler, every, data}`).
 - `handler` is a function of the init script, or its name (like `tw.dialog` handlers). Each call returns the timer id (`None` if it was rejected); registering an existing `timer_id` again replaces that timer. `data` must be plain values (text, numbers, lists, dicts). At most 50 timers can be active.
-- A handler with one parameter receives `time_event`: `{"id", "at", "now", "data", "repeats"}`. `on_time_reached` scripts can read the same `time_event` variable.
+- A handler with one parameter receives `time_event`: `{"id", "at", "now", "elapsed_ticks", "data", "repeats"}`. `on_time_reached` scripts can read the same `time_event` variable.
 
 **When time events fire**: after the narration tick of a player message (after `on_narration_done`), after `/debug time` commands that move the clock, and after `/script` commands that changed the time. A time change inside other scripts (e.g. a dialog choice handler) fires its events at the next of these points. Due events run oldest first; a handler may change the time or register timers again (at most 5 rounds per check). The runtime state (pause, overrides, timers, fired `on_time_reached` scripts) is stored in the session and is part of every save.
 

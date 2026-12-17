@@ -35,10 +35,44 @@ export function useGameProgressState(options: UseGameProgressStateOptions) {
       return null
     }
 
-    const elapsedMinutes = (sheet.value as any)?.in_game_time ?? 0
-    const timeSystem = (sheet.value as any)?.time_system === 'units' ? 'units' : 'relative'
+    const elapsedMinutes = (sheet.value as any)?.elapsed_ticks ?? (sheet.value as any)?.in_game_time ?? 0
+    const rawSystem = (sheet.value as any)?.time_system
+    const timeSystem = rawSystem === 'custom_units' || rawSystem === 'units' ? rawSystem : 'relative'
     const timeConfig = (sheet.value as any)?.time_config || {}
     const dayLabel = (timeConfig.day_label || 'Day').trim()
+
+    if (timeSystem === 'custom_units') {
+      const tpu = Math.max(1, Number(timeConfig.ticks_per_unit ?? 60) || 60)
+      const unitName = String(timeConfig.unit_name || timeConfig.unit || 'Unit').trim() || 'Unit'
+      const unitPlural = String(timeConfig.unit_name_plural || (unitName.endsWith('s') ? unitName : `${unitName}s`)).trim()
+      const initialTicks = Number(timeConfig.initial_ticks ?? (Number(timeConfig.initial_value ?? 0) * tpu)) || 0
+      const totalTicks = initialTicks + (Number(elapsedMinutes) || 0)
+      const formattedVal = (sheet.value as any)?.formatted_time || (() => {
+        if (timeConfig.display_mode === 'decimal') {
+          const val = Math.round((totalTicks / tpu) * 100) / 100
+          const label = val === 1 ? unitName : unitPlural
+          return `${val} ${label}`
+        }
+        const subName = String(timeConfig.sub_unit_name || 'Tick').trim() || 'Tick'
+        const subPlural = String(timeConfig.sub_unit_plural || (subName.endsWith('s') ? subName : `${subName}s`)).trim()
+        const whole = Math.floor(totalTicks / tpu)
+        const rem = totalTicks % tpu
+        const uLabel = whole === 1 ? unitName : unitPlural
+        const sLabel = rem === 1 ? subName : subPlural
+        if (whole === 0 && rem === 0) return `0 ${unitPlural}`
+        if (whole > 0 && rem === 0) return `${whole} ${uLabel}`
+        if (whole === 0 && rem > 0) return `${rem} ${sLabel}`
+        return `${whole} ${uLabel}, ${rem} ${sLabel}`
+      })()
+      return {
+        isUnits: true,
+        unitName: unitPlural,
+        value: formattedVal,
+        date: unitPlural,
+        dateShort: unitPlural,
+        time: formattedVal,
+      }
+    }
 
     if (timeSystem === 'units') {
       const unitName = timeConfig.unit_name || timeConfig.unit || 'Units'

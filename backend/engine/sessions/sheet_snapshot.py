@@ -19,9 +19,12 @@ from backend.engine.characters.roster import load_roster
 from backend.engine.characters.sheet import GHOST_HERO_ID
 from backend.engine.conversations.settings import chatter_sheet_fields
 from backend.engine.party.companion_sheet import build_companion_sheet
+from backend.engine.rules.game_clock import get_elapsed_ticks
 from backend.engine.rules.item_logic import get_item_slot, normalize_equipment_keys
 from backend.engine.rules.item_payload import as_int, entity_to_item_dict
 from backend.engine.rules.quest_items import mark_carried_quest_items
+from backend.engine.rules.status_effect_presenter import enrich_status_effects_for_ui
+from backend.engine.rules.status_effect_runtime import get_status_catalog
 from backend.engine.sessions.asset_url_healing import (
     heal_template_avatar_profile_image,
     resolve_existing_data_asset_url,
@@ -31,6 +34,7 @@ from backend.engine.sessions.session_adventure import (
     load_session_adventure,
 )
 from backend.engine.sessions.session_start_settings import resolve_start_datetime
+from backend.engine.time.adapter import format_ticks
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
@@ -299,8 +303,22 @@ async def build_sheet_snapshot(
     current_scene = await _current_scene(db, state)
     inventory = _sync_inventory(avatar, entity_lookup, image_map, dict(state.entity_states or {}))
     await mark_carried_quest_items(db, state.session_id, inventory)
+    time_system = state.time_system or ctx.get("time_system", "relative")
+    time_config = state.time_config or ctx.get("time_config")
+    status_catalog = get_status_catalog(ctx.adventure, state.entity_states)
+    elapsed_ticks = get_elapsed_ticks(state)
+    avatar_fields = _avatar_fields(
+        avatar, calculate_total_stats(avatar, status_catalog=status_catalog)
+    )
+    avatar_fields["status_effects"] = enrich_status_effects_for_ui(
+        avatar.status_effects or [],
+        status_catalog,
+        elapsed_ticks,
+        time_system=time_system,
+        time_config=time_config,
+    )
     return {
-        **_avatar_fields(avatar, calculate_total_stats(avatar)),
+        **avatar_fields,
         "profile_image": await _profile_image(db, state, session_profile_image),
         # Shown on the hero's hover card instead of the description when set.
         "teaser": hero_teaser(state.entity_states),
@@ -309,6 +327,10 @@ async def build_sheet_snapshot(
         # The hero dialog's switch to the active companion (None without one).
         "companion": await build_companion_sheet(db, state, image_map),
         "in_game_time": state.in_game_time,
+        "elapsed_ticks": state.in_game_time,
+        "formatted_time": format_ticks(
+            state.in_game_time, time_system=time_system, time_config=time_config
+        ),
         "start_datetime": await _start_datetime(state, ctx),
         "current_scene": current_scene.label if current_scene else state.current_scene_id,
         "scene_id": state.current_scene_id,

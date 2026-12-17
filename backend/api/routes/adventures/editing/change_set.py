@@ -29,6 +29,7 @@ from backend.api.routes.adventures.editing.schemas import (
     SceneCreateRequest,
     ScriptCreateRequest,
     StartSceneUpdateRequest,
+    StatusEffectUpsertRequest,
 )
 from backend.api.routes.adventures.editing.section_crud import (
     SectionAssignRequest,
@@ -42,7 +43,9 @@ from backend.api.routes.adventures.editing.story_crud import (
     delete_editor_award,
     delete_editor_quest,
     delete_editor_script,
+    delete_editor_status_effect,
     save_editor_script,
+    save_editor_status_effect,
 )
 from backend.api.routes.adventures.editing.validation import _finding_signature
 from backend.api.routes.adventures.editing.world_crud import (
@@ -257,6 +260,7 @@ OPERATIONS: dict[str, _Handler] = {
     "set_npc_combat": _set_npc_combat,
     "set_npc_companion": _set_npc_companion,
     "set_script": _payload_op(ScriptCreateRequest, save_editor_script),
+    "set_status_effect": _payload_op(StatusEffectUpsertRequest, save_editor_status_effect),
     "set_init_script": _init_script_op(append=False),
     "append_init_script": _init_script_op(append=True),
     "create_quest": _payload_op(QuestCreateRequest, create_editor_quest),
@@ -269,6 +273,7 @@ OPERATIONS: dict[str, _Handler] = {
     "delete_exit": _delete_op(delete_editor_exit, "exit_id"),
     "delete_entity": _delete_op(delete_editor_entity, "entity_id"),
     "delete_script": _delete_op(delete_editor_script, "script_id"),
+    "delete_status_effect": _delete_op(delete_editor_status_effect, "effect_id"),
     "delete_quest": _delete_op(delete_editor_quest, "quest_id"),
     "delete_award": _delete_op(delete_editor_award, "award_key"),
 }
@@ -282,6 +287,7 @@ OPERATION_MODELS: dict[str, Optional[type[BaseModel]]] = {
     "set_npc_combat": NpcCombatUpdateRequest,
     "set_npc_companion": NpcCompanionUpdateRequest,
     "set_script": ScriptCreateRequest,
+    "set_status_effect": StatusEffectUpsertRequest,
     "create_quest": QuestCreateRequest,
     "create_award": AwardCreateRequest,
     "set_start_scene": StartSceneUpdateRequest,

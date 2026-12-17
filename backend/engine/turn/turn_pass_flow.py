@@ -13,9 +13,10 @@ import logging
 from collections.abc import AsyncGenerator
 from typing import Any
 
-from backend.engine.rules.rule_engine import GameEvent, GameOverException, RuleEngine
+from backend.engine.rules.rule_engine import GameEvent, GameOverException
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.turn.respawn_flow import end_or_respawn
+from backend.engine.turn.status_effect_flow import process_turn_boundary_status_effects
 
 logger = logging.getLogger(__name__)
 
@@ -143,8 +144,8 @@ async def advance_in_game_turn(
             async for event in _run_turn_script(manager, script_runner, "on_turn_end"):
                 yield event
 
-        for tick_message in RuleEngine.apply_ticks(manager.avatar):
-            yield sse_system(tick_message)
+        for tick_message in await process_turn_boundary_status_effects(manager):
+            yield sse_role_message(tick_message)
 
         if script_runner.scripts:
             async for event in _run_turn_script(manager, script_runner, "on_turn_start"):

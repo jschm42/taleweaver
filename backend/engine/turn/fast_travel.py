@@ -150,8 +150,15 @@ async def _walk(manager: Any, route: list[Any], trip: _Trip) -> AsyncGenerator[s
             return
 
 
-def _summary(trip: _Trip, goal_label: str) -> str:
-    duration = f" ({format_duration(trip.minutes)})" if trip.minutes else ""
+def _summary(manager: Any, trip: _Trip, goal_label: str) -> str:
+    state = manager.state
+    adv = getattr(manager, "adventure", None)
+    time_system = str(
+        getattr(state, "time_system", None) or getattr(adv, "time_system", None) or "calendar"
+    )
+    time_config = getattr(state, "time_config", None) or getattr(adv, "time_config", None) or {}
+    formatted = format_duration(trip.minutes, time_system=time_system, time_config=time_config)
+    duration = f" ({formatted})" if trip.minutes else ""
     where = trip.passed[-1] if trip.passed else trip.start_label
     if trip.stopped and where != goal_label:
         return f"You set out for {goal_label} but stop at {where}{duration}. {trip.stopped}"
@@ -193,7 +200,7 @@ async def handle_fast_travel(
         return
     # The journey replaces the narration tick; its time events already fired on the way.
     manager.clock_tick_pending = manager.clock_tick_pending and not trip.minutes
-    summary = _summary(trip, point.label)
+    summary = _summary(manager, trip, point.label)
     yield await _system(manager, summary)
     await manager.db.commit()
     # A script may have moved the player on: narrate where the player actually is.

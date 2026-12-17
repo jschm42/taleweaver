@@ -260,6 +260,7 @@ def _create_cloned_template_entity(
         can_damage_npcs=original.can_damage_npcs,
         npcs_can_damage_protagonist=original.npcs_can_damage_protagonist,
         awards=deepcopy(original.awards) if original.awards else None,
+        status_effects=deepcopy(original.status_effects) if original.status_effects else [],
         award_generation_enabled=original.award_generation_enabled,
         min_awards=original.min_awards,
         max_awards=original.max_awards,

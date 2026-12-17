@@ -363,6 +363,7 @@ class AdventureTemplateResponse(BaseModel):
     sequences: Optional[list[dict[str, Any]]] = None
     quests: Optional[list[dict[str, Any]]] = None
     awards: Optional[list[dict[str, Any]]] = None
+    status_effects: Optional[list[dict[str, Any]]] = None
     is_completed: bool = False
     is_ready: bool = True
     creation_status: Optional[str] = None
@@ -639,6 +640,7 @@ class ChatResponse(BaseModel):
     adventure_image: Optional[str] = None
     quests: Optional[list[dict[str, Any]]] = None
     awards: Optional[list[dict[str, Any]]] = None
+    status_effects: Optional[list[dict[str, Any]]] = None
     active_sequence: Optional[dict[str, Any]] = None
     # Current scene/sequence: the story feed marks scene/chapter changes with a divider.
     scene_id: Optional[str] = None
@@ -758,6 +760,7 @@ class AdventureTemplateUpdate(BaseModel):
     min_awards: Optional[int] = None
     max_awards: Optional[int] = None
     awards: Optional[list[dict[str, Any]]] = None
+    status_effects: Optional[list[dict[str, Any]]] = None
     sequences: Optional[list[dict[str, Any]]] = None
     quests: Optional[list[dict[str, Any]]] = None
     min_quests: Optional[int] = None

@@ -20,7 +20,7 @@ The manifest represents the complete blueprint of a generated or exported world.
 ```json
 {
   "format": "TaleWeaver",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "adventure": { ... },
   "protagonist": { ... },
   "sections": [ ... ],
@@ -30,6 +30,7 @@ The manifest represents the complete blueprint of a generated or exported world.
   "exits": [ ... ],
   "quests": [ ... ],
   "awards": [ ... ],
+  "status_effects": [ ... ],
   "scripts": [ ... ],
   "extensions": { ... }
 }
@@ -45,7 +46,8 @@ publish adventures (unpacked bundles plus a `library.json` index) is described i
 
 | Manifest version | Status |
 | --- | --- |
-| `1.6.0` (current) | Current format. Every playable character is a full sheet in `adventure.character_presets` with its own `starting_inventory`, `starting_equipment`, `exp` and triggers, marked by `character_selection.roster_version: 2`; `starting_kit_extras` is gone and `character_selection.library_kit` equips players' own characters. The top-level `protagonist` block is a copy of the preselected character, for older readers. |
+| `1.7.0` (current) | Current format. Adds the top-level `status_effects` catalog (declarative duration, tick interval, tick effects, stat modifiers, stacking, cure tags, and lifecycle scripts) and `CONSUMABLE` status-trigger fields (`apply_status_effects`, `cure_status_effects`, `cure_categories`, `cure_tags`, `on_consume_script`, `on_consume_text`). |
+| `1.6.0` up to below `1.7.0` | Supported: additive upgrade sets `status_effects: []`. Every playable character is a full sheet in `adventure.character_presets` with its own `starting_inventory`, `starting_equipment`, `exp` and triggers, marked by `character_selection.roster_version: 2`; `starting_kit_extras` is gone and `character_selection.library_kit` equips players' own characters. The top-level `protagonist` block is a copy of the preselected character, for older readers. |
 | `1.5.0` up to below `1.6.0` | Supported: the `protagonist` becomes the character `HERO`, presets without items get its starting items, and `starting_kit_extras` are folded into the characters with the tag. Adds world sections (regions: top-level `sections`, scene `section_id`), travel time on exits (`travel_minutes`, `travel_label`), fast travel (scene `is_fast_travel_point` / `fast_travel_unlock`, adventure `fast_travel_enabled`, sequence `fast_travel_allowed`) and cut-scenes (adventure `cutscenes`, sequence `start_cutscene_id`). |
 | `1.4.0` up to below `1.5.0` | Supported: importable and playable without restrictions (no world sections). Adds dynamic scenes (`dynamic_generation` / `dynamic_zone`), item visuals, companions (NPC `companion`, exit and sequence `companions_allowed`), and respawning (`game_over_rules.on_zero_hp`, scene `is_respawn_point`, sequence `respawn_allowed`). |
 | `1.3.1` up to below `1.4.0` | Supported: importable and playable without restrictions (predates optional `dynamic_generation` / `dynamic_zone` fields, companions, and respawning). |
@@ -53,7 +55,7 @@ publish adventures (unpacked bundles plus a `library.json` index) is described i
 | `1.0` up to below `1.3` | **Legacy**: importable, but must be migrated before it can be played (*Migrate adventure*). Only the version decides: an adventure without sequences stays playable. |
 | below `1.0` | Rejected on import. |
 
-**Converting files.** Importing an older file converts it in the database, but the file itself stays old; the portal then shows *Converted from format X to 1.6.0. Export the adventure to save it in the new format.* (the import responses carry `converted_from` and `format_version`). To convert a file without importing it, run `poetry run python scripts/convert_adventure.py <file.adz|file.adv> [-o out | --in-place | --check]` (`backend/engine/adventures/format_upgrade.py`): it applies the same character conversion as the importer, sets the current version and copies every other bundle file unchanged. Files below `1.3.1` and session bundles are refused; import and export them instead.
+**Converting files.** Importing an older file converts it in the database, but the file itself stays old; the portal then shows *Converted from format X to 1.7.0. Export the adventure to save it in the new format.* (the import responses carry `converted_from` and `format_version`). To convert a file without importing it, run `poetry run python scripts/convert_adventure.py <file.adz|file.adv> [-o out | --in-place | --check]` (`backend/engine/adventures/format_upgrade.py`): it applies the same character conversion as the importer, sets the current version and copies every other bundle file unchanged. Files below `1.3.1` and session bundles are refused; import and export them instead.
 
 ---
 
@@ -74,11 +76,13 @@ General configuration, narrative constraints, and gameplay settings.
 | `premise` | `string` | The Game Master's setting frame for the whole game (at most 2000 characters): world, era, tone, starting situation and goal, characters known from the start, no twists. Sent with every turn instead of the plot. Written by the World-Builder; an import without one drafts it once from `plot` and the chapter titles. Empty: the Game Master falls back to `plot`. See [gm_context.md](gm_context.md). Older files may carry `gm_summary` / `use_gm_summary`; they are ignored. |
 | `image_url` | `string` | Relative path (`assets/...`) or canonical URL (`/data/...`) to the cover visual. |
 | `rule_enforcement_mode` | `string` | `"rpg"` (strict mechanics & dice checks), `"story"` (streamlined mechanics), or `"chat"` (pure narrative). |
-| `time_per_turn` | `number` | In-game minutes that pass after every narrated player message (the narration tick, default: 5). Scripts can override it per session with `tw.time.set_minutes_per_tick()`. |
-| `max_time_per_turn` | `number \| null` | Optional cap for the narration tick plus the GM's extra time of one message. |
-| `gm_time_control` | `boolean` | Whether the Game Master may change the in-game time (`extra_time_minutes`, time overrides). Default: `true`; missing in older files means `true`. Scripts can override it per session with `tw.time.allow_gm_time()`. |
+| `time_per_turn` | `number` | Atomic ticks (minutes in `calendar`/`relative`) that pass after every narrated player message (the narration tick, default: 5). Also accepts `ticks_per_turn` as an alias/config key. Scripts can override it per session with `tw.time.set_ticks_per_turn()`. |
+| `max_time_per_turn` | `number \| null` | Optional cap in ticks for the narration tick plus the GM's extra time of one message. Also accepts `max_ticks_per_turn`. |
+| `gm_time_control` | `boolean` | Whether the Game Master may change the in-game time (`extra_time_minutes`, `extra_time_units`, time overrides). Default: `true`; missing in older files means `true`. Scripts can override it per session with `tw.time.allow_gm_time()`. |
 | `pacing_minutes` | `number` | Frequency of world background heartbeats / scheduled events. |
 | `clock_enabled` | `boolean` | Whether to track and display in-game time / calendar. |
+| `time_system` | `string` | Clock display mode: `"calendar"`, `"relative"`, `"units"` (legacy 1:1 counter), or `"custom_units"` (atomic ticks mapped to custom primary and sub-units like Hourglasses/Grains). |
+| `time_config` | `object \| null` | Time system configuration. For `"custom_units"`: `ticks_per_unit` (int, default 60), `unit_name`, `unit_name_plural`, `sub_unit_name`, `sub_unit_plural`, `display_mode` (`"mixed"` or `"decimal"`), `ticks_per_turn`, `max_ticks_per_turn`, `initial_ticks`. |
 | `ingame_timestamp` | `string` | Formatted starting in-game timestamp (e.g. `"Day 1, 08:00"`). |
 | `selected_tone` | `string` | Narrative tone identifier or description (e.g. `"Dark Fantasy"`, `"Cyberpunk"`). |
 | `audio_tracks` | `array` | Optional audio library: `[{"id", "name", "prompt", "url", "source", "reference_scene_id", "created_at"}]`. `id` is a slug (`A-Z a-z 0-9 _ -`, max 50, accepted on import); IDs set in the editor use upper-case letters, digits and underscores, max 30 (e.g. `CRYPT_THEME`). `url` is an `assets/` path in `.adz` bundles and a `/data/` URL into the adventure's own library folder in the database; anything else (other adventures' files, external URLs, `.adv` uploads without the file) is dropped, leaving a *planned* track that the editor can render from its `prompt`. `source`: `generated`, `uploaded` or `planned`. |
@@ -225,7 +229,7 @@ Connections and passageways between scenes.
 | `is_locked` | `boolean` | Whether the exit is initially locked/blocked. |
 | `is_revealed` | `boolean` | Optional, default `false`. The target scene is known from the start: the exit tile shows its image and `→ Target`, and the map shows the scene, before the player has visited it. |
 | `companions_allowed` | `boolean` | Optional, default `true`. `false` makes a solo passage: the protagonist's active companion stays behind when the exit is used. *(since 1.4.0)* |
-| `travel_minutes` | `integer` \| `null` | Optional in-game minutes the way takes (a long road, a ship passage). Using the exit advances the clock by this time instead of the narration tick, uncapped by `max_time_per_turn`; a paused clock stays put. `null`/`0`: no travel time. *(since 1.5.0)* |
+| `travel_minutes` | `integer` \| `null` | Optional travel duration in internal ticks (minutes in `calendar`/`relative`; also reads `travel_ticks` as a manifest alias). Using the exit advances the clock by this time instead of the narration tick, uncapped by `max_time_per_turn`; a paused clock stays put. `null`/`0`: no travel time. *(since 1.5.0)* |
 | `travel_label` | `string` \| `null` | Optional description of the journey (max 100 chars), shown as "The journey (two days by ship) takes 2 d." *(since 1.5.0)* |
 | `code_to_unlock` | `string \| null` | Code/word required to unlock (case-insensitive in gameplay). |
 | `item_to_unlock` | `string \| null` | Key item ID required in player inventory to open the exit. |
@@ -302,6 +306,11 @@ Interactive elements, items, containers, and state machines.
 | `weapon_category` | `string` | `WEAPON` items: `MELEE` (default), `RANGED` or `MAGIC`. |
 | `weapon_hit_stat` | `string` | `WEAPON` items: stat added to the d20 attack roll: `strength`, `dexterity` (default), `intelligence`, `wisdom` or `charisma`. |
 | `weapon_effects` | `array` | `WEAPON` items: up to 4 extra effects applied on a hit, in the special-attack effect format `{target: "target" \| "self", stat, amount}` (e.g. poison `{"target": "target", "stat": "stamina", "amount": "-1d4"}`). |
+| `apply_status_effects` | `array` | `CONSUMABLE` items: status effects applied on consume (`[{effect_id, duration_ticks?, tick_interval_ticks?, stacks?, chance?}]`). *(since 1.7.0)* |
+| `cure_status_effects` | `array` | `CONSUMABLE` items: exact status effect IDs cured on consume. *(since 1.7.0)* |
+| `cure_categories` | `array` | `CONSUMABLE` items: status effect categories cured on consume (e.g. `["poison"]`, `["all"]`). *(since 1.7.0)* |
+| `cure_tags` | `array` | `CONSUMABLE` items: tags matched against `status_effects[].cure_tags` (e.g. `["antidote"]`). *(since 1.7.0)* |
+| `on_consume_script` / `on_consume_text` | `string` | `CONSUMABLE` items: optional script or text executed when the item is consumed. *(since 1.7.0)* |
 
 ---
 
@@ -332,6 +341,31 @@ Achievements players can unlock through specific actions.
 | `tier` | `string` | Achievement rank: `"bronze"`, `"silver"`, or `"gold"`. |
 | `requirement` | `string` | Exact trigger condition evaluated during turn execution. |
 | `sequence_id` | `string` | Optional chapter the award belongs to; same visibility as for quests. |
+
+---
+
+### 2.8a Status Effects (`status_effects`) *(since 1.7.0)*
+
+Adventure-wide declarative status effects (poisons, diseases, needs, buffs, debuffs, curses).
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `id` | `string` | Unique `UPPER_SNAKE_CASE` ID (e.g. `"POISONED"`, `"REGENERATING"`). |
+| `name` | `string` | Display name in UI, system messages, and GM context. |
+| `description` | `string` | Player-facing description of the condition. |
+| `category` | `string` | Group category for curing: `"poison"`, `"disease"`, `"ailment"`, `"need"`, `"buff"`, `"debuff"`, or `"curse"`. |
+| `icon` / `color` | `string` | Optional UI badge icon name and hex color (e.g. `"biohazard"`, `"#22c55e"`). |
+| `duration_ticks` | `integer \| null` | Total duration in internal ticks; `null` means persistent until cured. |
+| `tick_interval_ticks` | `integer \| null` | Ticks (or turns when `tick_mode` is `"turns"`) between periodic triggers; `null` for passive effects. |
+| `max_ticks` | `integer \| null` | Optional cap on total periodic triggers before expiring. |
+| `tick_mode` | `string` | `"time_ticks"` (default, advances with clock) or `"turns"` (advances on turn boundaries). |
+| `stacking` | `string` | Re-application behavior: `"refresh"` (default), `"stack"`, or `"ignore"`. |
+| `max_stacks` | `integer` | Maximum stack count when `stacking` is `"stack"` (default `1`). |
+| `on_apply_effects` / `tick_effects` | `object \| null` | Resource deltas (`hp`, `stamina`, `mana`) as integers or dice strings (e.g. `{"hp": -5}` or `{"hp": "-1d4"}`). |
+| `stat_modifiers` | `object \| null` | Temporary attribute/AC modifiers while active (`strength`, `dexterity`, `intelligence`, `wisdom`, `charisma`, `armor_class`). |
+| `cure_tags` | `array` | Tags that consumables can match via `cure_tags` (e.g. `["antidote", "panacea"]`). |
+| `gm_narration_hint` | `string` | Short hint passed to the Game Master while the effect is active. |
+| `on_apply_script` / `on_tick_script` / `on_expire_script` / `on_cure_script` | `string` | Optional sandboxed lifecycle hooks (`effect` in scope). |
 
 ---
 

@@ -22,6 +22,14 @@ from backend.engine.interaction.switch_states import (
     normalize_state_labels,
 )
 from backend.engine.rules.crafting_recipes import KEPT_FIELD, RESULT_FIELD, normalize_ids
+from backend.engine.rules.status_effects import (
+    CONSUMABLE_SCRIPT_FIELDS,
+    CONSUMABLE_STATUS_FIELDS,
+    CONSUMABLE_STATUS_LIST_FIELDS,
+    normalize_consumable_apply_list,
+    normalize_id_list,
+    normalize_tag_list,
+)
 from backend.models.world_entity import WorldEntity
 from backend.utils.text_utils import unescape_line_breaks
 
@@ -355,8 +363,25 @@ def update_consumable(
 ) -> None:
     if not active:
         metadata_json.pop("effects", None)
-    elif given(payload, "effects"):
+        _drop(metadata_json, CONSUMABLE_STATUS_FIELDS)
+        return
+    if given(payload, "effects"):
         metadata_json["effects"] = payload.effects
+    normalizers: dict[str, Callable[[Any], Any]] = {
+        "apply_status_effects": normalize_consumable_apply_list,
+        "cure_status_effects": normalize_id_list,
+        "cure_categories": normalize_tag_list,
+        "cure_tags": normalize_tag_list,
+    }
+    for field in CONSUMABLE_STATUS_LIST_FIELDS:
+        if not given(payload, field):
+            continue
+        cleaned = normalizers[field](getattr(payload, field))
+        if cleaned:
+            metadata_json[field] = cleaned
+        else:
+            metadata_json.pop(field, None)
+    put_metadata(metadata_json, payload, CONSUMABLE_SCRIPT_FIELDS, empty_as_none=True)
 
 
 def update_quest_item(metadata_json: dict[str, Any], payload: EntityUpdateRequest) -> None:

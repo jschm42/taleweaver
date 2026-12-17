@@ -20,6 +20,7 @@ from backend.engine.world.combat_profile_schemas import (
 from backend.engine.world.companion_schema import CompanionSchema
 from backend.engine.world.defeat_schemas import GameOverRulesSchema
 from backend.engine.world.schema_base import WorldBaseSchema
+from backend.engine.world.status_effect_schema import StatusEffectSchema
 from backend.engine.world.switch_schemas import (  # noqa: F401 - re-exported
     SwitchEffectSchema,
     SwitchGatesSchema,
@@ -1160,6 +1161,10 @@ class WorldManifesto(WorldBaseSchema):
     )
     awards: list[AwardTemplateSchema] = Field(
         ..., description="List of 3-5 awards. Use [] if none."
+    )
+    status_effects: list[StatusEffectSchema] = Field(
+        default_factory=list,
+        description="Optional declarative adventure-wide status effects (e.g. POISONED, REGENERATING). Use [] if none.",
     )
     scripts: list[WorldScriptSchema] = Field(
         default_factory=list,

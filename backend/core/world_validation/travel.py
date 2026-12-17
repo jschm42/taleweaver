@@ -7,7 +7,7 @@ import re
 
 from backend.core.world_validation.context import ValidationContext, finding, scene_id
 from backend.engine.rules.fast_travel import normalize_unlock_mode
-from backend.engine.rules.travel_time import normalize_travel_minutes
+from backend.engine.rules.travel_time import normalize_travel_ticks
 from backend.engine.world.sections import is_stub, normalize_sections, section_id_or_none
 from backend.schemas.validation import ValidationFinding
 
@@ -76,7 +76,12 @@ def check_region_travel(ctx: ValidationContext) -> list[ValidationFinding]:
         )
     for ex in ctx.exits:
         a, b = by_scene.get(ex.get("from_scene_id")), by_scene.get(ex.get("to_scene_id"))
-        if not a or not b or a == b or normalize_travel_minutes(ex.get("travel_minutes")):
+        raw_travel = (
+            ex.get("travel_ticks")
+            if ex.get("travel_ticks") is not None
+            else ex.get("travel_minutes")
+        )
+        if not a or not b or a == b or normalize_travel_ticks(raw_travel):
             continue
         findings.append(
             finding(

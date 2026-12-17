@@ -15,16 +15,18 @@ from backend.engine.debug_commands.context import DebugContext
 from backend.engine.rules.game_clock import (
     TIME_TRIGGER,
     apply_clock_ops,
-    effective_minutes_per_tick,
+    effective_ticks_per_turn,
+    get_elapsed_ticks,
     gm_time_allowed,
     narration_tick,
     read_clock,
     script_key,
     script_threshold,
+    set_elapsed_ticks,
     to_minutes,
     write_clock,
 )
-from backend.engine.sessions.memory_manager import MemoryManager
+from backend.engine.time.adapter import format_ticks
 
 TIME_CHANGED_MARKER = "[TRIGGER_TIME_CHANGED]"
 MAX_DEBUG_TICKS = 100
@@ -34,64 +36,73 @@ USAGE = (
 )
 
 
-def _formatted(ctx: DebugContext, minutes: int) -> str:
+def _time_settings(ctx: DebugContext) -> tuple[str, dict[str, Any]]:
     adventure = ctx.adventure
-    return MemoryManager.format_game_time(
-        minutes,
-        time_system=ctx.state.time_system or getattr(adventure, "time_system", None) or "calendar",
-        time_config=ctx.state.time_config or getattr(adventure, "time_config", None) or {},
-    )
+    system = str(ctx.state.time_system or getattr(adventure, "time_system", None) or "calendar")
+    cfg = ctx.state.time_config or getattr(adventure, "time_config", None) or {}
+    return system, cfg if isinstance(cfg, dict) else {}
+
+
+def _formatted(ctx: DebugContext, ticks: int) -> str:
+    time_system, time_config = _time_settings(ctx)
+    return format_ticks(ticks, time_system=time_system, time_config=time_config)
 
 
 def _apply(ctx: DebugContext, ops: list[dict[str, Any]]) -> None:
     states = dict(ctx.state.entity_states or {})
-    minutes, clock = apply_clock_ops(int(ctx.state.in_game_time or 0), read_clock(states), ops)
-    ctx.state.in_game_time = minutes
+    ticks, clock = apply_clock_ops(get_elapsed_ticks(ctx.state), read_clock(states), ops)
+    set_elapsed_ticks(ctx.state, ticks)
     write_clock(states, clock)
     ctx.state.entity_states = states
     flag_modified(ctx.state, "entity_states")
 
 
 def _changed(ctx: DebugContext, what: str) -> str:
-    minutes = int(ctx.state.in_game_time or 0)
-    return f"{TIME_CHANGED_MARKER} DEBUG: {what} Time is now {_formatted(ctx, minutes)} ({minutes} min)."
+    ticks = get_elapsed_ticks(ctx.state)
+    return (
+        f"{TIME_CHANGED_MARKER} DEBUG: {what} Time is now {_formatted(ctx, ticks)} ({ticks} ticks)."
+    )
 
 
 def _amount_arg(ctx: DebugContext) -> Optional[int]:
     parts = ctx.args.split(None, 2)
-    return to_minutes(parts[2]) if len(parts) > 2 else None
+    if len(parts) <= 2:
+        return None
+    time_system, time_config = _time_settings(ctx)
+    return to_minutes(parts[2], time_system=time_system, time_config=time_config)
 
 
 def _time_scripts(ctx: DebugContext) -> list[str]:
     manifest = getattr(ctx.adventure, "original_manifest", None) or {}
     fired = set(read_clock(ctx.state.entity_states)["fired_scripts"])
+    time_system, time_config = _time_settings(ctx)
     lines = []
     for script in manifest.get("scripts") or []:
-        threshold = script_threshold(script)
+        threshold = script_threshold(script, time_system=time_system, time_config=time_config)
         if threshold is None:
             continue
         status = "fired" if script_key(script) in fired else "armed"
-        lines.append(f"  - {script.get('id')} at {threshold} min ({status})")
+        lines.append(f"  - {script.get('id')} at {threshold} ticks ({status})")
     return lines
 
 
 async def status(ctx: DebugContext) -> str:
     clock = read_clock(ctx.state.entity_states)
-    minutes = int(ctx.state.in_game_time or 0)
-    tick = effective_minutes_per_tick(clock, ctx.adventure)
+    ticks = get_elapsed_ticks(ctx.state)
+    step = effective_ticks_per_turn(clock, ctx.adventure)
     override = " (script override)" if clock["minutes_per_tick"] is not None else ""
     lines = [
         "--- DEBUG: IN-GAME CLOCK ---",
-        f"Time: {_formatted(ctx, minutes)} ({minutes} min elapsed)",
-        f"Ticks: {clock['ticks']} | Paused: {clock['paused']}",
-        f"Minutes per tick: {tick}{override}",
+        f"Time: {_formatted(ctx, ticks)} ({ticks} ticks elapsed)",
+        f"Turn count: {clock['ticks']} | Paused: {clock['paused']}",
+        f"Ticks per turn: {step}{override}",
         f"GM may change time: {gm_time_allowed(clock, ctx.adventure)}",
         f"Timers ({len(clock['timers'])}):",
     ]
     for timer in clock["timers"]:
-        repeat = f", every {timer['every']} min" if timer.get("every") else ""
+        repeat = f", every {timer['every']} ticks" if timer.get("every") else ""
         lines.append(
-            f"  - {timer.get('id')}: {timer.get('handler')}() at {timer.get('at')} min{repeat}"
+            f"  - {timer.get('id')}: {timer.get('handler')}() at {timer.get('at')} ticks{repeat}"
         )
     scripts = _time_scripts(ctx)
     lines.append(f"{TIME_TRIGGER} scripts ({len(scripts)}):")
@@ -129,10 +140,10 @@ async def tick(ctx: DebugContext) -> str:
     count = max(1, min(MAX_DEBUG_TICKS, count))
     states = dict(ctx.state.entity_states or {})
     clock = read_clock(states)
-    minutes = int(ctx.state.in_game_time or 0)
+    ticks = get_elapsed_ticks(ctx.state)
     for _ in range(count):
-        minutes, _elapsed = narration_tick(minutes, clock, ctx.adventure)
-    ctx.state.in_game_time = minutes
+        ticks, _elapsed = narration_tick(ticks, clock, ctx.adventure)
+    set_elapsed_ticks(ctx.state, ticks)
     write_clock(states, clock)
     ctx.state.entity_states = states
     flag_modified(ctx.state, "entity_states")

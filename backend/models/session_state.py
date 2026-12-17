@@ -77,3 +77,4 @@ class SessionState(Base, TimestampMixin):
     # Legacy aliases for backward compatibility during migration rollout.
     adventure_id = synonym("template_id")
     scene_id = synonym("current_scene_id")
+    elapsed_ticks = synonym("in_game_time")

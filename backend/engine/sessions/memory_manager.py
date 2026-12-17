@@ -6,6 +6,8 @@ from backend.core import prompts
 from backend.core.content_rules import content_rules_block
 from backend.engine.interaction import location_context
 from backend.engine.rules.stat_aggregator import calculate_total_stats
+from backend.engine.rules.status_effect_runtime import effect_label_of
+from backend.engine.time.adapter import TimeFormatAdapter
 from backend.models.avatar import Avatar
 
 logger = logging.getLogger(__name__)
@@ -112,62 +114,10 @@ class MemoryManager:
     def format_game_time(
         minutes: int | float, time_system: str = "calendar", time_config: Optional[dict] = None
     ) -> str:
-        """Translates total time into a formatted string based on the system (calendar, relative, or units)."""
-        time_config = time_config or {}
-
-        if time_system == "units":
-            unit_name = time_config.get("unit_name") or time_config.get("unit") or "Units"
-            initial_value = time_config.get("initial_value", 0)
-            try:
-                numeric_initial = float(initial_value)
-            except (TypeError, ValueError):
-                numeric_initial = 0.0
-            total_val = numeric_initial + float(minutes or 0)
-            formatted_val = f"{int(total_val)}" if total_val.is_integer() else f"{total_val:g}"
-            return f"{formatted_val} {unit_name}"
-
-        # Calendar with explicit start_datetime
-        if time_config.get("start_datetime"):
-            try:
-                from datetime import datetime, timedelta
-
-                raw_iso = str(time_config["start_datetime"]).strip().replace("Z", "+00:00")
-                start_dt = datetime.fromisoformat(raw_iso)
-                current_dt = start_dt + timedelta(minutes=float(minutes or 0))
-                return current_dt.strftime("%Y-%m-%d %H:%M")
-            except (TypeError, ValueError, OverflowError):
-                logger.debug(
-                    "Invalid start_datetime %r; falling back to day clock.",
-                    time_config["start_datetime"],
-                )
-
-        day_label = time_config.get("day_label", "Day")
-        try:
-            initial_day = int(time_config.get("initial_day", 1))
-        except (TypeError, ValueError):
-            initial_day = 1
-        base_minutes_of_day = 8 * 60  # default 08:00
-
-        # If there's a start_time in config, use it instead of 08:00
-        if time_config.get("start_time"):
-            try:
-                h, m = map(int, str(time_config["start_time"]).split(":"))
-                base_minutes_of_day = h * 60 + m
-            except (TypeError, ValueError):
-                pass
-
-        total_minutes = int(base_minutes_of_day + (minutes or 0))
-        days_passed = total_minutes // (24 * 60)
-        rem_minutes = total_minutes % (24 * 60)
-        current_hour = rem_minutes // 60
-        current_minute = rem_minutes % 60
-
-        if time_config.get("time_format") == "12h":
-            h12 = current_hour % 12 or 12
-            ampm = "PM" if current_hour >= 12 else "AM"
-            return f"{day_label} {initial_day + days_passed}, {h12:02d}:{current_minute:02d} {ampm}"
-
-        return f"{day_label} {initial_day + days_passed}, {current_hour:02d}:{current_minute:02d}"
+        """Translates internal ticks into a formatted string based on the system (calendar, relative, units, custom_units)."""
+        return TimeFormatAdapter.format_ticks(
+            minutes, time_system=time_system, time_config=time_config
+        )
 
     @staticmethod
     def build_static_prompt(
@@ -202,7 +152,18 @@ class MemoryManager:
         return static_prompt
 
     @staticmethod
-    def build_character_sheet(avatar: Avatar) -> dict:
+    def build_character_sheet(
+        avatar: Avatar,
+        status_catalog: Optional[dict[str, dict[str, Any]]] = None,
+    ) -> dict:
+        projected_effects = [
+            (
+                f"{effect_label_of(e, status_catalog)} (x{int(e.get('stacks', 1) or 1)})"
+                if isinstance(e, dict) and int(e.get("stacks", 1) or 1) > 1
+                else effect_label_of(e, status_catalog)
+            )
+            for e in (avatar.status_effects or [])
+        ]
         character_sheet = {
             "name": avatar.name,
             "role": getattr(avatar, "role", None),
@@ -210,12 +171,12 @@ class MemoryManager:
             "hp": avatar.hp,
             "stamina": avatar.stamina,
             "mana": avatar.mana,
-            "stats": calculate_total_stats(avatar),
+            "stats": calculate_total_stats(avatar, status_catalog=status_catalog),
             "equipment": MemoryManager._project_equipment(avatar.equipment),
             "inventory": [
                 MemoryManager._project_inventory_item(i) for i in (avatar.inventory or [])
             ],
-            "status_effects": avatar.status_effects,
+            "status_effects": projected_effects,
         }
         return MemoryManager._prune_payload(character_sheet)
 
@@ -233,6 +194,7 @@ class MemoryManager:
         scene_map: Optional[dict[str, str]] = None,
         hidden_entities: Optional[list] = None,
         region: str = "",
+        status_catalog: Optional[dict[str, dict[str, Any]]] = None,
     ) -> str:
         """
         Builds the volatile CURRENT STATE block (time, location, NPCs, character sheet).
@@ -249,5 +211,7 @@ class MemoryManager:
             hidden_entities_context=location_context.build_hidden_entities_context(
                 hidden_entities, for_narration=location_detail_level == "full"
             ),
-            sheet_json=MemoryManager._compact_json(MemoryManager.build_character_sheet(avatar)),
+            sheet_json=MemoryManager._compact_json(
+                MemoryManager.build_character_sheet(avatar, status_catalog=status_catalog)
+            ),
         )

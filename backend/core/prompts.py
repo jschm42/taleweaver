@@ -355,7 +355,10 @@ _GM_MECHANICS_SHARED_RULES = (
     "NPCS: Use `updated_entities` for NPC stats, `spatial_position` within the scene, and condition `notes` (e.g. 'is badly hurt'). "
     "Move movable NPCs (respecting `allowed_scenes`) with `moved_entities` (`to_scene_id`, `to_spatial_position`); stationary NPCs never leave. "
     "`new_status_effects` is strictly for the PROTAGONIST's condition (e.g. 'Poisoned').\n"
-    "TIME: The engine advances a base amount of time after every narrated player message. Use `extra_time_minutes` for prolonged actions (thorough search, crafting, resting); use `time_override_minutes` or `start_datetime_override` only for calendar jumps. Never set time fields when the CURRENT STATE says TIME CONTROL: LOCKED.\n"
+    "TIME: The engine advances a base amount of time after every narrated player message. "
+    "Use `extra_time_minutes` for prolonged actions (or `extra_time_units` when TIME SCALE specifies custom units); "
+    "use `time_override_minutes`, `time_override_units`, or `start_datetime_override` only for time jumps. "
+    "Never set time fields when the CURRENT STATE says TIME CONTROL: LOCKED.\n"
     "AWARDS: If an award from AVAILABLE AWARDS is earned, return its key in `earned_award_keys` (once per session; only provided keys).\n"
     "NOTES & WORLD MEMORIES: Use `remember_notes`, `forget_notes`, or `clear_notes: true` for persistent facts. "
     "Record real turning points in `new_world_memories` (`description`: one short English sentence, `emotion`, `scope`: 'local' or 'global'; `npc_id` only when it concerns one character, it is then shown only while that character is present). "
@@ -1185,7 +1188,8 @@ Output is expected to be a strict JSON action object. Variables are pre-formatte
 # (adventure gm_time_control off, tw.time.allow_gm_time(False) or a paused clock).
 GM_TIME_LOCKED_NOTE = (
     "\nTIME CONTROL: LOCKED. The in-game time is managed by the engine only: leave "
-    "`extra_time_minutes`, `time_override_minutes` and `start_datetime_override` empty."
+    "`extra_time_minutes`, `extra_time_units`, `time_override_minutes`, `time_override_units` "
+    "and `start_datetime_override` empty."
 )
 
 # Appended to the Pass 2 system prompt while the player keeps the protagonist silent

@@ -338,6 +338,7 @@ def _check_entities(entities: list[dict[str, Any]]) -> list[ValidationFinding]:
                 "on_success_script",
                 "on_failure_script",
                 "on_interact_script",
+                "on_consume_script",
             ):
                 code = ent.get(field) or meta_dict.get(field)
                 findings.extend(
@@ -535,6 +536,31 @@ def _check_awards(awards: Any) -> list[ValidationFinding]:
     return findings
 
 
+_STATUS_EFFECT_SCRIPT_FIELDS = (
+    "on_apply_script",
+    "on_tick_script",
+    "on_expire_script",
+    "on_cure_script",
+)
+
+
+def _check_status_effects(status_effects: Any) -> list[ValidationFinding]:
+    if not isinstance(status_effects, list):
+        return []
+    findings: list[ValidationFinding] = []
+    for effect in status_effects:
+        if not isinstance(effect, dict):
+            continue
+        eid = str(effect.get("id") or "?").strip() or "?"
+        loc = f"status_effect:{eid}"
+        extra = {"scope": "status_effect", "status_effect_id": eid}
+        for field in _STATUS_EFFECT_SCRIPT_FIELDS:
+            findings.extend(
+                _validate_script_code(effect.get(field), field, location=loc, extra_context=extra)
+            )
+    return findings
+
+
 def check_scripts_and_guards(
     payload: dict[str, Any],
     adventure: Optional[dict[str, Any]] = None,
@@ -563,6 +589,14 @@ def check_scripts_and_guards(
     sequences = adv.get("sequences") or payload.get("sequences") or []
     quests = adv.get("quests") or payload.get("quests") or []
     awards = adv.get("awards") or payload.get("awards") or []
+    manifest = adv.get("original_manifest")
+    manifest_dict = manifest if isinstance(manifest, dict) else {}
+    status_effects = (
+        adv.get("status_effects")
+        or payload.get("status_effects")
+        or manifest_dict.get("status_effects")
+        or []
+    )
 
     findings: list[ValidationFinding] = []
     findings.extend(_check_adventure_level(adv, payload))
@@ -574,6 +608,7 @@ def check_scripts_and_guards(
     findings.extend(_check_sequences(sequences))
     findings.extend(_check_quests(quests))
     findings.extend(_check_awards(awards))
+    findings.extend(_check_status_effects(status_effects))
     init_script = _init_script(adv, payload)
     helpers = tuple(block.code for block in helper_blocks(scs, sequences))
     findings.extend(

@@ -75,6 +75,7 @@ _ADVENTURE_DETAIL_SECTIONS = frozenset(
         "quests",
         "awards",
         "scripts",
+        "status_effects",
         "cutscenes",
         "audio_tracks",
         "sections",
@@ -337,6 +338,9 @@ async def get_adventure_summary(db: AsyncSession, template_id: str) -> dict[str,
         "scripts": [
             f"{s.get('id')} ({s.get('trigger')})" for s in (adventure.get("scripts") or [])
         ],
+        "status_effects": [
+            e.get("id") for e in (adventure.get("status_effects") or []) if isinstance(e, dict)
+        ],
         "quests": [q.get("id") for q in (adventure.get("quests") or [])],
         "cutscenes": [c.get("id") for c in (adventure.get("cutscenes") or [])],
         "audio_tracks": [t.get("id") for t in (adventure.get("audio_tracks") or [])],
@@ -402,6 +406,8 @@ def _section_slice(data: dict[str, Any], section: str) -> dict[str, Any]:
     header = {"id": adventure.get("id"), "title": adventure.get("title")}
     if section in ("adventure", "protagonist", "scenes", "npcs", "objects", "exits"):
         return {"adventure": header, section: data.get(section)}
+    if section == "status_effects":
+        return {"adventure": header, "status_effects": adventure.get("status_effects") or []}
     adv_key = "world_sections" if section == "sections" else section
     return {"adventure": header, section: adventure.get(adv_key)}
 

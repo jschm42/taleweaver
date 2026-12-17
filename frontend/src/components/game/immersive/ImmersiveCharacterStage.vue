@@ -23,6 +23,7 @@ import { STAT_POPUP_STAGGER_MS, useStatChangePopups } from './useStatChangePopup
 import { STAGE_TWO_COLUMN_MIN, useStageDensity } from './useStageDensity'
 import { isDefeated, isStageCompanion, orderStageCast } from './stageCastOrder'
 import type { StageDensity } from './useStageDensity'
+import { normalizeStatusList, statusBadgeTitle } from '@/utils/statusEffects'
 
 const props = defineProps<{
   npcs: any[]
@@ -326,6 +327,31 @@ function cardTitle(npc: any): string | undefined {
           title="Defeated"
         >
           <i class="ra ra-skull"></i>
+        </div>
+
+        <!-- Active Status Effect Pills -->
+        <div
+          v-if="normalizeStatusList(npc.status_effects).length && cardDensity(npc) !== 'mini'"
+          class="absolute top-1.5 left-1.5 right-1.5 z-20 flex flex-wrap gap-1 pointer-events-none"
+        >
+          <span
+            v-for="eff in normalizeStatusList(npc.status_effects).slice(0, 2)"
+            :key="eff.key"
+            :title="statusBadgeTitle(eff)"
+            class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-bold text-white bg-slate-950/85 border backdrop-blur-sm shadow-sm max-w-full"
+            :style="{ borderColor: `${eff.color}99` }"
+          >
+            <span class="w-1.5 h-1.5 rounded-full shrink-0" :style="{ backgroundColor: eff.color }"></span>
+            <span class="truncate max-w-[68px]">{{ eff.name }}</span>
+            <span v-if="eff.stacks > 1" class="font-mono text-[8px] opacity-90">x{{ eff.stacks }}</span>
+            <span v-if="eff.remainingLabel" class="font-mono text-[8px] opacity-80">{{ eff.remainingLabel }}</span>
+          </span>
+          <span
+            v-if="normalizeStatusList(npc.status_effects).length > 2"
+            class="inline-flex items-center rounded px-1 py-0.5 text-[8px] font-mono font-bold text-slate-200 bg-slate-950/85 border border-slate-700/70"
+          >
+            +{{ normalizeStatusList(npc.status_effects).length - 2 }}
+          </span>
         </div>
 
         <!-- Name & Role Overlay with Gradient & Strong Shadow (role only on full cards) -->

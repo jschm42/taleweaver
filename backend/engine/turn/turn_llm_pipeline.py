@@ -14,15 +14,18 @@ from backend.engine.conversations.relations import relations_prompt_block
 from backend.engine.party.party_prompt import companion_prompt_block
 from backend.engine.rules.container_contents import contained_item_ids
 from backend.engine.rules.crafting_recipes import is_recipe
-from backend.engine.rules.game_clock import gm_time_allowed, read_clock
+from backend.engine.rules.game_clock import get_elapsed_ticks, gm_time_allowed, read_clock
 from backend.engine.rules.npc_memory import npc_memory_prompt_block
 from backend.engine.rules.soft_rules import (
     build_soft_rules_prompt_block,
     fired_counts,
     sequence_soft_rules,
 )
+from backend.engine.rules.status_effect_presenter import status_effects_prompt_block
+from backend.engine.rules.status_effect_runtime import get_status_catalog
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.memory_manager import MemoryManager
+from backend.engine.time.adapter import gm_time_scale_note
 from backend.engine.turn.gm_context import build_gm_static_context
 from backend.engine.turn.turn_context_helpers import (
     TECHNICAL_TURN_INSTRUCTION,
@@ -216,6 +219,7 @@ class TurnLlmContextBuilder:
         """Returns the (mechanics, narration) CURRENT STATE blocks."""
         state = self.manager.state
         adventure = self.manager.adventure
+        status_catalog = get_status_catalog(adventure, state.entity_states)
         state_kwargs: dict[str, Any] = {
             "current_scene": world.current_scene,
             "entities": visible,
@@ -230,6 +234,7 @@ class TurnLlmContextBuilder:
                 getattr(adventure, "world_sections", None),
                 getattr(world.current_scene, "section_id", None),
             ),
+            "status_catalog": status_catalog,
         }
         mechanics_state_block = MemoryManager.build_state_block(
             self.manager.avatar,
@@ -239,6 +244,10 @@ class TurnLlmContextBuilder:
         )
         if not gm_time_allowed(read_clock(state.entity_states), adventure):
             mechanics_state_block += prompts.GM_TIME_LOCKED_NOTE
+        else:
+            mechanics_state_block += gm_time_scale_note(
+                state_kwargs["time_system"], state_kwargs["time_config"]
+            )
         # Keep off-scene NPC metadata out of narration context to avoid
         # unintended dialogue from NPCs that are not physically present.
         narration_state_block = MemoryManager.build_state_block(
@@ -248,6 +257,16 @@ class TurnLlmContextBuilder:
             **state_kwargs,
         )
         scene_labels = {str(s.id): str(s.label or s.id) for s in world.all_scenes}
+        status_block = status_effects_prompt_block(
+            self.manager.avatar.status_effects,
+            status_catalog,
+            get_elapsed_ticks(state),
+            time_system=state_kwargs["time_system"],
+            time_config=state_kwargs["time_config"],
+        )
+        if status_block:
+            mechanics_state_block += f"\n\n{status_block}\n"
+            narration_state_block += f"\n\n{status_block}\n"
         companion_args = (state.entity_states or {}, world.all_entities, state.current_scene_id)
         mechanics_state_block += companion_prompt_block(
             *companion_args, scene_labels, for_mechanics=True

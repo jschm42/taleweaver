@@ -139,6 +139,12 @@ function emptyEditForm() {
     effects_hp: 0,
     effects_stamina: 0,
     effects_mana: 0,
+    apply_status_effects: [] as any[],
+    cure_status_effects: [] as string[],
+    cure_categories: [] as string[],
+    cure_tags: [] as string[],
+    on_consume_script: '',
+    on_consume_text: '',
     stat_modifier_strength: 0,
     stat_modifier_dexterity: 0,
     stat_modifier_intelligence: 0,
@@ -317,6 +323,12 @@ function openCreateNpc(targetSceneId?: string) {
     effects_hp: 0,
     effects_stamina: 0,
     effects_mana: 0,
+    apply_status_effects: [] as any[],
+    cure_status_effects: [] as string[],
+    cure_categories: [] as string[],
+    cure_tags: [] as string[],
+    on_consume_script: '',
+    on_consume_text: '',
     stat_modifier_strength: 0,
     stat_modifier_dexterity: 0,
     stat_modifier_intelligence: 0,
@@ -398,6 +410,12 @@ function handleItemTypeSelected(itemType: string, isFixed = false, preselectedSl
     effects_hp: 0,
     effects_stamina: 0,
     effects_mana: 0,
+    apply_status_effects: [] as any[],
+    cure_status_effects: [] as string[],
+    cure_categories: [] as string[],
+    cure_tags: [] as string[],
+    on_consume_script: '',
+    on_consume_text: '',
     stat_modifier_strength: 0,
     stat_modifier_dexterity: 0,
     stat_modifier_intelligence: 0,
@@ -918,7 +936,8 @@ async function fetchAdventure() {
     form.value.max_memory_turns = typeof data.max_memory_turns === 'number' ? data.max_memory_turns : 10
     form.value.clock_enabled = data.clock_enabled ?? false
     form.value.fast_travel_enabled = data.fast_travel_enabled !== false
-    form.value.time_system = data.time_system === 'units' ? 'units' : 'relative'
+    form.value.time_system =
+      data.time_system === 'units' || data.time_system === 'custom_units' ? 'units' : 'relative'
     form.value.time_config = data.time_config && typeof data.time_config === 'object'
       ? { ...data.time_config }
       : { start_time: '08:00', day_label: 'Day', initial_day: 1, time_format: '24h', unit_name: 'Blobs', initial_value: 0 }
@@ -1176,6 +1195,20 @@ function loadEntityEditor(type: string, id: string, currentName: string, current
     effects_hp: selectedObject?.effects?.hp || metadata?.effects?.hp || 0,
     effects_stamina: selectedObject?.effects?.stamina || metadata?.effects?.stamina || 0,
     effects_mana: selectedObject?.effects?.mana || metadata?.effects?.mana || 0,
+    apply_status_effects: Array.isArray(selectedObject?.apply_status_effects ?? metadata?.apply_status_effects)
+      ? JSON.parse(JSON.stringify(selectedObject?.apply_status_effects ?? metadata.apply_status_effects))
+      : [],
+    cure_status_effects: Array.isArray(selectedObject?.cure_status_effects ?? metadata?.cure_status_effects)
+      ? [...(selectedObject?.cure_status_effects ?? metadata.cure_status_effects)]
+      : [],
+    cure_categories: Array.isArray(selectedObject?.cure_categories ?? metadata?.cure_categories)
+      ? [...(selectedObject?.cure_categories ?? metadata.cure_categories)]
+      : [],
+    cure_tags: Array.isArray(selectedObject?.cure_tags ?? metadata?.cure_tags)
+      ? [...(selectedObject?.cure_tags ?? metadata.cure_tags)]
+      : [],
+    on_consume_script: selectedObject?.on_consume_script || metadata?.on_consume_script || '',
+    on_consume_text: selectedObject?.on_consume_text || metadata?.on_consume_text || '',
     stat_modifier_strength: selectedObject?.stat_modifier_strength ?? metadata?.stat_modifier_strength ?? 0,
     stat_modifier_dexterity: selectedObject?.stat_modifier_dexterity ?? metadata?.stat_modifier_dexterity ?? 0,
     stat_modifier_intelligence: selectedObject?.stat_modifier_intelligence ?? metadata?.stat_modifier_intelligence ?? 0,
@@ -1649,6 +1682,12 @@ async function saveEntityText(data: any) {
       on_craft_failure_text: editEntityContext.value.type === 'object' ? data.on_craft_failure_text : undefined,
       on_read_script: editEntityContext.value.type === 'object' ? data.on_read_script : undefined,
       on_read_text: editEntityContext.value.type === 'object' ? data.on_read_text : undefined,
+      apply_status_effects: editEntityContext.value.type === 'object' ? data.apply_status_effects : undefined,
+      cure_status_effects: editEntityContext.value.type === 'object' ? data.cure_status_effects : undefined,
+      cure_categories: editEntityContext.value.type === 'object' ? data.cure_categories : undefined,
+      cure_tags: editEntityContext.value.type === 'object' ? data.cure_tags : undefined,
+      on_consume_script: editEntityContext.value.type === 'object' ? data.on_consume_script : undefined,
+      on_consume_text: editEntityContext.value.type === 'object' ? data.on_consume_text : undefined,
       // The backend only keeps these for WEAPON items.
       ...(editEntityContext.value.type === 'object' && String(data.item_type || '').toUpperCase() === 'WEAPON'
         ? weaponPayload(data.weapon_config)

@@ -44,6 +44,7 @@ from backend.engine.cutscenes.transfer import imported_cutscenes
 from backend.engine.media.image_prompt_context import clean_appearance
 from backend.engine.rules.item_logic import normalize_equipment_keys
 from backend.engine.rules.sequence_walkthrough import apply_legacy_walkthrough
+from backend.engine.rules.status_effects import normalize_status_effects
 from backend.engine.world.sections import manifest_sections
 from backend.engine.world.world_generator import WorldGenerator
 from backend.engine.world.world_map_layout import imported_map_layout
@@ -335,6 +336,9 @@ class AdventureTemplateImporter:
                     ),
                     quests=adv_data.get("quests") or manifest_data.get("quests", []),
                     awards=adv_data.get("awards") or manifest_data.get("awards", []),
+                    status_effects=normalize_status_effects(
+                        manifest_data.get("status_effects") or adv_data.get("status_effects")
+                    ),
                     min_scenes=(
                         int(adv_data["min_scenes"])
                         if adv_data.get("min_scenes") is not None
@@ -548,6 +552,7 @@ class AdventureTemplateImporter:
                     "sequences": deepcopy(new_template.sequences or []),
                     "quests": manifest_data.get("quests") or adv_data.get("quests", []),
                     "awards": manifest_data.get("awards") or adv_data.get("awards", []),
+                    "status_effects": deepcopy(new_template.status_effects or []),
                     "teaser": manifest_data.get("teaser") or adv_data.get("teaser"),
                     "cover_appearance": manifest_data.get("cover_appearance")
                     or adv_data.get("cover_appearance"),
@@ -721,6 +726,9 @@ class AdventureTemplateImporter:
             npc_conversations=normalize_conversation_settings(old_adv.get("npc_conversations")),
             quests=old_adv.get("quests", []),
             awards=old_adv.get("awards", []),
+            status_effects=normalize_status_effects(
+                data.get("status_effects") or old_adv.get("status_effects")
+            ),
             original_manifest=old_adv.get("original_manifest"),
             plot=old_adv.get("plot"),
             rules=old_adv.get("rules"),
@@ -878,6 +886,7 @@ class AdventureTemplateImporter:
                         "selected_image_styles": deepcopy(new_template.selected_image_styles or []),
                         "quests": deepcopy(new_template.quests or []),
                         "awards": deepcopy(new_template.awards or []),
+                        "status_effects": deepcopy(new_template.status_effects or []),
                         "plot": new_template.plot,
                         "rules": new_template.rules,
                         "intro_text": new_template.intro_text,
@@ -987,6 +996,9 @@ class AdventureTemplateImporter:
             ),
             quests=adv_meta.get("quests") or manifest.get("quests") or [],
             awards=adv_meta.get("awards") or manifest.get("awards") or [],
+            status_effects=normalize_status_effects(
+                manifest.get("status_effects") or adv_meta.get("status_effects")
+            ),
             original_manifest=manifest,
             plot=adv_meta.get("plot") or manifest.get("plot"),
             rules=adv_meta.get("rules") or manifest.get("rules"),

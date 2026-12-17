@@ -19,6 +19,10 @@ from backend.engine.manifest_apply.visuals import (
     uses_advanced_model,
 )
 from backend.engine.media.image_prompt_context import build_object_image_prompt, clean_appearance
+from backend.engine.rules.status_effects import (
+    CONSUMABLE_STATUS_FIELDS,
+    extract_consumable_status_fields,
+)
 from backend.models.world_entity import WorldEntity
 from backend.utils.text_utils import slugify
 
@@ -228,7 +232,18 @@ def _container_switch_metadata(obj: dict[str, Any], metadata: dict[str, Any]) ->
     }
 
 
+def _consumable_metadata(obj: dict[str, Any], metadata: dict[str, Any]) -> None:
+    extracted = extract_consumable_status_fields(obj, metadata)
+    for key in CONSUMABLE_STATUS_FIELDS:
+        val = extracted.get(key)
+        if val:
+            metadata[key] = val
+        else:
+            metadata.pop(key, None)
+
+
 _TYPE_METADATA: dict[str, Callable[[dict[str, Any], dict[str, Any]], None]] = {
+    "CONSUMABLE": _consumable_metadata,
     "WEAPON": _weapon_metadata,
     "READABLE": _readable_metadata,
     "CONTAINER": _container_metadata,

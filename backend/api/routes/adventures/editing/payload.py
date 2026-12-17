@@ -30,6 +30,10 @@ from backend.engine.conversations.npc_fields import conversation_fields
 from backend.engine.interaction.location_context import normalize_npc_type
 from backend.engine.media.media_engine import MediaEngine
 from backend.engine.rules.npc_memory import memory_slots
+from backend.engine.rules.status_effects import (
+    CONSUMABLE_STATUS_LIST_FIELDS,
+    extract_consumable_status_fields,
+)
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.world.scene_fields import SCENE_SCRIPT_FIELDS
 from backend.models.adventure_template import AdventureTemplate
@@ -76,6 +80,8 @@ _OBJECT_METADATA_FIELDS = (
     "on_equip_text",
     "on_unequip_script",
     "on_unequip_text",
+    "on_consume_script",
+    "on_consume_text",
 )
 # NPC trigger fields live in metadata_json; the editor form reads them flat. Without them the
 # form opened empty and saving the NPC wiped its scripts.
@@ -158,6 +164,8 @@ def _object_extras(entity: WorldEntity) -> dict[str, Any]:
     locked = metadata_json.get("locked")
     if not isinstance(locked, bool):
         locked = any(metadata_json.get(k) for k in _LOCK_KEYS)
+    consumable = extract_consumable_status_fields({}, metadata_json)
+    is_consumable = str(entity.item_type or "").upper() == "CONSUMABLE"
     return {
         "stats": {
             label: getattr(entity, col)
@@ -165,6 +173,11 @@ def _object_extras(entity: WorldEntity) -> dict[str, Any]:
             if getattr(entity, col)
         },
         **_text_fields(metadata_json, _OBJECT_METADATA_FIELDS),
+        **{
+            key: consumable[key]
+            for key in CONSUMABLE_STATUS_LIST_FIELDS
+            if is_consumable or consumable[key]
+        },
         "locked": locked,
         "quest_item": metadata_json.get("quest_item") is True,
         "min_items": metadata_json.get("min_items"),

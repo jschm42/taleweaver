@@ -10,6 +10,14 @@ export type TimeConfig = Record<string, unknown> & {
   initial_day?: number
   time_format?: '24h' | '12h'
   unit_name?: string
+  unit_name_plural?: string
+  sub_unit_name?: string
+  sub_unit_plural?: string
+  ticks_per_unit?: number
+  display_mode?: 'mixed' | 'decimal'
+  ticks_per_turn?: number
+  max_ticks_per_turn?: number
+  initial_ticks?: number
   initial_value?: number
   calendar_pacing_value?: number | null
   calendar_pacing_unit?: string
@@ -43,7 +51,8 @@ function inLargestUnit(minutes: number): number {
   return minutes
 }
 
-export const isUnitsSystem = (form: TimeForm): boolean => form.time_system === 'units'
+export const isUnitsSystem = (form: TimeForm): boolean =>
+  form.time_system === 'units' || form.time_system === 'custom_units'
 
 export function pacingUnit(form: TimeForm): string {
   return form.time_config?.calendar_pacing_unit || 'Minutes'

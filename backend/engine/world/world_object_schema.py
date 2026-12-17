@@ -6,6 +6,7 @@ from pydantic import Field
 
 from backend.engine.world.combat_profile_schemas import WeaponEffectSchema
 from backend.engine.world.schema_base import WorldBaseSchema
+from backend.engine.world.status_effect_schema import ConsumableApplyStatusSchema
 from backend.engine.world.switch_schemas import (
     SwitchOutcomeSchema,
     SwitchStateLabelSchema,
@@ -118,6 +119,30 @@ class WorldObjectSchema(WorldBaseSchema):
     hp_change: int = Field(0, description="HP restoration or damage when consumed. Use 0 if none.")
     stamina_change: int = Field(0, description="Stamina restoration when consumed. Use 0 if none.")
     mana_change: int = Field(0, description="Mana restoration when consumed. Use 0 if none.")
+    apply_status_effects: list[ConsumableApplyStatusSchema] = Field(
+        default_factory=list,
+        description="Only for CONSUMABLE items: declarative status effects applied when consumed.",
+    )
+    cure_status_effects: list[str] = Field(
+        default_factory=list,
+        description="Only for CONSUMABLE items: exact status effect IDs cured when consumed.",
+    )
+    cure_categories: list[str] = Field(
+        default_factory=list,
+        description="Only for CONSUMABLE items: status categories cured when consumed (e.g. ['poison'], ['all']).",
+    )
+    cure_tags: list[str] = Field(
+        default_factory=list,
+        description="Only for CONSUMABLE items: cure tags matched against status effect cure_tags (e.g. ['antidote']).",
+    )
+    on_consume_script: Optional[str] = Field(
+        default="",
+        description="Only for CONSUMABLE items: optional script executed when consumed. Use empty string for none.",
+    )
+    on_consume_text: Optional[str] = Field(
+        default="",
+        description="Only for CONSUMABLE items: optional text output when consumed. Use empty string for none.",
+    )
 
     inventory: list[str] = Field(
         default_factory=list,

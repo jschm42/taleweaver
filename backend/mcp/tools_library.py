@@ -34,6 +34,7 @@ _OP_FIELDS_FALLBACK = {
     "delete_exit": ["exit_id"],
     "delete_entity": ["entity_id"],
     "delete_script": ["script_id"],
+    "delete_status_effect": ["effect_id"],
     "delete_quest": ["quest_id"],
     "delete_award": ["award_key"],
 }
@@ -73,7 +74,7 @@ class AdventureDetailsInput(BaseModel):
     )
     section: Optional[str] = Field(
         default=None,
-        description="Optional section: adventure, protagonist, scenes, npcs, objects, exits, quests, awards, scripts, cutscenes, audio_tracks, sections.",
+        description="Optional section: adventure, protagonist, scenes, npcs, objects, exits, quests, awards, scripts, status_effects, cutscenes, audio_tracks, sections.",
     )
     compact: bool = Field(
         default=True, description="Omit empty fields and internal bookkeeping keys."
@@ -237,7 +238,7 @@ def register_library_tools() -> None:
     mcp_registry.register_tool(
         ToolSpec(
             name="get_adventure_summary",
-            description="Get a compact ID index of an adventure's scenes, exits, NPCs, objects, scripts, quests, and regions.",
+            description="Get a compact ID index of an adventure's scenes, exits, NPCs, objects, scripts, status effects, quests, and regions.",
             feature="read_adventures",
             input_model=AdventureIdentifierInput,
             handler=_tool_get_adventure_summary,

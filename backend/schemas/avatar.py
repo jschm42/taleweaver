@@ -20,7 +20,7 @@ class AvatarBase(BaseModel):
     stats: Optional[dict[str, Any]] = None
     inventory: Optional[list[dict[str, Any]]] = None
     equipment: Optional[dict[str, Any]] = None
-    status_effects: Optional[list[str]] = None
+    status_effects: Optional[list[Any]] = None
 
 
 class AvatarCreate(AvatarBase):
@@ -41,7 +41,7 @@ class AvatarUpdate(BaseModel):
     stats: Optional[dict[str, Any]] = None
     inventory: Optional[list[dict[str, Any]]] = None
     equipment: Optional[dict[str, Any]] = None
-    status_effects: Optional[list[str]] = None
+    status_effects: Optional[list[Any]] = None
 
 
 class AvatarInDBBase(AvatarBase):

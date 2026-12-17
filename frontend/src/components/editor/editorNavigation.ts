@@ -5,7 +5,7 @@
 import { computed, defineAsyncComponent, type Component, type ComputedRef } from 'vue'
 import {
   Award, BookOpen, Brain, Clapperboard, Clock, Cog, Feather, Globe2, Image, Map, MapPin, MessagesSquare, Music, Package, Palette, Scroll,
-  ScrollText, ShieldCheck, Sparkles, User, Users, Workflow,
+  ScrollText, ShieldCheck, Sparkles, User, Users, Workflow, Activity,
 } from 'lucide-vue-next'
 import type { WorkbenchNavGroup } from '@/components/workbench/WorkbenchNav.vue'
 import type { EditorContext } from '@/composables/editor/editorContext'
@@ -27,6 +27,7 @@ export const EDITOR_PAGES: Record<string, Component> = {
   scripts: page(() => import('@/components/editor/pages/ScriptsPage.vue')),
   triggers: page(() => import('@/components/editor/pages/TriggersPage.vue')),
   time: page(() => import('@/components/editor/pages/TimePage.vue')),
+  status_effects: page(() => import('@/components/editor/pages/StatusEffectsPage.vue')),
   memory: page(() => import('@/components/editor/pages/MemoryPage.vue')),
   conversations: page(() => import('@/components/editor/pages/ConversationsPage.vue')),
   dynamic: page(() => import('@/components/editor/pages/DynamicPage.vue')),
@@ -73,6 +74,7 @@ export function useEditorNavigation(editor: EditorContext): EditorNavigation {
         { id: 'scripts', label: 'Scripts', icon: ScrollText },
         { id: 'triggers', label: 'Trigger overview', icon: Workflow },
         { id: 'time', label: 'Time & pacing', icon: Clock },
+        { id: 'status_effects', label: 'Status effects', icon: Activity, badge: count((editor.adventure as Record<string, any> | null)?.status_effects) },
         { id: 'memory', label: 'Memory', icon: Brain },
         { id: 'conversations', label: 'NPC conversations', icon: MessagesSquare },
         { id: 'dynamic', label: 'Dynamic generator', icon: Sparkles },
