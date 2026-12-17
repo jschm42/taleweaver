@@ -1,10 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Upload } from 'lucide-vue-next'
 import { hasAnyScript } from '@/utils/editor_utils'
 import type { WorldSection } from '@/services/sectionService'
+import UiButton from '@/components/ui/UiButton.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
+import UiField from '@/components/ui/UiField.vue'
+import UiInput from '@/components/ui/UiInput.vue'
+import UiSegmented from '@/components/ui/UiSegmented.vue'
+import UiSelect from '@/components/ui/UiSelect.vue'
 import PlaceFilterBar from '@/components/editor/filters/PlaceFilterBar.vue'
 import { groupsByScene, placeKey, sectionMapOf, usePlaceFilter } from '@/components/editor/filters/placeFilter'
+import { itemTypeOptions, matchesItem, useItemList, type ItemView, type TileSize } from '@/components/editor/items/itemList'
+import ItemTable from '@/components/editor/items/ItemTable.vue'
+import ItemTileSection from '@/components/editor/items/ItemTileSection.vue'
 import ItemTile from './ItemTile.vue'
 
 interface SceneOption {
@@ -132,7 +141,7 @@ const textLogHover = (obj: any) => ({
   stats: {},
 })
 
-// Region and scene filter of the four item sections (constructables are never in a scene).
+// Region and scene filter of the world items (constructables are never in a scene).
 const worldItems = computed(() => [...props.editorTextLogs, ...props.editorContainers, ...props.editorSwitches, ...props.editorObjects])
 const placeFilter = usePlaceFilter({
   memoryKey: () => `items:${props.adventureId || ''}`,
@@ -141,196 +150,138 @@ const placeFilter = usePlaceFilter({
   groups: () => groupsByScene(worldItems.value, props.editorScenes),
 })
 
-const filteredTextLogs = computed(() => filterByScene(props.editorTextLogs))
-const filteredContainers = computed(() => filterByScene(props.editorContainers))
-const filteredSwitches = computed(() => filterByScene(props.editorSwitches))
-const filteredObjects = computed(() => filterByScene(props.editorObjects))
-const constructables = computed(() => props.editorConstructables || [])
+const { search, type, view, size } = useItemList(props.adventureId || '')
+const viewOptions: { value: ItemView; label: string }[] = [
+  { value: 'tiles', label: 'Tiles' },
+  { value: 'table', label: 'Table' },
+]
+const sizeOptions: { value: TileSize; label: string }[] = [
+  { value: 'sm', label: 'Small' },
+  { value: 'md', label: 'Medium' },
+  { value: 'lg', label: 'Large' },
+]
 
-const filteredTotal = computed(
-  () =>
-    filteredTextLogs.value.length +
-    filteredContainers.value.length +
-    filteredSwitches.value.length +
-    filteredObjects.value.length +
-    constructables.value.length,
-)
-const unfilteredTotal = computed(
-  () =>
-    props.editorTextLogs.length +
-    props.editorContainers.length +
-    props.editorSwitches.length +
-    props.editorObjects.length +
-    constructables.value.length,
-)
-const isFilterActive = computed(() => placeFilter.isActive.value)
-const knownSceneKeys = computed(() => new Set((props.editorScenes || []).map((s) => placeKey(s.id))))
+const allItems = computed(() => [...worldItems.value, ...(props.editorConstructables || [])])
+const typeOptions = computed(() => itemTypeOptions(allItems.value))
+// A remembered type whose last item is gone counts as "all types".
+const activeType = computed(() => (typeOptions.value.some((o) => o.value === type.value) ? type.value : ''))
+const isSearching = computed(() => Boolean(search.value.trim() || activeType.value))
+const sceneNames = computed(() => new Map((props.editorScenes || []).map((s) => [placeKey(s.id), s.name || s.label || s.id])))
 
-function filterByScene(items: any[]): any[] {
-  if (!isFilterActive.value) return items
-  return items.filter((it) => {
-    const sceneId = knownSceneKeys.value.has(placeKey(it?.current_scene_id)) ? it.current_scene_id : null
-    return placeFilter.matches(sceneId)
-  })
+function sceneName(sceneId: string | null | undefined): string {
+  return sceneNames.value.get(placeKey(sceneId)) ?? 'Unassigned'
+}
+
+function inPlace(item: any): boolean {
+  return placeFilter.matches(sceneNames.value.has(placeKey(item?.current_scene_id)) ? item.current_scene_id : null)
+}
+
+interface ItemGroup {
+  /** Batch image kind of the editor. */
+  kind: string
+  title: string
+  items: any[]
+  shown: any[]
+  accentClass: string
+  inWorld: boolean
+  badges: (obj: any) => Array<{ label: string; class: string }>
+}
+
+function group(kind: string, title: string, items: any[], accentClass: string, badges: ItemGroup['badges']): ItemGroup {
+  const inWorld = kind !== 'constructable'
+  const shown = items.filter((item) => matchesItem(item, search.value.trim(), activeType.value) && (!inWorld || inPlace(item)))
+  return { kind, title, items, shown, accentClass, inWorld, badges }
+}
+
+const groups = computed(() => [
+  group('text-log', 'Text logs', props.editorTextLogs, 'border-cyan-500/20', () => LOG_BADGE),
+  group('container', 'Containers', props.editorContainers, 'border-amber-500/20', containerBadges),
+  group('switch', 'Switches', props.editorSwitches, 'border-lime-500/20', () => SWITCH_BADGE),
+  group('object', 'Mystical objects', props.editorObjects, 'border-white/5', objectBadges),
+  group('constructable', 'Constructables', props.editorConstructables || [], 'border-orange-500/20', () => CONSTRUCTABLE_BADGE),
+])
+const shownItems = computed(() => groups.value.flatMap((g) => g.shown))
+
+function marksOf(obj: any): string[] {
+  return [
+    ...(obj.is_hidden && obj.item_type !== 'CONSTRUCTABLE' ? ['Hidden'] : []),
+    ...(isContainerLocked(obj) || isItemLocked(obj) ? ['Locked'] : []),
+    ...(hasScript(obj) ? ['Scripts'] : []),
+  ]
+}
+
+function showsStatsDot(kind: string, obj: any): boolean {
+  return kind === 'object' && props.ruleEnforcementMode !== 'chat' && Object.keys(obj.stats || {}).length > 0
+}
+
+function clearSearch(): void {
+  search.value = ''
+  type.value = ''
 }
 </script>
 
 <template>
   <div class="space-y-6">
-  <div class="flex items-center justify-end">
-    <button @click="emit('import-entity', 'item')" class="text-xs font-bold text-sky-500 hover:text-sky-400 flex items-center gap-1.5 uppercase tracking-widest transition-colors" title="Import an item from a .twe file">
-      <i class="ra ra-load"></i> Import Item
-    </button>
-  </div>
-  <section v-if="unfilteredTotal > 0" class="space-y-8 animate-page-in">
-    <PlaceFilterBar :filter="placeFilter" :shown="filteredTotal" :total="unfilteredTotal" noun="items" />
+    <div class="flex flex-wrap items-center justify-end gap-3">
+      <template v-if="allItems.length">
+        <UiSegmented v-if="view === 'tiles'" v-model="size" :options="sizeOptions" label="Tile size" />
+        <UiSegmented v-model="view" :options="viewOptions" label="View" />
+      </template>
+      <UiButton size="sm" :icon="Upload" @click="emit('import-entity', 'item')">Import item</UiButton>
+    </div>
+    <section v-if="allItems.length" class="space-y-8 animate-page-in">
+      <PlaceFilterBar :filter="placeFilter" :shown="shownItems.length" :total="allItems.length" noun="items" :extra-active="isSearching" @clear="clearSearch">
+        <UiField label="Search" class="w-full sm:w-64">
+          <UiInput v-model="search" type="search" size="sm" placeholder="ID, name or type" />
+        </UiField>
+        <UiField label="Type" class="w-full sm:w-48">
+          <UiSelect :model-value="activeType" :options="typeOptions" size="sm" @update:model-value="type = String($event ?? '')" />
+        </UiField>
+      </PlaceFilterBar>
 
-    <!-- ==================================================================
-         Text Logs Section
-         ================================================================== -->
-    <div v-if="filteredTextLogs.length" class="space-y-6">
-      <div class="flex items-center justify-between">
-        <h3 class="text-xs font-black text-slate-500 uppercase tracking-[0.3em]">Text Logs ({{ filteredTextLogs.length }}<span v-if="isFilterActive"> / {{ editorTextLogs.length }}</span>)</h3>
-        <div class="flex items-center gap-4">
-          <button @click="emit('regen-all', 'text-log', true)" :disabled="isBatchGenerating['text-log']" class="text-xs font-bold text-cyan-500 hover:text-cyan-400 flex items-center gap-2 uppercase tracking-widest transition-colors">
-            <i class="ra ra-wand" :class="{ 'animate-spin': isBatchGenerating['text-log'] }"></i> Generate Missing
-          </button>
-          <button @click="emit('regen-all', 'text-log', false)" :disabled="isBatchGenerating['text-log']" class="text-xs font-bold text-emerald-500 hover:text-emerald-400 flex items-center gap-2 uppercase tracking-widest transition-colors">
-            <i class="ra ra-cycle" :class="{ 'animate-spin': isBatchGenerating['text-log'] }"></i> Regenerate All
-          </button>
-        </div>
-      </div>
-      <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3">
-        <ItemTile
-            v-for="obj in filteredTextLogs"
-            :key="'txt_' + obj.id"
+      <UiEmptyState
+        v-if="!shownItems.length"
+        title="No items found"
+        description="No item matches the search and filters. Change or clear them."
+      />
+      <ItemTable
+        v-else-if="view === 'table'"
+        :items="shownItems"
+        :scene-name="sceneName"
+        :image-url="buildVisualImageUrl"
+        :marks-of="marksOf"
+        :is-generating="(id) => !!isQuickGenerating['object_' + id]"
+        v-on="tileListeners"
+      />
+      <template v-for="g in groups" v-else :key="g.kind">
+        <ItemTileSection
+          v-if="g.shown.length"
+          :title="g.title"
+          :shown="g.shown.length"
+          :total="g.items.length"
+          :size="size"
+          :image-actions="g.inWorld"
+          :is-generating="!!isBatchGenerating[g.kind]"
+          hint="Never appear in the world, no image."
+          @generate="(missingOnly) => emit('regen-all', g.kind, missingOnly)"
+        >
+          <ItemTile
+            v-for="obj in g.shown"
+            :key="obj.id"
             v-bind="tileProps(obj)"
-            accent-class="border-cyan-500/20"
-            menu-hover-class="hover:bg-cyan-500"
-            :badges="LOG_BADGE"
-            :hover-entity="textLogHover(obj)"
-            image-actions
-            movable
+            :size="size"
+            :accent-class="g.accentClass"
+            :menu-hover-class="g.kind === 'text-log' ? 'hover:bg-cyan-500' : undefined"
+            :badges="g.badges(obj)"
+            :hover-entity="g.kind === 'text-log' ? textLogHover(obj) : undefined"
+            :show-stats-dot="showsStatsDot(g.kind, obj)"
+            :image-actions="g.inWorld"
+            :movable="g.inWorld"
             v-on="tileListeners"
           />
-      </div>
-    </div>
-
-    <!-- ==================================================================
-         Containers Section
-         ================================================================== -->
-    <div v-if="filteredContainers.length" class="space-y-6">
-      <div class="flex items-center justify-between">
-        <h3 class="text-xs font-black text-slate-500 uppercase tracking-[0.3em]">Containers ({{ filteredContainers.length }}<span v-if="isFilterActive"> / {{ editorContainers.length }}</span>)</h3>
-        <div class="flex items-center gap-4">
-          <button @click="emit('regen-all', 'container', true)" :disabled="isBatchGenerating['container']" class="text-xs font-bold text-cyan-500 hover:text-cyan-400 flex items-center gap-2 uppercase tracking-widest transition-colors">
-            <i class="ra ra-wand" :class="{ 'animate-spin': isBatchGenerating['container'] }"></i> Generate Missing
-          </button>
-          <button @click="emit('regen-all', 'container', false)" :disabled="isBatchGenerating['container']" class="text-xs font-bold text-emerald-500 hover:text-emerald-400 flex items-center gap-2 uppercase tracking-widest transition-colors">
-            <i class="ra ra-cycle" :class="{ 'animate-spin': isBatchGenerating['container'] }"></i> Regenerate All
-          </button>
-        </div>
-      </div>
-      <div class="grid grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-3">
-        <ItemTile
-            v-for="obj in filteredContainers"
-            :key="'con_' + obj.id"
-            v-bind="tileProps(obj)"
-            accent-class="border-amber-500/20"
-            :badges="containerBadges(obj)"
-            image-actions
-            movable
-            v-on="tileListeners"
-          />
-      </div>
-    </div>
-
-    <!-- ==================================================================
-         Switches Section
-         ================================================================== -->
-    <div v-if="filteredSwitches.length" class="space-y-6">
-      <div class="flex items-center justify-between">
-        <h3 class="text-xs font-black text-slate-500 uppercase tracking-[0.3em]">Switches ({{ filteredSwitches.length }}<span v-if="isFilterActive"> / {{ editorSwitches.length }}</span>)</h3>
-        <div class="flex items-center gap-4">
-          <button @click="emit('regen-all', 'switch', true)" :disabled="isBatchGenerating['switch']" class="text-xs font-bold text-cyan-500 hover:text-cyan-400 flex items-center gap-2 uppercase tracking-widest transition-colors">
-            <i class="ra ra-wand" :class="{ 'animate-spin': isBatchGenerating['switch'] }"></i> Generate Missing
-          </button>
-          <button @click="emit('regen-all', 'switch', false)" :disabled="isBatchGenerating['switch']" class="text-xs font-bold text-emerald-500 hover:text-emerald-400 flex items-center gap-2 uppercase tracking-widest transition-colors">
-            <i class="ra ra-cycle" :class="{ 'animate-spin': isBatchGenerating['switch'] }"></i> Regenerate All
-          </button>
-        </div>
-      </div>
-      <div class="grid grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-3">
-        <ItemTile
-            v-for="obj in filteredSwitches"
-            :key="'sw_' + obj.id"
-            v-bind="tileProps(obj)"
-            accent-class="border-lime-500/20"
-            :badges="SWITCH_BADGE"
-            image-actions
-            movable
-            v-on="tileListeners"
-          />
-      </div>
-    </div>
-
-    <!-- ==================================================================
-         Mystical Objects Section
-         ================================================================== -->
-    <div v-if="filteredObjects.length" class="space-y-6">
-      <div class="flex items-center justify-between">
-        <h3 class="text-xs font-black text-slate-500 uppercase tracking-[0.3em]">Mystical Objects ({{ filteredObjects.length }}<span v-if="isFilterActive"> / {{ editorObjects.length }}</span>)</h3>
-        <div class="flex items-center gap-4">
-          <button @click="emit('regen-all', 'object', true)" :disabled="isBatchGenerating['object']" class="text-xs font-bold text-cyan-500 hover:text-cyan-400 flex items-center gap-2 uppercase tracking-widest transition-colors">
-            <i class="ra ra-wand" :class="{ 'animate-spin': isBatchGenerating['object'] }"></i> Generate Missing
-          </button>
-          <button @click="emit('regen-all', 'object', false)" :disabled="isBatchGenerating['object']" class="text-xs font-bold text-emerald-500 hover:text-emerald-400 flex items-center gap-2 uppercase tracking-widest transition-colors">
-            <i class="ra ra-cycle" :class="{ 'animate-spin': isBatchGenerating['object'] }"></i> Regenerate All
-          </button>
-        </div>
-      </div>
-      <div class="grid grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-3">
-        <ItemTile
-            v-for="obj in filteredObjects"
-            :key="'obj_' + obj.id"
-            v-bind="tileProps(obj)"
-            accent-class="border-white/5"
-            :badges="objectBadges(obj)"
-            :show-stats-dot="ruleEnforcementMode !== 'chat' && obj.stats && Object.keys(obj.stats).length > 0"
-            image-actions
-            movable
-            v-on="tileListeners"
-          />
-      </div>
-    </div>
-
-    <!-- ==================================================================
-         Constructables Section — CONSTRUCTABLE meta items: never in the world, no image
-         ================================================================== -->
-    <div v-if="constructables.length" class="space-y-6">
-      <div class="flex items-center justify-between gap-4">
-        <h3 class="text-xs font-black text-slate-500 uppercase tracking-[0.3em]">Constructables ({{ constructables.length }})</h3>
-        <p class="text-[10px] text-slate-500 uppercase tracking-widest">Never appear in the world · no image</p>
-      </div>
-      <div class="grid grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-3">
-        <ItemTile
-            v-for="obj in constructables"
-            :key="'cst_' + obj.id"
-            v-bind="tileProps(obj)"
-            accent-class="border-orange-500/20"
-            :badges="CONSTRUCTABLE_BADGE"
-            v-on="tileListeners"
-          />
-      </div>
-    </div>
-
-    <!-- Empty-state messaging for filter hits that hide everything -->
-    <UiEmptyState
-      v-if="isFilterActive && filteredTotal === 0"
-      title="No items here"
-      description="No item lies in a scene of this region. Pick another region or scene."
-    />
-  </section>
+        </ItemTileSection>
+      </template>
+    </section>
   </div>
 </template>
 
