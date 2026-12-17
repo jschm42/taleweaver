@@ -1,5 +1,7 @@
 """Protagonist talents: parsing, the deterministic use, unlocks, the editor API and blueprints."""
 
+import time
+
 import pytest
 from sqlalchemy import select
 
@@ -117,6 +119,33 @@ def test_talent_command_resolves_id_name_and_target():
     assert (by_name.talent["id"], by_name.target_hint) == ("MIND_READING", "guard")
     assert unknown.talent is None and unknown.query == "flying"
     assert listing.talent is None and listing.query == ""
+
+
+def test_target_on_another_line_is_not_a_talent_use():
+    # Act / Assert
+    assert parse_typed_talent(TALENTS, "use mind reading on the guard\nthen leave") is None
+    assert parse_talent_command(TALENTS, "/talent mind reading guard\nleave").talent is None
+
+
+@pytest.mark.parametrize(
+    ("parse", "text"),
+    [
+        (parse_talent_command, "/talent mind reading" + " " * 20_000 + "a\nb"),
+        (parse_typed_talent, "use mind reading" + " " * 20_000 + "a\nb"),
+        (parse_typed_talent, "use\t!" + "\tx7f" * 20_000 + "\n\nb"),
+    ],
+    ids=["command-spaces", "typed-spaces", "typed-code-scanning-172"],
+)
+def test_long_whitespace_runs_do_not_slow_down_parsing(parse, text):
+    """Player text has no length limit; quadratic backtracking would block the server."""
+    # Act
+    started = time.perf_counter()
+    request = parse(TALENTS, text)
+    elapsed = time.perf_counter() - started
+
+    # Assert
+    assert request is None or request.talent is None
+    assert elapsed < 0.5
 
 
 # --- Using a talent --------------------------------------------------------------------

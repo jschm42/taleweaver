@@ -24,11 +24,8 @@ COST_TYPES = ("mana", "stamina")
 MAX_TALENTS = 8
 MAX_TALENT_COST = 999
 
-_TYPED_VERBS = re.compile(
-    r"^\s*(?:i\s+)?(?:use|cast|activate|invoke|perform)\s+(?:my\s+|the\s+)?(?P<rest>\S.*)$",
-    re.I,
-)
-_TARGET_PREPOSITIONS = r"(?:on|at|against|upon|to|onto|toward|towards)"
+_TYPED_VERBS = frozenset({"use", "cast", "activate", "invoke", "perform"})
+_TARGET_PREPOSITIONS = frozenset({"on", "at", "against", "upon", "to", "onto", "toward", "towards"})
 _ARTICLE = re.compile(r"^(?:the|a|an|my|this|that)\s+", re.I)
 
 
@@ -86,15 +83,30 @@ def _strip_article(text: str) -> str:
     return _ARTICLE.sub("", text.strip()).strip()
 
 
+def _split_first_word(text: str) -> tuple[str, str]:
+    """The first word in lower case and the text after it ("" when there is none)."""
+    word, *rest = text.split(maxsplit=1) or [""]
+    return word.lower(), rest[0] if rest else ""
+
+
 def _match_label(label: str, rest: str) -> Optional[str]:
-    """Target text after ``label`` ("" when there is none), or None when ``rest`` is not it."""
-    pattern = re.compile(
-        rf"^{re.escape(label)}(?:\s+(?:{_TARGET_PREPOSITIONS}\s+)?(?P<target>.+))?$", re.I
-    )
-    match = pattern.match(rest.strip())
-    if not match:
+    """Target text after ``label`` ("" when there is none), or None when ``rest`` is not it.
+
+    Splits words instead of matching one pattern: player text has no length limit, and
+    adjacent whitespace and wildcard groups backtrack quadratically on long runs of spaces.
+    """
+    text = rest.strip()
+    named = re.match(re.escape(label), text, re.I)
+    if not named:
         return None
-    return _strip_article(match.group("target") or "")
+    tail = text[named.end() :]
+    if tail and not tail[0].isspace():
+        return None
+    target = tail.lstrip()
+    word, after = _split_first_word(target)
+    if after and word in _TARGET_PREPOSITIONS:
+        target = after
+    return None if "\n" in target else _strip_article(target)
 
 
 def match_talent(talents: list[dict[str, Any]], text: str) -> Optional[TalentRequest]:
@@ -132,13 +144,23 @@ def parse_talent_command(talents: list[dict[str, Any]], user_msg: str) -> Option
     return TalentRequest(talent, target, query)
 
 
+def _typed_talent_text(user_msg: str) -> str:
+    """What follows ``[I] use|cast|... [my|the]`` on one line, or "" for any other text."""
+    verb, rest = _split_first_word(user_msg.strip())
+    if verb == "i":
+        verb, rest = _split_first_word(rest)
+    if verb not in _TYPED_VERBS:
+        return ""
+    word, after = _split_first_word(rest)
+    if after and word in ("my", "the"):
+        rest = after
+    return "" if "\n" in rest else rest.rstrip(" .!")
+
+
 def parse_typed_talent(talents: list[dict[str, Any]], user_msg: str) -> Optional[TalentRequest]:
     """``use <talent> [on <target>]`` / ``cast ...`` naming a known talent, else None."""
-    match = _TYPED_VERBS.match(user_msg or "")
-    if not match or not talents:
-        return None
-    rest = match.group("rest").rstrip(" .!")
-    return match_talent(talents, rest)
+    text = _typed_talent_text(user_msg or "")
+    return match_talent(talents, text) if text else None
 
 
 def uses_left(talent: dict[str, Any], uses: dict[str, Any]) -> Optional[int]:
