@@ -44,7 +44,7 @@ async def _update_world_entity(
         await rename_entity(db, template_id, ent, payload.new_id or "")
     apply_common_fields(ent, payload)
     if ent.entity_type == "NPC":
-        await update_npc(db, template_id, ent, payload)
+        await update_npc(db, template_id, adv, ent, payload)
     if ent.entity_type == "OBJECT":
         await update_item(db, template_id, adv, ent, payload)
 

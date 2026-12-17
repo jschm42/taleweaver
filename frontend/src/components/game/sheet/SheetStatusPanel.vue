@@ -64,7 +64,7 @@ const statusIcon = (effect: string): string => {
         <span class="tw-dialog-eyebrow text-xxs font-mono">{{ props.effects.length }} active</span>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
         <div
           v-for="effect in props.effects"
           :key="effect"

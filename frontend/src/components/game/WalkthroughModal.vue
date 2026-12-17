@@ -19,6 +19,8 @@ const props = defineProps<{
   open: boolean
   data: any | null
   entities?: WorldEntity[]
+  /** Shown as a page of the game hub: no backdrop, no close button. */
+  embedded?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -115,14 +117,15 @@ function fixNewlines(text: string | null | undefined): string {
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport to="body" :disabled="embedded">
     <Transition name="fade">
       <div
         v-if="open"
         class="tw-skin tw-dialog-backdrop fixed inset-0 z-[220] flex items-center justify-center p-4"
+        :class="{ 'tw-embedded tw-embedded--reading': embedded }"
         :data-skin="activeSkin"
         :style="skinStyle"
-        @click.self="emit('close')"
+        @click.self="!embedded && emit('close')"
       >
         <div class="tw-dialog w-full max-w-3xl max-h-[85vh] overflow-hidden flex flex-col" role="dialog" aria-modal="true" aria-label="Walkthrough">
           <header class="tw-dialog-header px-5 py-4 flex items-center justify-between">
@@ -130,7 +133,7 @@ function fixNewlines(text: string | null | undefined): string {
               <p class="tw-dialog-eyebrow text-xs">Secret Utility</p>
               <h2 class="tw-dialog-title text-2xl mt-0.5">Walkthrough</h2>
             </div>
-            <button type="button" class="tw-dialog-button tw-dialog-button--ghost" @click="emit('close')">Close</button>
+            <button v-if="!embedded" type="button" class="tw-dialog-button tw-dialog-button--ghost" @click="emit('close')">Close</button>
           </header>
 
           <div class="tw-dialog-scroll p-5 overflow-y-auto space-y-4">

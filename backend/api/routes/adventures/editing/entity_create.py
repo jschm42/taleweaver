@@ -9,11 +9,13 @@ from backend.api.routes.adventures.editing.common import (
     _sanitize_object_id,
 )
 from backend.api.routes.adventures.editing.entity_update.item import hide_recipe_results
+from backend.api.routes.adventures.editing.entity_update.item_holders import take_new_items
 from backend.api.routes.adventures.editing.entity_update.item_metadata import validated_switch
 from backend.api.routes.adventures.editing.schemas import ITEM_STAT_MODIFIERS, EntityCreateRequest
 from backend.engine.interaction.location_context import normalize_npc_type
 from backend.engine.media.image_prompt_context import clean_appearance
 from backend.engine.rules.crafting_recipes import KEPT_FIELD, RESULT_FIELD, normalize_ids
+from backend.models.adventure_template import AdventureTemplate
 from backend.models.world_entity import WorldEntity, WorldScene
 
 
@@ -102,5 +104,8 @@ async def create_template_entity(
         **{field: getattr(payload, field) for field in ITEM_STAT_MODIFIERS},
     )
     db.add(entity)
+    adventure = await db.get(AdventureTemplate, template_id)
+    if entity.inventory and adventure is not None:
+        await take_new_items(db, adventure, entity, None)
     await hide_recipe_results(db, template_id, entity)
     return entity

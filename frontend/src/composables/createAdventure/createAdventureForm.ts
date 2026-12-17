@@ -315,6 +315,19 @@ function ruleMode(adventure: Record<string, any>): RuleMode | null {
   return raw === 'strict' ? 'rpg' : null
 }
 
+const REQUEST_ONLY_KEYS: (keyof CreateAdventureForm)[] = ['time_auto', 'storyIdea', 'selected_style_id', 'selected_tone_id']
+
+/** Restores the form from the stored create request of a failed generation. Missing fields stay. */
+export function applyGenerationRequest(form: CreateAdventureForm, request: Record<string, any>): void {
+  const keys = (Object.keys(form) as (keyof CreateAdventureForm)[]).filter((key) => !REQUEST_ONLY_KEYS.includes(key))
+  const stored = keys.filter((key) => request[key] !== undefined && request[key] !== null)
+  Object.assign(form, Object.fromEntries(stored.map((key) => [key, request[key]])))
+  form.storyIdea = request.original_prompt || ''
+  form.selected_style_id = firstStyleId(request) || form.selected_style_id
+  form.selected_tone_id = toneId(request) || form.selected_tone_id
+  form.time_auto = !request.time_config
+}
+
 /** Prefills the form from the adventure a cover is based on. Empty title and idea only. */
 export function applyCoverSource(form: CreateAdventureForm, source: Record<string, any>): void {
   if (!form.title.trim()) form.title = `(Cover) ${source.title || 'Adventure'}`.slice(0, TITLE_MAX_LENGTH)

@@ -80,6 +80,7 @@ The result is a responsive narrative where player choices carry genuine mechanic
 - **Tactical Combat:** Turn initiative, weapon attack cards, status effects, and choreographed animations.
 - **Living NPCs & Companions:** Autonomous movement, memory of interactions, gossip, and recruitable sidekicks.
 - **Milestone Chronicles:** Automatic checkpoints at story beats with full rollback rewind.
+- **Adventure Journal:** Hero, quests, map, log, hints and memories share one full-screen dialog with a page column on the left; keys open each page directly (`C` hero, `I` inventory, `Q` quests, `M` map, `J` log, `H` hints, `R` memories; with `Alt` also while typing), `Esc` closes it.
 - **Selectable Heroes & Character Library:** Adventures can offer several heroes at session start; players keep their own heroes (portraits in any image style, `.twe` import/export) under *My characters*.
 - **Your Own Music:** Under *My music*, players link their own audio files or streams (e.g. a self-hosted Navidrome) and build playlists for exploring and fights that fill the silence an adventure leaves, or replace its music ([details](docs/specs/player_music.md)).
 - **Play-Agent (Auto-Play):** AI-driven hero mode for automated testing or guided exploration.
@@ -253,7 +254,7 @@ def on_interact(tw, target, actor):
 
 Adventures are portable and shareable:
 - **`.adv` / `.adz` Packages:** Versioned archives containing complete manifests, entity definitions, audio files, and generated imagery.
-- **In-Game Adventure Catalog:** Direct access to the [Community Adventure Repository](https://github.com/jschm42/taleweaver-adventures) with automatic versioning and update notifications. Admins can add further sources (any HTTPS server or GitHub repository in the [library format](docs/specs/adventure_library_format.md)) and change the default one; players pick a source in the dialog.
+- **In-Game Adventure Catalog:** Direct access to the [Community Adventure Repository](https://github.com/jschm42/taleweaver-adventures) with automatic versioning and update notifications. Admins can add further sources (any HTTPS server or GitHub repository in the [library format](docs/specs/adventure_library_format.md) — see how to [host your own library](docs/custom-adventure-library.md)) and change the default one; players pick a source in the dialog.
 - **MCP Server Support:** Native Model Context Protocol `2026-07-28` endpoint with legacy client compatibility, OAuth/OIDC bearer authentication, and external OIDC login for the app ([setup guide](docs/mcp-server.md)).
 
 ---

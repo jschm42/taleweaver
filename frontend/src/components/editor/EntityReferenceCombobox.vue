@@ -10,6 +10,9 @@ export interface ReferenceOption {
   type?: string
   /** Optional extra line in the dropdown, e.g. the item's scene. */
   subtitle?: string
+  /** Items only: their type and the label of the scene they lie in. */
+  itemType?: string
+  sceneLabel?: string
 }
 
 const props = defineProps<{
@@ -22,6 +25,13 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
+}>()
+
+defineSlots<{
+  /** Extra filter controls below the search field. */
+  filters?: () => unknown
+  /** A second action at the end of an option's row. */
+  'option-action'?: (props: { option: ReferenceOption; close: () => void }) => unknown
 }>()
 
 const isOpen = ref(false)
@@ -76,6 +86,10 @@ function selectOption(optionId: string) {
   emit('update:modelValue', optionId)
   isOpen.value = false
   searchText.value = ''
+}
+
+function close(): void {
+  isOpen.value = false
 }
 
 function clearSelection() {
@@ -159,8 +173,11 @@ watch(
             aria-label="Search"
           />
         </div>
+        <div v-if="$slots.filters" class="border-b border-wb-line px-3 py-2">
+          <slot name="filters" />
+        </div>
 
-        <div class="max-h-60 overflow-auto" role="listbox">
+        <div :class="['overflow-auto', $slots.filters ? 'max-h-48' : 'max-h-60']" role="listbox">
           <button
             type="button"
             class="w-full border-b border-wb-line px-3 py-2 text-left wb-hint !text-wb-danger-text hover:bg-wb-danger-soft"
@@ -169,25 +186,32 @@ watch(
             Clear selection
           </button>
 
-          <button
+          <div
             v-for="option in filteredOptions"
             :key="option.id"
-            type="button"
-            role="option"
-            :aria-selected="option.id === selectedOption?.id"
-            class="w-full border-b border-wb-line px-3 py-2 text-left last:border-b-0 hover:bg-wb-raised focus-visible:bg-wb-raised focus-visible:outline-none"
-            @click="selectOption(option.id)"
+            class="flex items-center border-b border-wb-line last:border-b-0 hover:bg-wb-raised"
           >
-            <div class="flex items-center gap-2">
-              <img v-if="option.imageUrl" :src="option.imageUrl" class="h-8 w-8 rounded-md border border-wb-line object-cover" alt="" />
-              <div class="min-w-0">
-                <div class="wb-body truncate text-wb-strong">{{ option.name || option.id }}</div>
-                <div class="wb-hint truncate">
-                  {{ option.id }}<template v-if="option.subtitle"> · {{ option.subtitle }}</template>
+            <button
+              type="button"
+              role="option"
+              :aria-selected="option.id === selectedOption?.id"
+              class="min-w-0 flex-grow px-3 py-2 text-left focus-visible:bg-wb-raised focus-visible:outline-none"
+              @click="selectOption(option.id)"
+            >
+              <div class="flex items-center gap-2">
+                <img v-if="option.imageUrl" :src="option.imageUrl" class="h-8 w-8 rounded-md border border-wb-line object-cover" alt="" />
+                <div class="min-w-0">
+                  <div class="wb-body truncate text-wb-strong">{{ option.name || option.id }}</div>
+                  <div class="wb-hint truncate">
+                    {{ option.id }}<template v-if="option.subtitle"> · {{ option.subtitle }}</template>
+                  </div>
                 </div>
               </div>
+            </button>
+            <div v-if="$slots['option-action']" class="shrink-0 pr-2">
+              <slot name="option-action" :option="option" :close="close" />
             </div>
-          </button>
+          </div>
 
           <p v-if="filteredOptions.length === 0" class="wb-hint px-3 py-3">No matching entries.</p>
         </div>

@@ -23,6 +23,7 @@ const emit = defineEmits<{
   (e: 'generate-world'): void
   (e: 'open-library'): void
   (e: 'remove-failed-pending', adventureId: string, kind: 'creation' | 'import'): void
+  (e: 'retry-pending', adventureId: string): void
   (e: 'cancel-pending', adventureId: string): void
   (e: 'start-session', templateId: string): void
   (e: 'resume-session', gameId: string): void
@@ -97,6 +98,7 @@ onUnmounted(() => {
           :pending="pending"
           :loading-word-index="loadingWordIndex"
           @remove-failed="(id, kind) => $emit('remove-failed-pending', id, kind)"
+          @retry="(id) => $emit('retry-pending', id)"
           @cancel="(id) => $emit('cancel-pending', id)"
           @click="$emit('click-pending', pending)"
         />

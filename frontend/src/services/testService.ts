@@ -130,6 +130,8 @@ class TestService {
     capabilities = false,
     /** Pass to test as (`small`, `complex`, ...); defaults to `key`. Needed when `key` is only a result slot. */
     passKey?: string,
+    /** Timeout of the pass (seconds); empty uses the server default. */
+    requestTimeout?: number,
   ) {
     this.testResults.value[key] = {
       status: 'loading',
@@ -145,6 +147,7 @@ class TestService {
         custom_openai_url: customOpenaiUrl || undefined,
         custom_openai_response_format: customOpenaiResponseFormat || undefined,
         custom_openai_timeout: customOpenaiTimeout || undefined,
+        request_timeout: requestTimeout || undefined,
         pass_key: passKey ?? key,
         capabilities,
       })

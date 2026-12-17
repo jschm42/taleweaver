@@ -17,6 +17,7 @@ import SheetCompanionPanel from './sheet/SheetCompanionPanel.vue'
 import SheetCompanionAbilities from './sheet/SheetCompanionAbilities.vue'
 import type { EquipmentSheet } from './sheet/types'
 import { isEquippable, isReadableItem } from './sheet/sheetItems'
+import { EQUIPMENT_SLOT_KEYS } from '@/utils/equipmentSlots'
 import { resolveSheetItemSlot } from './sheet/optimisticEquipment'
 import type { SheetTabId } from './sheet/types'
 import type { CharacterSheet } from '@/types'
@@ -30,6 +31,8 @@ const props = defineProps<{
   initialTab?: SheetTabId | null
   /** Whose page the dialog opens on; the companion page needs an active companion. */
   initialSubject?: 'hero' | 'companion' | null
+  /** Shown as a page of the game hub: no backdrop, no close button, Esc left to the hub. */
+  embedded?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -67,12 +70,13 @@ const companion = computed(() => props.sheet?.companion ?? null)
 const showCompanion = computed(() => subject.value === 'companion' && !!companion.value)
 
 watch(
-  () => props.open,
-  (open) => {
+  () => [props.open, props.initialTab] as const,
+  ([open]) => {
     if (!open) return
     subject.value = props.initialSubject === 'companion' && companion.value ? 'companion' : 'hero'
     if (props.initialTab) activeTab.value = props.initialTab
-  }
+  },
+  { immediate: true },
 )
 
 function selectSubject(next: 'hero' | 'companion'): void {
@@ -118,7 +122,7 @@ const companionTabs = computed<TabDefinition[]>(() => [
   { id: 'hero', icon: 'ra-double-team', label: 'Companion', shortLabel: 'Profile', count: '' },
   { id: 'inventory', icon: 'ra-backpack', label: 'Inventory', shortLabel: 'Bag', count: `${companionItems.value.length}/24` },
   ...(companionCanEquip.value
-    ? [{ id: 'equipment', icon: 'ra-vest', label: 'Equipped', shortLabel: 'Gear', count: `${companionEquippedCount.value}/11` } as TabDefinition]
+    ? [{ id: 'equipment', icon: 'ra-vest', label: 'Equipped', shortLabel: 'Gear', count: `${companionEquippedCount.value}/${EQUIPMENT_SLOT_KEYS.length}` } as TabDefinition]
     : []),
   { id: 'specials', icon: 'ra-crystal-wand', label: 'Abilities', shortLabel: 'Skills', count: String(companion.value?.abilities?.length ?? 0) },
 ])
@@ -153,7 +157,7 @@ function companionCommand(cmd: string): void {
 const heroTabs = computed<TabDefinition[]>(() => [
   { id: 'hero', icon: 'ra-player', label: 'Hero', shortLabel: 'Hero', count: '' },
   { id: 'inventory', icon: 'ra-backpack', label: 'Inventory', shortLabel: 'Bag', count: `${inventoryList.value.length}/24` },
-  { id: 'equipment', icon: 'ra-vest', label: 'Equipped', shortLabel: 'Gear', count: `${equippedCount.value}/11` },
+  { id: 'equipment', icon: 'ra-vest', label: 'Equipped', shortLabel: 'Gear', count: `${equippedCount.value}/${EQUIPMENT_SLOT_KEYS.length}` },
   {
     id: 'ailments',
     icon: 'ra-aura',
@@ -231,26 +235,31 @@ const onClose = () => {
 }
 
 function onKeydown(e: KeyboardEvent): void {
-  if (e.key === 'Escape' && props.open) {
+  if (e.key === 'Escape' && props.open && !props.embedded) {
     onClose()
   }
 }
 
 onMounted(() => window.addEventListener('keydown', onKeydown))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  // In the hub the page unmounts when the player switches pages: report changes then.
+  if (stateChanged.value) emit('changed')
+})
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport to="body" :disabled="embedded">
     <Transition name="fade">
       <div
         v-if="open"
-        class="fixed inset-0 z-[150] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4"
-        @click.self="onClose"
+        class="fixed inset-0 z-[150] bg-slate-950/90 backdrop-blur-md flex"
+        :class="{ 'tw-embedded': embedded }"
+        @click.self="!embedded && onClose()"
       >
         <div
           v-if="sheet"
-          class="tw-skin tw-dialog w-full max-w-4xl h-[94vh] sm:h-[90vh] md:h-[86vh] flex flex-col relative animate-sheet-in overflow-hidden"
+          class="tw-skin tw-dialog sheet-fullscreen w-full h-full flex flex-col relative animate-sheet-in overflow-hidden"
           :data-skin="activeSkin"
           :style="skinStyle"
           role="dialog"
@@ -258,7 +267,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           :aria-label="`Character sheet: ${sheet.name || 'Unnamed'}`"
         >
           <!-- TOP HEADER: Identity & Vitals -->
-          <div class="tw-dialog-header shrink-0 p-3 sm:p-4 md:p-5 flex flex-col gap-2.5 sm:gap-3">
+          <div class="tw-dialog-header shrink-0 p-3 sm:p-4 md:p-5">
+            <div class="sheet-inner flex flex-col gap-2.5 sm:gap-3">
             <div class="flex items-center justify-between gap-2.5 sm:gap-3">
               <button
                 type="button"
@@ -285,23 +295,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                   type="button"
                   role="tab"
                   :aria-selected="!showCompanion"
-                  class="tw-tab !px-2 sm:!px-3"
+                  class="tw-tab !flex-none !px-2 sm:!px-3"
                   :class="{ 'tw-tab--active': !showCompanion }"
                   @click="selectSubject('hero')"
                 >
                   <i class="ra ra-player text-xs sm:text-sm"></i>
-                  <span class="truncate max-w-[6rem]">{{ sheet.name || 'Hero' }}</span>
+                  <span class="truncate max-w-[12rem]">{{ sheet.name || 'Hero' }}</span>
                 </button>
                 <button
                   type="button"
                   role="tab"
                   :aria-selected="showCompanion"
-                  class="tw-tab !px-2 sm:!px-3"
+                  class="tw-tab !flex-none !px-2 sm:!px-3"
                   :class="{ 'tw-tab--active': showCompanion }"
                   @click="selectSubject('companion')"
                 >
                   <i class="ra ra-double-team text-xs sm:text-sm"></i>
-                  <span class="truncate max-w-[6rem]">{{ companion.name }}</span>
+                  <span class="truncate max-w-[12rem]">{{ companion.name }}</span>
                 </button>
               </div>
 
@@ -313,6 +323,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                 </div>
 
                 <button
+                  v-if="!embedded"
                   type="button"
                   class="tw-dialog-icon-button p-2 sm:p-2.5"
                   title="Close Character Sheet (Esc)"
@@ -327,16 +338,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             </div>
 
             <!-- Mobile Vitals -->
-            <div v-if="showVitals" class="tw-dialog-divider md:hidden grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 border-t">
+            <div v-if="showVitals" class="md:hidden grid grid-cols-2 sm:grid-cols-3 gap-2">
               <StatBar label="HP" :value="header.hp" :max="header.maxHp" color="crimson" size="xs" />
               <StatBar v-if="showStamina" label="STA" :value="header.sta ?? 0" :max="header.maxSta ?? 0" color="emerald" size="xs" />
               <StatBar v-if="showHeaderMana" label="MP" :value="header.mp ?? 0" :max="header.maxMp ?? 0" color="sapphire" size="xs" />
             </div>
+            </div>
           </div>
 
           <!-- TAB SWITCHER -->
-          <div class="tw-dialog-divider shrink-0 px-2.5 sm:px-6 pt-2.5 sm:pt-4 pb-2.5 border-b">
-            <div class="flex items-center gap-1 sm:gap-2" role="tablist">
+          <div class="tw-dialog-divider shrink-0 px-2.5 sm:px-6 pb-2.5 border-b">
+            <div class="sheet-inner flex items-center gap-1 sm:gap-2" role="tablist">
               <button
                 v-for="tab in tabs"
                 :key="tab.id"
@@ -358,6 +370,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
           <!-- TAB CONTENT BODY -->
           <div class="flex-grow overflow-y-auto custom-scrollbar p-3.5 sm:p-6 min-h-0">
+            <div class="sheet-inner sheet-body">
             <template v-if="showCompanion && companion">
               <SheetCompanionPanel
                 v-if="activeTab === 'hero'"
@@ -414,6 +427,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             <SheetStatusPanel v-else-if="activeTab === 'ailments'" :effects="statusEffects" />
 
             <SheetSpecialsPanel v-else-if="activeTab === 'specials'" :sheet="sheet" :is-debug="isDebug" />
+            </div>
           </div>
         </div>
       </div>
@@ -429,6 +443,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   to { opacity: 1; transform: scale(1) translateY(0); }
 }
 .animate-sheet-in { animation: sheetIn 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
+/* Full-screen sheet: no frame; header, tabs and content keep a readable width. */
+.sheet-fullscreen { border-width: 0; border-radius: 0; }
+.sheet-inner { width: 100%; max-width: 80rem; margin-inline: auto; }
+/* The active panel fills the body's height, so short panels (hero) use the whole screen. */
+.sheet-body { min-height: 100%; display: flex; flex-direction: column; }
+.sheet-body > * { flex: 1 1 auto; }
 .custom-scrollbar::-webkit-scrollbar { width: 4px; }
 .custom-scrollbar::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.1); }
 .custom-scrollbar::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--tw-panel-ink) 25%, transparent); border-radius: 4px; }

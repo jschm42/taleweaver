@@ -36,7 +36,7 @@ const itemAt = (idx: number): any => props.items[idx - 1]
       </div>
     </div>
 
-    <div class="grid grid-cols-4 sm:grid-cols-6 gap-2 sm:gap-3.5">
+    <div class="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8 gap-2 sm:gap-3.5">
       <div
         v-for="idx in SLOT_COUNT"
         :key="idx"

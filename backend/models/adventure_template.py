@@ -115,6 +115,8 @@ class AdventureTemplate(Base, TimestampMixin):
     creation_status: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     creation_error: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     generation_logs: Mapped[Optional[list[dict[str, Any]]]] = mapped_column(JSON, nullable=True)
+    # The create request, kept until the generation succeeds ("Edit & retry" of a failed one).
+    generation_request: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
 
     # Metadata
     original_manifest: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)

@@ -1,16 +1,25 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Hammer } from 'lucide-vue-next'
-import EntityReferenceCombobox from '@/components/editor/EntityReferenceCombobox.vue'
+import ItemAssignPicker from '@/components/editor/items/ItemAssignPicker.vue'
 import UiField from '@/components/ui/UiField.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
 import { EQUIPMENT_SLOTS } from './heroes/heroCast'
+import type { ItemHolder } from '@/components/editor/items/itemHolders'
 import type { CreateItemTarget, ReferenceOption } from './protagonistTypes'
 
 /** Items worn at the start, one per slot (slot -> item id; part of a draft). */
 const equipment = defineModel<Record<string, string>>({ required: true })
 
-const props = withDefaults(defineProps<{ referenceOptions: ReferenceOption[]; canCreate?: boolean; hint?: string }>(), {
+const props = withDefaults(defineProps<{
+  referenceOptions: ReferenceOption[]
+  /** The character (or library kit) these items belong to. */
+  holder: ItemHolder
+  /** Everything the holder carries or wears in the draft. */
+  assignedIds: string[]
+  canCreate?: boolean
+  hint?: string
+}>(), {
   canCreate: true,
   hint: 'Items the character starts with equipped.',
 })
@@ -33,9 +42,11 @@ function setSlot(slotKey: string, itemId: string): void {
       <UiField v-for="slot in EQUIPMENT_SLOTS" :key="slot.key" :label="slot.label">
         <div class="flex items-center gap-2">
           <div class="min-w-0 flex-grow">
-            <EntityReferenceCombobox
+            <ItemAssignPicker
               :model-value="equipment[slot.key] ?? ''"
               :options="objectOptions"
+              :target="props.holder"
+              :assigned-ids="props.assignedIds"
               placeholder="Empty slot"
               @update:model-value="setSlot(slot.key, $event)"
             />

@@ -145,11 +145,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 relative">
-    <!-- Core RPG Attributes Strip -->
-    <div v-if="props.sheet.rule_enforcement_mode === 'rpg'" class="tw-dialog-slot !border-solid p-3 sm:p-4">
+  <div class="flex flex-col gap-5 relative">
+    <!-- Core RPG attributes: one row, no frame of its own -->
+    <div v-if="props.sheet.rule_enforcement_mode === 'rpg'" class="w-full max-w-3xl mx-auto">
       <div class="tw-panel-title tw-muted mb-2">Character Attributes</div>
-      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-3">
+      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
         <div
           v-for="attr in coreAttributes"
           :key="attr.label"
@@ -167,8 +167,8 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Silhouette with slot badges -->
-    <div class="flex flex-col items-center justify-center my-auto">
-      <div class="tw-dialog-slot !border-solid relative w-full max-w-md sm:max-w-lg h-[360px] sm:h-[440px] flex items-center justify-center overflow-hidden">
+    <div class="flex flex-col items-center justify-center min-w-0">
+      <div class="relative aspect-[7/6] h-[340px] sm:h-[440px] lg:h-[min(62vh,640px)] max-w-full flex items-center justify-center">
         <img
           src="@/assets/svg/full-body-human-silhouette.svg"
           alt=""
@@ -189,7 +189,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div
-            class="tw-card w-12 h-12 sm:w-14 sm:h-14 border-2 flex items-center justify-center overflow-hidden transition-all shadow-xl cursor-pointer"
+            class="tw-card w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 border-2 flex items-center justify-center overflow-hidden transition-all shadow-xl cursor-pointer"
             :class="equipment[slot] ? 'tw-dialog-slot-filled scale-105 z-10' : 'opacity-70 hover:opacity-100 hover:border-amber-400/60'"
             @click="selectedSlot = slot"
             @contextmenu.prevent="contextSlot(slot, $event)"

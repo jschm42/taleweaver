@@ -12,11 +12,16 @@ from backend.api.routes.adventures.editing.entity_update.fields import (
     template_rows,
     validated_scene_ref,
 )
+from backend.api.routes.adventures.editing.entity_update.item_holders import (
+    INVENTORY_LOCATION,
+    take_new_items,
+)
 from backend.api.routes.adventures.editing.schemas import EntityUpdateRequest
 from backend.engine.audio.elevenlabs_voices import storable_voice_or_none
 from backend.engine.conversations.npc_fields import CONVERSATION_FIELDS, store_conversation_fields
 from backend.engine.interaction.location_context import normalize_npc_type
 from backend.engine.rules.npc_memory import store_memory_slots
+from backend.models.adventure_template import AdventureTemplate
 from backend.models.world_entity import WorldEntity
 
 _NPC_SCRIPT_FIELDS = (
@@ -34,15 +39,20 @@ _NPC_SCRIPT_FIELDS = (
     "on_recruit_failure_text",
     "reveal_guard_expression",
 )
-INVENTORY_LOCATION = "INVENTORY"
 
 
 async def _update_inventory(
-    db: AsyncSession, template_id: str, npc: WorldEntity, payload: EntityUpdateRequest
+    db: AsyncSession,
+    template_id: str,
+    adv: AdventureTemplate,
+    npc: WorldEntity,
+    payload: EntityUpdateRequest,
 ) -> None:
-    """Store the NPC inventory and move the carried items into inventory."""
+    """Store the NPC inventory; new items leave their previous holder, all are carried."""
+    previous = npc.inventory
     npc.inventory = list(payload.inventory or [])
     flag_modified(npc, "inventory")
+    await take_new_items(db, adv, npc, previous)
     carried = ref_ids(npc.inventory)
     if not carried:
         return
@@ -68,13 +78,17 @@ def _update_movement(npc: WorldEntity, payload: EntityUpdateRequest) -> None:
 
 
 async def update_npc(
-    db: AsyncSession, template_id: str, npc: WorldEntity, payload: EntityUpdateRequest
+    db: AsyncSession,
+    template_id: str,
+    adv: AdventureTemplate,
+    npc: WorldEntity,
+    payload: EntityUpdateRequest,
 ) -> None:
     copy_given(npc, payload, ("goal", "character", "is_killable"))
     if given(payload, "npc_type"):
         npc.npc_type = normalize_npc_type(payload.npc_type)
     if given(payload, "inventory"):
-        await _update_inventory(db, template_id, npc, payload)
+        await _update_inventory(db, template_id, adv, npc, payload)
     _update_movement(npc, payload)
     _update_voice(npc, payload)
 

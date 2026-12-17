@@ -19,6 +19,7 @@ export interface LlmTestPayload {
   customOpenaiUrl?: string
   customOpenaiResponseFormat?: string
   customOpenaiTimeout?: number
+  requestTimeout?: number
   /** Run the pass-specific capability probes instead of the plain connection test. */
   capabilities?: boolean
 }
@@ -50,6 +51,8 @@ export function useSettingsActions() {
         p.customOpenaiResponseFormat,
         p.customOpenaiTimeout,
         p.capabilities,
+        undefined,
+        p.requestTimeout,
       ),
     testVision: (p: any) =>
       testService.testVision(

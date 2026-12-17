@@ -31,6 +31,12 @@ from backend.core.llm_request_tuning import (
     apply_session_cache_routing,
 )
 from backend.core.llm_stream_filters import clean_stream_thinking, clean_stream_voice_tags
+from backend.core.llm_timeouts import (
+    is_request_timeout,
+    play_agent_connection_settings,
+    resolve_pass_timeouts,
+    timeout_retry_limit,
+)
 from backend.core.openrouter_route_report import (
     FALLBACK_AVAILABLE_ORDER,
     FALLBACK_UNRESTRICTED,
@@ -203,6 +209,16 @@ class GameMasterLLM:
             self.route_fallback = report
         return response
 
+    def _call_options(self) -> dict[str, Any]:
+        """Timeout per request; retries happen here only, not hidden in the provider SDK."""
+        return {"request_timeout": self.request_timeout, "max_retries": 0}
+
+    def _may_retry(self, exc: Exception, attempt: int) -> bool:
+        """Transient errors are repeated; an exceeded request timeout only within its own limit."""
+        if is_request_timeout(exc):
+            return attempt < self.timeout_retries
+        return self._is_transient_llm_error(exc)
+
     def _completion_with_openrouter_fallback(self, kwargs: dict):
         """Call LiteLLM completion and retry for OpenRouter provider-order mismatches and transient connection drops (up to 3 retries)."""
         if self.provider == "custom_openai":
@@ -212,9 +228,7 @@ class GameMasterLLM:
         max_transient_retries = 4
         for attempt in range(max_transient_retries):
             try:
-                response = self._get_litellm().completion(
-                    **kwargs, request_timeout=self.request_timeout
-                )
+                response = self._get_litellm().completion(**kwargs, **self._call_options())
                 return self._noted_route(kwargs, response)
             except Exception as exc:
                 if self.provider == "openrouter":
@@ -229,7 +243,7 @@ class GameMasterLLM:
                             kwargs, available_providers
                         )
                         response = self._get_litellm().completion(
-                            **retry_kwargs, request_timeout=self.request_timeout
+                            **retry_kwargs, **self._call_options()
                         )
                         return self._noted_route(kwargs, response, FALLBACK_AVAILABLE_ORDER)
 
@@ -246,11 +260,11 @@ class GameMasterLLM:
                             new_extra_body.pop("provider", None)
                             retry_kwargs["extra_body"] = new_extra_body
                             response = self._get_litellm().completion(
-                                **retry_kwargs, request_timeout=self.request_timeout
+                                **retry_kwargs, **self._call_options()
                             )
                             return self._noted_route(kwargs, response, FALLBACK_UNRESTRICTED)
 
-                if attempt < max_transient_retries - 1 and self._is_transient_llm_error(exc):
+                if attempt < max_transient_retries - 1 and self._may_retry(exc, attempt):
                     backoff_delay = 0.75 * (attempt + 1)
                     logger.warning(
                         "Transient LLM connection/timeout error on attempt %d/%d (retry %d/%d) (%s: %s). Retrying with fresh connection in %.2fs...",
@@ -283,9 +297,7 @@ class GameMasterLLM:
                     attempt + 1,
                     max_transient_retries,
                 )
-                response = await self._get_litellm().acompletion(
-                    **kwargs, request_timeout=self.request_timeout
-                )
+                response = await self._get_litellm().acompletion(**kwargs, **self._call_options())
                 return self._noted_route(kwargs, response)
             except Exception as exc:
                 if self.provider == "openrouter":
@@ -305,7 +317,7 @@ class GameMasterLLM:
                             kwargs.get("model"),
                         )
                         response = await self._get_litellm().acompletion(
-                            **retry_kwargs, request_timeout=self.request_timeout
+                            **retry_kwargs, **self._call_options()
                         )
                         return self._noted_route(kwargs, response, FALLBACK_AVAILABLE_ORDER)
 
@@ -322,11 +334,11 @@ class GameMasterLLM:
                             new_extra_body.pop("provider", None)
                             retry_kwargs["extra_body"] = new_extra_body
                             response = await self._get_litellm().acompletion(
-                                **retry_kwargs, request_timeout=self.request_timeout
+                                **retry_kwargs, **self._call_options()
                             )
                             return self._noted_route(kwargs, response, FALLBACK_UNRESTRICTED)
 
-                if attempt < max_transient_retries - 1 and self._is_transient_llm_error(exc):
+                if attempt < max_transient_retries - 1 and self._may_retry(exc, attempt):
                     backoff_delay = 0.75 * (attempt + 1)
                     logger.warning(
                         "Transient LLM connection/timeout error on attempt %d/%d (retry %d/%d) (%s: %s). Retrying with fresh connection in %.2fs...",
@@ -739,18 +751,17 @@ class GameMasterLLM:
         }
         return defaults.get(model_category, self.DEFAULT_SMALL_MAX_TOKENS)
 
-    def _load_runtime_settings(self, model_category: str) -> None:
-        """Timeouts and OpenAI-compatible endpoint bases from the app settings."""
+    def _load_timeouts(self, llm_settings: dict, pass_key: str) -> None:
+        timeouts = resolve_pass_timeouts(llm_settings, pass_key, self.provider)
+        self.request_timeout = timeouts.request
+        self.stream_initial_timeout = timeouts.stream_initial
+        self.stream_chunk_timeout = timeouts.stream_chunk
+        self.timeout_retries = timeout_retry_limit(pass_key, self.provider)
+
+    def _load_endpoint_bases(self) -> None:
+        """OpenAI-compatible endpoint bases from the app settings."""
         from backend.core.config import settings
 
-        raw_timeout = settings.INTELLIGENCE_TIMEOUT
-        if model_category == "generator":
-            raw_timeout = getattr(settings, "WORLDBUILDING_TIMEOUT", settings.INTELLIGENCE_TIMEOUT)
-        self.request_timeout = self._coerce_int(raw_timeout, default=settings.INTELLIGENCE_TIMEOUT)
-        self.stream_chunk_timeout = float(getattr(settings, "STREAM_CHUNK_TIMEOUT", 12.0) or 12.0)
-        self.stream_initial_timeout = float(
-            getattr(settings, "STREAM_INITIAL_TIMEOUT", 40.0) or 40.0
-        )
         self.kimi_api_base = (
             getattr(settings, "KIMI_API_BASE", "https://api.moonshot.ai/v1")
             or "https://api.moonshot.ai/v1"
@@ -774,7 +785,7 @@ class GameMasterLLM:
         """
         key = f"{prefix}enable_thinking"
         raw_value = llm_settings.get(key)
-        if raw_value is None and model_category != "small":
+        if raw_value is None and model_category not in ("small", "play_agent"):
             key = "enable_thinking"
             raw_value = llm_settings.get(key)
         if raw_value is not None and not self._is_supported_bool_value(raw_value):
@@ -798,7 +809,13 @@ class GameMasterLLM:
 
         llm_settings = self.user.llm_settings or {}
         prefix = self._CATEGORY_PREFIXES.get(model_category, "small_")
-        self._load_runtime_settings(model_category)
+        # The Play-Agent has its own connection, but shares token and thinking limits with pass 1.
+        connection_prefix = prefix
+        if model_category == "play_agent":
+            connection_prefix = "play_agent_"
+            llm_settings = play_agent_connection_settings(llm_settings)
+        self._load_timeouts(llm_settings, connection_prefix.removesuffix("_"))
+        self._load_endpoint_bases()
 
         self.enable_thinking = self._resolve_enable_thinking(llm_settings, prefix, model_category)
         self.max_thinking_tokens = self._coerce_int(
@@ -810,13 +827,13 @@ class GameMasterLLM:
         )
         # OpenRouter provider routing preferences
         self.openrouter_provider = (
-            self._category_setting(llm_settings, prefix, "openrouter_provider") or ""
+            self._category_setting(llm_settings, connection_prefix, "openrouter_provider") or ""
         ).strip()
 
         if self.provider == "custom_openai":
             from backend.core.custom_openai import configure_custom_router
 
-            configure_custom_router(self, llm_settings, prefix)
+            configure_custom_router(self, llm_settings, connection_prefix)
         elif self.provider == "ollama":
             self.api_base = (llm_settings.get("ollama_url") or "http://localhost:11434").rstrip("/")
         else:

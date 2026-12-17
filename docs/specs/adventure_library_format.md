@@ -80,6 +80,10 @@ Unknown fields are ignored, so newer indexes stay readable by older servers.
 3. Serve the folder over HTTPS. Redirects are not followed, so the base URL must answer
    directly.
 
+You can automate unpacking, index generation, and validation with
+`poetry run python scripts/build_library.py` (`unpack`, `build`, `check`). For a step-by-step
+setup and hosting walkthrough, see [Hosting a Custom Adventure Library](../custom-adventure-library.md).
+
 GitHub repositories can be added by their page address
 (`https://github.com/<owner>/<repo>` or `.../tree/<branch>[/<folder>]`); TaleWeaver turns it
 into the `raw.githubusercontent.com` base URL (branch `main` when none is given). For

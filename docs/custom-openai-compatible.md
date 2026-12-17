@@ -2,7 +2,7 @@
 
 Use any hosted OpenAI-compatible provider (e.g. OpenRouter, Groq, Together, DeepInfra) or self-hosted inference server (vLLM, Ollama, llama.cpp, LM Studio, TGI) with an OpenAI-compatible Chat Completions API.
 
-Configure OpenAI-compatible endpoints directly within the model cards for Pass 1 (Mechanics), Pass 2 (Narration), Worldbuilder Generator and History Compression (admin page **Intelligence**), and for the Play-Agent (admin page **Play-Agent**). Each pass can either inherit the global base URL or specify its own dedicated endpoint (e.g. `http://localhost:8001/v1` for mechanics and `https://openrouter.ai/api/v1` for narration). Detection is optional: you can detect models from the endpoint's `/models` route or enter any custom model ID manually.
+Configure OpenAI-compatible endpoints directly within the model cards for Pass 1 (Mechanics), Pass 2 (Narration), Worldbuilder Generator and History Compression (admin page **Intelligence**), and for the Play-Agent (admin page **Play-Agent**). Each pass can either inherit the global base URL or specify its own dedicated endpoint (e.g. `http://localhost:8001/v1` for mechanics and `https://openrouter.ai/api/v1` for narration). The Play-Agent uses its own endpoint and timeout; without its own or a shared base URL it calls the endpoint of Pass 1. Detection is optional: you can detect models from the endpoint's `/models` route or enter any custom model ID manually.
 
 For speech, see [OpenAI-Compatible Speech (TTS)](openai-compatible-tts.md); it uses the same Base URL rules and vault key.
 
@@ -28,4 +28,4 @@ Structured passes that return engine state changes (Pass 1 Mechanics, Worldbuild
 
 The model list does not establish structured-output support. An unsupported selected mode can produce a server error; use **Prompt only** when unsure. Models also need streaming Chat Completions for narrative output. Compatibility depends on the endpoint's API implementation and the model's ability to follow the task schema.
 
-The request timeout defaults to 300 seconds and is editable up to 3600 seconds per pass. It also controls the initial and idle streaming timeouts. Existing per-pass output-token settings remain in effect; the server determines the actual context limit.
+The request timeout defaults to 300 seconds and is editable up to 3600 seconds per pass. It also controls the initial and idle streaming timeouts. A pass without its own timeout or structured output setting uses the shared value. A request that exceeds the timeout fails immediately and is not repeated, so raise the timeout for slow local models; rate limits, gateway errors and dropped connections are still retried up to two times. Existing per-pass output-token settings remain in effect; the server determines the actual context limit.

@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel
 
 from backend.core.api_keys import is_blocked
+from backend.core.llm_timeouts import is_request_timeout
 from backend.utils.path_security import _resolve_host_ips, validate_provider_url
 
 logger = logging.getLogger(__name__)
@@ -84,9 +85,14 @@ def configure_custom_router(router: Any, llm_settings: dict, prefix: str = "") -
 
 
 def _is_transient_custom_error(exc: Exception) -> bool:
-    """Detect rate limits, upstream quotas, timeouts, or socket drops for custom endpoints."""
+    """Detect rate limits, upstream quotas, connect timeouts, or socket drops.
+
+    An exceeded request timeout is not transient: a retry would run into the same limit.
+    """
     if getattr(exc, "status_code", None) in {429, 502, 503, 504}:
         return True
+    if is_request_timeout(exc):
+        return False
     err_type = type(exc).__name__.lower()
     if any(
         term in err_type
@@ -95,7 +101,6 @@ def _is_transient_custom_error(exc: Exception) -> bool:
             "timeout",
             "connecterror",
             "connecttimeout",
-            "readtimeout",
             "apiconnectionerror",
         )
     ):
@@ -156,6 +161,11 @@ async def discover_models(base: str, api_key: str | None) -> list[str]:
         ) from exc
 
 
+def _call_options(router: Any, kwargs: dict) -> dict:
+    """LiteLLM resets the client's own retry count per call, so it is switched off here too."""
+    return {**kwargs, "request_timeout": router.request_timeout, "max_retries": 0}
+
+
 def complete(router: Any, kwargs: dict) -> Any:
     """Use a bounded SDK client so redirects cannot bypass endpoint policy."""
     from openai import OpenAI
@@ -173,7 +183,7 @@ def complete(router: Any, kwargs: dict) -> Any:
                 ) as client,
             ):
                 return router._get_litellm().completion(
-                    **kwargs, client=client, request_timeout=router.request_timeout
+                    **_call_options(router, kwargs), client=client
                 )
         except Exception as exc:
             if attempt < max_retries - 1 and _is_transient_custom_error(exc):
@@ -210,7 +220,7 @@ async def acomplete(router: Any, kwargs: dict) -> Any:
                 ) as client,
             ):
                 return await router._get_litellm().acompletion(
-                    **kwargs, client=client, request_timeout=router.request_timeout
+                    **_call_options(router, kwargs), client=client
                 )
         except Exception as exc:
             if attempt < max_retries - 1 and _is_transient_custom_error(exc):
@@ -245,7 +255,7 @@ async def _stream(router: Any, kwargs: dict) -> Any:
                 ) as client,
             ):
                 stream = await router._get_litellm().acompletion(
-                    **kwargs, client=client, request_timeout=router.request_timeout
+                    **_call_options(router, kwargs), client=client
                 )
                 try:
                     async for chunk in stream:

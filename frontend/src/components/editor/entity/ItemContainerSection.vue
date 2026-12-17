@@ -3,6 +3,8 @@ import { computed } from 'vue'
 import { Plus, Trash2 } from 'lucide-vue-next'
 import { useEntityFormContext } from '@/composables/editor/entityFormContext'
 import EntityReferenceCombobox from '@/components/editor/EntityReferenceCombobox.vue'
+import ItemAssignPicker from '@/components/editor/items/ItemAssignPicker.vue'
+import type { ItemHolder } from '@/components/editor/items/itemHolders'
 import ScriptEditor from '@/components/editor/ScriptEditor.vue'
 import TriggerScriptField from '@/components/editor/entity/TriggerScriptField.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -14,6 +16,7 @@ import UiSection from '@/components/ui/UiSection.vue'
 import UiToggle from '@/components/ui/UiToggle.vue'
 
 const ef = useEntityFormContext()
+const holder = computed<ItemHolder>(() => ({ kind: 'container', id: ef.entityId, name: ef.localForm.name || ef.entityId }))
 
 const isContainer = computed(() => ['CONTAINER', 'CONTAINER_SWITCH'].includes(ef.currentItemType))
 const capacityError = computed(() => {
@@ -67,11 +70,11 @@ function addItem(): void {
     <UiField label="Contents" hint="Items inside this container.">
       <div class="space-y-2">
         <div v-for="(_item, idx) in ef.localForm.inventory_input" :key="idx" class="flex items-center gap-2">
-          <EntityReferenceCombobox
+          <ItemAssignPicker
             v-model="ef.localForm.inventory_input[idx]"
             :options="ef.containedItemReferenceOptions"
-            placeholder="Select an item"
-            :enable-search="true"
+            :target="holder"
+            :assigned-ids="ef.localForm.inventory_input"
           />
           <UiIconButton :icon="Trash2" label="Remove item" variant="danger" size="sm" @click="removeItem(idx)" />
         </div>
