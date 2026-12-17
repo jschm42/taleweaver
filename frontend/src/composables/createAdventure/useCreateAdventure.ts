@@ -12,6 +12,7 @@ import { authState } from '@/store/auth'
 import type { CatalogTile } from '@/types'
 import {
   applyCoverSource,
+  applyGenerationRequest,
   applySimpleDefaults,
   applySurprisePreset,
   buildCreatePayload,
@@ -46,6 +47,7 @@ export interface CreateAdventureState {
   isCoverMode: ComputedRef<boolean>
   isLoadingCatalogs: Ref<boolean>
   isLoadingCoverSource: Ref<boolean>
+  isRestoring: Ref<boolean>
   isGenerating: Ref<boolean>
   isSuggesting: Ref<boolean>
   isSurprising: Ref<boolean>
@@ -71,15 +73,18 @@ export function useCreateAdventure(): CreateAdventureState {
   const sourceAdventure = ref<Record<string, any> | null>(null)
   const isLoadingCatalogs = ref(true)
   const isLoadingCoverSource = ref(false)
+  const isRestoring = ref(false)
   const isGenerating = ref(false)
   const isSuggesting = ref(false)
   const isSurprising = ref(false)
   const errorMsg = ref('')
 
-  const coverSourceId = computed(() => {
-    const raw = route.query.cover_from
+  function queryId(name: string): string {
+    const raw = route.query[name]
     return typeof raw === 'string' ? raw.trim() : ''
-  })
+  }
+  const coverSourceId = ref(queryId('cover_from'))
+  const retryId = queryId('retry_from')
   const isCoverMode = computed(() => !!coverSourceId.value)
   const hasLlmConfig = computed(() => configState.hasLlmConfig)
   const hasT2iConfig = computed(() => configState.hasT2iConfig)
@@ -122,6 +127,23 @@ export function useCreateAdventure(): CreateAdventureState {
       errorMsg.value = errorText(error, 'Failed to load the source adventure.')
     } finally {
       isLoadingCoverSource.value = false
+    }
+  }
+
+  /** "Edit & retry": fills the form with the story idea and settings of a failed generation. */
+  async function restoreFailedRequest(): Promise<void> {
+    isRestoring.value = true
+    // All stored settings are visible and editable; the player's own mode choice stays saved.
+    mode.value = 'advanced'
+    try {
+      const request = await api.getGenerationRequest(retryId)
+      coverSourceId.value = request.cover_source_adventure_id || ''
+      await loadCoverSource()
+      applyGenerationRequest(form.value, request)
+    } catch (error) {
+      errorMsg.value = errorText(error, 'Failed to load the settings of the failed adventure.')
+    } finally {
+      isRestoring.value = false
     }
   }
 
@@ -205,7 +227,7 @@ export function useCreateAdventure(): CreateAdventureState {
     void refreshConfig()
     void loadCatalogs()
     if (authState.user?.default_language) form.value.language = authState.user.default_language
-    void loadCoverSource()
+    void (retryId ? restoreFailedRequest() : loadCoverSource())
   }
 
   return {
@@ -217,6 +239,7 @@ export function useCreateAdventure(): CreateAdventureState {
     isCoverMode,
     isLoadingCatalogs,
     isLoadingCoverSource,
+    isRestoring,
     isGenerating,
     isSuggesting,
     isSurprising,

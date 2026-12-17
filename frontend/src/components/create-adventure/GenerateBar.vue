@@ -6,7 +6,7 @@ import { useCreateAdventureContext } from '@/composables/createAdventure/createA
 import UiButton from '@/components/ui/UiButton.vue'
 import UiToggle from '@/components/ui/UiToggle.vue'
 
-const { form, isGenerating, isLoadingCatalogs, hasLlmConfig, create } = useCreateAdventureContext()
+const { form, isGenerating, isLoadingCatalogs, isRestoring, hasLlmConfig, create } = useCreateAdventureContext()
 
 const label = computed(() => {
   if (isGenerating.value) return 'Starting…'
@@ -30,7 +30,7 @@ const label = computed(() => {
         variant="ai"
         :icon="Sparkles"
         :loading="isGenerating"
-        :disabled="isGenerating || isLoadingCatalogs || !hasLlmConfig"
+        :disabled="isGenerating || isLoadingCatalogs || isRestoring || !hasLlmConfig"
         @click="create"
       >
         {{ label }}

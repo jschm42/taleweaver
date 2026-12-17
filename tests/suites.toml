@@ -404,6 +404,7 @@ sources = [
     "backend/api/routes/adventures/manifest_export.py",
     "backend/api/routes/adventures/cloning.py",
     "backend/api/routes/adventures/premise_routes.py",
+    "backend/api/routes/adventures/generation_request.py",
     "backend/api/routes/adventures/session_*.py",
     "backend/api/routes/adventures/expansion_routes.py",
     "backend/api/routes/adventures/sessions.py",
