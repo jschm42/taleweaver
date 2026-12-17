@@ -134,7 +134,7 @@ _FULL_MODEL_FIELDS = (
     "enable_thinking",
     "max_thinking_tokens",
 )
-_OPENROUTER_MODEL_PREFIXES = ("small", "complex", "generator", "play_agent", "compression")
+_LLM_PASS_PREFIXES = ("small", "complex", "generator", "play_agent", "compression")
 
 
 def normalize_openrouter_model(model: Optional[str]) -> Optional[str]:
@@ -229,18 +229,27 @@ def _apply_openrouter_models(normalized: dict[str, Any], prefixes: tuple[str, ..
             normalized[model_key] = normalize_openrouter_model(normalized.get(model_key))
 
 
+def _inherit_custom_openai_options(normalized: dict[str, Any], stored: dict[str, Any]) -> None:
+    """Passes without their own endpoint timeout or response format use the shared value."""
+    for prefix in _LLM_PASS_PREFIXES:
+        for option in ("custom_openai_timeout", "custom_openai_response_format"):
+            if not stored.get(f"{prefix}_{option}"):
+                normalized[f"{prefix}_{option}"] = normalized[option]
+
+
 def normalize_llm_settings(llm_settings: Optional[dict]) -> dict:
     """Return LLM settings with separate providers, tokens and thinking modes."""
     if not llm_settings:
         return dict(_LLM_FALLBACK)
 
     normalized = {**_CUSTOM_OPENAI_DEFAULTS, **llm_settings}
+    _inherit_custom_openai_options(normalized, llm_settings)
     _apply_derived_defaults(normalized, _LLM_DERIVED_DEFAULTS)
     _apply_model_fallbacks(normalized)
     _apply_play_agent_options(normalized)
     _apply_derived_defaults(normalized, _COMPRESSION_DERIVED_DEFAULTS)
     _apply_history_options(normalized)
-    _apply_openrouter_models(normalized, _OPENROUTER_MODEL_PREFIXES)
+    _apply_openrouter_models(normalized, _LLM_PASS_PREFIXES)
     return normalized
 
 
