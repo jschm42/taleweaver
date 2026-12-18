@@ -1,0 +1,237 @@
+# Talewyrd: Card and Dice Game
+
+Status: concept, not implemented. A side project; it is not part of [ROADMAP.md](../../ROADMAP.md). The out-of-game stages (K1 to K3) ship as an **experimental** feature.
+
+Talewyrd is TaleWeaver's own collectible card and dice game. Players build decks by hand or generate them (with card art in a chosen image style), and later play them against NPCs inside adventures. The first playable stage is a duel dialog in the portal, outside any adventure.
+
+- **Core idea:** the card gives the base values and abilities, the die gives the variable part. Dice are also the action budget of a turn.
+- **Original game:** Talewyrd takes no names, card texts, terms, symbols or designs from existing trading card games. Resources, card kinds, keywords and the board (three paths instead of free attacks) are its own.
+- **Deterministic:** rules, effects and the AI opponent run in the engine without an LLM. The LLM only writes card ideas, opponent lines and, in adventures, the narration after a match.
+- **Name:** Talewyrd = tale + wyrd (Old English for fate). An exact-name web search (Dec 2026) found no game or trademark; a proper trademark check is still open.
+
+## 1. Rules (draft)
+
+Two players each bring a deck and a dice bag. Whoever brings the opponent's **Vitality** from 20 to 0 wins. Each side of the board has **three paths** (left, middle, right); a card on a path always fights the opposite path.
+
+### Resources
+
+- **Ember:** at the start of your turn you get Ember equal to the round number, at most 7. Ember pays for cards and expires at the end of the turn.
+- **Dice bag:** three dice at the start (default 3 x d6), at most 5. Each die is rolled once per turn and then assigned to one task.
+- **Dice variants:** d4, d6, d8, d10 and d12, also with altered faces (e.g. a d6 with `2,3,4,5,6,6`). Some dice have a **star face (joker)**: when rolled, the player picks any value from 1 to the die's maximum while assigning it. A star therefore meets every die condition and can complete a twin. Cards may also react to stars (trigger "star rolled").
+
+### Card kinds
+
+| Kind | What it does | Values |
+| --- | --- | --- |
+| Fighter | Stays on a path, attacks and holds the path | Cost, Might (base damage), Endurance (hit points) |
+| Trick | One-off effect on your own turn, then to the discard pile | Cost, effect |
+| Seal | Stays in play and changes a fighter, a path or your side | Cost, duration (turns or permanent), effect |
+| Counter | Only from K6: placed face down, fires on a condition during the opponent's turn | Cost, trigger, effect |
+
+### Turn sequence
+
+1. **Draw:** draw one card (hand limit 7).
+2. **Refill Ember.**
+3. **Roll:** roll every die in the bag. Once per turn one die may be rerolled for 1 Ember.
+4. **Play and assign:** play cards and assign dice. A die can (a) serve a fighter as its attack die, (b) fire an ability with a die condition (e.g. "on 5 or more") or (c) be traded for 1 Ember.
+5. **Attack:** every fighter with an attack die attacks its path. Damage = Might + die value. If a fighter stands opposite, it takes the hit; if the path is empty, the opponent's Vitality does.
+6. **End of turn:** seals count down, unused dice expire.
+
+Fighters without an attack die do not attack but still hold their path. Every die is a real choice: attack, fire an ability or save Ember.
+
+### Keywords (starter set)
+
+| Keyword | Effect |
+| --- | --- |
+| Swift | May attack in the turn it is played |
+| Warden | Also intercepts attacks on adjacent empty paths |
+| Breakthrough | Excess damage hits Vitality |
+| Tough X | The first hit each round is reduced by X |
+| Lucky | The assigned die counts +1 (capped at its maximum) |
+| Echo | Returns to the hand the first time it falls |
+| Spark X | Deals X damage to a target when played |
+| Twin | Works twice when two dice show the same value |
+
+### Deck rules and variants
+
+- **Standard deck:** 30 cards, at most 2 copies of a card, at most 1 legendary. Vitality 20.
+- **Quick match:** 15 cards, Vitality 12. For short matches; the default against NPCs.
+- **Empty deck:** a player who cannot draw loses 2 Vitality per missing card.
+
+## 2. Cards, dice and item types
+
+### Card definition
+
+```json
+{
+  "id": "EMBER_FOX",
+  "set_id": "HARBOR_TOWN",
+  "name": "Ember Fox",
+  "kind": "FIGHTER",
+  "cost": 2,
+  "might": 1,
+  "endurance": 3,
+  "keywords": ["SWIFT"],
+  "abilities": [
+    {"trigger": "ON_DIE_ASSIGNED", "die_min": 5, "effect": "DAMAGE", "target": "ENEMY_FIGHTER", "amount": 2}
+  ],
+  "rules_text": "Swift. With a die of 5 or more: deal 2 damage to an enemy fighter.",
+  "flavor": "Where it runs, the alley smells of smoke.",
+  "rarity": "UNCOMMON",
+  "image_url": "...",
+  "image_prompt": "..."
+}
+```
+
+- **Effects are fixed building blocks:** `trigger` (played, die assigned, attack, falls, turn start, turn end, star rolled), `effect` (damage, heal, draw, Ember, reroll, die +/-, Might +/-, grant keyword, return to hand), `target`, `amount`, optional die condition (`die_min`, `die_exact`, `pair`). No free Python, so cards stay safe, checkable, scorable by the AI and easy to generate. Per-card scripts (sandboxed like `tw`) come in K6 at the earliest.
+- **Rules text** is built from the blocks and translated; authors only write name and flavor freely.
+- **Card sets:** definitions live in sets. A server base set ("Talewyrd Core") gives a starting pool and starter decks; players have their own sets in their deck library; adventures get their own sets later (`AdventureTemplate.card_sets`, JSON like `cutscenes`).
+
+### New item types (K4, in adventures)
+
+| Item type | Meaning | Main fields (`metadata_json`) |
+| --- | --- | --- |
+| `CARD` | One card | `card_id` (points to the definition), optional `foil` (looks only) |
+| `CARD_PACK` | A pack that turns into cards when opened | `set_id`, `count`, `rarity_weights`, optional fixed `card_ids` |
+| `DIE` | A die for the dice bag | `sides` (4, 6, 8, 10, 12), `faces` (values, e.g. `[2,3,4,5,6,6]`, star faces allowed) |
+
+- Card and dice items are ordinary world items: they lie in scenes, containers and NPC inventories, drop as loot (`turn/combat/loot.py`) and move through the `ItemMover`.
+- The inventory groups card items in a **card binder** (one row per definition with a count), so 40 cards do not flood it. Opening a `CARD_PACK` turns it into `CARD` items (like `tw.objects.clone()`); the random draw from the set is stored in the session.
+- The player starts with a starter deck (from the adventure or the base set) and 3 d6.
+- The collection belongs to the session and is part of every checkpoint. **Cards collected in an adventure stay in the session**; they never move into the personal library.
+
+## 3. Deck building: library, generation, art, export
+
+### Workbench page "My decks" (K2, K3)
+
+- New tables `user_card_decks` (deck JSON, owner, style) and `user_card_sets` (own card definitions), routes under `/api/decks` with an owner check like `user_character_access.py`.
+- **Manual:** drag cards from the base set and own sets into a deck, live deck rule check, cost curve (cards per Ember cost) and kind distribution as small charts.
+- **Own cards (K3):** form with kind, cost, values and effect blocks; a point budget per cost (balancing formula) warns about overpowered cards.
+- **Generate (K3):** the player gives theme, style, deck size and play style (e.g. "aggressive, many cheap fighters"). The small model writes names, concept and blocks (structured output like `characters/sheet_generator.py`); the engine checks rules and budget and fixes values deterministically. Idea helper like `CharacterGenerator.vue`.
+
+### Card art (K3)
+
+- One image per card definition, aspect 2:3 like the catalog preview images (`media/catalog_tile_image.py`). The style comes from the server's image style catalog, chosen per deck or set, with an override per card.
+- The image is **illustration only**. Frame, name, values, rules text and rarity are drawn by the frontend in HTML/CSS on top, so texts stay translatable and readable and image models never have to render lettering.
+- Generated as a background job for a whole deck (like region media), simple or advanced image model, redraw and upload per card. Stored under `data/decks/<user_id>/` with UUID file names; every path goes through `backend.utils.path_security`.
+- Optional card back per deck and an image per die item.
+
+### Export and import (K3)
+
+- Format **`.twd`**: a ZIP with `deck.json` (deck, every card definition used, dice, format version) and `art/` with the images. Base set cards are referenced by id only.
+- Import checks schema, deck rules, budget, image formats and file sizes; definitions whose id already exists get a new id.
+- Adventures (K5) export their sets and NPC decks in the manifest and the images as `.adz` assets, like cut-scenes (`cutscenes/transfer.py`).
+
+### In adventures (K4, K5)
+
+- A **deck table** in the inventory shows the card binder and the session's decks. There the player builds decks only from cards owned in this adventure.
+- Library decks are **off by default** in adventures; the author can allow them (`card_game.allow_library_decks`), like library heroes. Cards the adventure does not know can be excluded or capped.
+- Each adventure turns the game on itself (`card_game.enabled`, default off). It works in every rule mode (rpg, story, chat).
+
+## 4. First stage: duel in the portal (K1, K2)
+
+A standalone duel dialog in the portal, without an adventure or session. It uses the same rules core, AI and board as later matches in adventures.
+
+### Flow
+
+1. Open "Talewyrd" in the portal (own tile or Workbench entry).
+2. Pick **your deck** from "My decks" (at first starter decks from the base set and hand-built decks).
+3. Pick the **opponent** from "My characters" (`UserCharacter`). The character's portrait, name and profile texts give the opponent a face and a personality for its lines. The player plays as themselves, without a hero of their own (a hero as avatar may come later).
+4. Pick the **opponent's deck**: one of your decks, a starter deck, "random fitting deck" or the character's saved favourite deck (preselected when there is one). Also pick skill (Novice, Adept, Master) and play style.
+5. Pick the variant (quick or standard) and play. After the match: result, rematch, back.
+
+### Technical notes
+
+- Matches live in their own table `card_duels` (owner, state JSON with seed, result), endpoints under `/api/duels` with an owner check. A running match can be resumed.
+- A `DuelRunner` in `backend/engine/cards/` runs a match independently of the `GameTurnManager`. In adventures the `CardMatchManager` later wraps the same runner and only adds session concerns (stakes, clock, triggers, checkpoints).
+- The board is its own component (`CardDuelBoard.vue`), embedded by the portal dialog (`CardDuelPortalModal.vue`) and later by the in-game dialog.
+- Opponent lines as in section 6: small model with fallback lines, personality from the character sheet.
+- Small statistics per opponent character (wins, losses) and per deck; they also help with balancing.
+- **Experimental:** the duel dialog and "My decks" carry an "Experimental" badge with a short note: rules, cards and the deck format may still change, and saved decks and matches may be reset. A server setting hides the feature for all players while it is experimental.
+
+## 5. Matches against NPCs (K4)
+
+A match works like combat: it has its own state in the session, its own dialog over the stage, and takes over the input until it ends. The NPC plays by fixed rules; single LLM calls give it a voice.
+
+- **Start:** NPC action "Challenge" (command `/card_challenge <npc>`, parsed like `/recruit`), a script (`tw.cards.challenge(npc, deck=..., stakes=...)`) or an NPC that challenges the player through a choice dialog. Pass 1 never starts matches.
+- **State:** `entity_states["__card_match__"]` with seed, decks, hands, paths, dice, Ember, Vitality and log. Like `__combat__` it is part of every checkpoint; an interrupted match can be resumed.
+- **Input:** while a match runs, `process_turn` routes actions to a `CardMatchManager` (like `TurnCombatManager._handle_combat_turn`): play card, assign die, reroll, end turn, concede. Free text goes to the NPC as a remark and gets a short reply.
+- **UI:** `CardDuelModal.vue` next to `FightDialogModal.vue`: hand at the bottom, three paths per side, a dice bar with roll animation (rendering from `diceRolls.ts`), Ember and Vitality, a log on the right (like `CombatLogPanel`), the NPC portrait with a speech bubble.
+- **End:** a result card in the chat (like `AdventureEndingCard`), stakes are transferred, one narration paragraph about the match, the clock advances by `card_game.minutes_per_match` (default 20).
+
+### NPC settings (`metadata_json.card_player`)
+
+- `deck_id` (a deck from the adventure's sets), `skill`, `style`, `taunts` (optional fixed lines).
+- `stakes`: none, gold, an item or a favour by script. Only the NPC stakes cards: a winning player may get one of the NPC's cards; **an NPC never wins the player's cards**.
+- `rematch`: any time, once per in-game day, or until the first win.
+- `on_match_won_script` / `_text`, `on_match_lost_script` / `_text`; plus global `on_card_match_end` scripts with the NPC id as `target_id`.
+
+### Links to the rest of the engine (K5)
+
+- **Quests and awards:** guards like `tw.cards.wins_against("INNKEEPER") >= 1`, a new award condition "matches won". NPC memory can remember the match.
+- **Scripts:** `tw.cards` (`challenge`, `give_card`, `give_pack`, `has_card`, `deck_size`, `wins_against`) records `ScriptChangeset.card_ops`, replayed by every changeset applier.
+- **Play-Agent (K6):** plays matches with the same deterministic AI (like `agent_combat.py`).
+- **Locks:** no match during combat or an open choice dialog; `POST /chat` only accepts match actions while a match runs.
+- **Companions:** may comment as spectators later (banter), but do not play.
+
+## 6. Opponent AI: rules plus single LLM calls
+
+| Task | Who decides | When |
+| --- | --- | --- |
+| Play cards, assign dice, pick targets | Deterministic AI (`engine/cards/ai.py`): scores every legal move with a heuristic (damage, path control, card value) | Every opponent turn |
+| Skill | Novice (random good moves), Adept (best heuristic), Master (looks two moves ahead) | Fixed per opponent |
+| Play style | Cautious, aggressive, playful; shifts the heuristic weights | Fixed per opponent |
+| Opening line, reaction to strong moves, win and loss lines | Small model, one line, personality from the character or NPC; fallback lines without an LLM (like `turn/combat/banter.py`) | Start, key moments (at most every 2 turns), end |
+| Reply to the player's remarks | Small model, one line | When the player writes during the match |
+| Narration after the match (adventures only) | Small or large model, one paragraph from the log and result | Once at the end |
+
+The LLM never sees the player's hand and never makes moves. Reactions only get the public events (card played, damage, score).
+
+## 7. Code hooks
+
+New code goes into its own package `backend/engine/cards/` (rules, state, effects, AI, generation, `DuelRunner`) and, for K4, `backend/engine/turn/cards/` for the match manager.
+
+| Part | Model in the code | What carries over |
+| --- | --- | --- |
+| Match manager | `engine/turn/combat/manager.py` (`TurnCombatManager`), `context.py` (`__combat__`) | State in `entity_states`, input routing, end with loot |
+| Opponent lines | `engine/turn/combat/banter.py` | One-line prompt, mood by score, fallback lines |
+| Match dialog | `components/game/FightDialogModal.vue`, `components/game/combat/` | Modal layout, log panel, card hand (`CombatAbilityHand.vue`) |
+| Dice | `engine/rules/dice_command.py` (`secrets`), `diceRolls.ts` | Randomness, die rendering |
+| Challenge | `/recruit` in `interaction/command_parser.py`, `party/companion_recruit.py` | NPC action, command, success and failure hooks |
+| NPC metadata | `companion` block (`party/companion_config.py`) | `card_player` block with normalization |
+| Item types | `item_type` on `WorldEntity`, `rules/item_payload.py`, `scripting/item_ops.py` | `CARD`, `CARD_PACK`, `DIE` |
+| Script API | `tw.party` (`scripting/party_proxy.py`, `party_ops`) | `tw.cards` with `card_ops` |
+| Library | `UserCharacter`, `/api/characters`, `CharacterLibraryView.vue`, `.twe` | `UserCardDeck`, `/api/decks`, `DeckLibraryView.vue`, `.twd` |
+| Generation | `characters/sheet_generator.py`, `CharacterGenerator.vue` | Structured output, idea helper, small model |
+| Card art | `media/catalog_tile_image.py` (2:3), image style catalog | Aspect, style instruction, model choice |
+| Adventure data | `AdventureTemplate.cutscenes`, `cutscenes/transfer.py` | `card_sets`, `card_game`, `.adz` assets |
+| Agent | `engine/agent/agent_combat.py` | Deterministic player |
+
+Project rules that apply (`.claude/rules/`): paths only through `backend.utils.path_security`; endpoints check the owner (duels, decks) and session endpoints resolve the session with `user_id` and join `tests/test_session_ownership.py`; `backend/engine` never imports `backend.api`; the `tw.cards` API is documented in `docs/scripting_engine.md` and `frontend/src/utils/twScriptApiDefinitions.ts`.
+
+## 8. Stages
+
+Effort S/M/L. K1 to K3 stay outside adventures and are experimental; K4 to K6 bring the game into adventures, only once the portal duel works well.
+
+1. **K1 Rules core (L):** `engine/cards/` with state, turn sequence, effect blocks, deck check, balancing budget, `DuelRunner` and a deterministic AI with three skill levels; a base set of about 40 cards and a few starter decks. Tests and a simulator (AI vs AI, win rates per deck); no UI yet.
+2. **K2 Portal duel (L):** "My decks" in a simple form (build by hand from the base set, check, save), `card_duels` and `/api/duels`, the duel dialog with deck and opponent choice from "My characters", `CardDuelBoard.vue`, opponent lines, statistics, experimental badge and server switch.
+3. **K3 Generate and design decks (L):** own cards, deck generation with the small model, card art in a chosen style as a background job, `.twd` export and import.
+4. **K4 Matches in adventures (L):** item types `CARD` / `CARD_PACK` / `DIE`, card binder, `card_player` block, `/card_challenge`, `CardMatchManager` around the `DuelRunner`, in-game dialog with the same board, result card, stakes, checkpoints.
+5. **K5 Author tools (M):** editor page "Card game" (sets, cards, NPC decks, adventure switch), `tw.cards`, triggers, quest and award conditions, manifest and `.adz`, validator, library decks in adventures.
+6. **K6 Extensions (M):** World-Builder and blueprint (`[CardSet]`, `[Deck]`), Play-Agent as card player, per-card scripts, counter cards, tournaments, companion spectator banter.
+
+Later, after K6: player-vs-player matches with library decks.
+
+## 9. Decisions (Dec 2026)
+
+- Opponent deck in the portal: chosen per duel; a character can store a favourite deck that is preselected.
+- In the portal the player plays as themselves, without an own hero.
+- Cards collected in an adventure stay in the session.
+- Library decks are off in adventures unless the author allows them.
+- Stakes are gold, items or favours; NPCs never win the player's cards.
+- Effects are fixed building blocks first; per-card scripts in K6 at the earliest.
+- No counter cards at the start; K6 at the earliest.
+- Dice variants d4 to d12 with altered faces plus a star (joker) face.
+- Player-vs-player matches are a later stage after K6.
+- Name: Talewyrd.
+- K1 to K3 are a side project outside the roadmap and marked experimental.
