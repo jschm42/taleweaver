@@ -85,7 +85,7 @@ Fighters without an attack die do not attack but still hold their path. Every di
 
 - **Effects are fixed building blocks:** `trigger` (played, die assigned, attack, falls, turn start, turn end, star rolled), `effect` (damage, heal, draw, Ember, reroll, die +/-, Might +/-, grant keyword, return to hand), `target`, `amount`, optional die condition (`die_min`, `die_exact`, `pair`). No free Python, so cards stay safe, checkable, scorable by the AI and easy to generate. Per-card scripts (sandboxed like `tw`) come in K6 at the earliest.
 - **Rules text** is built from the blocks and translated; authors only write name and flavor freely.
-- **Card sets:** definitions live in sets. A server base set ("Talewyrd Core") gives a starting pool and starter decks; players have their own sets in their deck library; adventures get their own sets later (`AdventureTemplate.card_sets`, JSON like `cutscenes`).
+- **Card sets:** definitions live in sets. A server base set ("Talewyrd Core") gives a starting pool and starter decks; players have their own cards in "My cards" (optionally grouped into sets); adventures get their own sets later (`AdventureTemplate.card_sets`, JSON like `cutscenes`).
 
 ### New item types (K4, in adventures)
 
@@ -102,11 +102,24 @@ Fighters without an attack die do not attack but still hold their path. Every di
 
 ## 3. Deck building: library, generation, art, export
 
+### Workbench page "My cards" (K2, K3)
+
+Next to "My decks" there is a card manager for **every card** the player can use: the base set (read only) and their own cards. Decks are built from this collection; the same card may sit in any number of decks.
+
+- **Grid and details:** card tiles in three sizes or a sortable table; a click opens the card large with all values, effects and the decks that use it.
+- **Filters:** text search (name, rules text), kind, Ember cost, rarity, keyword, die condition, set, image style, origin (base set, own, generated, imported), usage (in a deck, unused). Filters and view are kept in the browser.
+- **Duplicate:** turns any card, base set cards included, into an own copy with a new id that can then be changed freely (values, effects, art).
+- **Generate a single card:** give a description, kind, cost range and style; the small model proposes name, values and blocks, the engine checks the budget, and the art can be drawn right away. Idea helper as for decks.
+- **Edit and delete:** saving a card that sits in decks shows "used in N decks" and re-checks those decks. Deleting asks first and removes the card from every deck.
+- **Import and export:** single cards, a selection or a whole set as `.twc` (a ZIP with `cards.json` and `art/`). Ids that already exist get new ids on import.
+- **Add to decks:** straight from the card view into one or more decks, with the deck rule check.
+- **Technical:** table `user_cards` (one row per own card definition, optional set label); routes under `/api/cards` with an owner check; page `CardCollectionView.vue`.
+
 ### Workbench page "My decks" (K2, K3)
 
-- New tables `user_card_decks` (deck JSON, owner, style) and `user_card_sets` (own card definitions), routes under `/api/decks` with an owner check like `user_character_access.py`.
+- New table `user_card_decks` (deck JSON, owner, style, card ids with counts; the cards themselves live in "My cards"), routes under `/api/decks` with an owner check like `user_character_access.py`.
 - **Manual:** drag cards from the base set and own sets into a deck, live deck rule check, cost curve (cards per Ember cost) and kind distribution as small charts.
-- **Own cards (K3):** form with kind, cost, values and effect blocks; a point budget per cost (balancing formula) warns about overpowered cards.
+- **Own cards (K3):** created in "My cards" with a form for kind, cost, values and effect blocks; a point budget per cost (balancing formula) warns about overpowered cards.
 - **Generate (K3):** the player gives theme, style, deck size and play style (e.g. "aggressive, many cheap fighters"). The small model writes names, concept and blocks (structured output like `characters/sheet_generator.py`); the engine checks rules and budget and fixes values deterministically. Idea helper like `CharacterGenerator.vue`.
 
 ### Card art (K3)
@@ -147,7 +160,7 @@ A standalone duel dialog in the portal, without an adventure or session. It uses
 - The board is its own component (`CardDuelBoard.vue`), embedded by the portal dialog (`CardDuelPortalModal.vue`) and later by the in-game dialog.
 - Opponent lines as in section 6: small model with fallback lines, personality from the character sheet.
 - Small statistics per opponent character (wins, losses) and per deck; they also help with balancing.
-- **Experimental:** the duel dialog and "My decks" carry an "Experimental" badge with a short note: rules, cards and the deck format may still change, and saved decks and matches may be reset. A server setting hides the feature for all players while it is experimental.
+- **Experimental:** the duel dialog, "My cards" and "My decks" carry an "Experimental" badge with a short note: rules, cards and the deck format may still change, and saved decks and matches may be reset. A server setting hides the feature for all players while it is experimental.
 
 ## 5. Matches against NPCs (K4)
 
@@ -201,7 +214,7 @@ New code goes into its own package `backend/engine/cards/` (rules, state, effect
 | NPC metadata | `companion` block (`party/companion_config.py`) | `card_player` block with normalization |
 | Item types | `item_type` on `WorldEntity`, `rules/item_payload.py`, `scripting/item_ops.py` | `CARD`, `CARD_PACK`, `DIE` |
 | Script API | `tw.party` (`scripting/party_proxy.py`, `party_ops`) | `tw.cards` with `card_ops` |
-| Library | `UserCharacter`, `/api/characters`, `CharacterLibraryView.vue`, `.twe` | `UserCardDeck`, `/api/decks`, `DeckLibraryView.vue`, `.twd` |
+| Library | `UserCharacter`, `/api/characters`, `CharacterLibraryView.vue`, `.twe` | `UserCard` / `UserCardDeck`, `/api/cards` / `/api/decks`, `CardCollectionView.vue` / `DeckLibraryView.vue`, `.twc` / `.twd` |
 | Generation | `characters/sheet_generator.py`, `CharacterGenerator.vue` | Structured output, idea helper, small model |
 | Card art | `media/catalog_tile_image.py` (2:3), image style catalog | Aspect, style instruction, model choice |
 | Adventure data | `AdventureTemplate.cutscenes`, `cutscenes/transfer.py` | `card_sets`, `card_game`, `.adz` assets |
@@ -214,8 +227,8 @@ Project rules that apply (`.claude/rules/`): paths only through `backend.utils.p
 Effort S/M/L. K1 to K3 stay outside adventures and are experimental; K4 to K6 bring the game into adventures, only once the portal duel works well.
 
 1. **K1 Rules core (L):** `engine/cards/` with state, turn sequence, effect blocks, deck check, balancing budget, `DuelRunner` and a deterministic AI with three skill levels; a base set of about 40 cards and a few starter decks. Tests and a simulator (AI vs AI, win rates per deck); no UI yet.
-2. **K2 Portal duel (L):** "My decks" in a simple form (build by hand from the base set, check, save), `card_duels` and `/api/duels`, the duel dialog with deck and opponent choice from "My characters", `CardDuelBoard.vue`, opponent lines, statistics, experimental badge and server switch.
-3. **K3 Generate and design decks (L):** own cards, deck generation with the small model, card art in a chosen style as a background job, `.twd` export and import.
+2. **K2 Portal duel (L):** "My cards" with grid, filters and details, "My decks" in a simple form (build by hand from the base set, check, save), `card_duels` and `/api/duels`, the duel dialog with deck and opponent choice from "My characters", `CardDuelBoard.vue`, opponent lines, statistics, experimental badge and server switch.
+3. **K3 Generate and design decks (L):** own cards in "My cards" (duplicate, edit, generate single cards, `.twc` import and export), deck generation with the small model, card art in a chosen style as a background job, `.twd` export and import.
 4. **K4 Matches in adventures (L):** item types `CARD` / `CARD_PACK` / `DIE`, card binder, `card_player` block, `/card_challenge`, `CardMatchManager` around the `DuelRunner`, in-game dialog with the same board, result card, stakes, checkpoints.
 5. **K5 Author tools (M):** editor page "Card game" (sets, cards, NPC decks, adventure switch), `tw.cards`, triggers, quest and award conditions, manifest and `.adz`, validator, library decks in adventures.
 6. **K6 Extensions (M):** World-Builder and blueprint (`[CardSet]`, `[Deck]`), Play-Agent as card player, per-card scripts, counter cards, tournaments, companion spectator banter.
@@ -235,3 +248,4 @@ Later, after K6: player-vs-player matches with library decks.
 - Player-vs-player matches are a later stage after K6.
 - Name: Talewyrd.
 - K1 to K3 are a side project outside the roadmap and marked experimental.
+- A separate card manager "My cards" (filters, duplicate, single-card generation, import/export) feeds one or more decks.
