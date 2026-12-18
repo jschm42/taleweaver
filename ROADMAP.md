@@ -16,6 +16,7 @@ flowchart TD
     C --> P["Phase 5: Assistant in play"]
     S["Phase 3: Sites<br/>independent"]
     T --> PP["Phase P: Character progression<br/>parallel to A and 0"]
+    D["Debug dialog<br/>independent"]
 ```
 
 ## Phase T: Token budget and feature modules
@@ -137,6 +138,16 @@ Gate: the editor assistant is proven, and player world edits are a module each a
 | [#232](https://github.com/jschm42/taleweaver/issues/232) | P5: editor, World-Builder, scripting and Play-Agent |
 
 Gate: a simulation test confirms the default curve (2 points per level, cap 20, 8 % enemy scaling). Skills come in a later stage.
+
+## Developer tools: in-game debug dialog
+
+No milestone · independent, can start at any time. One issue with phases D1 to D6 as a task list.
+
+| Issue | Feature |
+| --- | --- |
+| [#243](https://github.com/jschm42/taleweaver/issues/243) | Scoped session inspector, NPC editor, shared trigger tree, script patches and trigger breakpoints |
+
+D6 (session changes back into the manifest) overlaps with [#217](https://github.com/jschm42/taleweaver/issues/217) and is aligned with it before it starts.
 
 ## For every phase
 
