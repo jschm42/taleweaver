@@ -17,6 +17,7 @@ flowchart TD
     S["Phase 3: Sites<br/>independent"]
     T --> PP["Phase P: Character progression<br/>parallel to A and 0"]
     D["Debug dialog<br/>independent"]
+    F["Fallback provider<br/>independent"]
 ```
 
 ## Phase T: Token budget and feature modules
@@ -148,6 +149,14 @@ No milestone · independent, can start at any time. One issue with phases D1 to 
 | [#243](https://github.com/jschm42/taleweaver/issues/243) | Scoped session inspector, NPC editor, shared trigger tree, script patches and trigger breakpoints |
 
 D6 (session changes back into the manifest) overlaps with [#217](https://github.com/jschm42/taleweaver/issues/217) and is aligned with it before it starts.
+
+## Reliability: fallback provider
+
+No milestone · independent, can start at any time. Effort M.
+
+| Issue | Feature |
+| --- | --- |
+| [#246](https://github.com/jschm42/taleweaver/issues/246) | Fallback provider per model category when a quota or rate limit is reached |
 
 ## For every phase
 
