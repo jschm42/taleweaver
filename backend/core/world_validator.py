@@ -15,6 +15,7 @@ from backend.core.script_validator import check_scripts_and_guards
 from backend.core.world_validation import (
     combat_groups,
     companions,
+    content_rating,
     conversations,
     cutscenes,
     entities,
@@ -74,6 +75,7 @@ CHECKS: tuple[Check, ...] = (
     story.check_image_coverage,
     story.check_combat_needs_rpg_mode,
     story.check_story_fields,
+    content_rating.check_content_rating,
     gm_context.check_premise,
     gm_context.check_chapter_refs,
     story.check_decorative_objects_overflow,

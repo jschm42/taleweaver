@@ -28,6 +28,7 @@ import UiCard from '@/components/ui/UiCard.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiSaveBar from '@/components/ui/UiSaveBar.vue'
 import RegionForm from '@/components/editor/regions/RegionForm.vue'
+import RegionFurnishControl from '@/components/editor/regions/RegionFurnishControl.vue'
 import RegionGenerateControls from '@/components/editor/regions/RegionGenerateControls.vue'
 import RegionDiscardControl from '@/components/editor/regions/RegionDiscardControl.vue'
 import RegionGenerationNotes from '@/components/editor/regions/RegionGenerationNotes.vue'
@@ -60,7 +61,7 @@ const assigning = ref(false)
 const mapLayout = computed(() => layoutOf(editor.debugData?.adventure))
 
 const sections = computed(() => draft.value.sections)
-const scenes = computed(() => (editor.editorScenes || []) as { id: string; label?: string; name?: string; section_id?: string | null; image_url?: string | null }[])
+const scenes = computed(() => (editor.editorScenes || []) as { id: string; label?: string; name?: string; section_id?: string | null; image_url?: string | null; decorative_objects?: string[] | null }[])
 const selected = computed(() => sections.value.find((s) => s.id === selectedId.value) || null)
 const links = computed(() => regionLinks(sections.value, scenes.value, editor.debugData?.exits || []))
 const counts = computed(() => Object.fromEntries(sections.value.map((s) => [s.id, sceneCount(scenes.value, s.id)])))
@@ -71,7 +72,7 @@ const sceneOptions = computed(() =>
 const selectedScenes = computed(() =>
   scenes.value
     .filter((s) => selected.value && s.section_id === selected.value.id)
-    .map((s) => ({ id: s.id, label: s.label || s.name || s.id, imageUrl: s.image_url })),
+    .map((s) => ({ id: s.id, label: s.label || s.name || s.id, imageUrl: s.image_url, decorations: s.decorative_objects || [] })),
 )
 // Polling runs via useRegionBuildPoll above.
 
@@ -219,6 +220,13 @@ async function applyAssignment(added: string[]): Promise<void> {
             @delete="deleteRegion(selected)"
           />
           <RegionSceneTiles v-if="selectedScenes.length" :scenes="selectedScenes" @open-scene="editor.openSceneEditorRoute" />
+          <RegionFurnishControl
+            v-if="selectedScenes.length"
+            :key="`furnish-${selected.id}`"
+            :adventure-id="editor.adventureId"
+            :scenes="selectedScenes"
+            @refresh="editor.fetchDebugInfo"
+          />
           <RegionGenerationNotes
             v-if="selected.status === 'built' && selected.generation_notes?.length"
             :notes="selected.generation_notes"

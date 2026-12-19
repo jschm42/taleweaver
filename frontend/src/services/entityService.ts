@@ -181,6 +181,20 @@ export interface ExitCreateData {
   dynamic_zone?: Record<string, any> | null
 }
 
+/** A usable object suggested for a scene (backend: engine/world/scene_furnishing.py). */
+export interface SuggestedObject {
+  name: string
+  description: string
+  item_type: 'DEFAULT' | 'CONTAINER'
+  is_portable: boolean
+  appearance: string
+}
+
+export interface SceneFurnishing {
+  decorations: string[]
+  objects: SuggestedObject[]
+}
+
 export interface EntityCreateData {
   entity_id: string
   is_hidden?: boolean
@@ -388,25 +402,16 @@ export const entityService = {
     return await res.json()
   },
 
-  async generateDecorativeItems(
-    adventureId: string,
-    name: string,
-    existingItems: string[],
-    options?: { description?: string; adventureTheme?: string }
-  ): Promise<{ items: string[] }> {
-    const res = await fetch(`${API_BASE}/adventures/${adventureId}/editor/generate-decorative-items`, {
+  /** Suggests decorations and optional usable objects for a scene; nothing is stored. */
+  async furnishScene(adventureId: string, sceneId: string, includeObjects: boolean): Promise<SceneFurnishing> {
+    const res = await fetch(`${API_BASE}/adventures/${adventureId}/editor/scenes/${encodeURIComponent(sceneId)}/furnish`, {
       method: 'POST',
       headers: authHeaders(true),
-      body: JSON.stringify({
-        name,
-        description: options?.description,
-        adventure_theme: options?.adventureTheme,
-        existing_items: existingItems,
-      }),
+      body: JSON.stringify({ include_objects: includeObjects }),
     })
     if (!res.ok) {
-      const data = await res.json()
-      throw new Error(data.detail || 'Failed to generate decorative items')
+      const data = await res.json().catch(() => ({}))
+      throw new Error(data.detail || 'Failed to furnish the scene')
     }
     return await res.json()
   },
