@@ -278,6 +278,12 @@ export class TalewyrdEventPlayer {
       const target = Math.max(0, Math.min(crest.data.maxVitality, from + delta))
       jobs.push(this.drainVitalityBar(crest, from, target))
     }
+    const cornerPortrait = this.renderer.portrait(side)
+    if (cornerPortrait) {
+      jobs.push(
+        this.renderer.tween.to(cornerPortrait.flashColor(isHit ? COLORS.hp : COLORS.hpGain), { alpha: 0 }, 380),
+      )
+    }
     if (isHit && heavy) jobs.push(this.renderer.quake(9), this.renderer.flash(COLORS.hp, 0.25))
     await Promise.all(jobs)
   }

@@ -91,8 +91,8 @@ function buildSnapshot(): TalewyrdBoardSnapshot {
     winner: m.winner,
     playerHero: {
       side: 'player',
-      name: `You (${m.you.deck_name})`,
-      portraitUrl: null,
+      name: `${props.duel.player_name || 'You'} (${m.you.deck_name})`,
+      portraitUrl: resolveImageUrl(props.duel.player_portrait),
       vitality: m.you.vitality,
       maxVitality: m.you.max_vitality,
       ember: m.you.ember,
@@ -120,9 +120,9 @@ function buildSnapshot(): TalewyrdBoardSnapshot {
 
 async function speak(line: string): Promise<void> {
   if (!renderer) return
-  const anchor = renderer.heroTop('opponent')
+  const anchor = renderer.portraitSpeechAnchor('opponent')
   const x = Math.min(Math.max(anchor.x, 140), Math.max(140, renderer.width - 140))
-  bubble.value = { name: props.duel.opponent_name, line, x, y: Math.max(88, anchor.y + 52) }
+  bubble.value = { name: props.duel.opponent_name, line, x, y: Math.max(76, anchor.y) }
   try {
     await renderer.tween.wait(Math.min(4600, 1600 + line.length * 40))
   } finally {

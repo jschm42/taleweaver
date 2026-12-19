@@ -30,6 +30,7 @@ import { audioService } from '@/services/audioService'
 import { useDialogSkin } from '@/skins/dialogSkin'
 import { audioDuck, audioMuted } from '@/store/audioPreferences'
 import { useToast } from '@/composables/useToast'
+import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import CardDuelBoard from '@/components/portal/cards/CardDuelBoard.vue'
 
 const FAST_STORAGE_KEY = 'taleweaver.talewyrd.fast'
@@ -58,6 +59,7 @@ const characters = ref<LibraryCharacter[]>([])
 
 const variant = ref<RulesVariant>('quick')
 const playerDeckId = ref('')
+const playerCharacterId = ref('')
 const opponentCharacterId = ref('')
 const opponentDeckMode = ref<'favorite' | 'deck' | 'starter' | 'random'>('random')
 const opponentDeckId = ref('')
@@ -120,9 +122,18 @@ const allValidDecks = computed(() =>
   ),
 )
 
+const selectedPlayerCharacter = computed(
+  () => characters.value.find((c) => c.id === playerCharacterId.value) ?? null,
+)
+
 const selectedCharacter = computed(
   () => characters.value.find((c) => c.id === opponentCharacterId.value) ?? null,
 )
+
+function charPortraitUrl(char: LibraryCharacter | null): string | null {
+  const raw = char?.sheet?.profile_image
+  return raw && hasRenderableImagePath(raw) ? getImageUrl(raw) : null
+}
 
 const opponentStats = computed(() => {
   if (!opponentCharacterId.value || !duelsData.value) return null
@@ -179,7 +190,12 @@ async function loadLobby(): Promise<void> {
     characters.value = charList
     if (!playerDeckId.value && allValidDecks.value[0]) playerDeckId.value = allValidDecks.value[0].id
     if (!opponentDeckId.value && allValidDecks.value[0]) opponentDeckId.value = allValidDecks.value[0].id
-    if (!opponentCharacterId.value && characters.value[0]) opponentCharacterId.value = characters.value[0].id
+    if (!playerCharacterId.value && characters.value[0]) {
+      playerCharacterId.value = characters.value[0].id
+    }
+    if (!opponentCharacterId.value && characters.value[0]) {
+      opponentCharacterId.value = (characters.value[1] ?? characters.value[0]).id
+    }
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Failed to load Talewyrd lobby.')
   } finally {
@@ -215,7 +231,7 @@ onBeforeUnmount(() => {
 })
 
 async function startDuel(): Promise<void> {
-  if (!playerDeckId.value || !opponentCharacterId.value) return
+  if (!playerDeckId.value || !playerCharacterId.value || !opponentCharacterId.value) return
   busy.value = true
   try {
     const mode = opponentDeckMode.value
@@ -226,6 +242,7 @@ async function startDuel(): Promise<void> {
           ? selectedCharacter.value?.favorite_deck_id || opponentDeckId.value
           : opponentDeckId.value
     activeDuel.value = await cardsService.createDuel({
+      player_character_id: playerCharacterId.value,
       player_deck_id: playerDeckId.value,
       opponent_character_id: opponentCharacterId.value,
       opponent_deck_mode: mode,
@@ -408,7 +425,9 @@ function go(name: 'cards' | 'decks' | 'characters'): void {
                 @click="resumeDuel(d.id)"
               >
                 <div>
-                  <div class="text-sm font-bold text-white">vs {{ d.opponent_name }}</div>
+                  <div class="text-sm font-bold text-white">
+                    {{ d.player_name || 'You' }} vs {{ d.opponent_name }}
+                  </div>
                   <div class="text-xs text-slate-300">
                     {{ d.player_deck_name }} &middot; Round {{ d.turns_played }} &middot; {{ d.variant }}
                   </div>
@@ -420,10 +439,10 @@ function go(name: 'cards' | 'decks' | 'characters'): void {
 
           <div v-if="characters.length === 0" class="rounded-xl border border-white/10 bg-slate-900/70 p-8 text-center space-y-3">
             <UserRound class="w-8 h-8 text-slate-400 mx-auto" />
-            <div class="text-sm font-bold text-white">Create an opponent character first</div>
+            <div class="text-sm font-bold text-white">Create a character first</div>
             <p class="text-xs text-slate-400 max-w-md mx-auto">
-              Portal duels pit you against characters from &ldquo;My characters&rdquo;. Their
-              portrait and profile give your opponent a face and personality.
+              Portal duels use characters from &ldquo;My characters&rdquo; for both you and your
+              opponent. Their portraits and profiles give each duel its faces and personality.
             </p>
             <button
               type="button"
@@ -459,17 +478,50 @@ function go(name: 'cards' | 'decks' | 'characters'): void {
                   </select>
                 </label>
                 <label class="space-y-1 text-xs">
-                  <span class="font-semibold text-slate-300">Opponent (My characters)</span>
-                  <select
-                    v-model="opponentCharacterId"
-                    class="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                  >
-                    <option v-for="c in characters" :key="c.id" :value="c.id">
-                      {{ c.sheet.name || 'Unnamed' }}
-                    </option>
-                  </select>
+                  <span class="font-semibold text-slate-300">Your character (My characters)</span>
+                  <div class="flex items-center gap-2">
+                    <div class="w-10 h-10 rounded-full overflow-hidden border border-emerald-400/40 bg-slate-950 flex items-center justify-center shrink-0">
+                      <img
+                        v-if="charPortraitUrl(selectedPlayerCharacter)"
+                        :src="charPortraitUrl(selectedPlayerCharacter)!"
+                        :alt="selectedPlayerCharacter?.sheet.name || 'Your character'"
+                        class="w-full h-full object-cover object-top"
+                      />
+                      <UserRound v-else class="w-5 h-5 text-emerald-300/60" />
+                    </div>
+                    <select
+                      v-model="playerCharacterId"
+                      class="flex-1 min-w-0 rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                    >
+                      <option v-for="c in characters" :key="c.id" :value="c.id">
+                        {{ c.sheet.name || 'Unnamed' }}
+                      </option>
+                    </select>
+                  </div>
                 </label>
                 <label class="space-y-1 text-xs">
+                  <span class="font-semibold text-slate-300">Opponent (My characters)</span>
+                  <div class="flex items-center gap-2">
+                    <div class="w-10 h-10 rounded-full overflow-hidden border border-rose-400/40 bg-slate-950 flex items-center justify-center shrink-0">
+                      <img
+                        v-if="charPortraitUrl(selectedCharacter)"
+                        :src="charPortraitUrl(selectedCharacter)!"
+                        :alt="selectedCharacter?.sheet.name || 'Opponent'"
+                        class="w-full h-full object-cover object-top"
+                      />
+                      <UserRound v-else class="w-5 h-5 text-rose-300/60" />
+                    </div>
+                    <select
+                      v-model="opponentCharacterId"
+                      class="flex-1 min-w-0 rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                    >
+                      <option v-for="c in characters" :key="c.id" :value="c.id">
+                        {{ c.sheet.name || 'Unnamed' }}
+                      </option>
+                    </select>
+                  </div>
+                </label>
+                <label class="space-y-1 text-xs sm:col-span-2">
                   <span class="font-semibold text-slate-300">Opponent deck mode</span>
                   <select
                     v-model="opponentDeckMode"
@@ -543,7 +595,7 @@ function go(name: 'cards' | 'decks' | 'characters'): void {
                 <button
                   type="button"
                   class="inline-flex items-center gap-2 rounded-md bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-40"
-                  :disabled="busy || !playerDeckId || !opponentCharacterId"
+                  :disabled="busy || !playerDeckId || !playerCharacterId || !opponentCharacterId"
                   @click="startDuel"
                 >
                   <Play class="w-4 h-4" /> Start duel

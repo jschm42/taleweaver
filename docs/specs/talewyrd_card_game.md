@@ -238,7 +238,7 @@ Later, after K6: player-vs-player matches with library decks.
 ## 9. Decisions (Dec 2026)
 
 - Opponent deck in the portal: chosen per duel; a character can store a favourite deck that is preselected.
-- In the portal the player plays as themselves, without an own hero.
+- In the portal the player picks both their own character and their opponent from "My characters", and the PixiJS arena renders generous frameless corner portraits (player bottom-left, opponent top-right).
 - Cards collected in an adventure stay in the session.
 - Library decks are off in adventures unless the author allows them.
 - Stakes are gold, items or favours; NPCs never win the player's cards.

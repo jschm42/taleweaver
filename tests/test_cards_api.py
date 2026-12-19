@@ -10,6 +10,7 @@ from httpx import AsyncClient
 from backend.core.auth import create_access_token
 from backend.models.server_settings import SERVER_SETTINGS_ID, ServerSettings
 from backend.models.user import User
+from backend.models.user_character import UserCharacter
 from tests.conftest import TestSessionLocal
 
 
@@ -165,3 +166,90 @@ async def test_cards_decks_duels_lifecycle_and_owner_isolation(
     # 8. Deleting deck clears character favorite_deck_id when matching & cleans up duel
     assert (await client.delete(f"/api/decks/{deck_id}", headers=user_headers)).status_code == 204
     assert (await client.delete(f"/api/duels/{duel_id}", headers=user_headers)).status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_duel_player_character_persistence_and_ownership(client: AsyncClient):
+    # Arrange
+    await _set_talewyrd_enabled(True)
+    user_headers = await _auth_headers("tw_pchar_owner")
+    other_headers = await _auth_headers("tw_pchar_other")
+
+    deck_id = (
+        await client.post("/api/decks/from-starter/STARTER_EMBER_QUICK", headers=user_headers)
+    ).json()["id"]
+    player_char_id = (
+        await client.post(
+            "/api/characters",
+            json={"sheet": {"name": "Rowan Flint", "role": "Duelist"}},
+            headers=user_headers,
+        )
+    ).json()["id"]
+    opp_char_id = (
+        await client.post(
+            "/api/characters",
+            json={"sheet": {"name": "Mira Vex", "role": "Card shark"}},
+            headers=user_headers,
+        )
+    ).json()["id"]
+    other_char_id = (
+        await client.post(
+            "/api/characters",
+            json={"sheet": {"name": "Intruder", "role": "Rogue"}},
+            headers=other_headers,
+        )
+    ).json()["id"]
+
+    # Attach portrait URLs directly (POST /api/characters clears profile_image on create)
+    async with TestSessionLocal() as db:
+        for cid, portrait in (
+            (player_char_id, "/data/characters/rowan.png"),
+            (opp_char_id, "/data/characters/mira.png"),
+        ):
+            row = await db.get(UserCharacter, cid)
+            assert row is not None
+            row.sheet = {**(row.sheet or {}), "profile_image": portrait}
+        await db.commit()
+
+    # Act & Assert: cannot pick another user's character as player_character_id
+    bad_resp = await client.post(
+        "/api/duels",
+        json={
+            "player_character_id": other_char_id,
+            "player_deck_id": deck_id,
+            "opponent_character_id": opp_char_id,
+            "variant": "quick",
+        },
+        headers=user_headers,
+    )
+    assert bad_resp.status_code == 404
+
+    with patch(
+        "backend.api.routes.duels_api.generate_opponent_line",
+        new=AsyncMock(return_value="Your move."),
+    ):
+        duel_resp = await client.post(
+            "/api/duels",
+            json={
+                "player_character_id": player_char_id,
+                "player_deck_id": deck_id,
+                "opponent_character_id": opp_char_id,
+                "variant": "quick",
+            },
+            headers=user_headers,
+        )
+    assert duel_resp.status_code == 201
+    duel = duel_resp.json()
+    assert duel["player_character_id"] == player_char_id
+    assert duel["player_name"] == "Rowan Flint"
+    assert duel["player_portrait"] == "/data/characters/rowan.png"
+    assert duel["opponent_portrait"] == "/data/characters/mira.png"
+
+    fetched = (await client.get(f"/api/duels/{duel['id']}", headers=user_headers)).json()
+    assert fetched["player_character_id"] == player_char_id
+    assert fetched["player_name"] == "Rowan Flint"
+    assert fetched["player_portrait"] == "/data/characters/rowan.png"
+
+    listed = (await client.get("/api/duels", headers=user_headers)).json()
+    assert listed["active_duels"][0]["player_name"] == "Rowan Flint"
+    assert listed["active_duels"][0]["player_portrait"] == "/data/characters/rowan.png"

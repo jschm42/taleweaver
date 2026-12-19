@@ -12,6 +12,7 @@ import { ImpactEffects } from '@/components/game/combat/arena/impactFx'
 import { ARENA_FONT, COLORS } from '@/components/game/combat/arena/palette'
 import { easeOutBack, Tweener } from '@/components/game/combat/arena/tween'
 import type { DuelSide } from '@/types/cards'
+import { TalewyrdCornerPortrait } from './TalewyrdCornerPortrait'
 import { TalewyrdDiceOverlay } from './TalewyrdDiceOverlay'
 import { TalewyrdFighterCard } from './TalewyrdFighterCard'
 import { TalewyrdHeroCrest } from './TalewyrdHeroCrest'
@@ -39,6 +40,7 @@ export class TalewyrdBoardRenderer {
   onHover: ((fighter: TalewyrdFighterData | null, event: MouseEvent | null) => void) | null = null
 
   private readonly backdrop = new Graphics()
+  private readonly portraitLayer = new Container()
   private readonly slotLayer = new Container()
   private readonly heroLayer = new Container()
   private readonly cardLayer = new Container({ sortableChildren: true })
@@ -47,6 +49,8 @@ export class TalewyrdBoardRenderer {
   private readonly pedestals = new Map<string, Graphics>()
   private readonly laneLabels: Text[] = []
   private laneGradient: FillGradient | null = null
+  private playerPortrait: TalewyrdCornerPortrait | null = null
+  private opponentPortrait: TalewyrdCornerPortrait | null = null
   private playerCrest: TalewyrdHeroCrest | null = null
   private opponentCrest: TalewyrdHeroCrest | null = null
   private snapshot: TalewyrdBoardSnapshot | null = null
@@ -96,6 +100,8 @@ export class TalewyrdBoardRenderer {
 
     // Decorative layers skip hit testing so clicks always reach cards & pedestals.
     this.backdrop.eventMode = 'none'
+    this.portraitLayer.eventMode = 'none'
+    this.portraitLayer.interactiveChildren = false
     this.heroLayer.eventMode = 'none'
     this.heroLayer.interactiveChildren = false
     this.fxLayer.eventMode = 'none'
@@ -108,6 +114,7 @@ export class TalewyrdBoardRenderer {
 
     this.stage.addChild(
       this.backdrop,
+      this.portraitLayer,
       this.slotLayer,
       this.heroLayer,
       this.cardLayer,
@@ -139,7 +146,8 @@ export class TalewyrdBoardRenderer {
   }
 
   slotCenter(side: DuelSide, path: number): Point {
-    const colGap = Math.min(210, Math.max(118, this.width * 0.25))
+    const pw = this.portraitSize().w
+    const colGap = Math.min(190, Math.max(106, (this.width - pw * 1.35) * 0.29))
     const x = this.width * 0.5 + (path - 1) * colGap
     const oppY = this.height * 0.34
     const plyY = this.height * 0.67
@@ -147,8 +155,35 @@ export class TalewyrdBoardRenderer {
   }
 
   heroCenter(side: DuelSide): Point {
-    if (side === 'opponent') return { x: this.width * 0.5, y: Math.max(36, this.height * 0.1) }
-    return { x: this.width * 0.5, y: this.height - Math.max(34, this.height * 0.095) }
+    const pw = this.portraitSize().w
+    const crestW = this.crestSize().w
+    if (side === 'opponent') {
+      const x = Math.max(
+        crestW * 0.5 + 16,
+        Math.min(this.width * 0.5 - pw * 0.28, this.width - pw - crestW * 0.5 - 12),
+      )
+      return { x, y: Math.max(34, this.height * 0.09) }
+    }
+    const x = Math.min(
+      this.width - crestW * 0.5 - 16,
+      Math.max(this.width * 0.5 + pw * 0.28, pw + crestW * 0.5 + 12),
+    )
+    return { x, y: this.height - Math.max(32, this.height * 0.088) }
+  }
+
+  portraitSpeechAnchor(side: DuelSide): Point {
+    const { w: pw, h: ph } = this.portraitSize()
+    if (side === 'opponent') {
+      return {
+        x: Math.max(150, this.width - pw - 96),
+        y: Math.max(76, Math.min(130, ph * 0.45)),
+      }
+    }
+    return { x: Math.min(this.width - 150, pw + 96), y: this.height - Math.max(96, ph * 0.45) }
+  }
+
+  portrait(side: DuelSide): TalewyrdCornerPortrait | null {
+    return side === 'opponent' ? this.opponentPortrait : this.playerPortrait
   }
 
   heroTop(side: DuelSide): Point {
@@ -167,6 +202,18 @@ export class TalewyrdBoardRenderer {
   sync(snapshot: TalewyrdBoardSnapshot, snapDisplayed: boolean): void {
     this.snapshot = snapshot
     if (!this.ready) return
+    const pSz = this.portraitSize()
+    if (!this.opponentPortrait) {
+      this.opponentPortrait = new TalewyrdCornerPortrait('top-right', pSz.w, pSz.h, COLORS.enemy)
+      this.portraitLayer.addChild(this.opponentPortrait)
+    }
+    this.opponentPortrait.setPortrait(snapshot.opponentHero.portraitUrl)
+    if (!this.playerPortrait) {
+      this.playerPortrait = new TalewyrdCornerPortrait('bottom-left', pSz.w, pSz.h, COLORS.player)
+      this.portraitLayer.addChild(this.playerPortrait)
+    }
+    this.playerPortrait.setPortrait(snapshot.playerHero.portraitUrl)
+
     const crestSz = this.crestSize()
     if (!this.opponentCrest) {
       this.opponentCrest = new TalewyrdHeroCrest(snapshot.opponentHero, crestSz.w, crestSz.h)
@@ -338,18 +385,35 @@ export class TalewyrdBoardRenderer {
     return { w, h: Math.round(h) }
   }
 
+  private portraitSize(): { w: number; h: number } {
+    const w = Math.round(Math.max(136, Math.min(250, this.width * 0.24, this.height * 0.48)))
+    const h = Math.round(Math.min(this.height * 0.56, w * 1.18))
+    return { w, h }
+  }
+
   private crestSize(): { w: number; h: number } {
+    const pw = this.portraitSize().w
     return {
-      w: Math.max(280, Math.min(620, this.width - 36)),
-      h: Math.max(54, Math.min(66, Math.round(this.height * 0.115))),
+      w: Math.max(240, Math.min(440, this.width - pw - 36)),
+      h: Math.max(50, Math.min(60, Math.round(this.height * 0.11))),
     }
   }
 
   private relayout(animate: boolean): void {
     if (!this.ready || !this.snapshot) return
     const { w, h } = this.cardSize()
+    const pSz = this.portraitSize()
     const crestSz = this.crestSize()
     this.drawBackdrop(w, h)
+
+    if (this.opponentPortrait) {
+      this.opponentPortrait.resize(pSz.w, pSz.h)
+      this.opponentPortrait.position.set(this.width - pSz.w, 0)
+    }
+    if (this.playerPortrait) {
+      this.playerPortrait.resize(pSz.w, pSz.h)
+      this.playerPortrait.position.set(0, this.height - pSz.h)
+    }
 
     if (this.opponentCrest) {
       this.opponentCrest.resize(crestSz.w, crestSz.h)

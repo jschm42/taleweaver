@@ -11,7 +11,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.core.database import get_db
 from backend.core.global_settings import read_server_settings
 from backend.engine.cards.base_set import BASE_SET_CARDS
-from backend.engine.cards.models import CardDefinition
+from backend.engine.cards.models import (
+    CardDefinition,
+    DeckDefinition,
+    DeckEntry,
+    DieDefinition,
+    RulesVariant,
+    default_dice_bag,
+)
+from backend.engine.cards.state import MatchState
 from backend.models.card_duel import CardDuel
 from backend.models.user import User
 from backend.models.user_card import UserCard
@@ -94,3 +102,25 @@ async def user_deck_rows(db: AsyncSession, user: User) -> list[UserCardDeck]:
         .order_by(UserCardDeck.updated_at.desc())
     )
     return list(result.scalars())
+
+
+def deck_from_row(row: UserCardDeck) -> DeckDefinition:
+    return DeckDefinition(
+        id=row.id,
+        name=row.name,
+        description=row.description or "",
+        variant=RulesVariant(row.variant or RulesVariant.STANDARD.value),
+        cards=[DeckEntry.model_validate(e) for e in (row.cards or [])],
+        dice_bag=[DieDefinition.model_validate(d) for d in (row.dice_bag or [])]
+        or default_dice_bag(),
+        style=row.image_style,
+    )
+
+
+async def refresh_catalog_art(db: AsyncSession, user: User, state: MatchState) -> None:
+    latest = await build_user_card_catalog(db, user)
+    for cid, card in state.card_catalog.items():
+        fresh = latest.get(cid)
+        if fresh is not None:
+            card.image_url = fresh.image_url
+            card.image_style = fresh.image_style

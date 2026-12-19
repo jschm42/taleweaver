@@ -23,6 +23,14 @@ class CardDuel(Base, TimestampMixin):
     )
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active", index=True)
     variant: Mapped[str] = mapped_column(String(20), nullable=False, default="quick")
+    player_character_id: Mapped[Optional[str]] = mapped_column(
+        String(36),
+        ForeignKey("user_characters.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    player_name: Mapped[str] = mapped_column(String(120), nullable=False, default="You")
+    player_portrait: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     player_deck_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     player_deck_name: Mapped[str] = mapped_column(String(120), nullable=False)
     opponent_character_id: Mapped[Optional[str]] = mapped_column(

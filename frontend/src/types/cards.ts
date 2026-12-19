@@ -219,6 +219,9 @@ export interface DuelSummary {
   id: string
   status: 'active' | 'won' | 'lost'
   variant: RulesVariant
+  player_character_id: string | null
+  player_name: string
+  player_portrait: string | null
   player_deck_id: string | null
   player_deck_name: string
   opponent_character_id: string | null
@@ -259,6 +262,7 @@ export interface DuelListResponse {
 }
 
 export interface CreateDuelPayload {
+  player_character_id?: string | null
   player_deck_id: string
   opponent_character_id: string
   opponent_deck_mode: 'deck' | 'starter' | 'random' | 'favorite'

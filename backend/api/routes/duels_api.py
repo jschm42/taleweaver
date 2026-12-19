@@ -14,8 +14,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.cards_access import (
     build_user_card_catalog,
+    deck_from_row,
     owned_deck,
     owned_duel,
+    refresh_catalog_art,
     require_talewyrd_enabled,
 )
 from backend.api.routes.user_character_access import owned_character
@@ -30,19 +32,15 @@ from backend.engine.cards.models import (
     AiStyle,
     CardDefinition,
     DeckDefinition,
-    DeckEntry,
-    DieDefinition,
     DuelSide,
     RulesVariant,
     TurnPhase,
-    default_dice_bag,
 )
 from backend.engine.cards.runner import DuelRunner, RuleViolationError
 from backend.engine.cards.state import DuelAction, MatchState, public_match_view
 from backend.engine.cards.validation import validate_deck
 from backend.models.card_duel import CardDuel
 from backend.models.user import User
-from backend.models.user_card_deck import UserCardDeck
 from backend.models.user_character import UserCharacter
 
 router = APIRouter(
@@ -55,6 +53,7 @@ _RUNNER = DuelRunner()
 
 
 class CreateDuelPayload(BaseModel):
+    player_character_id: Optional[str] = Field(default=None, min_length=1, max_length=36)
     player_deck_id: str = Field(min_length=1, max_length=64)
     opponent_character_id: str = Field(min_length=1, max_length=36)
     opponent_deck_mode: Literal["deck", "starter", "random", "favorite"] = "random"
@@ -69,25 +68,12 @@ class RemarkPayload(BaseModel):
     message: str = Field(min_length=1, max_length=240)
 
 
-def _deck_from_row(row: UserCardDeck) -> DeckDefinition:
-    return DeckDefinition(
-        id=row.id,
-        name=row.name,
-        description=row.description or "",
-        variant=RulesVariant(row.variant or RulesVariant.STANDARD.value),
-        cards=[DeckEntry.model_validate(e) for e in (row.cards or [])],
-        dice_bag=[DieDefinition.model_validate(d) for d in (row.dice_bag or [])]
-        or default_dice_bag(),
-        style=row.image_style,
-    )
-
-
 async def _resolve_deck_by_id(db: AsyncSession, deck_id: str, user: User) -> DeckDefinition:
     starter = STARTER_DECKS.get(deck_id)
     if starter is not None:
         return starter.model_copy(deep=True)
     row = await owned_deck(db, deck_id, user)
-    return _deck_from_row(row)
+    return deck_from_row(row)
 
 
 async def _resolve_opponent_deck(
@@ -139,6 +125,9 @@ def _duel_summary(duel: CardDuel) -> dict[str, Any]:
         "id": duel.id,
         "status": duel.status,
         "variant": duel.variant,
+        "player_character_id": duel.player_character_id,
+        "player_name": duel.player_name,
+        "player_portrait": duel.player_portrait,
         "player_deck_id": duel.player_deck_id,
         "player_deck_name": duel.player_deck_name,
         "opponent_character_id": duel.opponent_character_id,
@@ -242,6 +231,15 @@ async def create_duel(
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     catalog = await build_user_card_catalog(db, current_user)
+    player_char_id: Optional[str] = None
+    player_name = "You"
+    player_portrait: Optional[str] = None
+    if payload.player_character_id:
+        player_char = await owned_character(db, payload.player_character_id, current_user)
+        player_sheet = dict(player_char.sheet or {})
+        player_char_id = player_char.id
+        player_name = str(player_sheet.get("name") or "You")
+        player_portrait = player_sheet.get("profile_image")
     character = await owned_character(db, payload.opponent_character_id, current_user)
     player_deck = await _resolve_deck_by_id(db, payload.player_deck_id, current_user)
     _validated_deck(player_deck, catalog, payload.variant, "Player deck")
@@ -263,6 +261,9 @@ async def create_duel(
         user_id=current_user.id,
         status="active",
         variant=payload.variant.value,
+        player_character_id=player_char_id,
+        player_name=player_name,
+        player_portrait=player_portrait,
         player_deck_id=player_deck.id,
         player_deck_name=player_deck.name,
         opponent_character_id=character.id,
@@ -281,15 +282,6 @@ async def create_duel(
     return _duel_response(duel, state)
 
 
-async def _refresh_catalog_art(db: AsyncSession, user: User, state: MatchState) -> None:
-    latest = await build_user_card_catalog(db, user)
-    for cid, card in state.card_catalog.items():
-        fresh = latest.get(cid)
-        if fresh is not None:
-            card.image_url = fresh.image_url
-            card.image_style = fresh.image_style
-
-
 @router.get("/{duel_id}")
 async def get_duel(
     duel_id: str,
@@ -298,7 +290,7 @@ async def get_duel(
 ) -> dict[str, Any]:
     duel = await owned_duel(db, duel_id, current_user)
     state = MatchState.model_validate(duel.state_json)
-    await _refresh_catalog_art(db, current_user, state)
+    await refresh_catalog_art(db, current_user, state)
     return _duel_response(duel, state)
 
 
@@ -345,7 +337,7 @@ async def apply_duel_action(
         append_log(state, "banter", line, DuelSide.OPPONENT)
         state.last_banter_round = state.round_number
 
-    await _refresh_catalog_art(db, current_user, state)
+    await refresh_catalog_art(db, current_user, state)
     _sync_duel_status(duel, state)
     await db.commit()
     await db.refresh(duel)
@@ -380,7 +372,7 @@ async def send_duel_remark(
         seed=state.seed + len(state.log),
     )
     append_log(state, "banter", reply, DuelSide.OPPONENT)
-    await _refresh_catalog_art(db, current_user, state)
+    await refresh_catalog_art(db, current_user, state)
     duel.state_json = state.model_dump(mode="json")
     await db.commit()
     await db.refresh(duel)
