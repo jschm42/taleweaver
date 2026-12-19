@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any, Optional
 
 from fastapi import Depends, HTTPException
 from sqlalchemy import select
@@ -124,3 +125,30 @@ async def refresh_catalog_art(db: AsyncSession, user: User, state: MatchState) -
         if fresh is not None:
             card.image_url = fresh.image_url
             card.image_style = fresh.image_style
+
+
+def sheet_voice(sheet: dict[str, Any]) -> Optional[str]:
+    return str(sheet.get("voice") or "").strip() or None
+
+
+def duel_summary(duel: CardDuel) -> dict[str, Any]:
+    return {
+        "id": duel.id,
+        "status": duel.status,
+        "variant": duel.variant,
+        "player_character_id": duel.player_character_id,
+        "player_name": duel.player_name,
+        "player_portrait": duel.player_portrait,
+        "player_deck_id": duel.player_deck_id,
+        "player_deck_name": duel.player_deck_name,
+        "opponent_character_id": duel.opponent_character_id,
+        "opponent_name": duel.opponent_name,
+        "opponent_portrait": duel.opponent_portrait,
+        "opponent_deck_id": duel.opponent_deck_id,
+        "opponent_deck_name": duel.opponent_deck_name,
+        "opponent_skill": duel.opponent_skill,
+        "opponent_style": duel.opponent_style,
+        "turns_played": duel.turns_played,
+        "created_at": duel.created_at.isoformat() if duel.created_at else None,
+        "finished_at": duel.finished_at.isoformat() if duel.finished_at else None,
+    }

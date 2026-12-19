@@ -15,10 +15,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.api.routes.cards_access import (
     build_user_card_catalog,
     deck_from_row,
+    duel_summary,
     owned_deck,
     owned_duel,
     refresh_catalog_art,
     require_talewyrd_enabled,
+    sheet_voice,
 )
 from backend.api.routes.user_character_access import owned_character
 from backend.core.auth import get_current_user
@@ -120,32 +122,12 @@ def _latest_banter(state: MatchState) -> Optional[str]:
     return None
 
 
-def _duel_summary(duel: CardDuel) -> dict[str, Any]:
+def _duel_response(
+    duel: CardDuel, state: MatchState, opponent_voice: Optional[str] = None
+) -> dict[str, Any]:
     return {
-        "id": duel.id,
-        "status": duel.status,
-        "variant": duel.variant,
-        "player_character_id": duel.player_character_id,
-        "player_name": duel.player_name,
-        "player_portrait": duel.player_portrait,
-        "player_deck_id": duel.player_deck_id,
-        "player_deck_name": duel.player_deck_name,
-        "opponent_character_id": duel.opponent_character_id,
-        "opponent_name": duel.opponent_name,
-        "opponent_portrait": duel.opponent_portrait,
-        "opponent_deck_id": duel.opponent_deck_id,
-        "opponent_deck_name": duel.opponent_deck_name,
-        "opponent_skill": duel.opponent_skill,
-        "opponent_style": duel.opponent_style,
-        "turns_played": duel.turns_played,
-        "created_at": duel.created_at.isoformat() if duel.created_at else None,
-        "finished_at": duel.finished_at.isoformat() if duel.finished_at else None,
-    }
-
-
-def _duel_response(duel: CardDuel, state: MatchState) -> dict[str, Any]:
-    return {
-        **_duel_summary(duel),
+        **duel_summary(duel),
+        "opponent_voice": opponent_voice,
         "match": public_match_view(state, DuelSide.PLAYER),
         "legal_actions": [
             action.model_dump()
@@ -190,8 +172,8 @@ async def list_duels(
         .limit(100)
     )
     rows = list(result.scalars())
-    active = [_duel_summary(r) for r in rows if r.status == "active"]
-    recent = [_duel_summary(r) for r in rows if r.status != "active"][:20]
+    active = [duel_summary(r) for r in rows if r.status == "active"]
+    recent = [duel_summary(r) for r in rows if r.status != "active"][:20]
     total_wins = 0
     total_losses = 0
     by_opponent: dict[str, dict[str, Any]] = {}
@@ -252,7 +234,12 @@ async def create_duel(
     state = _RUNNER.start_match(player_deck, opponent_deck, catalog, variant=payload.variant)
     sheet = dict(character.sheet or {})
     opening_line = await generate_opponent_line(
-        current_user, sheet, "opening", [e.text for e in state.log], seed=state.seed
+        current_user,
+        sheet,
+        "opening",
+        [e.text for e in state.log],
+        player_name=player_name,
+        seed=state.seed,
     )
     append_log(state, "banter", opening_line, DuelSide.OPPONENT)
 
@@ -279,7 +266,7 @@ async def create_duel(
     db.add(duel)
     await db.commit()
     await db.refresh(duel)
-    return _duel_response(duel, state)
+    return _duel_response(duel, state, opponent_voice=sheet_voice(sheet))
 
 
 @router.get("/{duel_id}")
@@ -291,7 +278,8 @@ async def get_duel(
     duel = await owned_duel(db, duel_id, current_user)
     state = MatchState.model_validate(duel.state_json)
     await refresh_catalog_art(db, current_user, state)
-    return _duel_response(duel, state)
+    sheet = await _load_opponent_sheet(db, duel, current_user)
+    return _duel_response(duel, state, opponent_voice=sheet_voice(sheet))
 
 
 @router.post("/{duel_id}/action")
@@ -324,15 +312,20 @@ async def apply_duel_action(
     should_banter = state.phase is TurnPhase.FINISHED or (
         state.round_number - state.last_banter_round >= 2 and action.kind == "end_turn"
     )
+    sheet = await _load_opponent_sheet(db, duel, current_user)
     if should_banter:
-        sheet = await _load_opponent_sheet(db, duel, current_user)
         mood = duel_mood(
             state.players[DuelSide.PLAYER].vitality,
             state.players[DuelSide.OPPONENT].vitality,
             state.winner.value if state.winner else None,
         )
         line = await generate_opponent_line(
-            current_user, sheet, mood, [e.text for e in state.log], seed=state.seed + state.rng_step
+            current_user,
+            sheet,
+            mood,
+            [e.text for e in state.log],
+            player_name=duel.player_name,
+            seed=state.seed + state.rng_step,
         )
         append_log(state, "banter", line, DuelSide.OPPONENT)
         state.last_banter_round = state.round_number
@@ -341,7 +334,7 @@ async def apply_duel_action(
     _sync_duel_status(duel, state)
     await db.commit()
     await db.refresh(duel)
-    return _duel_response(duel, state)
+    return _duel_response(duel, state, opponent_voice=sheet_voice(sheet))
 
 
 @router.post("/{duel_id}/remark")
@@ -369,6 +362,7 @@ async def send_duel_remark(
         "reply" if mood == "even" else mood,
         [e.text for e in state.log],
         player_remark=remark,
+        player_name=duel.player_name,
         seed=state.seed + len(state.log),
     )
     append_log(state, "banter", reply, DuelSide.OPPONENT)
@@ -376,7 +370,7 @@ async def send_duel_remark(
     duel.state_json = state.model_dump(mode="json")
     await db.commit()
     await db.refresh(duel)
-    return _duel_response(duel, state)
+    return _duel_response(duel, state, opponent_voice=sheet_voice(sheet))
 
 
 @router.delete("/{duel_id}", status_code=204)

@@ -194,8 +194,8 @@ A match works like combat: it has its own state in the session, its own dialog o
 | Play cards, assign dice, pick targets | Deterministic AI (`engine/cards/ai.py`): scores every legal move with a heuristic (damage, path control, card value) | Every opponent turn |
 | Skill | Novice (random good moves), Adept (best heuristic), Master (looks two moves ahead) | Fixed per opponent |
 | Play style | Cautious, aggressive, playful; shifts the heuristic weights | Fixed per opponent |
-| Opening line, reaction to strong moves, win and loss lines | Small model, one line, personality from the character or NPC; fallback lines without an LLM (like `turn/combat/banter.py`) | Start, key moments (at most every 2 turns), end |
-| Reply to the player's remarks | Small model, one line | When the player writes during the match |
+| Opening line, reaction to strong moves, win and loss lines | Small model, one line in character from the full character bio (`role`, `teaser`, `character`, `description`, `backstory`, `goal`, `tags`) with canonical lowercase `[audio tags]` for TTS; fallback lines include tags too | Start, key moments (at most every 2 turns), end |
+| Reply to the player's remarks | Small model, one line in character (matching the player's language when replying); optional Auto-TTS enabled at duel start speaks opponent remarks aloud via `audioService` using the character's assigned voice | When the player writes during the match |
 | Narration after the match (adventures only) | Small or large model, one paragraph from the log and result | Once at the end |
 
 The LLM never sees the player's hand and never makes moves. Reactions only get the public events (card played, damage, score).

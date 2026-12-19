@@ -6,6 +6,7 @@ import {
   Layers,
   LayoutGrid,
   Maximize2,
+  MessageSquareQuote,
   Minimize2,
   Play,
   Sparkles,
@@ -29,11 +30,13 @@ import { characterLibraryService } from '@/services/characterLibraryService'
 import { audioService } from '@/services/audioService'
 import { useDialogSkin } from '@/skins/dialogSkin'
 import { audioDuck, audioMuted } from '@/store/audioPreferences'
+import { configState } from '@/store/config'
 import { useToast } from '@/composables/useToast'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import CardDuelBoard from '@/components/portal/cards/CardDuelBoard.vue'
 
 const FAST_STORAGE_KEY = 'taleweaver.talewyrd.fast'
+const AUTO_TTS_STORAGE_KEY = 'taleweaver.talewyrd.auto_tts'
 const DUEL_AUDIO_DUCK = 0.55
 
 const props = defineProps<{
@@ -68,6 +71,7 @@ const skill = ref<AiSkill>('adept')
 const style = ref<AiStyle>('aggressive')
 
 const fast = ref(readFastPreference())
+const autoTts = ref(readAutoTtsPreference())
 const prefersReducedMotion = ref(false)
 const isBrowserFullscreen = ref(false)
 const canUseBrowserFullscreen = typeof document !== 'undefined' && Boolean(document.fullscreenEnabled)
@@ -81,6 +85,17 @@ function readFastPreference(): boolean {
   }
 }
 
+function readAutoTtsPreference(): boolean {
+  try {
+    const raw = window.localStorage.getItem(AUTO_TTS_STORAGE_KEY)
+    if (raw === '1') return true
+    if (raw === '0') return false
+  } catch {
+    // Ignore storage errors.
+  }
+  return Boolean(configState.isTtsEnabled && audioService.autoSpeechEnabled.value)
+}
+
 function toggleFast(): void {
   fast.value = !fast.value
   try {
@@ -89,6 +104,21 @@ function toggleFast(): void {
     // Ignore storage errors.
   }
 }
+
+function toggleAutoTts(): void {
+  autoTts.value = !autoTts.value
+  if (autoTts.value) audioService.unlock()
+  else audioService.stop()
+}
+
+watch(autoTts, (enabled) => {
+  try {
+    window.localStorage.setItem(AUTO_TTS_STORAGE_KEY, enabled ? '1' : '0')
+  } catch {
+    // Ignore storage errors.
+  }
+  if (!enabled) audioService.stop()
+})
 
 function toggleAudioMute(): void {
   audioMuted.value = !audioMuted.value
@@ -210,6 +240,7 @@ watch(
       activeDuel.value = null
       void loadLobby()
     } else {
+      audioService.stop()
       leaveBrowserFullscreen()
       audioDuck.value = 1
     }
@@ -226,12 +257,14 @@ onMounted(() => {
 onBeforeUnmount(() => {
   motionQuery?.removeEventListener('change', onMotionChange)
   document.removeEventListener('fullscreenchange', onFullscreenChange)
+  audioService.stop()
   leaveBrowserFullscreen()
   audioDuck.value = 1
 })
 
 async function startDuel(): Promise<void> {
   if (!playerDeckId.value || !playerCharacterId.value || !opponentCharacterId.value) return
+  if (autoTts.value) audioService.unlock()
   busy.value = true
   try {
     const mode = opponentDeckMode.value
@@ -260,6 +293,7 @@ async function startDuel(): Promise<void> {
 }
 
 async function resumeDuel(id: string): Promise<void> {
+  if (autoTts.value) audioService.unlock()
   busy.value = true
   try {
     activeDuel.value = await cardsService.getDuel(id)
@@ -347,6 +381,16 @@ function go(name: 'cards' | 'decks' | 'characters'): void {
           <button
             type="button"
             class="tw-dialog-icon-button tw-combat-toggle gap-1 px-2.5 py-1 text-xs font-bold"
+            :class="autoTts ? 'text-amber-300 border-amber-300/40' : ''"
+            :aria-pressed="autoTts"
+            :title="configState.isTtsEnabled ? 'Toggle automatic opponent speech (Auto-TTS)' : 'TTS is disabled in Admin console → Speech'"
+            @click="toggleAutoTts"
+          >
+            <MessageSquareQuote class="w-3.5 h-3.5" /> Auto-TTS
+          </button>
+          <button
+            type="button"
+            class="tw-dialog-icon-button tw-combat-toggle gap-1 px-2.5 py-1 text-xs font-bold"
             :aria-pressed="fast"
             @click="toggleFast"
           >
@@ -393,11 +437,12 @@ function go(name: 'cards' | 'decks' | 'characters'): void {
           :duel="activeDuel"
           :busy="busy"
           :fast="fast"
+          :auto-tts="autoTts"
           :reduced-motion="prefersReducedMotion"
           @action="handleAction"
           @remark="handleRemark"
           @rematch="startDuel"
-          @back="activeDuel = null"
+          @back="audioService.stop(); activeDuel = null"
           @playing="arenaPlaying = $event"
         />
       </div>
@@ -582,6 +627,16 @@ function go(name: 'cards' | 'decks' | 'characters'): void {
                     <option value="playful">Playful</option>
                   </select>
                 </label>
+              </div>
+
+              <div class="space-y-1">
+                <label class="inline-flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                  <input v-model="autoTts" type="checkbox" />
+                  <span>Auto-TTS: speak opponent remarks aloud (with emotion tags)</span>
+                </label>
+                <p v-if="!configState.isTtsEnabled" class="text-[11px] text-slate-400 pl-5">
+                  Speech (TTS) is currently disabled in Admin console &rarr; Speech.
+                </p>
               </div>
 
               <div class="flex items-center justify-between pt-2">

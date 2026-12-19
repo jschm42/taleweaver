@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
-import { Flame, Flag, RotateCcw, Send, Star, Trophy } from 'lucide-vue-next'
+import { Flame, Flag, RotateCcw, Send, Star, Trophy, Volume2 } from 'lucide-vue-next'
 import type {
   CardDefinition,
   DuelAction,
@@ -10,6 +10,9 @@ import type {
   RolledDie,
 } from '@/types/cards'
 import { useConfirm } from '@/composables/useDialogs'
+import { audioService } from '@/services/audioService'
+import { configState } from '@/store/config'
+import { parseBanterDisplay } from '@/utils/banterDisplay'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import DiceBadge from '@/components/game/immersive/dice/DiceBadge.vue'
 import type { TalewyrdFighterData } from './arena/types'
@@ -22,6 +25,7 @@ const props = defineProps<{
   duel: DuelView
   busy: boolean
   fast?: boolean
+  autoTts?: boolean
   reducedMotion?: boolean
 }>()
 
@@ -123,6 +127,19 @@ function onPlaying(val: boolean): void {
 
 function cardArtUrl(raw: string | null | undefined): string | null {
   return raw && hasRenderableImagePath(raw) ? getImageUrl(raw) : null
+}
+
+function speakBanterLine(rawText: string): void {
+  if (!configState.isTtsEnabled) return
+  audioService.unlock()
+  const voice = props.duel.opponent_voice || undefined
+  const speaker = props.duel.opponent_name
+  void audioService.speak(rawText, {
+    speaker,
+    voiceOverride: voice,
+    npcMetadata: voice ? { [speaker]: { name: speaker, voice } } : undefined,
+    interruptCurrent: true,
+  })
 }
 
 function clearSelection(): void {
@@ -259,6 +276,7 @@ function submitRemark(): void {
           :summon-highlight="selectedHandCard?.kind === 'FIGHTER'"
           :selected-die="selectedDie"
           :fast="fast"
+          :auto-tts="autoTts"
           :reduced-motion="reducedMotion"
           @path-click="onArenaPathClick"
           @revealed="revealedCount = $event"
@@ -469,7 +487,26 @@ function submitRemark(): void {
           ]"
         >
           <span class="text-slate-500 mr-1">R{{ entry.round_number }}</span>
-          <span>{{ entry.text }}</span>
+          <template v-if="entry.kind === 'banter'">
+            <span
+              v-for="tag in parseBanterDisplay(entry.text).tags"
+              :key="tag"
+              class="inline-block mr-1 rounded px-1 py-0.5 text-[10px] not-italic bg-amber-400/15 text-amber-300/90 border border-amber-300/20"
+            >
+              {{ tag }}
+            </span>
+            <span>{{ parseBanterDisplay(entry.text).text }}</span>
+            <button
+              v-if="configState.isTtsEnabled"
+              type="button"
+              class="ml-1.5 inline-flex align-middle text-amber-300/75 hover:text-amber-200"
+              aria-label="Speak opponent remark"
+              @click="speakBanterLine(entry.text)"
+            >
+              <Volume2 class="w-3 h-3" />
+            </button>
+          </template>
+          <span v-else>{{ entry.text }}</span>
         </div>
       </div>
       <form class="mt-2 flex gap-1.5" @submit.prevent="submitRemark">

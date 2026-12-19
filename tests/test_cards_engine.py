@@ -4,6 +4,11 @@ from __future__ import annotations
 
 import pytest
 
+from backend.engine.cards.banter import (
+    character_persona_summary,
+    clean_banter_line,
+    generate_opponent_line,
+)
 from backend.engine.cards.base_set import BASE_SET_CARDS, DICE_PRESETS, STARTER_DECKS
 from backend.engine.cards.effects import damage_fighter, draw_cards, has_pair
 from backend.engine.cards.models import (
@@ -345,3 +350,70 @@ def test_structured_event_meta_for_animations():
 
     fall_ev = next(e for e in by_kind if e.kind == "fall")
     assert fall_ev.meta["fighter_uid"] == "of1"
+
+
+@pytest.mark.asyncio
+async def test_opponent_banter_uses_full_bio_and_emotion_tags():
+    # Arrange
+    sheet = {
+        "name": "Captain Vael",
+        "role": "Airship smuggler",
+        "teaser": "Grins through storms.",
+        "character": "Dry, theatrical, calls everyone land-bound.",
+        "description": "Retired sky-captain who cheats only politely.",
+        "goal": "Win back a brass sextant.",
+        "tags": ["witty", "bold"],
+    }
+    persona = character_persona_summary(sheet)
+    assert "Captain Vael" in persona
+    assert "Dry, theatrical" in persona
+    assert "brass sextant" in persona
+    assert "witty, bold" in persona
+    assert "Airship smuggler" in persona
+
+    assert (
+        clean_banter_line('<amused> "Bold move, land-bound!"') == "[amused] Bold move, land-bound!"
+    )
+
+    class _FakeLLM:
+        def __init__(self):
+            self.system_prompt = ""
+            self.user_prompt = ""
+
+        async def aexecute_simple_task(self, sys_prompt, user_prompt, model, **kwargs):
+            self.system_prompt = sys_prompt
+            self.user_prompt = user_prompt
+            return '[mischievously] "Nice try, Rowan!"'
+
+    class _FakeUser:
+        llm_settings = {"small_model_provider": "ollama", "small_model": "llama3"}
+        encrypted_api_keys = {}
+        tts_settings = {"provider": "elevenlabs"}
+
+    fake_llm = _FakeLLM()
+    from unittest.mock import patch
+
+    with patch("backend.engine.cards.banter._small_llm", return_value=(fake_llm, "llama3")):
+        line = await generate_opponent_line(
+            _FakeUser(),
+            sheet,
+            "even",
+            ["Round 1 starts"],
+            player_name="Rowan",
+            player_remark="Watch this play!",
+            seed=7,
+        )
+    assert line == "[mischievously] Nice try, Rowan!"
+    assert "VOICE DIRECTION" in fake_llm.system_prompt
+    assert "exactly as this character would in an adventure" in fake_llm.system_prompt
+    assert "Dry, theatrical" in fake_llm.user_prompt
+    assert "Rowan" in fake_llm.user_prompt
+
+    # Fallback lines also carry a leading canonical bracket tag
+    class _NoLlmUser:
+        llm_settings = {}
+        encrypted_api_keys = {}
+        tts_settings = {}
+
+    fallback = await generate_opponent_line(_NoLlmUser(), sheet, "opening", [], seed=1)
+    assert fallback.startswith("[") and "]" in fallback

@@ -200,15 +200,22 @@ async def test_duel_player_character_persistence_and_ownership(client: AsyncClie
         )
     ).json()["id"]
 
-    # Attach portrait URLs directly (POST /api/characters clears profile_image on create)
+    # Attach portrait URLs & opponent voice directly (POST /api/characters clears profile_image)
     async with TestSessionLocal() as db:
-        for cid, portrait in (
-            (player_char_id, "/data/characters/rowan.png"),
-            (opp_char_id, "/data/characters/mira.png"),
-        ):
-            row = await db.get(UserCharacter, cid)
-            assert row is not None
-            row.sheet = {**(row.sheet or {}), "profile_image": portrait}
+        row_player = await db.get(UserCharacter, player_char_id)
+        assert row_player is not None
+        row_player.sheet = {
+            **(row_player.sheet or {}),
+            "profile_image": "/data/characters/rowan.png",
+        }
+
+        row_opp = await db.get(UserCharacter, opp_char_id)
+        assert row_opp is not None
+        row_opp.sheet = {
+            **(row_opp.sheet or {}),
+            "profile_image": "/data/characters/mira.png",
+            "voice": "Kore",
+        }
         await db.commit()
 
     # Act & Assert: cannot pick another user's character as player_character_id
@@ -244,11 +251,13 @@ async def test_duel_player_character_persistence_and_ownership(client: AsyncClie
     assert duel["player_name"] == "Rowan Flint"
     assert duel["player_portrait"] == "/data/characters/rowan.png"
     assert duel["opponent_portrait"] == "/data/characters/mira.png"
+    assert duel["opponent_voice"] == "Kore"
 
     fetched = (await client.get(f"/api/duels/{duel['id']}", headers=user_headers)).json()
     assert fetched["player_character_id"] == player_char_id
     assert fetched["player_name"] == "Rowan Flint"
     assert fetched["player_portrait"] == "/data/characters/rowan.png"
+    assert fetched["opponent_voice"] == "Kore"
 
     listed = (await client.get("/api/duels", headers=user_headers)).json()
     assert listed["active_duels"][0]["player_name"] == "Rowan Flint"

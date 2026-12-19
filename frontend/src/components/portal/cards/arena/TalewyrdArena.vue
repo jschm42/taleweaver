@@ -2,6 +2,9 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { applySkinColors } from '@/components/game/combat/arena/palette'
 import { CombatSounds } from '@/components/game/combat/combatSounds'
+import { audioService } from '@/services/audioService'
+import { configState } from '@/store/config'
+import { parseBanterDisplay } from '@/utils/banterDisplay'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import type { DuelLogEntry, DuelSide, DuelView, FighterInstance, RolledDie } from '@/types/cards'
 import { TalewyrdBoardRenderer } from './TalewyrdBoardRenderer'
@@ -15,6 +18,7 @@ const props = defineProps<{
   summonHighlight: boolean
   selectedDie: RolledDie | null
   fast?: boolean
+  autoTts?: boolean
   reducedMotion?: boolean
 }>()
 
@@ -27,7 +31,7 @@ const emit = defineEmits<{
 
 const host = ref<HTMLElement | null>(null)
 const failed = ref(false)
-const bubble = ref<{ name: string; line: string; x: number; y: number } | null>(null)
+const bubble = ref<{ name: string; tags: string[]; line: string; x: number; y: number } | null>(null)
 const sounds = new CombatSounds()
 
 let renderer: TalewyrdBoardRenderer | null = null
@@ -118,13 +122,32 @@ function buildSnapshot(): TalewyrdBoardSnapshot {
   }
 }
 
-async function speak(line: string): Promise<void> {
+async function speak(rawLine: string): Promise<void> {
   if (!renderer) return
+  const { tags, text } = parseBanterDisplay(rawLine)
   const anchor = renderer.portraitSpeechAnchor('opponent')
   const x = Math.min(Math.max(anchor.x, 140), Math.max(140, renderer.width - 140))
-  bubble.value = { name: props.duel.opponent_name, line, x, y: Math.max(76, anchor.y) }
+  bubble.value = { name: props.duel.opponent_name, tags, line: text, x, y: Math.max(76, anchor.y) }
+  const minReadMs = Math.min(4600, 1600 + text.length * 40)
   try {
-    await renderer.tween.wait(Math.min(4600, 1600 + line.length * 40))
+    if (props.autoTts && configState.isTtsEnabled) {
+      const voice = props.duel.opponent_voice || undefined
+      const speaker = props.duel.opponent_name
+      const ttsPromise = audioService
+        .speak(rawLine, {
+          speaker,
+          voiceOverride: voice,
+          npcMetadata: voice ? { [speaker]: { name: speaker, voice } } : undefined,
+          interruptCurrent: true,
+        })
+        .catch(() => undefined)
+      await Promise.all([
+        renderer.tween.wait(minReadMs),
+        Promise.race([ttsPromise, renderer.tween.wait(7500)]),
+      ])
+    } else {
+      await renderer.tween.wait(minReadMs)
+    }
   } finally {
     bubble.value = null
   }
@@ -220,7 +243,13 @@ onMounted(async () => {
     onLogChange()
     return
   }
-  player = new TalewyrdEventPlayer(renderer, speak, sounds, resolveCardImage)
+  player = new TalewyrdEventPlayer(
+    renderer,
+    speak,
+    sounds,
+    resolveCardImage,
+    () => !(props.autoTts && configState.isTtsEnabled),
+  )
   ready = true
   applySpeed()
   const logs = props.duel.match.log
@@ -240,6 +269,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   queue.length = 0
   player = null
+  audioService.stop()
   sounds.dispose()
   renderer?.destroy()
   renderer = null
@@ -258,6 +288,13 @@ onBeforeUnmount(() => {
         aria-live="polite"
       >
         <span class="tw-combat-bubble-name">{{ bubble.name }}</span>
+        <span
+          v-for="tag in bubble.tags"
+          :key="tag"
+          class="inline-block mr-1 rounded px-1 py-0.5 text-[10px] not-italic bg-amber-400/15 text-amber-300/90 border border-amber-300/20"
+        >
+          {{ tag }}
+        </span>
         {{ bubble.line }}
       </div>
     </Transition>

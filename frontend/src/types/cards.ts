@@ -237,6 +237,7 @@ export interface DuelSummary {
 }
 
 export interface DuelView extends DuelSummary {
+  opponent_voice?: string | null
   match: PublicMatchView
   legal_actions: DuelAction[]
   latest_banter: string | null

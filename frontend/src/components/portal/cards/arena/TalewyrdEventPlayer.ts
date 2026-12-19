@@ -19,6 +19,7 @@ export class TalewyrdEventPlayer {
     private readonly speak: BanterSpeakHandler,
     private readonly sounds: CombatSoundPlayer,
     private readonly resolveCardImage: CardImageResolver = () => null,
+    private readonly playBanterSfx: () => boolean = () => true,
   ) {
     this.handlers = {
       start: () => this.onStart(),
@@ -396,7 +397,7 @@ export class TalewyrdEventPlayer {
   }
 
   private async onBanter(e: DuelLogEntry): Promise<void> {
-    this.sounds.play('taunt')
+    if (this.playBanterSfx()) this.sounds.play('taunt')
     await this.speak(e.text)
   }
 
