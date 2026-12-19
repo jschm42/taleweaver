@@ -417,3 +417,16 @@ async def test_opponent_banter_uses_full_bio_and_emotion_tags():
 
     fallback = await generate_opponent_line(_NoLlmUser(), sheet, "opening", [], seed=1)
     assert fallback.startswith("[") and "]" in fallback
+
+
+def test_every_spent_die_is_named_in_the_log():
+    """The client shows the opponent's dice from these events."""
+    # Arrange
+    runner, state = _quick_match(seed=3)
+
+    # Act
+    state = runner.apply_action(state, DuelAction(kind="trade_die_ember", die_index=1))
+
+    # Assert
+    event = next(e for e in state.log if e.kind == "ember")
+    assert (event.meta["source"], event.meta["die_index"]) == ("die_trade", 1)

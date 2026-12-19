@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
-import { Flame, Flag, Info, RotateCcw, Send, Star, Trophy, Volume2 } from 'lucide-vue-next'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { Flame, Flag, Info, RotateCcw, Trophy } from 'lucide-vue-next'
 import type {
   CardDefinition,
   DuelAction,
@@ -10,20 +10,20 @@ import type {
   RolledDie,
 } from '@/types/cards'
 import { useConfirm } from '@/composables/useDialogs'
-import { useToast } from '@/composables/useToast'
-import { audioService } from '@/services/audioService'
-import { configState } from '@/store/config'
-import { parseBanterDisplay } from '@/utils/banterDisplay'
 import { innerRarityFrame, RARITY_HAND_BORDER } from '@/utils/duelCardFrame'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
-import DiceBadge from '@/components/game/immersive/dice/DiceBadge.vue'
+import { diceFromLog } from '@/utils/duelDice'
+import DuelChronicle from './DuelChronicle.vue'
 import DuelCardDetailModal from './DuelCardDetailModal.vue'
 import DuelCardHoverPreview from './DuelCardHoverPreview.vue'
+import DuelDieFace from './DuelDieFace.vue'
+import DuelOpponentDice from './DuelOpponentDice.vue'
 import type { TalewyrdFighterData } from './arena/types'
 
 const TalewyrdArena = defineAsyncComponent(() => import('./arena/TalewyrdArena.vue'))
 
 const LOW_VITALITY_RATIO = 0.25
+const CHRONICLE_STORAGE_KEY = 'tw_card_duel_chronicle_collapsed'
 
 const HOVER_PREVIEW_WIDTH = 232
 const HOVER_PREVIEW_GAP = 10
@@ -45,15 +45,13 @@ const emit = defineEmits<{
 }>()
 
 const confirm = useConfirm()
-const toast = useToast()
 
 const arenaPlaying = ref(false)
 const revealedCount = ref(0)
 const selectedHandIndex = ref<number | null>(null)
 const selectedDieIndex = ref<number | null>(null)
 const starChoice = ref<number>(6)
-const remarkInput = ref('')
-const logScroller = ref<HTMLElement | null>(null)
+const chronicleCollapsed = ref(readChronicleCollapsed())
 const hoverInfo = ref<{ fighter: TalewyrdFighterData; x: number; y: number } | null>(null)
 const handHover = ref<{ card: CardDefinition; left: number; bottom: number } | null>(null)
 const inspected = ref<{ card: CardDefinition; fighter: FighterInstance | null } | null>(null)
@@ -95,6 +93,8 @@ const starValueOptions = computed(() => {
 })
 
 const visibleLogs = computed(() => match.value.log.slice(0, revealedCount.value))
+// From the revealed events, so the dice change in step with the animations.
+const opponentDice = computed(() => diceFromLog(visibleLogs.value, 'opponent'))
 
 const eligibleAbilityActions = computed(() => {
   if (!selectedDie.value || selectedDieIndex.value === null) return []
@@ -128,15 +128,22 @@ watch(
   },
 )
 
-watch(
-  () => visibleLogs.value.length,
-  async () => {
-    await nextTick()
-    if (logScroller.value) {
-      logScroller.value.scrollTop = logScroller.value.scrollHeight
-    }
-  },
-)
+function readChronicleCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(CHRONICLE_STORAGE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function toggleChronicle(): void {
+  chronicleCollapsed.value = !chronicleCollapsed.value
+  try {
+    window.localStorage.setItem(CHRONICLE_STORAGE_KEY, chronicleCollapsed.value ? '1' : '0')
+  } catch {
+    // Ignore storage errors.
+  }
+}
 
 function onPlaying(val: boolean): void {
   arenaPlaying.value = val
@@ -145,22 +152,6 @@ function onPlaying(val: boolean): void {
 
 function cardArtUrl(raw: string | null | undefined): string | null {
   return raw && hasRenderableImagePath(raw) ? getImageUrl(raw) : null
-}
-
-function speakBanterLine(rawText: string): void {
-  if (!configState.isTtsEnabled) {
-    toast.info('Speech (TTS) is disabled in Admin console → Speech.')
-    return
-  }
-  audioService.unlock()
-  const voice = props.duel.opponent_voice || undefined
-  const speaker = props.duel.opponent_name
-  void audioService.speak(rawText, {
-    speaker,
-    voiceOverride: voice,
-    npcMetadata: voice ? { [speaker]: { name: speaker, voice } } : undefined,
-    interruptCurrent: true,
-  })
 }
 
 function clearSelection(): void {
@@ -293,17 +284,13 @@ async function concede(): Promise<void> {
   })
   if (ok) emit('action', { kind: 'concede' })
 }
-
-function submitRemark(): void {
-  const text = remarkInput.value.trim()
-  if (!text || props.busy) return
-  remarkInput.value = ''
-  emit('remark', text)
-}
 </script>
 
 <template>
-  <div class="relative flex-1 min-h-0 grid grid-cols-1 md:grid-cols-[1fr_340px] gap-3">
+  <div
+    class="relative flex-1 min-h-0 grid grid-cols-1 gap-3"
+    :class="chronicleCollapsed ? 'md:grid-cols-[minmax(0,1fr)_44px]' : 'md:grid-cols-[minmax(0,1fr)_340px]'"
+  >
     <!-- Left tabletop stage -->
     <div
       class="tw-combat-stage relative min-h-[500px] overflow-hidden flex flex-col"
@@ -330,18 +317,22 @@ function submitRemark(): void {
           @playing="onPlaying"
           @hover="onArenaHover"
           @inspect="inspectFighter"
-        />
+        >
+          <template #opponent-dice>
+            <DuelOpponentDice :name="duel.opponent_name" :dice="opponentDice" />
+          </template>
+        </TalewyrdArena>
 
         <!-- Helper hint -->
         <p
           v-if="selectedHandCard?.kind === 'FIGHTER'"
-          class="absolute bottom-2 inset-x-0 text-center text-xs font-semibold text-emerald-300 pointer-events-none"
+          class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-max max-w-full rounded-full bg-slate-950/90 px-3 py-1 text-center text-xs font-semibold text-emerald-300 pointer-events-none"
         >
           Click a glowing empty path slot on your side to summon {{ selectedHandCard.name }}.
         </p>
         <p
           v-else-if="selectedDie"
-          class="absolute bottom-2 inset-x-0 text-center text-xs font-semibold text-amber-300 pointer-events-none"
+          class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-max max-w-full rounded-full bg-slate-950/90 px-3 py-1 text-center text-xs font-semibold text-amber-300 pointer-events-none"
         >
           Click a glowing fighter to assign this die to attack, or choose an action below.
         </p>
@@ -399,21 +390,7 @@ function submitRemark(): void {
             :disabled="Boolean(die.assigned_to) || locked"
             @click="selectDie(idx, die)"
           >
-            <span
-              v-if="die.is_star"
-              class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-amber-400/20 border border-amber-300/60 text-amber-200"
-              :aria-label="`Star joker die d${die.sides}`"
-            >
-              <Star class="w-5 h-5" />
-            </span>
-            <DiceBadge
-              v-else
-              :value="typeof die.raw_value === 'number' ? die.raw_value : 1"
-              :sides="die.sides"
-              :is-crit="die.raw_value === die.sides"
-              :is-fumble="die.raw_value === 1"
-              still
-            />
+            <DuelDieFace :die="die" />
           </button>
 
           <template v-if="selectedDie">
@@ -547,63 +524,15 @@ function submitRemark(): void {
       </div>
     </div>
 
-    <!-- Right chronicle panel (CombatLogPanel layout) -->
-    <aside class="rounded-xl border border-slate-700/80 bg-slate-950/85 p-3 flex flex-col min-h-[260px] max-h-full overflow-hidden">
-      <div class="text-xs font-bold uppercase text-slate-400 mb-2">Chronicle</div>
-      <div ref="logScroller" class="flex-1 overflow-y-auto space-y-1.5 pr-1 text-xs">
-        <div
-          v-for="(entry, idx) in visibleLogs"
-          :key="idx"
-          class="rounded-md px-2 py-1 leading-snug"
-          :class="[
-            entry.kind === 'banter'
-              ? 'bg-amber-500/10 text-amber-200 italic border border-amber-300/20'
-              : entry.kind === 'remark'
-                ? 'bg-sky-500/10 text-sky-200 border border-sky-300/20'
-                : 'text-slate-300 bg-white/5',
-          ]"
-        >
-          <span class="text-slate-500 mr-1">R{{ entry.round_number }}</span>
-          <template v-if="entry.kind === 'banter'">
-            <span
-              v-for="tag in parseBanterDisplay(entry.text).tags"
-              :key="tag"
-              class="inline-block mr-1 rounded px-1 py-0.5 text-[10px] not-italic bg-amber-400/15 text-amber-300/90 border border-amber-300/20"
-            >
-              {{ tag }}
-            </span>
-            <span>{{ parseBanterDisplay(entry.text).text }}</span>
-            <button
-              v-if="configState.isTtsEnabled"
-              type="button"
-              class="ml-1.5 inline-flex align-middle text-amber-300/75 hover:text-amber-200"
-              aria-label="Speak opponent remark"
-              @click="speakBanterLine(entry.text)"
-            >
-              <Volume2 class="w-3 h-3" />
-            </button>
-          </template>
-          <span v-else>{{ entry.text }}</span>
-        </div>
-      </div>
-      <form class="mt-2 flex gap-1.5" @submit.prevent="submitRemark">
-        <input
-          v-model="remarkInput"
-          type="text"
-          maxlength="240"
-          placeholder="Say something to your opponent..."
-          class="flex-1 min-w-0 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
-        />
-        <button
-          type="submit"
-          class="rounded-md bg-slate-800 border border-slate-700 px-2.5 py-1.5 text-amber-300 hover:bg-slate-700 disabled:opacity-40"
-          :disabled="!remarkInput.trim() || busy"
-          aria-label="Send remark"
-        >
-          <Send class="w-3.5 h-3.5" />
-        </button>
-      </form>
-    </aside>
+    <DuelChronicle
+      :collapsed="chronicleCollapsed"
+      :entries="visibleLogs"
+      :opponent-name="duel.opponent_name"
+      :opponent-voice="duel.opponent_voice"
+      :busy="busy"
+      @toggle="toggleChronicle"
+      @remark="emit('remark', $event)"
+    />
 
     <!-- Floating card previews: arena fighters follow the cursor, hand cards open above the hand -->
     <DuelCardHoverPreview

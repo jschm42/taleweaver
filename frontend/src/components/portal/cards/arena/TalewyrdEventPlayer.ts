@@ -313,7 +313,7 @@ export class TalewyrdEventPlayer {
     this.sounds.play('heal')
     const jobs: Promise<void>[] = [
       this.renderer.effects.floatText(pt, `+${amt}`, COLORS.hpGain, 24),
-      this.renderer.effects.aura(pt, 96, 128, COLORS.hpGain),
+      this.renderer.effects.aura(pt, this.renderer.cardSize().w, this.renderer.cardSize().h, COLORS.hpGain),
     ]
     if (card) {
       const from = card.displayedEndurance
@@ -334,7 +334,7 @@ export class TalewyrdEventPlayer {
       card.setData({ ...card.data, mightBonus: card.data.mightBonus + Number(e.meta.amount || 0) })
     }
     await Promise.all([
-      this.renderer.effects.aura(pt, 96, 128, COLORS.attribute),
+      this.renderer.effects.aura(pt, this.renderer.cardSize().w, this.renderer.cardSize().h, COLORS.attribute),
       this.renderer.effects.floatText(pt, label, COLORS.attribute, 22),
     ])
   }

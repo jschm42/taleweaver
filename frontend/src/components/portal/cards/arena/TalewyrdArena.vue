@@ -7,6 +7,7 @@ import { configState } from '@/store/config'
 import { parseBanterDisplay } from '@/utils/banterDisplay'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import type { DuelLogEntry, DuelSide, DuelView, FighterInstance, RolledDie } from '@/types/cards'
+import { DICE_ROW_H, type BoardLayout } from './boardLayout'
 import { TalewyrdBoardRenderer } from './TalewyrdBoardRenderer'
 import { TalewyrdEventPlayer } from './TalewyrdEventPlayer'
 import type { TalewyrdBoardSnapshot, TalewyrdFighterData } from './types'
@@ -33,6 +34,7 @@ const emit = defineEmits<{
 const host = ref<HTMLElement | null>(null)
 const failed = ref(false)
 const bubble = ref<{ name: string; tags: string[]; line: string; x: number; y: number } | null>(null)
+const opponentDiceStyle = ref<Record<string, string>>({ top: '8px', right: '8px' })
 const sounds = new CombatSounds()
 
 let renderer: TalewyrdBoardRenderer | null = null
@@ -41,6 +43,17 @@ let ready = false
 let seenCount = 0
 let playing = false
 const queue: DuelLogEntry[] = []
+
+/** Keeps the dice on the last row of the opponent's status panel. */
+function placeOpponentDice({ crest }: BoardLayout): void {
+  const { x, y, w, h } = crest.opponent
+  opponentDiceStyle.value = {
+    left: `${x - w / 2 + 12}px`,
+    top: `${y + h / 2 - DICE_ROW_H - 1}px`,
+    width: `${w - 24}px`,
+    height: `${DICE_ROW_H}px`,
+  }
+}
 
 function canFighterAttack(f: FighterInstance | null): boolean {
   if (!f || f.attack_die_index !== null) return false
@@ -243,6 +256,7 @@ onMounted(async () => {
   renderer = new TalewyrdBoardRenderer()
   renderer.onPathClick = (side, path) => emit('pathClick', side, path)
   renderer.onHover = (fighter, event) => emit('hover', fighter, event)
+  renderer.onLayout = placeOpponentDice
   renderer.onInspect = (fighter) => emit('inspect', fighter)
   try {
     if (!host.value || !(await renderer.init(host.value))) return
@@ -293,6 +307,9 @@ onBeforeUnmount(() => {
 <template>
   <div class="relative w-full h-full min-h-[360px]">
     <div ref="host" class="absolute inset-0" aria-label="Talewyrd PixiJS Arena" role="img" />
+    <div class="absolute pointer-events-none" :style="opponentDiceStyle">
+      <slot name="opponent-dice" />
+    </div>
     <Transition name="tw-combat-bubble">
       <div
         v-if="bubble"

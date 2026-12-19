@@ -4,7 +4,10 @@ import type { TalewyrdHeroData } from './types'
 
 const BAR_REDRAW_EPS = 0.005
 
-/** PixiJS v8 hero bar showing name, animated Vitality with ghost drain, Ember, and Seals. */
+const PAD_X = 12
+const BAR_H = 15
+
+/** Hero status on the portrait tile: name, animated Vitality with ghost drain, Ember, cards, and Seals. */
 export class TalewyrdHeroCrest extends Container {
   data: TalewyrdHeroData
   crestWidth: number
@@ -37,13 +40,13 @@ export class TalewyrdHeroCrest extends Container {
 
     this.vitText = new Text({
       text: '',
-      style: { fontFamily: ARENA_FONT, fontSize: 12, fill: COLORS.goldSoft, padding: 3 },
+      style: { fontFamily: ARENA_FONT, fontSize: 12, fill: COLORS.white, stroke: { color: COLORS.ink, width: 3 }, padding: 3 },
     })
-    this.vitText.anchor.set(1, 0)
+    this.vitText.anchor.set(0.5)
 
     this.metaText = new Text({
       text: '',
-      style: { fontFamily: ARENA_FONT, fontSize: 11, fill: COLORS.passive, padding: 2 },
+      style: { fontFamily: ARENA_FONT, fontSize: 11, fill: COLORS.goldSoft, padding: 2 },
     })
 
     this.sealsText = new Text({
@@ -124,43 +127,43 @@ export class TalewyrdHeroCrest extends Container {
     const hw = w / 2
     const hh = h / 2
     const accent = this.data.side === 'player' ? COLORS.player : COLORS.enemy
-    const padX = 14
 
     this.bg
       .clear()
       .roundRect(-hw, -hh, w, h, 12)
-      .fill({ fill: this.rebuildBgGradient(), alpha: 0.88 })
+      .fill({ fill: this.rebuildBgGradient(), alpha: 0.8 })
       .stroke({ width: 1.5, color: accent, alpha: 0.68 })
 
-    const leftX = -hw + padX
-    const rightX = hw - padX
-    const maxNameChars = Math.max(14, Math.floor((w - 110) / 8))
-    this.nameText.text =
-      this.data.name.length > maxNameChars ? `${this.data.name.slice(0, maxNameChars - 1)}…` : this.data.name
-    this.nameText.position.set(leftX, -hh + 6)
-
-    this.metaText.text = `🔥 ${this.data.ember} Ember   ·   Hand ${this.data.handCount}   ·   Deck ${this.data.deckCount}`
-    this.metaText.position.set(leftX, hh - 17)
-
+    const leftX = -hw + PAD_X
+    const rightX = hw - PAD_X
     this.sealsText.text = this.data.seals
       .map((s) => `${s.name}${s.remaining_turns ? ` (${s.remaining_turns}t)` : ''}`)
       .join(' · ')
-    this.sealsText.position.set(rightX, hh - 17)
+    this.sealsText.position.set(rightX, -hh - 15)
+
+    this.fitText(this.nameText, this.data.name, w - 2 * PAD_X)
+    this.nameText.position.set(leftX, -hh + 6)
+
+    this.metaText.text = `🔥 ${this.data.ember} Ember  ·  Hand ${this.data.handCount}  ·  Deck ${this.data.deckCount}`
+    this.metaText.scale.set(Math.min(1, (w - 2 * PAD_X) / Math.max(1, this.metaText.width / this.metaText.scale.x)))
+    this.metaText.position.set(leftX, -hh + 50)
 
     this.drawBars()
   }
 
+  /** Shortens a text with an ellipsis until it fits. */
+  private fitText(target: Text, value: string, maxWidth: number): void {
+    target.text = value
+    for (let length = value.length - 1; length > 4 && target.width > maxWidth; length -= 1) {
+      target.text = `${value.slice(0, length).trimEnd()}…`
+    }
+  }
+
   private drawBars(): void {
-    const w = this.crestWidth
-    const h = this.crestHeight
-    const hw = w / 2
-    const hh = h / 2
-    const padX = 14
-    const leftX = -hw + padX
-    const rightX = hw - padX
-    const barW = Math.max(40, rightX - leftX)
-    const barY = -2
-    const barH = 9
+    const leftX = -this.crestWidth / 2 + PAD_X
+    const barW = this.crestWidth - 2 * PAD_X
+    const barY = -this.crestHeight / 2 + 28
+    const barH = BAR_H
     const maxV = Math.max(1, this.data.maxVitality)
     const ratio = Math.max(0, Math.min(1, this.displayedVitality / maxV))
     const ghostRatio = Math.max(ratio, Math.min(1, this.ghostVitality / maxV))
@@ -176,6 +179,6 @@ export class TalewyrdHeroCrest extends Container {
     }
 
     this.vitText.text = `♥ ${Math.ceil(this.displayedVitality)} / ${this.data.maxVitality}`
-    this.vitText.position.set(rightX, -hh + 7)
+    this.vitText.position.set(0, barY + barH / 2)
   }
 }

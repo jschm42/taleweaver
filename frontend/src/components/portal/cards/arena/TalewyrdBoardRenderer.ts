@@ -2,7 +2,6 @@ import {
   Application,
   Assets,
   Container,
-  FillGradient,
   Graphics,
   Text,
   type FederatedPointerEvent,
@@ -12,6 +11,7 @@ import { ImpactEffects } from '@/components/game/combat/arena/impactFx'
 import { ARENA_FONT, COLORS } from '@/components/game/combat/arena/palette'
 import { easeOutBack, Tweener } from '@/components/game/combat/arena/tween'
 import type { DuelSide } from '@/types/cards'
+import { boardLayout, type BoardLayout, type Size } from './boardLayout'
 import { TalewyrdCornerPortrait } from './TalewyrdCornerPortrait'
 import { TalewyrdDiceOverlay } from './TalewyrdDiceOverlay'
 import { TalewyrdFighterCard } from './TalewyrdFighterCard'
@@ -20,7 +20,6 @@ import type { TalewyrdBoardSnapshot, TalewyrdFighterData } from './types'
 
 const PATH_NAMES = ['LEFT', 'MIDDLE', 'RIGHT']
 const NUM_PATHS = 3
-const CARD_RATIO = 0.67
 
 function slotKey(side: DuelSide, path: number): string {
   return `${side}:${path}`
@@ -39,6 +38,8 @@ export class TalewyrdBoardRenderer {
   onPathClick: ((side: DuelSide, path: number) => void) | null = null
   onHover: ((fighter: TalewyrdFighterData | null, event: MouseEvent | null) => void) | null = null
   onInspect: ((fighter: TalewyrdFighterData) => void) | null = null
+  /** Reports the widget positions after every layout, for HTML placed on the board. */
+  onLayout: ((layout: BoardLayout) => void) | null = null
 
   private readonly preventContextMenu = (e: MouseEvent): void => {
     e.preventDefault()
@@ -52,7 +53,6 @@ export class TalewyrdBoardRenderer {
   private readonly cards = new Map<string, TalewyrdFighterCard>()
   private readonly pedestals = new Map<string, Graphics>()
   private readonly laneLabels: Text[] = []
-  private laneGradient: FillGradient | null = null
   private playerPortrait: TalewyrdCornerPortrait | null = null
   private opponentPortrait: TalewyrdCornerPortrait | null = null
   private playerCrest: TalewyrdHeroCrest | null = null
@@ -128,7 +128,11 @@ export class TalewyrdBoardRenderer {
     )
     this.app.stage.addChild(this.stage)
     this.initPedestals()
-    this.app.renderer.on('resize', () => this.relayout(false))
+    this.app.renderer.on('resize', () => {
+      // Running tweens aim at positions of the old size.
+      this.tween.finishAll()
+      this.relayout(false)
+    })
     this.app.ticker.add((ticker) => {
       this.phase += ticker.deltaMS / 280
       this.cards.forEach((card) => card.pulse(this.phase))
@@ -147,37 +151,21 @@ export class TalewyrdBoardRenderer {
   }
 
   center(): Point {
-    return { x: this.width * 0.5, y: this.height * 0.52 }
+    return { x: this.width * 0.5, y: this.height * 0.5 }
   }
 
   slotCenter(side: DuelSide, path: number): Point {
-    const pw = this.portraitSize().w
-    const colGap = Math.min(190, Math.max(106, (this.width - pw * 1.35) * 0.29))
-    const x = this.width * 0.5 + (path - 1) * colGap
-    const oppY = this.height * 0.34
-    const plyY = this.height * 0.67
-    return { x, y: side === 'opponent' ? oppY : plyY }
+    const { columns, rows } = this.layout()
+    return { x: columns[path], y: rows[side] }
   }
 
   heroCenter(side: DuelSide): Point {
-    const pw = this.portraitSize().w
-    const crestW = this.crestSize().w
-    if (side === 'opponent') {
-      const x = Math.max(
-        crestW * 0.5 + 16,
-        Math.min(this.width * 0.5 - pw * 0.28, this.width - pw - crestW * 0.5 - 12),
-      )
-      return { x, y: Math.max(34, this.height * 0.09) }
-    }
-    const x = Math.min(
-      this.width - crestW * 0.5 - 16,
-      Math.max(this.width * 0.5 + pw * 0.28, pw + crestW * 0.5 + 12),
-    )
-    return { x, y: this.height - Math.max(32, this.height * 0.088) }
+    const { x, y } = this.layout().crest[side]
+    return { x, y }
   }
 
   portraitSpeechAnchor(side: DuelSide): Point {
-    const { w: pw, h: ph } = this.portraitSize()
+    const { w: pw, h: ph } = this.layout().portrait
     if (side === 'opponent') {
       return {
         x: Math.max(150, this.width - pw - 96),
@@ -191,11 +179,6 @@ export class TalewyrdBoardRenderer {
     return side === 'opponent' ? this.opponentPortrait : this.playerPortrait
   }
 
-  heroTop(side: DuelSide): Point {
-    const c = this.heroCenter(side)
-    return { x: c.x, y: c.y - this.crestSize().h * 0.5 }
-  }
-
   fighterCard(side: DuelSide, path: number): TalewyrdFighterCard | undefined {
     return this.cards.get(slotKey(side, path))
   }
@@ -207,7 +190,7 @@ export class TalewyrdBoardRenderer {
   sync(snapshot: TalewyrdBoardSnapshot, snapDisplayed: boolean): void {
     this.snapshot = snapshot
     if (!this.ready) return
-    const pSz = this.portraitSize()
+    const { portrait: pSz, crest } = this.layout()
     if (!this.opponentPortrait) {
       this.opponentPortrait = new TalewyrdCornerPortrait('top-right', pSz.w, pSz.h, COLORS.enemy)
       this.portraitLayer.addChild(this.opponentPortrait)
@@ -219,15 +202,14 @@ export class TalewyrdBoardRenderer {
     }
     this.playerPortrait.setPortrait(snapshot.playerHero.portraitUrl)
 
-    const crestSz = this.crestSize()
     if (!this.opponentCrest) {
-      this.opponentCrest = new TalewyrdHeroCrest(snapshot.opponentHero, crestSz.w, crestSz.h)
+      this.opponentCrest = new TalewyrdHeroCrest(snapshot.opponentHero, crest.opponent.w, crest.opponent.h)
       this.heroLayer.addChild(this.opponentCrest)
     } else {
       this.opponentCrest.setData(snapshot.opponentHero, snapDisplayed)
     }
     if (!this.playerCrest) {
-      this.playerCrest = new TalewyrdHeroCrest(snapshot.playerHero, crestSz.w, crestSz.h)
+      this.playerCrest = new TalewyrdHeroCrest(snapshot.playerHero, crest.player.w, crest.player.h)
       this.heroLayer.addChild(this.playerCrest)
     } else {
       this.playerCrest.setData(snapshot.playerHero, snapDisplayed)
@@ -312,8 +294,6 @@ export class TalewyrdBoardRenderer {
     this.destroyed = true
     this.resizeObserver?.disconnect()
     this.resizeObserver = null
-    this.laneGradient?.destroy()
-    this.laneGradient = null
 
     if (!this.ready) {
       // Wait for in-flight init() to settle; doInit() destroys cleanly when destroyed === true.
@@ -393,31 +373,18 @@ export class TalewyrdBoardRenderer {
     return card
   }
 
-  private cardSize(): { w: number; h: number } {
-    const h = Math.max(106, Math.min(168, this.height * 0.255))
-    const w = Math.max(78, Math.min(126, Math.round(h * CARD_RATIO)))
-    return { w, h: Math.round(h) }
+  private layout(): BoardLayout {
+    return boardLayout(this.width, this.height)
   }
 
-  private portraitSize(): { w: number; h: number } {
-    const w = Math.round(Math.max(136, Math.min(250, this.width * 0.24, this.height * 0.48)))
-    const h = Math.round(Math.min(this.height * 0.56, w * 1.18))
-    return { w, h }
-  }
-
-  private crestSize(): { w: number; h: number } {
-    const pw = this.portraitSize().w
-    return {
-      w: Math.max(240, Math.min(440, this.width - pw - 36)),
-      h: Math.max(50, Math.min(60, Math.round(this.height * 0.11))),
-    }
+  cardSize(): Size {
+    return this.layout().card
   }
 
   private relayout(animate: boolean): void {
     if (!this.ready || !this.snapshot) return
-    const { w, h } = this.cardSize()
-    const pSz = this.portraitSize()
-    const crestSz = this.crestSize()
+    this.onLayout?.(this.layout())
+    const { card: { w, h }, portrait: pSz, crest } = this.layout()
     this.drawBackdrop(w, h)
 
     if (this.opponentPortrait) {
@@ -429,15 +396,10 @@ export class TalewyrdBoardRenderer {
       this.playerPortrait.position.set(0, this.height - pSz.h)
     }
 
-    if (this.opponentCrest) {
-      this.opponentCrest.resize(crestSz.w, crestSz.h)
-      const c = this.heroCenter('opponent')
-      this.opponentCrest.position.set(c.x, c.y)
-    }
-    if (this.playerCrest) {
-      this.playerCrest.resize(crestSz.w, crestSz.h)
-      const c = this.heroCenter('player')
-      this.playerCrest.position.set(c.x, c.y)
+    for (const side of ['opponent', 'player'] as DuelSide[]) {
+      const box = crest[side]
+      this.heroCrest(side)?.resize(box.w, box.h)
+      this.heroCrest(side)?.position.set(box.x, box.y)
     }
 
     for (let path = 0; path < NUM_PATHS; path += 1) {
@@ -475,40 +437,20 @@ export class TalewyrdBoardRenderer {
     }
   }
 
-  private rebuildLaneGradient(): FillGradient {
-    this.laneGradient?.destroy()
-    this.laneGradient = new FillGradient({
-      type: 'linear',
-      start: { x: 0, y: 0 },
-      end: { x: 0, y: 1 },
-      textureSpace: 'global',
-      colorStops: [
-        { offset: 0, color: COLORS.enemy },
-        { offset: 0.5, color: COLORS.gold },
-        { offset: 1, color: COLORS.player },
-      ],
-    })
-    return this.laneGradient
-  }
-
   private drawBackdrop(cardW: number, cardH: number): void {
     const w = this.width
-    const h = this.height
-    const gradient = this.rebuildLaneGradient()
+    const { rows } = this.layout()
+    const middle = (rows.opponent + rows.player) / 2
     this.backdrop.clear()
     for (let path = 0; path < NUM_PATHS; path += 1) {
       const opp = this.slotCenter('opponent', path)
       const ply = this.slotCenter('player', path)
-      this.backdrop
-        .moveTo(opp.x, opp.y + cardH * 0.42)
-        .lineTo(ply.x, ply.y - cardH * 0.42)
-        .stroke({ width: 2.5, fill: gradient, alpha: 0.35 })
       this.backdrop.ellipse(opp.x, opp.y, cardW * 0.72, cardH * 0.56).fill({ color: COLORS.enemy, alpha: 0.05 })
       this.backdrop.ellipse(ply.x, ply.y, cardW * 0.72, cardH * 0.56).fill({ color: COLORS.player, alpha: 0.05 })
     }
     this.backdrop
-      .moveTo(24, h * 0.505)
-      .lineTo(w - 24, h * 0.505)
+      .moveTo(24, middle)
+      .lineTo(w - 24, middle)
       .stroke({ width: 1, color: COLORS.gold, alpha: 0.2 })
   }
 }

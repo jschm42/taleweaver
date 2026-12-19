@@ -148,7 +148,8 @@ export class TalewyrdCornerPortrait extends Container {
     )
     this.portraitSprite.scale.set(scale)
     this.portraitSprite.anchor.set(0.5, 0.36)
-    this.portraitSprite.position.set(this.boxWidth * 0.5, this.boxHeight * 0.44)
+    // Same share as the anchor, so the picture always covers the whole box.
+    this.portraitSprite.position.set(this.boxWidth * 0.5, this.boxHeight * 0.36)
   }
 
   private layout(): void {

@@ -15,6 +15,8 @@ import { formatShortKeyword, type TalewyrdFighterData } from './types'
 
 const RADIUS = 12
 const BAR_REDRAW_EPS = 0.005
+/** Card height the text sizes are designed for; larger cards scale them up. */
+const BASE_HEIGHT = 125
 
 const RARITY_FRAME: Record<
   TalewyrdFighterData['rarity'],
@@ -298,7 +300,26 @@ export class TalewyrdFighterCard extends Container {
     return this.frameGradient
   }
 
+  private get textScale(): number {
+    return Math.max(1, Math.min(1.5, this.cardHeight / BASE_HEIGHT))
+  }
+
+  private applyTextScale(): void {
+    const k = this.textScale
+    const sizes: [Text, number][] = [
+      [this.placeholder, 32],
+      [this.nameText, 13],
+      [this.keywordText, 10],
+      [this.mightText, 14],
+      [this.enduranceText, 14],
+      [this.dieBadgeText, 11],
+    ]
+    for (const [text, size] of sizes) text.style.fontSize = Math.round(size * k)
+  }
+
   private draw(): void {
+    this.applyTextScale()
+    const k = this.textScale
     const w = this.cardWidth
     const h = this.cardHeight
     const hw = w / 2
@@ -343,10 +364,10 @@ export class TalewyrdFighterCard extends Container {
     this.fitArt()
 
     this.nameText.text = this.data.name.length > 15 ? `${this.data.name.slice(0, 14)}…` : this.data.name
-    this.nameText.position.set(0, hh - 64)
+    this.nameText.position.set(0, hh - 64 * k)
 
     this.keywordText.text = this.data.keywords.slice(0, 2).map(formatShortKeyword).join(' · ')
-    this.keywordText.position.set(0, hh - 46)
+    this.keywordText.position.set(0, hh - 46 * k)
 
     this.drawBarsAndStats()
     this.drawDieBadge()
@@ -357,10 +378,11 @@ export class TalewyrdFighterCard extends Container {
     const h = this.cardHeight
     const hw = w / 2
     const hh = h / 2
+    const k = this.textScale
     const pad = 8
     const barW = w - pad * 2
-    const barH = 7
-    const barY = hh - 30
+    const barH = Math.round(7 * k)
+    const barY = hh - 30 * k
     const maxEnd = Math.max(1, this.data.maxEndurance)
     const endRatio = Math.max(0, Math.min(1, this.displayedEndurance / maxEnd))
     const ghostRatio = Math.max(endRatio, Math.min(1, this.ghostEndurance / maxEnd))
@@ -378,10 +400,10 @@ export class TalewyrdFighterCard extends Container {
     const totalMight = this.data.might + this.data.mightBonus
     this.mightText.text = `⚔ ${totalMight}`
     this.mightText.style.fill = this.data.mightBonus > 0 ? COLORS.hpGain : COLORS.gold
-    this.mightText.position.set(-hw + pad, hh - 12)
+    this.mightText.position.set(-hw + pad, hh - 12 * k)
 
     this.enduranceText.text = `🛡 ${Math.ceil(this.displayedEndurance)}`
-    this.enduranceText.position.set(hw - pad, hh - 12)
+    this.enduranceText.position.set(hw - pad, hh - 12 * k)
   }
 
   private drawDieBadge(): void {
@@ -390,11 +412,12 @@ export class TalewyrdFighterCard extends Container {
     this.dieBadgeBg.visible = show
     this.dieBadgeText.visible = show
     if (!show) return
-    const x = this.cardWidth / 2 - 14
-    const y = -this.cardHeight / 2 + 14
+    const k = this.textScale
+    const x = this.cardWidth / 2 - 14 * k
+    const y = -this.cardHeight / 2 + 14 * k
     this.dieBadgeBg
       .clear()
-      .circle(x, y, 13)
+      .circle(x, y, 13 * k)
       .fill({ color: COLORS.gold })
       .stroke({ width: 2, color: COLORS.ink })
     this.dieBadgeText.text = `🎲${val}`

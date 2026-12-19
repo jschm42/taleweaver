@@ -597,7 +597,7 @@ def _do_assign_die_attack(state: MatchState, action: DuelAction) -> None:
 def _do_assign_die_ability(state: MatchState, action: DuelAction) -> None:
     side = state.active_side
     pstate = state.players[side]
-    _, die = _require_unassigned_die(state, action.die_index)
+    die_idx, die = _require_unassigned_die(state, action.die_index)
     fighter = next((f for f in pstate.paths if f and f.uid == action.fighter_uid), None)
     if fighter is None:
         raise RuleViolationError("Ability fighter not found.")
@@ -624,6 +624,7 @@ def _do_assign_die_ability(state: MatchState, action: DuelAction) -> None:
             "side": side.value,
             "path": fighter.path,
             "fighter_uid": fighter.uid,
+            "die_index": die_idx,
             "value": val,
             "effect": ability.effect.value,
         },
@@ -642,7 +643,7 @@ def _do_assign_die_ability(state: MatchState, action: DuelAction) -> None:
 def _do_trade_die_ember(state: MatchState, action: DuelAction) -> None:
     side = state.active_side
     pstate = state.players[side]
-    _, die = _require_unassigned_die(state, action.die_index)
+    die_idx, die = _require_unassigned_die(state, action.die_index)
     die.assigned_to = "ember"
     pstate.ember += 1
     append_log(
@@ -650,7 +651,7 @@ def _do_trade_die_ember(state: MatchState, action: DuelAction) -> None:
         "ember",
         f"Trades {die.name} for +1 Ember.",
         side,
-        meta={"side": side.value, "amount": 1, "source": "die_trade"},
+        meta={"side": side.value, "amount": 1, "source": "die_trade", "die_index": die_idx},
     )
 
 
