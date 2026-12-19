@@ -7,7 +7,6 @@ import { packageSummary } from '@/utils/cardLibrary'
 import CardTile from '@/components/cards/CardTile.vue'
 import DeckCoverThumb from '@/components/cards/DeckCoverThumb.vue'
 import DeckCurveCharts from '@/components/cards/DeckCurveCharts.vue'
-import UiBadge from '@/components/ui/UiBadge.vue'
 import UiNotice from '@/components/ui/UiNotice.vue'
 import UiSpinner from '@/components/ui/UiSpinner.vue'
 
@@ -60,12 +59,6 @@ const warnings = computed(() => formatContentWarnings(props.item.content_warning
 
       <template v-if="details.deck">
         <DeckCurveCharts :validation="details.deck.validation" />
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="wb-label">Dice</span>
-          <UiBadge v-for="(die, index) in details.deck.dice_bag" :key="index" tone="neutral">
-            {{ die.name }}: {{ die.faces.map((face) => (face === 'STAR' ? '★' : face)).join(' ') }}
-          </UiBadge>
-        </div>
       </template>
 
       <ul class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">

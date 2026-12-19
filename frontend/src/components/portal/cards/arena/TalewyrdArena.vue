@@ -4,12 +4,16 @@ import { applySkinColors } from '@/components/game/combat/arena/palette'
 import { CombatSounds } from '@/components/game/combat/combatSounds'
 import { audioService } from '@/services/audioService'
 import { configState } from '@/store/config'
+import { attackDieBonus } from '@/utils/duelDice'
+import { openingEvents } from '@/utils/duelOpening'
+import { canAttackOnPath } from '@/utils/duelActions'
 import { parseBanterDisplay } from '@/utils/banterDisplay'
+import { remarkSpeaker, speakDuelLine, type DuelSpeaker } from '@/utils/duelSpeech'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import type { DuelLogEntry, DuelSide, DuelView, FighterInstance, RolledDie } from '@/types/cards'
 import { DICE_ROW_H, type BoardLayout } from './boardLayout'
 import { TalewyrdBoardRenderer } from './TalewyrdBoardRenderer'
-import { TalewyrdEventPlayer } from './TalewyrdEventPlayer'
+import { TalewyrdEventPlayer, type FighterSpeaker } from './TalewyrdEventPlayer'
 import type { TalewyrdBoardSnapshot, TalewyrdFighterData } from './types'
 
 const EVENT_TIMEOUT_MS = 9000
@@ -20,6 +24,7 @@ const props = defineProps<{
   selectedDie: RolledDie | null
   fast?: boolean
   autoTts?: boolean
+  fighterTts?: boolean
   reducedMotion?: boolean
 }>()
 
@@ -56,11 +61,7 @@ function placeOpponentDice({ crest }: BoardLayout): void {
 }
 
 function canFighterAttack(f: FighterInstance | null): boolean {
-  if (!f || f.attack_die_index !== null) return false
-  return (
-    f.played_on_round < props.duel.match.round_number ||
-    f.keywords.some((k) => k.startsWith('SWIFT'))
-  )
+  return f !== null && canAttackOnPath(props.duel.legal_actions, f.path)
 }
 
 function resolveImageUrl(raw: string | null | undefined): string | null {
@@ -84,7 +85,7 @@ function toFighterData(
   const cardDef = props.duel.match.card_catalog[f.card_id]
   const die = f.attack_die_index !== null ? rolledDice[f.attack_die_index] : null
   const dieVal = die ? (die.resolved_value ?? (typeof die.raw_value === 'number' ? die.raw_value : null)) : null
-  const canAtk = canFighterAttack(f)
+  const canAtk = side === 'player' && canFighterAttack(f)
   return {
     uid: f.uid,
     cardId: f.card_id,
@@ -98,7 +99,7 @@ function toFighterData(
     endurance: f.endurance,
     maxEndurance: f.max_endurance,
     keywords: f.keywords,
-    attackDieValue: dieVal,
+    attackDieBonus: dieVal === null ? null : attackDieBonus(dieVal, f.keywords),
     canAttack: canAtk,
     isDieTarget: side === 'player' && Boolean(props.selectedDie) && canAtk,
   }
@@ -141,26 +142,45 @@ function buildSnapshot(): TalewyrdBoardSnapshot {
   }
 }
 
-function triggerAutoTts(rawLine: string): void {
-  if (!props.autoTts || !configState.isTtsEnabled) return
-  audioService.unlock()
-  const voice = props.duel.opponent_voice || undefined
-  const speaker = props.duel.opponent_name
-  void audioService.speak(rawLine, {
-    speaker,
-    voiceOverride: voice,
-    npcMetadata: voice ? { [speaker]: { name: speaker, voice } } : undefined,
-    interruptCurrent: true,
+/** The board before the first turn, to play the opponent's opening turn on it. */
+function untouchedBoard(board: TalewyrdBoardSnapshot): TalewyrdBoardSnapshot {
+  const fresh = (hero: TalewyrdBoardSnapshot['playerHero']): TalewyrdBoardSnapshot['playerHero'] => ({
+    ...hero,
+    vitality: hero.maxVitality,
+    ember: 0,
+    seals: [],
   })
+  return {
+    ...board,
+    playerHero: fresh(board.playerHero),
+    opponentHero: fresh(board.opponentHero),
+    playerPaths: board.playerPaths.map(() => null),
+    opponentPaths: board.opponentPaths.map(() => null),
+  }
 }
 
-async function speak(rawLine: string): Promise<void> {
+function triggerAutoTts(rawLine: string, fighter?: DuelSpeaker): void {
+  if (!props.autoTts || !configState.isTtsEnabled) return
+  if (fighter && !props.fighterTts) return
+  const opponent = { name: props.duel.opponent_name, voice: props.duel.opponent_voice }
+  speakDuelLine(rawLine, fighter ?? opponent, Boolean(fighter))
+}
+
+/** Where a bubble points: the opponent's portrait, or just above the middle of a card. */
+function speechAnchor(board: TalewyrdBoardRenderer, fighter?: FighterSpeaker): { x: number; y: number } {
+  if (!fighter) return board.portraitSpeechAnchor('opponent')
+  const { x, y } = board.slotCenter(fighter.side, fighter.path)
+  return { x, y: Math.max(100, y - 20) }
+}
+
+async function speak(rawLine: string, fighter?: FighterSpeaker): Promise<void> {
   if (!renderer) return
   const { tags, text } = parseBanterDisplay(rawLine)
-  const anchor = renderer.portraitSpeechAnchor('opponent')
+  const anchor = speechAnchor(renderer, fighter)
   const x = Math.min(Math.max(anchor.x, 140), Math.max(140, renderer.width - 140))
-  bubble.value = { name: props.duel.opponent_name, tags, line: text, x, y: Math.max(76, anchor.y) }
-  triggerAutoTts(rawLine)
+  const name = fighter?.name ?? props.duel.opponent_name
+  bubble.value = { name, tags, line: text, x, y: Math.max(76, anchor.y) }
+  triggerAutoTts(rawLine, fighter)
   const minReadMs = Math.min(4600, 1600 + text.length * 40)
   try {
     await renderer.tween.wait(minReadMs)
@@ -213,6 +233,7 @@ function onLogChange(): void {
     if (failed.value && logs.length > seenCount) {
       for (const entry of logs.slice(seenCount)) {
         if (entry.kind === 'banter') triggerAutoTts(entry.text)
+        if (entry.kind === 'fighter_remark') triggerAutoTts(entry.text, remarkSpeaker(entry))
       }
     }
     seenCount = logs.length
@@ -277,20 +298,17 @@ onMounted(async () => {
   applySpeed()
   const logs = props.duel.match.log
   seenCount = logs.length
-  renderer.sync(buildSnapshot(), true)
-  emit('revealed', seenCount)
-  if (props.duel.match.phase === 'main' && props.duel.match.round_number === 1) {
+  const opening = openingEvents(logs)
+  const opponentBegan = opening.some((entry) => entry.kind === 'turn_start')
+  renderer.sync(opponentBegan ? untouchedBoard(buildSnapshot()) : buildSnapshot(), true)
+  emit('revealed', seenCount - (opponentBegan ? opening.length : 0))
+  if (opening.length > 0) {
     playing = true
     emit('playing', true)
     await renderer.playIntro()
     playing = false
-    const openingBanter = [...logs].reverse().find((e) => e.kind === 'banter')
-    if (openingBanter) {
-      queue.push(openingBanter)
-      void drainQueue()
-    } else {
-      emit('playing', false)
-    }
+    queue.push(...opening)
+    void drainQueue()
   }
 })
 

@@ -17,9 +17,7 @@ from backend.engine.cards.models import (
     CardDefinition,
     DeckDefinition,
     DeckEntry,
-    DieDefinition,
     RulesVariant,
-    default_dice_bag,
 )
 from backend.engine.cards.rules_text import evaluate_card_budget
 from backend.engine.cards.state import MatchState
@@ -137,8 +135,6 @@ def deck_from_row(row: UserCardDeck) -> DeckDefinition:
         description=row.description or "",
         variant=RulesVariant(row.variant or RulesVariant.STANDARD.value),
         cards=[DeckEntry.model_validate(e) for e in (row.cards or [])],
-        dice_bag=[DieDefinition.model_validate(d) for d in (row.dice_bag or [])]
-        or default_dice_bag(),
         style=row.image_style,
     )
 

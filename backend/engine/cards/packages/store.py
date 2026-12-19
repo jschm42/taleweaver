@@ -192,7 +192,6 @@ def _write_deck(
     row.variant = deck.variant.value
     row.image_style = deck.image_style
     row.cards = [entry.model_dump() for entry in deck_entries(deck, ids)]
-    row.dice_bag = [die.model_dump() for die in deck.dice_bag]
     row.cover_card_id = ids.get(deck.cover_card_id or "") if deck.cover_source == "card" else None
     row.credits = _credits(info)
     if action is not Action.COPY:

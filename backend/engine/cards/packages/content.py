@@ -11,7 +11,7 @@ from typing import Any, Optional
 
 from PIL import Image
 
-from backend.engine.cards.models import CardDefinition, DieDefinition, RulesVariant
+from backend.engine.cards.models import CardDefinition, RulesVariant
 from backend.engine.cards.packages.schema import (
     MAX_IMAGE_BYTES,
     MAX_IMAGE_PIXELS,
@@ -26,6 +26,10 @@ from backend.utils.image_files import local_image_file
 _EXT_BY_FORMAT = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp"}
 # Not part of what the author made: names on this server, and text the engine renders.
 _HASH_EXCLUDE = {"id", "set_id", "origin", "image_url", "rules_text"}
+
+# Decks once carried dice. The default ones stay in the hash, so decks installed back then do not
+# look edited.
+_FORMER_DICE = [["Standard d6", 6, [1, 2, 3, 4, 5, 6]]] * 3
 
 
 @dataclass(frozen=True)
@@ -117,7 +121,12 @@ def _hash(value: Any) -> str:
 
 
 def card_hash(card: CardDefinition, image_digest: Optional[str]) -> str:
-    return _hash([card.model_dump(mode="json", exclude=_HASH_EXCLUDE), image_digest])
+    content = card.model_dump(mode="json", exclude=_HASH_EXCLUDE)
+    for ability in content["abilities"]:
+        # Younger than the first stored hashes: unset it must not change them.
+        if ability.get("dice_cost") is None:
+            ability.pop("dice_cost", None)
+    return _hash([content, image_digest])
 
 
 def deck_hash(
@@ -127,7 +136,6 @@ def deck_hash(
     variant: RulesVariant,
     image_style: Optional[str],
     counts: dict[str, int],
-    dice: list[DieDefinition],
     cover: tuple[str, Optional[str]],
 ) -> str:
     """``counts`` uses collection card ids; ``cover`` is the source plus card id or digest."""
@@ -138,7 +146,7 @@ def deck_hash(
             variant.value,
             image_style or None,
             sorted(counts.items()),
-            [[die.name, die.sides, die.faces] for die in dice],
+            _FORMER_DICE,
             list(cover),
         ]
     )

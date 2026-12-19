@@ -9,9 +9,7 @@ from typing import Optional
 from backend.engine.cards.models import (
     CardDefinition,
     DeckEntry,
-    DieDefinition,
     RulesVariant,
-    default_dice_bag,
 )
 from backend.engine.cards.packages.content import (
     LoadedCard,
@@ -166,14 +164,12 @@ def deck_entries(deck: PackageDeck, ids: dict[str, str]) -> list[DeckEntry]:
 def local_deck_hash(row: UserCardDeck, catalog: dict[str, CardDefinition]) -> str:
     source, card_id, url = exported_cover(row, catalog)
     entries = [DeckEntry.model_validate(entry) for entry in row.cards or []]
-    dice = [DieDefinition.model_validate(die) for die in row.dice_bag or []]
     return deck_hash(
         name=row.name,
         description=row.description or "",
         variant=RulesVariant(row.variant),
         image_style=row.image_style,
         counts={entry.card_id: entry.count for entry in entries},
-        dice=dice or default_dice_bag(),
         cover=(source, file_digest(url) if source == "image" else card_id),
     )
 
@@ -200,7 +196,6 @@ def _incoming_deck_hash(package: LoadedPackage, deck: PackageDeck, ids: dict[str
         variant=deck.variant,
         image_style=deck.image_style,
         counts={entry.card_id: entry.count for entry in deck_entries(deck, ids)},
-        dice=list(deck.dice_bag),
         cover=(deck.cover_source, detail),
     )
 

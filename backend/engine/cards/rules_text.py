@@ -37,6 +37,7 @@ _TRIGGER_LABELS: dict[Trigger, str] = {
     Trigger.ON_TURN_START: "At turn start",
     Trigger.ON_TURN_END: "At turn end",
     Trigger.ON_STAR_ROLLED: "When a star is rolled",
+    Trigger.ON_SACRIFICE: "Sacrifice dice",
 }
 
 _TARGET_LABELS: dict[TargetType, str] = {
@@ -92,6 +93,9 @@ _TRIGGER_MULT: dict[Trigger, float] = {
     Trigger.ON_STAR_ROLLED: 0.75,
 }
 
+# The dice are most of the price, so the effect weighs less on the card's budget.
+_SACRIFICE_MULT = {1: 0.75, 2: 0.5, 3: 0.35}
+
 
 def format_keyword(raw: str) -> str:
     """Format a single keyword tag for player-facing display."""
@@ -137,6 +141,9 @@ def render_ability_text(ability: AbilityBlock) -> str:
     effect = _format_effect(ability)
     if ability.trigger is Trigger.ON_DIE_ASSIGNED and cond:
         return f"{cond.capitalize()}: {effect}."
+    if ability.trigger is Trigger.ON_SACRIFICE:
+        noun = "die" if ability.dice_cost == 1 else "dice"
+        return f"Sacrifice {ability.dice_cost} {noun}: {effect}."
     trigger = _TRIGGER_LABELS[ability.trigger]
     if cond:
         return f"{trigger} {cond}: {effect}."
@@ -177,7 +184,12 @@ def _ability_cost(ability: AbilityBlock) -> float:
         if ability.effect in (EffectType.REROLL, EffectType.GRANT_KEYWORD)
         else unit * magnitude
     )
-    cost = base * _TARGET_MULT.get(ability.target, 1.0) * _TRIGGER_MULT.get(ability.trigger, 1.0)
+    trigger_mult = (
+        _SACRIFICE_MULT[ability.dice_cost]
+        if ability.dice_cost is not None
+        else _TRIGGER_MULT.get(ability.trigger, 1.0)
+    )
+    cost = base * _TARGET_MULT.get(ability.target, 1.0) * trigger_mult
     if ability.die_min is not None and ability.die_min >= 4:
         cost *= 0.85 - (ability.die_min - 4) * 0.08
     if ability.die_exact is not None:

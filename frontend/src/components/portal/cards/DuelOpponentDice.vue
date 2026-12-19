@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
-import { Flame, Sparkles, Swords } from 'lucide-vue-next'
+import { Flame, Skull, Sparkles, Swords } from 'lucide-vue-next'
 import type { DieUse, LoggedDice, LoggedDie } from '@/utils/duelDice'
 import DuelDieFace from './DuelDieFace.vue'
 
@@ -11,6 +11,7 @@ const USES: Record<DieUse, { icon: Component; label: string }> = {
   attack: { icon: Swords, label: 'Attack' },
   ability: { icon: Sparkles, label: 'Ability' },
   ember: { icon: Flame, label: 'Ember' },
+  sacrifice: { icon: Skull, label: 'Sacrificed' },
 }
 
 const status = computed(() => {

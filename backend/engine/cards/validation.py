@@ -6,10 +6,8 @@ from pydantic import BaseModel, Field
 
 from backend.engine.cards.models import (
     MAX_COPIES_PER_CARD,
-    MAX_DICE_BAG,
     MAX_EMBER,
     MAX_LEGENDARIES_PER_DECK,
-    MIN_DICE_BAG,
     VARIANT_RULES,
     CardDefinition,
     DeckDefinition,
@@ -80,11 +78,6 @@ def validate_deck(
         errors.append(
             f"Deck may contain at most {MAX_LEGENDARIES_PER_DECK} legendary card "
             f"(currently {legendary_count})."
-        )
-    if not (MIN_DICE_BAG <= len(deck.dice_bag) <= MAX_DICE_BAG):
-        errors.append(
-            f"Dice bag must contain between {MIN_DICE_BAG} and {MAX_DICE_BAG} dice "
-            f"(currently {len(deck.dice_bag)})."
         )
 
     return DeckValidationResult(

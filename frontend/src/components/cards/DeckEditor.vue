@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { AlertCircle, CheckCircle2, Dices, Download, Minus, Plus, Trash2 } from 'lucide-vue-next'
+import { AlertCircle, CheckCircle2, Download, Minus, Plus, Trash2 } from 'lucide-vue-next'
 import type {
   CardCatalogItem,
   DeckValidationResult,
-  DieDefinition,
   RulesVariant,
   UserDeckRecord,
 } from '@/types/cards'
@@ -30,7 +29,6 @@ import DeckDeleteModal from '@/components/cards/DeckDeleteModal.vue'
 const props = defineProps<{
   deck: UserDeckRecord
   cards: CardCatalogItem[]
-  dicePresets: DieDefinition[]
   styleOptions: string[]
 }>()
 
@@ -50,7 +48,6 @@ const { draft, isDirty, changedCount, isSaving, reset, commit } = useDraft(() =>
   variant: props.deck.variant,
   image_style: props.deck.image_style || null,
   cards: cloneValue(props.deck.cards),
-  dice_bag: cloneValue(props.deck.dice_bag),
   cover: coverChoice(props.deck.cover),
 }))
 
@@ -118,7 +115,7 @@ function scheduleValidation(): void {
 }
 
 watch(
-  () => [draft.value.variant, draft.value.cards, draft.value.dice_bag],
+  () => [draft.value.variant, draft.value.cards],
   scheduleValidation,
   { deep: true },
 )
@@ -163,25 +160,6 @@ function onDropCard(event: DragEvent): void {
   isDraggingCard.value = false
   const cardId = event.dataTransfer?.getData('text/plain')
   if (cardId) addCard(cardId)
-}
-
-function addDie(preset: DieDefinition): void {
-  if (draft.value.dice_bag.length >= 5) {
-    toast.info('A dice bag holds at most 5 dice.')
-    return
-  }
-  draft.value.dice_bag.push({
-    ...cloneValue(preset),
-    id: `${preset.id}_${draft.value.dice_bag.length + 1}`,
-  })
-}
-
-function removeDie(idx: number): void {
-  if (draft.value.dice_bag.length <= 3) {
-    toast.info('A dice bag needs at least 3 dice.')
-    return
-  }
-  draft.value.dice_bag.splice(idx, 1)
 }
 
 async function save(): Promise<void> {
@@ -347,44 +325,6 @@ async function save(): Promise<void> {
             >
               <AlertCircle class="w-4 h-4 shrink-0 mt-0.5" />
               <span>{{ err }}</span>
-            </div>
-          </div>
-        </UiCard>
-
-        <UiCard title="Dice bag">
-          <template #actions>
-            <UiBadge tone="info">{{ draft.dice_bag.length }} / 5</UiBadge>
-          </template>
-          <div class="space-y-3">
-            <div class="space-y-1.5">
-              <div
-                v-for="(die, idx) in draft.dice_bag"
-                :key="`${die.id}-${idx}`"
-                class="flex items-center justify-between rounded-md border border-wb-line bg-wb-canvas px-2.5 py-1.5"
-              >
-                <div class="flex items-center gap-2 min-w-0">
-                  <Dices class="w-4 h-4 text-wb-info shrink-0" />
-                  <div class="min-w-0">
-                    <div class="wb-label text-wb-text truncate">{{ die.name }}</div>
-                    <div class="wb-hint text-wb-muted wb-mono truncate">
-                      [{{ die.faces.join(', ') }}]
-                    </div>
-                  </div>
-                </div>
-                <UiIconButton :icon="Minus" label="Remove die" size="sm" @click="removeDie(idx)" />
-              </div>
-            </div>
-            <div class="flex flex-wrap gap-1.5">
-              <UiButton
-                v-for="preset in dicePresets"
-                :key="preset.id"
-                variant="secondary"
-                size="sm"
-                :icon="Plus"
-                @click="addDie(preset)"
-              >
-                {{ preset.name }}
-              </UiButton>
             </div>
           </div>
         </UiCard>

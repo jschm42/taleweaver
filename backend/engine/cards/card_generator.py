@@ -8,8 +8,10 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from backend.engine.cards.card_content import sacrifice_problem
 from backend.engine.cards.models import (
     MAX_EMBER,
+    MAX_SACRIFICE_DICE,
     AbilityBlock,
     CardDefinition,
     CardKind,
@@ -54,6 +56,10 @@ class CardAbilityDraftSchema(BaseModel):
     pair: bool = Field(
         default=False,
         description="True when the ability requires rolling a pair of matching dice.",
+    )
+    dice_cost: Optional[int] = Field(
+        default=None,
+        description="Required only for ON_SACRIFICE: dice given up for the effect (1-3).",
     )
 
     model_config = {"extra": "forbid"}
@@ -102,7 +108,11 @@ CARD_SYSTEM_PROMPT = (
     "Allowed rarities: COMMON, UNCOMMON, RARE, LEGENDARY.\n"
     "Allowed keywords (max 4): SWIFT, WARDEN, BREAKTHROUGH, TOUGH:N, LUCKY, ECHO, SPARK:N, TWIN.\n"
     "Allowed ability triggers: ON_PLAY, ON_DIE_ASSIGNED, ON_ATTACK, ON_FALL, "
-    "ON_TURN_START, ON_TURN_END, ON_STAR_ROLLED.\n"
+    "ON_TURN_START, ON_TURN_END, ON_STAR_ROLLED, ON_SACRIFICE.\n"
+    "ON_SACRIFICE is for fighters only: once per round the owner gives up dice_cost rolled dice "
+    "(1-3) for the effect. The faces do not matter, so set no die condition and never use DIE_MOD. "
+    "Make it as strong as its price: 1 die = useful, 2 dice = strong, 3 dice = game-changing.\n"
+    "Every die that attacks or fires an ON_DIE_ASSIGNED ability also costs its owner 1 Ember.\n"
     "Allowed ability effects: DAMAGE, HEAL, DRAW, EMBER, REROLL, DIE_MOD, MIGHT_MOD, "
     "GRANT_KEYWORD, RETURN_TO_HAND.\n"
     "Allowed targets: SELF, SELF_VITALITY, ENEMY_VITALITY, OPPOSITE_FIGHTER, ENEMY_FIGHTER, "
@@ -217,7 +227,9 @@ def _sanitize_keywords(raw_keywords: list[str]) -> list[str]:
     return clean
 
 
-def _sanitize_abilities(raw_abilities: list[CardAbilityDraftSchema]) -> list[AbilityBlock]:
+def _sanitize_abilities(
+    kind: CardKind, raw_abilities: list[CardAbilityDraftSchema]
+) -> list[AbilityBlock]:
     blocks: list[AbilityBlock] = []
     for item in raw_abilities:
         if len(blocks) >= MAX_DRAFT_ABILITIES:
@@ -230,18 +242,22 @@ def _sanitize_abilities(raw_abilities: list[CardAbilityDraftSchema]) -> list[Abi
             keyword = sanitized[0]
         die_min = _clamp(item.die_min, 1, 12) if item.die_min is not None else None
         die_exact = _clamp(item.die_exact, 1, 12) if item.die_exact is not None else None
-        blocks.append(
-            AbilityBlock(
-                trigger=item.trigger,
-                effect=item.effect,
-                target=item.target,
-                amount=_clamp(item.amount, -10, 20),
-                keyword=keyword,
-                die_min=die_min,
-                die_exact=die_exact,
-                pair=bool(item.pair),
-            )
+        block = AbilityBlock(
+            trigger=item.trigger,
+            effect=item.effect,
+            target=item.target,
+            amount=_clamp(item.amount, -10, 20),
+            keyword=keyword,
+            die_min=die_min,
+            die_exact=die_exact,
+            pair=bool(item.pair),
+            dice_cost=_clamp(item.dice_cost or 1, 1, MAX_SACRIFICE_DICE),
         )
+        problem = sacrifice_problem(kind, block)
+        if problem:
+            logger.debug("Skipping generated ability: %s", problem)
+            continue
+        blocks.append(block)
     return blocks
 
 
@@ -265,7 +281,7 @@ def normalize_card_draft(draft: CardDraftSchema, *, set_id: str = "OWN") -> Card
         endurance=endurance,
         duration=duration,
         keywords=_sanitize_keywords(draft.keywords),
-        abilities=_sanitize_abilities(draft.abilities),
+        abilities=_sanitize_abilities(draft.kind, draft.abilities),
         flavor=(draft.flavor or "").strip()[:240],
         rarity=draft.rarity,
         origin="generated",

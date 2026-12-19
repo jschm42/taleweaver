@@ -11,7 +11,7 @@ One package format serves the browser, manual import and export:
 | Suffix | Content |
 | --- | --- |
 | `.cardz` | One or more cards. A single card is a package with one entry; a selection or a whole set uses the same file type. |
-| `.deckz` | One deck with its dice and every card it needs that is not in the base set. |
+| `.deckz` | One deck with every card it needs that is not in the base set. |
 
 The model is the [adventure library](adventure_library_format.md). This document only describes what
 is different for cards.
@@ -33,7 +33,7 @@ decides what the package holds, and it must match the file suffix.
 ```json
 {
   "format": "TalewyrdPackage",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "cards",
   "package": {
     "origin_id": "6f0c2b1e-0d0f-4a57-9c39-0f5a3c1d7e21",
@@ -74,8 +74,7 @@ The same envelope with `"kind": "deck"`, the same `cards` list, and a `deck` blo
     "cards": [
       { "card_id": "EMBER_FOX", "count": 2, "base": true },
       { "card_id": "HARBOR_LANTERN", "count": 2 }
-    ],
-    "dice_bag": [{ "id": "STD_D6_1", "name": "Standard d6", "sides": 6, "faces": [1, 2, 3, 4, 5, 6] }]
+    ]
   }
 }
 ```
@@ -85,6 +84,8 @@ The same envelope with `"kind": "deck"`, the same `cards` list, and a `deck` blo
   `deck.cover_card_id`. Without either, the cover is automatic. `package.cover` is always filled on
   export when the deck has artwork, so the browser can show it; `deck.cover_source` (`auto`, `card`,
   `image`) says whether an import stores that file as the deck's own image.
+- Dice are not part of a deck, they are chosen per duel. The `dice_bag` of packages in format 1.0 is
+  ignored.
 - Every other `card_id` must appear in `cards`. A package with a missing card is rejected.
 
 ### Versions
@@ -182,7 +183,7 @@ and imports it.
       "language": "en",
       "license": "CC BY 4.0",
       "cover": "assets/cover.webp",
-      "format_version": "1.0.0",
+      "format_version": "1.1.0",
       "age_rating": 12,
       "content_warnings": [],
       "size_bytes": 2400000,
@@ -269,7 +270,7 @@ remembered per browser:
   dark fade carries title, details and buttons, like on a card.
 - The search covers titles, teasers, authors and card names. *Kind* and *Rarity* find packages with at
   least one card that matches both.
-- **Details** show every card, dice, credits, license and size, and for decks the cost curve and kind
+- **Details** show every card, credits, license and size, and for decks the cost curve and kind
   distribution. The server downloads only the package's manifest for this; the browser loads the
   artwork from the source.
 - **Install** shows the import plan only when there is something to decide or warn about. Otherwise
@@ -316,7 +317,7 @@ a file have the origin `imported`, cards installed from a source `library`.
 | `GET /api/cards/library/sources` | Available sources and the default. |
 | `GET /api/cards/library/catalog?source=` | Packages with install state. |
 | `POST /api/cards/library/refresh?source=` | The same without the cache. |
-| `GET /api/cards/library/package?source=&id=` | Every card of one package, with the deck's validation and dice. |
+| `GET /api/cards/library/package?source=&id=` | Every card of one package, with the deck's validation. |
 | `GET /api/cards/library/updates` | Installed decks and cards with a newer release; a source that does not answer is left out. |
 | `GET /api/decks/{id}/unused-cards` | Installed cards only this deck uses; `DELETE /api/decks/{id}?remove_cards=true` deletes them too. |
 | `POST /api/cards/library/install` | `{source, id}`; answers `{result, plan}`: the finished install, or the import plan to confirm with `POST /api/cards/import/{import_id}`. |

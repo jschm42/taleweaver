@@ -23,15 +23,13 @@ from backend.api.routes.deck_cover_api import DeckCoverChoice, apply_deck_cover,
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.engine.cards.art import remove_card_art
-from backend.engine.cards.base_set import DICE_PRESETS, STARTER_DECKS
+from backend.engine.cards.base_set import STARTER_DECKS
 from backend.engine.cards.deck_cover import deck_cover
 from backend.engine.cards.models import (
     CardDefinition,
     DeckDefinition,
     DeckEntry,
-    DieDefinition,
     RulesVariant,
-    default_dice_bag,
 )
 from backend.engine.cards.packages.cleanup import unused_cards
 from backend.engine.cards.validation import validate_deck
@@ -62,20 +60,17 @@ class DeckWritePayload(BaseModel):
     variant: RulesVariant = RulesVariant.STANDARD
     image_style: Optional[str] = Field(default=None, max_length=200)
     cards: list[DeckEntryPayload] = Field(default_factory=list, max_length=60)
-    dice_bag: list[DieDefinition] = Field(default_factory=default_dice_bag, max_length=5)
     cover: Optional[DeckCoverChoice] = None
 
 
 def _deck_def_from_row(row: UserCardDeck) -> DeckDefinition:
     entries = [DeckEntry.model_validate(e) for e in (row.cards or [])]
-    dice = [DieDefinition.model_validate(d) for d in (row.dice_bag or [])] or default_dice_bag()
     return DeckDefinition(
         id=row.id,
         name=row.name,
         description=row.description or "",
         variant=RulesVariant(row.variant or RulesVariant.STANDARD.value),
         cards=entries,
-        dice_bag=dice,
         style=row.image_style,
     )
 
@@ -116,7 +111,6 @@ def _serialize_deck(
             deck_def.cards, catalog, card_id=row.cover_card_id, image_url=row.cover_image_url
         ),
         "cards": [e.model_dump() for e in deck_def.cards],
-        "dice_bag": [d.model_dump() for d in deck_def.dice_bag],
         "is_starter": False,
         "credits": row.credits,
         "release": row.source_release,
@@ -141,7 +135,6 @@ def _serialize_starter(
         "image_style": None,
         "cover": deck_cover(deck_def.cards, catalog),
         "cards": [e.model_dump() for e in deck_def.cards],
-        "dice_bag": [d.model_dump() for d in deck_def.dice_bag],
         "is_starter": True,
         "validation": validation.model_dump(),
         "stats": stats_map.get(deck_def.id, {"wins": 0, "losses": 0}),
@@ -170,7 +163,6 @@ async def list_decks(
         "starter_decks": [
             _serialize_starter(deck, catalog, stats_map) for deck in STARTER_DECKS.values()
         ],
-        "dice_presets": [die.model_dump() for die in DICE_PRESETS],
     }
 
 
@@ -187,7 +179,6 @@ async def validate_deck_draft(
         description=payload.description or "",
         variant=payload.variant,
         cards=[DeckEntry(card_id=e.card_id, count=e.count) for e in payload.cards],
-        dice_bag=payload.dice_bag,
     )
     return validate_deck(deck_def, catalog).model_dump()
 
@@ -208,7 +199,6 @@ async def create_deck(
         variant=payload.variant.value,
         image_style=payload.image_style,
         cards=[e.model_dump() for e in payload.cards],
-        dice_bag=[d.model_dump() for d in payload.dice_bag],
     )
     if payload.cover:
         apply_deck_cover(row, current_user, payload.cover, {e.card_id for e in payload.cards})
@@ -235,7 +225,6 @@ async def clone_starter_deck(
         description=starter.description,
         variant=starter.variant.value,
         cards=[e.model_dump() for e in starter.cards],
-        dice_bag=[d.model_dump() for d in starter.dice_bag],
     )
     db.add(row)
     await db.commit()
@@ -270,7 +259,6 @@ async def update_deck(
     row.variant = payload.variant.value
     row.image_style = payload.image_style
     row.cards = [e.model_dump() for e in payload.cards]
-    row.dice_bag = [d.model_dump() for d in payload.dice_bag]
     unused_cover = None
     if payload.cover:
         card_ids = {e.card_id for e in payload.cards}

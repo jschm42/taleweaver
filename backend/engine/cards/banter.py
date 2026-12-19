@@ -112,12 +112,13 @@ def character_persona_summary(sheet: dict[str, Any]) -> str:
     return "\n".join(parts)[:MAX_PERSONA_CHARS]
 
 
-def _build_banter_system_prompt(user: Any) -> str:
+def vocal_direction(user: Any) -> str:
+    """How to write audio tags for the speech provider in use."""
     tts_settings = getattr(user, "tts_settings", None) or {}
     provider = str(tts_settings.get("provider") or "google").lower()
     if provider == "browser":
         provider = "google"
-    return f"{BANTER_SYSTEM_PROMPT}\n\n{get_vocal_direction_prompt(provider)}"
+    return get_vocal_direction_prompt(provider)
 
 
 def duel_mood(player_vitality: int, opponent_vitality: int, winner: Optional[str] = None) -> str:
@@ -134,7 +135,7 @@ def duel_mood(player_vitality: int, opponent_vitality: int, winner: Optional[str
     return "even"
 
 
-def _small_llm(user: Any) -> tuple[GameMasterLLM, str] | None:
+def small_banter_llm(user: Any) -> tuple[GameMasterLLM, str] | None:
     llm_settings = getattr(user, "llm_settings", None) or {}
     provider = (
         llm_settings.get("small_model_provider")
@@ -169,7 +170,7 @@ async def generate_opponent_line(
     rng = random.Random(seed) if seed is not None else random.Random()
     fallback = rng.choice(fallback_pool)
 
-    llm_info = _small_llm(user)
+    llm_info = small_banter_llm(user)
     if llm_info is None:
         return fallback
     llm, model = llm_info
@@ -194,7 +195,7 @@ async def generate_opponent_line(
         )
     try:
         raw = await llm.aexecute_simple_task(
-            _build_banter_system_prompt(user),
+            f"{BANTER_SYSTEM_PROMPT}\n\n{vocal_direction(user)}",
             user_prompt,
             model,
             operation="talewyrd.banter",

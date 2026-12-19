@@ -28,7 +28,6 @@ class UserCardDeck(Base, TimestampMixin):
     cover_card_id: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
     cover_image_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     cards: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
-    dice_bag: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
     # Identity across servers, given on the first export or taken from an imported package.
     origin_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True, index=True)
     # Package release and content hash of the last import; a different hash = edited since then.

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Plus, Trash2 } from 'lucide-vue-next'
-import type { AbilityBlock } from '@/types/cards'
+import type { AbilityBlock, CardKind } from '@/types/cards'
 import { describeAbility, describeKeyword } from '@/utils/cardGlossary'
 import {
   EFFECT_OPTIONS,
   KEYWORD_KEYS,
+  MAX_SACRIFICE_DICE,
   TARGET_OPTIONS,
   TRIGGER_OPTIONS,
   VALUED_KEYWORDS,
@@ -24,7 +25,17 @@ const MAX_ABILITIES = 5
 const keywords = defineModel<string[]>('keywords', { default: () => [] })
 const abilities = defineModel<AbilityBlock[]>('abilities', { default: () => [] })
 
-const props = withDefaults(defineProps<{ disabled?: boolean }>(), { disabled: false })
+const props = withDefaults(defineProps<{ kind: CardKind; disabled?: boolean }>(), { disabled: false })
+
+// Only a fighter can take sacrificed dice.
+const triggerOptions = computed(() =>
+  TRIGGER_OPTIONS.filter((o) => o.value !== 'ON_SACRIFICE' || props.kind === 'FIGHTER'),
+)
+
+const DICE_COST_OPTIONS = Array.from({ length: MAX_SACRIFICE_DICE }, (_, idx) => ({
+  value: idx + 1,
+  label: idx === 0 ? '1 die' : `${idx + 1} dice`,
+}))
 
 const GRANT_KEYWORD_OPTIONS = KEYWORD_KEYS.map((key) => ({
   value: key,
@@ -93,6 +104,15 @@ function patchAbility(index: number, patch: Partial<AbilityBlock>): void {
   abilities.value = abilities.value.map((item, idx) =>
     idx === index ? { ...item, ...patch } : item,
   )
+}
+
+function onTriggerChange(index: number, raw: string | number | null): void {
+  const trigger = String(raw || 'ON_PLAY')
+  if (trigger !== 'ON_SACRIFICE') {
+    patchAbility(index, { trigger, dice_cost: null })
+    return
+  }
+  patchAbility(index, { trigger, dice_cost: 1, die_min: null, die_exact: null, pair: false })
 }
 
 function onEffectChange(index: number, nextEffect: string | number | null): void {
@@ -235,10 +255,10 @@ function optionalNumber(raw: string | number | null): number | null {
           <UiField label="Trigger">
             <UiSelect
               :model-value="ab.trigger"
-              :options="TRIGGER_OPTIONS"
+              :options="triggerOptions"
               size="sm"
               :disabled="disabled"
-              @update:model-value="(val) => patchAbility(idx, { trigger: String(val || 'ON_PLAY') })"
+              @update:model-value="(val) => onTriggerChange(idx, val)"
             />
           </UiField>
           <UiField label="Effect">
@@ -296,7 +316,16 @@ function optionalNumber(raw: string | number | null): number | null {
               @update:model-value="(val) => onGrantValChange(idx, val)"
             />
           </UiField>
-          <UiField label="Die min (1-12)">
+          <UiField v-if="ab.trigger === 'ON_SACRIFICE'" label="Dice to sacrifice">
+            <UiSelect
+              :model-value="ab.dice_cost ?? 1"
+              :options="DICE_COST_OPTIONS"
+              size="sm"
+              :disabled="disabled"
+              @update:model-value="(val) => patchAbility(idx, { dice_cost: Number(val ?? 1) })"
+            />
+          </UiField>
+          <UiField v-if="ab.trigger !== 'ON_SACRIFICE'" label="Die min (1-12)">
             <UiInput
               :model-value="ab.die_min ?? null"
               type="number"
@@ -308,7 +337,7 @@ function optionalNumber(raw: string | number | null): number | null {
               @update:model-value="(val) => patchAbility(idx, { die_min: optionalNumber(val) })"
             />
           </UiField>
-          <UiField label="Die exact (1-12)">
+          <UiField v-if="ab.trigger !== 'ON_SACRIFICE'" label="Die exact (1-12)">
             <UiInput
               :model-value="ab.die_exact ?? null"
               type="number"
@@ -320,7 +349,7 @@ function optionalNumber(raw: string | number | null): number | null {
               @update:model-value="(val) => patchAbility(idx, { die_exact: optionalNumber(val) })"
             />
           </UiField>
-          <div class="pb-1.5">
+          <div v-if="ab.trigger !== 'ON_SACRIFICE'" class="pb-1.5">
             <UiCheckbox
               :model-value="Boolean(ab.pair)"
               label="Requires pair"

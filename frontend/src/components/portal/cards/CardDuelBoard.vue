@@ -10,18 +10,22 @@ import type {
   RolledDie,
 } from '@/types/cards'
 import { useConfirm } from '@/composables/useDialogs'
+import { useDuelSacrifice } from '@/composables/useDuelSacrifice'
 import { innerRarityFrame, RARITY_HAND_BORDER } from '@/utils/duelCardFrame'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
-import { diceFromLog } from '@/utils/duelDice'
+import { canAttackOnPath, type SacrificeOffer } from '@/utils/duelActions'
+import { attackDieBonus, diceFromLog } from '@/utils/duelDice'
 import DuelChronicle from './DuelChronicle.vue'
 import DuelCardDetailModal from './DuelCardDetailModal.vue'
 import DuelCardHoverPreview from './DuelCardHoverPreview.vue'
 import DuelDieFace from './DuelDieFace.vue'
 import DuelOpponentDice from './DuelOpponentDice.vue'
+import DuelSacrificeBar from './DuelSacrificeBar.vue'
 import type { TalewyrdFighterData } from './arena/types'
 
 const TalewyrdArena = defineAsyncComponent(() => import('./arena/TalewyrdArena.vue'))
 
+const DIE_USE_EMBER = 1
 const LOW_VITALITY_RATIO = 0.25
 const CHRONICLE_STORAGE_KEY = 'tw_card_duel_chronicle_collapsed'
 
@@ -33,6 +37,7 @@ const props = defineProps<{
   busy: boolean
   fast?: boolean
   autoTts?: boolean
+  fighterTts?: boolean
   reducedMotion?: boolean
 }>()
 
@@ -57,6 +62,8 @@ const handHover = ref<{ card: CardDefinition; left: number; bottom: number } | n
 const inspected = ref<{ card: CardDefinition; fighter: FighterInstance | null } | null>(null)
 
 const match = computed(() => props.duel.match)
+const sacrifice = useDuelSacrifice(() => props.duel)
+const { offers: sacrificeOfferList, active: activeSacrifice, picked: sacrificedDice } = sacrifice
 const isFinished = computed(() => match.value.phase === 'finished')
 const outcomeShown = computed(() => isFinished.value && !arenaPlaying.value)
 const isMyTurn = computed(() => !isFinished.value && match.value.active_side === 'player')
@@ -71,6 +78,13 @@ const lowHealth = computed(() => {
 const selectedHandCard = computed<CardDefinition | null>(() => {
   if (selectedHandIndex.value === null) return null
   return match.value.you.hand[selectedHandIndex.value] ?? null
+})
+
+/** What the selected die adds to an attack, before the fighter's own bonuses. */
+const selectedDieDamage = computed(() => {
+  const die = selectedDie.value
+  if (!die) return 0
+  return attackDieBonus(die.is_star ? starChoice.value : (die.resolved_value ?? Number(die.raw_value)), [])
 })
 
 const selectedDie = computed<RolledDie | null>(() => {
@@ -91,6 +105,8 @@ const starValueOptions = computed(() => {
   const sides = selectedDie.value?.sides || 6
   return Array.from({ length: sides }, (_, idx) => idx + 1)
 })
+
+const canPayDie = computed(() => match.value.you.ember >= DIE_USE_EMBER)
 
 const visibleLogs = computed(() => match.value.log.slice(0, revealedCount.value))
 // From the revealed events, so the dice change in step with the animations.
@@ -155,6 +171,7 @@ function cardArtUrl(raw: string | null | undefined): string | null {
 }
 
 function clearSelection(): void {
+  sacrifice.cancel()
   selectedHandIndex.value = null
   selectedDieIndex.value = null
 }
@@ -162,6 +179,7 @@ function clearSelection(): void {
 function selectHandCard(idx: number, card: CardDefinition): void {
   if (locked.value || card.cost > match.value.you.ember) return
   selectedDieIndex.value = null
+  sacrifice.cancel()
   if (card.kind !== 'FIGHTER') {
     emit('action', { kind: 'play_card', hand_index: idx })
     clearSelection()
@@ -172,6 +190,10 @@ function selectHandCard(idx: number, card: CardDefinition): void {
 
 function selectDie(idx: number, die: RolledDie): void {
   if (locked.value || die.assigned_to) return
+  if (activeSacrifice.value) {
+    sacrifice.toggleDie(idx)
+    return
+  }
   selectedHandIndex.value = null
   if (selectedDieIndex.value === idx) {
     selectedDieIndex.value = null
@@ -179,14 +201,6 @@ function selectDie(idx: number, die: RolledDie): void {
   }
   selectedDieIndex.value = idx
   starChoice.value = die.sides
-}
-
-function canFighterAttack(fighter: FighterInstance | null): boolean {
-  if (!fighter || fighter.attack_die_index !== null) return false
-  return (
-    fighter.played_on_round < match.value.round_number ||
-    fighter.keywords.some((k) => k.startsWith('SWIFT'))
-  )
 }
 
 function onArenaPathClick(side: DuelSide, pathIdx: number): void {
@@ -197,7 +211,7 @@ function onArenaPathClick(side: DuelSide, pathIdx: number): void {
     clearSelection()
     return
   }
-  if (selectedDie.value && selectedDieIndex.value !== null && slot && canFighterAttack(slot)) {
+  if (selectedDie.value && selectedDieIndex.value !== null && canAttackOnPath(props.duel.legal_actions, pathIdx)) {
     const action: DuelAction = {
       kind: 'assign_die_attack',
       die_index: selectedDieIndex.value,
@@ -252,6 +266,18 @@ function triggerAbility(fighter: FighterInstance, abilityIndex: number): void {
     ability_index: abilityIndex,
   }
   if (selectedDie.value.is_star) action.star_value = starChoice.value
+  emit('action', action)
+  clearSelection()
+}
+
+function startSacrifice(offer: SacrificeOffer): void {
+  clearSelection()
+  sacrifice.start(offer)
+}
+
+function confirmSacrifice(): void {
+  const action = sacrifice.action()
+  if (!action || locked.value) return
   emit('action', action)
   clearSelection()
 }
@@ -311,6 +337,7 @@ async function concede(): Promise<void> {
           :selected-die="selectedDie"
           :fast="fast"
           :auto-tts="autoTts"
+          :fighter-tts="fighterTts"
           :reduced-motion="reducedMotion"
           @path-click="onArenaPathClick"
           @revealed="revealedCount = $event"
@@ -334,7 +361,11 @@ async function concede(): Promise<void> {
           v-else-if="selectedDie"
           class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-max max-w-full rounded-full bg-slate-950/90 px-3 py-1 text-center text-xs font-semibold text-amber-300 pointer-events-none"
         >
-          Click a glowing fighter to assign this die to attack, or choose an action below.
+          {{
+            canPayDie
+              ? `Click a glowing fighter to attack with this die (+${selectedDieDamage} damage) for 1 Ember, or choose an action below.`
+              : 'Using a die costs 1 Ember. Trade a die for Ember first.'
+          }}
         </p>
 
         <!-- Post-match overlay -->
@@ -375,6 +406,15 @@ async function concede(): Promise<void> {
 
       <!-- Docked dice bar & controls -->
       <div class="relative shrink-0 border-t border-white/10 bg-slate-950/85 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+        <DuelSacrificeBar
+          :offers="isMyTurn ? sacrificeOfferList : []"
+          :active="activeSacrifice"
+          :picked-count="sacrificedDice.length"
+          :locked="locked"
+          @start="startSacrifice"
+          @confirm="confirmSacrifice"
+          @cancel="sacrifice.cancel()"
+        />
         <div class="flex flex-wrap items-center gap-1.5">
           <button
             v-for="(die, idx) in match.you.rolled_dice"
@@ -383,7 +423,9 @@ async function concede(): Promise<void> {
             class="rounded-lg p-1 border transition-all flex items-center gap-1"
             :class="[
               die.assigned_to ? 'opacity-30 border-slate-800 cursor-default' : 'cursor-pointer',
-              selectedDieIndex === idx
+              sacrificedDice.includes(idx)
+                ? 'border-rose-400 bg-rose-500/30 scale-105'
+                : selectedDieIndex === idx
                 ? 'border-amber-400 bg-amber-500/20 scale-105'
                 : 'border-slate-700 bg-slate-900 hover:border-amber-300/60',
             ]"
@@ -421,10 +463,11 @@ async function concede(): Promise<void> {
               v-for="item in eligibleAbilityActions"
               :key="`${item.fighter.uid}-${item.abilityIndex}`"
               type="button"
-              class="rounded-md border border-violet-400/45 bg-violet-500/15 px-2 py-1 text-xs font-semibold text-violet-200 hover:bg-violet-500/30"
+              class="rounded-md border border-violet-400/45 bg-violet-500/15 px-2 py-1 text-xs font-semibold text-violet-200 hover:bg-violet-500/30 disabled:opacity-40"
+              :disabled="!canPayDie"
               @click="triggerAbility(item.fighter, item.abilityIndex)"
             >
-              {{ item.label }}
+              {{ item.label }} (1)
             </button>
           </template>
         </div>

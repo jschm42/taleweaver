@@ -8,6 +8,7 @@ import pytest
 from httpx import AsyncClient
 
 from backend.core.auth import create_access_token
+from backend.engine.cards.models import DuelSide
 from backend.models.server_settings import SERVER_SETTINGS_ID, ServerSettings
 from backend.models.user import User
 from backend.models.user_character import UserCharacter
@@ -69,10 +70,10 @@ async def test_cards_decks_duels_lifecycle_and_owner_isolation(
     user_headers = await _auth_headers("tw_owner_player")
     other_headers = await _auth_headers("tw_other_player")
 
-    # 1. Cards list contains the 40 base cards
+    # 1. Cards list contains the 48 base cards
     cards_resp = await client.get("/api/cards", headers=user_headers)
     assert cards_resp.status_code == 200
-    assert len(cards_resp.json()["cards"]) == 40
+    assert len(cards_resp.json()["cards"]) == 48
 
     # 2. Clone starter deck & validate
     clone_resp = await client.post(
@@ -93,9 +94,12 @@ async def test_cards_decks_duels_lifecycle_and_owner_isolation(
     char_id = char_resp.json()["id"]
 
     # 4. Start a portal duel saving opponent favorite deck
-    with patch(
-        "backend.api.routes.duels_api.generate_opponent_line",
-        new=AsyncMock(return_value="Ready to roll?"),
+    with (
+        patch(
+            "backend.api.routes.duels_api.generate_opponent_line",
+            new=AsyncMock(return_value="Ready to roll?"),
+        ),
+        patch("backend.api.routes.duels_api._draw_first_side", return_value=DuelSide.OPPONENT),
     ):
         duel_resp = await client.post(
             "/api/duels",
@@ -108,15 +112,25 @@ async def test_cards_decks_duels_lifecycle_and_owner_isolation(
                 "skill": "adept",
                 "style": "cautious",
                 "variant": "quick",
+                "dice": ["HEAVY_D8", "STD_D6", "STD_D6"],
+                "fighter_remarks": True,
             },
             headers=user_headers,
         )
     assert duel_resp.status_code == 201
     duel = duel_resp.json()
+    # No language model is set up here: the duel starts and says so.
+    assert duel["fighter_remarks_failed"] is True
+    for side in ("you", "opponent"):
+        assert [die["sides"] for die in duel["match"][side]["dice_bag"]] == [8, 6, 6]
     duel_id = duel["id"]
     assert duel["latest_banter"] == "Ready to roll?"
     assert duel["match"]["opponent"]["hand"] == []
-    assert duel["match"]["opponent"]["hand_count"] == 3
+    # The opponent went first: its turn is over and the player, going second, holds 3 + 1 + 1 cards.
+    assert duel["match"]["active_side"] == "player"
+    assert duel["match"]["round_number"] == 1
+    assert len(duel["match"]["you"]["hand"]) == 5
+    assert duel["match"]["you"]["ember"] == 2
 
     # Character stores favorite_deck_id
     char_get = await client.get(f"/api/characters/{char_id}", headers=user_headers)

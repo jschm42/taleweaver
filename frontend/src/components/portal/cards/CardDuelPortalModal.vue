@@ -31,12 +31,13 @@ import { audioService } from '@/services/audioService'
 import { useDialogSkin } from '@/skins/dialogSkin'
 import { audioDuck, audioMuted } from '@/store/audioPreferences'
 import { configState, refreshConfig } from '@/store/config'
+import { useDuelPreferences } from '@/composables/useDuelPreferences'
 import { useToast } from '@/composables/useToast'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
+import DuelDicePicker from '@/components/portal/cards/DuelDicePicker.vue'
+import DuelSpeechOptions from '@/components/portal/cards/DuelSpeechOptions.vue'
 import CardDuelBoard from '@/components/portal/cards/CardDuelBoard.vue'
 
-const FAST_STORAGE_KEY = 'taleweaver.talewyrd.fast'
-const AUTO_TTS_STORAGE_KEY = 'taleweaver.talewyrd.auto_tts'
 const DUEL_AUDIO_DUCK = 0.55
 
 const props = defineProps<{
@@ -72,68 +73,11 @@ const saveFavoriteDeck = ref(false)
 const skill = ref<AiSkill>('adept')
 const style = ref<AiStyle>('aggressive')
 
-const fast = ref(readFastPreference())
-const autoTts = ref(readStoredAutoTts() ?? defaultAutoTts())
+const { fast, autoTts, fighterRemarks, fighterTts, dice } = useDuelPreferences()
 const prefersReducedMotion = ref(false)
 const isBrowserFullscreen = ref(false)
 const canUseBrowserFullscreen = typeof document !== 'undefined' && Boolean(document.fullscreenEnabled)
 let motionQuery: MediaQueryList | null = null
-
-function readFastPreference(): boolean {
-  try {
-    return window.localStorage.getItem(FAST_STORAGE_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
-function readStoredAutoTts(): boolean | null {
-  try {
-    const raw = window.localStorage.getItem(AUTO_TTS_STORAGE_KEY)
-    if (raw === '1') return true
-    if (raw === '0') return false
-  } catch {
-    // Ignore storage errors.
-  }
-  return null
-}
-
-function defaultAutoTts(): boolean {
-  return Boolean(configState.isTtsEnabled && audioService.autoSpeechEnabled.value)
-}
-
-function setAutoTts(enabled: boolean): void {
-  autoTts.value = enabled
-  try {
-    window.localStorage.setItem(AUTO_TTS_STORAGE_KEY, enabled ? '1' : '0')
-  } catch {
-    // Ignore storage errors.
-  }
-  if (enabled) audioService.unlock()
-  else audioService.stop()
-}
-
-function toggleFast(): void {
-  fast.value = !fast.value
-  try {
-    window.localStorage.setItem(FAST_STORAGE_KEY, fast.value ? '1' : '0')
-  } catch {
-    // Ignore storage errors.
-  }
-}
-
-function toggleAutoTts(): void {
-  setAutoTts(!autoTts.value)
-}
-
-watch(
-  () => configState.isLoaded,
-  (loaded) => {
-    if (loaded && readStoredAutoTts() === null) {
-      autoTts.value = defaultAutoTts()
-    }
-  },
-)
 
 watch(
   () => audioService.lastError.value,
@@ -241,6 +185,13 @@ function preselectDeck(): void {
   playerDeckId.value = wanted.id
 }
 
+/** Falls back to the default set when nothing is stored or a stored die no longer exists. */
+function keepKnownDice({ dice_presets, dice_sets }: DuelListResponse): void {
+  const known = new Set(dice_presets.map((die) => die.id))
+  const usable = dice.value.length >= 3 && dice.value.length <= 5 && dice.value.every((id) => known.has(id))
+  if (!usable) dice.value = [...dice_sets[0].dice]
+}
+
 async function loadLobby(): Promise<void> {
   loading.value = true
   try {
@@ -253,6 +204,7 @@ async function loadLobby(): Promise<void> {
     userDecks.value = decksRes.decks
     starterDecks.value = decksRes.starter_decks
     characters.value = charList
+    keepKnownDice(duelsRes)
     preselectDeck()
     if (!playerDeckId.value && allValidDecks.value[0]) playerDeckId.value = allValidDecks.value[0].id
     if (!opponentDeckId.value && allValidDecks.value[0]) opponentDeckId.value = allValidDecks.value[0].id
@@ -274,9 +226,7 @@ watch(
   (isOpen) => {
     if (isOpen) {
       activeDuel.value = null
-      void refreshConfig().then(() => {
-        if (readStoredAutoTts() === null) autoTts.value = defaultAutoTts()
-      })
+      void refreshConfig()
       void loadLobby()
     } else {
       audioService.stop()
@@ -323,7 +273,12 @@ async function startDuel(): Promise<void> {
       skill: skill.value,
       style: style.value,
       variant: variant.value,
+      dice: dice.value,
+      fighter_remarks: fighterRemarks.value,
     })
+    if (activeDuel.value.fighter_remarks_failed) {
+      toast.info('The fighter remarks could not be written. The duel starts without them.')
+    }
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Could not start duel.')
   } finally {
@@ -422,8 +377,8 @@ function go(name: 'cards' | 'decks' | 'characters'): void {
             class="tw-dialog-icon-button tw-combat-toggle gap-1 px-2.5 py-1 text-xs font-bold"
             :class="autoTts ? 'text-amber-300 border-amber-300/40' : ''"
             :aria-pressed="autoTts"
-            :title="configState.isTtsEnabled ? 'Toggle automatic opponent speech (Auto-TTS)' : 'TTS is disabled in Admin console → Speech'"
-            @click="toggleAutoTts"
+            :title="configState.isTtsEnabled ? 'Toggle automatic speech (Auto-TTS)' : 'TTS is disabled in Admin console → Speech'"
+            @click="autoTts = !autoTts"
           >
             <MessageSquareQuote
               class="w-3.5 h-3.5"
@@ -434,7 +389,7 @@ function go(name: 'cards' | 'decks' | 'characters'): void {
             type="button"
             class="tw-dialog-icon-button tw-combat-toggle gap-1 px-2.5 py-1 text-xs font-bold"
             :aria-pressed="fast"
-            @click="toggleFast"
+            @click="fast = !fast"
           >
             <FastForward class="w-3.5 h-3.5" /> Fast
           </button>
@@ -481,6 +436,7 @@ function go(name: 'cards' | 'decks' | 'characters'): void {
           :busy="busy"
           :fast="fast"
           :auto-tts="autoTts"
+          :fighter-tts="fighterTts"
           :reduced-motion="prefersReducedMotion"
           @action="handleAction"
           @remark="handleRemark"
@@ -680,19 +636,18 @@ function go(name: 'cards' | 'decks' | 'characters'): void {
                 </label>
               </div>
 
-              <div class="space-y-1">
-                <label class="inline-flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
-                  <input
-                    :checked="autoTts"
-                    type="checkbox"
-                    @change="setAutoTts(($event.target as HTMLInputElement).checked)"
-                  />
-                  <span>Auto-TTS: speak opponent remarks aloud (with emotion tags)</span>
-                </label>
-                <p v-if="!configState.isTtsEnabled" class="text-[11px] text-slate-400 pl-5">
-                  Speech (TTS) is currently disabled in Admin console &rarr; Speech.
-                </p>
-              </div>
+              <DuelDicePicker
+                v-if="duelsData"
+                v-model="dice"
+                :presets="duelsData.dice_presets"
+                :sets="duelsData.dice_sets"
+              />
+
+              <DuelSpeechOptions
+                v-model:auto-tts="autoTts"
+                v-model:fighter-remarks="fighterRemarks"
+                v-model:fighter-tts="fighterTts"
+              />
 
               <div class="flex items-center justify-between pt-2">
                 <div class="text-xs text-slate-400">

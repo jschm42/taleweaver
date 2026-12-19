@@ -34,7 +34,7 @@ const KEYWORD_DESCRIPTIONS: Record<string, { label: string; description: string 
   },
   LUCKY: {
     label: 'Lucky',
-    description: "Any die assigned to this fighter counts as +1 (up to the die's maximum).",
+    description: 'An attack die on this fighter adds 1 more damage.',
   },
   ECHO: {
     label: 'Echo',
@@ -61,7 +61,7 @@ const TRIGGER_META: Record<string, { label: string; short: string; timing: strin
   ON_DIE_ASSIGNED: {
     label: 'When a die is assigned',
     short: 'Die assigned',
-    timing: 'Triggers when you assign one of your rolled dice to this ability.',
+    timing: 'Triggers when you assign one of your rolled dice to this ability for 1 Ember.',
   },
   ON_ATTACK: {
     label: 'When attacking',
@@ -87,6 +87,12 @@ const TRIGGER_META: Record<string, { label: string; short: string; timing: strin
     label: 'When a star is rolled',
     short: 'Star rolled',
     timing: 'Triggers whenever you roll a Star joker face on a die.',
+  },
+  ON_SACRIFICE: {
+    label: 'Sacrifice dice',
+    short: 'Sacrifice',
+    timing:
+      'Give up any of your unused dice, whatever they show. Costs no Ember; once per round, from the round after the fighter was played (Swift: at once).',
   },
 }
 
@@ -246,7 +252,8 @@ export function describeAbility(ab: AbilityBlock): AbilityInfo {
   const condition = formatConditionPhrase(ab)
   const effectText = formatEffect(ab)
   const shortEffect = formatShortEffect(ab)
-  const prefix = buildTagPrefix(ab, trigger.short)
+  const dice = triggerKey === 'ON_SACRIFICE' ? (ab.dice_cost ?? 1) : 0
+  const prefix = dice > 0 ? `Sacrifice ${dice}` : buildTagPrefix(ab, trigger.short)
   const tag = `${prefix}: ${shortEffect}`
 
   const isDieWithCond = triggerKey === 'ON_DIE_ASSIGNED' && Boolean(condition)
@@ -254,7 +261,7 @@ export function describeAbility(ab: AbilityBlock): AbilityInfo {
     ? `${condition.charAt(0).toUpperCase() + condition.slice(1)}: ${effectText}.`
     : condition
       ? `${trigger.label} ${condition}: ${effectText}.`
-      : `${trigger.label}: ${effectText}.`
+      : `${dice > 0 ? `Sacrifice ${dice} ${dice === 1 ? 'die' : 'dice'}` : trigger.label}: ${effectText}.`
 
   const details = [trigger.timing, ...buildConditionDetails(ab)]
   if (ab.effect.toUpperCase() === 'GRANT_KEYWORD' && ab.keyword) {

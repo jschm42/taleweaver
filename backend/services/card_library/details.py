@@ -81,10 +81,8 @@ def _deck(
             )
             for entry in deck.cards
         ],
-        dice_bag=list(deck.dice_bag),
     )
     return {
         "variant": deck.variant.value,
-        "dice_bag": [die.model_dump(mode="json") for die in deck.dice_bag],
         "validation": validate_deck(definition, {**catalog, **cards}).model_dump(),
     }

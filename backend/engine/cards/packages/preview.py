@@ -71,7 +71,6 @@ def _deck(plan: ImportPlan, planned: PlannedDeck, collection: Collection) -> dic
         name=plan.package.info.title.strip(),
         variant=planned.deck.variant,
         cards=deck_entries(planned.deck, ids),
-        dice_bag=list(planned.deck.dice_bag),
     )
     return {
         **_choice(planned),

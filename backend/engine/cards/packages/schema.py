@@ -9,10 +9,10 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from backend.core.content_credits import LICENSE_URL_PATTERN
 from backend.engine.cards.deck_cover import CoverSource
-from backend.engine.cards.models import MAX_DICE_BAG, MIN_DICE_BAG, DieDefinition, RulesVariant
+from backend.engine.cards.models import RulesVariant
 
 FORMAT_NAME = "TalewyrdPackage"
-FORMAT_VERSION = "1.0.0"
+FORMAT_VERSION = "1.1.0"
 MANIFEST_NAME = "talewyrd.json"
 SUFFIXES: dict[str, str] = {"cards": ".cardz", "deck": ".deckz"}
 
@@ -74,16 +74,10 @@ class PackageDeckEntry(BaseModel):
     base: bool = False
 
 
-class PackageDie(DieDefinition):
-    id: str = Field(max_length=80)
-    name: str = Field(max_length=80)
-
-
 class PackageDeck(BaseModel):
     variant: RulesVariant = RulesVariant.STANDARD
     image_style: Optional[str] = Field(default=None, max_length=200)
     cards: list[PackageDeckEntry] = Field(min_length=1, max_length=60)
-    dice_bag: list[PackageDie] = Field(min_length=MIN_DICE_BAG, max_length=MAX_DICE_BAG)
     cover_source: CoverSource = "auto"
     cover_card_id: Optional[CardId] = None
 

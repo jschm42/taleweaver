@@ -26,7 +26,8 @@ export interface TalewyrdFighterData {
   endurance: number
   maxEndurance: number
   keywords: string[]
-  attackDieValue: number | null
+  /** Damage the planned attack die adds. */
+  attackDieBonus: number | null
   canAttack: boolean
   isDieTarget: boolean
 }

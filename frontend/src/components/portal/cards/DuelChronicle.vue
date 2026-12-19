@@ -2,10 +2,10 @@
 import { nextTick, onMounted, ref, watch } from 'vue'
 import { PanelRightClose, PanelRightOpen, Send, Volume2 } from 'lucide-vue-next'
 import { useToast } from '@/composables/useToast'
-import { audioService } from '@/services/audioService'
 import { configState } from '@/store/config'
 import type { DuelLogEntry } from '@/types/cards'
 import { parseBanterDisplay } from '@/utils/banterDisplay'
+import { remarkSpeaker, speakDuelLine, type DuelSpeaker } from '@/utils/duelSpeech'
 
 /** The duel's log with the remark field; collapses to a narrow rail to give the board more room. */
 const props = defineProps<{
@@ -33,20 +33,20 @@ async function scrollToEnd(): Promise<void> {
 onMounted(scrollToEnd)
 watch(() => [props.entries.length, props.collapsed], scrollToEnd)
 
-function speakBanterLine(rawText: string): void {
+/** Who says an entry in quotes; null for plain events. */
+function speakerOf(entry: DuelLogEntry): DuelSpeaker | null {
+  if (entry.kind === 'fighter_remark') return remarkSpeaker(entry)
+  return entry.kind === 'banter' ? { name: props.opponentName, voice: props.opponentVoice } : null
+}
+
+function speakLine(entry: DuelLogEntry): void {
+  const speaker = speakerOf(entry)
+  if (!speaker) return
   if (!configState.isTtsEnabled) {
     toast.info('Speech (TTS) is disabled in Admin console → Speech.')
     return
   }
-  audioService.unlock()
-  const voice = props.opponentVoice || undefined
-  const speaker = props.opponentName
-  void audioService.speak(rawText, {
-    speaker,
-    voiceOverride: voice,
-    npcMetadata: voice ? { [speaker]: { name: speaker, voice } } : undefined,
-    interruptCurrent: true,
-  })
+  speakDuelLine(entry.text, speaker)
 }
 
 function submitRemark(): void {
@@ -85,11 +85,14 @@ function submitRemark(): void {
             ? 'bg-amber-500/10 text-amber-200 italic border border-amber-300/20'
             : entry.kind === 'remark'
               ? 'bg-sky-500/10 text-sky-200 border border-sky-300/20'
-              : 'text-slate-300 bg-white/5',
+              : entry.kind === 'fighter_remark'
+                ? 'bg-violet-500/10 text-violet-200 italic border border-violet-300/20'
+                : 'text-slate-300 bg-white/5',
         ]"
       >
         <span class="text-slate-500 mr-1">R{{ entry.round_number }}</span>
-        <template v-if="entry.kind === 'banter'">
+        <template v-if="speakerOf(entry)">
+          <strong v-if="entry.kind === 'fighter_remark'" class="mr-1 not-italic">{{ entry.meta.name }}:</strong>
           <span
             v-for="tag in parseBanterDisplay(entry.text).tags"
             :key="tag"
@@ -102,8 +105,8 @@ function submitRemark(): void {
             v-if="configState.isTtsEnabled"
             type="button"
             class="ml-1.5 inline-flex align-middle text-amber-300/75 hover:text-amber-200"
-            aria-label="Speak opponent remark"
-            @click="speakBanterLine(entry.text)"
+            :aria-label="`Speak the remark of ${speakerOf(entry)?.name}`"
+            @click="speakLine(entry)"
           >
             <Volume2 class="w-3 h-3" />
           </button>

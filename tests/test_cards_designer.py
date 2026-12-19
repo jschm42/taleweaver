@@ -10,8 +10,22 @@ from httpx import AsyncClient
 from PIL import Image
 
 from backend.core.auth import create_access_token
-from backend.engine.cards.card_generator import CardAbilityDraftSchema, CardDraftSchema
-from backend.engine.cards.models import CardKind, EffectType, Rarity, TargetType, Trigger
+from backend.engine.cards.base_set import BASE_SET_CARDS
+from backend.engine.cards.card_content import CardContent, CardContentError, card_from_content
+from backend.engine.cards.card_generator import (
+    CardAbilityDraftSchema,
+    CardDraftSchema,
+    normalize_card_draft,
+)
+from backend.engine.cards.models import (
+    AbilityBlock,
+    CardKind,
+    EffectType,
+    Rarity,
+    TargetType,
+    Trigger,
+)
+from backend.engine.cards.packages.content import _HASH_EXCLUDE, _hash, card_hash
 from backend.models.server_settings import SERVER_SETTINGS_ID, ServerSettings
 from backend.models.user import User
 from backend.utils.path_security import data_url_to_local_path, local_path_to_data_url
@@ -320,3 +334,46 @@ async def test_art_prompt_is_written_from_the_card_or_improved(client: AsyncClie
     assert improved.json()["prompt"] == "A glowing wisp."
     enhance.assert_awaited_once()
     assert empty.status_code == 400
+
+
+def test_generated_sacrifice_abilities_keep_their_price_and_need_a_fighter():
+    # Arrange
+    ability = CardAbilityDraftSchema(
+        trigger=Trigger.ON_SACRIFICE,
+        effect=EffectType.DAMAGE,
+        target=TargetType.ENEMY_VITALITY,
+        amount=5,
+        dice_cost=9,
+    )
+    fighter = CardDraftSchema(
+        name="Giver", kind=CardKind.FIGHTER, cost=3, endurance=3, abilities=[ability]
+    )
+
+    # Act
+    card = normalize_card_draft(fighter)
+    trick = normalize_card_draft(fighter.model_copy(update={"kind": CardKind.TRICK}))
+
+    # Assert
+    assert card.abilities[0].dice_cost == 3
+    assert card.rules_text == "Sacrifice 3 dice: deal 5 damage to enemy Vitality."
+    assert trick.abilities == []
+
+
+def test_sacrifice_abilities_that_cannot_work_are_refused():
+    def content(kind: CardKind, effect: EffectType) -> CardContent:
+        ability = AbilityBlock(trigger=Trigger.ON_SACRIFICE, effect=effect, target=TargetType.SELF)
+        return CardContent(name="X", kind=kind, cost=1, endurance=1, abilities=[ability])
+
+    with pytest.raises(CardContentError, match="Only fighters"):
+        card_from_content(content(CardKind.SEAL, EffectType.DRAW), "X")
+    with pytest.raises(CardContentError, match="cannot change a die"):
+        card_from_content(content(CardKind.FIGHTER, EffectType.DIE_MOD), "X")
+
+
+def test_cards_without_a_sacrifice_keep_their_stored_hash():
+    """Installed cards would otherwise all count as changed by the player."""
+    card = BASE_SET_CARDS["DICE_PEDDLER"]
+    dump = card.model_dump(mode="json", exclude=_HASH_EXCLUDE)
+    for ability in dump["abilities"]:
+        del ability["dice_cost"]
+    assert card_hash(card, None) == _hash([dump, None])

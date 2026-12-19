@@ -7,6 +7,7 @@ from typing import Any, Literal, Optional
 from pydantic import BaseModel, Field
 
 from backend.engine.cards.models import (
+    MAX_DICE_BAG,
     NUM_PATHS,
     CardDefinition,
     DieDefinition,
@@ -52,6 +53,7 @@ class FighterInstance(BaseModel):
     attack_die_index: Optional[int] = None
     tough_used_round: int = 0
     echo_used: bool = False
+    sacrifice_round: int = 0
 
 
 class SealInstance(BaseModel):
@@ -103,6 +105,7 @@ class DuelAction(BaseModel):
         "play_card",
         "assign_die_attack",
         "assign_die_ability",
+        "sacrifice_dice",
         "trade_die_ember",
         "reroll_die",
         "end_turn",
@@ -115,6 +118,16 @@ class DuelAction(BaseModel):
     target_path: Optional[int] = None
     fighter_uid: Optional[str] = None
     ability_index: Optional[int] = None
+    dice: list[int] = Field(default_factory=list, max_length=MAX_DICE_BAG)
+
+
+class FighterLines(BaseModel):
+    """What a fighter card says during the duel (see ``fighter_remarks``)."""
+
+    played: str = ""
+    attack: str = ""
+    fall: str = ""
+    voice: Optional[str] = None
 
 
 class MatchState(BaseModel):
@@ -126,12 +139,16 @@ class MatchState(BaseModel):
     variant: RulesVariant = RulesVariant.STANDARD
     round_number: int = 1
     active_side: DuelSide = DuelSide.PLAYER
+    first_side: DuelSide = DuelSide.PLAYER
     phase: TurnPhase = TurnPhase.MAIN
     winner: Optional[DuelSide] = None
     last_banter_round: int = 0
     players: dict[DuelSide, PlayerMatchState]
     card_catalog: dict[str, CardDefinition] = Field(default_factory=dict)
     log: list[DuelLogEntry] = Field(default_factory=list)
+    # Unsaid lines never reach the client: they would give away the opponent's deck.
+    fighter_lines: dict[str, FighterLines] = Field(default_factory=dict)
+    said_fighter_lines: list[str] = Field(default_factory=list)
 
 
 def _public_side_view(

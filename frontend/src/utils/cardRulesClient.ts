@@ -47,6 +47,7 @@ export const TRIGGER_OPTIONS: SelectOptionItem[] = [
   { value: 'ON_TURN_START', label: 'At turn start' },
   { value: 'ON_TURN_END', label: 'At turn end' },
   { value: 'ON_STAR_ROLLED', label: 'When a star is rolled' },
+  { value: 'ON_SACRIFICE', label: 'Sacrifice dice' },
 ]
 
 export const EFFECT_OPTIONS: SelectOptionItem[] = [
@@ -142,6 +143,15 @@ const TRIGGER_MULT: Record<string, number> = {
   ON_STAR_ROLLED: 0.75,
 }
 
+export const MAX_SACRIFICE_DICE = 3
+
+const SACRIFICE_MULT: Record<number, number> = { 1: 0.75, 2: 0.5, 3: 0.35 }
+
+/** The number of dice an ability costs, or 0 when it takes no sacrifice. */
+export function sacrificeCost(ab: AbilityBlock): number {
+  return ab.trigger === 'ON_SACRIFICE' ? (ab.dice_cost ?? 1) : 0
+}
+
 function round2(value: number): number {
   return Math.round(value * 100) / 100
 }
@@ -224,6 +234,11 @@ export function renderCardRulesText(
       sentences.push(`${cond.charAt(0).toUpperCase() + cond.slice(1)}: ${effect}.`)
       continue
     }
+    const dice = sacrificeCost(ab)
+    if (dice > 0) {
+      sentences.push(`Sacrifice ${dice} ${dice === 1 ? 'die' : 'dice'}: ${effect}.`)
+      continue
+    }
     const trigger = TRIGGER_LABELS[ab.trigger] ?? ab.trigger
     sentences.push(cond ? `${trigger} ${cond}: ${effect}.` : `${trigger}: ${effect}.`)
   }
@@ -235,7 +250,8 @@ function abilityCost(ab: AbilityBlock): number {
   const magnitude = Math.max(1, Math.abs(ab.amount))
   const flat = ab.effect === 'REROLL' || ab.effect === 'GRANT_KEYWORD'
   const base = flat ? unit : unit * magnitude
-  let cost = base * (TARGET_MULT[ab.target] ?? 1.0) * (TRIGGER_MULT[ab.trigger] ?? 1.0)
+  const triggerMult = SACRIFICE_MULT[sacrificeCost(ab)] ?? TRIGGER_MULT[ab.trigger] ?? 1.0
+  let cost = base * (TARGET_MULT[ab.target] ?? 1.0) * triggerMult
   if (ab.die_min != null && ab.die_min >= 4) {
     cost *= 0.85 - (ab.die_min - 4) * 0.08
   }

@@ -11,12 +11,12 @@ Talewyrd is TaleWeaver's own collectible card and dice game. Players build decks
 
 ## 1. Rules (draft)
 
-Two players each bring a deck and a dice bag. Whoever brings the opponent's **Vitality** from 20 to 0 wins. Each side of the board has **three paths** (left, middle, right); a card on a path always fights the opposite path.
+Two players each bring a deck; the dice are chosen per duel and are the same for both. Whoever brings the opponent's **Vitality** from 20 to 0 wins. Each side of the board has **three paths** (left, middle, right); a card on a path always fights the opposite path.
 
 ### Resources
 
 - **Ember:** at the start of your turn you get Ember equal to the round number, at most 7. Ember pays for cards and expires at the end of the turn.
-- **Dice bag:** three dice at the start (default 3 x d6), at most 5. Each die is rolled once per turn and then assigned to one task.
+- **Dice bag:** 3 to 5 dice, chosen for the duel in the lobby. Both sides roll the same bag, so the dice favor nobody; decks carry no dice. Ready-made sets: Classic (2 d6 + star d6, the default, so cards that react to stars work), Plain (3 d6), Heavy (d6, weighted d6, d8) and Fate (swift d4, d6, star d6, fate d10); single dice can be added and removed (`engine/cards/dice_sets.py`, `DuelDicePicker.vue`, `dice` in `POST /api/duels`). Each die is rolled once per turn and then assigned to one task.
 - **Dice variants:** d4, d6, d8, d10 and d12, also with altered faces (e.g. a d6 with `2,3,4,5,6,6`). Some dice have a **star face (joker)**: when rolled, the player picks any value from 1 to the die's maximum while assigning it. A star therefore meets every die condition and can complete a twin. Cards may also react to stars (trigger "star rolled").
 
 ### Card kinds
@@ -28,16 +28,24 @@ Two players each bring a deck and a dice bag. Whoever brings the opponent's **Vi
 | Seal | Stays in play and changes a fighter, a path or your side | Cost, duration (turns or permanent), effect |
 | Counter | Only from K6: placed face down, fires on a condition during the opponent's turn | Cost, trigger, effect |
 
+### Who goes first
+
+A random draw decides. Striking first is an advantage, so the side that goes second starts with one more card in hand and gets 1 extra Ember in its first turn. When the opponent goes first, the board plays its whole first turn after the intro (`utils/duelOpening.ts`).
+
 ### Turn sequence
 
 1. **Draw:** draw one card (hand limit 7).
 2. **Refill Ember.**
 3. **Roll:** roll every die in the bag. Once per turn one die may be rerolled for 1 Ember.
-4. **Play and assign:** play cards and assign dice. A die can (a) serve a fighter as its attack die, (b) fire an ability with a die condition (e.g. "on 5 or more") or (c) be traded for 1 Ember.
-5. **Attack:** every fighter with an attack die attacks its path. Damage = Might + die value. If a fighter stands opposite, it takes the hit; if the path is empty, the opponent's Vitality does.
+4. **Play and assign:** play cards and assign dice. A die can (a) serve a fighter as its attack die for **1 Ember**, (b) fire an ability with a die condition (e.g. "on 5 or more") for **1 Ember**, (c) be given up for a sacrifice ability or (d) be traded for 1 Ember.
+5. **Attack:** every fighter with an attack die attacks its path. Damage = Might + half the die value, rounded up (a 6 adds 3). Abilities still look at the full roll. If a fighter stands opposite, it takes the hit; if the path is empty, the opponent's Vitality does.
 6. **End of turn:** seals count down, unused dice expire.
 
-Fighters without an attack die do not attack but still hold their path. Every die is a real choice: attack, fire an ability or save Ember.
+Fighters without an attack die do not attack but still hold their path. Every die is a real choice: attack, fire an ability, sacrifice it or save Ember.
+
+### Sacrificing dice
+
+Some fighters have an ability that costs **1 to 3 dice** instead of Ember (`trigger: ON_SACRIFICE`, `dice_cost`). Any unused dice will do, whatever they show, so bad rolls keep a use. Each fighter takes at most one sacrifice per round, from the round after it was played (*Swift*: at once); *Twin* does not double it. The dice are gone for attacks and trades. Rough scale: 1 die = useful, 2 dice = strong, 3 dice = game-changing. Only fighters can have such an ability, and its effect cannot change a die.
 
 ### Keywords (starter set)
 
@@ -47,7 +55,7 @@ Fighters without an attack die do not attack but still hold their path. Every di
 | Warden | Also intercepts attacks on adjacent empty paths |
 | Breakthrough | Excess damage hits Vitality |
 | Tough X | The first hit each round is reduced by X |
-| Lucky | The assigned die counts +1 (capped at its maximum) |
+| Lucky | The attack die adds 1 more damage |
 | Echo | Returns to the hand the first time it falls |
 | Spark X | Deals X damage to a target when played |
 | Twin | Works twice when two dice show the same value |
@@ -88,7 +96,7 @@ Fighters without an attack die do not attack but still hold their path. Every di
 }
 ```
 
-- **Effects are fixed building blocks:** `trigger` (played, die assigned, attack, falls, turn start, turn end, star rolled), `effect` (damage, heal, draw, Ember, reroll, die +/-, Might +/-, grant keyword, return to hand), `target`, `amount`, optional die condition (`die_min`, `die_exact`, `pair`). No free Python, so cards stay safe, checkable, scorable by the AI and easy to generate. Per-card scripts (sandboxed like `tw`) come in K6 at the earliest.
+- **Effects are fixed building blocks:** `trigger` (played, die assigned, attack, falls, turn start, turn end, star rolled, dice sacrificed), `effect` (damage, heal, draw, Ember, reroll, die +/-, Might +/-, grant keyword, return to hand), `target`, `amount`, optional die condition (`die_min`, `die_exact`, `pair`), `dice_cost` for sacrifices. No free Python, so cards stay safe, checkable, scorable by the AI and easy to generate. Per-card scripts (sandboxed like `tw`) come in K6 at the earliest.
 - **Rules text** is built from the blocks and translated; authors only write name and flavor freely.
 - **Card sets:** definitions live in sets. A server base set ("Talewyrd Core") gives a starting pool and starter decks; players have their own cards in "My cards" (optionally grouped into sets); adventures get their own sets later (`AdventureTemplate.card_sets`, JSON like `cutscenes`).
 
@@ -135,13 +143,13 @@ Next to "My decks" there is a card manager for **every card** the player can use
 - One image per card definition, aspect 2:3 like the catalog preview images (`media/catalog_tile_image.py`). The style comes from the server's image style catalog, chosen per deck or set, with an override per card.
 - The image is **illustration only**. Frame, name, values, rules text and rarity are drawn by the frontend in HTML/CSS on top, so texts stay translatable and readable and image models never have to render lettering.
 - Generated as a background job for a whole deck (`/api/decks/{deck_id}/generate-images`) or for missing artwork on the current filter selection in "My cards" (`/api/cards/generate-images`), using the simple or advanced image model, with redraw and upload per card. Stored under `data/decks/<user_id>/` with UUID file names; every path goes through `backend.utils.path_security`.
-- **Opponent's dice (implemented):** small dice in the opponent's status panel show its roll; spent dice are dimmed and carry the icon of their use (attack, ability, Ember). It follows the revealed log events (`utils/duelDice.ts`, `DuelOpponentDice.vue`), because the opponent's whole turn is over when the server answers, and keeps the last roll until the next one. Every log event that spends a die carries its `die_index`.
+- **Opponent's dice (implemented):** small dice in the opponent's status panel show its roll; spent dice are dimmed and carry the icon of their use (attack, ability, Ember, sacrifice). It follows the revealed log events (`utils/duelDice.ts`, `DuelOpponentDice.vue`), because the opponent's whole turn is over when the server answers, and keeps the last roll until the next one. Every log event that spends a die carries its `die_index` (a sacrifice its `die_indices`).
 - **Deck cover (implemented):** every deck fills its 2:3 tile in "My decks" with its cover, which also appears next to the deck choice of the duel dialog. The deck editor offers three sources: *Automatic* (the first card of the deck with artwork), *Card from the deck* (any illustrated card in it), or *Own image*. Own images are generated from a prompt (written or improved by the small model; empty = the deck's name, description and cards) in the deck's image style, or uploaded (PNG, JPEG or WEBP, at most 8 MB, cropped to 2:3 around the center). They are drafts until the deck is saved (`/api/decks/cover/{suggest-prompt,draft,upload}`, `deck_cover_api.py`, `engine/cards/deck_cover.py`); saving another choice deletes the previous own image. If the chosen card leaves the deck or has no artwork, the cover falls back to *Automatic*.
 - Optional card back per deck and an image per die item.
 
 ### Export and import (K3)
 
-- Format **`.deckz`**: a ZIP with `talewyrd.json` (deck, dice, every own card it uses, format version) and `assets/` with the images. Base set cards are referenced by id only. Cards travel as `.cardz` in the same layout; both formats, the import rules and the online library are described in [card_library.md](card_library.md).
+- Format **`.deckz`**: a ZIP with `talewyrd.json` (deck, every own card it uses, format version) and `assets/` with the images. Base set cards are referenced by id only. Cards travel as `.cardz` in the same layout; both formats, the import rules and the online library are described in [card_library.md](card_library.md).
 - Import checks schema, deck rules, budget, image formats and file sizes; definitions whose id already exists get a new id.
 - Adventures (K5) export their sets and NPC decks in the manifest and the images as `.adz` assets, like cut-scenes (`cutscenes/transfer.py`).
 
@@ -161,7 +169,7 @@ A standalone duel dialog in the portal, without an adventure or session. It uses
 2. Pick **your deck** from "My decks" (at first starter decks from the base set and hand-built decks).
 3. Pick the **opponent** from "My characters" (`UserCharacter`). The character's portrait, name and profile texts give the opponent a face and a personality for its lines. The player plays as themselves, without a hero of their own (a hero as avatar may come later).
 4. Pick the **opponent's deck**: one of your decks, a starter deck, "random fitting deck" or the character's saved favourite deck (preselected when there is one). Also pick skill (Novice, Adept, Master) and play style.
-5. Pick the variant (quick or standard) and play. After the match: result, rematch, back.
+5. Pick the variant (quick or standard), the dice for both players and the remark and speech options, then play. After the match: result, rematch, back.
 
 ### Technical notes
 
@@ -206,7 +214,10 @@ A match works like combat: it has its own state in the session, its own dialog o
 | Play style | Cautious, aggressive, playful; shifts the heuristic weights | Fixed per opponent |
 | Opening line, reaction to strong moves, win and loss lines | Small model, one line in character from the full character bio (`role`, `teaser`, `character`, `description`, `backstory`, `goal`, `tags`) with canonical lowercase `[audio tags]` for TTS; fallback lines include tags too | Start, key moments (at most every 2 turns), end |
 | Reply to the player's remarks | Small model, one line in character (matching the player's language when replying); optional Auto-TTS enabled at duel start speaks opponent remarks aloud via `audioService` using the character's assigned voice | When the player writes during the match |
+| Remarks of the fighter cards (optional, lobby switch) | Small model, one call for all fighters of both decks (name, flavor, abilities, image prompt): a line each for being played, attacking and falling (`engine/cards/fighter_remarks.py`). If it fails or takes longer than 45 seconds, the duel starts without them and says so | Written before the duel; a fighter speaks in about 35 % of its moments (`REMARK_CHANCE`), with at most one battle cry or last words per turn and every line once per duel |
 | Narration after the match (adventures only) | Small or large model, one paragraph from the log and result | Once at the end |
+
+Fighter remarks appear as a bubble at the card and as a `fighter_remark` event in the chronicle, each with a voice cast from the card texts. With Auto-TTS on, a second switch decides whether they are spoken too. Unsaid lines stay on the server, because they would give away the opponent's deck.
 
 The LLM never sees the player's hand and never makes moves. Reactions only get the public events (card played, damage, score).
 

@@ -5,12 +5,19 @@ from __future__ import annotations
 import secrets
 from typing import Optional
 
+from backend.engine.cards.dice_actions import (
+    DICE_ACTION_HANDLERS,
+    RuleViolationError,
+    attack_die_bonus,
+    legal_dice_actions,
+    roll_one,
+)
+from backend.engine.cards.dice_sets import build_dice_bag
 from backend.engine.cards.effects import (
     allocate_uid,
     append_log,
     check_victory,
     damage_fighter,
-    die_matches_ability,
     draw_cards,
     execute_ability,
     next_rng,
@@ -20,6 +27,8 @@ from backend.engine.cards.models import (
     MAX_EMBER,
     NUM_PATHS,
     OPENING_HAND_SIZE,
+    SECOND_SIDE_CARDS,
+    SECOND_SIDE_EMBER,
     VARIANT_RULES,
     CardDefinition,
     CardKind,
@@ -38,13 +47,10 @@ from backend.engine.cards.state import (
     FighterInstance,
     MatchState,
     PlayerMatchState,
-    RolledDie,
     SealInstance,
 )
 
-
-class RuleViolationError(ValueError):
-    """Raised when an attempted action breaks Talewyrd game rules."""
+__all__ = ["DuelRunner", "RuleViolationError", "find_warden_path"]
 
 
 def _expand_deck(deck: DeckDefinition) -> list[str]:
@@ -54,22 +60,11 @@ def _expand_deck(deck: DeckDefinition) -> list[str]:
     return cards
 
 
-def _roll_one(state: MatchState, die: DieDefinition) -> RolledDie:
-    face = next_rng(state).choice(die.faces)
-    is_star = face == "STAR"
-    return RolledDie(
-        die_id=die.id,
-        name=die.name,
-        sides=die.sides,
-        raw_value=face,
-        is_star=is_star,
-        resolved_value=None if is_star else int(face),
-    )
-
-
 def _start_turn(state: MatchState, side: DuelSide) -> None:
     pstate = state.players[side]
     pstate.ember = min(state.round_number, MAX_EMBER)
+    if state.round_number == 1 and side is not state.first_side:
+        pstate.ember += SECOND_SIDE_EMBER
     pstate.reroll_used = False
     pstate.extra_rerolls = 0
     append_log(
@@ -86,7 +81,7 @@ def _start_turn(state: MatchState, side: DuelSide) -> None:
     draw_cards(state, side, 1)
     if state.phase is TurnPhase.FINISHED:
         return
-    pstate.rolled_dice = [_roll_one(state, die) for die in pstate.dice_bag]
+    pstate.rolled_dice = [roll_one(state, die) for die in pstate.dice_bag]
     append_log(
         state,
         "roll",
@@ -107,28 +102,7 @@ def _start_turn(state: MatchState, side: DuelSide) -> None:
     check_victory(state)
 
 
-def _resolve_star(die: RolledDie, star_value: Optional[int]) -> int:
-    if not die.is_star:
-        return die.effective_value()
-    if star_value is None or star_value < 1 or star_value > die.sides:
-        raise RuleViolationError(
-            f"Star die '{die.name}' requires a chosen value between 1 and {die.sides}."
-        )
-    die.resolved_value = star_value
-    return star_value
-
-
-def _fighter_attack_die(fighter: FighterInstance, state: MatchState, side: DuelSide) -> int:
-    if fighter.attack_die_index is None:
-        return 0
-    die = state.players[side].rolled_dice[fighter.attack_die_index]
-    value = die.effective_value()
-    if has_keyword(fighter.keywords, Keyword.LUCKY):
-        value = min(die.sides, value + 1)
-    return value
-
-
-def _find_warden_path(state: MatchState, defender: DuelSide, path: int) -> Optional[int]:
+def find_warden_path(state: MatchState, defender: DuelSide, path: int) -> Optional[int]:
     for neighbor in (path - 1, path + 1):
         if 0 <= neighbor < NUM_PATHS:
             candidate = state.players[defender].paths[neighbor]
@@ -146,7 +120,7 @@ def _resolve_attacks(state: MatchState, side: DuelSide) -> None:
             continue
         die = pstate.rolled_dice[fighter.attack_die_index]
         trigger_abilities(state, side, Trigger.ON_ATTACK, source_fighter=fighter, die=die)
-        die_val = _fighter_attack_die(fighter, state, side)
+        die_val = attack_die_bonus(fighter, pstate.rolled_dice)
         damage = max(0, fighter.might + fighter.might_bonus + die_val)
         fighter.attack_die_index = None
         if state.phase is TurnPhase.FINISHED:
@@ -183,7 +157,7 @@ def _execute_fighter_attack(
         )
         damage_fighter(state, enemy, path, damage, breakthrough=breakthrough)
         return
-    warden_path = _find_warden_path(state, enemy, path)
+    warden_path = find_warden_path(state, enemy, path)
     if warden_path is not None:
         append_log(
             state,
@@ -248,12 +222,6 @@ def _tick_seals(state: MatchState, side: DuelSide) -> None:
     pstate.seals = remaining
 
 
-def _can_fighter_attack_now(fighter: FighterInstance, round_number: int) -> bool:
-    if fighter.attack_die_index is not None:
-        return False
-    return fighter.played_on_round < round_number or has_keyword(fighter.keywords, Keyword.SWIFT)
-
-
 class DuelRunner:
     """Stateless rules engine that creates matches, lists legal moves, and applies actions."""
 
@@ -265,9 +233,12 @@ class DuelRunner:
         *,
         variant: RulesVariant = RulesVariant.STANDARD,
         seed: Optional[int] = None,
+        dice: Optional[list[DieDefinition]] = None,
+        first_side: DuelSide = DuelSide.PLAYER,
     ) -> MatchState:
-        """Create and initialize a new match state with opening hands and turn 1."""
+        """Create a match with opening hands and turn 1; both sides roll the same ``dice``."""
         match_seed = seed if seed is not None else secrets.randbits(31)
+        bag = dice or build_dice_bag()
         _, starting_vitality = VARIANT_RULES[variant]
         used_ids = {e.card_id for e in player_deck.cards} | {e.card_id for e in opponent_deck.cards}
         snapshot = {cid: catalog[cid].model_copy(deep=True) for cid in used_ids if cid in catalog}
@@ -276,21 +247,22 @@ class DuelRunner:
             seed=match_seed,
             variant=variant,
             round_number=1,
-            active_side=DuelSide.PLAYER,
+            active_side=first_side,
+            first_side=first_side,
             players={
                 DuelSide.PLAYER: PlayerMatchState(
                     deck_name=player_deck.name,
                     vitality=starting_vitality,
                     max_vitality=starting_vitality,
                     deck=_expand_deck(player_deck),
-                    dice_bag=[d.model_copy(deep=True) for d in player_deck.dice_bag],
+                    dice_bag=[d.model_copy(deep=True) for d in bag],
                 ),
                 DuelSide.OPPONENT: PlayerMatchState(
                     deck_name=opponent_deck.name,
                     vitality=starting_vitality,
                     max_vitality=starting_vitality,
                     deck=_expand_deck(opponent_deck),
-                    dice_bag=[d.model_copy(deep=True) for d in opponent_deck.dice_bag],
+                    dice_bag=[d.model_copy(deep=True) for d in bag],
                 ),
             },
             card_catalog=snapshot,
@@ -300,8 +272,16 @@ class DuelRunner:
         rng.shuffle(state.players[DuelSide.OPPONENT].deck)
         draw_cards(state, DuelSide.PLAYER, OPENING_HAND_SIZE)
         draw_cards(state, DuelSide.OPPONENT, OPENING_HAND_SIZE)
-        append_log(state, "start", f"Talewyrd {variant.value} duel begins!")
-        _start_turn(state, DuelSide.PLAYER)
+        second_side = first_side.other()
+        draw_cards(state, second_side, SECOND_SIDE_CARDS)
+        append_log(
+            state,
+            "start",
+            f"Talewyrd {variant.value} duel begins! {first_side.value.capitalize()} goes first; "
+            f"{second_side.value} gets an extra card and 1 more Ember in the first turn.",
+            meta={"first_side": first_side.value},
+        )
+        _start_turn(state, first_side)
         return state
 
     def apply_action(self, state: MatchState, action: DuelAction) -> MatchState:
@@ -320,28 +300,9 @@ class DuelRunner:
         if state.phase is TurnPhase.FINISHED:
             return []
         side = state.active_side
-        pstate = state.players[side]
         actions: list[DuelAction] = [DuelAction(kind="end_turn")]
         actions.extend(_legal_play_actions(state, side))
-        unassigned = [i for i, die in enumerate(pstate.rolled_dice) if die.assigned_to is None]
-        for die_idx in unassigned:
-            die = pstate.rolled_dice[die_idx]
-            star_val = die.sides if die.is_star else None
-            actions.append(DuelAction(kind="trade_die_ember", die_index=die_idx))
-            if (not pstate.reroll_used or pstate.extra_rerolls > 0) and pstate.ember >= 1:
-                actions.append(DuelAction(kind="reroll_die", die_index=die_idx))
-            for path in range(NUM_PATHS):
-                fighter = pstate.paths[path]
-                if fighter is not None and _can_fighter_attack_now(fighter, state.round_number):
-                    actions.append(
-                        DuelAction(
-                            kind="assign_die_attack",
-                            die_index=die_idx,
-                            path=path,
-                            star_value=star_val,
-                        )
-                    )
-            actions.extend(_legal_ability_die_actions(state, side, die_idx, star_val))
+        actions.extend(legal_dice_actions(state, side))
         return actions
 
 
@@ -358,36 +319,6 @@ def _legal_play_actions(state: MatchState, side: DuelSide) -> list[DuelAction]:
                 actions.append(DuelAction(kind="play_card", hand_index=hand_idx, path=path))
             continue
         actions.append(DuelAction(kind="play_card", hand_index=hand_idx))
-    return actions
-
-
-def _legal_ability_die_actions(
-    state: MatchState, side: DuelSide, die_idx: int, star_val: Optional[int]
-) -> list[DuelAction]:
-    pstate = state.players[side]
-    die = pstate.rolled_dice[die_idx].model_copy(deep=True)
-    if die.is_star and star_val is not None:
-        die.resolved_value = star_val
-    actions: list[DuelAction] = []
-    for fighter in pstate.paths:
-        if fighter is None:
-            continue
-        card = state.card_catalog.get(fighter.card_id)
-        if card is None:
-            continue
-        for ab_idx, ab in enumerate(card.abilities):
-            if ab.trigger is Trigger.ON_DIE_ASSIGNED and die_matches_ability(
-                ab, die, pstate.rolled_dice
-            ):
-                actions.append(
-                    DuelAction(
-                        kind="assign_die_ability",
-                        die_index=die_idx,
-                        fighter_uid=fighter.uid,
-                        ability_index=ab_idx,
-                        star_value=star_val,
-                    )
-                )
     return actions
 
 
@@ -551,143 +482,6 @@ def _apply_spark(
     check_victory(state)
 
 
-def _require_unassigned_die(state: MatchState, die_index: Optional[int]) -> tuple[int, RolledDie]:
-    pstate = state.players[state.active_side]
-    if die_index is None or not (0 <= die_index < len(pstate.rolled_dice)):
-        raise RuleViolationError("Invalid die index.")
-    die = pstate.rolled_dice[die_index]
-    if die.assigned_to is not None:
-        raise RuleViolationError("That die has already been used this turn.")
-    return die_index, die
-
-
-def _do_assign_die_attack(state: MatchState, action: DuelAction) -> None:
-    side = state.active_side
-    pstate = state.players[side]
-    die_idx, die = _require_unassigned_die(state, action.die_index)
-    if action.path is None or not (0 <= action.path < NUM_PATHS):
-        raise RuleViolationError("Invalid path for attack die.")
-    fighter = pstate.paths[action.path]
-    if fighter is None:
-        raise RuleViolationError("No fighter stands on that path.")
-    if not _can_fighter_attack_now(fighter, state.round_number):
-        raise RuleViolationError(f"{fighter.name} cannot take an attack die right now.")
-    val = _resolve_star(die, action.star_value)
-    die.assigned_to = f"attack:{fighter.uid}"
-    fighter.attack_die_index = die_idx
-    append_log(
-        state,
-        "assign",
-        f"Assigns die ({val}) to {fighter.name} to attack.",
-        side,
-        meta={
-            "side": side.value,
-            "path": action.path,
-            "fighter_uid": fighter.uid,
-            "die_index": die_idx,
-            "value": val,
-            "is_star": die.is_star,
-        },
-    )
-    trigger_abilities(
-        state, side, Trigger.ON_DIE_ASSIGNED, source_fighter=fighter, die=die, target_path=None
-    )
-
-
-def _do_assign_die_ability(state: MatchState, action: DuelAction) -> None:
-    side = state.active_side
-    pstate = state.players[side]
-    die_idx, die = _require_unassigned_die(state, action.die_index)
-    fighter = next((f for f in pstate.paths if f and f.uid == action.fighter_uid), None)
-    if fighter is None:
-        raise RuleViolationError("Ability fighter not found.")
-    card = state.card_catalog.get(fighter.card_id)
-    if (
-        card is None
-        or action.ability_index is None
-        or not (0 <= action.ability_index < len(card.abilities))
-    ):
-        raise RuleViolationError("Invalid ability selection.")
-    ability = card.abilities[action.ability_index]
-    if ability.trigger is not Trigger.ON_DIE_ASSIGNED:
-        raise RuleViolationError("That ability cannot be activated by assigning a die.")
-    val = _resolve_star(die, action.star_value)
-    if not die_matches_ability(ability, die, pstate.rolled_dice):
-        raise RuleViolationError(f"Die value ({val}) does not meet the ability condition.")
-    die.assigned_to = f"ability:{fighter.uid}:{action.ability_index}"
-    append_log(
-        state,
-        "ability",
-        f"Spends die ({val}) for {fighter.name}'s ability.",
-        side,
-        meta={
-            "side": side.value,
-            "path": fighter.path,
-            "fighter_uid": fighter.uid,
-            "die_index": die_idx,
-            "value": val,
-            "effect": ability.effect.value,
-        },
-    )
-    execute_ability(
-        state,
-        side,
-        ability,
-        source_fighter=fighter,
-        target_path=action.target_path,
-        die=die,
-        twin_source=has_keyword(fighter.keywords, Keyword.TWIN),
-    )
-
-
-def _do_trade_die_ember(state: MatchState, action: DuelAction) -> None:
-    side = state.active_side
-    pstate = state.players[side]
-    die_idx, die = _require_unassigned_die(state, action.die_index)
-    die.assigned_to = "ember"
-    pstate.ember += 1
-    append_log(
-        state,
-        "ember",
-        f"Trades {die.name} for +1 Ember.",
-        side,
-        meta={"side": side.value, "amount": 1, "source": "die_trade", "die_index": die_idx},
-    )
-
-
-def _do_reroll_die(state: MatchState, action: DuelAction) -> None:
-    side = state.active_side
-    pstate = state.players[side]
-    die_idx, old_die = _require_unassigned_die(state, action.die_index)
-    if pstate.reroll_used and pstate.extra_rerolls <= 0:
-        raise RuleViolationError("You have already rerolled a die this turn.")
-    if pstate.ember < 1:
-        raise RuleViolationError("Rerolling a die costs 1 Ember.")
-    pstate.ember -= 1
-    if pstate.reroll_used:
-        pstate.extra_rerolls -= 1
-    else:
-        pstate.reroll_used = True
-    die_def = pstate.dice_bag[die_idx]
-    new_die = _roll_one(state, die_def)
-    pstate.rolled_dice[die_idx] = new_die
-    append_log(
-        state,
-        "reroll",
-        f"Rerolls {old_die.name} into {new_die.raw_value}.",
-        side,
-        meta={
-            "side": side.value,
-            "die_index": die_idx,
-            "sides": new_die.sides,
-            "value": new_die.raw_value,
-            "is_star": new_die.is_star,
-        },
-    )
-    if new_die.is_star:
-        trigger_abilities(state, side, Trigger.ON_STAR_ROLLED, die=new_die)
-
-
 def _do_end_turn(state: MatchState, _action: DuelAction) -> None:
     side = state.active_side
     _resolve_attacks(state, side)
@@ -704,7 +498,7 @@ def _do_end_turn(state: MatchState, _action: DuelAction) -> None:
         return
     next_side = side.other()
     state.active_side = next_side
-    if next_side is DuelSide.PLAYER:
+    if next_side is state.first_side:
         state.round_number += 1
     _start_turn(state, next_side)
 
@@ -724,10 +518,7 @@ def _do_concede(state: MatchState, _action: DuelAction) -> None:
 
 _ACTION_HANDLERS = {
     "play_card": _do_play_card,
-    "assign_die_attack": _do_assign_die_attack,
-    "assign_die_ability": _do_assign_die_ability,
-    "trade_die_ember": _do_trade_die_ember,
-    "reroll_die": _do_reroll_die,
+    **DICE_ACTION_HANDLERS,
     "end_turn": _do_end_turn,
     "concede": _do_concede,
 }

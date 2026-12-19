@@ -3,7 +3,6 @@
 from backend.engine.cards.ai import choose_action, run_opponent_turn, score_state
 from backend.engine.cards.base_set import (
     BASE_SET_CARDS,
-    DICE_PRESETS,
     STARTER_DECKS,
     random_fitting_starter,
 )
@@ -23,7 +22,6 @@ from backend.engine.cards.models import (
     TargetType,
     Trigger,
     TurnPhase,
-    default_dice_bag,
     standard_die,
 )
 from backend.engine.cards.rules_text import evaluate_card_budget, render_rules_text
@@ -37,7 +35,6 @@ __all__ = [
     "BASE_SET_CARDS",
     "CardDefinition",
     "CardKind",
-    "DICE_PRESETS",
     "DeckDefinition",
     "DeckEntry",
     "DeckValidationResult",
@@ -56,7 +53,6 @@ __all__ = [
     "Trigger",
     "TurnPhase",
     "choose_action",
-    "default_dice_bag",
     "evaluate_card_budget",
     "public_match_view",
     "random_fitting_starter",

@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import pytest
 
+from backend.engine.cards.ai import choose_action
 from backend.engine.cards.banter import (
     character_persona_summary,
     clean_banter_line,
     generate_opponent_line,
 )
-from backend.engine.cards.base_set import BASE_SET_CARDS, DICE_PRESETS, STARTER_DECKS
+from backend.engine.cards.base_set import BASE_SET_CARDS, STARTER_DECKS
+from backend.engine.cards.dice_sets import DICE_PRESETS
 from backend.engine.cards.effects import damage_fighter, draw_cards, has_pair
 from backend.engine.cards.models import (
     AbilityBlock,
+    AiSkill,
     CardDefinition,
     CardKind,
     DeckDefinition,
@@ -25,9 +28,12 @@ from backend.engine.cards.models import (
     TargetType,
     Trigger,
     TurnPhase,
-    standard_die,
 )
-from backend.engine.cards.rules_text import evaluate_card_budget, render_rules_text
+from backend.engine.cards.rules_text import (
+    evaluate_card_budget,
+    render_ability_text,
+    render_rules_text,
+)
 from backend.engine.cards.runner import DuelRunner, RuleViolationError
 from backend.engine.cards.state import DuelAction, FighterInstance, RolledDie, public_match_view
 from backend.engine.cards.validation import validate_deck
@@ -45,9 +51,9 @@ def _quick_match(seed: int = 123):
     return runner, state
 
 
-def test_base_set_has_40_cards_and_all_starters_are_valid():
+def test_base_set_has_48_cards_and_all_starters_are_valid():
     # Arrange & Act
-    assert len(BASE_SET_CARDS) == 40
+    assert len(BASE_SET_CARDS) == 48
     for card in BASE_SET_CARDS.values():
         assert card.rules_text == render_rules_text(card)
         budget = evaluate_card_budget(card)
@@ -73,7 +79,6 @@ def test_deck_validation_rejects_bad_counts_and_legendaries():
             DeckEntry(card_id=common.id, count=3),
             DeckEntry(card_id="DOES_NOT_EXIST", count=1),
         ],
-        dice_bag=[standard_die(6)],
     )
 
     # Act
@@ -85,7 +90,6 @@ def test_deck_validation_rejects_bad_counts_and_legendaries():
     assert any("limit of 2 copies" in e for e in result.errors)
     assert any("legendary" in e.lower() for e in result.errors)
     assert any("15 cards" in e for e in result.errors)
-    assert any("Dice bag" in e for e in result.errors)
 
 
 def test_deterministic_seed_replay_and_hidden_hand():
@@ -99,7 +103,7 @@ def test_deterministic_seed_replay_and_hidden_hand():
     assert s1.players[DuelSide.PLAYER].rolled_dice == s2.players[DuelSide.PLAYER].rolled_dice
     assert len(view["you"]["hand"]) == 4
     assert view["opponent"]["hand"] == []
-    assert view["opponent"]["hand_count"] == 3
+    assert view["opponent"]["hand_count"] == 4
 
 
 def test_keywords_swift_warden_breakthrough_tough_lucky_echo_spark():
@@ -143,13 +147,13 @@ def test_keywords_swift_warden_breakthrough_tough_lucky_echo_spark():
     state = runner.apply_action(state, DuelAction(kind="play_card", hand_index=0, path=0))
     assert state.players[DuelSide.OPPONENT].vitality == o_vit_before - 2
 
-    # Assign 6 die (Lucky capped at 6 -> 3+6 = 9 damage) to Swift fighter on path 0
+    # Assign 6 die (half of 6 plus Lucky: 3+3+1 = 7 damage) to Swift fighter on path 0
     state = runner.apply_action(state, DuelAction(kind="assign_die_attack", die_index=0, path=0))
     state = runner.apply_action(state, DuelAction(kind="end_turn"))
 
-    # Assert: Warden on path 1 intercepted, Tough reduced 9->8, killed 3HP Warden, Breakthrough dealt 5
+    # Assert: Warden on path 1 intercepted, Tough reduced 7->6, killed 3HP Warden, Breakthrough dealt 3
     assert state.players[DuelSide.OPPONENT].paths[1] is None
-    assert state.players[DuelSide.OPPONENT].vitality == o_vit_before - 2 - 5
+    assert state.players[DuelSide.OPPONENT].vitality == o_vit_before - 2 - 3
 
     # Echo returns once on fall
     echo_fighter = FighterInstance(
@@ -174,7 +178,7 @@ def test_star_joker_die_reroll_trade_ember_and_twin():
     # Arrange
     runner, state = _quick_match(seed=42)
     p = state.players[DuelSide.PLAYER]
-    p.ember = 2
+    p.ember = 3
     state.card_catalog["PAIR_JUGGLER"] = BASE_SET_CARDS["PAIR_JUGGLER"].model_copy(deep=True)
     p.paths = [
         FighterInstance(
@@ -216,11 +220,11 @@ def test_star_joker_die_reroll_trade_ember_and_twin():
     with pytest.raises(RuleViolationError):
         runner.apply_action(state, DuelAction(kind="reroll_die", die_index=2))
 
-    # End turn -> Twin doubles Pair Juggler's 1 ON_ATTACK damage to 2, plus 2+6 attack = 10
+    # End turn -> Twin doubles Pair Juggler's 1 ON_ATTACK damage to 2, plus 2+3 attack = 7
     state.players[DuelSide.OPPONENT].paths = [None, None, None]
     state.players[DuelSide.PLAYER].rolled_dice[2].resolved_value = 4
     state = runner.apply_action(state, DuelAction(kind="end_turn"))
-    assert state.players[DuelSide.OPPONENT].vitality == o_vit - 10
+    assert state.players[DuelSide.OPPONENT].vitality == o_vit - 7
 
 
 def test_star_rolled_trigger_and_empty_deck_fatigue_and_seal_expiry():
@@ -346,7 +350,7 @@ def test_structured_event_meta_for_animations():
     attack_ev = next(e for e in by_kind if e.kind == "attack")
     assert attack_ev.meta["attacker_path"] == 0
     assert attack_ev.meta["target_path"] == 0
-    assert attack_ev.meta["amount"] == 7
+    assert attack_ev.meta["amount"] == 5
 
     fall_ev = next(e for e in by_kind if e.kind == "fall")
     assert fall_ev.meta["fighter_uid"] == "of1"
@@ -393,7 +397,7 @@ async def test_opponent_banter_uses_full_bio_and_emotion_tags():
     fake_llm = _FakeLLM()
     from unittest.mock import patch
 
-    with patch("backend.engine.cards.banter._small_llm", return_value=(fake_llm, "llama3")):
+    with patch("backend.engine.cards.banter.small_banter_llm", return_value=(fake_llm, "llama3")):
         line = await generate_opponent_line(
             _FakeUser(),
             sheet,
@@ -430,3 +434,140 @@ def test_every_spent_die_is_named_in_the_log():
     # Assert
     event = next(e for e in state.log if e.kind == "ember")
     assert (event.meta["source"], event.meta["die_index"]) == ("die_trade", 1)
+
+
+def _board_with(card_id: str, **overrides):
+    """A quick match where the player's card stands on path 0, played a round ago."""
+    runner, state = _quick_match(seed=5)
+    card = BASE_SET_CARDS[card_id].model_copy(deep=True)
+    state.card_catalog[card_id] = card
+    state.round_number = 2
+    player = state.players[DuelSide.PLAYER]
+    fields = {"played_on_round": 1, "keywords": list(card.keywords), **overrides}
+    player.paths = [
+        FighterInstance(
+            uid="own",
+            card_id=card_id,
+            name=card.name,
+            path=0,
+            might=card.might,
+            endurance=card.endurance,
+            max_endurance=card.endurance,
+            **fields,
+        ),
+        None,
+        None,
+    ]
+    state.players[DuelSide.OPPONENT].paths = [None, None, None]
+    player.rolled_dice = [
+        RolledDie(die_id=f"d{v}", name="d6", sides=6, raw_value=v, resolved_value=v)
+        for v in (5, 1, 3)
+    ]
+    return runner, state, player
+
+
+def _sacrifice(*dice: int) -> DuelAction:
+    return DuelAction(kind="sacrifice_dice", fighter_uid="own", ability_index=0, dice=list(dice))
+
+
+def test_a_die_costs_ember_to_attack_or_fire_an_ability():
+    # Arrange
+    runner, state, player = _board_with("CHIMNEY_ROGUE")
+    attack = DuelAction(kind="assign_die_attack", die_index=0, path=0)
+
+    # Act & Assert: without Ember neither legal nor possible
+    player.ember = 0
+    assert "assign_die_attack" not in {a.kind for a in runner.legal_actions(state)}
+    with pytest.raises(RuleViolationError, match="costs 1 Ember"):
+        runner.apply_action(state, attack)
+
+    # Trading another die pays for it
+    traded = runner.apply_action(state, DuelAction(kind="trade_die_ember", die_index=1))
+    after = runner.apply_action(traded, attack)
+    assert after.players[DuelSide.PLAYER].ember == 0
+
+    runner, state, player = _board_with("DICE_PEDDLER")
+    player.ember = 1
+    ability = DuelAction(kind="assign_die_ability", die_index=0, fighter_uid="own", ability_index=0)
+    assert runner.apply_action(state, ability).players[DuelSide.PLAYER].ember == 0
+
+
+def test_sacrificed_dice_fire_the_ability_without_ember():
+    # Arrange
+    runner, state, player = _board_with("ASHFALL_TITAN")
+    player.ember = 0
+    vitality = state.players[DuelSide.OPPONENT].vitality
+
+    # Act
+    after = runner.apply_action(state, _sacrifice(0, 1, 2))
+
+    # Assert
+    assert after.players[DuelSide.OPPONENT].vitality == vitality - 5
+    assert all(die.assigned_to for die in after.players[DuelSide.PLAYER].rolled_dice)
+    event = next(e for e in after.log if e.kind == "sacrifice")
+    assert event.meta["die_indices"] == [0, 1, 2]
+
+
+def test_a_sacrifice_needs_the_right_dice_and_a_ready_fighter():
+    # Arrange
+    runner, state, _ = _board_with("PYRE_HERALD")
+
+    # Act & Assert: wrong number, the same die twice, a spent die
+    for dice in [(0,), (0, 0), (0, 1, 2)]:
+        with pytest.raises(RuleViolationError, match="needs 2 different dice"):
+            runner.apply_action(state, _sacrifice(*dice))
+    spent = runner.apply_action(state, DuelAction(kind="trade_die_ember", die_index=0))
+    with pytest.raises(RuleViolationError, match="already been used"):
+        runner.apply_action(spent, _sacrifice(0, 1))
+
+    # Not in the round it was played, unless it is Swift
+    runner, state, _ = _board_with("PYRE_HERALD", played_on_round=2)
+    with pytest.raises(RuleViolationError, match="first round"):
+        runner.apply_action(state, _sacrifice(0, 1))
+    runner, state, _ = _board_with("PYRE_HERALD", played_on_round=2, keywords=["SWIFT"])
+    assert runner.apply_action(state, _sacrifice(0, 1))
+
+
+def test_a_fighter_takes_one_sacrifice_per_round():
+    # Arrange
+    runner, state, _ = _board_with("KINDLING_ACOLYTE")
+
+    # Act: the offered action gives up the weakest die
+    offered = [a for a in runner.legal_actions(state) if a.kind == "sacrifice_dice"]
+    assert [a.dice for a in offered] == [[1]]
+    after = runner.apply_action(state, offered[0])
+
+    # Assert
+    assert "sacrifice_dice" not in {a.kind for a in runner.legal_actions(after)}
+    with pytest.raises(RuleViolationError, match="already taken a sacrifice"):
+        runner.apply_action(after, _sacrifice(0))
+
+
+def test_ai_plans_its_best_die_for_the_open_path():
+    # Arrange
+    runner, state, player = _board_with("CHIMNEY_ROGUE")
+    player.ember = 1
+    player.hand = []
+
+    # Act
+    action = choose_action(state, skill=AiSkill.ADEPT, runner=runner)
+
+    # Assert
+    assert (action.kind, action.die_index) == ("assign_die_attack", 0)
+
+
+def test_dice_cost_belongs_to_sacrifice_abilities_only():
+    played = AbilityBlock(
+        trigger=Trigger.ON_PLAY, effect=EffectType.DRAW, target=TargetType.SELF, dice_cost=2
+    )
+    given_up = AbilityBlock(
+        trigger=Trigger.ON_SACRIFICE,
+        effect=EffectType.DRAW,
+        target=TargetType.SELF,
+        amount=1,
+        die_min=5,
+        dice_cost=2,
+    )
+    assert played.dice_cost is None
+    assert given_up.die_min is None
+    assert render_ability_text(given_up) == "Sacrifice 2 dice: draw 1 card."

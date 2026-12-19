@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import random
 
+from backend.engine.cards.dice_actions import attack_die_bonus
 from backend.engine.cards.models import (
     AiSkill,
     AiStyle,
@@ -12,8 +13,8 @@ from backend.engine.cards.models import (
     TurnPhase,
     has_keyword,
 )
-from backend.engine.cards.runner import DuelRunner
-from backend.engine.cards.state import DuelAction, MatchState
+from backend.engine.cards.runner import DuelRunner, find_warden_path
+from backend.engine.cards.state import DuelAction, FighterInstance, MatchState
 
 MAX_ACTIONS_PER_TURN = 25
 _BEAM_WIDTH = 5
@@ -55,7 +56,7 @@ _STYLE_WEIGHTS: dict[AiStyle, dict[str, float]] = {
 }
 
 
-def _fighter_bonus(keywords: list[str], has_attack_die: bool) -> float:
+def _fighter_bonus(keywords: list[str]) -> float:
     bonus = 0.0
     if has_keyword(keywords, Keyword.WARDEN):
         bonus += 1.2
@@ -69,9 +70,34 @@ def _fighter_bonus(keywords: list[str], has_attack_die: bool) -> float:
         bonus += 1.0
     if has_keyword(keywords, Keyword.TWIN):
         bonus += 0.9
-    if has_attack_die:
-        bonus += 1.8
     return bonus
+
+
+def _attack_value(
+    state: MatchState, side: DuelSide, fighter: FighterInstance, weights: dict[str, float]
+) -> float:
+    """What the planned attack of ``fighter`` will be worth when the turn ends."""
+    if fighter.attack_die_index is None:
+        return 0.0
+    bonus = attack_die_bonus(fighter, state.players[side].rolled_dice)
+    damage = max(0, fighter.might + fighter.might_bonus + bonus)
+    enemy = side.other()
+    target = state.players[enemy].paths[fighter.path]
+    if target is None:
+        warden_path = find_warden_path(state, enemy, fighter.path)
+        target = state.players[enemy].paths[warden_path] if warden_path is not None else None
+    if target is None:
+        return damage * weights["opp_vit"]
+    if damage < target.endurance:
+        return damage * weights["opp_endurance"]
+    value = (
+        target.endurance * weights["opp_endurance"]
+        + (target.might + target.might_bonus) * weights["opp_might"]
+        + _fighter_bonus(target.keywords)
+    )
+    if has_keyword(fighter.keywords, Keyword.BREAKTHROUGH):
+        value += (damage - target.endurance) * weights["opp_vit"]
+    return value
 
 
 def score_state(state: MatchState, side: DuelSide, style: AiStyle) -> float:
@@ -88,11 +114,12 @@ def score_state(state: MatchState, side: DuelSide, style: AiStyle) -> float:
 
     my_might = sum((f.might + f.might_bonus) for f in me.paths if f)
     my_end = sum(f.endurance for f in me.paths if f)
-    my_kw = sum(_fighter_bonus(f.keywords, f.attack_die_index is not None) for f in me.paths if f)
+    my_kw = sum(_fighter_bonus(f.keywords) for f in me.paths if f)
     opp_might = sum((f.might + f.might_bonus) for f in opp.paths if f)
     opp_end = sum(f.endurance for f in opp.paths if f)
-    opp_kw = sum(_fighter_bonus(f.keywords, f.attack_die_index is not None) for f in opp.paths if f)
+    opp_kw = sum(_fighter_bonus(f.keywords) for f in opp.paths if f)
 
+    attacks = sum(_attack_value(state, side, f, w) for f in me.paths if f)
     unassigned = sum(1 for d in me.rolled_dice if d.assigned_to is None)
     return (
         me.vitality * w["my_vit"]
@@ -100,6 +127,7 @@ def score_state(state: MatchState, side: DuelSide, style: AiStyle) -> float:
         + my_might * w["my_might"]
         + my_end * w["my_endurance"]
         + my_kw
+        + attacks
         - opp_might * w["opp_might"]
         - opp_end * w["opp_endurance"]
         - opp_kw

@@ -2,12 +2,20 @@ import type { CombatSoundPlayer } from '@/components/game/combat/combatSounds'
 import { COLORS } from '@/components/game/combat/arena/palette'
 import { easeInQuad, easeOutBack } from '@/components/game/combat/arena/tween'
 import type { CardRarity, DuelLogEntry, DuelSide } from '@/types/cards'
+import { attackDieBonus } from '@/utils/duelDice'
+import { remarkSpeaker, type DuelSpeaker } from '@/utils/duelSpeech'
 import type { TalewyrdBoardRenderer } from './TalewyrdBoardRenderer'
 import type { RolledDieSummary } from './types'
 
 const GHOST_HOLD_MS = 350
 
-export type BanterSpeakHandler = (line: string) => Promise<void>
+/** A fighter card that speaks; without one the opponent does. */
+export interface FighterSpeaker extends DuelSpeaker {
+  side: DuelSide
+  path: number
+}
+
+export type BanterSpeakHandler = (line: string, fighter?: FighterSpeaker) => Promise<void>
 export type CardVisualMeta = { imageUrl: string | null; rarity: CardRarity }
 export type CardMetaResolver = (cardId: string) => CardVisualMeta
 
@@ -30,6 +38,7 @@ export class TalewyrdEventPlayer {
       play: (e) => this.onPlay(e),
       assign: (e) => this.onAssign(e),
       ability: (e) => this.onAbility(e),
+      sacrifice: (e) => this.onSacrifice(e),
       spark: (e) => this.onSpark(e),
       intercept: (e) => this.onIntercept(e),
       attack: (e) => this.onAttack(e),
@@ -43,6 +52,7 @@ export class TalewyrdEventPlayer {
       echo: (e) => this.onEcho(e),
       fatigue: (e) => this.onFatigue(e),
       banter: (e) => this.onBanter(e),
+      fighter_remark: (e) => this.onFighterRemark(e),
       finish: (e) => this.onFinish(e),
       concede: (e) => this.onFinish(e),
     }
@@ -122,7 +132,7 @@ export class TalewyrdEventPlayer {
         endurance: Number(e.meta.endurance || 1),
         maxEndurance: Number(e.meta.endurance || 1),
         keywords: Array.isArray(e.meta.keywords) ? e.meta.keywords.map(String) : [],
-        attackDieValue: null,
+        attackDieBonus: null,
         canAttack: false,
         isDieTarget: false,
       })
@@ -160,7 +170,7 @@ export class TalewyrdEventPlayer {
     const to = this.renderer.slotCenter(s, path)
     await this.renderer.diceOverlay.flyDieToken(this.renderer.heroCenter(s), to, value, isStar)
     if (card) {
-      card.setData({ ...card.data, attackDieValue: value })
+      card.setData({ ...card.data, attackDieBonus: attackDieBonus(value, card.data.keywords) })
       await this.renderer.tween.to(card.scale, { x: 1.09, y: 1.09 }, 110, easeOutBack)
       void this.renderer.tween.to(card.scale, { x: 1, y: 1 }, 180)
     }
@@ -174,6 +184,19 @@ export class TalewyrdEventPlayer {
     await Promise.all([
       this.renderer.impact.ring(pt, COLORS.attribute, 70),
       this.renderer.effects.burst(pt, COLORS.attribute, 12, 55),
+    ])
+  }
+
+  private async onSacrifice(e: DuelLogEntry): Promise<void> {
+    const side = this.side(e.meta.side)
+    const pt = this.renderer.slotCenter(side, Number(e.meta.path))
+    const { w, h } = this.renderer.cardSize()
+    const count = Array.isArray(e.meta.die_indices) ? e.meta.die_indices.length : 1
+    this.sounds.play('cast_magic')
+    await Promise.all([
+      this.renderer.effects.projectile(this.renderer.heroCenter(side), pt, COLORS.hp),
+      this.renderer.effects.floatText(pt, `SACRIFICE ${count}`, COLORS.hp, 24),
+      this.renderer.effects.aura(pt, w, h, COLORS.hp),
     ])
   }
 
@@ -402,6 +425,14 @@ export class TalewyrdEventPlayer {
   private async onBanter(e: DuelLogEntry): Promise<void> {
     if (this.playBanterSfx()) this.sounds.play('taunt')
     await this.speak(e.text)
+  }
+
+  private async onFighterRemark(e: DuelLogEntry): Promise<void> {
+    await this.speak(e.text, {
+      ...remarkSpeaker(e),
+      side: this.side(e.meta.side),
+      path: Number(e.meta.path),
+    })
   }
 
   private async onFinish(e: DuelLogEntry): Promise<void> {

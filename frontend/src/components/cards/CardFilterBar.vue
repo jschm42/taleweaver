@@ -45,6 +45,7 @@ const DIE_OPTIONS = [
   { value: 'die_exact', label: 'Exact roll (die_exact)' },
   { value: 'pair', label: 'Pair condition' },
   { value: 'star', label: 'Star rolled trigger' },
+  { value: 'sacrifice', label: 'Sacrifices dice' },
 ]
 
 const USAGE_OPTIONS = [

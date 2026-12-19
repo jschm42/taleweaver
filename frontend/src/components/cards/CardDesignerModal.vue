@@ -174,6 +174,7 @@ async function save(): Promise<void> {
           v-if="tab === 'abilities'"
           v-model:keywords="form.keywords"
           v-model:abilities="form.abilities"
+          :kind="form.kind"
           :disabled="busy"
           role="tabpanel"
           aria-label="Abilities"

@@ -4,7 +4,6 @@ import type {
   CardKind,
   CardRarity,
   DeckValidationResult,
-  DieDefinition,
   RulesVariant,
 } from '@/types/cards'
 import type { ImportPlan, ImportResult, PackageMeta } from '@/types/cardPackages'
@@ -71,7 +70,6 @@ export interface LibraryPackageDetails {
   cards: LibraryPackageCard[]
   deck: {
     variant: RulesVariant
-    dice_bag: DieDefinition[]
     validation: DeckValidationResult
   } | null
 }

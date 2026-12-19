@@ -15,14 +15,12 @@ from backend.engine.cards.models import (
     CardDefinition,
     DeckEntry,
     RulesVariant,
-    default_dice_bag,
 )
 from backend.engine.cards.packages.content import LoadedCard, LoadedPackage, stored_image
 from backend.engine.cards.packages.schema import (
     MAX_CARDS,
     PackageDeck,
     PackageDeckEntry,
-    PackageDie,
     PackageError,
     PackageInfo,
     PackageMeta,
@@ -95,13 +93,12 @@ def deck_package(
     rows: dict[str, UserCard],
     meta: PackageMeta,
 ) -> LoadedPackage:
-    """One deck with its dice, cover and every card that is not in the base set."""
+    """One deck with its cover and every card that is not in the base set."""
     entries = [DeckEntry.model_validate(entry) for entry in row.cards or []]
     if not entries:
         raise PackageError("Add cards to the deck before exporting it.")
     own_ids = [entry.card_id for entry in entries if entry.card_id not in BASE_SET_CARDS]
     source, cover_card_id, cover_url = exported_cover(row, catalog)
-    dice = row.dice_bag or [die.model_dump() for die in default_dice_bag()]
     deck = PackageDeck(
         variant=RulesVariant(row.variant),
         image_style=row.image_style,
@@ -111,7 +108,6 @@ def deck_package(
             )
             for entry in entries
         ],
-        dice_bag=[PackageDie.model_validate(die) for die in dice],
         cover_source=source,
         cover_card_id=cover_card_id,
     )

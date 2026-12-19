@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Copy, Layers, LayoutGrid, Library, Plus, ShieldAlert, Upload } from 'lucide-vue-next'
-import type { CardCatalogItem, DieDefinition, UserDeckRecord } from '@/types/cards'
+import type { CardCatalogItem, UserDeckRecord } from '@/types/cards'
 import { api } from '@/composables/useApi'
 import { cardsService } from '@/services/cardsService'
 import { configState } from '@/store/config'
@@ -36,7 +36,6 @@ const toast = useToast()
 const loading = ref(true)
 const decks = ref<UserDeckRecord[]>([])
 const starterDecks = ref<UserDeckRecord[]>([])
-const dicePresets = ref<DieDefinition[]>([])
 const cards = ref<CardCatalogItem[]>([])
 const styleOptions = ref<string[]>([])
 const importOpen = ref(false)
@@ -117,7 +116,6 @@ async function loadAll(): Promise<void> {
     ])
     decks.value = deckRes.decks
     starterDecks.value = deckRes.starter_decks
-    dicePresets.value = deckRes.dice_presets
     cards.value = cardRes.cards
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : 'Failed to load decks.')
@@ -140,11 +138,6 @@ async function createDeck(): Promise<void> {
       description: '',
       variant: 'quick',
       cards: [],
-      dice_bag: dicePresets.value.slice(0, 1).flatMap((d) => [
-        { ...d, id: 'STD_D6_1' },
-        { ...d, id: 'STD_D6_2' },
-        { ...d, id: 'STD_D6_3' },
-      ]),
     })
     decks.value = [created, ...decks.value]
     open(created.id)
@@ -253,7 +246,6 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
           :key="currentDeck.id"
           :deck="currentDeck"
           :cards="cards"
-          :dice-presets="dicePresets"
           :style-options="styleOptions"
           @saved="onSaved"
           @deleted="onDeleted"

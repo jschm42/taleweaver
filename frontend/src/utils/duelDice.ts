@@ -1,7 +1,7 @@
 /** The dice of one side, rebuilt from the duel log. */
 import type { DuelLogEntry, DuelSide } from '@/types/cards'
 
-export type DieUse = 'attack' | 'ability' | 'ember'
+export type DieUse = 'attack' | 'ability' | 'ember' | 'sacrifice'
 
 export interface LoggedDie {
   sides: number
@@ -30,6 +30,11 @@ function dieFrom(raw: Record<string, unknown>, value: unknown): LoggedDie {
   }
 }
 
+/** Damage an attack die adds: half the roll, rounded up; Lucky adds one more. */
+export function attackDieBonus(value: number, keywords: string[]): number {
+  return Math.ceil(value / 2) + (keywords.includes('LUCKY') ? 1 : 0)
+}
+
 /** The use an event records for a die, or null when it spends none. */
 function dieUse(entry: DuelLogEntry): DieUse | null {
   if (entry.kind === 'assign') return 'attack'
@@ -42,6 +47,10 @@ function replaceAt(dice: LoggedDie[], index: number, die: LoggedDie): LoggedDie[
 }
 
 function applyEntry(dice: LoggedDie[], entry: DuelLogEntry): LoggedDie[] {
+  if (entry.kind === 'sacrifice') {
+    const spent = (entry.meta.die_indices as number[] | undefined) ?? []
+    return dice.map((die, index) => (spent.includes(index) ? { ...die, use: 'sacrifice' } : die))
+  }
   const index = entry.meta.die_index
   if (typeof index !== 'number' || !dice[index]) return dice
   if (entry.kind === 'reroll') return replaceAt(dice, index, dieFrom(entry.meta, entry.meta.value))

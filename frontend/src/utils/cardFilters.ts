@@ -32,6 +32,7 @@ export function hasDieCondition(
   if (condition === 'die_min') return abilities.some((ab) => ab.die_min != null)
   if (condition === 'die_exact') return abilities.some((ab) => ab.die_exact != null)
   if (condition === 'pair') return abilities.some((ab) => Boolean(ab.pair))
+  if (condition === 'sacrifice') return abilities.some((ab) => ab.trigger === 'ON_SACRIFICE')
   if (condition === 'star') return abilities.some((ab) => ab.trigger === 'ON_STAR_ROLLED')
   return true
 }

@@ -12,7 +12,7 @@ writeFileSync(
   }).outputText,
 )
 after(() => unlinkSync(file))
-const { diceFromLog } = await import(file.href)
+const { attackDieBonus, diceFromLog } = await import(file.href)
 
 const event = (kind, side, meta = {}) => ({ round_number: 1, side, kind, text: '', meta: { side, ...meta } })
 const d6 = (value) => ({ sides: 6, raw_value: value, is_star: value === 'STAR' })
@@ -51,4 +51,17 @@ test('the roll stays visible in the next turn and ignores the dice of the other 
   const { dice, turnOver } = diceFromLog(log, 'opponent')
   assert.deepEqual(dice.map((die) => die.use), ['ember', null])
   assert.equal(turnOver, true)
+})
+
+test('sacrificed dice are spent together', () => {
+  const { dice } = diceFromLog(
+    [roll('opponent', 2, 5, 1), event('sacrifice', 'opponent', { die_indices: [0, 2] })],
+    'opponent',
+  )
+  assert.deepEqual(dice.map((die) => die.use), ['sacrifice', null, 'sacrifice'])
+})
+
+test('an attack die adds half its roll, rounded up, and Lucky one more', () => {
+  assert.deepEqual([1, 2, 5, 6].map((value) => attackDieBonus(value, [])), [1, 1, 3, 3])
+  assert.equal(attackDieBonus(6, ['LUCKY']), 4)
 })

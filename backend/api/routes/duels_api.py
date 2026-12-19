@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import secrets
 from datetime import UTC, datetime
 from typing import Any, Literal, Optional
@@ -28,8 +29,20 @@ from backend.core.database import get_db
 from backend.engine.cards.ai import run_opponent_turn
 from backend.engine.cards.banter import duel_mood, generate_opponent_line
 from backend.engine.cards.base_set import STARTER_DECKS, random_fitting_starter
+from backend.engine.cards.dice_sets import (
+    DEFAULT_DICE,
+    DICE_PRESETS,
+    DICE_SETS,
+    build_dice_bag,
+)
 from backend.engine.cards.effects import append_log
+from backend.engine.cards.fighter_remarks import (
+    add_fighter_remarks,
+    deck_fighters,
+    prepare_fighter_remarks,
+)
 from backend.engine.cards.models import (
+    MAX_DICE_BAG,
     AiSkill,
     AiStyle,
     CardDefinition,
@@ -64,6 +77,9 @@ class CreateDuelPayload(BaseModel):
     skill: AiSkill = AiSkill.ADEPT
     style: AiStyle = AiStyle.AGGRESSIVE
     variant: RulesVariant = RulesVariant.QUICK
+    # Preset ids of the dice both sides roll (see ``dice_sets``).
+    dice: list[str] = Field(default_factory=lambda: list(DEFAULT_DICE), max_length=MAX_DICE_BAG)
+    fighter_remarks: bool = False
 
 
 class RemarkPayload(BaseModel):
@@ -141,6 +157,17 @@ def _duel_response(
     }
 
 
+def _draw_first_side() -> DuelSide:
+    return secrets.choice((DuelSide.PLAYER, DuelSide.OPPONENT))
+
+
+def _play_opponent_turn(state: MatchState, skill: AiSkill, style: AiStyle) -> MatchState:
+    """The opponent's whole turn when it is theirs, otherwise ``state`` as it is."""
+    if state.phase is TurnPhase.FINISHED or state.active_side is not DuelSide.OPPONENT:
+        return state
+    return run_opponent_turn(state, skill=skill, style=style, runner=_RUNNER)
+
+
 def _sync_duel_status(duel: CardDuel, state: MatchState) -> None:
     duel.turns_played = state.round_number
     duel.state_json = state.model_dump(mode="json")
@@ -197,6 +224,8 @@ async def list_duels(
     return {
         "active_duels": active,
         "recent_duels": recent,
+        "dice_presets": [die.model_dump() for die in DICE_PRESETS],
+        "dice_sets": [dice_set.model_dump() for dice_set in DICE_SETS],
         "stats": {
             "total_wins": total_wins,
             "total_losses": total_losses,
@@ -228,21 +257,39 @@ async def create_duel(
     opponent_deck = await _resolve_opponent_deck(db, payload, character, current_user)
     _validated_deck(opponent_deck, catalog, payload.variant, "Opponent deck")
 
-    if payload.save_favorite_deck and payload.opponent_deck_mode != "random":
-        character.favorite_deck_id = opponent_deck.id
-
-    state = _RUNNER.start_match(player_deck, opponent_deck, catalog, variant=payload.variant)
+    try:
+        dice = build_dice_bag(payload.dice)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    state = _RUNNER.start_match(
+        player_deck,
+        opponent_deck,
+        catalog,
+        variant=payload.variant,
+        dice=dice,
+        first_side=_draw_first_side(),
+    )
     sheet = dict(character.sheet or {})
-    opening_line = await generate_opponent_line(
-        current_user,
-        sheet,
-        "opening",
-        [e.text for e in state.log],
-        player_name=player_name,
-        seed=state.seed,
+    speakers = deck_fighters([player_deck, opponent_deck], catalog)
+    opening_line, state.fighter_lines = await asyncio.gather(
+        generate_opponent_line(
+            current_user,
+            sheet,
+            "opening",
+            [e.text for e in state.log],
+            player_name=player_name,
+            seed=state.seed,
+        ),
+        prepare_fighter_remarks(db, current_user, speakers if payload.fighter_remarks else []),
     )
     append_log(state, "banter", opening_line, DuelSide.OPPONENT)
+    logged = len(state.log)
+    state = _play_opponent_turn(state, payload.skill, payload.style)
+    add_fighter_remarks(state, logged)
 
+    # Set after the model calls, so no write lock is held while they run.
+    if payload.save_favorite_deck and payload.opponent_deck_mode != "random":
+        character.favorite_deck_id = opponent_deck.id
     duel = CardDuel(
         id=str(uuid6.uuid7()),
         user_id=current_user.id,
@@ -266,7 +313,10 @@ async def create_duel(
     db.add(duel)
     await db.commit()
     await db.refresh(duel)
-    return _duel_response(duel, state, opponent_voice=sheet_voice(sheet))
+    return {
+        **_duel_response(duel, state, opponent_voice=sheet_voice(sheet)),
+        "fighter_remarks_failed": payload.fighter_remarks and not state.fighter_lines,
+    }
 
 
 @router.get("/{duel_id}")
@@ -296,19 +346,14 @@ async def apply_duel_action(
     if state.active_side is not DuelSide.PLAYER:
         raise HTTPException(status_code=400, detail="It is not your turn.")
 
+    logged = len(state.log)
     try:
         state = _RUNNER.apply_action(state, action)
     except RuleViolationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    if state.phase is not TurnPhase.FINISHED and state.active_side is DuelSide.OPPONENT:
-        state = run_opponent_turn(
-            state,
-            skill=AiSkill(duel.opponent_skill),
-            style=AiStyle(duel.opponent_style),
-            runner=_RUNNER,
-        )
-
+    state = _play_opponent_turn(state, AiSkill(duel.opponent_skill), AiStyle(duel.opponent_style))
+    add_fighter_remarks(state, logged)
     should_banter = state.phase is TurnPhase.FINISHED or (
         state.round_number - state.last_banter_round >= 2 and action.kind == "end_turn"
     )

@@ -205,7 +205,7 @@ export class TalewyrdFighterCard extends Container {
   pulse(phase: number): void {
     if (this.data.isDieTarget) {
       this.glow.alpha = 0.52 + Math.sin(phase * 1.4) * 0.24
-    } else if (this.data.attackDieValue !== null) {
+    } else if (this.data.attackDieBonus !== null) {
       this.glow.alpha = 0.36 + Math.sin(phase) * 0.16
     } else if (this.data.rarity === 'LEGENDARY') {
       this.glow.alpha = 0.24
@@ -329,7 +329,7 @@ export class TalewyrdFighterCard extends Container {
     const frameColor = this.data.isDieTarget ? COLORS.gold : (rarityStyle.color ?? sideColor)
     const frameWidth = this.data.isDieTarget ? 3.5 : rarityStyle.width
     const glowColor =
-      this.data.isDieTarget || this.data.attackDieValue !== null
+      this.data.isDieTarget || this.data.attackDieBonus !== null
         ? COLORS.gold
         : (rarityStyle.color ?? sideColor)
 
@@ -407,7 +407,7 @@ export class TalewyrdFighterCard extends Container {
   }
 
   private drawDieBadge(): void {
-    const val = this.data.attackDieValue
+    const val = this.data.attackDieBonus
     const show = val !== null
     this.dieBadgeBg.visible = show
     this.dieBadgeText.visible = show
@@ -420,7 +420,7 @@ export class TalewyrdFighterCard extends Container {
       .circle(x, y, 13 * k)
       .fill({ color: COLORS.gold })
       .stroke({ width: 2, color: COLORS.ink })
-    this.dieBadgeText.text = `🎲${val}`
+    this.dieBadgeText.text = `+${val}`
     this.dieBadgeText.position.set(x, y)
   }
 }

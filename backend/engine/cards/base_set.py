@@ -1,66 +1,23 @@
-"""Talewyrd Core base card set (40 original cards), dice presets, and starter decks."""
+"""Talewyrd Core base card set (48 original cards), re-exported with its starter decks."""
 
 from __future__ import annotations
-
-import random
 
 from backend.engine.cards.models import (
     AbilityBlock,
     CardDefinition,
     CardKind,
-    DeckDefinition,
-    DeckEntry,
-    DieDefinition,
     EffectType,
     Rarity,
-    RulesVariant,
     TargetType,
     Trigger,
-    standard_die,
 )
 from backend.engine.cards.rules_text import render_rules_text
+from backend.engine.cards.starter_decks import (
+    STARTER_DECKS,
+    random_fitting_starter,
+)
 
-DICE_PRESETS: list[DieDefinition] = [
-    standard_die(6, "STD_D6"),
-    DieDefinition(
-        id="WEIGHTED_D6",
-        name="Weighted d6",
-        sides=6,
-        faces=[2, 3, 4, 5, 6, 6],
-    ),
-    DieDefinition(
-        id="STAR_D6",
-        name="Star d6",
-        sides=6,
-        faces=[1, 2, 3, 4, 5, "STAR"],
-    ),
-    DieDefinition(
-        id="SWIFT_D4",
-        name="Swift d4",
-        sides=4,
-        faces=[1, 2, 3, "STAR"],
-    ),
-    standard_die(8, "HEAVY_D8"),
-    DieDefinition(
-        id="FATE_D10",
-        name="Fate d10",
-        sides=10,
-        faces=[1, 2, 3, 4, 5, 6, 7, 8, 9, "STAR"],
-    ),
-    standard_die(12, "TITAN_D12"),
-]
-
-_D6_BAG = [standard_die(6, f"STD_D6_{i}") for i in range(1, 4)]
-_STAR_BAG = [
-    standard_die(6, "STD_D6_1"),
-    standard_die(6, "STD_D6_2"),
-    DICE_PRESETS[2].model_copy(deep=True),
-]
-_HEAVY_BAG = [
-    standard_die(6, "STD_D6_1"),
-    DICE_PRESETS[1].model_copy(deep=True),
-    standard_die(8, "HEAVY_D8"),
-]
+__all__ = ["BASE_SET_CARDS", "STARTER_DECKS", "random_fitting_starter"]
 
 
 def _ab(
@@ -73,6 +30,7 @@ def _ab(
     die_min: int | None = None,
     die_exact: int | None = None,
     pair: bool = False,
+    dice: int | None = None,
 ) -> AbilityBlock:
     return AbilityBlock(
         trigger=trigger,
@@ -83,6 +41,7 @@ def _ab(
         die_min=die_min,
         die_exact=die_exact,
         pair=pair,
+        dice_cost=dice,
     )
 
 
@@ -380,6 +339,106 @@ _RAW_CARDS: list[CardDefinition] = [
         rarity=Rarity.LEGENDARY,
         flavor="Kill it once to hear its second laugh.",
     ),
+    # --- Fighters that take sacrificed dice (8) ---
+    _card(
+        "KINDLING_ACOLYTE",
+        "Kindling Acolyte",
+        CardKind.FIGHTER,
+        1,
+        might=1,
+        endurance=3,
+        abilities=[
+            _ab(Trigger.ON_SACRIFICE, EffectType.DAMAGE, TargetType.OPPOSITE_FIGHTER, 2, dice=1)
+        ],
+        flavor="He feeds the fire whatever the table gives him.",
+    ),
+    _card(
+        "WELLSPRING_MENDER",
+        "Wellspring Mender",
+        CardKind.FIGHTER,
+        2,
+        might=1,
+        endurance=5,
+        abilities=[_ab(Trigger.ON_SACRIFICE, EffectType.HEAL, TargetType.SELF_VITALITY, 2, dice=1)],
+        flavor="Bad luck, she says, still waters the garden.",
+    ),
+    _card(
+        "BONE_GAMBLER",
+        "Bone Gambler",
+        CardKind.FIGHTER,
+        2,
+        might=2,
+        endurance=4,
+        abilities=[_ab(Trigger.ON_SACRIFICE, EffectType.DRAW, TargetType.SELF, 1, dice=1)],
+        rarity=Rarity.UNCOMMON,
+        flavor="He never keeps a roll, only what it buys.",
+    ),
+    _card(
+        "PYRE_HERALD",
+        "Pyre Herald",
+        CardKind.FIGHTER,
+        3,
+        might=3,
+        endurance=5,
+        abilities=[
+            _ab(Trigger.ON_SACRIFICE, EffectType.DAMAGE, TargetType.OPPOSITE_FIGHTER, 4, dice=2)
+        ],
+        rarity=Rarity.UNCOMMON,
+        flavor="Two sparks for the bell, and the gate is gone.",
+    ),
+    _card(
+        "DAWN_STANDARD",
+        "Dawn Standard-Bearer",
+        CardKind.FIGHTER,
+        3,
+        might=2,
+        endurance=5,
+        abilities=[
+            _ab(Trigger.ON_SACRIFICE, EffectType.MIGHT_MOD, TargetType.ALL_ALLY_FIGHTERS, 1, dice=2)
+        ],
+        rarity=Rarity.UNCOMMON,
+        flavor="They fight harder for a banner than for a captain.",
+    ),
+    _card(
+        "STORM_ORACLE",
+        "Storm Oracle",
+        CardKind.FIGHTER,
+        4,
+        might=3,
+        endurance=6,
+        abilities=[
+            _ab(Trigger.ON_SACRIFICE, EffectType.DAMAGE, TargetType.ALL_ENEMY_FIGHTERS, 3, dice=3)
+        ],
+        rarity=Rarity.RARE,
+        flavor="She throws her luck skyward. It comes back as lightning.",
+    ),
+    _card(
+        "ASHFALL_TITAN",
+        "Ashfall Titan",
+        CardKind.FIGHTER,
+        5,
+        might=4,
+        endurance=7,
+        abilities=[
+            _ab(Trigger.ON_SACRIFICE, EffectType.DAMAGE, TargetType.ENEMY_VITALITY, 5, dice=3)
+        ],
+        rarity=Rarity.RARE,
+        flavor="It sleeps until someone gives up everything.",
+    ),
+    _card(
+        "FATE_DEVOURER",
+        "Fate Devourer",
+        CardKind.FIGHTER,
+        6,
+        might=5,
+        endurance=8,
+        keywords=["BREAKTHROUGH"],
+        abilities=[
+            _ab(Trigger.ON_SACRIFICE, EffectType.DAMAGE, TargetType.ALL_ENEMY_FIGHTERS, 4, dice=3)
+        ],
+        rarity=Rarity.LEGENDARY,
+        flavor="It has eaten better fortunes than yours.",
+    ),
     # --- Tricks (10) ---
     _card(
         "SPARK_BOLT",
@@ -535,205 +594,3 @@ _RAW_CARDS: list[CardDefinition] = [
 ]
 
 BASE_SET_CARDS: dict[str, CardDefinition] = {card.id: card for card in _RAW_CARDS}
-
-
-def _entries(*pairs: tuple[str, int]) -> list[DeckEntry]:
-    return [DeckEntry(card_id=cid, count=cnt) for cid, cnt in pairs]
-
-
-STARTER_DECKS: dict[str, DeckDefinition] = {
-    "STARTER_EMBER_STD": DeckDefinition(
-        id="STARTER_EMBER_STD",
-        name="Ember Rush (Standard)",
-        description="Aggressive deck built around Swift attackers, Spark pressure, and direct damage.",
-        variant=RulesVariant.STANDARD,
-        style="aggressive",
-        is_starter=True,
-        dice_bag=[d.model_copy(deep=True) for d in _D6_BAG],
-        cards=_entries(
-            ("CINDER_SPRITE", 2),
-            ("ASH_SCOUT", 2),
-            ("EMBER_HOUND", 2),
-            ("GLASS_FENCER", 2),
-            ("SOOT_FOX", 2),
-            ("FORGE_STRIKER", 2),
-            ("COAL_BERSERKER", 2),
-            ("WYRD_CHAMPION", 1),
-            ("SPARK_BOLT", 2),
-            ("KINDLE_DROP", 2),
-            ("WAR_CHANT", 2),
-            ("WYRD_STRIKE", 2),
-            ("FLARE_SWEEP", 2),
-            ("SEAL_OF_ASH", 2),
-            ("SEAL_OF_EMBERS", 2),
-            ("LANTERN_IMP", 1),
-        ),
-    ),
-    "STARTER_EMBER_QUICK": DeckDefinition(
-        id="STARTER_EMBER_QUICK",
-        name="Ember Rush (Quick)",
-        description="Fast 15-card aggressive starter built for quick duels.",
-        variant=RulesVariant.QUICK,
-        style="aggressive",
-        is_starter=True,
-        dice_bag=[d.model_copy(deep=True) for d in _D6_BAG],
-        cards=_entries(
-            ("CINDER_SPRITE", 2),
-            ("EMBER_HOUND", 2),
-            ("GLASS_FENCER", 2),
-            ("SOOT_FOX", 2),
-            ("FORGE_STRIKER", 1),
-            ("WYRD_CHAMPION", 1),
-            ("SPARK_BOLT", 2),
-            ("WAR_CHANT", 2),
-            ("WYRD_STRIKE", 1),
-        ),
-    ),
-    "STARTER_BASTION_STD": DeckDefinition(
-        id="STARTER_BASTION_STD",
-        name="Iron Bastion (Standard)",
-        description="Cautious defensive deck relying on Wardens, Tough armor, and steady healing.",
-        variant=RulesVariant.STANDARD,
-        style="cautious",
-        is_starter=True,
-        dice_bag=[d.model_copy(deep=True) for d in _HEAVY_BAG],
-        cards=_entries(
-            ("PEBBLE_GUARD", 2),
-            ("ASH_SCOUT", 2),
-            ("BASTION_WATCH", 2),
-            ("MOSS_WARDEN", 2),
-            ("BELL_BEARER", 2),
-            ("RIME_KNIGHT", 2),
-            ("BRASS_ORCHARD", 2),
-            ("IRON_CITADEL_LORD", 1),
-            ("HEARTH_MEND", 2),
-            ("SPARK_BOLT", 2),
-            ("SCRAP_SEARCH", 2),
-            ("SLIP_BACK", 2),
-            ("SEAL_OF_HEARTH", 2),
-            ("SEAL_OF_BLADES", 2),
-            ("FLARE_SWEEP", 2),
-            ("LANTERN_IMP", 1),
-        ),
-    ),
-    "STARTER_BASTION_QUICK": DeckDefinition(
-        id="STARTER_BASTION_QUICK",
-        name="Iron Bastion (Quick)",
-        description="Sturdy 15-card defensive starter for quick duels.",
-        variant=RulesVariant.QUICK,
-        style="cautious",
-        is_starter=True,
-        dice_bag=[d.model_copy(deep=True) for d in _HEAVY_BAG],
-        cards=_entries(
-            ("PEBBLE_GUARD", 2),
-            ("BASTION_WATCH", 2),
-            ("MOSS_WARDEN", 2),
-            ("BELL_BEARER", 2),
-            ("RIME_KNIGHT", 1),
-            ("IRON_CITADEL_LORD", 1),
-            ("HEARTH_MEND", 2),
-            ("SEAL_OF_HEARTH", 2),
-            ("SLIP_BACK", 1),
-        ),
-    ),
-    "STARTER_STARBOUND_STD": DeckDefinition(
-        id="STARTER_STARBOUND_STD",
-        name="Starbound Fate (Standard)",
-        description="Playful dice-manipulation deck featuring a Star joker die and Twin synergies.",
-        variant=RulesVariant.STANDARD,
-        style="playful",
-        is_starter=True,
-        dice_bag=[d.model_copy(deep=True) for d in _STAR_BAG],
-        cards=_entries(
-            ("LANTERN_IMP", 2),
-            ("CHIMNEY_ROGUE", 2),
-            ("DICE_PEDDLER", 2),
-            ("PAIR_JUGGLER", 2),
-            ("STAR_SEER", 2),
-            ("SOOT_FOX", 2),
-            ("MOTH_ECHO", 2),
-            ("ASTRAL_WEAVER", 1),
-            ("LOADED_TWIST", 2),
-            ("PAIR_GAMBIT", 2),
-            ("SCRAP_SEARCH", 2),
-            ("KINDLE_DROP", 2),
-            ("SPARK_BOLT", 2),
-            ("SEAL_OF_STARLIGHT", 2),
-            ("SEAL_OF_SCRYING", 2),
-            ("HEARTH_MEND", 1),
-        ),
-    ),
-    "STARTER_STARBOUND_QUICK": DeckDefinition(
-        id="STARTER_STARBOUND_QUICK",
-        name="Starbound Fate (Quick)",
-        description="Compact 15-card dice-trick starter with a Star d6.",
-        variant=RulesVariant.QUICK,
-        style="playful",
-        is_starter=True,
-        dice_bag=[d.model_copy(deep=True) for d in _STAR_BAG],
-        cards=_entries(
-            ("CINDER_SPRITE", 2),
-            ("CHIMNEY_ROGUE", 2),
-            ("SOOT_FOX", 2),
-            ("PAIR_JUGGLER", 2),
-            ("STAR_SEER", 1),
-            ("ASTRAL_WEAVER", 1),
-            ("SPARK_BOLT", 2),
-            ("WAR_CHANT", 2),
-            ("SEAL_OF_STARLIGHT", 1),
-        ),
-    ),
-    "STARTER_ECHOES_STD": DeckDefinition(
-        id="STARTER_ECHOES_STD",
-        name="Ashen Echoes (Standard)",
-        description="Resilient midrange deck combining Echo recursion, Seals, and steady value.",
-        variant=RulesVariant.STANDARD,
-        style="cautious",
-        is_starter=True,
-        dice_bag=[d.model_copy(deep=True) for d in _D6_BAG],
-        cards=_entries(
-            ("ASH_SCOUT", 2),
-            ("MOTH_ECHO", 2),
-            ("CHIMNEY_ROGUE", 2),
-            ("BASTION_WATCH", 2),
-            ("BELL_BEARER", 2),
-            ("HOLLOW_SCRIBES", 2),
-            ("FORGE_STRIKER", 2),
-            ("ASHEN_REVENANT", 1),
-            ("SPARK_BOLT", 2),
-            ("HEARTH_MEND", 2),
-            ("SCRAP_SEARCH", 2),
-            ("SLIP_BACK", 2),
-            ("FLARE_SWEEP", 2),
-            ("SEAL_OF_EMBERS", 2),
-            ("SEAL_OF_ASH", 2),
-            ("WAR_CHANT", 1),
-        ),
-    ),
-    "STARTER_ECHOES_QUICK": DeckDefinition(
-        id="STARTER_ECHOES_QUICK",
-        name="Ashen Echoes (Quick)",
-        description="Balanced 15-card midrange starter built around Echo fighters.",
-        variant=RulesVariant.QUICK,
-        style="cautious",
-        is_starter=True,
-        dice_bag=[d.model_copy(deep=True) for d in _D6_BAG],
-        cards=_entries(
-            ("MOTH_ECHO", 2),
-            ("CHIMNEY_ROGUE", 2),
-            ("BASTION_WATCH", 2),
-            ("HOLLOW_SCRIBES", 2),
-            ("ASHEN_REVENANT", 1),
-            ("SPARK_BOLT", 2),
-            ("HEARTH_MEND", 2),
-            ("SCRAP_SEARCH", 2),
-        ),
-    ),
-}
-
-
-def random_fitting_starter(variant: RulesVariant, seed: int) -> DeckDefinition:
-    """Return a deterministic starter deck matching ``variant``."""
-    matching = [d for d in STARTER_DECKS.values() if d.variant is variant]
-    rng = random.Random(seed)
-    return rng.choice(matching).model_copy(deep=True)

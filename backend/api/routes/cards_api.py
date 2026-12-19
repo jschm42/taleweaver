@@ -34,10 +34,8 @@ from backend.engine.cards.models import (
     MAX_COPIES_PER_CARD,
     DeckDefinition,
     DeckEntry,
-    DieDefinition,
     Rarity,
     RulesVariant,
-    default_dice_bag,
 )
 from backend.engine.cards.validation import validate_deck
 from backend.models.user import User
@@ -68,14 +66,12 @@ class GenerateCardsImagesPayload(BaseModel):
 
 def _row_to_deck_def(row: UserCardDeck) -> DeckDefinition:
     entries = [DeckEntry.model_validate(e) for e in (row.cards or [])]
-    dice = [DieDefinition.model_validate(d) for d in (row.dice_bag or [])] or default_dice_bag()
     return DeckDefinition(
         id=row.id,
         name=row.name,
         description=row.description or "",
         variant=RulesVariant(row.variant or RulesVariant.STANDARD.value),
         cards=entries,
-        dice_bag=dice,
         style=row.image_style,
     )
 

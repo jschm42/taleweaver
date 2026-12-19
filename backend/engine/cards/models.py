@@ -12,8 +12,14 @@ from backend.core.content_credits import LICENSE_URL_PATTERN
 MAX_EMBER = 7
 HAND_LIMIT = 7
 NUM_PATHS = 3
+# The side that goes second starts with this much more, because striking first is an advantage.
+SECOND_SIDE_CARDS = 1
+SECOND_SIDE_EMBER = 1
 MIN_DICE_BAG = 3
 MAX_DICE_BAG = 5
+MAX_SACRIFICE_DICE = 3
+# Ember for a die that attacks or fires an ability; sacrifices are paid with the dice alone.
+DIE_USE_EMBER = 1
 OPENING_HAND_SIZE = 3
 EMPTY_DECK_PENALTY = 2
 MAX_COPIES_PER_CARD = 2
@@ -53,6 +59,7 @@ class Trigger(StrEnum):
     ON_TURN_START = "ON_TURN_START"
     ON_TURN_END = "ON_TURN_END"
     ON_STAR_ROLLED = "ON_STAR_ROLLED"
+    ON_SACRIFICE = "ON_SACRIFICE"
 
 
 class EffectType(StrEnum):
@@ -155,11 +162,6 @@ def standard_die(sides: DieSides = 6, die_id: Optional[str] = None) -> DieDefini
     )
 
 
-def default_dice_bag() -> list[DieDefinition]:
-    """Return the starting bag of three standard d6 dice."""
-    return [standard_die(6, f"STD_D6_{i}") for i in range(1, 4)]
-
-
 class AbilityBlock(BaseModel):
     """A fixed, data-driven effect building block attached to a card."""
 
@@ -171,6 +173,20 @@ class AbilityBlock(BaseModel):
     die_min: Optional[int] = Field(default=None, ge=1, le=12)
     die_exact: Optional[int] = Field(default=None, ge=1, le=12)
     pair: bool = False
+    # ON_SACRIFICE only: how many rolled dice the fighter's owner gives up for the effect.
+    dice_cost: Optional[int] = Field(default=None, ge=1, le=MAX_SACRIFICE_DICE)
+
+    @model_validator(mode="after")
+    def _check_dice_cost(self) -> AbilityBlock:
+        if self.trigger is not Trigger.ON_SACRIFICE:
+            self.dice_cost = None
+            return self
+        self.dice_cost = self.dice_cost or 1
+        # Any face may be given up, so the dice carry no condition.
+        self.die_min = None
+        self.die_exact = None
+        self.pair = False
+        return self
 
 
 class CardDefinition(BaseModel):
@@ -244,13 +260,12 @@ class DeckEntry(BaseModel):
 
 
 class DeckDefinition(BaseModel):
-    """A deck list paired with a dice bag and target rules variant."""
+    """A deck list for one rules variant; the dice belong to the duel."""
 
     id: str
     name: str
     description: str = ""
     variant: RulesVariant = RulesVariant.STANDARD
     cards: list[DeckEntry] = Field(default_factory=list)
-    dice_bag: list[DieDefinition] = Field(default_factory=default_dice_bag)
     style: Optional[str] = None
     is_starter: bool = False

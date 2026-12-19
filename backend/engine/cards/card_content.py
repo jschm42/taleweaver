@@ -18,6 +18,8 @@ from backend.engine.cards.models import (
     CardKind,
     EffectType,
     Rarity,
+    TargetType,
+    Trigger,
     parse_keyword,
 )
 from backend.engine.cards.rules_text import render_rules_text
@@ -65,9 +67,23 @@ def normalize_keywords(raw_keywords: list[str]) -> list[str]:
     return clean
 
 
-def _normalize_abilities(abilities: list[AbilityBlock]) -> list[AbilityBlock]:
+def sacrifice_problem(kind: CardKind, ability: AbilityBlock) -> Optional[str]:
+    """Why a sacrifice ability cannot work on this card; None when it can."""
+    if ability.trigger is not Trigger.ON_SACRIFICE:
+        return None
+    if kind is not CardKind.FIGHTER:
+        return "Only fighters can have an ability that sacrifices dice."
+    if ability.effect is EffectType.DIE_MOD or ability.target is TargetType.ASSIGNED_DIE:
+        return "Sacrificed dice are gone, so the effect cannot change a die."
+    return None
+
+
+def _normalize_abilities(kind: CardKind, abilities: list[AbilityBlock]) -> list[AbilityBlock]:
     normalized: list[AbilityBlock] = []
     for ab in abilities:
+        problem = sacrifice_problem(kind, ab)
+        if problem:
+            raise CardContentError(problem)
         keyword: Optional[str] = None
         if ab.effect is EffectType.GRANT_KEYWORD:
             if not ab.keyword or not ab.keyword.strip():
@@ -105,7 +121,7 @@ def card_from_content(
         endurance=content.endurance if is_fighter else 0,
         duration=content.duration if content.kind is CardKind.SEAL else None,
         keywords=normalize_keywords(content.keywords),
-        abilities=_normalize_abilities(content.abilities),
+        abilities=_normalize_abilities(content.kind, content.abilities),
         flavor=content.flavor.strip(),
         rarity=content.rarity,
         origin=origin,

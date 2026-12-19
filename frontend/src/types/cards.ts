@@ -24,6 +24,8 @@ export interface AbilityBlock {
   die_min?: number | null
   die_exact?: number | null
   pair?: boolean
+  /** ON_SACRIFICE only: how many rolled dice the ability costs. */
+  dice_cost?: number | null
 }
 
 export interface CardDefinition {
@@ -132,7 +134,6 @@ export interface UserDeckRecord {
   variant: RulesVariant
   image_style?: string | null
   cards: DeckEntry[]
-  dice_bag: DieDefinition[]
   is_starter: boolean
   cover: DeckCover
   /** Credits and version of an imported deck. */
@@ -149,7 +150,6 @@ export interface DeckWritePayload {
   variant: RulesVariant
   image_style?: string | null
   cards: DeckEntry[]
-  dice_bag: DieDefinition[]
   /** Left out: the cover stays as it is. */
   cover?: DeckCoverChoice
 }
@@ -157,7 +157,6 @@ export interface DeckWritePayload {
 export interface DeckListResponse {
   decks: UserDeckRecord[]
   starter_decks: UserDeckRecord[]
-  dice_presets: DieDefinition[]
 }
 
 export interface RolledDie {
@@ -237,6 +236,7 @@ export interface DuelAction {
     | 'play_card'
     | 'assign_die_attack'
     | 'assign_die_ability'
+    | 'sacrifice_dice'
     | 'trade_die_ember'
     | 'reroll_die'
     | 'end_turn'
@@ -248,6 +248,7 @@ export interface DuelAction {
   target_path?: number
   fighter_uid?: string
   ability_index?: number
+  dice?: number[]
 }
 
 export interface DuelSummary {
@@ -276,6 +277,8 @@ export interface DuelView extends DuelSummary {
   match: PublicMatchView
   legal_actions: DuelAction[]
   latest_banter: string | null
+  /** Only on a new duel: fighter remarks were wanted but could not be written. */
+  fighter_remarks_failed?: boolean
 }
 
 export interface DuelStatsBucket {
@@ -291,10 +294,19 @@ export interface DuelStats {
   by_deck: Record<string, DuelStatsBucket>
 }
 
+/** A ready-made dice bag; `dice` holds preset ids. */
+export interface DiceSet {
+  id: string
+  name: string
+  dice: string[]
+}
+
 export interface DuelListResponse {
   active_duels: DuelSummary[]
   recent_duels: DuelSummary[]
   stats: DuelStats
+  dice_presets: DieDefinition[]
+  dice_sets: DiceSet[]
 }
 
 export interface CreateDuelPayload {
@@ -307,6 +319,9 @@ export interface CreateDuelPayload {
   skill: AiSkill
   style: AiStyle
   variant: RulesVariant
+  /** Preset ids of the dice both sides roll. */
+  dice: string[]
+  fighter_remarks: boolean
 }
 
 export interface CardFilterState {
@@ -315,7 +330,7 @@ export interface CardFilterState {
   cost: string
   rarity: string
   keyword: string
-  dieCondition: 'all' | 'die_min' | 'die_exact' | 'pair' | 'star'
+  dieCondition: 'all' | 'die_min' | 'die_exact' | 'pair' | 'star' | 'sacrifice'
   setId: string
   imageStyle: string
   origin: string

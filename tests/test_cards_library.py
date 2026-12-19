@@ -18,12 +18,11 @@ from backend.api.routes import card_library_settings_api as settings_routes
 from backend.core.config import settings
 from backend.engine.cards.base_set import BASE_SET_CARDS
 from backend.engine.cards.card_content import CardContent, card_from_content
-from backend.engine.cards.models import RulesVariant, default_dice_bag
+from backend.engine.cards.models import RulesVariant
 from backend.engine.cards.packages.content import LoadedCard, LoadedPackage, PackageImage
 from backend.engine.cards.packages.schema import (
     PackageDeck,
     PackageDeckEntry,
-    PackageDie,
     PackageError,
     PackageInfo,
 )
@@ -74,7 +73,6 @@ def _package(kind: str = "deck", **info: Any) -> LoadedPackage:
             PackageDeckEntry(card_id=BASE_CARD, count=1, base=True),
             PackageDeckEntry(card_id="HARBOR_LANTERN", count=2),
         ],
-        dice_bag=[PackageDie.model_validate(die.model_dump()) for die in default_dice_bag()],
     )
     return LoadedPackage(
         kind="deck" if kind == "deck" else "cards",
@@ -451,7 +449,7 @@ async def test_updates_mark_decks_and_cards_of_packs(
     newer = _package("cards", origin_id=pack_id, title="Lanterns", release="2.0.0")
     newer.cards[0] = replace(newer.cards[0], origin_id=other)
     _publish(repository, tmp_path, newer, "cards")
-    renamed = {"name": "My smugglers", "variant": "quick", "cards": [], "dice_bag": []}
+    renamed = {"name": "My smugglers", "variant": "quick", "cards": []}
     before = await _updates(browser)
     saved = await browser.put(f"/api/decks/{deck_id}", json=renamed)
     after = await _updates(browser)
