@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Copy, Layers, LayoutGrid, Plus, ShieldAlert } from 'lucide-vue-next'
 import type { CardCatalogItem, DieDefinition, UserDeckRecord } from '@/types/cards'
+import { api } from '@/composables/useApi'
 import { cardsService } from '@/services/cardsService'
 import { configState } from '@/store/config'
 import { usePrompt } from '@/composables/useDialogs'
@@ -30,6 +31,7 @@ const decks = ref<UserDeckRecord[]>([])
 const starterDecks = ref<UserDeckRecord[]>([])
 const dicePresets = ref<DieDefinition[]>([])
 const cards = ref<CardCatalogItem[]>([])
+const styleOptions = ref<string[]>([])
 
 const currentDeck = computed(() => decks.value.find((d) => d.id === props.deckId) ?? null)
 
@@ -55,6 +57,26 @@ function open(id: string): void {
   else router.push({ name: 'deck-edit', params: { deckId: id } })
 }
 
+async function loadStyles(): Promise<void> {
+  try {
+    const settings = await api.getSettings({ includeAvailableConstants: false })
+    styleOptions.value = (settings.image_styles_catalog || [])
+      .map((style) => String(style.name || style.id || ''))
+      .filter(Boolean)
+  } catch {
+    styleOptions.value = []
+  }
+}
+
+async function refreshCards(): Promise<void> {
+  try {
+    const cardRes = await cardsService.listCards()
+    cards.value = cardRes.cards
+  } catch {
+    // Keep existing card catalog on transient refresh errors.
+  }
+}
+
 async function loadAll(): Promise<void> {
   if (!configState.isTalewyrdEnabled) {
     loading.value = false
@@ -65,6 +87,7 @@ async function loadAll(): Promise<void> {
     const [deckRes, cardRes] = await Promise.all([
       cardsService.listDecks(),
       cardsService.listCards(),
+      loadStyles(),
     ])
     decks.value = deckRes.decks
     starterDecks.value = deckRes.starter_decks
@@ -178,8 +201,10 @@ onMounted(loadAll)
         :deck="currentDeck"
         :cards="cards"
         :dice-presets="dicePresets"
+        :style-options="styleOptions"
         @saved="onSaved"
         @deleted="onDeleted"
+        @cards-updated="refreshCards"
       />
 
       <UiEmptyState

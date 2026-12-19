@@ -10,6 +10,8 @@ import type {
   DuelAction,
   DuelListResponse,
   DuelView,
+  DeckArtJobStatus,
+  GenerateDeckImagesPayload,
   UserDeckRecord,
 } from '@/types/cards'
 
@@ -80,6 +82,23 @@ export const cardsService = {
   },
   validateDeck(payload: DeckWritePayload): Promise<DeckValidationResult> {
     return call('/decks/validate', { method: 'POST', body: JSON.stringify(payload) })
+  },
+  generateDeckImages(
+    deckId: string,
+    payload: GenerateDeckImagesPayload,
+  ): Promise<{ job: DeckArtJobStatus }> {
+    return call(`/decks/${encodeURIComponent(deckId)}/generate-images`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+  getDeckImageJob(deckId: string): Promise<{ job: DeckArtJobStatus | null }> {
+    return call(`/decks/${encodeURIComponent(deckId)}/generate-images/status`)
+  },
+  cancelDeckImageJob(deckId: string): Promise<{ job: DeckArtJobStatus | null }> {
+    return call(`/decks/${encodeURIComponent(deckId)}/generate-images/cancel`, {
+      method: 'POST',
+    })
   },
   listDuels(): Promise<DuelListResponse> {
     return call('/duels')

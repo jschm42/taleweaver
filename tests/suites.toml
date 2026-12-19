@@ -578,5 +578,6 @@ sources = [
     "backend/models/card_duel.py",
     "backend/api/routes/cards_*.py",
     "backend/api/routes/decks_api.py",
+    "backend/api/routes/deck_art_api.py",
     "backend/api/routes/duels_api.py",
 ]

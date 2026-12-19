@@ -60,6 +60,15 @@ async def build_user_card_catalog(db: AsyncSession, user: User) -> dict[str, Car
     }
     result = await db.execute(select(UserCard).where(UserCard.user_id == user.id))
     for row in result.scalars():
+        if row.card_id in BASE_SET_CARDS and (row.origin or "own") == "base":
+            base_card = BASE_SET_CARDS[row.card_id].model_copy(deep=True)
+            base_card.image_url = row.image_url
+            base_card.image_style = row.image_style
+            raw_prompt = (row.definition or {}).get("image_prompt")
+            if isinstance(raw_prompt, str) and raw_prompt.strip():
+                base_card.image_prompt = raw_prompt.strip()
+            catalog[base_card.id] = base_card
+            continue
         try:
             card = CardDefinition.model_validate(
                 {

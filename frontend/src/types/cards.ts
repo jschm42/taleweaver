@@ -283,3 +283,36 @@ export interface CardFilterState {
 }
 
 export type CardSortKey = 'cost' | 'name' | 'might' | 'endurance' | 'rarity' | 'kind'
+
+export type DeckArtQuality = 'simple' | 'advanced'
+
+export interface DeckArtCardResult {
+  card_id: string
+  card_name: string
+  status: 'generated' | 'skipped' | 'failed'
+  image_url: string | null
+  error: string | null
+}
+
+export interface DeckArtJobStatus {
+  job_id: string
+  user_id: string
+  deck_id: string
+  status: 'running' | 'completed' | 'failed' | 'cancelled'
+  total: number
+  completed: number
+  skipped: number
+  failed: number
+  current_card_id: string | null
+  current_card_name: string | null
+  results: DeckArtCardResult[]
+  error: string | null
+  started_at: string
+  finished_at: string | null
+}
+
+export interface GenerateDeckImagesPayload {
+  image_style: string | null
+  quality: DeckArtQuality
+  overwrite_existing: boolean
+}

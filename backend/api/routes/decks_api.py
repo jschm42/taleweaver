@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.api.routes import deck_art_api
 from backend.api.routes.cards_access import (
     build_user_card_catalog,
     owned_deck,
@@ -38,6 +39,7 @@ router = APIRouter(
     tags=["Talewyrd Decks"],
     dependencies=[Depends(require_talewyrd_enabled)],
 )
+router.include_router(deck_art_api.router)
 
 
 class DeckEntryPayload(BaseModel):

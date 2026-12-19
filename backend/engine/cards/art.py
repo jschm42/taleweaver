@@ -1,0 +1,163 @@
+"""Card art storage paths, prompt building, and background job state registry."""
+
+from __future__ import annotations
+
+import os
+import secrets
+from collections import OrderedDict
+from datetime import UTC, datetime
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field
+
+from backend.engine.cards.models import CardDefinition
+from backend.engine.cards.rules_text import format_keyword
+from backend.utils.image_files import local_image_file
+from backend.utils.path_security import safe_data_path, sanitize_path_component
+
+MAX_PROMPT_CHARS = 1500
+MAX_REMEMBERED_JOBS = 100
+
+
+def _now_iso() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def deck_art_dir(user_id: str) -> str:
+    """Return the validated DATA_DIR folder for a user's generated card artwork."""
+    safe_user = sanitize_path_component(user_id)
+    if not safe_user:
+        raise ValueError("Invalid user identifier.")
+    folder = safe_data_path("decks", safe_user)
+    os.makedirs(folder, exist_ok=True)
+    return folder
+
+
+def remove_card_art(user_id: str, url: Optional[str]) -> None:
+    """Delete a replaced card artwork file, strictly inside the user's own decks folder."""
+    path = local_image_file(url)
+    if not path:
+        return
+    folder = os.path.realpath(deck_art_dir(user_id))
+    real_path = os.path.realpath(path)
+    if os.path.dirname(real_path) == folder and os.path.exists(real_path):
+        os.remove(real_path)
+
+
+def card_art_prompt(card: CardDefinition) -> str:
+    """Build an illustration-only 2:3 fantasy card artwork prompt."""
+    if card.image_prompt and card.image_prompt.strip():
+        return card.image_prompt.strip()[:MAX_PROMPT_CHARS]
+    kind_label = card.kind.value.lower()
+    parts = [f"Fantasy tabletop card illustration of {card.name}, a {kind_label}"]
+    if card.flavor.strip():
+        parts.append(card.flavor.strip())
+    if card.keywords:
+        kw_list = ", ".join(format_keyword(k) for k in card.keywords)
+        parts.append(f"Visual themes: {kw_list}")
+    parts.append(
+        "Vertical 2:3 fantasy illustration, rich lighting, dramatic focal subject, "
+        "illustration only, no borders, no card frame, no text, no numbers, no letters."
+    )
+    return ". ".join(parts)[:MAX_PROMPT_CHARS]
+
+
+class CardArtItemResult(BaseModel):
+    card_id: str
+    card_name: str
+    status: Literal["generated", "skipped", "failed"]
+    image_url: Optional[str] = None
+    error: Optional[str] = None
+
+
+class DeckArtJobState(BaseModel):
+    job_id: str
+    user_id: str
+    deck_id: str
+    status: Literal["running", "completed", "failed", "cancelled"]
+    total: int
+    completed: int = 0
+    skipped: int = 0
+    failed: int = 0
+    current_card_id: Optional[str] = None
+    current_card_name: Optional[str] = None
+    results: list[CardArtItemResult] = Field(default_factory=list)
+    error: Optional[str] = None
+    started_at: str
+    finished_at: Optional[str] = None
+
+
+class DeckArtJobRegistry:
+    """Bounded in-memory registry tracking active and recent deck artwork generation jobs."""
+
+    def __init__(self, max_remembered: int = MAX_REMEMBERED_JOBS) -> None:
+        self._max_remembered = max_remembered
+        self._jobs: OrderedDict[str, DeckArtJobState] = OrderedDict()
+        self._cancelled: set[str] = set()
+
+    def create(self, user_id: str, deck_id: str, total: int) -> DeckArtJobState:
+        job_id = secrets.token_hex(8)
+        job = DeckArtJobState(
+            job_id=job_id,
+            user_id=user_id,
+            deck_id=deck_id,
+            status="running",
+            total=total,
+            started_at=_now_iso(),
+        )
+        self._jobs[job_id] = job
+        self._prune()
+        return job
+
+    def get(self, job_id: str) -> Optional[DeckArtJobState]:
+        return self._jobs.get(job_id)
+
+    def running_for_deck(self, user_id: str, deck_id: str) -> Optional[DeckArtJobState]:
+        for job in reversed(self._jobs.values()):
+            if job.user_id == user_id and job.deck_id == deck_id and job.status == "running":
+                return job
+        return None
+
+    def latest_for_deck(self, user_id: str, deck_id: str) -> Optional[DeckArtJobState]:
+        for job in reversed(self._jobs.values()):
+            if job.user_id == user_id and job.deck_id == deck_id:
+                return job
+        return None
+
+    def request_cancel(self, job_id: str) -> bool:
+        job = self._jobs.get(job_id)
+        if not job or job.status != "running":
+            return False
+        self._cancelled.add(job_id)
+        return True
+
+    def is_cancelled(self, job_id: str) -> bool:
+        return job_id in self._cancelled
+
+    def clear_cancel(self, job_id: str) -> None:
+        self._cancelled.discard(job_id)
+
+    def finish(
+        self,
+        job_id: str,
+        status: Literal["completed", "failed", "cancelled"],
+        error: Optional[str] = None,
+    ) -> Optional[DeckArtJobState]:
+        job = self._jobs.get(job_id)
+        if not job:
+            return None
+        job.status = status
+        job.current_card_id = None
+        job.current_card_name = None
+        job.error = error
+        job.finished_at = _now_iso()
+        self._cancelled.discard(job_id)
+        return job
+
+    def _prune(self) -> None:
+        while len(self._jobs) > self._max_remembered:
+            oldest_id, oldest = next(iter(self._jobs.items()))
+            if oldest.status == "running":
+                break
+            self._jobs.pop(oldest_id)
+            self._cancelled.discard(oldest_id)

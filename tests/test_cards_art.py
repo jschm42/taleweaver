@@ -1,0 +1,224 @@
+"""Unit and API tests for Talewyrd deck-wide card art generation."""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import os
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from httpx import AsyncClient
+from PIL import Image
+
+from backend.api.routes import deck_art_api
+from backend.core.auth import create_access_token
+from backend.core.config import settings
+from backend.engine.cards.art import card_art_prompt, deck_art_dir, remove_card_art
+from backend.engine.cards.base_set import BASE_SET_CARDS
+from backend.models.server_settings import SERVER_SETTINGS_ID, ServerSettings
+from backend.models.user import User
+from tests.conftest import TestSessionLocal
+
+
+@pytest.fixture(autouse=True)
+def _isolate_data_and_jobs(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(deck_art_api, "session_factory", TestSessionLocal)
+    deck_art_api.deck_art_jobs._jobs.clear()
+    deck_art_api.deck_art_jobs._cancelled.clear()
+    return tmp_path
+
+
+async def _configure_server(
+    *,
+    talewyrd_enabled: bool = True,
+    with_t2i: bool = True,
+) -> None:
+    async with TestSessionLocal() as db:
+        row = await db.get(ServerSettings, SERVER_SETTINGS_ID)
+        if row is None:
+            row = ServerSettings(id=SERVER_SETTINGS_ID)
+            db.add(row)
+        row.game_settings = {"whisper_model": "tiny", "talewyrd_enabled": talewyrd_enabled}
+        row.t2i_settings = (
+            {"provider": "ollama", "simple_model_provider": "ollama", "simple_model": "flux"}
+            if with_t2i
+            else None
+        )
+        row.image_styles_catalog = [
+            {"id": "ink", "name": "Dark Ink", "instruction": "dark fantasy ink illustration"}
+        ]
+        await db.commit()
+
+
+async def _auth_headers(username: str) -> tuple[str, dict[str, str]]:
+    async with TestSessionLocal() as db:
+        user = User(username=username, hashed_password="x", role="user")
+        db.add(user)
+        await db.commit()
+        await db.refresh(user)
+        user_id = user.id
+    return user_id, {"Authorization": f"Bearer {create_access_token(data={'sub': username})}"}
+
+
+def _png() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (4, 4), (200, 120, 40)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_card_art_prompt_and_path_containment(tmp_path):
+    # Arrange
+    card = next(iter(BASE_SET_CARDS.values()))
+    prompt = card_art_prompt(card)
+    assert card.name in prompt
+    assert "no text" in prompt.lower()
+
+    folder = deck_art_dir("user-abc")
+    own_file = os.path.join(folder, "old.png")
+    with open(own_file, "wb") as f:
+        f.write(_png())
+
+    outside = tmp_path / "outside.png"
+    outside.write_bytes(_png())
+
+    # Act & Assert
+    remove_card_art("user-abc", "/data/decks/user-abc/old.png")
+    assert not os.path.exists(own_file)
+
+    remove_card_art("user-abc", "/data/outside.png")
+    assert outside.exists()
+
+
+@pytest.mark.asyncio
+async def test_deck_image_generation_requires_t2i_and_flag(client: AsyncClient):
+    # Arrange: disabled flag -> 403
+    await _configure_server(talewyrd_enabled=False, with_t2i=True)
+    _, headers = await _auth_headers("art_flag_user")
+    assert (
+        await client.post("/api/decks/missing/generate-images", json={}, headers=headers)
+    ).status_code == 403
+
+    # Enabled without T2I -> 400
+    await _configure_server(talewyrd_enabled=True, with_t2i=False)
+    clone = await client.post("/api/decks/from-starter/STARTER_EMBER_QUICK", headers=headers)
+    assert clone.status_code == 201
+    deck_id = clone.json()["id"]
+
+    resp = await client.post(
+        f"/api/decks/{deck_id}/generate-images",
+        json={"quality": "simple"},
+        headers=headers,
+    )
+    assert resp.status_code == 400
+
+
+async def _wait_for_job(client: AsyncClient, deck_id: str, headers: dict[str, str]) -> dict:
+    job = {}
+    for _ in range(30):
+        await asyncio.sleep(0.02)
+        resp = await client.get(f"/api/decks/{deck_id}/generate-images/status", headers=headers)
+        job = resp.json()["job"]
+        if job["status"] != "running":
+            return job
+    return job
+
+
+@pytest.mark.asyncio
+async def test_deck_image_generation_job_deduplicates_skips_and_overwrites(
+    client: AsyncClient, tmp_path
+):
+    # Arrange
+    await _configure_server(talewyrd_enabled=True, with_t2i=True)
+    user_id, headers = await _auth_headers("art_owner")
+    _, other_headers = await _auth_headers("art_other")
+
+    created = await client.post(
+        "/api/decks",
+        json={
+            "name": "Tiny Art Deck",
+            "variant": "quick",
+            "cards": [
+                {"card_id": "CINDER_SPRITE", "count": 2},
+                {"card_id": "SPARK_BOLT", "count": 1},
+            ],
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201
+    deck_id = created.json()["id"]
+
+    # Owner check
+    assert (
+        await client.post(f"/api/decks/{deck_id}/generate-images", json={}, headers=other_headers)
+    ).status_code == 404
+
+    counter = {"n": 0}
+
+    async def fake_generate(**kwargs):
+        counter["n"] += 1
+        rel = f"decks/{user_id}/card_{counter['n']}.png"
+        full = tmp_path / rel
+        full.parent.mkdir(parents=True, exist_ok=True)
+        full.write_bytes(_png())
+        return f"/data/{rel}"
+
+    # Act 1: generates exactly 2 unique cards (deduplicates CINDER_SPRITE x2)
+    with patch(
+        "backend.api.routes.deck_art_api.MediaEngine.generate_entity_image",
+        new=AsyncMock(side_effect=fake_generate),
+    ):
+        start_resp = await client.post(
+            f"/api/decks/{deck_id}/generate-images",
+            json={"image_style": "Dark Ink", "quality": "simple", "overwrite_existing": False},
+            headers=headers,
+        )
+        assert start_resp.status_code == 202
+        job = await _wait_for_job(client, deck_id, headers)
+
+    assert (job["status"], job["total"], job["completed"], job["skipped"], job["failed"]) == (
+        "completed",
+        2,
+        2,
+        0,
+        0,
+    )
+
+    # Base card rules stay authoritative & readonly, with overlaid image_url/image_style
+    cinder = (await client.get("/api/cards/CINDER_SPRITE", headers=headers)).json()
+    assert cinder["readonly"] is True
+    assert cinder["definition"]["name"] == "Cinder Sprite"
+    assert cinder["definition"]["image_style"] == "Dark Ink"
+    assert cinder["definition"]["image_url"].startswith(f"/data/decks/{user_id}/")
+    old_cinder_file = tmp_path / cinder["definition"]["image_url"].removeprefix("/data/")
+    assert old_cinder_file.exists()
+
+    # Act 2: without overwrite, both cards are skipped
+    with patch(
+        "backend.api.routes.deck_art_api.MediaEngine.generate_entity_image",
+        new=AsyncMock(side_effect=fake_generate),
+    ) as mock_gen:
+        await client.post(
+            f"/api/decks/{deck_id}/generate-images",
+            json={"overwrite_existing": False},
+            headers=headers,
+        )
+        job2 = await _wait_for_job(client, deck_id, headers)
+        assert mock_gen.await_count == 0
+    assert (job2["skipped"], job2["completed"]) == (2, 0)
+
+    # Act 3: with overwrite=True, both cards are redrawn and old file is cleaned up
+    with patch(
+        "backend.api.routes.deck_art_api.MediaEngine.generate_entity_image",
+        new=AsyncMock(side_effect=fake_generate),
+    ) as mock_gen:
+        await client.post(
+            f"/api/decks/{deck_id}/generate-images",
+            json={"overwrite_existing": True},
+            headers=headers,
+        )
+        job3 = await _wait_for_job(client, deck_id, headers)
+        assert mock_gen.await_count == 2
+    assert job3["completed"] == 2
+    assert not old_cinder_file.exists()

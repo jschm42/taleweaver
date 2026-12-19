@@ -22,17 +22,20 @@ import UiSaveBar from '@/components/ui/UiSaveBar.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiTextarea from '@/components/ui/UiTextarea.vue'
 import CardTile from '@/components/cards/CardTile.vue'
+import DeckArtPanel from '@/components/cards/DeckArtPanel.vue'
 import DeckCurveCharts from '@/components/cards/DeckCurveCharts.vue'
 
 const props = defineProps<{
   deck: UserDeckRecord
   cards: CardCatalogItem[]
   dicePresets: DieDefinition[]
+  styleOptions: string[]
 }>()
 
 const emit = defineEmits<{
   (e: 'saved', deck: UserDeckRecord): void
   (e: 'deleted', deckId: string): void
+  (e: 'cardsUpdated'): void
 }>()
 
 const confirm = useConfirm()
@@ -240,6 +243,15 @@ async function remove(): Promise<void> {
       </div>
     </UiCard>
 
+    <DeckArtPanel
+      v-model:image-style="draft.image_style"
+      :deck-id="deck.id"
+      :cards="draft.cards"
+      :catalog="cards"
+      :style-options="styleOptions"
+      @cards-updated="emit('cardsUpdated')"
+    />
+
     <DeckCurveCharts :validation="liveValidation" />
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -285,13 +297,21 @@ async function remove(): Promise<void> {
               :key="entry.card_id"
               class="flex items-center justify-between gap-2 rounded-md border border-wb-line bg-wb-surface px-2.5 py-1.5"
             >
-              <div class="min-w-0">
-                <div class="wb-label text-wb-text truncate">
-                  {{ entry.item?.definition.name || entry.card_id }}
-                </div>
-                <div class="wb-hint text-wb-muted">
-                  {{ entry.item?.definition.cost ?? '?' }} Ember &middot;
-                  {{ entry.item?.definition.kind.toLowerCase() || 'card' }}
+              <div class="flex items-center gap-2.5 min-w-0">
+                <img
+                  v-if="entry.item?.definition.image_url"
+                  :src="entry.item.definition.image_url"
+                  :alt="entry.item.definition.name"
+                  class="w-8 h-11 rounded-md object-cover border border-wb-line shrink-0"
+                />
+                <div class="min-w-0">
+                  <div class="wb-label text-wb-text truncate">
+                    {{ entry.item?.definition.name || entry.card_id }}
+                  </div>
+                  <div class="wb-hint text-wb-muted">
+                    {{ entry.item?.definition.cost ?? '?' }} Ember &middot;
+                    {{ entry.item?.definition.kind.toLowerCase() || 'card' }}
+                  </div>
                 </div>
               </div>
               <div class="flex items-center gap-1 shrink-0">
