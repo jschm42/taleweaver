@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Flame, Shield, Sparkles, Swords, Wand2, Bookmark } from 'lucide-vue-next'
+import { Bookmark, Flame, Shield, Sparkles, Swords, Wand2 } from 'lucide-vue-next'
 import type { CardDefinition } from '@/types/cards'
+import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import UiBadge, { type BadgeTone } from '@/components/ui/UiBadge.vue'
 
 const props = withDefaults(
@@ -20,6 +21,11 @@ const RARITY_TONE: Record<string, BadgeTone> = {
   LEGENDARY: 'warn',
 }
 
+const artUrl = computed(() => {
+  const raw = props.card.image_url
+  return raw && hasRenderableImagePath(raw) ? getImageUrl(raw) : ''
+})
+
 const kindIcon = computed(() => {
   if (props.card.kind === 'TRICK') return Wand2
   if (props.card.kind === 'SEAL') return Bookmark
@@ -32,11 +38,21 @@ const kindLabel = computed(() => {
   return 'Fighter'
 })
 
-const paddingClass = computed(() => {
-  if (props.size === 'sm') return 'p-2.5 gap-1.5'
-  if (props.size === 'lg') return 'p-4 gap-3'
-  return 'p-3 gap-2'
+const topPadClass = computed(() => {
+  if (props.size === 'sm') return 'px-2 pt-2 pb-6'
+  if (props.size === 'lg') return 'px-4 pt-3.5 pb-10'
+  return 'px-3 pt-2.5 pb-8'
 })
+
+const bottomPadClass = computed(() => {
+  if (props.size === 'sm') return 'px-2.5 pb-2.5 pt-14 gap-1'
+  if (props.size === 'lg') return 'px-4 pb-4 pt-24 gap-2'
+  return 'px-3 pb-3 pt-20 gap-1.5'
+})
+
+const visibleKeywords = computed(() =>
+  props.size === 'sm' ? props.card.keywords.slice(0, 2) : props.card.keywords,
+)
 
 function formatKeyword(raw: string): string {
   const [name, value] = raw.split(':', 2)
@@ -47,27 +63,35 @@ function formatKeyword(raw: string): string {
 
 <template>
   <div
-    class="rounded-xl border border-wb-line bg-wb-surface flex flex-col transition-colors text-left"
-    :class="[
-      paddingClass,
-      interactive ? 'cursor-pointer hover:border-wb-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wb-accent' : '',
-    ]"
+    class="group relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-wb-line bg-wb-raised text-left transition-colors"
+    :class="
+      interactive
+        ? 'cursor-pointer hover:border-wb-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wb-accent'
+        : ''
+    "
   >
-    <div class="flex items-start justify-between gap-2">
-      <div class="min-w-0">
-        <div class="flex items-center gap-1.5 text-wb-muted wb-hint">
-          <component :is="kindIcon" class="w-3.5 h-3.5 shrink-0" />
-          <span>{{ kindLabel }}</span>
-        </div>
-        <div
-          class="text-wb-text font-semibold truncate"
-          :class="size === 'sm' ? 'wb-label' : size === 'lg' ? 'wb-heading' : 'wb-subheading'"
-        >
-          {{ card.name }}
-        </div>
+    <img
+      v-if="artUrl"
+      :src="artUrl"
+      :alt="card.name"
+      loading="lazy"
+      class="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-300"
+      :class="interactive ? 'group-hover:scale-105' : ''"
+    />
+    <span v-else class="absolute inset-0 flex items-start justify-center pt-[28%]">
+      <Sparkles class="h-10 w-10 text-wb-faint" />
+    </span>
+
+    <div
+      class="wb-on-image absolute inset-x-0 top-0 flex items-start justify-between gap-2 bg-gradient-to-b from-wb-canvas/80 via-wb-canvas/35 to-transparent"
+      :class="topPadClass"
+    >
+      <div class="flex items-center gap-1 text-wb-strong wb-hint">
+        <component :is="kindIcon" class="w-3.5 h-3.5 shrink-0" />
+        <span>{{ kindLabel }}</span>
       </div>
       <span
-        class="inline-flex items-center gap-0.5 rounded-md bg-wb-accent-soft text-wb-accent px-2 py-0.5 wb-label shrink-0"
+        class="inline-flex items-center gap-0.5 rounded-md border border-wb-line bg-wb-canvas/85 text-wb-accent px-2 py-0.5 wb-label shrink-0"
         aria-label="Ember cost"
       >
         <Flame class="w-3.5 h-3.5" />
@@ -76,49 +100,48 @@ function formatKeyword(raw: string): string {
     </div>
 
     <div
-      v-if="size !== 'sm'"
-      class="aspect-[3/2] rounded-md border border-wb-line bg-wb-canvas flex items-center justify-center overflow-hidden"
+      class="wb-on-image absolute inset-x-0 bottom-0 flex flex-col bg-gradient-to-t from-wb-canvas via-wb-canvas/85 to-transparent"
+      :class="bottomPadClass"
     >
-      <img
-        v-if="card.image_url"
-        :src="card.image_url"
-        :alt="card.name"
-        class="w-full h-full object-cover"
-      />
-      <Sparkles v-else class="w-6 h-6 text-wb-muted" />
-    </div>
+      <div
+        class="text-wb-strong font-semibold truncate"
+        :class="size === 'sm' ? 'wb-label' : size === 'lg' ? 'wb-heading' : 'wb-subheading'"
+      >
+        {{ card.name }}
+      </div>
 
-    <div v-if="card.keywords.length > 0" class="flex flex-wrap gap-1">
-      <UiBadge v-for="kw in card.keywords" :key="kw" tone="info">
-        {{ formatKeyword(kw) }}
-      </UiBadge>
-    </div>
+      <div v-if="visibleKeywords.length > 0" class="flex flex-wrap gap-1">
+        <UiBadge v-for="kw in visibleKeywords" :key="kw" tone="info">
+          {{ formatKeyword(kw) }}
+        </UiBadge>
+      </div>
 
-    <p
-      v-if="card.rules_text"
-      class="text-wb-muted flex-1"
-      :class="size === 'sm' ? 'wb-hint line-clamp-2' : 'wb-body line-clamp-3'"
-    >
-      {{ card.rules_text }}
-    </p>
+      <p
+        v-if="card.rules_text"
+        class="text-wb-muted"
+        :class="size === 'lg' ? 'wb-body line-clamp-3' : 'wb-hint line-clamp-2'"
+      >
+        {{ card.rules_text }}
+      </p>
 
-    <div class="flex items-center justify-between gap-2 pt-1 border-t border-wb-line">
-      <UiBadge :tone="RARITY_TONE[card.rarity] || 'neutral'">
-        {{ card.rarity.charAt(0) + card.rarity.slice(1).toLowerCase() }}
-      </UiBadge>
-      <div v-if="card.kind === 'FIGHTER'" class="flex items-center gap-2 wb-label text-wb-text">
-        <span class="inline-flex items-center gap-0.5" aria-label="Might">
-          <Swords class="w-3.5 h-3.5 text-wb-warn" />
-          {{ card.might }}
-        </span>
-        <span class="inline-flex items-center gap-0.5" aria-label="Endurance">
-          <Shield class="w-3.5 h-3.5 text-wb-info" />
-          {{ card.endurance }}
+      <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-wb-line">
+        <UiBadge :tone="RARITY_TONE[card.rarity] || 'neutral'">
+          {{ card.rarity.charAt(0) + card.rarity.slice(1).toLowerCase() }}
+        </UiBadge>
+        <div v-if="card.kind === 'FIGHTER'" class="flex items-center gap-2 wb-label text-wb-strong">
+          <span class="inline-flex items-center gap-0.5" aria-label="Might">
+            <Swords class="w-3.5 h-3.5 text-wb-warn" />
+            {{ card.might }}
+          </span>
+          <span class="inline-flex items-center gap-0.5" aria-label="Endurance">
+            <Shield class="w-3.5 h-3.5 text-wb-info" />
+            {{ card.endurance }}
+          </span>
+        </div>
+        <span v-else-if="card.kind === 'SEAL'" class="wb-hint text-wb-muted">
+          {{ card.duration ? `${card.duration}t` : 'Permanent' }}
         </span>
       </div>
-      <span v-else-if="card.kind === 'SEAL'" class="wb-hint text-wb-muted">
-        {{ card.duration ? `${card.duration}t` : 'Permanent' }}
-      </span>
     </div>
   </div>
 </template>

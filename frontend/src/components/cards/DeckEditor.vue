@@ -260,7 +260,7 @@ async function remove(): Promise<void> {
           <UiInput v-model="poolSearch" placeholder="Search cards..." class="sm:col-span-2" />
           <UiSelect v-model="poolKind" :options="KIND_OPTIONS" />
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[540px] overflow-y-auto pr-1">
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[540px] overflow-y-auto pr-1">
           <div
             v-for="item in filteredPool"
             :key="item.id"

@@ -14,7 +14,6 @@ import { ARENA_FONT, COLORS } from '@/components/game/combat/arena/palette'
 import { formatShortKeyword, type TalewyrdFighterData } from './types'
 
 const RADIUS = 12
-const ART_RATIO = 0.56
 const BAR_REDRAW_EPS = 0.005
 
 /** PixiJS v8 playing-card widget representing a Fighter standing on one of the three paths. */
@@ -31,6 +30,7 @@ export class TalewyrdFighterCard extends Container {
   private readonly frame = new Graphics()
   private readonly artBg = new Graphics()
   private readonly artMask = new Graphics()
+  private readonly artFade = new Graphics()
   private readonly flash = new Graphics()
   private readonly bars = new Graphics()
   private readonly dieBadgeBg = new Graphics()
@@ -43,6 +43,7 @@ export class TalewyrdFighterCard extends Container {
   private artSprite: Sprite | null = null
   private artUrl: string | null = null
   private frameGradient: FillGradient | null = null
+  private artFadeGradient: FillGradient | null = null
 
   constructor(data: TalewyrdFighterData, width: number, height: number) {
     super()
@@ -62,7 +63,13 @@ export class TalewyrdFighterCard extends Container {
 
     this.nameText = new Text({
       text: '',
-      style: { fontFamily: ARENA_FONT, fontSize: 13, fill: COLORS.white, padding: 2 },
+      style: {
+        fontFamily: ARENA_FONT,
+        fontSize: 13,
+        fill: COLORS.white,
+        stroke: { color: COLORS.ink, width: 3 },
+        padding: 3,
+      },
     })
     this.nameText.anchor.set(0.5, 0)
 
@@ -120,6 +127,7 @@ export class TalewyrdFighterCard extends Container {
       this.artBg,
       this.placeholder,
       this.artMask,
+      this.artFade,
       this.bars,
       this.nameText,
       this.keywordText,
@@ -195,6 +203,8 @@ export class TalewyrdFighterCard extends Container {
     this.glow.filters = null
     this.frameGradient?.destroy()
     this.frameGradient = null
+    this.artFadeGradient?.destroy()
+    this.artFadeGradient = null
     if (this.artSprite) {
       this.artSprite.mask = null
       this.artSprite.destroy()
@@ -236,14 +246,28 @@ export class TalewyrdFighterCard extends Container {
 
   private fitArt(): void {
     if (!this.artSprite) return
-    const pad = 6
-    const aw = Math.max(10, this.cardWidth - pad * 2)
-    const ah = Math.max(10, this.cardHeight * ART_RATIO)
+    const aw = Math.max(10, this.cardWidth - 4)
+    const ah = Math.max(10, this.cardHeight - 4)
     const tex = this.artSprite.texture
     const scale = Math.max(aw / Math.max(1, tex.width), ah / Math.max(1, tex.height))
     this.artSprite.scale.set(scale)
-    this.artSprite.anchor.set(0.5)
-    this.artSprite.position.set(0, -this.cardHeight / 2 + pad + ah / 2)
+    this.artSprite.anchor.set(0.5, 0.35)
+    this.artSprite.position.set(0, -this.cardHeight / 2 + ah * 0.35 + 2)
+  }
+
+  private rebuildArtFadeGradient(): FillGradient {
+    this.artFadeGradient?.destroy()
+    this.artFadeGradient = new FillGradient({
+      type: 'linear',
+      start: { x: 0, y: 0 },
+      end: { x: 0, y: 1 },
+      colorStops: [
+        { offset: 0, color: 'rgba(10, 15, 28, 0)' },
+        { offset: 0.42, color: 'rgba(10, 15, 28, 0.72)' },
+        { offset: 1, color: 'rgba(10, 15, 28, 0.96)' },
+      ],
+    })
+    return this.artFadeGradient
   }
 
   private rebuildFrameGradient(): FillGradient {
@@ -266,7 +290,6 @@ export class TalewyrdFighterCard extends Container {
     const h = this.cardHeight
     const hw = w / 2
     const hh = h / 2
-    const pad = 6
     const sideColor = this.data.side === 'player' ? COLORS.player : COLORS.enemy
     const glowColor = this.data.isDieTarget || this.data.attackDieValue !== null ? COLORS.gold : sideColor
 
@@ -280,18 +303,23 @@ export class TalewyrdFighterCard extends Container {
       .fill(gradient)
       .stroke({ width: this.data.isDieTarget ? 3 : 2, color: glowColor })
 
-    const ah = h * ART_RATIO
-    const aw = w - pad * 2
-    this.artBg.clear().roundRect(-aw / 2, -hh + pad, aw, ah, 8).fill({ color: COLORS.ink, alpha: 0.7 })
-    this.artMask.clear().roundRect(-aw / 2, -hh + pad, aw, ah, 8).fill({ color: COLORS.white })
-    this.placeholder.position.set(0, -hh + pad + ah / 2)
+    const innerW = w - 4
+    const innerH = h - 4
+    this.artBg.clear().roundRect(-innerW / 2, -innerH / 2, innerW, innerH, RADIUS - 2).fill({ color: COLORS.ink, alpha: 0.7 })
+    this.artMask.clear().roundRect(-innerW / 2, -innerH / 2, innerW, innerH, RADIUS - 2).fill({ color: COLORS.white })
+    const fadeH = innerH * 0.62
+    this.artFade
+      .clear()
+      .roundRect(-innerW / 2, hh - 2 - fadeH, innerW, fadeH, RADIUS - 2)
+      .fill(this.rebuildArtFadeGradient())
+    this.placeholder.position.set(0, -hh + innerH * 0.36)
     this.fitArt()
 
     this.nameText.text = this.data.name.length > 15 ? `${this.data.name.slice(0, 14)}…` : this.data.name
-    this.nameText.position.set(0, -hh + pad + ah + 5)
+    this.nameText.position.set(0, hh - 64)
 
     this.keywordText.text = this.data.keywords.slice(0, 2).map(formatShortKeyword).join(' · ')
-    this.keywordText.position.set(0, -hh + pad + ah + 22)
+    this.keywordText.position.set(0, hh - 46)
 
     this.drawBarsAndStats()
     this.drawDieBadge()

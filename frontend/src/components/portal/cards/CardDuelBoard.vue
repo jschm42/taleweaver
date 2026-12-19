@@ -430,41 +430,42 @@ function submitRemark(): void {
           v-for="(card, idx) in match.you.hand"
           :key="`${card.id}-${idx}`"
           type="button"
-          class="min-w-[144px] max-w-[168px] shrink-0 rounded-xl border p-2 text-left transition-all flex flex-col gap-1"
+          class="w-[120px] sm:w-[132px] aspect-[2/3] shrink-0 relative overflow-hidden rounded-xl border text-left transition-all bg-slate-900"
           :class="[
             selectedHandIndex === idx
-              ? 'border-emerald-400 bg-emerald-500/15 -translate-y-1'
+              ? 'border-emerald-400 -translate-y-1 ring-2 ring-emerald-400/50'
               : !locked && card.cost <= match.you.ember
-                ? 'border-amber-300/50 bg-slate-900 hover:border-amber-300 hover:-translate-y-0.5 cursor-pointer'
-                : 'border-slate-800 bg-slate-950/70 opacity-55 cursor-not-allowed',
+                ? 'border-amber-300/55 hover:border-amber-300 hover:-translate-y-1 cursor-pointer'
+                : 'border-slate-800 opacity-55 cursor-not-allowed',
           ]"
           :disabled="locked || card.cost > match.you.ember"
           @click="selectHandCard(idx, card)"
         >
-          <div class="flex items-start justify-between gap-1">
-            <span class="text-xs font-bold text-white leading-tight truncate">{{ card.name }}</span>
-            <span class="inline-flex items-center gap-0.5 rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-bold text-amber-300 shrink-0">
+          <img
+            v-if="cardArtUrl(card.image_url)"
+            :src="cardArtUrl(card.image_url)!"
+            :alt="card.name"
+            class="absolute inset-0 w-full h-full object-cover object-top"
+          />
+          <div class="absolute inset-x-0 top-0 flex items-center justify-between gap-1 bg-gradient-to-b from-slate-950/85 via-slate-950/40 to-transparent px-2 pt-1.5 pb-4">
+            <span class="text-[10px] font-semibold uppercase text-slate-200">{{ card.kind }}</span>
+            <span class="inline-flex items-center gap-0.5 rounded bg-slate-950/85 border border-amber-300/35 px-1.5 py-0.5 text-[11px] font-bold text-amber-300 shrink-0">
               <Flame class="w-3 h-3" />{{ card.cost }}
             </span>
           </div>
-          <div
-            v-if="cardArtUrl(card.image_url)"
-            class="h-16 w-full rounded-md overflow-hidden border border-white/10 bg-slate-950/80"
-          >
-            <img
-              :src="cardArtUrl(card.image_url)!"
-              :alt="card.name"
-              class="w-full h-full object-cover"
-            />
-          </div>
-          <p class="text-[11px] text-slate-300 leading-snug line-clamp-2 flex-1">
-            {{ card.rules_text }}
-          </p>
-          <div class="flex items-center justify-between text-[11px] pt-0.5 border-t border-white/10">
-            <span class="text-slate-400">{{ card.kind }}</span>
-            <span v-if="card.kind === 'FIGHTER'" class="font-semibold text-slate-100">
-              {{ card.might }} / {{ card.endurance }}
-            </span>
+          <div class="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent px-2 pb-2 pt-12">
+            <span class="text-xs font-bold text-white leading-tight truncate">{{ card.name }}</span>
+            <p class="text-[10px] text-slate-300 leading-snug line-clamp-2">
+              {{ card.rules_text }}
+            </p>
+            <div class="flex items-center justify-between text-[11px] pt-1 mt-0.5 border-t border-white/15">
+              <span class="text-slate-400 text-[10px]">
+                {{ card.kind === 'SEAL' ? (card.duration ? `${card.duration}t` : 'Perm.') : '' }}
+              </span>
+              <span v-if="card.kind === 'FIGHTER'" class="font-bold text-slate-100">
+                {{ card.might }} / {{ card.endurance }}
+              </span>
+            </div>
           </div>
         </button>
       </div>
@@ -532,25 +533,23 @@ function submitRemark(): void {
     <Teleport to="body">
       <div
         v-if="hoverInfo && hoverCardDef"
-        class="fixed z-[260] pointer-events-none max-w-[230px] rounded-xl border border-amber-300/35 bg-slate-950/95 p-2.5 shadow-2xl text-xs text-slate-200 space-y-1"
+        class="fixed z-[260] pointer-events-none w-[210px] aspect-[2/3] overflow-hidden rounded-xl border border-amber-300/40 bg-slate-950 shadow-2xl text-xs text-slate-200"
         :style="{ left: `${hoverInfo.x}px`, top: `${hoverInfo.y}px` }"
       >
-        <div
+        <img
           v-if="cardArtUrl(hoverCardDef.image_url)"
-          class="w-full aspect-[3/2] rounded-lg overflow-hidden border border-white/10 bg-slate-900 mb-1"
-        >
-          <img
-            :src="cardArtUrl(hoverCardDef.image_url)!"
-            :alt="hoverInfo.fighter.name"
-            class="w-full h-full object-cover"
-          />
+          :src="cardArtUrl(hoverCardDef.image_url)!"
+          :alt="hoverInfo.fighter.name"
+          class="absolute inset-0 w-full h-full object-cover object-top"
+        />
+        <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent px-3 pb-3 pt-20 space-y-1">
+          <div class="font-bold text-white text-sm leading-tight">{{ hoverInfo.fighter.name }}</div>
+          <div class="text-amber-300 font-semibold">
+            Might {{ hoverInfo.fighter.might + hoverInfo.fighter.mightBonus }} &middot;
+            Endurance {{ hoverInfo.fighter.endurance }}/{{ hoverInfo.fighter.maxEndurance }}
+          </div>
+          <p class="text-[11px] text-slate-300 leading-snug">{{ hoverCardDef.rules_text }}</p>
         </div>
-        <div class="font-bold text-white">{{ hoverInfo.fighter.name }}</div>
-        <div class="text-amber-300 font-semibold">
-          Might {{ hoverInfo.fighter.might + hoverInfo.fighter.mightBonus }} &middot;
-          Endurance {{ hoverInfo.fighter.endurance }}/{{ hoverInfo.fighter.maxEndurance }}
-        </div>
-        <p class="text-[11px] text-slate-300 leading-snug">{{ hoverCardDef.rules_text }}</p>
       </div>
     </Teleport>
   </div>

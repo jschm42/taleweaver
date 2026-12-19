@@ -20,7 +20,7 @@ import type { TalewyrdBoardSnapshot, TalewyrdFighterData } from './types'
 
 const PATH_NAMES = ['LEFT', 'MIDDLE', 'RIGHT']
 const NUM_PATHS = 3
-const CARD_RATIO = 0.72
+const CARD_RATIO = 0.67
 
 function slotKey(side: DuelSide, path: number): string {
   return `${side}:${path}`
