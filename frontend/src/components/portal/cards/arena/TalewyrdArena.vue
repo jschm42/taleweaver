@@ -1,0 +1,254 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { applySkinColors } from '@/components/game/combat/arena/palette'
+import { CombatSounds } from '@/components/game/combat/combatSounds'
+import type { DuelLogEntry, DuelSide, DuelView, FighterInstance, RolledDie } from '@/types/cards'
+import { TalewyrdBoardRenderer } from './TalewyrdBoardRenderer'
+import { TalewyrdEventPlayer } from './TalewyrdEventPlayer'
+import type { TalewyrdBoardSnapshot, TalewyrdFighterData } from './types'
+
+const EVENT_TIMEOUT_MS = 9000
+
+const props = defineProps<{
+  duel: DuelView
+  summonHighlight: boolean
+  selectedDie: RolledDie | null
+  fast?: boolean
+  reducedMotion?: boolean
+}>()
+
+const emit = defineEmits<{
+  pathClick: [side: DuelSide, path: number]
+  revealed: [count: number]
+  playing: [isPlaying: boolean]
+  hover: [fighter: TalewyrdFighterData | null, event: MouseEvent | null]
+}>()
+
+const host = ref<HTMLElement | null>(null)
+const failed = ref(false)
+const bubble = ref<{ name: string; line: string; x: number; y: number } | null>(null)
+const sounds = new CombatSounds()
+
+let renderer: TalewyrdBoardRenderer | null = null
+let player: TalewyrdEventPlayer | null = null
+let ready = false
+let seenCount = 0
+let playing = false
+const queue: DuelLogEntry[] = []
+
+function canFighterAttack(f: FighterInstance | null): boolean {
+  if (!f || f.attack_die_index !== null) return false
+  return (
+    f.played_on_round < props.duel.match.round_number ||
+    f.keywords.some((k) => k.startsWith('SWIFT'))
+  )
+}
+
+function toFighterData(
+  f: FighterInstance | null,
+  side: DuelSide,
+  rolledDice: RolledDie[],
+): TalewyrdFighterData | null {
+  if (!f) return null
+  const cardDef = props.duel.match.card_catalog[f.card_id]
+  const die = f.attack_die_index !== null ? rolledDice[f.attack_die_index] : null
+  const dieVal = die ? (die.resolved_value ?? (typeof die.raw_value === 'number' ? die.raw_value : null)) : null
+  const canAtk = canFighterAttack(f)
+  return {
+    uid: f.uid,
+    cardId: f.card_id,
+    name: f.name,
+    imageUrl: cardDef?.image_url ?? null,
+    path: f.path,
+    side,
+    might: f.might,
+    mightBonus: f.might_bonus,
+    endurance: f.endurance,
+    maxEndurance: f.max_endurance,
+    keywords: f.keywords,
+    attackDieValue: dieVal,
+    canAttack: canAtk,
+    isDieTarget: side === 'player' && Boolean(props.selectedDie) && canAtk,
+  }
+}
+
+function buildSnapshot(): TalewyrdBoardSnapshot {
+  const m = props.duel.match
+  return {
+    variant: m.variant,
+    roundNumber: m.round_number,
+    activeSide: m.active_side,
+    phase: m.phase,
+    winner: m.winner,
+    playerHero: {
+      side: 'player',
+      name: `You (${m.you.deck_name})`,
+      portraitUrl: null,
+      vitality: m.you.vitality,
+      maxVitality: m.you.max_vitality,
+      ember: m.you.ember,
+      deckCount: m.you.deck_count,
+      handCount: m.you.hand_count,
+      seals: m.you.seals,
+    },
+    opponentHero: {
+      side: 'opponent',
+      name: props.duel.opponent_name,
+      portraitUrl: props.duel.opponent_portrait,
+      vitality: m.opponent.vitality,
+      maxVitality: m.opponent.max_vitality,
+      ember: m.opponent.ember,
+      deckCount: m.opponent.deck_count,
+      handCount: m.opponent.hand_count,
+      seals: m.opponent.seals,
+    },
+    playerPaths: m.you.paths.map((f) => toFighterData(f, 'player', m.you.rolled_dice)),
+    opponentPaths: m.opponent.paths.map((f) => toFighterData(f, 'opponent', m.opponent.rolled_dice)),
+    summonHighlight: props.summonHighlight,
+    attackDieHighlight: Boolean(props.selectedDie),
+  }
+}
+
+async function speak(line: string): Promise<void> {
+  if (!renderer) return
+  const anchor = renderer.heroTop('opponent')
+  const x = Math.min(Math.max(anchor.x, 140), Math.max(140, renderer.width - 140))
+  bubble.value = { name: props.duel.opponent_name, line, x, y: Math.max(88, anchor.y + 52) }
+  try {
+    await renderer.tween.wait(Math.min(4600, 1600 + line.length * 40))
+  } finally {
+    bubble.value = null
+  }
+}
+
+function applySpeed(): void {
+  if (!renderer?.tween) return
+  renderer.tween.speed = props.reducedMotion ? 6 : props.fast ? 3 : 1
+  renderer.calm = Boolean(props.reducedMotion)
+}
+
+async function withTimeout(task: Promise<void>): Promise<void> {
+  let timer = 0
+  const timedOut = await Promise.race([
+    task.then(() => false),
+    new Promise<boolean>((resolve) => {
+      timer = window.setTimeout(() => resolve(true), EVENT_TIMEOUT_MS)
+    }),
+  ])
+  window.clearTimeout(timer)
+  if (timedOut) renderer?.tween.finishAll()
+}
+
+async function drainQueue(): Promise<void> {
+  if (playing || !player || !renderer) return
+  playing = true
+  emit('playing', true)
+  while (queue.length > 0 && player) {
+    const entry = queue[0]
+    emit('revealed', seenCount - queue.length + 1)
+    try {
+      if (!document.hidden) await withTimeout(player.play(entry))
+    } catch (err) {
+      console.warn('Talewyrd animation failed', err)
+    }
+    queue.shift()
+  }
+  playing = false
+  renderer?.sync(buildSnapshot(), true)
+  emit('revealed', seenCount)
+  emit('playing', false)
+}
+
+function onLogChange(): void {
+  const logs = props.duel.match.log
+  if (!ready || failed.value) {
+    seenCount = logs.length
+    emit('revealed', seenCount)
+    return
+  }
+  if (logs.length < seenCount) {
+    queue.length = 0
+    seenCount = logs.length
+    renderer?.sync(buildSnapshot(), true)
+    emit('revealed', seenCount)
+    return
+  }
+  if (logs.length === seenCount) return
+  queue.push(...logs.slice(seenCount))
+  seenCount = logs.length
+  if (!playing) void drainQueue()
+}
+
+watch(() => props.duel.match.log.length, onLogChange)
+watch(
+  () => [props.summonHighlight, props.selectedDie, props.duel.match.you.ember, props.duel.match.you.paths],
+  () => {
+    if (ready && !playing) renderer?.sync(buildSnapshot(), true)
+  },
+  { deep: true },
+)
+watch(() => [props.fast, props.reducedMotion], applySpeed)
+
+onMounted(async () => {
+  sounds.preload()
+  if (host.value) applySkinColors(host.value)
+  renderer = new TalewyrdBoardRenderer()
+  renderer.onPathClick = (side, path) => emit('pathClick', side, path)
+  renderer.onHover = (fighter, event) => emit('hover', fighter, event)
+  try {
+    if (!host.value || !(await renderer.init(host.value))) return
+  } catch (err) {
+    console.warn('PixiJS Talewyrd arena unavailable', err)
+    failed.value = true
+    onLogChange()
+    return
+  }
+  player = new TalewyrdEventPlayer(renderer, speak, sounds)
+  ready = true
+  applySpeed()
+  const logs = props.duel.match.log
+  seenCount = logs.length
+  renderer.sync(buildSnapshot(), true)
+  emit('revealed', seenCount)
+  if (props.duel.match.phase === 'main' && props.duel.match.round_number === 1) {
+    await renderer.playIntro()
+    const openingBanter = [...logs].reverse().find((e) => e.kind === 'banter')
+    if (openingBanter) {
+      queue.push(openingBanter)
+      void drainQueue()
+    }
+  }
+})
+
+onBeforeUnmount(() => {
+  queue.length = 0
+  player = null
+  sounds.dispose()
+  renderer?.destroy()
+  renderer = null
+})
+</script>
+
+<template>
+  <div class="relative w-full h-full min-h-[360px]">
+    <div ref="host" class="absolute inset-0" aria-label="Talewyrd PixiJS Arena" role="img" />
+    <Transition name="tw-combat-bubble">
+      <div
+        v-if="bubble"
+        class="tw-combat-bubble"
+        :style="{ left: `${bubble.x}px`, top: `${bubble.y}px` }"
+        role="status"
+        aria-live="polite"
+      >
+        <span class="tw-combat-bubble-name">{{ bubble.name }}</span>
+        {{ bubble.line }}
+      </div>
+    </Transition>
+    <div
+      v-if="failed"
+      class="absolute inset-0 flex items-center justify-center text-sm text-slate-400 italic"
+    >
+      Animated board unavailable on this device. Follow the match chronicle on the right.
+    </div>
+  </div>
+</template>

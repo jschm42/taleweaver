@@ -1,0 +1,408 @@
+import type { CombatSoundPlayer } from '@/components/game/combat/combatSounds'
+import { COLORS } from '@/components/game/combat/arena/palette'
+import { easeInQuad, easeOutBack } from '@/components/game/combat/arena/tween'
+import type { DuelLogEntry, DuelSide } from '@/types/cards'
+import type { TalewyrdBoardRenderer } from './TalewyrdBoardRenderer'
+import type { RolledDieSummary } from './types'
+
+const GHOST_HOLD_MS = 350
+
+export type BanterSpeakHandler = (line: string) => Promise<void>
+
+/** Turns Talewyrd DuelLogEntry records into PixiJS animations and sound effects. */
+export class TalewyrdEventPlayer {
+  private readonly handlers: Record<string, (entry: DuelLogEntry) => Promise<void>>
+
+  constructor(
+    private readonly renderer: TalewyrdBoardRenderer,
+    private readonly speak: BanterSpeakHandler,
+    private readonly sounds: CombatSoundPlayer,
+  ) {
+    this.handlers = {
+      start: () => this.onStart(),
+      turn_start: (e) => this.onTurnStart(e),
+      roll: (e) => this.onRoll(e),
+      reroll: (e) => this.onReroll(e),
+      play: (e) => this.onPlay(e),
+      assign: (e) => this.onAssign(e),
+      ability: (e) => this.onAbility(e),
+      spark: (e) => this.onSpark(e),
+      intercept: (e) => this.onIntercept(e),
+      attack: (e) => this.onAttack(e),
+      damage: (e) => this.onDamage(e),
+      heal: (e) => this.onHeal(e),
+      buff: (e) => this.onBuff(e),
+      ember: (e) => this.onEmber(e),
+      draw: (e) => this.onDraw(e),
+      bounce: (e) => this.onBounce(e),
+      fall: (e) => this.onFall(e),
+      echo: (e) => this.onEcho(e),
+      fatigue: (e) => this.onFatigue(e),
+      banter: (e) => this.onBanter(e),
+      finish: (e) => this.onFinish(e),
+      concede: (e) => this.onFinish(e),
+    }
+  }
+
+  async play(entry: DuelLogEntry): Promise<void> {
+    const handler = this.handlers[entry.kind]
+    if (handler) await handler(entry)
+  }
+
+  private side(raw: unknown): DuelSide {
+    return raw === 'opponent' ? 'opponent' : 'player'
+  }
+
+  private async onStart(): Promise<void> {
+    this.sounds.play('fight_start')
+    await this.renderer.effects.banner(this.renderer.center(), 'DUEL!', COLORS.gold, 380, 56, this.renderer.width)
+  }
+
+  private async onTurnStart(e: DuelLogEntry): Promise<void> {
+    const s = this.side(e.meta.side)
+    this.sounds.play(s === 'player' ? 'player_turn' : 'round_start')
+    const text = s === 'player' ? 'YOUR TURN' : 'OPPONENT TURN'
+    const color = s === 'player' ? COLORS.player : COLORS.enemy
+    await this.renderer.effects.banner(this.renderer.center(), text, color, 260, 36)
+  }
+
+  private async onRoll(e: DuelLogEntry): Promise<void> {
+    const s = this.side(e.meta.side)
+    const dice = (e.meta.dice as RolledDieSummary[] | undefined) ?? []
+    if (!dice.length) return
+    this.sounds.play('dice_roll')
+    await this.renderer.diceOverlay.playRoll(
+      this.renderer.center(),
+      dice,
+      s === 'player' ? COLORS.player : COLORS.enemy,
+    )
+    if (dice.some((d) => d.is_star)) {
+      this.sounds.play('buff')
+      await this.renderer.effects.floatText(this.renderer.center(), '★ STAR!', COLORS.gold, 30)
+    }
+  }
+
+  private async onReroll(e: DuelLogEntry): Promise<void> {
+    const s = this.side(e.meta.side)
+    const die: RolledDieSummary = {
+      sides: Number(e.meta.sides || 6),
+      raw_value: (e.meta.value as number | 'STAR') ?? 1,
+      is_star: Boolean(e.meta.is_star),
+    }
+    this.sounds.play('dice_roll')
+    await this.renderer.diceOverlay.playRoll(
+      this.renderer.center(),
+      [die],
+      s === 'player' ? COLORS.player : COLORS.enemy,
+    )
+  }
+
+  private async onPlay(e: DuelLogEntry): Promise<void> {
+    const s = this.side(e.meta.side)
+    const kind = String(e.meta.card_kind || '')
+    const name = String(e.meta.card_name || 'Card')
+    if (kind === 'FIGHTER' && typeof e.meta.path === 'number') {
+      this.sounds.play('engage')
+      await this.renderer.spawnFighter({
+        uid: String(e.meta.uid || `${s}-${e.meta.path}`),
+        cardId: String(e.meta.card_id || ''),
+        name,
+        imageUrl: null,
+        path: e.meta.path,
+        side: s,
+        might: Number(e.meta.might || 0),
+        mightBonus: 0,
+        endurance: Number(e.meta.endurance || 1),
+        maxEndurance: Number(e.meta.endurance || 1),
+        keywords: Array.isArray(e.meta.keywords) ? e.meta.keywords.map(String) : [],
+        attackDieValue: null,
+        canAttack: false,
+        isDieTarget: false,
+      })
+      void this.renderer.effects.burst(
+        this.renderer.slotCenter(s, e.meta.path),
+        s === 'player' ? COLORS.player : COLORS.enemy,
+        12,
+        60,
+      )
+      return
+    }
+    const pt = this.renderer.heroCenter(s)
+    if (kind === 'SEAL') {
+      this.sounds.play('buff')
+      await Promise.all([
+        this.renderer.effects.aura(pt, 280, 60, COLORS.attribute),
+        this.renderer.effects.floatText(pt, name, COLORS.attribute, 24),
+      ])
+      return
+    }
+    this.sounds.play('cast_magic')
+    await Promise.all([
+      this.renderer.effects.burst(pt, COLORS.gold, 16, 70),
+      this.renderer.effects.floatText(pt, name, COLORS.gold, 24),
+    ])
+  }
+
+  private async onAssign(e: DuelLogEntry): Promise<void> {
+    const s = this.side(e.meta.side)
+    const path = Number(e.meta.path)
+    const value = Number(e.meta.value || 1)
+    const isStar = Boolean(e.meta.is_star)
+    const card = this.renderer.fighterCard(s, path)
+    this.sounds.play('ability')
+    const to = this.renderer.slotCenter(s, path)
+    await this.renderer.diceOverlay.flyDieToken(this.renderer.heroCenter(s), to, value, isStar)
+    if (card) {
+      card.setData({ ...card.data, attackDieValue: value })
+      await this.renderer.tween.to(card.scale, { x: 1.09, y: 1.09 }, 110, easeOutBack)
+      void this.renderer.tween.to(card.scale, { x: 1, y: 1 }, 180)
+    }
+  }
+
+  private async onAbility(e: DuelLogEntry): Promise<void> {
+    const s = this.side(e.meta.side)
+    const path = Number(e.meta.path)
+    const pt = this.renderer.slotCenter(s, path)
+    this.sounds.play('ability')
+    await Promise.all([
+      this.renderer.impact.ring(pt, COLORS.attribute, 70),
+      this.renderer.effects.burst(pt, COLORS.attribute, 12, 55),
+    ])
+  }
+
+  private async onSpark(e: DuelLogEntry): Promise<void> {
+    const fromSide = this.side(e.meta.source_side)
+    const toSide = this.side(e.meta.target_side)
+    const from = this.renderer.slotCenter(fromSide, Number(e.meta.source_path || 0))
+    const to = e.meta.to_vitality
+      ? this.renderer.heroCenter(toSide)
+      : this.renderer.slotCenter(toSide, Number(e.meta.target_path || 0))
+    this.sounds.play('cast_magic')
+    await this.renderer.effects.projectile(from, to, COLORS.gold)
+    if (e.meta.to_vitality) {
+      await this.applyVitalityDelta(toSide, -Number(e.meta.amount || 0), 'SPARK')
+    }
+  }
+
+  private async onIntercept(e: DuelLogEntry): Promise<void> {
+    const s = this.side(e.meta.warden_side)
+    const path = Number(e.meta.warden_path)
+    const card = this.renderer.fighterCard(s, path)
+    this.sounds.play('buff')
+    if (card) void this.renderer.tween.to(card.flashColor(COLORS.gold), { alpha: 0 }, 320)
+    await this.renderer.effects.floatText(this.renderer.slotCenter(s, path), 'WARDEN!', COLORS.gold, 24)
+  }
+
+  private async onAttack(e: DuelLogEntry): Promise<void> {
+    const aSide = this.side(e.meta.attacker_side)
+    const tSide = this.side(e.meta.target_side)
+    const aPath = Number(e.meta.attacker_path)
+    const attacker = this.renderer.fighterCard(aSide, aPath)
+    const to = e.meta.to_vitality
+      ? this.renderer.heroCenter(tSide)
+      : this.renderer.slotCenter(tSide, Number(e.meta.target_path ?? aPath))
+    this.sounds.play('swing_melee')
+    if (attacker) {
+      attacker.zIndex = 200
+      const lx = attacker.home.x + (to.x - attacker.home.x) * 0.55
+      const ly = attacker.home.y + (to.y - attacker.home.y) * 0.55
+      await this.renderer.tween.to(attacker, { x: lx, y: ly }, 150, easeInQuad)
+      void this.renderer.tween.to(attacker, { x: attacker.home.x, y: attacker.home.y }, 240, easeOutBack)
+    }
+    if (e.meta.to_vitality) {
+      await this.applyVitalityDelta(tSide, -Number(e.meta.amount || 0))
+    }
+  }
+
+  private async onDamage(e: DuelLogEntry): Promise<void> {
+    const tSide = this.side(e.meta.target_side)
+    const amount = Number(e.meta.amount || 0)
+    if (e.meta.to_vitality) {
+      const label = e.meta.breakthrough ? `BREAKTHROUGH -${amount}` : undefined
+      await this.applyVitalityDelta(tSide, -amount, label)
+      return
+    }
+    const path = Number(e.meta.target_path)
+    const card = this.renderer.fighterCard(tSide, path)
+    const pt = this.renderer.slotCenter(tSide, path)
+    const heavy = amount >= 6
+    this.sounds.play(heavy ? 'hit_crit' : 'hit_melee')
+    this.renderer.hitStop(heavy ? 110 : 60)
+
+    const jobs: Promise<void>[] = [
+      this.renderer.impact.slash(pt, heavy ? COLORS.gold : COLORS.white, heavy),
+      this.renderer.effects.burst(pt, COLORS.hp, heavy ? 22 : 12, heavy ? 85 : 55),
+      this.renderer.effects.floatText(pt, `-${amount}`, COLORS.hp, heavy ? 34 : 28),
+    ]
+    const blocked = Number(e.meta.tough_blocked || 0)
+    if (blocked > 0) {
+      jobs.push(this.renderer.effects.floatText({ x: pt.x, y: pt.y - 26 }, `TOUGH -${blocked}`, COLORS.mana, 18))
+    }
+    if (card) {
+      jobs.push(
+        this.renderer.tween.to(card.flashColor(heavy ? COLORS.white : COLORS.hp), { alpha: 0 }, 340),
+        this.renderer.effects.shake(card, heavy ? 10 : 6, 260),
+      )
+      const from = card.displayedEndurance
+      const target = Math.max(0, Number(e.meta.endurance_after ?? from - amount))
+      jobs.push(this.drainFighterBar(card, from, target))
+    }
+    if (heavy) jobs.push(this.renderer.quake(8), this.renderer.flash(COLORS.white, 0.2))
+    await Promise.all(jobs)
+  }
+
+  private async drainFighterBar(card: NonNullable<ReturnType<TalewyrdBoardRenderer['fighterCard']>>, from: number, to: number): Promise<void> {
+    await this.renderer.tween.run(180, (p) => card.setDisplayedEndurance(from + (to - from) * p))
+    if (to >= from) return
+    const ghostFrom = card.ghostEndurance
+    await this.renderer.tween.wait(GHOST_HOLD_MS)
+    await this.renderer.tween.run(380, (p) => card.setGhostEndurance(ghostFrom + (to - ghostFrom) * p))
+  }
+
+  private async applyVitalityDelta(side: DuelSide, delta: number, caption?: string): Promise<void> {
+    const crest = this.renderer.heroCrest(side)
+    const pt = this.renderer.heroCenter(side)
+    const heavy = Math.abs(delta) >= 5
+    const isHit = delta < 0
+    this.sounds.play(isHit ? (heavy ? 'hit_crit' : 'hit_magic') : 'heal')
+    const jobs: Promise<void>[] = [
+      this.renderer.effects.floatText(pt, caption || `${delta > 0 ? '+' : ''}${delta} VIT`, isHit ? COLORS.hp : COLORS.hpGain, heavy ? 34 : 26),
+      isHit ? this.renderer.impact.ring(pt, COLORS.hp, heavy ? 90 : 64) : this.renderer.effects.burst(pt, COLORS.hpGain, 12, 60),
+    ]
+    if (crest) {
+      jobs.push(this.renderer.tween.to(crest.flashColor(isHit ? COLORS.hp : COLORS.hpGain), { alpha: 0 }, 360))
+      const from = crest.displayedVitality
+      const target = Math.max(0, Math.min(crest.data.maxVitality, from + delta))
+      jobs.push(this.drainVitalityBar(crest, from, target))
+    }
+    if (isHit && heavy) jobs.push(this.renderer.quake(9), this.renderer.flash(COLORS.hp, 0.25))
+    await Promise.all(jobs)
+  }
+
+  private async drainVitalityBar(crest: NonNullable<ReturnType<TalewyrdBoardRenderer['heroCrest']>>, from: number, to: number): Promise<void> {
+    await this.renderer.tween.run(220, (p) => crest.setDisplayedVitality(from + (to - from) * p))
+    if (to >= from) return
+    const ghostFrom = crest.ghostVitality
+    await this.renderer.tween.wait(GHOST_HOLD_MS)
+    await this.renderer.tween.run(400, (p) => crest.setGhostVitality(ghostFrom + (to - ghostFrom) * p))
+  }
+
+  private async onHeal(e: DuelLogEntry): Promise<void> {
+    const s = this.side(e.meta.target_side)
+    const amt = Number(e.meta.amount || 0)
+    if (e.meta.to_vitality) {
+      await this.applyVitalityDelta(s, amt)
+      return
+    }
+    const path = Number(e.meta.target_path)
+    const card = this.renderer.fighterCard(s, path)
+    const pt = this.renderer.slotCenter(s, path)
+    this.sounds.play('heal')
+    const jobs: Promise<void>[] = [
+      this.renderer.effects.floatText(pt, `+${amt}`, COLORS.hpGain, 24),
+      this.renderer.effects.aura(pt, 96, 128, COLORS.hpGain),
+    ]
+    if (card) {
+      const from = card.displayedEndurance
+      const to = Math.min(card.data.maxEndurance, Number(e.meta.endurance_after ?? from + amt))
+      jobs.push(this.renderer.tween.run(300, (p) => card.setDisplayedEndurance(from + (to - from) * p)))
+    }
+    await Promise.all(jobs)
+  }
+
+  private async onBuff(e: DuelLogEntry): Promise<void> {
+    const s = this.side(e.meta.target_side)
+    const path = Number(e.meta.target_path)
+    const card = this.renderer.fighterCard(s, path)
+    const pt = this.renderer.slotCenter(s, path)
+    this.sounds.play('buff')
+    const label = e.meta.stat === 'keyword' ? `+${e.meta.keyword}` : `+${e.meta.amount} Might`
+    if (card && e.meta.stat === 'might') {
+      card.setData({ ...card.data, mightBonus: card.data.mightBonus + Number(e.meta.amount || 0) })
+    }
+    await Promise.all([
+      this.renderer.effects.aura(pt, 96, 128, COLORS.attribute),
+      this.renderer.effects.floatText(pt, label, COLORS.attribute, 22),
+    ])
+  }
+
+  private async onEmber(e: DuelLogEntry): Promise<void> {
+    const s = this.side(e.meta.side)
+    const pt = this.renderer.heroCenter(s)
+    await this.renderer.effects.floatText({ x: pt.x + 80, y: pt.y }, `+${e.meta.amount || 1} Ember`, COLORS.gold, 20)
+  }
+
+  private async onDraw(e: DuelLogEntry): Promise<void> {
+    const s = this.side(e.meta.side)
+    const pt = this.renderer.heroCenter(s)
+    const n = Number(e.meta.count || 1)
+    await this.renderer.effects.floatText({ x: pt.x - 80, y: pt.y }, `+${n} Card${n === 1 ? '' : 's'}`, COLORS.mana, 20)
+  }
+
+  private async onBounce(e: DuelLogEntry): Promise<void> {
+    const s = this.side(e.meta.target_side)
+    const path = Number(e.meta.target_path)
+    const card = this.renderer.fighterCard(s, path)
+    const pt = this.renderer.slotCenter(s, path)
+    this.sounds.play('ability')
+    if (card) {
+      await Promise.all([
+        this.renderer.effects.floatText(pt, 'RETURNED', COLORS.mana, 22),
+        this.renderer.tween.to(card, { y: s === 'player' ? this.renderer.height + 60 : -60, alpha: 0 }, 320),
+      ])
+      this.renderer.removeFighter(s, path)
+    }
+  }
+
+  private async onFall(e: DuelLogEntry): Promise<void> {
+    const s = this.side(e.meta.side)
+    const path = Number(e.meta.path)
+    const card = this.renderer.fighterCard(s, path)
+    if (!card) return
+    this.sounds.play('enemy_defeated')
+    const pt = this.renderer.slotCenter(s, path)
+    this.renderer.hitStop(80)
+    await this.renderer.effects.shake(card, 8, 220)
+    card.gone = true
+    await Promise.all([
+      this.renderer.impact.shards(pt, card.cardWidth, card.cardHeight, s === 'player' ? COLORS.player : COLORS.enemy),
+      this.renderer.tween.to(card, { alpha: 0, rotation: 0.2 }, 380),
+    ])
+    this.renderer.removeFighter(s, path)
+  }
+
+  private async onEcho(e: DuelLogEntry): Promise<void> {
+    const s = this.side(e.meta.side)
+    const pt = this.renderer.slotCenter(s, Number(e.meta.path))
+    this.sounds.play('ability')
+    await Promise.all([
+      this.renderer.impact.ring(pt, COLORS.mana, 64),
+      this.renderer.effects.floatText(pt, 'ECHO!', COLORS.mana, 26),
+    ])
+  }
+
+  private async onFatigue(e: DuelLogEntry): Promise<void> {
+    const s = this.side(e.meta.target_side)
+    await this.applyVitalityDelta(s, -Number(e.meta.amount || 2), 'EMPTY DECK -2')
+  }
+
+  private async onBanter(e: DuelLogEntry): Promise<void> {
+    this.sounds.play('taunt')
+    await this.speak(e.text)
+  }
+
+  private async onFinish(e: DuelLogEntry): Promise<void> {
+    const won = e.meta.winner === 'player'
+    this.sounds.play(won ? 'victory' : 'defeat')
+    if (won) {
+      await Promise.all([
+        this.renderer.effects.banner(this.renderer.center(), 'VICTORY', COLORS.gold, 850, 62, this.renderer.width),
+        this.renderer.impact.celebrate(this.renderer.width, this.renderer.height, COLORS.gold),
+      ])
+      return
+    }
+    void this.renderer.flash(COLORS.hp, 0.38)
+    void this.renderer.quake(10)
+    await this.renderer.effects.banner(this.renderer.center(), 'DEFEAT', COLORS.hp, 850, 62, this.renderer.width)
+  }
+}

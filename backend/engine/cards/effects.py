@@ -70,12 +70,24 @@ def check_victory(state: MatchState) -> bool:
     if o_vit <= 0 and p_vit > 0:
         state.winner = DuelSide.PLAYER
         state.phase = TurnPhase.FINISHED
-        append_log(state, "finish", "You win the duel!", DuelSide.PLAYER)
+        append_log(
+            state,
+            "finish",
+            "You win the duel!",
+            DuelSide.PLAYER,
+            meta={"winner": DuelSide.PLAYER.value},
+        )
         return True
     if p_vit <= 0:
         state.winner = DuelSide.OPPONENT
         state.phase = TurnPhase.FINISHED
-        append_log(state, "finish", "Your opponent wins the duel!", DuelSide.OPPONENT)
+        append_log(
+            state,
+            "finish",
+            "Your opponent wins the duel!",
+            DuelSide.OPPONENT,
+            meta={"winner": DuelSide.OPPONENT.value},
+        )
         return True
     return False
 
@@ -122,6 +134,12 @@ def draw_cards(state: MatchState, side: DuelSide, count: int) -> None:
                 "fatigue",
                 f"{side.value.capitalize()} cannot draw and loses {EMPTY_DECK_PENALTY} Vitality.",
                 side,
+                meta={
+                    "target_side": side.value,
+                    "to_vitality": True,
+                    "amount": EMPTY_DECK_PENALTY,
+                    "vitality_after": pstate.vitality,
+                },
             )
             check_victory(state)
             if state.phase is TurnPhase.FINISHED:
@@ -137,7 +155,18 @@ def draw_cards(state: MatchState, side: DuelSide, count: int) -> None:
 def _handle_fighter_fall(state: MatchState, side: DuelSide, fighter: FighterInstance) -> None:
     pstate = state.players[side]
     pstate.paths[fighter.path] = None
-    append_log(state, "fall", f"{fighter.name} falls!", side)
+    append_log(
+        state,
+        "fall",
+        f"{fighter.name} falls!",
+        side,
+        meta={
+            "side": side.value,
+            "path": fighter.path,
+            "fighter_uid": fighter.uid,
+            "name": fighter.name,
+        },
+    )
     trigger_abilities(state, side, Trigger.ON_FALL, source_fighter=fighter)
     if (
         has_keyword(fighter.keywords, Keyword.ECHO)
@@ -146,7 +175,18 @@ def _handle_fighter_fall(state: MatchState, side: DuelSide, fighter: FighterInst
     ):
         fighter.echo_used = True
         pstate.hand.append(fighter.card_id)
-        append_log(state, "echo", f"{fighter.name} returns to hand via Echo.", side)
+        append_log(
+            state,
+            "echo",
+            f"{fighter.name} returns to hand via Echo.",
+            side,
+            meta={
+                "side": side.value,
+                "path": fighter.path,
+                "fighter_uid": fighter.uid,
+                "name": fighter.name,
+            },
+        )
         return
     pstate.discard.append(fighter.card_id)
 
@@ -169,8 +209,23 @@ def damage_fighter(
         fighter.tough_used_round = state.round_number
         amount = max(0, amount - tough)
     before = fighter.endurance
+    tough_blocked = raw_amount - amount
     fighter.endurance -= amount
-    append_log(state, "damage", f"{fighter.name} takes {amount} damage.", defender_side)
+    append_log(
+        state,
+        "damage",
+        f"{fighter.name} takes {amount} damage.",
+        defender_side,
+        meta={
+            "target_side": defender_side.value,
+            "target_path": path,
+            "fighter_uid": fighter.uid,
+            "amount": amount,
+            "tough_blocked": tough_blocked,
+            "to_vitality": False,
+            "endurance_after": max(0, fighter.endurance),
+        },
+    )
     excess = max(0, amount - before) if breakthrough else 0
     if fighter.endurance <= 0:
         _handle_fighter_fall(state, defender_side, fighter)
@@ -181,6 +236,13 @@ def damage_fighter(
             "damage",
             f"Breakthrough deals {excess} excess damage to {defender_side.value} Vitality.",
             defender_side,
+            meta={
+                "target_side": defender_side.value,
+                "to_vitality": True,
+                "amount": excess,
+                "breakthrough": True,
+                "vitality_after": state.players[defender_side].vitality,
+            },
         )
         check_victory(state)
     return excess
@@ -234,11 +296,34 @@ def _apply_damage(
     enemy = caster.other()
     if ability.target is TargetType.ENEMY_VITALITY:
         state.players[enemy].vitality -= amount
-        append_log(state, "damage", f"Deals {amount} damage to {enemy.value} Vitality.", caster)
+        append_log(
+            state,
+            "damage",
+            f"Deals {amount} damage to {enemy.value} Vitality.",
+            caster,
+            meta={
+                "target_side": enemy.value,
+                "to_vitality": True,
+                "amount": amount,
+                "vitality_after": state.players[enemy].vitality,
+            },
+        )
         check_victory(state)
         return
     if ability.target is TargetType.SELF_VITALITY:
         state.players[caster].vitality -= amount
+        append_log(
+            state,
+            "damage",
+            f"Deals {amount} damage to {caster.value} Vitality.",
+            caster,
+            meta={
+                "target_side": caster.value,
+                "to_vitality": True,
+                "amount": amount,
+                "vitality_after": state.players[caster].vitality,
+            },
+        )
         check_victory(state)
         return
     if ability.target is TargetType.ALL_ENEMY_FIGHTERS:
@@ -264,18 +349,56 @@ def _apply_heal(
     if ability.target is TargetType.SELF_VITALITY:
         pstate = state.players[caster]
         pstate.vitality = min(pstate.max_vitality, pstate.vitality + amount)
-        append_log(state, "heal", f"Restores {amount} Vitality.", caster)
+        append_log(
+            state,
+            "heal",
+            f"Restores {amount} Vitality.",
+            caster,
+            meta={
+                "target_side": caster.value,
+                "to_vitality": True,
+                "amount": amount,
+                "vitality_after": pstate.vitality,
+            },
+        )
         return
     if ability.target is TargetType.ALL_ALLY_FIGHTERS:
         for f in _all_fighters(state, caster):
             f.endurance = min(f.max_endurance, f.endurance + amount)
+            append_log(
+                state,
+                "heal",
+                f"{f.name} heals {amount}.",
+                caster,
+                meta={
+                    "target_side": caster.value,
+                    "target_path": f.path,
+                    "fighter_uid": f.uid,
+                    "to_vitality": False,
+                    "amount": amount,
+                    "endurance_after": f.endurance,
+                },
+            )
         return
     t_side, fighter = _pick_fighter_target(
         state, caster, ability.target, source_fighter=source_fighter, target_path=target_path
     )
     if fighter is not None:
         fighter.endurance = min(fighter.max_endurance, fighter.endurance + amount)
-        append_log(state, "heal", f"{fighter.name} heals {amount}.", t_side)
+        append_log(
+            state,
+            "heal",
+            f"{fighter.name} heals {amount}.",
+            t_side,
+            meta={
+                "target_side": t_side.value,
+                "target_path": fighter.path,
+                "fighter_uid": fighter.uid,
+                "to_vitality": False,
+                "amount": amount,
+                "endurance_after": fighter.endurance,
+            },
+        )
 
 
 def _apply_draw(
@@ -287,6 +410,14 @@ def _apply_draw(
     _tpath: Optional[int],
     _die: Optional[RolledDie],
 ) -> None:
+    if amount > 0:
+        append_log(
+            state,
+            "draw",
+            f"Draws {amount} card{'s' if amount != 1 else ''}.",
+            caster,
+            meta={"side": caster.value, "count": amount},
+        )
     draw_cards(state, caster, amount)
 
 
@@ -301,7 +432,13 @@ def _apply_ember(
 ) -> None:
     pstate = state.players[caster]
     pstate.ember = min(MAX_EMBER + 3, pstate.ember + amount)
-    append_log(state, "ember", f"Gains {amount} Ember.", caster)
+    append_log(
+        state,
+        "ember",
+        f"Gains {amount} Ember.",
+        caster,
+        meta={"side": caster.value, "amount": amount},
+    )
 
 
 def _apply_reroll(
@@ -346,12 +483,38 @@ def _apply_might_mod(
     if ability.target is TargetType.ALL_ALLY_FIGHTERS:
         for f in _all_fighters(state, caster):
             f.might_bonus += amount
+            append_log(
+                state,
+                "buff",
+                f"{f.name} gains {'+' if amount >= 0 else ''}{amount} Might.",
+                caster,
+                meta={
+                    "target_side": caster.value,
+                    "target_path": f.path,
+                    "fighter_uid": f.uid,
+                    "stat": "might",
+                    "amount": amount,
+                },
+            )
         return
     _, fighter = _pick_fighter_target(
         state, caster, ability.target, source_fighter=source_fighter, target_path=target_path
     )
     if fighter is not None:
         fighter.might_bonus += amount
+        append_log(
+            state,
+            "buff",
+            f"{fighter.name} gains {'+' if amount >= 0 else ''}{amount} Might.",
+            caster,
+            meta={
+                "target_side": caster.value,
+                "target_path": fighter.path,
+                "fighter_uid": fighter.uid,
+                "stat": "might",
+                "amount": amount,
+            },
+        )
 
 
 def _apply_grant_keyword(
@@ -370,6 +533,19 @@ def _apply_grant_keyword(
     )
     if fighter is not None and ability.keyword not in fighter.keywords:
         fighter.keywords.append(ability.keyword)
+        append_log(
+            state,
+            "buff",
+            f"{fighter.name} gains {ability.keyword}.",
+            caster,
+            meta={
+                "target_side": caster.value,
+                "target_path": fighter.path,
+                "fighter_uid": fighter.uid,
+                "stat": "keyword",
+                "keyword": ability.keyword,
+            },
+        )
 
 
 def _apply_return_to_hand(
@@ -392,7 +568,18 @@ def _apply_return_to_hand(
         owner.hand.append(fighter.card_id)
     else:
         owner.discard.append(fighter.card_id)
-    append_log(state, "bounce", f"{fighter.name} returns to hand.", t_side)
+    append_log(
+        state,
+        "bounce",
+        f"{fighter.name} returns to hand.",
+        t_side,
+        meta={
+            "target_side": t_side.value,
+            "target_path": fighter.path,
+            "fighter_uid": fighter.uid,
+            "name": fighter.name,
+        },
+    )
 
 
 EffectHandler = Callable[

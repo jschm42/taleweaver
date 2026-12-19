@@ -268,3 +268,80 @@ def test_die_preset_validation_and_concede():
     # Assert
     assert finished.phase is TurnPhase.FINISHED
     assert finished.winner is DuelSide.OPPONENT
+
+
+def test_structured_event_meta_for_animations():
+    # Arrange
+    runner, state = _quick_match(seed=33)
+    kinds = {entry.kind: entry for entry in state.log}
+    assert "turn_start" in kinds
+    assert kinds["turn_start"].meta["side"] == "player"
+    assert "roll" in kinds
+    assert len(kinds["roll"].meta["dice"]) == 3
+
+    p = state.players[DuelSide.PLAYER]
+    o = state.players[DuelSide.OPPONENT]
+    p.ember = 5
+    p.paths = [None, None, None]
+    o.paths = [
+        FighterInstance(
+            uid="of1",
+            card_id="PEBBLE_GUARD",
+            name="Pebble Guard",
+            path=0,
+            might=0,
+            endurance=2,
+            max_endurance=2,
+            keywords=["TOUGH:1"],
+            played_on_round=0,
+        ),
+        None,
+        None,
+    ]
+    swift = CardDefinition(
+        id="META_STRIKER",
+        name="Meta Striker",
+        kind=CardKind.FIGHTER,
+        cost=1,
+        might=3,
+        endurance=3,
+        keywords=["SWIFT", "SPARK:2"],
+    )
+    state.card_catalog[swift.id] = swift
+    p.hand = [swift.id]
+    p.rolled_dice = [
+        RolledDie(die_id="d1", name="d6", sides=6, raw_value=4, resolved_value=4),
+    ]
+
+    # Act: play -> spark hits Tough fighter -> assign die -> attack kills it
+    state = runner.apply_action(state, DuelAction(kind="play_card", hand_index=0, path=0))
+    state = runner.apply_action(state, DuelAction(kind="assign_die_attack", die_index=0, path=0))
+    state = runner.apply_action(state, DuelAction(kind="end_turn"))
+
+    # Assert
+    by_kind = [
+        e for e in state.log if e.kind in ("play", "spark", "assign", "attack", "damage", "fall")
+    ]
+    play_ev = next(
+        e for e in by_kind if e.kind == "play" and e.meta.get("card_id") == "META_STRIKER"
+    )
+    assert play_ev.meta["card_kind"] == "FIGHTER"
+    assert play_ev.meta["path"] == 0
+
+    spark_ev = next(e for e in by_kind if e.kind == "spark")
+    assert spark_ev.meta["target_path"] == 0
+    assert spark_ev.meta["amount"] == 2
+
+    tough_dmg = next(e for e in by_kind if e.kind == "damage" and e.meta.get("tough_blocked") == 1)
+    assert tough_dmg.meta["amount"] == 1
+
+    assign_ev = next(e for e in by_kind if e.kind == "assign")
+    assert assign_ev.meta["value"] == 4
+
+    attack_ev = next(e for e in by_kind if e.kind == "attack")
+    assert attack_ev.meta["attacker_path"] == 0
+    assert attack_ev.meta["target_path"] == 0
+    assert attack_ev.meta["amount"] == 7
+
+    fall_ev = next(e for e in by_kind if e.kind == "fall")
+    assert fall_ev.meta["fighter_uid"] == "of1"

@@ -72,10 +72,34 @@ def _start_turn(state: MatchState, side: DuelSide) -> None:
     pstate.ember = min(state.round_number, MAX_EMBER)
     pstate.reroll_used = False
     pstate.extra_rerolls = 0
+    append_log(
+        state,
+        "turn_start",
+        f"Round {state.round_number}: {side.value.capitalize()}'s turn.",
+        side,
+        meta={
+            "side": side.value,
+            "round_number": state.round_number,
+            "ember": pstate.ember,
+        },
+    )
     draw_cards(state, side, 1)
     if state.phase is TurnPhase.FINISHED:
         return
     pstate.rolled_dice = [_roll_one(state, die) for die in pstate.dice_bag]
+    append_log(
+        state,
+        "roll",
+        f"{side.value.capitalize()} rolls {len(pstate.rolled_dice)} dice.",
+        side,
+        meta={
+            "side": side.value,
+            "dice": [
+                {"sides": d.sides, "raw_value": d.raw_value, "is_star": d.is_star}
+                for d in pstate.rolled_dice
+            ],
+        },
+    )
     star_dice = [die for die in pstate.rolled_dice if die.is_star]
     trigger_abilities(state, side, Trigger.ON_TURN_START)
     for star in star_dice:
@@ -127,34 +151,79 @@ def _resolve_attacks(state: MatchState, side: DuelSide) -> None:
         fighter.attack_die_index = None
         if state.phase is TurnPhase.FINISHED:
             return
-        if state.players[enemy].paths[path] is not None:
-            damage_fighter(
-                state,
-                enemy,
-                path,
-                damage,
-                breakthrough=has_keyword(fighter.keywords, Keyword.BREAKTHROUGH),
-            )
-            continue
-        warden_path = _find_warden_path(state, enemy, path)
-        if warden_path is not None:
-            append_log(state, "intercept", f"Warden intercepts on path {warden_path + 1}!", enemy)
-            damage_fighter(
-                state,
-                enemy,
-                warden_path,
-                damage,
-                breakthrough=has_keyword(fighter.keywords, Keyword.BREAKTHROUGH),
-            )
-            continue
-        state.players[enemy].vitality -= damage
+        _execute_fighter_attack(state, side, enemy, path, fighter, damage, die_val)
+
+
+def _execute_fighter_attack(
+    state: MatchState,
+    side: DuelSide,
+    enemy: DuelSide,
+    path: int,
+    fighter: FighterInstance,
+    damage: int,
+    die_val: int,
+) -> None:
+    base_meta: dict[str, object] = {
+        "attacker_side": side.value,
+        "attacker_path": path,
+        "attacker_uid": fighter.uid,
+        "attacker_name": fighter.name,
+        "target_side": enemy.value,
+        "amount": damage,
+        "die_value": die_val,
+    }
+    breakthrough = has_keyword(fighter.keywords, Keyword.BREAKTHROUGH)
+    if state.players[enemy].paths[path] is not None:
         append_log(
             state,
             "attack",
-            f"{fighter.name} strikes {enemy.value} Vitality for {damage}.",
+            f"{fighter.name} attacks path {path + 1} for {damage}.",
             side,
+            meta={**base_meta, "target_path": path, "to_vitality": False},
         )
-        check_victory(state)
+        damage_fighter(state, enemy, path, damage, breakthrough=breakthrough)
+        return
+    warden_path = _find_warden_path(state, enemy, path)
+    if warden_path is not None:
+        append_log(
+            state,
+            "intercept",
+            f"Warden intercepts on path {warden_path + 1}!",
+            enemy,
+            meta={
+                "warden_side": enemy.value,
+                "warden_path": warden_path,
+                "attacked_path": path,
+            },
+        )
+        append_log(
+            state,
+            "attack",
+            f"{fighter.name} strikes the intercepting Warden for {damage}.",
+            side,
+            meta={
+                **base_meta,
+                "target_path": warden_path,
+                "to_vitality": False,
+                "intercepted": True,
+            },
+        )
+        damage_fighter(state, enemy, warden_path, damage, breakthrough=breakthrough)
+        return
+    state.players[enemy].vitality -= damage
+    append_log(
+        state,
+        "attack",
+        f"{fighter.name} strikes {enemy.value} Vitality for {damage}.",
+        side,
+        meta={
+            **base_meta,
+            "target_path": None,
+            "to_vitality": True,
+            "vitality_after": state.players[enemy].vitality,
+        },
+    )
+    check_victory(state)
 
 
 def _tick_seals(state: MatchState, side: DuelSide) -> None:
@@ -169,7 +238,13 @@ def _tick_seals(state: MatchState, side: DuelSide) -> None:
             remaining.append(seal)
         else:
             pstate.discard.append(seal.card_id)
-            append_log(state, "seal_expire", f"{seal.name} fades away.", side)
+            append_log(
+                state,
+                "seal_expire",
+                f"{seal.name} fades away.",
+                side,
+                meta={"side": side.value, "uid": seal.uid, "name": seal.name},
+            )
     pstate.seals = remaining
 
 
@@ -341,12 +416,36 @@ def _do_play_card(state: MatchState, action: DuelAction) -> None:
             target_path=action.target_path,
         )
         pstate.seals.append(seal)
-        append_log(state, "play", f"{side.value.capitalize()} plays seal {card.name}.", side)
+        append_log(
+            state,
+            "play",
+            f"{side.value.capitalize()} plays seal {card.name}.",
+            side,
+            meta={
+                "side": side.value,
+                "card_id": card.id,
+                "card_kind": "SEAL",
+                "card_name": card.name,
+                "uid": seal.uid,
+                "remaining_turns": seal.remaining_turns,
+            },
+        )
         for ab in card.abilities:
             if ab.trigger is Trigger.ON_PLAY:
                 execute_ability(state, side, ab, target_path=action.target_path)
         return
-    append_log(state, "play", f"{side.value.capitalize()} casts {card.name}.", side)
+    append_log(
+        state,
+        "play",
+        f"{side.value.capitalize()} casts {card.name}.",
+        side,
+        meta={
+            "side": side.value,
+            "card_id": card.id,
+            "card_kind": "TRICK",
+            "card_name": card.name,
+        },
+    )
     for ab in card.abilities:
         if ab.trigger is Trigger.ON_PLAY:
             execute_ability(state, side, ab, target_path=action.target_path)
@@ -382,22 +481,74 @@ def _play_fighter(
         "play",
         f"{side.value.capitalize()} summons {card.name} on path {action.path + 1}.",
         side,
+        meta={
+            "side": side.value,
+            "card_id": card.id,
+            "card_kind": "FIGHTER",
+            "card_name": card.name,
+            "path": action.path,
+            "uid": fighter.uid,
+            "might": fighter.might,
+            "endurance": fighter.endurance,
+            "keywords": list(fighter.keywords),
+        },
     )
-    spark = keyword_value(fighter.keywords, Keyword.SPARK)
-    if spark > 0:
-        enemy = side.other()
-        tpath = action.target_path
-        if tpath is not None and state.players[enemy].paths[tpath] is not None:
-            damage_fighter(state, enemy, tpath, spark)
-        elif state.players[enemy].paths[action.path] is not None:
-            damage_fighter(state, enemy, action.path, spark)
-        else:
-            state.players[enemy].vitality -= spark
-            append_log(state, "spark", f"Spark deals {spark} damage to {enemy.value}.", side)
-            check_victory(state)
+    _apply_spark(state, side, action.path, action.target_path, fighter)
     trigger_abilities(
         state, side, Trigger.ON_PLAY, source_fighter=fighter, target_path=action.target_path
     )
+
+
+def _apply_spark(
+    state: MatchState,
+    side: DuelSide,
+    source_path: int,
+    target_path: Optional[int],
+    fighter: FighterInstance,
+) -> None:
+    spark = keyword_value(fighter.keywords, Keyword.SPARK)
+    if spark <= 0:
+        return
+    enemy = side.other()
+    hit_path: Optional[int] = None
+    if target_path is not None and state.players[enemy].paths[target_path] is not None:
+        hit_path = target_path
+    elif state.players[enemy].paths[source_path] is not None:
+        hit_path = source_path
+    if hit_path is not None:
+        append_log(
+            state,
+            "spark",
+            f"Spark hits path {hit_path + 1} for {spark}.",
+            side,
+            meta={
+                "source_side": side.value,
+                "source_path": source_path,
+                "target_side": enemy.value,
+                "target_path": hit_path,
+                "to_vitality": False,
+                "amount": spark,
+            },
+        )
+        damage_fighter(state, enemy, hit_path, spark)
+        return
+    state.players[enemy].vitality -= spark
+    append_log(
+        state,
+        "spark",
+        f"Spark deals {spark} damage to {enemy.value}.",
+        side,
+        meta={
+            "source_side": side.value,
+            "source_path": source_path,
+            "target_side": enemy.value,
+            "target_path": None,
+            "to_vitality": True,
+            "amount": spark,
+            "vitality_after": state.players[enemy].vitality,
+        },
+    )
+    check_victory(state)
 
 
 def _require_unassigned_die(state: MatchState, die_index: Optional[int]) -> tuple[int, RolledDie]:
@@ -424,7 +575,20 @@ def _do_assign_die_attack(state: MatchState, action: DuelAction) -> None:
     val = _resolve_star(die, action.star_value)
     die.assigned_to = f"attack:{fighter.uid}"
     fighter.attack_die_index = die_idx
-    append_log(state, "assign", f"Assigns die ({val}) to {fighter.name} to attack.", side)
+    append_log(
+        state,
+        "assign",
+        f"Assigns die ({val}) to {fighter.name} to attack.",
+        side,
+        meta={
+            "side": side.value,
+            "path": action.path,
+            "fighter_uid": fighter.uid,
+            "die_index": die_idx,
+            "value": val,
+            "is_star": die.is_star,
+        },
+    )
     trigger_abilities(
         state, side, Trigger.ON_DIE_ASSIGNED, source_fighter=fighter, die=die, target_path=None
     )
@@ -451,7 +615,19 @@ def _do_assign_die_ability(state: MatchState, action: DuelAction) -> None:
     if not die_matches_ability(ability, die, pstate.rolled_dice):
         raise RuleViolationError(f"Die value ({val}) does not meet the ability condition.")
     die.assigned_to = f"ability:{fighter.uid}:{action.ability_index}"
-    append_log(state, "ability", f"Spends die ({val}) for {fighter.name}'s ability.", side)
+    append_log(
+        state,
+        "ability",
+        f"Spends die ({val}) for {fighter.name}'s ability.",
+        side,
+        meta={
+            "side": side.value,
+            "path": fighter.path,
+            "fighter_uid": fighter.uid,
+            "value": val,
+            "effect": ability.effect.value,
+        },
+    )
     execute_ability(
         state,
         side,
@@ -469,7 +645,13 @@ def _do_trade_die_ember(state: MatchState, action: DuelAction) -> None:
     _, die = _require_unassigned_die(state, action.die_index)
     die.assigned_to = "ember"
     pstate.ember += 1
-    append_log(state, "ember", f"Trades {die.name} for +1 Ember.", side)
+    append_log(
+        state,
+        "ember",
+        f"Trades {die.name} for +1 Ember.",
+        side,
+        meta={"side": side.value, "amount": 1, "source": "die_trade"},
+    )
 
 
 def _do_reroll_die(state: MatchState, action: DuelAction) -> None:
@@ -488,7 +670,19 @@ def _do_reroll_die(state: MatchState, action: DuelAction) -> None:
     die_def = pstate.dice_bag[die_idx]
     new_die = _roll_one(state, die_def)
     pstate.rolled_dice[die_idx] = new_die
-    append_log(state, "reroll", f"Rerolls {old_die.name} into {new_die.raw_value}.", side)
+    append_log(
+        state,
+        "reroll",
+        f"Rerolls {old_die.name} into {new_die.raw_value}.",
+        side,
+        meta={
+            "side": side.value,
+            "die_index": die_idx,
+            "sides": new_die.sides,
+            "value": new_die.raw_value,
+            "is_star": new_die.is_star,
+        },
+    )
     if new_die.is_star:
         trigger_abilities(state, side, Trigger.ON_STAR_ROLLED, die=new_die)
 
@@ -519,7 +713,11 @@ def _do_concede(state: MatchState, _action: DuelAction) -> None:
     state.winner = winner
     state.phase = TurnPhase.FINISHED
     append_log(
-        state, "concede", f"{state.active_side.value.capitalize()} concedes.", state.active_side
+        state,
+        "concede",
+        f"{state.active_side.value.capitalize()} concedes.",
+        state.active_side,
+        meta={"winner": winner.value},
     )
 
 

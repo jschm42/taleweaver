@@ -1,0 +1,339 @@
+import {
+  Assets,
+  BlurFilter,
+  Container,
+  FillGradient,
+  Graphics,
+  Rectangle,
+  Sprite,
+  Text,
+  type DestroyOptions,
+  type Texture,
+} from 'pixi.js'
+import { ARENA_FONT, COLORS } from '@/components/game/combat/arena/palette'
+import { formatShortKeyword, type TalewyrdFighterData } from './types'
+
+const RADIUS = 12
+const ART_RATIO = 0.56
+const BAR_REDRAW_EPS = 0.005
+
+/** PixiJS v8 playing-card widget representing a Fighter standing on one of the three paths. */
+export class TalewyrdFighterCard extends Container {
+  data: TalewyrdFighterData
+  cardWidth: number
+  cardHeight: number
+  displayedEndurance: number
+  ghostEndurance: number
+  gone = false
+  home = { x: 0, y: 0, scale: 1, alpha: 1 }
+
+  private readonly glow = new Graphics()
+  private readonly frame = new Graphics()
+  private readonly artBg = new Graphics()
+  private readonly artMask = new Graphics()
+  private readonly flash = new Graphics()
+  private readonly bars = new Graphics()
+  private readonly dieBadgeBg = new Graphics()
+  private readonly placeholder: Text
+  private readonly nameText: Text
+  private readonly keywordText: Text
+  private readonly mightText: Text
+  private readonly enduranceText: Text
+  private readonly dieBadgeText: Text
+  private artSprite: Sprite | null = null
+  private artUrl: string | null = null
+  private frameGradient: FillGradient | null = null
+
+  constructor(data: TalewyrdFighterData, width: number, height: number) {
+    super()
+    this.data = data
+    this.cardWidth = width
+    this.cardHeight = height
+    this.displayedEndurance = data.endurance
+    this.ghostEndurance = data.endurance
+    this.interactiveChildren = false
+
+    const accent = data.side === 'player' ? COLORS.player : COLORS.enemy
+    this.placeholder = new Text({
+      text: '⚔',
+      style: { fontFamily: ARENA_FONT, fontSize: 32, fill: accent, padding: 4 },
+    })
+    this.placeholder.anchor.set(0.5)
+
+    this.nameText = new Text({
+      text: '',
+      style: { fontFamily: ARENA_FONT, fontSize: 13, fill: COLORS.white, padding: 2 },
+    })
+    this.nameText.anchor.set(0.5, 0)
+
+    this.keywordText = new Text({
+      text: '',
+      style: { fontFamily: ARENA_FONT, fontSize: 10, fill: COLORS.mana, padding: 2 },
+    })
+    this.keywordText.anchor.set(0.5, 0)
+
+    this.mightText = new Text({
+      text: '',
+      style: {
+        fontFamily: ARENA_FONT,
+        fontSize: 14,
+        fill: COLORS.gold,
+        stroke: { color: COLORS.ink, width: 3 },
+        padding: 4,
+      },
+    })
+    this.mightText.anchor.set(0, 0.5)
+
+    this.enduranceText = new Text({
+      text: '',
+      style: {
+        fontFamily: ARENA_FONT,
+        fontSize: 14,
+        fill: COLORS.white,
+        stroke: { color: COLORS.ink, width: 3 },
+        padding: 4,
+      },
+    })
+    this.enduranceText.anchor.set(1, 0.5)
+
+    this.dieBadgeText = new Text({
+      text: '',
+      style: { fontFamily: ARENA_FONT, fontSize: 11, fill: COLORS.ink, padding: 4 },
+    })
+    this.dieBadgeText.anchor.set(0.5)
+
+    this.glow.filters = [
+      new BlurFilter({
+        strength: 8,
+        quality: 2,
+        resolution: 'inherit',
+        padding: 12,
+        blendMode: 'add',
+      }),
+    ]
+    this.flash.alpha = 0
+
+    this.addChild(
+      this.glow,
+      this.frame,
+      this.artBg,
+      this.placeholder,
+      this.artMask,
+      this.bars,
+      this.nameText,
+      this.keywordText,
+      this.mightText,
+      this.enduranceText,
+      this.dieBadgeBg,
+      this.dieBadgeText,
+      this.flash,
+    )
+
+    this.setData(data, true)
+  }
+
+  /** Domain fighter identifier (avoids colliding with PixiJS Container.uid: number). */
+  get fighterUid(): string {
+    return this.data.uid
+  }
+
+  setData(data: TalewyrdFighterData, snapDisplayed = false): void {
+    this.data = data
+    if (snapDisplayed) {
+      this.displayedEndurance = data.endurance
+      this.ghostEndurance = data.endurance
+    }
+    if (data.imageUrl !== this.artUrl) {
+      this.artUrl = data.imageUrl
+      void this.loadArt(data.imageUrl)
+    }
+    this.draw()
+  }
+
+  setDisplayedEndurance(value: number): void {
+    const next = Math.max(0, Math.min(this.data.maxEndurance, value))
+    if (Math.abs(next - this.displayedEndurance) < BAR_REDRAW_EPS) return
+    this.displayedEndurance = next
+    this.drawBarsAndStats()
+  }
+
+  setGhostEndurance(value: number): void {
+    const next = Math.max(0, Math.min(this.data.maxEndurance, value))
+    if (Math.abs(next - this.ghostEndurance) < BAR_REDRAW_EPS) return
+    this.ghostEndurance = next
+    this.drawBarsAndStats()
+  }
+
+  resize(width: number, height: number): void {
+    if (this.cardWidth === width && this.cardHeight === height) return
+    this.cardWidth = width
+    this.cardHeight = height
+    this.draw()
+  }
+
+  flashColor(color: number): Graphics {
+    const hw = this.cardWidth / 2
+    const hh = this.cardHeight / 2
+    this.flash.clear().roundRect(-hw, -hh, this.cardWidth, this.cardHeight, RADIUS).fill({ color })
+    this.flash.alpha = 0.85
+    return this.flash
+  }
+
+  pulse(phase: number): void {
+    if (this.data.isDieTarget) {
+      this.glow.alpha = 0.52 + Math.sin(phase * 1.4) * 0.24
+    } else if (this.data.attackDieValue !== null) {
+      this.glow.alpha = 0.36 + Math.sin(phase) * 0.16
+    } else {
+      this.glow.alpha = 0.12
+    }
+  }
+
+  override destroy(options?: DestroyOptions): void {
+    this.glow.filters = null
+    this.frameGradient?.destroy()
+    this.frameGradient = null
+    if (this.artSprite) {
+      this.artSprite.destroy()
+      this.artSprite = null
+    }
+    super.destroy(options)
+  }
+
+  private async loadArt(url: string | null): Promise<void> {
+    if (this.artSprite) {
+      this.removeChild(this.artSprite)
+      // Preserve Assets-cached texture; destroy only the Sprite node.
+      this.artSprite.destroy()
+      this.artSprite = null
+    }
+    if (!url) {
+      this.placeholder.visible = true
+      return
+    }
+    try {
+      const texture = await Assets.load<Texture>({ src: url, parser: 'texture' })
+      if (this.destroyed || this.artUrl !== url || !texture) return
+      const sprite = new Sprite(texture)
+      sprite.mask = this.artMask
+      this.artSprite = sprite
+      this.addChildAt(sprite, this.getChildIndex(this.artMask))
+      this.placeholder.visible = false
+      this.fitArt()
+    } catch {
+      this.placeholder.visible = true
+    }
+  }
+
+  private fitArt(): void {
+    if (!this.artSprite) return
+    const pad = 6
+    const aw = Math.max(10, this.cardWidth - pad * 2)
+    const ah = Math.max(10, this.cardHeight * ART_RATIO)
+    const tex = this.artSprite.texture
+    const scale = Math.max(aw / Math.max(1, tex.width), ah / Math.max(1, tex.height))
+    this.artSprite.scale.set(scale)
+    this.artSprite.anchor.set(0.5)
+    this.artSprite.position.set(0, -this.cardHeight / 2 + pad + ah / 2)
+  }
+
+  private rebuildFrameGradient(): FillGradient {
+    this.frameGradient?.destroy()
+    const bottomTint = this.data.side === 'player' ? 0x0f2523 : 0x26121b
+    this.frameGradient = new FillGradient({
+      type: 'linear',
+      start: { x: 0, y: 0 },
+      end: { x: 0, y: 1 },
+      colorStops: [
+        { offset: 0, color: COLORS.panelLight },
+        { offset: 1, color: bottomTint },
+      ],
+    })
+    return this.frameGradient
+  }
+
+  private draw(): void {
+    const w = this.cardWidth
+    const h = this.cardHeight
+    const hw = w / 2
+    const hh = h / 2
+    const pad = 6
+    const sideColor = this.data.side === 'player' ? COLORS.player : COLORS.enemy
+    const glowColor = this.data.isDieTarget || this.data.attackDieValue !== null ? COLORS.gold : sideColor
+
+    this.hitArea = new Rectangle(-hw, -hh, w, h)
+    this.glow.clear().roundRect(-hw - 3, -hh - 3, w + 6, h + 6, RADIUS + 3).fill({ color: glowColor })
+
+    const gradient = this.rebuildFrameGradient()
+    this.frame
+      .clear()
+      .roundRect(-hw, -hh, w, h, RADIUS)
+      .fill(gradient)
+      .stroke({ width: this.data.isDieTarget ? 3 : 2, color: glowColor })
+
+    const ah = h * ART_RATIO
+    const aw = w - pad * 2
+    this.artBg.clear().roundRect(-aw / 2, -hh + pad, aw, ah, 8).fill({ color: COLORS.ink, alpha: 0.7 })
+    this.artMask.clear().roundRect(-aw / 2, -hh + pad, aw, ah, 8).fill({ color: COLORS.white })
+    this.placeholder.position.set(0, -hh + pad + ah / 2)
+    this.fitArt()
+
+    this.nameText.text = this.data.name.length > 15 ? `${this.data.name.slice(0, 14)}…` : this.data.name
+    this.nameText.position.set(0, -hh + pad + ah + 5)
+
+    this.keywordText.text = this.data.keywords.slice(0, 2).map(formatShortKeyword).join(' · ')
+    this.keywordText.position.set(0, -hh + pad + ah + 22)
+
+    this.drawBarsAndStats()
+    this.drawDieBadge()
+  }
+
+  private drawBarsAndStats(): void {
+    const w = this.cardWidth
+    const h = this.cardHeight
+    const hw = w / 2
+    const hh = h / 2
+    const pad = 8
+    const barW = w - pad * 2
+    const barH = 7
+    const barY = hh - 30
+    const maxEnd = Math.max(1, this.data.maxEndurance)
+    const endRatio = Math.max(0, Math.min(1, this.displayedEndurance / maxEnd))
+    const ghostRatio = Math.max(endRatio, Math.min(1, this.ghostEndurance / maxEnd))
+
+    this.bars.clear().roundRect(-hw + pad, barY, barW, barH, 3).fill({ color: COLORS.ink })
+    if (ghostRatio > endRatio) {
+      this.bars.roundRect(-hw + pad, barY, barW * ghostRatio, barH, 3).fill({ color: COLORS.goldSoft })
+    }
+    if (endRatio > 0) {
+      this.bars
+        .roundRect(-hw + pad, barY, barW * endRatio, barH, 3)
+        .fill({ color: endRatio <= 0.35 ? COLORS.hp : COLORS.mana })
+    }
+
+    const totalMight = this.data.might + this.data.mightBonus
+    this.mightText.text = `⚔ ${totalMight}`
+    this.mightText.style.fill = this.data.mightBonus > 0 ? COLORS.hpGain : COLORS.gold
+    this.mightText.position.set(-hw + pad, hh - 12)
+
+    this.enduranceText.text = `🛡 ${Math.ceil(this.displayedEndurance)}`
+    this.enduranceText.position.set(hw - pad, hh - 12)
+  }
+
+  private drawDieBadge(): void {
+    const val = this.data.attackDieValue
+    const show = val !== null
+    this.dieBadgeBg.visible = show
+    this.dieBadgeText.visible = show
+    if (!show) return
+    const x = this.cardWidth / 2 - 14
+    const y = -this.cardHeight / 2 + 14
+    this.dieBadgeBg
+      .clear()
+      .circle(x, y, 13)
+      .fill({ color: COLORS.gold })
+      .stroke({ width: 2, color: COLORS.ink })
+    this.dieBadgeText.text = `🎲${val}`
+    this.dieBadgeText.position.set(x, y)
+  }
+}
