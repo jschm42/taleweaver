@@ -14,29 +14,19 @@ import { useToast } from '@/composables/useToast'
 import { audioService } from '@/services/audioService'
 import { configState } from '@/store/config'
 import { parseBanterDisplay } from '@/utils/banterDisplay'
-import { describeKeyword } from '@/utils/cardGlossary'
+import { innerRarityFrame, RARITY_HAND_BORDER } from '@/utils/duelCardFrame'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import DiceBadge from '@/components/game/immersive/dice/DiceBadge.vue'
 import DuelCardDetailModal from './DuelCardDetailModal.vue'
+import DuelCardHoverPreview from './DuelCardHoverPreview.vue'
 import type { TalewyrdFighterData } from './arena/types'
 
 const TalewyrdArena = defineAsyncComponent(() => import('./arena/TalewyrdArena.vue'))
 
 const LOW_VITALITY_RATIO = 0.25
 
-const RARITY_HAND_BORDER: Record<CardDefinition['rarity'], string> = {
-  COMMON: 'border border-slate-500/60 hover:border-slate-300/80',
-  UNCOMMON: 'border-2 border-sky-400/75 ring-1 ring-inset ring-sky-300/25 hover:border-sky-300',
-  RARE: 'border-2 border-violet-400/85 ring-1 ring-inset ring-violet-300/35 hover:border-violet-300',
-  LEGENDARY:
-    'border-2 border-amber-400 ring-2 ring-inset ring-amber-300/45 shadow-lg shadow-amber-500/20 hover:border-amber-200',
-}
-
-function innerRarityFrame(rarity: CardDefinition['rarity']): string {
-  if (rarity === 'LEGENDARY') return 'border-amber-300/45'
-  if (rarity === 'RARE') return 'border-violet-300/30'
-  return ''
-}
+const HOVER_PREVIEW_WIDTH = 232
+const HOVER_PREVIEW_GAP = 10
 
 const props = defineProps<{
   duel: DuelView
@@ -65,6 +55,7 @@ const starChoice = ref<number>(6)
 const remarkInput = ref('')
 const logScroller = ref<HTMLElement | null>(null)
 const hoverInfo = ref<{ fighter: TalewyrdFighterData; x: number; y: number } | null>(null)
+const handHover = ref<{ card: CardDefinition; left: number; bottom: number } | null>(null)
 const inspected = ref<{ card: CardDefinition; fighter: FighterInstance | null } | null>(null)
 
 const match = computed(() => props.duel.match)
@@ -129,19 +120,13 @@ const hoverCardDef = computed(() =>
   hoverInfo.value ? match.value.card_catalog[hoverInfo.value.fighter.cardId] ?? null : null,
 )
 
-const hoverKeywords = computed(() => {
-  if (!hoverInfo.value || !hoverCardDef.value) return []
-  const merged = [...hoverCardDef.value.keywords, ...hoverInfo.value.fighter.keywords]
-  const seen = new Set<string>()
-  const unique: string[] = []
-  for (const raw of merged) {
-    const key = raw.trim().toUpperCase()
-    if (!key || seen.has(key)) continue
-    seen.add(key)
-    unique.push(raw)
-  }
-  return unique.map((kw) => describeKeyword(kw))
-})
+// A played card leaves the hand without a pointerleave event.
+watch(
+  () => match.value.you.hand,
+  () => {
+    handHover.value = null
+  },
+)
 
 watch(
   () => visibleLogs.value.length,
@@ -241,7 +226,20 @@ function onArenaHover(fighter: TalewyrdFighterData | null, event: MouseEvent | n
   hoverInfo.value = { fighter, x: event.clientX + 14, y: event.clientY - 12 }
 }
 
+function onHandEnter(card: CardDefinition, event: PointerEvent): void {
+  if (event.pointerType === 'touch') return
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  const centered = rect.left + rect.width / 2 - HOVER_PREVIEW_WIDTH / 2
+  const maxLeft = window.innerWidth - HOVER_PREVIEW_WIDTH - HOVER_PREVIEW_GAP
+  handHover.value = {
+    card,
+    left: Math.max(HOVER_PREVIEW_GAP, Math.min(centered, maxLeft)),
+    bottom: window.innerHeight - rect.top + HOVER_PREVIEW_GAP,
+  }
+}
+
 function inspectHandCard(card: CardDefinition): void {
+  handHover.value = null
   inspected.value = { card, fighter: null }
 }
 
@@ -475,7 +473,10 @@ function submitRemark(): void {
       </div>
 
       <!-- Docked player hand (combat ability hand style) -->
-      <div class="relative shrink-0 bg-slate-950/95 border-t border-white/10 px-3 py-2 flex gap-2 overflow-x-auto">
+      <div
+        class="relative shrink-0 bg-slate-950/95 border-t border-white/10 px-3 py-2 flex gap-2 overflow-x-auto"
+        @scroll.passive="handHover = null"
+      >
         <div
           v-for="(card, idx) in match.you.hand"
           :key="`${card.id}-${idx}`"
@@ -487,6 +488,8 @@ function submitRemark(): void {
                 ? `${RARITY_HAND_BORDER[card.rarity]} hover:-translate-y-1`
                 : `${RARITY_HAND_BORDER[card.rarity]} opacity-55`,
           ]"
+          @pointerenter="onHandEnter(card, $event)"
+          @pointerleave="handHover = null"
           @contextmenu.prevent="inspectHandCard(card)"
         >
           <button
@@ -602,51 +605,19 @@ function submitRemark(): void {
       </form>
     </aside>
 
-    <!-- Floating card tooltip when hovering PixiJS fighters -->
-    <Teleport to="body">
-      <div
-        v-if="hoverInfo && hoverCardDef"
-        class="fixed z-[260] pointer-events-none w-[232px] aspect-[2/3] overflow-hidden rounded-xl bg-slate-950 shadow-2xl text-xs text-slate-200"
-        :class="RARITY_HAND_BORDER[hoverCardDef.rarity]"
-        :style="{ left: `${hoverInfo.x}px`, top: `${hoverInfo.y}px` }"
-      >
-        <img
-          v-if="cardArtUrl(hoverCardDef.image_url)"
-          :src="cardArtUrl(hoverCardDef.image_url)!"
-          :alt="hoverInfo.fighter.name"
-          class="absolute inset-0 w-full h-full object-cover object-top"
-        />
-        <span
-          v-if="innerRarityFrame(hoverCardDef.rarity)"
-          class="pointer-events-none absolute inset-1 rounded-lg border"
-          :class="innerRarityFrame(hoverCardDef.rarity)"
-          aria-hidden="true"
-        />
-        <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950 via-slate-950/92 to-transparent px-3 pb-3 pt-20 space-y-1.5">
-          <div class="font-bold text-white text-sm leading-tight">{{ hoverInfo.fighter.name }}</div>
-          <div class="text-amber-300 font-semibold">
-            Might {{ hoverInfo.fighter.might + hoverInfo.fighter.mightBonus }} &middot;
-            Endurance {{ hoverInfo.fighter.endurance }}/{{ hoverInfo.fighter.maxEndurance }}
-          </div>
-          <div v-if="hoverKeywords.length > 0" class="space-y-1">
-            <div
-              v-for="kw in hoverKeywords"
-              :key="`tip-kw-${kw.key}`"
-              class="rounded border border-sky-400/35 bg-sky-500/15 px-1.5 py-0.5 text-[10px] leading-snug text-sky-100"
-            >
-              <span class="font-semibold text-sky-200">{{ kw.label }}:</span>
-              {{ kw.description }}
-            </div>
-          </div>
-          <p v-else class="text-[11px] text-slate-300 leading-snug line-clamp-3">
-            {{ hoverCardDef.rules_text }}
-          </p>
-          <p class="text-[10px] text-slate-400 pt-1 border-t border-white/10">
-            Click enemy or right-click any card for details
-          </p>
-        </div>
-      </div>
-    </Teleport>
+    <!-- Floating card previews: arena fighters follow the cursor, hand cards open above the hand -->
+    <DuelCardHoverPreview
+      v-if="hoverInfo && hoverCardDef"
+      :card="hoverCardDef"
+      :fighter="hoverInfo.fighter"
+      :position="{ left: `${hoverInfo.x}px`, top: `${hoverInfo.y}px` }"
+    />
+    <DuelCardHoverPreview
+      v-else-if="handHover"
+      :card="handHover.card"
+      :fighter="null"
+      :position="{ left: `${handHover.left}px`, bottom: `${handHover.bottom}px` }"
+    />
 
     <DuelCardDetailModal
       :card="inspected?.card ?? null"

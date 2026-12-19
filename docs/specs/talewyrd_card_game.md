@@ -160,7 +160,7 @@ A standalone duel dialog in the portal, without an adventure or session. It uses
 
 - Matches live in their own table `card_duels` (owner, state JSON with seed, result), endpoints under `/api/duels` with an owner check. A running match can be resumed.
 - A `DuelRunner` in `backend/engine/cards/` runs a match independently of the `GameTurnManager`. In adventures the `CardMatchManager` later wraps the same runner and only adds session concerns (stakes, clock, triggers, checkpoints).
-- The board is its own component (`CardDuelBoard.vue`), embedded by the portal dialog (`CardDuelPortalModal.vue`) and later by the in-game dialog.
+- The board is its own component (`CardDuelBoard.vue`), embedded by the portal dialog (`CardDuelPortalModal.vue`) and later by the in-game dialog. Hovering a fighter in the arena or a card in the own hand shows an enlarged preview with values, keyword explanations and rules text (`DuelCardHoverPreview.vue`).
 - Opponent lines as in section 6: small model with fallback lines, personality from the character sheet.
 - Small statistics per opponent character (wins, losses) and per deck; they also help with balancing.
 - **Experimental:** the duel dialog, "My cards" and "My decks" carry an "Experimental" badge with a short note: rules, cards and the deck format may still change, and saved decks and matches may be reset. A server setting hides the feature for all players while it is experimental.
