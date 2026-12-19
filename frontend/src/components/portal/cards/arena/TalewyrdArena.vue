@@ -53,8 +53,12 @@ function resolveImageUrl(raw: string | null | undefined): string | null {
   return raw && hasRenderableImagePath(raw) ? getImageUrl(raw) : null
 }
 
-function resolveCardImage(cardId: string): string | null {
-  return resolveImageUrl(props.duel.match.card_catalog[cardId]?.image_url)
+function resolveCardMeta(cardId: string): { imageUrl: string | null; rarity: TalewyrdFighterData['rarity'] } {
+  const def = props.duel.match.card_catalog[cardId]
+  return {
+    imageUrl: resolveImageUrl(def?.image_url),
+    rarity: def?.rarity ?? 'COMMON',
+  }
 }
 
 function toFighterData(
@@ -72,6 +76,7 @@ function toFighterData(
     cardId: f.card_id,
     name: f.name,
     imageUrl: resolveImageUrl(cardDef?.image_url),
+    rarity: cardDef?.rarity ?? 'COMMON',
     path: f.path,
     side,
     might: f.might,
@@ -249,7 +254,7 @@ onMounted(async () => {
     renderer,
     speak,
     sounds,
-    resolveCardImage,
+    resolveCardMeta,
     () => !(props.autoTts && configState.isTtsEnabled),
   )
   ready = true

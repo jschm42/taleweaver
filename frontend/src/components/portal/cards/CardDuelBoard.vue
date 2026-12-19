@@ -22,6 +22,20 @@ const TalewyrdArena = defineAsyncComponent(() => import('./arena/TalewyrdArena.v
 
 const LOW_VITALITY_RATIO = 0.25
 
+const RARITY_HAND_BORDER: Record<CardDefinition['rarity'], string> = {
+  COMMON: 'border border-slate-500/60 hover:border-slate-300/80',
+  UNCOMMON: 'border-2 border-sky-400/75 ring-1 ring-inset ring-sky-300/25 hover:border-sky-300',
+  RARE: 'border-2 border-violet-400/85 ring-1 ring-inset ring-violet-300/35 hover:border-violet-300',
+  LEGENDARY:
+    'border-2 border-amber-400 ring-2 ring-inset ring-amber-300/45 shadow-lg shadow-amber-500/20 hover:border-amber-200',
+}
+
+function innerRarityFrame(rarity: CardDefinition['rarity']): string {
+  if (rarity === 'LEGENDARY') return 'border-amber-300/45'
+  if (rarity === 'RARE') return 'border-violet-300/30'
+  return ''
+}
+
 const props = defineProps<{
   duel: DuelView
   busy: boolean
@@ -435,13 +449,13 @@ function submitRemark(): void {
           v-for="(card, idx) in match.you.hand"
           :key="`${card.id}-${idx}`"
           type="button"
-          class="w-[120px] sm:w-[132px] aspect-[2/3] shrink-0 relative overflow-hidden rounded-xl border text-left transition-all bg-slate-900"
+          class="w-[120px] sm:w-[132px] aspect-[2/3] shrink-0 relative overflow-hidden rounded-xl text-left transition-all bg-slate-900"
           :class="[
             selectedHandIndex === idx
-              ? 'border-emerald-400 -translate-y-1 ring-2 ring-emerald-400/50'
+              ? 'border-2 border-emerald-400 -translate-y-1 ring-2 ring-emerald-400/60'
               : !locked && card.cost <= match.you.ember
-                ? 'border-amber-300/55 hover:border-amber-300 hover:-translate-y-1 cursor-pointer'
-                : 'border-slate-800 opacity-55 cursor-not-allowed',
+                ? `${RARITY_HAND_BORDER[card.rarity]} hover:-translate-y-1 cursor-pointer`
+                : `${RARITY_HAND_BORDER[card.rarity]} opacity-55 cursor-not-allowed`,
           ]"
           :disabled="locked || card.cost > match.you.ember"
           @click="selectHandCard(idx, card)"
@@ -451,6 +465,12 @@ function submitRemark(): void {
             :src="cardArtUrl(card.image_url)!"
             :alt="card.name"
             class="absolute inset-0 w-full h-full object-cover object-top"
+          />
+          <span
+            v-if="innerRarityFrame(card.rarity)"
+            class="pointer-events-none absolute inset-1 rounded-lg border"
+            :class="innerRarityFrame(card.rarity)"
+            aria-hidden="true"
           />
           <div class="absolute inset-x-0 top-0 flex items-center justify-between gap-1 bg-gradient-to-b from-slate-950/85 via-slate-950/40 to-transparent px-2 pt-1.5 pb-4">
             <span class="text-[10px] font-semibold uppercase text-slate-200">{{ card.kind }}</span>
@@ -538,7 +558,8 @@ function submitRemark(): void {
     <Teleport to="body">
       <div
         v-if="hoverInfo && hoverCardDef"
-        class="fixed z-[260] pointer-events-none w-[210px] aspect-[2/3] overflow-hidden rounded-xl border border-amber-300/40 bg-slate-950 shadow-2xl text-xs text-slate-200"
+        class="fixed z-[260] pointer-events-none w-[210px] aspect-[2/3] overflow-hidden rounded-xl bg-slate-950 shadow-2xl text-xs text-slate-200"
+        :class="RARITY_HAND_BORDER[hoverCardDef.rarity]"
         :style="{ left: `${hoverInfo.x}px`, top: `${hoverInfo.y}px` }"
       >
         <img
@@ -546,6 +567,12 @@ function submitRemark(): void {
           :src="cardArtUrl(hoverCardDef.image_url)!"
           :alt="hoverInfo.fighter.name"
           class="absolute inset-0 w-full h-full object-cover object-top"
+        />
+        <span
+          v-if="innerRarityFrame(hoverCardDef.rarity)"
+          class="pointer-events-none absolute inset-1 rounded-lg border"
+          :class="innerRarityFrame(hoverCardDef.rarity)"
+          aria-hidden="true"
         />
         <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent px-3 pb-3 pt-20 space-y-1">
           <div class="font-bold text-white text-sm leading-tight">{{ hoverInfo.fighter.name }}</div>

@@ -21,6 +21,26 @@ const RARITY_TONE: Record<string, BadgeTone> = {
   LEGENDARY: 'warn',
 }
 
+const RARITY_BORDER: Record<CardDefinition['rarity'], string> = {
+  COMMON: 'border border-wb-line-strong',
+  UNCOMMON: 'border-2 border-wb-info/75 ring-1 ring-inset ring-wb-info/25',
+  RARE: 'border-2 border-wb-ai/85 ring-1 ring-inset ring-wb-ai/35',
+  LEGENDARY: 'border-2 border-wb-warn ring-2 ring-inset ring-wb-warn/45 shadow-md',
+}
+
+const RARITY_HOVER_BORDER: Record<CardDefinition['rarity'], string> = {
+  COMMON: 'hover:border-wb-muted',
+  UNCOMMON: 'hover:border-wb-info',
+  RARE: 'hover:border-wb-ai',
+  LEGENDARY: 'hover:border-wb-warn-text',
+}
+
+const innerFrameClass = computed(() => {
+  if (props.card.rarity === 'LEGENDARY') return 'border-wb-warn/45'
+  if (props.card.rarity === 'RARE') return 'border-wb-ai/30'
+  return ''
+})
+
 const artUrl = computed(() => {
   const raw = props.card.image_url
   return raw && hasRenderableImagePath(raw) ? getImageUrl(raw) : ''
@@ -63,12 +83,13 @@ function formatKeyword(raw: string): string {
 
 <template>
   <div
-    class="group relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-wb-line bg-wb-raised text-left transition-colors"
-    :class="
+    class="group relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-wb-raised text-left transition-colors"
+    :class="[
+      RARITY_BORDER[card.rarity],
       interactive
-        ? 'cursor-pointer hover:border-wb-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wb-accent'
-        : ''
-    "
+        ? `cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wb-accent ${RARITY_HOVER_BORDER[card.rarity]}`
+        : '',
+    ]"
   >
     <img
       v-if="artUrl"
@@ -81,6 +102,12 @@ function formatKeyword(raw: string): string {
     <span v-else class="absolute inset-0 flex items-start justify-center pt-[28%]">
       <Sparkles class="h-10 w-10 text-wb-faint" />
     </span>
+    <span
+      v-if="innerFrameClass"
+      class="pointer-events-none absolute inset-1 rounded-xl border"
+      :class="innerFrameClass"
+      aria-hidden="true"
+    />
 
     <div
       class="wb-on-image absolute inset-x-0 top-0 flex items-start justify-between gap-2 bg-gradient-to-b from-wb-canvas/80 via-wb-canvas/35 to-transparent"

@@ -1,5 +1,5 @@
 /** Shared view models for the PixiJS Talewyrd tabletop arena. */
-import type { DuelSide, RulesVariant, SealInstance } from '@/types/cards'
+import type { CardRarity, DuelSide, RulesVariant, SealInstance } from '@/types/cards'
 
 export interface TalewyrdHeroData {
   side: DuelSide
@@ -18,6 +18,7 @@ export interface TalewyrdFighterData {
   cardId: string
   name: string
   imageUrl: string | null
+  rarity: CardRarity
   path: number
   side: DuelSide
   might: number

@@ -16,6 +16,16 @@ import { formatShortKeyword, type TalewyrdFighterData } from './types'
 const RADIUS = 12
 const BAR_REDRAW_EPS = 0.005
 
+const RARITY_FRAME: Record<
+  TalewyrdFighterData['rarity'],
+  { color: number | null; width: number; innerColor?: number; innerAlpha?: number }
+> = {
+  COMMON: { color: null, width: 2 },
+  UNCOMMON: { color: 0x38bdf8, width: 2.5 },
+  RARE: { color: 0xa78bfa, width: 3, innerColor: 0xc4b5fd, innerAlpha: 0.55 },
+  LEGENDARY: { color: 0xfbbf24, width: 3, innerColor: 0xfde68a, innerAlpha: 0.78 },
+}
+
 /** PixiJS v8 playing-card widget representing a Fighter standing on one of the three paths. */
 export class TalewyrdFighterCard extends Container {
   data: TalewyrdFighterData
@@ -31,6 +41,7 @@ export class TalewyrdFighterCard extends Container {
   private readonly artBg = new Graphics()
   private readonly artMask = new Graphics()
   private readonly artFade = new Graphics()
+  private readonly innerBorder = new Graphics()
   private readonly flash = new Graphics()
   private readonly bars = new Graphics()
   private readonly dieBadgeBg = new Graphics()
@@ -128,6 +139,7 @@ export class TalewyrdFighterCard extends Container {
       this.placeholder,
       this.artMask,
       this.artFade,
+      this.innerBorder,
       this.bars,
       this.nameText,
       this.keywordText,
@@ -184,7 +196,6 @@ export class TalewyrdFighterCard extends Container {
     const hw = this.cardWidth / 2
     const hh = this.cardHeight / 2
     this.flash.clear().roundRect(-hw, -hh, this.cardWidth, this.cardHeight, RADIUS).fill({ color })
-    this.artMask.visible = false
     this.flash.alpha = 0.85
     return this.flash
   }
@@ -194,6 +205,8 @@ export class TalewyrdFighterCard extends Container {
       this.glow.alpha = 0.52 + Math.sin(phase * 1.4) * 0.24
     } else if (this.data.attackDieValue !== null) {
       this.glow.alpha = 0.36 + Math.sin(phase) * 0.16
+    } else if (this.data.rarity === 'LEGENDARY') {
+      this.glow.alpha = 0.24
     } else {
       this.glow.alpha = 0.12
     }
@@ -291,7 +304,13 @@ export class TalewyrdFighterCard extends Container {
     const hw = w / 2
     const hh = h / 2
     const sideColor = this.data.side === 'player' ? COLORS.player : COLORS.enemy
-    const glowColor = this.data.isDieTarget || this.data.attackDieValue !== null ? COLORS.gold : sideColor
+    const rarityStyle = RARITY_FRAME[this.data.rarity]
+    const frameColor = this.data.isDieTarget ? COLORS.gold : (rarityStyle.color ?? sideColor)
+    const frameWidth = this.data.isDieTarget ? 3.5 : rarityStyle.width
+    const glowColor =
+      this.data.isDieTarget || this.data.attackDieValue !== null
+        ? COLORS.gold
+        : (rarityStyle.color ?? sideColor)
 
     this.hitArea = new Rectangle(-hw, -hh, w, h)
     this.glow.clear().roundRect(-hw - 3, -hh - 3, w + 6, h + 6, RADIUS + 3).fill({ color: glowColor })
@@ -301,7 +320,15 @@ export class TalewyrdFighterCard extends Container {
       .clear()
       .roundRect(-hw, -hh, w, h, RADIUS)
       .fill(gradient)
-      .stroke({ width: this.data.isDieTarget ? 3 : 2, color: glowColor })
+      .stroke({ width: frameWidth, color: frameColor })
+
+    this.innerBorder.clear()
+    if (rarityStyle.innerColor !== undefined) {
+      const inset = 5
+      this.innerBorder
+        .roundRect(-hw + inset, -hh + inset, w - inset * 2, h - inset * 2, RADIUS - 3)
+        .stroke({ width: 1, color: rarityStyle.innerColor, alpha: rarityStyle.innerAlpha ?? 0.6 })
+    }
 
     const innerW = w - 4
     const innerH = h - 4

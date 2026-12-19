@@ -1,14 +1,15 @@
 import type { CombatSoundPlayer } from '@/components/game/combat/combatSounds'
 import { COLORS } from '@/components/game/combat/arena/palette'
 import { easeInQuad, easeOutBack } from '@/components/game/combat/arena/tween'
-import type { DuelLogEntry, DuelSide } from '@/types/cards'
+import type { CardRarity, DuelLogEntry, DuelSide } from '@/types/cards'
 import type { TalewyrdBoardRenderer } from './TalewyrdBoardRenderer'
 import type { RolledDieSummary } from './types'
 
 const GHOST_HOLD_MS = 350
 
 export type BanterSpeakHandler = (line: string) => Promise<void>
-export type CardImageResolver = (cardId: string) => string | null
+export type CardVisualMeta = { imageUrl: string | null; rarity: CardRarity }
+export type CardMetaResolver = (cardId: string) => CardVisualMeta
 
 /** Turns Talewyrd DuelLogEntry records into PixiJS animations and sound effects. */
 export class TalewyrdEventPlayer {
@@ -18,7 +19,7 @@ export class TalewyrdEventPlayer {
     private readonly renderer: TalewyrdBoardRenderer,
     private readonly speak: BanterSpeakHandler,
     private readonly sounds: CombatSoundPlayer,
-    private readonly resolveCardImage: CardImageResolver = () => null,
+    private readonly resolveCardMeta: CardMetaResolver = () => ({ imageUrl: null, rarity: 'COMMON' }),
     private readonly playBanterSfx: () => boolean = () => true,
   ) {
     this.handlers = {
@@ -106,12 +107,14 @@ export class TalewyrdEventPlayer {
     const name = String(e.meta.card_name || 'Card')
     if (kind === 'FIGHTER' && typeof e.meta.path === 'number') {
       const cardId = String(e.meta.card_id || '')
+      const meta = cardId ? this.resolveCardMeta(cardId) : { imageUrl: null, rarity: 'COMMON' as CardRarity }
       this.sounds.play('engage')
       await this.renderer.spawnFighter({
         uid: String(e.meta.uid || `${s}-${e.meta.path}`),
         cardId,
         name,
-        imageUrl: cardId ? this.resolveCardImage(cardId) : null,
+        imageUrl: meta.imageUrl,
+        rarity: meta.rarity,
         path: e.meta.path,
         side: s,
         might: Number(e.meta.might || 0),
