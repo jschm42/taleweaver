@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
-import { Flame, Flag, RotateCcw, Send, Star, Trophy, Volume2 } from 'lucide-vue-next'
+import { Flame, Flag, Info, RotateCcw, Send, Star, Trophy, Volume2 } from 'lucide-vue-next'
 import type {
   CardDefinition,
   DuelAction,
@@ -14,8 +14,10 @@ import { useToast } from '@/composables/useToast'
 import { audioService } from '@/services/audioService'
 import { configState } from '@/store/config'
 import { parseBanterDisplay } from '@/utils/banterDisplay'
+import { describeKeyword } from '@/utils/cardGlossary'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import DiceBadge from '@/components/game/immersive/dice/DiceBadge.vue'
+import DuelCardDetailModal from './DuelCardDetailModal.vue'
 import type { TalewyrdFighterData } from './arena/types'
 
 const TalewyrdArena = defineAsyncComponent(() => import('./arena/TalewyrdArena.vue'))
@@ -63,6 +65,7 @@ const starChoice = ref<number>(6)
 const remarkInput = ref('')
 const logScroller = ref<HTMLElement | null>(null)
 const hoverInfo = ref<{ fighter: TalewyrdFighterData; x: number; y: number } | null>(null)
+const inspected = ref<{ card: CardDefinition; fighter: FighterInstance | null } | null>(null)
 
 const match = computed(() => props.duel.match)
 const isFinished = computed(() => match.value.phase === 'finished')
@@ -125,6 +128,20 @@ const eligibleAbilityActions = computed(() => {
 const hoverCardDef = computed(() =>
   hoverInfo.value ? match.value.card_catalog[hoverInfo.value.fighter.cardId] ?? null : null,
 )
+
+const hoverKeywords = computed(() => {
+  if (!hoverInfo.value || !hoverCardDef.value) return []
+  const merged = [...hoverCardDef.value.keywords, ...hoverInfo.value.fighter.keywords]
+  const seen = new Set<string>()
+  const unique: string[] = []
+  for (const raw of merged) {
+    const key = raw.trim().toUpperCase()
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    unique.push(raw)
+  }
+  return unique.map((kw) => describeKeyword(kw))
+})
 
 watch(
   () => visibleLogs.value.length,
@@ -224,6 +241,19 @@ function onArenaHover(fighter: TalewyrdFighterData | null, event: MouseEvent | n
   hoverInfo.value = { fighter, x: event.clientX + 14, y: event.clientY - 12 }
 }
 
+function inspectHandCard(card: CardDefinition): void {
+  inspected.value = { card, fighter: null }
+}
+
+function inspectFighter(fighterData: TalewyrdFighterData): void {
+  const card = match.value.card_catalog[fighterData.cardId]
+  if (!card) return
+  const pool = fighterData.side === 'player' ? match.value.you.paths : match.value.opponent.paths
+  const liveFighter = pool[fighterData.path] ?? null
+  inspected.value = { card, fighter: liveFighter }
+  hoverInfo.value = null
+}
+
 function triggerAbility(fighter: FighterInstance, abilityIndex: number): void {
   if (selectedDie.value === null || selectedDieIndex.value === null || locked.value) return
   const action: DuelAction = {
@@ -301,6 +331,7 @@ function submitRemark(): void {
           @revealed="revealedCount = $event"
           @playing="onPlaying"
           @hover="onArenaHover"
+          @inspect="inspectFighter"
         />
 
         <!-- Helper hint -->
@@ -445,54 +476,71 @@ function submitRemark(): void {
 
       <!-- Docked player hand (combat ability hand style) -->
       <div class="relative shrink-0 bg-slate-950/95 border-t border-white/10 px-3 py-2 flex gap-2 overflow-x-auto">
-        <button
+        <div
           v-for="(card, idx) in match.you.hand"
           :key="`${card.id}-${idx}`"
-          type="button"
-          class="w-[120px] sm:w-[132px] aspect-[2/3] shrink-0 relative overflow-hidden rounded-xl text-left transition-all bg-slate-900"
+          class="w-[120px] sm:w-[132px] aspect-[2/3] shrink-0 relative overflow-hidden rounded-xl transition-all bg-slate-900"
           :class="[
             selectedHandIndex === idx
               ? 'border-2 border-emerald-400 -translate-y-1 ring-2 ring-emerald-400/60'
               : !locked && card.cost <= match.you.ember
-                ? `${RARITY_HAND_BORDER[card.rarity]} hover:-translate-y-1 cursor-pointer`
-                : `${RARITY_HAND_BORDER[card.rarity]} opacity-55 cursor-not-allowed`,
+                ? `${RARITY_HAND_BORDER[card.rarity]} hover:-translate-y-1`
+                : `${RARITY_HAND_BORDER[card.rarity]} opacity-55`,
           ]"
-          :disabled="locked || card.cost > match.you.ember"
-          @click="selectHandCard(idx, card)"
+          @contextmenu.prevent="inspectHandCard(card)"
         >
-          <img
-            v-if="cardArtUrl(card.image_url)"
-            :src="cardArtUrl(card.image_url)!"
-            :alt="card.name"
-            class="absolute inset-0 w-full h-full object-cover object-top"
-          />
-          <span
-            v-if="innerRarityFrame(card.rarity)"
-            class="pointer-events-none absolute inset-1 rounded-lg border"
-            :class="innerRarityFrame(card.rarity)"
-            aria-hidden="true"
-          />
-          <div class="absolute inset-x-0 top-0 flex items-center justify-between gap-1 bg-gradient-to-b from-slate-950/85 via-slate-950/40 to-transparent px-2 pt-1.5 pb-4">
-            <span class="text-[10px] font-semibold uppercase text-slate-200">{{ card.kind }}</span>
+          <button
+            type="button"
+            class="absolute inset-0 w-full h-full text-left disabled:cursor-not-allowed cursor-pointer"
+            :disabled="locked || card.cost > match.you.ember"
+            :aria-label="`Play ${card.name} (${card.cost} Ember)`"
+            @click="selectHandCard(idx, card)"
+          >
+            <img
+              v-if="cardArtUrl(card.image_url)"
+              :src="cardArtUrl(card.image_url)!"
+              :alt="card.name"
+              class="absolute inset-0 w-full h-full object-cover object-top"
+            />
+            <span
+              v-if="innerRarityFrame(card.rarity)"
+              class="pointer-events-none absolute inset-1 rounded-lg border"
+              :class="innerRarityFrame(card.rarity)"
+              aria-hidden="true"
+            />
+            <div class="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent px-2 pb-2 pt-12">
+              <span class="text-xs font-bold text-white leading-tight truncate">{{ card.name }}</span>
+              <p class="text-[10px] text-slate-300 leading-snug line-clamp-2">
+                {{ card.rules_text }}
+              </p>
+              <div class="flex items-center justify-between text-[11px] pt-1 mt-0.5 border-t border-white/15">
+                <span class="text-slate-400 text-[10px]">
+                  {{ card.kind === 'SEAL' ? (card.duration ? `${card.duration}t` : 'Perm.') : '' }}
+                </span>
+                <span v-if="card.kind === 'FIGHTER'" class="font-bold text-slate-100">
+                  {{ card.might }} / {{ card.endurance }}
+                </span>
+              </div>
+            </div>
+          </button>
+          <div class="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between gap-1 bg-gradient-to-b from-slate-950/85 via-slate-950/40 to-transparent px-2 pt-1.5 pb-4">
+            <div class="pointer-events-auto flex items-center gap-1 min-w-0">
+              <span class="text-[10px] font-semibold uppercase text-slate-200">{{ card.kind }}</span>
+              <button
+                type="button"
+                class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-slate-950/75 text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+                aria-label="Inspect card details"
+                title="Inspect card details"
+                @click.stop="inspectHandCard(card)"
+              >
+                <Info class="w-3 h-3" />
+              </button>
+            </div>
             <span class="inline-flex items-center gap-0.5 rounded bg-slate-950/85 border border-amber-300/35 px-1.5 py-0.5 text-[11px] font-bold text-amber-300 shrink-0">
               <Flame class="w-3 h-3" />{{ card.cost }}
             </span>
           </div>
-          <div class="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent px-2 pb-2 pt-12">
-            <span class="text-xs font-bold text-white leading-tight truncate">{{ card.name }}</span>
-            <p class="text-[10px] text-slate-300 leading-snug line-clamp-2">
-              {{ card.rules_text }}
-            </p>
-            <div class="flex items-center justify-between text-[11px] pt-1 mt-0.5 border-t border-white/15">
-              <span class="text-slate-400 text-[10px]">
-                {{ card.kind === 'SEAL' ? (card.duration ? `${card.duration}t` : 'Perm.') : '' }}
-              </span>
-              <span v-if="card.kind === 'FIGHTER'" class="font-bold text-slate-100">
-                {{ card.might }} / {{ card.endurance }}
-              </span>
-            </div>
-          </div>
-        </button>
+        </div>
       </div>
     </div>
 
@@ -558,7 +606,7 @@ function submitRemark(): void {
     <Teleport to="body">
       <div
         v-if="hoverInfo && hoverCardDef"
-        class="fixed z-[260] pointer-events-none w-[210px] aspect-[2/3] overflow-hidden rounded-xl bg-slate-950 shadow-2xl text-xs text-slate-200"
+        class="fixed z-[260] pointer-events-none w-[232px] aspect-[2/3] overflow-hidden rounded-xl bg-slate-950 shadow-2xl text-xs text-slate-200"
         :class="RARITY_HAND_BORDER[hoverCardDef.rarity]"
         :style="{ left: `${hoverInfo.x}px`, top: `${hoverInfo.y}px` }"
       >
@@ -574,15 +622,36 @@ function submitRemark(): void {
           :class="innerRarityFrame(hoverCardDef.rarity)"
           aria-hidden="true"
         />
-        <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent px-3 pb-3 pt-20 space-y-1">
+        <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950 via-slate-950/92 to-transparent px-3 pb-3 pt-20 space-y-1.5">
           <div class="font-bold text-white text-sm leading-tight">{{ hoverInfo.fighter.name }}</div>
           <div class="text-amber-300 font-semibold">
             Might {{ hoverInfo.fighter.might + hoverInfo.fighter.mightBonus }} &middot;
             Endurance {{ hoverInfo.fighter.endurance }}/{{ hoverInfo.fighter.maxEndurance }}
           </div>
-          <p class="text-[11px] text-slate-300 leading-snug">{{ hoverCardDef.rules_text }}</p>
+          <div v-if="hoverKeywords.length > 0" class="space-y-1">
+            <div
+              v-for="kw in hoverKeywords"
+              :key="`tip-kw-${kw.key}`"
+              class="rounded border border-sky-400/35 bg-sky-500/15 px-1.5 py-0.5 text-[10px] leading-snug text-sky-100"
+            >
+              <span class="font-semibold text-sky-200">{{ kw.label }}:</span>
+              {{ kw.description }}
+            </div>
+          </div>
+          <p v-else class="text-[11px] text-slate-300 leading-snug line-clamp-3">
+            {{ hoverCardDef.rules_text }}
+          </p>
+          <p class="text-[10px] text-slate-400 pt-1 border-t border-white/10">
+            Click enemy or right-click any card for details
+          </p>
         </div>
       </div>
     </Teleport>
+
+    <DuelCardDetailModal
+      :card="inspected?.card ?? null"
+      :fighter="inspected?.fighter ?? null"
+      @close="inspected = null"
+    />
   </div>
 </template>

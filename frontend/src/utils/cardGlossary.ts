@@ -1,0 +1,271 @@
+/** Player-facing glossary and hover descriptions for Talewyrd keywords and abilities. */
+
+import type { AbilityBlock } from '@/types/cards'
+
+export interface KeywordInfo {
+  key: string
+  label: string
+  description: string
+}
+
+export interface AbilityInfo {
+  tag: string
+  title: string
+  description: string
+  details: string[]
+}
+
+const KEYWORD_DESCRIPTIONS: Record<string, { label: string; description: string }> = {
+  SWIFT: {
+    label: 'Swift',
+    description: 'May attack on the same turn it is played.',
+  },
+  WARDEN: {
+    label: 'Warden',
+    description: 'Intercepts attacks aimed at adjacent empty paths.',
+  },
+  BREAKTHROUGH: {
+    label: 'Breakthrough',
+    description: 'Excess combat damage carries over to enemy Vitality.',
+  },
+  TOUGH: {
+    label: 'Tough',
+    description: 'Reduces the first hit this fighter takes each round by N.',
+  },
+  LUCKY: {
+    label: 'Lucky',
+    description: "Any die assigned to this fighter counts as +1 (up to the die's maximum).",
+  },
+  ECHO: {
+    label: 'Echo',
+    description: 'Returns to your hand the first time this fighter falls.',
+  },
+  SPARK: {
+    label: 'Spark',
+    description: 'Deals N damage to the opposite fighter (or enemy Vitality if empty) when played.',
+  },
+  TWIN: {
+    label: 'Twin',
+    description: 'Triggers twice when you rolled a pair (two dice showing the same value).',
+  },
+}
+
+const VALUED_KEYWORDS = new Set(['TOUGH', 'SPARK'])
+
+const TRIGGER_META: Record<string, { label: string; short: string; timing: string }> = {
+  ON_PLAY: {
+    label: 'When played',
+    short: 'On play',
+    timing: 'Triggers immediately when this card enters play.',
+  },
+  ON_DIE_ASSIGNED: {
+    label: 'When a die is assigned',
+    short: 'Die assigned',
+    timing: 'Triggers when you assign one of your rolled dice to this ability.',
+  },
+  ON_ATTACK: {
+    label: 'When attacking',
+    short: 'On attack',
+    timing: 'Triggers when this fighter declares an attack.',
+  },
+  ON_FALL: {
+    label: 'When it falls',
+    short: 'On fall',
+    timing: 'Triggers when this fighter is defeated and leaves the path.',
+  },
+  ON_TURN_START: {
+    label: 'At turn start',
+    short: 'Turn start',
+    timing: "Triggers automatically at the start of its owner's turn.",
+  },
+  ON_TURN_END: {
+    label: 'At turn end',
+    short: 'Turn end',
+    timing: "Triggers automatically at the end of its owner's turn.",
+  },
+  ON_STAR_ROLLED: {
+    label: 'When a star is rolled',
+    short: 'Star rolled',
+    timing: 'Triggers whenever you roll a Star joker face on a die.',
+  },
+}
+
+const TARGET_LABELS: Record<string, string> = {
+  SELF: 'this fighter',
+  SELF_VITALITY: 'your Vitality',
+  ENEMY_VITALITY: 'enemy Vitality',
+  OPPOSITE_FIGHTER: 'the opposite fighter',
+  ENEMY_FIGHTER: 'an enemy fighter',
+  ALLY_FIGHTER: 'an allied fighter',
+  ALL_ENEMY_FIGHTERS: 'all enemy fighters',
+  ALL_ALLY_FIGHTERS: 'all allied fighters',
+  RANDOM_ENEMY_FIGHTER: 'a random enemy fighter',
+  ASSIGNED_DIE: 'the assigned die',
+}
+
+function titleCase(raw: string): string {
+  return raw
+    .toLowerCase()
+    .split('_')
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+}
+
+function parsePositiveInt(raw: string | undefined): number {
+  const parsed = raw ? Number.parseInt(raw, 10) : Number.NaN
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1
+}
+
+export function describeKeyword(raw: string): KeywordInfo {
+  const cleaned = raw.trim()
+  const [rawKey = '', rawVal] = cleaned.split(':', 2)
+  const key = rawKey.trim().toUpperCase()
+  const meta = KEYWORD_DESCRIPTIONS[key]
+  if (!meta) {
+    const label = rawVal ? `${titleCase(key)} ${rawVal.trim()}` : titleCase(key || cleaned)
+    return { key, label, description: 'Special card keyword.' }
+  }
+
+  if (!VALUED_KEYWORDS.has(key)) {
+    return { key, label: meta.label, description: meta.description }
+  }
+
+  const value = parsePositiveInt(rawVal)
+  const noun = value === 1 ? 'damage' : 'damage'
+  const description =
+    key === 'TOUGH'
+      ? `Reduces the first hit this fighter takes each round by ${value}.`
+      : `Deals ${value} ${noun} to the opposite fighter (or enemy Vitality if empty) when played.`
+  return {
+    key,
+    label: `${meta.label} ${value}`,
+    description,
+  }
+}
+
+function formatEffect(ab: AbilityBlock): string {
+  const target = TARGET_LABELS[ab.target] ?? titleCase(ab.target).toLowerCase()
+  const amt = ab.amount
+  const sign = amt >= 0 ? '+' : ''
+  const drawNoun = amt === 1 ? 'card' : 'cards'
+  const kwLabel = ab.keyword ? describeKeyword(ab.keyword).label : ''
+
+  switch (ab.effect.toUpperCase()) {
+    case 'DAMAGE':
+      return `deal ${amt} damage to ${target}`
+    case 'HEAL':
+      return `restore ${amt} to ${target}`
+    case 'DRAW':
+      return `draw ${amt} ${drawNoun}`
+    case 'EMBER':
+      return `gain ${amt} Ember`
+    case 'REROLL':
+      return 'gain an extra reroll'
+    case 'DIE_MOD':
+      return `give ${target} ${sign}${amt}`
+    case 'MIGHT_MOD':
+      return `give ${target} ${sign}${amt} Might`
+    case 'GRANT_KEYWORD':
+      return kwLabel ? `grant ${kwLabel} to ${target}` : 'grant a keyword'
+    case 'RETURN_TO_HAND':
+      return `return ${target} to its owner's hand`
+    default:
+      return `${titleCase(ab.effect).toLowerCase()} (${amt}) on ${target}`
+  }
+}
+
+function formatShortEffect(ab: AbilityBlock): string {
+  const amt = ab.amount
+  const sign = amt >= 0 ? '+' : ''
+  const kwLabel = ab.keyword ? describeKeyword(ab.keyword).label : ''
+  switch (ab.effect.toUpperCase()) {
+    case 'DAMAGE':
+      return `Deal ${amt}`
+    case 'HEAL':
+      return `Heal ${amt}`
+    case 'DRAW':
+      return `Draw ${amt}`
+    case 'EMBER':
+      return `+${amt} Ember`
+    case 'REROLL':
+      return 'Extra reroll'
+    case 'DIE_MOD':
+      return `Die ${sign}${amt}`
+    case 'MIGHT_MOD':
+      return `${sign}${amt} Might`
+    case 'GRANT_KEYWORD':
+      return kwLabel ? `Grant ${kwLabel}` : 'Grant keyword'
+    case 'RETURN_TO_HAND':
+      return 'Return to hand'
+    default:
+      return titleCase(ab.effect)
+  }
+}
+
+function formatConditionPhrase(ab: AbilityBlock): string {
+  const parts: string[] = []
+  if (ab.die_exact != null) {
+    parts.push(`on a die of exactly ${ab.die_exact}`)
+  } else if (ab.die_min != null) {
+    parts.push(`with a die of ${ab.die_min} or more`)
+  }
+  if (ab.pair) {
+    parts.push('if you have a pair')
+  }
+  return parts.join(' and ')
+}
+
+function buildConditionDetails(ab: AbilityBlock): string[] {
+  const details: string[] = []
+  if (ab.die_exact != null) {
+    details.push(`Requires an assigned die showing exactly ${ab.die_exact}.`)
+  } else if (ab.die_min != null) {
+    details.push(`Requires an assigned die showing ${ab.die_min} or higher.`)
+  }
+  if (ab.pair) {
+    details.push('Requires a pair (two dice showing the same value) in your roll.')
+  }
+  return details
+}
+
+function buildTagPrefix(ab: AbilityBlock, shortTrigger: string): string {
+  if (ab.die_exact != null) return `Die =${ab.die_exact}`
+  if (ab.die_min != null) return `Die ${ab.die_min}+`
+  if (ab.pair) return 'Pair'
+  return shortTrigger
+}
+
+export function describeAbility(ab: AbilityBlock): AbilityInfo {
+  const triggerKey = ab.trigger.toUpperCase()
+  const trigger = TRIGGER_META[triggerKey] ?? {
+    label: titleCase(triggerKey),
+    short: titleCase(triggerKey),
+    timing: 'Triggers according to card rules.',
+  }
+  const condition = formatConditionPhrase(ab)
+  const effectText = formatEffect(ab)
+  const shortEffect = formatShortEffect(ab)
+  const prefix = buildTagPrefix(ab, trigger.short)
+  const tag = `${prefix}: ${shortEffect}`
+
+  const isDieWithCond = triggerKey === 'ON_DIE_ASSIGNED' && Boolean(condition)
+  const description = isDieWithCond
+    ? `${condition.charAt(0).toUpperCase() + condition.slice(1)}: ${effectText}.`
+    : condition
+      ? `${trigger.label} ${condition}: ${effectText}.`
+      : `${trigger.label}: ${effectText}.`
+
+  const details = [trigger.timing, ...buildConditionDetails(ab)]
+  if (ab.effect.toUpperCase() === 'GRANT_KEYWORD' && ab.keyword) {
+    const kw = describeKeyword(ab.keyword)
+    details.push(`${kw.label}: ${kw.description}`)
+  }
+
+  return {
+    tag,
+    title: trigger.label,
+    description,
+    details,
+  }
+}

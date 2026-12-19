@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Plus } from 'lucide-vue-next'
 import type { CardCatalogItem, UserDeckRecord } from '@/types/cards'
 import { cardsService } from '@/services/cardsService'
 import { useToast } from '@/composables/useToast'
+import { describeAbility, describeKeyword } from '@/utils/cardGlossary'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiSection from '@/components/ui/UiSection.vue'
+import CardAbilityBadge from '@/components/cards/CardAbilityBadge.vue'
 import CardTile from '@/components/cards/CardTile.vue'
 
 const props = defineProps<{
@@ -24,6 +26,13 @@ const emit = defineEmits<{
 const toast = useToast()
 const selectedDeckIds = ref<string[]>([])
 const isAdding = ref(false)
+
+const keywordInfos = computed(() =>
+  (props.item?.definition.keywords ?? []).map((kw) => describeKeyword(kw)),
+)
+const abilityInfos = computed(() =>
+  (props.item?.definition.abilities ?? []).map((ab) => describeAbility(ab)),
+)
 
 watch(
   () => props.item,
@@ -88,17 +97,33 @@ async function addToSelectedDecks(): Promise<void> {
               Budget: {{ item.budget.used }} / {{ item.budget.budget }}
             </UiBadge>
           </div>
-          <div v-if="item.definition.abilities.length > 0" class="mt-3 space-y-2">
-            <div
-              v-for="(ab, idx) in item.definition.abilities"
-              :key="idx"
-              class="rounded-md border border-wb-line bg-wb-canvas p-2 wb-mono text-wb-text"
-            >
-              {{ ab.trigger }} &rarr; {{ ab.effect }} ({{ ab.target }}, {{ ab.amount }})
-              <span v-if="ab.die_min != null"> &middot; die &ge; {{ ab.die_min }}</span>
-              <span v-if="ab.die_exact != null"> &middot; die = {{ ab.die_exact }}</span>
-              <span v-if="ab.pair"> &middot; pair</span>
-            </div>
+        </UiSection>
+
+        <UiSection
+          v-if="keywordInfos.length > 0 || abilityInfos.length > 0"
+          title="Keywords & abilities"
+        >
+          <p class="wb-hint text-wb-muted mb-2">
+            Hover an ability or keyword for a short rules explanation.
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <CardAbilityBadge
+              v-for="kw in keywordInfos"
+              :key="`kw-${kw.key}-${kw.label}`"
+              :label="kw.label"
+              :title="kw.label"
+              :description="kw.description"
+              tone="info"
+            />
+            <CardAbilityBadge
+              v-for="(ab, idx) in abilityInfos"
+              :key="`ab-${idx}`"
+              :label="ab.tag"
+              :title="ab.title"
+              :description="ab.description"
+              :details="ab.details"
+              tone="ai"
+            />
           </div>
         </UiSection>
 

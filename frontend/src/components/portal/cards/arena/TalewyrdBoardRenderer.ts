@@ -38,7 +38,11 @@ export class TalewyrdBoardRenderer {
 
   onPathClick: ((side: DuelSide, path: number) => void) | null = null
   onHover: ((fighter: TalewyrdFighterData | null, event: MouseEvent | null) => void) | null = null
+  onInspect: ((fighter: TalewyrdFighterData) => void) | null = null
 
+  private readonly preventContextMenu = (e: MouseEvent): void => {
+    e.preventDefault()
+  }
   private readonly backdrop = new Graphics()
   private readonly portraitLayer = new Container()
   private readonly slotLayer = new Container()
@@ -95,6 +99,7 @@ export class TalewyrdBoardRenderer {
       return false
     }
     host.appendChild(this.app.canvas)
+    this.app.canvas.addEventListener('contextmenu', this.preventContextMenu)
     this.resizeObserver = new ResizeObserver(() => this.app.queueResize())
     this.resizeObserver.observe(host)
 
@@ -316,6 +321,7 @@ export class TalewyrdBoardRenderer {
       return
     }
     this.ready = false
+    this.app.canvas?.removeEventListener('contextmenu', this.preventContextMenu)
     this.tween.destroy()
     try {
       this.app.ticker?.stop()
@@ -364,9 +370,17 @@ export class TalewyrdBoardRenderer {
     const sz = this.cardSize()
     const card = new TalewyrdFighterCard(data, sz.w, sz.h)
     card.eventMode = 'static'
-    card.cursor = data.side === 'player' ? 'pointer' : 'default'
+    card.cursor = 'pointer'
     card.on('pointertap', (e: FederatedPointerEvent) => {
-      if (e.button === 0 && card.data.side === 'player') this.onPathClick?.('player', card.data.path)
+      if (e.button !== 0) return
+      if (card.data.side === 'player') {
+        this.onPathClick?.('player', card.data.path)
+        return
+      }
+      this.onInspect?.(card.data)
+    })
+    card.on('rightclick', () => {
+      this.onInspect?.(card.data)
     })
     card.on('pointerover', (e: FederatedPointerEvent) => {
       this.onHover?.(card.data, e.nativeEvent as MouseEvent)

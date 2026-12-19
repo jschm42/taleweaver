@@ -27,6 +27,7 @@ const emit = defineEmits<{
   revealed: [count: number]
   playing: [isPlaying: boolean]
   hover: [fighter: TalewyrdFighterData | null, event: MouseEvent | null]
+  inspect: [fighter: TalewyrdFighterData]
 }>()
 
 const host = ref<HTMLElement | null>(null)
@@ -242,6 +243,7 @@ onMounted(async () => {
   renderer = new TalewyrdBoardRenderer()
   renderer.onPathClick = (side, path) => emit('pathClick', side, path)
   renderer.onHover = (fighter, event) => emit('hover', fighter, event)
+  renderer.onInspect = (fighter) => emit('inspect', fighter)
   try {
     if (!host.value || !(await renderer.init(host.value))) return
   } catch (err) {
