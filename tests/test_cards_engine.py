@@ -571,3 +571,28 @@ def test_dice_cost_belongs_to_sacrifice_abilities_only():
     assert played.dice_cost is None
     assert given_up.die_min is None
     assert render_ability_text(given_up) == "Sacrifice 2 dice: draw 1 card."
+
+
+def test_only_dice_that_meet_the_condition_may_fire_an_ability():
+    # Arrange: one ability per condition, and a star that may count as any value
+    runner, state, *_ = _board_with("BONE_GAMBLER")
+    fire = {"trigger": "ON_DIE_ASSIGNED", "effect": "EMBER", "target": "SELF", "amount": 1}
+    state.card_catalog["BONE_GAMBLER"].abilities = [
+        AbilityBlock(**fire, die_min=5),
+        AbilityBlock(**fire, die_exact=3),
+        AbilityBlock(**fire, pair=True),
+    ]
+    player = state.players[DuelSide.PLAYER]
+    player.ember = 5
+    player.rolled_dice.append(
+        RolledDie(die_id="star", name="Star d6", sides=6, raw_value="STAR", is_star=True)
+    )
+
+    # Act
+    offers = [a for a in runner.legal_actions(state) if a.kind == "assign_die_ability"]
+
+    # Assert: dice are 5, 1, 3 and the star, which takes the value each condition needs
+    fits = sorted((a.die_index, a.ability_index, a.star_value) for a in offers)
+    assert fits == [(0, 0, None), (2, 1, None), (3, 0, 6), (3, 1, 3), (3, 2, 5)]
+    for action in offers:
+        runner.apply_action(state, action)

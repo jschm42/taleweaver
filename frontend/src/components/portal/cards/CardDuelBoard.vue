@@ -13,7 +13,7 @@ import { useConfirm } from '@/composables/useDialogs'
 import { useDuelSacrifice } from '@/composables/useDuelSacrifice'
 import { innerRarityFrame, RARITY_HAND_BORDER } from '@/utils/duelCardFrame'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
-import { canAttackOnPath, type SacrificeOffer } from '@/utils/duelActions'
+import { canAttackOnPath, dieAbilityOffers, type SacrificeOffer } from '@/utils/duelActions'
 import { attackDieBonus, diceFromLog } from '@/utils/duelDice'
 import DuelChronicle from './DuelChronicle.vue'
 import DuelCardDetailModal from './DuelCardDetailModal.vue'
@@ -112,25 +112,9 @@ const visibleLogs = computed(() => match.value.log.slice(0, revealedCount.value)
 // From the revealed events, so the dice change in step with the animations.
 const opponentDice = computed(() => diceFromLog(visibleLogs.value, 'opponent'))
 
-const eligibleAbilityActions = computed(() => {
-  if (!selectedDie.value || selectedDieIndex.value === null) return []
-  const items: Array<{ fighter: FighterInstance; abilityIndex: number; label: string }> = []
-  for (const fighter of match.value.you.paths) {
-    if (!fighter) continue
-    const def = match.value.card_catalog[fighter.card_id]
-    if (!def) continue
-    def.abilities.forEach((ab, abilityIndex) => {
-      if (ab.trigger !== 'ON_DIE_ASSIGNED') return
-      const req = ab.die_min ? `${ab.die_min}+` : ab.die_exact ? `=${ab.die_exact}` : 'any'
-      items.push({
-        fighter,
-        abilityIndex,
-        label: `${fighter.name} (${req} → ${ab.effect.toLowerCase()} ${ab.amount})`,
-      })
-    })
-  }
-  return items
-})
+const abilityOffers = computed(() =>
+  selectedDieIndex.value === null ? [] : dieAbilityOffers(props.duel, selectedDieIndex.value),
+)
 
 const hoverCardDef = computed(() =>
   hoverInfo.value ? match.value.card_catalog[hoverInfo.value.fighter.cardId] ?? null : null,
@@ -257,15 +241,8 @@ function inspectFighter(fighterData: TalewyrdFighterData): void {
   hoverInfo.value = null
 }
 
-function triggerAbility(fighter: FighterInstance, abilityIndex: number): void {
-  if (selectedDie.value === null || selectedDieIndex.value === null || locked.value) return
-  const action: DuelAction = {
-    kind: 'assign_die_ability',
-    die_index: selectedDieIndex.value,
-    fighter_uid: fighter.uid,
-    ability_index: abilityIndex,
-  }
-  if (selectedDie.value.is_star) action.star_value = starChoice.value
+function triggerAbility(action: DuelAction | null): void {
+  if (!action || locked.value) return
   emit('action', action)
   clearSelection()
 }
@@ -460,12 +437,13 @@ async function concede(): Promise<void> {
               <RotateCcw class="w-3.5 h-3.5" /> Reroll (1)
             </button>
             <button
-              v-for="item in eligibleAbilityActions"
-              :key="`${item.fighter.uid}-${item.abilityIndex}`"
+              v-for="item in abilityOffers"
+              :key="item.key"
               type="button"
               class="rounded-md border border-violet-400/45 bg-violet-500/15 px-2 py-1 text-xs font-semibold text-violet-200 hover:bg-violet-500/30 disabled:opacity-40"
-              :disabled="!canPayDie"
-              @click="triggerAbility(item.fighter, item.abilityIndex)"
+              :title="item.text"
+              :disabled="!item.action || locked"
+              @click="triggerAbility(item.action)"
             >
               {{ item.label }} (1)
             </button>

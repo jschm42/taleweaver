@@ -276,33 +276,40 @@ def _die_strength(die: RolledDie) -> int:
     return die.sides if die.is_star else die.effective_value()
 
 
-def _legal_ability_die_actions(
-    state: MatchState, side: DuelSide, die_idx: int, star_val: Optional[int]
-) -> list[DuelAction]:
+def _value_for_ability(ability: AbilityBlock, dice: list[RolledDie], die_idx: int) -> Optional[int]:
+    """The highest value with which the die fires ``ability``; a star may count as any."""
+    die = dice[die_idx]
+    values = range(die.sides, 0, -1) if die.is_star else (die.effective_value(),)
+    for value in values:
+        shown = die.model_copy(update={"resolved_value": value})
+        if die_matches_ability(ability, shown, [*dice[:die_idx], shown, *dice[die_idx + 1 :]]):
+            return value
+    return None
+
+
+def _legal_ability_die_actions(state: MatchState, side: DuelSide, die_idx: int) -> list[DuelAction]:
     pstate = state.players[side]
-    die = pstate.rolled_dice[die_idx].model_copy(deep=True)
-    if die.is_star and star_val is not None:
-        die.resolved_value = star_val
+    is_star = pstate.rolled_dice[die_idx].is_star
     actions: list[DuelAction] = []
     for fighter in pstate.paths:
-        if fighter is None:
+        card = state.card_catalog.get(fighter.card_id) if fighter else None
+        if fighter is None or card is None:
             continue
-        card = state.card_catalog.get(fighter.card_id)
-        if card is None:
-            continue
-        for ab_idx, ab in enumerate(card.abilities):
-            if ab.trigger is Trigger.ON_DIE_ASSIGNED and die_matches_ability(
-                ab, die, pstate.rolled_dice
-            ):
-                actions.append(
-                    DuelAction(
-                        kind="assign_die_ability",
-                        die_index=die_idx,
-                        fighter_uid=fighter.uid,
-                        ability_index=ab_idx,
-                        star_value=star_val,
-                    )
+        for ab_idx, ability in enumerate(card.abilities):
+            if ability.trigger is not Trigger.ON_DIE_ASSIGNED:
+                continue
+            value = _value_for_ability(ability, pstate.rolled_dice, die_idx)
+            if value is None:
+                continue
+            actions.append(
+                DuelAction(
+                    kind="assign_die_ability",
+                    die_index=die_idx,
+                    fighter_uid=fighter.uid,
+                    ability_index=ab_idx,
+                    star_value=value if is_star else None,
                 )
+            )
     return actions
 
 
@@ -362,5 +369,5 @@ def legal_dice_actions(state: MatchState, side: DuelSide) -> list[DuelAction]:
         if pstate.ember < DIE_USE_EMBER:
             continue
         actions.extend(_legal_attack_actions(state, side, die_idx, star_val))
-        actions.extend(_legal_ability_die_actions(state, side, die_idx, star_val))
+        actions.extend(_legal_ability_die_actions(state, side, die_idx))
     return actions

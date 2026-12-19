@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { CSSProperties } from 'vue'
 import type { CardDefinition } from '@/types/cards'
-import { describeKeyword } from '@/utils/cardGlossary'
+import { describeAbility, describeKeyword } from '@/utils/cardGlossary'
 import { innerRarityFrame, RARITY_HAND_BORDER } from '@/utils/duelCardFrame'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import type { TalewyrdFighterData } from './arena/types'
@@ -27,6 +27,12 @@ const keywords = computed(() => {
     if (key && !unique.has(key)) unique.set(key, raw)
   }
   return [...unique.values()].map((kw) => describeKeyword(kw))
+})
+
+// The rules text repeats the keywords, which a fighter's preview already explains one by one.
+const effectText = computed(() => {
+  if (!props.fighter || keywords.value.length === 0) return props.card.rules_text
+  return props.card.abilities.map((ability) => describeAbility(ability).description).join(' ')
 })
 
 const statsLine = computed(() => {
@@ -76,11 +82,11 @@ const statsLine = computed(() => {
           </div>
         </div>
         <p
-          v-if="card.rules_text && (!fighter || keywords.length === 0)"
+          v-if="effectText"
           class="text-[11px] text-slate-300 leading-snug"
           :class="{ 'line-clamp-3': fighter }"
         >
-          {{ card.rules_text }}
+          {{ effectText }}
         </p>
         <p class="text-[10px] text-slate-400 pt-1 border-t border-white/10">
           {{ fighter ? 'Click enemy or right-click any card for details' : 'Right-click for details' }}
