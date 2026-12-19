@@ -19,7 +19,7 @@ from backend.engine.cards.models import (
     Trigger,
     parse_keyword,
 )
-from backend.engine.cards.rules_text import render_rules_text
+from backend.engine.cards.rules_text import format_keyword, render_rules_text
 from backend.engine.world.section_context import clip
 
 logger = logging.getLogger(__name__)
@@ -165,6 +165,16 @@ def build_card_idea_prompt(
     if not hints:
         return task
     return "\n".join(hints) + f"\n\n{task}"
+
+
+def card_art_description(card: CardDefinition) -> str:
+    """What the image prompt helper needs to know about a card."""
+    lines = [f"A {card.kind.value.lower()} card of a fantasy card game."]
+    if card.flavor:
+        lines.append(f"Flavor text: {card.flavor}")
+    if card.keywords:
+        lines.append(f"Themes: {', '.join(format_keyword(k) for k in card.keywords)}")
+    return "\n".join(lines)
 
 
 def clean_card_idea(text: str) -> str:

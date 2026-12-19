@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes import cards_designer_api
+from backend.api.routes import cards_art_draft_api, cards_designer_api
 from backend.api.routes.cards_access import (
     build_user_card_catalog,
     card_item_payload,
@@ -44,6 +44,7 @@ router = APIRouter(
     dependencies=[Depends(require_talewyrd_enabled)],
 )
 router.include_router(cards_designer_api.router)
+router.include_router(cards_art_draft_api.router)
 
 
 class AddCardToDecksPayload(BaseModel):

@@ -12,11 +12,16 @@ from pydantic import BaseModel, Field
 
 from backend.engine.cards.models import CardDefinition
 from backend.engine.cards.rules_text import format_keyword
+from backend.utils.image_drafts import drafts_folder, thumb_of
 from backend.utils.image_files import local_image_file
 from backend.utils.path_security import safe_data_path, sanitize_path_component
 
 MAX_PROMPT_CHARS = 1500
 MAX_REMEMBERED_JOBS = 100
+ART_FORMAT_RULES = (
+    "Vertical 2:3 fantasy illustration, rich lighting, dramatic focal subject, "
+    "illustration only, no borders, no card frame, no text, no numbers, no letters."
+)
 
 
 def _now_iso() -> str:
@@ -33,6 +38,11 @@ def deck_art_dir(user_id: str) -> str:
     return folder
 
 
+def card_art_draft_dir(user_id: str) -> str:
+    """Folder of artwork drafts the user has not kept yet."""
+    return drafts_folder(deck_art_dir(user_id))
+
+
 def remove_card_art(user_id: str, url: Optional[str]) -> None:
     """Delete a replaced card artwork file, strictly inside the user's own decks folder."""
     path = local_image_file(url)
@@ -40,14 +50,18 @@ def remove_card_art(user_id: str, url: Optional[str]) -> None:
         return
     folder = os.path.realpath(deck_art_dir(user_id))
     real_path = os.path.realpath(path)
-    if os.path.dirname(real_path) == folder and os.path.exists(real_path):
-        os.remove(real_path)
+    if os.path.dirname(real_path) != folder:
+        return
+    for file in (real_path, thumb_of(real_path)):
+        if os.path.isfile(file):
+            os.remove(file)
 
 
 def card_art_prompt(card: CardDefinition) -> str:
     """Build an illustration-only 2:3 fantasy card artwork prompt."""
     if card.image_prompt and card.image_prompt.strip():
-        return card.image_prompt.strip()[:MAX_PROMPT_CHARS]
+        subject = card.image_prompt.strip()[: MAX_PROMPT_CHARS - len(ART_FORMAT_RULES) - 2]
+        return f"{subject.rstrip('.')}. {ART_FORMAT_RULES}"
     kind_label = card.kind.value.lower()
     parts = [f"Fantasy tabletop card illustration of {card.name}, a {kind_label}"]
     if card.flavor.strip():
@@ -55,10 +69,7 @@ def card_art_prompt(card: CardDefinition) -> str:
     if card.keywords:
         kw_list = ", ".join(format_keyword(k) for k in card.keywords)
         parts.append(f"Visual themes: {kw_list}")
-    parts.append(
-        "Vertical 2:3 fantasy illustration, rich lighting, dramatic focal subject, "
-        "illustration only, no borders, no card frame, no text, no numbers, no letters."
-    )
+    parts.append(ART_FORMAT_RULES)
     return ". ".join(parts)[:MAX_PROMPT_CHARS]
 
 

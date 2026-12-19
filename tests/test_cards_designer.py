@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from httpx import AsyncClient
+from PIL import Image
 
 from backend.core.auth import create_access_token
 from backend.engine.cards.card_generator import CardAbilityDraftSchema, CardDraftSchema
 from backend.engine.cards.models import CardKind, EffectType, Rarity, TargetType, Trigger
 from backend.models.server_settings import SERVER_SETTINGS_ID, ServerSettings
 from backend.models.user import User
+from backend.utils.path_security import data_url_to_local_path, local_path_to_data_url
 from tests.conftest import TestSessionLocal
 
 
@@ -62,6 +65,8 @@ async def test_custom_card_crud_metadata_guards_and_deck_cleanup(client: AsyncCl
         "rarity": "UNCOMMON",
         "author": "Captain Jane",
         "copyright": "© 2026 Captain Jane",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0/",
         "version": "1.2",
         "image_prompt": "Glowing brass harbor lantern held by a cloaked lookout.",
     }
@@ -74,7 +79,10 @@ async def test_custom_card_crud_metadata_guards_and_deck_cleanup(client: AsyncCl
     defn = created["definition"]
     assert defn["author"] == "Captain Jane"
     assert defn["copyright"] == "© 2026 Captain Jane"
+    assert defn["license"] == "CC BY 4.0"
     assert defn["version"] == "1.2"
+    bad_link = {**payload, "license_url": "javascript:alert(1)"}
+    assert (await client.post("/api/cards", json=bad_link, headers=owner)).status_code == 422
     assert defn["keywords"] == ["SWIFT", "TOUGH:2"]
     assert "Swift, Tough 2." in defn["rules_text"]
     assert "grant Spark 1" in defn["rules_text"]
@@ -108,12 +116,19 @@ async def test_custom_card_crud_metadata_guards_and_deck_cleanup(client: AsyncCl
     assert updated_def["author"] == "Jane & Crew"
     assert updated_def["might"] == 3
 
-    # Duplicate base card creates editable own copy
+    # Duplicate base card creates editable own copy with the player's default credits
+    await client.put(
+        "/api/users/me/preferences",
+        json={"content_credits": {"copyright": "(c) Jane", "license": "CC0 1.0"}},
+        headers=owner,
+    )
     dup_resp = await client.post(f"/api/cards/{base_id}/duplicate", headers=owner)
     assert dup_resp.status_code == 201
     assert dup_resp.json()["readonly"] is False
     assert dup_resp.json()["definition"]["origin"] == "own"
     assert dup_resp.json()["definition"]["version"] == "1.0"
+    assert dup_resp.json()["definition"]["copyright"] == "(c) Jane"
+    assert dup_resp.json()["definition"]["license"] == "CC0 1.0"
 
     # Put custom card in a deck, then delete card and verify deck cleanup
     clone_deck = await client.post("/api/decks/from-starter/STARTER_EMBER_QUICK", headers=owner)
@@ -163,7 +178,7 @@ async def test_card_ai_idea_and_generate_return_normalized_draft_without_saving(
     fake_llm.aexecute_simple_task = AsyncMock(return_value='"A nimble brass scout."')
     fake_llm.aexecute_complex_task = AsyncMock(return_value=fake_draft)
 
-    with patch("backend.api.routes.cards_designer_api._small_llm", return_value=(fake_llm, "m")):
+    with patch("backend.api.routes.cards_designer_api.small_llm", return_value=(fake_llm, "m")):
         # Act: idea
         idea_resp = await client.post(
             "/api/cards/idea",
@@ -197,41 +212,111 @@ async def test_card_ai_idea_and_generate_return_normalized_draft_without_saving(
     assert all(c["definition"]["name"] != "Clockwork Raven" for c in all_cards)
 
 
+async def _fake_draw(**kwargs) -> str:
+    """Stand-in for the image engine: writes a real image into the requested folder."""
+    path = Path(kwargs["target_dir"]) / f"{kwargs['entity_id']}.png"
+    Image.new("RGB", (4, 6)).save(path)
+    return local_path_to_data_url(str(path))
+
+
+def _file(url: str) -> Path:
+    return Path(data_url_to_local_path(url) or "missing")
+
+
 @pytest.mark.asyncio
-async def test_single_card_generate_image_persists_art_and_prompt(client: AsyncClient):
+async def test_art_draft_is_kept_only_by_saving_the_card(client: AsyncClient):
     # Arrange
     await _enable_talewyrd()
-    headers = await _auth_headers("tw_single_art_user")
-    create_resp = await client.post(
-        "/api/cards",
-        json={
-            "name": "Salt Wisp",
-            "kind": "TRICK",
-            "cost": 1,
-            "rarity": "COMMON",
-            "flavor": "Vanishes before dawn.",
-        },
-        headers=headers,
-    )
-    card_id = create_resp.json()["id"]
+    owner = await _auth_headers("tw_art_owner")
+    other = await _auth_headers("tw_art_other")
+    card = {"name": "Salt Wisp", "kind": "TRICK", "cost": 1}
+
+    async def draw() -> str:
+        resp = await client.post(
+            "/api/cards/art/draft",
+            json={"name": "Salt Wisp", "kind": "TRICK", "image_prompt": "Sea mist spirit."},
+            headers=owner,
+        )
+        assert resp.status_code == 200
+        return resp.json()["image_url"]
 
     with patch(
         "backend.api.routes.deck_art_api.MediaEngine.generate_entity_image",
-        new=AsyncMock(return_value="/data/decks/fake/salt_wisp.png"),
-    ) as mock_gen:
-        resp = await client.post(
-            f"/api/cards/{card_id}/generate-image",
-            json={
-                "quality": "simple",
-                "image_style": "Dark Fantasy",
-                "image_prompt": "Translucent sea mist spirit floating above wet cobblestones.",
-            },
-            headers=headers,
-        )
+        new=AsyncMock(side_effect=_fake_draw),
+    ) as engine:
+        first, second, unused = await draw(), await draw(), await draw()
 
-    assert resp.status_code == 200
-    updated = resp.json()["definition"]
-    assert updated["image_url"] == "/data/decks/fake/salt_wisp.png"
-    assert updated["image_style"] == "Dark Fantasy"
-    assert "wet cobblestones" in updated["image_prompt"]
-    mock_gen.assert_awaited_once()
+    # Assert: prompt keeps the format rules, drafts belong to no card yet
+    assert engine.await_args.kwargs["prompt"].startswith("Sea mist spirit. Vertical 2:3")
+    names = [
+        c["definition"]["name"]
+        for c in (await client.get("/api/cards", headers=owner)).json()["cards"]
+    ]
+    assert "Salt Wisp" not in names
+
+    # Act: save with the first draft, then replace it with the second
+    created = await client.post("/api/cards", json={**card, "art_draft_url": first}, headers=owner)
+    assert created.status_code == 201
+    card_id = created.json()["id"]
+    first_kept = created.json()["definition"]["image_url"]
+    assert "/drafts/" not in first_kept
+    assert _file(first_kept).is_file()
+    assert not _file(first).exists()
+
+    updated = await client.put(
+        f"/api/cards/{card_id}", json={**card, "art_draft_url": second}, headers=owner
+    )
+    second_kept = updated.json()["definition"]["image_url"]
+    assert _file(second_kept).is_file()
+    assert not _file(first_kept).exists()
+
+    # Saving without a draft keeps the artwork; a used draft is gone
+    plain = await client.put(f"/api/cards/{card_id}", json=card, headers=owner)
+    assert plain.json()["definition"]["image_url"] == second_kept
+    gone = await client.put(
+        f"/api/cards/{card_id}", json={**card, "art_draft_url": second}, headers=owner
+    )
+    assert gone.status_code == 404
+
+    # Another user can neither take nor delete a draft, and kept art is no draft
+    stolen = await client.post("/api/cards", json={**card, "art_draft_url": unused}, headers=other)
+    assert stolen.status_code == 404
+    await client.post("/api/cards/art/discard", json={"image_urls": [unused]}, headers=other)
+    assert _file(unused).is_file()
+    discard = await client.post(
+        "/api/cards/art/discard", json={"image_urls": [unused, second_kept]}, headers=owner
+    )
+    assert discard.status_code == 204
+    assert not _file(unused).exists()
+    assert _file(second_kept).is_file()
+
+
+@pytest.mark.asyncio
+async def test_art_prompt_is_written_from_the_card_or_improved(client: AsyncClient):
+    # Arrange
+    await _enable_talewyrd()
+    headers = await _auth_headers("tw_art_prompt")
+    fake_llm = MagicMock()
+    fake_llm.aexecute_simple_task = AsyncMock(return_value='"A wisp of salt."')
+    route = "/api/cards/art/suggest-prompt"
+
+    with (
+        patch("backend.api.routes.cards_art_draft_api.small_llm", return_value=(fake_llm, "m")),
+        patch(
+            "backend.api.routes.cards_art_draft_api.enhance_image_prompt",
+            new=AsyncMock(return_value="A glowing wisp."),
+        ) as enhance,
+    ):
+        # Act
+        written = await client.post(
+            route, json={"name": "Salt Wisp", "flavor": "Gone by dawn."}, headers=headers
+        )
+        improved = await client.post(route, json={"image_prompt": "a wisp"}, headers=headers)
+        empty = await client.post(route, json={}, headers=headers)
+
+    # Assert
+    assert written.json()["prompt"] == "A wisp of salt."
+    assert "Gone by dawn." in fake_llm.aexecute_simple_task.await_args.kwargs["user_prompt"]
+    assert improved.json()["prompt"] == "A glowing wisp."
+    enhance.assert_awaited_once()
+    assert empty.status_code == 400

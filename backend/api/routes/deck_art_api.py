@@ -114,6 +114,32 @@ async def _persist_card_art(
         remove_card_art(user.id, old_url)
 
 
+async def draw_art(
+    user: User,
+    scope_id: str,
+    prompt: str,
+    *,
+    style_instruction: Optional[str],
+    quality: Literal["simple", "advanced"],
+    target_dir: str,
+) -> Optional[str]:
+    """Draw one 2:3 image into ``target_dir``; returns its URL, stores nothing."""
+    return await asyncio.wait_for(
+        MediaEngine.generate_entity_image(
+            prompt=prompt,
+            adventure_id=scope_id,
+            entity_id=uuid.uuid4().hex,
+            entity_type="COVER",
+            user_config={"t2i_settings": user.t2i_settings},
+            api_keys=user.encrypted_api_keys,
+            style_instruction=style_instruction,
+            use_advanced_model=(quality == "advanced"),
+            target_dir=target_dir,
+        ),
+        timeout=float(settings.VISUAL_TIMEOUT),
+    )
+
+
 async def _generate_one_card(
     db: AsyncSession,
     user: User,
@@ -126,19 +152,13 @@ async def _generate_one_card(
     target_dir: str,
 ) -> CardArtItemResult:
     try:
-        url = await asyncio.wait_for(
-            MediaEngine.generate_entity_image(
-                prompt=card_art_prompt(card),
-                adventure_id=deck_id,
-                entity_id=uuid.uuid4().hex,
-                entity_type="COVER",
-                user_config={"t2i_settings": user.t2i_settings},
-                api_keys=user.encrypted_api_keys,
-                style_instruction=style_instruction,
-                use_advanced_model=(quality == "advanced"),
-                target_dir=target_dir,
-            ),
-            timeout=float(settings.VISUAL_TIMEOUT),
+        url = await draw_art(
+            user,
+            deck_id,
+            card_art_prompt(card),
+            style_instruction=style_instruction,
+            quality=quality,
+            target_dir=target_dir,
         )
     except Exception as exc:
         logger.warning("Card art generation failed for '%s': %s", card.id, exc)
@@ -161,32 +181,6 @@ async def _generate_one_card(
         card_name=card.name,
         status="generated",
         image_url=url,
-    )
-
-
-async def generate_and_persist_card_art(
-    db: AsyncSession,
-    user: User,
-    scope_id: str,
-    card: CardDefinition,
-    *,
-    style: Optional[str],
-    quality: Literal["simple", "advanced"],
-) -> CardArtItemResult:
-    """Generate and persist 2:3 artwork for a single Talewyrd card."""
-    style_instruction = (
-        resolve_style_instruction([style], user.image_styles_catalog) if style else None
-    )
-    target_dir = deck_art_dir(user.id)
-    return await _generate_one_card(
-        db,
-        user,
-        scope_id,
-        card,
-        style=style,
-        style_instruction=style_instruction,
-        quality=quality,
-        target_dir=target_dir,
     )
 
 

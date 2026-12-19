@@ -139,6 +139,17 @@ async function deleteCurrentCard(): Promise<void> {
           <p v-if="item.definition.copyright" class="wb-hint text-wb-muted mt-2">
             {{ item.definition.copyright }}
           </p>
+          <p v-if="item.definition.license" class="wb-hint text-wb-muted mt-1">
+            License:
+            <a
+              v-if="item.definition.license_url"
+              :href="item.definition.license_url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="underline hover:text-wb-strong"
+            >{{ item.definition.license }}</a>
+            <template v-else>{{ item.definition.license }}</template>
+          </p>
         </UiSection>
 
         <UiSection

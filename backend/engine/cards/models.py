@@ -7,6 +7,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from backend.core.content_credits import LICENSE_URL_PATTERN
+
 MAX_EMBER = 7
 HAND_LIMIT = 7
 NUM_PATHS = 3
@@ -190,6 +192,8 @@ class CardDefinition(BaseModel):
     origin: str = "base"
     author: Optional[str] = Field(default=None, max_length=120)
     copyright: Optional[str] = Field(default=None, max_length=200)
+    license: Optional[str] = Field(default=None, max_length=100)
+    license_url: Optional[str] = Field(default=None, max_length=500, pattern=LICENSE_URL_PATTERN)
     version: str = Field(default="1.0", max_length=32)
     image_style: Optional[str] = None
     image_url: Optional[str] = None

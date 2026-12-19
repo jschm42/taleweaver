@@ -97,6 +97,7 @@ const attributionLine = computed(() => {
   parts.push(`v${props.card.version || '1.0'}`)
   if (props.card.author) parts.push(`Author: ${props.card.author}`)
   if (props.card.copyright) parts.push(props.card.copyright)
+  if (props.card.license) parts.push(props.card.license)
   return parts.join(' · ')
 })
 

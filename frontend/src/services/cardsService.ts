@@ -1,6 +1,8 @@
 /** API client for Talewyrd K2 endpoints (`/api/cards`, `/api/decks`, `/api/duels`). */
 import { apiFetch } from '@/services/http'
 import type {
+  CardArtDraftPayload,
+  CardArtSubject,
   CardCatalogItem,
   CardCatalogResponse,
   CardDraftResponse,
@@ -17,7 +19,6 @@ import type {
   DeckArtJobStatus,
   GenerateCardsImagesPayload,
   GenerateDeckImagesPayload,
-  GenerateSingleCardImagePayload,
   UserDeckRecord,
 } from '@/types/cards'
 
@@ -68,13 +69,16 @@ export const cardsService = {
   deleteCard(cardId: string): Promise<void> {
     return call(`/cards/${encodeURIComponent(cardId)}`, { method: 'DELETE' })
   },
-  generateCardImage(
-    cardId: string,
-    payload: GenerateSingleCardImagePayload,
-  ): Promise<CardCatalogItem> {
-    return call(`/cards/${encodeURIComponent(cardId)}/generate-image`, {
+  suggestCardArtPrompt(subject: CardArtSubject): Promise<{ prompt: string }> {
+    return call('/cards/art/suggest-prompt', { method: 'POST', body: JSON.stringify(subject) })
+  },
+  drawCardArt(payload: CardArtDraftPayload): Promise<{ image_url: string }> {
+    return call('/cards/art/draft', { method: 'POST', body: JSON.stringify(payload) })
+  },
+  discardCardArt(imageUrls: string[]): Promise<void> {
+    return call('/cards/art/discard', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ image_urls: imageUrls }),
     })
   },
   addCardToDecks(

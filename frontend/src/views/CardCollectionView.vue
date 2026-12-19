@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowUpDown, Layers, LayoutGrid, List, Plus, Sparkles } from 'lucide-vue-next'
 import type {
@@ -227,10 +227,15 @@ async function loadAll(): Promise<void> {
   }
 }
 
-onMounted(async () => {
-  await loadAll()
-  if (configState.isTalewyrdEnabled) await artJob.syncInitialStatus()
-})
+// After a page reload the server settings may arrive later than this view.
+watch(
+  () => configState.isTalewyrdEnabled,
+  async (enabled) => {
+    await loadAll()
+    if (enabled) await artJob.syncInitialStatus()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -244,7 +249,7 @@ onMounted(async () => {
     <div class="space-y-6">
       <PageHeader
         title="My cards"
-        description="Browse the Talewyrd Core base set and inspect which decks use each card."
+        description="Browse the Talewyrd Core base set, design your own cards and see which decks use each card."
       >
         <template #actions>
           <UiButton

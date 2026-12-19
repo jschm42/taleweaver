@@ -43,6 +43,8 @@ export interface CardDefinition {
   origin: string
   author?: string | null
   copyright?: string | null
+  license?: string | null
+  license_url?: string | null
   version?: string
   image_style?: string | null
   image_url?: string | null
@@ -347,9 +349,13 @@ export interface CardWritePayload {
   rarity: CardRarity
   author?: string | null
   copyright?: string | null
+  license?: string | null
+  license_url?: string | null
   version?: string
   image_style?: string | null
   image_prompt?: string | null
+  /** A generated artwork draft to keep as the card's image. */
+  art_draft_url?: string | null
 }
 
 export interface CardIdeaPayload {
@@ -373,8 +379,16 @@ export interface CardDraftResponse {
   budget: CardBudgetReport
 }
 
-export interface GenerateSingleCardImagePayload {
-  image_style?: string | null
+/** The parts of an unsaved card its artwork is based on. */
+export interface CardArtSubject {
+  name: string
+  kind: CardKind
+  keywords: string[]
+  flavor: string
+  image_prompt: string
+}
+
+export interface CardArtDraftPayload extends CardArtSubject {
+  image_style: string | null
   quality: DeckArtQuality
-  image_prompt?: string | null
 }

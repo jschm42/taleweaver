@@ -1,10 +1,13 @@
-"""Single-card designer, AI generator, duplicate, delete, and artwork endpoints for Talewyrd."""
+"""Single-card designer, AI generator, duplicate, and delete endpoints for Talewyrd.
+
+Artwork drafts of the designer: ``cards_art_draft_api.py``.
+"""
 
 from __future__ import annotations
 
 import logging
 import re
-from typing import Any, Literal, Optional
+from typing import Any, Optional
 
 import uuid6
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -19,15 +22,11 @@ from backend.api.routes.cards_access import (
     deck_usage_map,
     user_deck_rows,
 )
-from backend.api.routes.deck_art_api import (
-    COLLECTION_JOB_KEY,
-    ensure_t2i_ready,
-    generate_and_persist_card_art,
-)
 from backend.core.auth import get_current_user
+from backend.core.content_credits import LICENSE_URL_PATTERN, resolve_content_credits
 from backend.core.database import get_db
 from backend.core.llm_router import GameMasterLLM
-from backend.engine.cards.art import remove_card_art
+from backend.engine.cards.art import card_art_draft_dir, deck_art_dir, remove_card_art
 from backend.engine.cards.base_set import BASE_SET_CARDS
 from backend.engine.cards.card_generator import (
     CARD_IDEA_SYSTEM_PROMPT,
@@ -53,6 +52,7 @@ from backend.engine.cards.models import (
 from backend.engine.cards.rules_text import evaluate_card_budget, render_rules_text
 from backend.models.user import User
 from backend.models.user_card import UserCard
+from backend.utils.image_drafts import adopt_image_draft
 
 logger = logging.getLogger(__name__)
 
@@ -77,9 +77,13 @@ class CardWritePayload(BaseModel):
     rarity: Rarity = Rarity.COMMON
     author: Optional[str] = Field(default=None, max_length=120)
     copyright: Optional[str] = Field(default=None, max_length=200)
+    license: Optional[str] = Field(default=None, max_length=100)
+    license_url: Optional[str] = Field(default=None, max_length=500, pattern=LICENSE_URL_PATTERN)
     version: str = Field(default="1.0", max_length=32)
     image_style: Optional[str] = Field(default=None, max_length=200)
     image_prompt: Optional[str] = Field(default=None, max_length=1500)
+    # A generated artwork draft to keep as the card's image (cards_art_draft_api.py).
+    art_draft_url: Optional[str] = Field(default=None, max_length=500)
 
 
 class CardIdeaPayload(BaseModel):
@@ -98,13 +102,7 @@ class CardGeneratePayload(BaseModel):
     max_cost: int = Field(default=MAX_EMBER, ge=0, le=MAX_EMBER)
 
 
-class GenerateSingleCardImagePayload(BaseModel):
-    image_style: Optional[str] = Field(default=None, max_length=200)
-    quality: Literal["simple", "advanced"] = "simple"
-    image_prompt: Optional[str] = Field(default=None, max_length=1500)
-
-
-def _small_llm(user: User) -> tuple[GameMasterLLM, str]:
+def small_llm(user: User) -> tuple[GameMasterLLM, str]:
     provider, model = _small_model_choice(user)
     try:
         return GameMasterLLM(user=user, provider=provider, model_category="small"), model
@@ -114,7 +112,7 @@ def _small_llm(user: User) -> tuple[GameMasterLLM, str]:
         ) from exc
 
 
-def _normalize_keywords(raw_keywords: list[str]) -> list[str]:
+def normalize_keywords(raw_keywords: list[str]) -> list[str]:
     clean: list[str] = []
     seen: set[str] = set()
     for raw in raw_keywords:
@@ -138,7 +136,7 @@ def _normalize_abilities(abilities: list[AbilityBlock]) -> list[AbilityBlock]:
                 raise HTTPException(
                     status_code=400, detail="GRANT_KEYWORD ability requires a keyword."
                 )
-            keyword = _normalize_keywords([ab.keyword])[0]
+            keyword = normalize_keywords([ab.keyword])[0]
         normalized.append(ab.model_copy(update={"keyword": keyword}))
     return normalized
 
@@ -159,7 +157,7 @@ def _normalize_write_card(
     might = payload.might if is_fighter else 0
     endurance = payload.endurance if is_fighter else 0
     duration = payload.duration if payload.kind is CardKind.SEAL else None
-    keywords = _normalize_keywords(payload.keywords)
+    keywords = normalize_keywords(payload.keywords)
     abilities = _normalize_abilities(payload.abilities)
 
     card = CardDefinition(
@@ -178,6 +176,8 @@ def _normalize_write_card(
         origin=origin,
         author=(payload.author or "").strip() or None,
         copyright=(payload.copyright or "").strip() or None,
+        license=(payload.license or "").strip() or None,
+        license_url=(payload.license_url or "").strip() or None,
         version=(payload.version or "").strip() or "1.0",
         image_style=(payload.image_style or "").strip() or None,
         image_url=existing_image_url,
@@ -194,6 +194,19 @@ async def _owned_card_row(db: AsyncSession, card_id: str, user: User) -> Optiona
     return res.scalars().first()
 
 
+def _adopt_art_draft(user: User, draft_url: Optional[str]) -> Optional[str]:
+    """Move the chosen artwork draft into the user's card art; None when none was chosen."""
+    if not draft_url:
+        return None
+    url = adopt_image_draft(card_art_draft_dir(user.id), draft_url, deck_art_dir(user.id))
+    if url is None:
+        raise HTTPException(
+            status_code=404,
+            detail="The artwork draft is no longer available. Generate it again.",
+        )
+    return url
+
+
 async def _usage_for(db: AsyncSession, user: User, card_id: str) -> list[dict[str, str]]:
     decks = await user_deck_rows(db, user)
     return deck_usage_map(decks).get(card_id, [])
@@ -204,7 +217,7 @@ async def suggest_card_idea(
     payload: CardIdeaPayload,
     current_user: User = Depends(get_current_user),
 ) -> dict[str, str]:
-    llm, model = _small_llm(current_user)
+    llm, model = small_llm(current_user)
     try:
         text = await llm.aexecute_simple_task(
             system_prompt=CARD_IDEA_SYSTEM_PROMPT,
@@ -227,7 +240,7 @@ async def generate_card_draft(
     payload: CardGeneratePayload,
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    llm, model = _small_llm(current_user)
+    llm, model = small_llm(current_user)
     try:
         draft = await llm.aexecute_complex_task(
             CARD_SYSTEM_PROMPT,
@@ -277,6 +290,7 @@ async def create_custom_card(
         card_id = slugify_card_id(payload.name, set(catalog.keys()))
 
     card = _normalize_write_card(payload, card_id)
+    card.image_url = _adopt_art_draft(current_user, payload.art_draft_url)
     row = UserCard(
         id=str(uuid6.uuid7()),
         user_id=current_user.id,
@@ -285,7 +299,7 @@ async def create_custom_card(
         definition=card.model_dump(exclude={"image_url"}),
         origin=card.origin,
         image_style=card.image_style,
-        image_url=None,
+        image_url=card.image_url,
     )
     db.add(row)
     await db.commit()
@@ -319,10 +333,17 @@ async def update_card(
         origin=row.origin or "own",
         existing_image_url=row.image_url,
     )
+    old_image_url = row.image_url
+    new_image_url = _adopt_art_draft(current_user, payload.art_draft_url)
+    if new_image_url:
+        card.image_url = new_image_url
+        row.image_url = new_image_url
     row.set_label = card.set_id
     row.image_style = card.image_style
     row.definition = card.model_dump(exclude={"image_url"})
     await db.commit()
+    if new_image_url and old_image_url:
+        remove_card_art(current_user.id, old_image_url)
     return card_item_payload(card, await _usage_for(db, current_user, card.id))
 
 
@@ -350,6 +371,11 @@ async def duplicate_card(
             "image_url": None,
         },
     )
+    if source.origin == "base":
+        credits = resolve_content_credits(current_user.game_settings)
+        dup.copyright = credits.copyright or None
+        dup.license = credits.license or None
+        dup.license_url = credits.license_url or None
     dup.rules_text = render_rules_text(dup)
     row = UserCard(
         id=str(uuid6.uuid7()),
@@ -392,48 +418,3 @@ async def delete_card(
     if old_image_url:
         remove_card_art(current_user.id, old_image_url)
     return Response(status_code=204)
-
-
-@router.post("/{card_id}/generate-image")
-async def generate_single_card_image(
-    card_id: str,
-    payload: GenerateSingleCardImagePayload,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> dict[str, Any]:
-    ensure_t2i_ready(current_user, payload.quality)
-    catalog = await build_user_card_catalog(db, current_user)
-    card = catalog.get(card_id)
-    if card is None:
-        raise HTTPException(status_code=404, detail="Card not found.")
-
-    work_card = card.model_copy(deep=True)
-    if payload.image_prompt is not None:
-        work_card.image_prompt = payload.image_prompt.strip() or None
-        row = await _owned_card_row(db, card_id, current_user)
-        if row is not None and (row.origin or "own") != "base":
-            row.definition = {**(row.definition or {}), "image_prompt": work_card.image_prompt}
-            await db.commit()
-
-    style = (
-        payload.image_style.strip() or None
-        if payload.image_style is not None
-        else work_card.image_style
-    )
-    result = await generate_and_persist_card_art(
-        db,
-        current_user,
-        COLLECTION_JOB_KEY,
-        work_card,
-        style=style,
-        quality=payload.quality,
-    )
-    if result.status != "generated":
-        raise HTTPException(
-            status_code=502,
-            detail=result.error or "Failed to generate card artwork.",
-        )
-
-    fresh_catalog = await build_user_card_catalog(db, current_user)
-    updated = fresh_catalog.get(card_id, work_card)
-    return card_item_payload(updated, await _usage_for(db, current_user, card_id))
