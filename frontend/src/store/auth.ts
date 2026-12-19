@@ -37,6 +37,8 @@ export interface User {
   clock_format?: ClockFormat
   /** False when the player switched background music off in the profile. */
   music_enabled?: boolean
+  /** Copyright notice and license that new content starts with. */
+  content_credits?: { copyright: string; license: string; license_url: string } | null
 }
 
 export type ClockFormat = 'adventure' | '24h' | '12h'

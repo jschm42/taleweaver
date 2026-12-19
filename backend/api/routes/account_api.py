@@ -19,6 +19,7 @@ from backend.core.auth import (
     validate_password_strength,
     validate_username,
 )
+from backend.core.content_credits import CONTENT_CREDITS_KEY, ContentCredits
 from backend.core.database import get_db
 from backend.core.global_settings import personal_game_settings
 from backend.core.tts_preferences import (
@@ -69,6 +70,7 @@ class PreferencesUpdateRequest(BaseModel):
     tts_preferences: Optional[dict[str, Any]] = None
     clock_format: Optional[Literal["adventure", "24h", "12h"]] = None
     music_enabled: Optional[bool] = None
+    content_credits: Optional[ContentCredits] = None
 
 
 def _clean_tts_preferences(raw: dict[str, Any]) -> dict[str, bool]:
@@ -189,6 +191,12 @@ async def update_my_preferences(
         current_user.game_settings = {
             **personal_game_settings(current_user.game_settings),
             MUSIC_ENABLED_KEY: request.music_enabled,
+        }
+        flag_modified(current_user, "game_settings")
+    if request.content_credits is not None:
+        current_user.game_settings = {
+            **personal_game_settings(current_user.game_settings),
+            CONTENT_CREDITS_KEY: request.content_credits.model_dump(),
         }
         flag_modified(current_user, "game_settings")
     await db.commit()

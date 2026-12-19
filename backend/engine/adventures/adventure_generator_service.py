@@ -6,6 +6,7 @@ from typing import Any, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.adventure_identity import new_origin_id
+from backend.core.content_credits import resolve_content_credits
 from backend.core.generation_error_log import (
     append_generation_log_entry,
     format_creation_error,
@@ -67,7 +68,9 @@ def _create_initial_template(
         generation_strictness=getattr(request, "generation_strictness", "creative"),
         creation_status="Initializing...",
         is_ready=False,
-        **default_license_fields(user.username),
+        **default_license_fields(
+            user.username, credits=resolve_content_credits(user.game_settings)
+        ),
     )
 
 

@@ -17,6 +17,7 @@ from backend.api.routes.adventures.session_materializer import (
 )
 from backend.core.adventure_identity import new_origin_id
 from backend.core.config import settings
+from backend.core.content_credits import resolve_content_credits
 from backend.core.generation_error_log import (
     append_generation_log_entry,
     format_creation_error,
@@ -189,6 +190,7 @@ def build_template(
             copyright=payload.copyright,
             license=payload.license,
             license_url=payload.license_url,
+            credits=resolve_content_credits(owner.game_settings),
         ),
     )
 

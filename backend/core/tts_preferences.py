@@ -6,6 +6,8 @@ sessions; every session carries its own copy in ``entity_states[TTS_AUTO_SPEAK_K
 
 from typing import Any, Optional
 
+from backend.core.content_credits import CONTENT_CREDITS_KEY
+
 TTS_PREFERENCES_KEY = "tts_preferences"
 TTS_AUTO_SPEAK_KEY = "__tts_auto_speak__"
 
@@ -34,6 +36,7 @@ USER_SCOPED_GAME_SETTING_KEYS = (
     CLOCK_FORMAT_KEY,
     MUSIC_ENABLED_KEY,
     PLAYER_MUSIC_KEY,
+    CONTENT_CREDITS_KEY,
 )
 
 
