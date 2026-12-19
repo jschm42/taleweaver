@@ -2,37 +2,38 @@
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from backend.core.adventure_format import is_deprecated_version
 from backend.core.content_rating import normalize_age_rating, normalize_content_warnings
+from backend.services.library_core.paths import ASSETS_DIR, SLUG_PATTERN, is_package_path
+from backend.services.library_core.versions import (
+    is_newer_version,
+    is_version_at_least,
+    version_tuple,
+)
 
-SLUG_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
+__all__ = [
+    "ASSETS_DIR",
+    "BLUEPRINT_NAME",
+    "SLUG_PATTERN",
+    "AdventureLibrary",
+    "LibraryEntry",
+    "LibraryItemView",
+    "is_newer_version",
+    "is_safe_member_path",
+    "is_version_at_least",
+    "version_tuple",
+]
+
 BLUEPRINT_NAME = "adventure.adv"
-ASSETS_DIR = "assets"
-
-_LEADING_NUMBER = re.compile(r"^\d+")
-# Characters that would change the meaning of a URL path segment or a zip member name.
-_FORBIDDEN_PATH_CHARS = frozenset("\\:?#%")
 
 
 def is_safe_member_path(path: str) -> bool:
-    """True for ``adventure.adv`` and plain relative paths below ``assets/``.
-
-    The index is remote data, so every listed path is checked before it is turned into
-    a URL or a zip member name (CWE-22): no absolute paths, no ``..``, no backslashes,
-    and nothing outside the two locations an ``.adz`` bundle may contain.
-    """
-    if not path or any(char in _FORBIDDEN_PATH_CHARS for char in path):
-        return False
-    # Split by hand: PurePosixPath would silently drop "." and empty segments.
-    parts = path.split("/")
-    if any(part in ("", ".", "..") for part in parts):
-        return False
-    return path == BLUEPRINT_NAME or (len(parts) > 1 and parts[0] == ASSETS_DIR)
+    """True for ``adventure.adv`` and plain relative paths below ``assets/``."""
+    return is_package_path(path, BLUEPRINT_NAME)
 
 
 class LibraryEntry(BaseModel):
@@ -112,41 +113,3 @@ class LibraryItemView(BaseModel):
     cover_url: str | None = None
     installed_version: str | None = None
     update_available: bool = False
-
-
-def version_tuple(value: str) -> tuple[int, ...]:
-    """Parse a dotted version into integers, ignoring non-numeric suffixes.
-
-    ``"0.7.0-beta"`` -> ``(0, 7, 0)``; ``"1.2rc1"`` -> ``(1, 2)``; garbage -> ``(0,)``.
-    """
-    parts: list[int] = []
-    for segment in (value or "").strip().split("."):
-        match = _LEADING_NUMBER.match(segment)
-        if not match:
-            break
-        parts.append(int(match.group()))
-        if match.end() != len(segment):
-            break
-    return tuple(parts) if parts else (0,)
-
-
-def _padded(parts: tuple[int, ...], length: int) -> tuple[int, ...]:
-    return parts + (0,) * (length - len(parts))
-
-
-def is_version_at_least(current: str, required: str) -> bool:
-    """Return True when ``current`` >= ``required`` (missing components count as 0)."""
-    current_parts = version_tuple(current)
-    required_parts = version_tuple(required)
-    length = max(len(current_parts), len(required_parts))
-    return _padded(current_parts, length) >= _padded(required_parts, length)
-
-
-def is_newer_version(available: str, installed: str | None) -> bool:
-    """True when ``available`` is a strictly higher version than an installed ``installed``.
-
-    Nothing installed (``None``) is not an update.
-    """
-    if installed is None:
-        return False
-    return available != installed and is_version_at_least(available, installed)

@@ -6,13 +6,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shutil
 import stat
 import sys
 import tempfile
 import zipfile
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -34,34 +32,20 @@ from backend.services.adventure_library.format_probe import HEADER_BYTES, parse_
 from backend.services.adventure_library.models import (
     ASSETS_DIR,
     BLUEPRINT_NAME,
-    SLUG_PATTERN,
     LibraryEntry,
     is_safe_member_path,
 )
-
-MAX_NAME_LEN, MAX_DESC_LEN, MAX_SLUG_LEN = 80, 500, 64
-_SLUG_RX = re.compile(SLUG_PATTERN)
-_NON_ALNUM_RX = re.compile(r"[^a-z0-9]+")
-
-
-class LibraryBuildError(Exception):
-    """Raised when building or unpacking a library fails."""
-
-
-@dataclass
-class CheckReport:
-    """Collects validation errors and warnings."""
-
-    errors: list[str] = field(default_factory=list)
-    warnings: list[str] = field(default_factory=list)
-
-
-def _is_valid_slug(slug: str) -> bool:
-    return bool(slug and len(slug) <= MAX_SLUG_LEN and _SLUG_RX.fullmatch(slug))
-
-
-def _slugify(raw: str) -> str:
-    return _NON_ALNUM_RX.sub("-", raw.lower()).strip("-")[:MAX_SLUG_LEN].rstrip("-")
+from scripts.library_build_support import (
+    MAX_DESC_LEN,
+    MAX_NAME_LEN,
+    CheckReport,
+    LibraryBuildError,
+    is_valid_slug,
+    print_report,
+    slugify,
+    swap_with_backup,
+    walk_assets,
+)
 
 
 def _iter_adventure_dirs(library_dir: Path) -> list[Path]:
@@ -100,43 +84,18 @@ def _load_existing_index(index_path: Path) -> tuple[str, str, set[str]]:
     return name, desc, dep
 
 
-def _assert_no_symlinks(root_path: Path, names: list[str], slug_dir: Path, slug: str) -> None:
-    for item in names:
-        if (root_path / item).is_symlink():
-            raise LibraryBuildError(f"{slug}: symlink '{(root_path / item).relative_to(slug_dir)}'")
-
-
-def _walk_assets(slug_dir: Path, slug: str) -> list[str]:
-    assets_dir = slug_dir / ASSETS_DIR
-    if assets_dir.is_symlink():
-        raise LibraryBuildError(f"{slug}/{ASSETS_DIR}: symlinks are not allowed")
-    if not assets_dir.is_dir():
-        return []
-    found: list[str] = []
-    for root, dirs, names in os.walk(assets_dir, followlinks=False):
-        rp = Path(root)
-        _assert_no_symlinks(rp, [*dirs, *names], slug_dir, slug)
-        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
-        for name in sorted(n for n in names if not n.startswith(".")):
-            rel = (rp / name).relative_to(slug_dir).as_posix()
-            if not is_safe_member_path(rel):
-                raise LibraryBuildError(f"{slug}: unsafe asset path '{rel}'")
-            found.append(rel)
-    return sorted(found)
-
-
 def _collect_folder_files(slug_dir: Path, slug: str, report: CheckReport) -> list[str]:
     if (slug_dir / BLUEPRINT_NAME).is_symlink():
         raise LibraryBuildError(f"{slug}/{BLUEPRINT_NAME}: symlinks are not allowed")
     for child in sorted(slug_dir.iterdir(), key=lambda p: p.name):
         if not child.name.startswith(".") and child.name not in {BLUEPRINT_NAME, ASSETS_DIR}:
             report.warnings.append(f"{slug}: unexpected entry '{child.name}' outside assets/")
-    return [BLUEPRINT_NAME, *_walk_assets(slug_dir, slug)]
+    return [BLUEPRINT_NAME, *walk_assets(slug_dir, slug, BLUEPRINT_NAME)]
 
 
 def _build_entry(slug_dir: Path, deprecated_ids: set[str], report: CheckReport) -> dict[str, Any]:
     slug = slug_dir.name
-    if not _is_valid_slug(slug) or slug_dir.is_symlink():
+    if not is_valid_slug(slug) or slug_dir.is_symlink():
         raise LibraryBuildError(f"Invalid or symlinked folder slug '{slug}'")
 
     raw_bytes, manifest = _read_manifest_file(slug_dir / BLUEPRINT_NAME)
@@ -259,22 +218,6 @@ def _existing_origin_slugs(library_dir: Path) -> dict[str, str]:
     return mapping
 
 
-def _swap_with_backup(staging: Path, target_dir: Path, library_root: Path) -> None:
-    if not target_dir.exists():
-        os.replace(staging, target_dir)
-        return
-    backup = Path(tempfile.mkdtemp(prefix=f".{target_dir.name}.bak-", dir=library_root))
-    backup.rmdir()
-    os.replace(target_dir, backup)
-    try:
-        os.replace(staging, target_dir)
-    except OSError:
-        if not target_dir.exists() and backup.exists():
-            os.replace(backup, target_dir)
-        raise
-    shutil.rmtree(backup)
-
-
 def _safe_extract_members(
     archive: zipfile.ZipFile, members: list[zipfile.ZipInfo], target_dir: Path, library_root: Path
 ) -> None:
@@ -287,7 +230,7 @@ def _safe_extract_members(
                 raise LibraryBuildError(f"Member '{info.filename}' escapes staging dir")
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(archive.read(info.filename))
-        _swap_with_backup(staging, target_dir, library_root)
+        swap_with_backup(staging, target_dir, library_root)
     finally:
         if staging.exists():
             shutil.rmtree(staging, ignore_errors=True)
@@ -320,10 +263,10 @@ def _extract_archive(
     slug = (
         explicit_slug
         or slugs.get(oid)
-        or _slugify(adz_path.stem)
-        or _slugify(str(adv.get("title") or ""))
+        or slugify(adz_path.stem)
+        or slugify(str(adv.get("title") or ""))
     )
-    if not _is_valid_slug(slug):
+    if not is_valid_slug(slug):
         raise LibraryBuildError(f"invalid slug '{slug}'; pass --slug explicitly")
     target = (root / slug).resolve()
     if target.parent != root:
@@ -360,7 +303,7 @@ def unpack_archives(
     description: str | None = None,
 ) -> tuple[list[str], CheckReport | None]:
     """Unpack ``.adz`` files into ``library_dir/<slug>/`` and optionally rebuild ``library.json``."""
-    if explicit_slug and (len(adz_files) > 1 or not _is_valid_slug(explicit_slug)):
+    if explicit_slug and (len(adz_files) > 1 or not is_valid_slug(explicit_slug)):
         raise LibraryBuildError("Invalid --slug or used with multiple .adz files")
     library_dir.mkdir(parents=True, exist_ok=True)
     root = library_dir.resolve()
@@ -423,7 +366,7 @@ def _check_entry(entry: LibraryEntry, slug_dir: Path, root: Path, report: CheckR
         elif entry.cover not in entry.files:
             report.warnings.append(f"{entry.slug}: cover '{entry.cover}' not listed in 'files'")
     try:
-        disk_assets = set(_walk_assets(slug_dir, entry.slug))
+        disk_assets = set(walk_assets(slug_dir, entry.slug, BLUEPRINT_NAME))
     except LibraryBuildError as exc:
         report.errors.append(str(exc))
         disk_assets = set()
@@ -501,13 +444,6 @@ def check_library(library_dir: Path) -> tuple[CheckReport, int]:
     return report, len(payload["adventures"])
 
 
-def _print_report(report: CheckReport) -> None:
-    for msg in report.warnings:
-        print(f"WARNING: {msg}", file=sys.stderr)
-    for msg in report.errors:
-        print(f"ERROR: {msg}", file=sys.stderr)
-
-
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Build, unpack, and validate TaleWeaver libraries."
@@ -541,7 +477,7 @@ def main(argv: list[str] | None = None) -> int:
             doc, report = build_library(
                 args.library_dir, name=args.name, description=args.description, dry_run=args.dry_run
             )
-            _print_report(report)
+            print_report(report)
             msg = f"Wrote {args.library_dir / INDEX_FILE} ({len(doc['adventures'])} adventure(s))."
             print(json.dumps(doc, indent=2, ensure_ascii=False) if args.dry_run else msg)
             return 0
@@ -556,11 +492,11 @@ def main(argv: list[str] | None = None) -> int:
                 description=args.description,
             )
             if report:
-                _print_report(report)
+                print_report(report)
             print(f"Unpacked {len(slugs)} adventure(s): {', '.join(slugs)}.")
             return 0
         report, count = check_library(args.library_dir)
-        _print_report(report)
+        print_report(report)
         failed = bool(report.errors) or (args.strict and bool(report.warnings))
         print(
             f"Checked {count} entry/entries: {len(report.errors)} error(s), {len(report.warnings)} warning(s)."

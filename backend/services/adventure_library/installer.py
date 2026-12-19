@@ -10,11 +10,9 @@ update scanner reads, so the installed adventure shows up there like any local f
 from __future__ import annotations
 
 import asyncio
-import io
 import json
 import logging
 import os
-import zipfile
 from pathlib import Path
 
 import httpx
@@ -23,49 +21,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.core.config import settings
 from backend.engine.adventures.adventure_import_support import find_existing_template
 from backend.engine.adventures.adventure_importer import AdventureTemplateImporter
-from backend.services.adventure_library.catalog import LibraryError, LibraryService
+from backend.services.adventure_library.catalog import LibraryService
 from backend.services.adventure_library.models import BLUEPRINT_NAME, LibraryEntry
+from backend.services.library_core.bundles import fetch_folder, zip_files
 
 logger = logging.getLogger(__name__)
-
-FETCH_CONCURRENCY = 8
-CHUNK_SIZE = 64 * 1024
-_FETCH_TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 
 
 class AdventureInstallError(Exception):
     """The importer rejected the assembled bundle."""
-
-
-class _ByteBudget:
-    """Shared download cap across all files of one adventure (disk/memory-fill guard)."""
-
-    def __init__(self, limit: int) -> None:
-        self.limit = limit
-        self.used = 0
-
-    def take(self, size: int) -> None:
-        self.used += size
-        if self.used > self.limit:
-            raise LibraryError(f"adventure exceeds the {self.limit} byte download limit")
-
-
-async def _fetch_file(
-    client: httpx.AsyncClient,
-    service: LibraryService,
-    entry: LibraryEntry,
-    path: str,
-    budget: _ByteBudget,
-) -> bytes:
-    chunks: list[bytes] = []
-    url = service.url(entry.slug, path)
-    async with client.stream("GET", url, follow_redirects=False) as response:
-        if response.status_code != httpx.codes.OK:
-            raise LibraryError(f"{entry.slug}/{path}: HTTP {response.status_code}")
-        async for chunk in response.aiter_bytes(CHUNK_SIZE):
-            budget.take(len(chunk))
-            chunks.append(chunk)
-    return b"".join(chunks)
 
 
 async def fetch_files(
@@ -77,34 +41,18 @@ async def fetch_files(
 
     The first failure aborts the rest.
     """
-    service = service or LibraryService(http_client)
-    budget = _ByteBudget(settings.ADVENTURE_DOWNLOAD_MAX_BYTES)
-    semaphore = asyncio.Semaphore(FETCH_CONCURRENCY)
-
-    async def fetch_one(client: httpx.AsyncClient, path: str) -> bytes:
-        async with semaphore:
-            return await _fetch_file(client, service, entry, path, budget)
-
-    async with service.client(_FETCH_TIMEOUT) as client:
-        tasks = [asyncio.ensure_future(fetch_one(client, path)) for path in entry.files]
-        try:
-            contents = await asyncio.gather(*tasks)
-        except httpx.HTTPError as exc:
-            raise LibraryError(f"download failed: {exc.__class__.__name__}") from exc
-        finally:
-            for task in tasks:
-                task.cancel()
-    return dict(zip(entry.files, contents, strict=True))
+    return await fetch_folder(
+        service or LibraryService(http_client),
+        entry.slug,
+        entry.files,
+        limit=settings.ADVENTURE_DOWNLOAD_MAX_BYTES,
+        label="adventure",
+    )
 
 
 def build_bundle(files: dict[str, bytes]) -> bytes:
     """Zip the files into an ``.adz``; the blueprint goes first, like every exported bundle."""
-    names = sorted(files, key=lambda name: (name != BLUEPRINT_NAME, name))
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for name in names:
-            archive.writestr(name, files[name])
-    return buffer.getvalue()
+    return zip_files(files, BLUEPRINT_NAME)
 
 
 def bundle_path(slug: str) -> Path:
