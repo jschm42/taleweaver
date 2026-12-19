@@ -11,9 +11,9 @@ import {
   type Texture,
 } from 'pixi.js'
 import { ARENA_FONT, COLORS } from '@/components/game/combat/arena/palette'
+import { duelStyle } from './arenaStyle'
 import { formatShortKeyword, type TalewyrdFighterData } from './types'
 
-const RADIUS = 12
 const BAR_REDRAW_EPS = 0.005
 /** Card height the text sizes are designed for; larger cards scale them up. */
 const BASE_HEIGHT = 125
@@ -197,7 +197,7 @@ export class TalewyrdFighterCard extends Container {
   flashColor(color: number): Graphics {
     const hw = this.cardWidth / 2
     const hh = this.cardHeight / 2
-    this.flash.clear().roundRect(-hw, -hh, this.cardWidth, this.cardHeight, RADIUS).fill({ color })
+    this.flash.clear().roundRect(-hw, -hh, this.cardWidth, this.cardHeight, duelStyle.radius).fill({ color })
     this.flash.alpha = 0.85
     return this.flash
   }
@@ -287,7 +287,7 @@ export class TalewyrdFighterCard extends Container {
 
   private rebuildFrameGradient(): FillGradient {
     this.frameGradient?.destroy()
-    const bottomTint = this.data.side === 'player' ? 0x0f2523 : 0x26121b
+    const bottomTint = this.data.side === 'player' ? duelStyle.playerEdge : duelStyle.enemyEdge
     this.frameGradient = new FillGradient({
       type: 'linear',
       start: { x: 0, y: 0 },
@@ -334,12 +334,12 @@ export class TalewyrdFighterCard extends Container {
         : (rarityStyle.color ?? sideColor)
 
     this.hitArea = new Rectangle(-hw, -hh, w, h)
-    this.glow.clear().roundRect(-hw - 3, -hh - 3, w + 6, h + 6, RADIUS + 3).fill({ color: glowColor })
+    this.glow.clear().roundRect(-hw - 3, -hh - 3, w + 6, h + 6, duelStyle.radius + 3).fill({ color: glowColor })
 
     const gradient = this.rebuildFrameGradient()
     this.frame
       .clear()
-      .roundRect(-hw, -hh, w, h, RADIUS)
+      .roundRect(-hw, -hh, w, h, duelStyle.radius)
       .fill(gradient)
       .stroke({ width: frameWidth, color: frameColor })
 
@@ -347,18 +347,18 @@ export class TalewyrdFighterCard extends Container {
     if (rarityStyle.innerColor !== undefined) {
       const inset = 5
       this.innerBorder
-        .roundRect(-hw + inset, -hh + inset, w - inset * 2, h - inset * 2, RADIUS - 3)
+        .roundRect(-hw + inset, -hh + inset, w - inset * 2, h - inset * 2, Math.max(0, duelStyle.radius - 3))
         .stroke({ width: 1, color: rarityStyle.innerColor, alpha: rarityStyle.innerAlpha ?? 0.6 })
     }
 
     const innerW = w - 4
     const innerH = h - 4
-    this.artBg.clear().roundRect(-innerW / 2, -innerH / 2, innerW, innerH, RADIUS - 2).fill({ color: COLORS.ink, alpha: 0.7 })
-    this.artMask.clear().roundRect(-innerW / 2, -innerH / 2, innerW, innerH, RADIUS - 2).fill({ color: COLORS.white })
+    this.artBg.clear().roundRect(-innerW / 2, -innerH / 2, innerW, innerH, Math.max(0, duelStyle.radius - 2)).fill({ color: COLORS.ink, alpha: 0.7 })
+    this.artMask.clear().roundRect(-innerW / 2, -innerH / 2, innerW, innerH, Math.max(0, duelStyle.radius - 2)).fill({ color: COLORS.white })
     const fadeH = innerH * 0.62
     this.artFade
       .clear()
-      .roundRect(-innerW / 2, hh - 2 - fadeH, innerW, fadeH, RADIUS - 2)
+      .roundRect(-innerW / 2, hh - 2 - fadeH, innerW, fadeH, Math.max(0, duelStyle.radius - 2))
       .fill(this.rebuildArtFadeGradient())
     this.placeholder.position.set(0, -hh + innerH * 0.36)
     this.fitArt()

@@ -303,7 +303,7 @@ async function concede(): Promise<void> {
         'is-low-health': lowHealth,
       }"
     >
-      <div class="absolute inset-0 bg-gradient-to-b from-black/45 via-black/15 to-black/75" aria-hidden="true" />
+      <div class="tw-duel-floor" aria-hidden="true" />
       <div class="tw-combat-vignette absolute inset-0 pointer-events-none" aria-hidden="true" />
 
       <!-- PixiJS arena -->
@@ -330,13 +330,13 @@ async function concede(): Promise<void> {
         <!-- Helper hint -->
         <p
           v-if="selectedHandCard?.kind === 'FIGHTER'"
-          class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-max max-w-full rounded-full bg-slate-950/90 px-3 py-1 text-center text-xs font-semibold text-emerald-300 pointer-events-none"
+          class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 tw-duel-hint w-max max-w-full px-3 py-1 text-center text-xs font-semibold pointer-events-none"
         >
           Click a glowing empty path slot on your side to summon {{ selectedHandCard.name }}.
         </p>
         <p
           v-else-if="selectedDie"
-          class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-max max-w-full rounded-full bg-slate-950/90 px-3 py-1 text-center text-xs font-semibold text-amber-300 pointer-events-none"
+          class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 tw-duel-hint w-max max-w-full px-3 py-1 text-center text-xs font-semibold pointer-events-none"
         >
           {{
             canPayDie
@@ -353,7 +353,7 @@ async function concede(): Promise<void> {
             :class="match.winner === 'player' ? 'is-victory' : 'is-defeat'"
             role="status"
           >
-            <Trophy class="w-8 h-8 text-amber-300 mx-auto mb-1" />
+            <Trophy class="tw-combat-outcome-title w-8 h-8 mx-auto mb-1" />
             <div class="tw-combat-outcome-title">
               {{ match.winner === 'player' ? 'Victory' : 'Defeat' }}
             </div>
@@ -371,7 +371,7 @@ async function concede(): Promise<void> {
               </button>
               <button
                 type="button"
-                class="rounded-md border border-white/25 bg-white/10 px-5 py-2 text-xs font-semibold text-white hover:bg-white/20"
+                class="tw-dialog-button tw-dialog-button--ghost !px-5 !py-2"
                 @click="emit('back')"
               >
                 Back to lobby
@@ -382,7 +382,7 @@ async function concede(): Promise<void> {
       </div>
 
       <!-- Docked dice bar & controls -->
-      <div class="relative shrink-0 border-t border-white/10 bg-slate-950/85 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="tw-duel-bar relative shrink-0 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
         <DuelSacrificeBar
           :offers="isMyTurn ? sacrificeOfferList : []"
           :active="activeSacrifice"
@@ -397,14 +397,14 @@ async function concede(): Promise<void> {
             v-for="(die, idx) in match.you.rolled_dice"
             :key="`${die.die_id}-${idx}`"
             type="button"
-            class="rounded-lg p-1 border transition-all flex items-center gap-1"
+            class="tw-duel-die p-1 transition-all flex items-center gap-1"
             :class="[
-              die.assigned_to ? 'opacity-30 border-slate-800 cursor-default' : 'cursor-pointer',
+              die.assigned_to ? 'opacity-30 cursor-default' : 'cursor-pointer',
               sacrificedDice.includes(idx)
-                ? 'border-rose-400 bg-rose-500/30 scale-105'
+                ? 'is-sacrificed scale-105'
                 : selectedDieIndex === idx
-                ? 'border-amber-400 bg-amber-500/20 scale-105'
-                : 'border-slate-700 bg-slate-900 hover:border-amber-300/60',
+                  ? 'is-selected scale-105'
+                  : '',
             ]"
             :disabled="Boolean(die.assigned_to) || locked"
             @click="selectDie(idx, die)"
@@ -417,20 +417,20 @@ async function concede(): Promise<void> {
               v-if="selectedDie.is_star"
               v-model.number="starChoice"
               aria-label="Choose Star die value"
-              class="rounded-md border border-amber-300/50 bg-slate-900 px-2 py-1 text-xs text-amber-200"
+              class="tw-duel-field px-2 py-1 text-xs"
             >
               <option v-for="v in starValueOptions" :key="v" :value="v">Star = {{ v }}</option>
             </select>
             <button
               type="button"
-              class="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-1 text-xs font-semibold text-amber-200 hover:bg-amber-500/25"
+              class="tw-duel-button tw-duel-tone-gold px-2 py-1 text-xs font-semibold"
               @click="tradeDieForEmber"
             >
               +1 Ember
             </button>
             <button
               type="button"
-              class="inline-flex items-center gap-1 rounded-md border border-sky-400/40 bg-sky-500/15 px-2 py-1 text-xs font-semibold text-sky-200 hover:bg-sky-500/25 disabled:opacity-40"
+              class="inline-flex items-center gap-1 tw-duel-button tw-duel-tone-info px-2 py-1 text-xs font-semibold"
               :disabled="!canReroll"
               @click="rerollDie"
             >
@@ -440,7 +440,7 @@ async function concede(): Promise<void> {
               v-for="item in abilityOffers"
               :key="item.key"
               type="button"
-              class="rounded-md border border-violet-400/45 bg-violet-500/15 px-2 py-1 text-xs font-semibold text-violet-200 hover:bg-violet-500/30 disabled:opacity-40"
+              class="tw-duel-button tw-duel-tone-magic px-2 py-1 text-xs font-semibold"
               :title="item.text"
               :disabled="!item.action || locked"
               @click="triggerAbility(item.action)"
@@ -453,7 +453,7 @@ async function concede(): Promise<void> {
         <div class="flex items-center gap-2">
           <button
             type="button"
-            class="inline-flex items-center gap-1 rounded-md border border-rose-400/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-40"
+            class="inline-flex items-center gap-1 tw-duel-button tw-duel-tone-danger px-2.5 py-1.5 text-xs font-semibold"
             :disabled="isFinished || busy"
             @click="concede"
           >
@@ -461,7 +461,7 @@ async function concede(): Promise<void> {
           </button>
           <button
             type="button"
-            class="rounded-md bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-40"
+            class="tw-duel-button tw-duel-button--primary px-3.5 py-1.5 text-xs font-bold"
             :disabled="locked"
             @click="endTurn"
           >
@@ -472,19 +472,19 @@ async function concede(): Promise<void> {
 
       <!-- Docked player hand (combat ability hand style) -->
       <div
-        class="relative shrink-0 bg-slate-950/95 border-t border-white/10 px-3 py-2 flex gap-2 overflow-x-auto"
+        class="tw-duel-bar relative shrink-0 px-3 py-2 flex gap-2 overflow-x-auto"
         @scroll.passive="handHover = null"
       >
         <div
           v-for="(card, idx) in match.you.hand"
           :key="`${card.id}-${idx}`"
-          class="w-[120px] sm:w-[132px] aspect-[2/3] shrink-0 relative overflow-hidden rounded-xl transition-all bg-slate-900"
+          class="w-[120px] sm:w-[132px] aspect-[2/3] shrink-0 tw-duel-hand-card relative overflow-hidden transition-all"
           :class="[
             selectedHandIndex === idx
               ? 'border-2 border-emerald-400 -translate-y-1 ring-2 ring-emerald-400/60'
               : !locked && card.cost <= match.you.ember
                 ? `${RARITY_HAND_BORDER[card.rarity]} hover:-translate-y-1`
-                : `${RARITY_HAND_BORDER[card.rarity]} opacity-55`,
+                : `${RARITY_HAND_BORDER[card.rarity]} is-unplayable`,
           ]"
           @pointerenter="onHandEnter(card, $event)"
           @pointerleave="handHover = null"

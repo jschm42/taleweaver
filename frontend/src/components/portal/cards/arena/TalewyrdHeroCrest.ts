@@ -1,5 +1,6 @@
 import { Container, FillGradient, Graphics, Text, type DestroyOptions } from 'pixi.js'
 import { ARENA_FONT, COLORS } from '@/components/game/combat/arena/palette'
+import { duelStyle } from './arenaStyle'
 import type { TalewyrdHeroData } from './types'
 
 const BAR_REDRAW_EPS = 0.005
@@ -93,7 +94,7 @@ export class TalewyrdHeroCrest extends Container {
   flashColor(color: number): Graphics {
     this.flash
       .clear()
-      .roundRect(-this.crestWidth / 2, -this.crestHeight / 2, this.crestWidth, this.crestHeight, 12)
+      .roundRect(-this.crestWidth / 2, -this.crestHeight / 2, this.crestWidth, this.crestHeight, duelStyle.radius)
       .fill({ color })
     this.flash.alpha = 0.65
     return this.flash
@@ -107,7 +108,7 @@ export class TalewyrdHeroCrest extends Container {
 
   private rebuildBgGradient(): FillGradient {
     this.bgGradient?.destroy()
-    const edgeColor = this.data.side === 'player' ? 0x0f2523 : 0x26121b
+    const edgeColor = this.data.side === 'player' ? duelStyle.playerEdge : duelStyle.enemyEdge
     this.bgGradient = new FillGradient({
       type: 'linear',
       start: { x: 0, y: 0 },
@@ -130,7 +131,7 @@ export class TalewyrdHeroCrest extends Container {
 
     this.bg
       .clear()
-      .roundRect(-hw, -hh, w, h, 12)
+      .roundRect(-hw, -hh, w, h, duelStyle.radius)
       .fill({ fill: this.rebuildBgGradient(), alpha: 0.8 })
       .stroke({ width: 1.5, color: accent, alpha: 0.68 })
 

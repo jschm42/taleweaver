@@ -1,6 +1,14 @@
 import type { CombatStat, SpecialCategory } from '@/types'
 
-export const ARENA_FONT = 'Acme, "Trebuchet MS", ui-sans-serif, system-ui, sans-serif'
+const FONT_FALLBACK = '"Trebuchet MS", ui-sans-serif, system-ui, sans-serif'
+const DEFAULT_FONT = 'Acme'
+
+/** Font of all arena texts; a live binding, so texts created after `setArenaFont` use it. */
+export let ARENA_FONT = `${DEFAULT_FONT}, ${FONT_FALLBACK}`
+
+export function setArenaFont(family: string): void {
+  ARENA_FONT = `"${family}", ${FONT_FALLBACK}`
+}
 
 const DEFAULT_COLORS = {
   ink: 0x0b1120,
@@ -38,6 +46,7 @@ function parseHexColor(value: string): number | null {
 /** Reads the skin tokens visible at `el`; call before the arena creates its cards. */
 export function applySkinColors(el: HTMLElement): void {
   Object.assign(COLORS, DEFAULT_COLORS)
+  setArenaFont(DEFAULT_FONT)
   const style = getComputedStyle(el)
   for (const [key, token] of Object.entries(SKIN_TOKENS)) {
     const color = parseHexColor(style.getPropertyValue(token as string))

@@ -2,7 +2,7 @@
 
 Status: **K1 (rules core), K2 (portal duel with PixiJS arena, My cards, manual My decks, experimental toggle) and K3 single-card designer/AI generator plus card art generation and `.cardz`/`.deckz` import/export implemented**; remaining K3 (deck generation) and K4 to K6 planned. A side project; it is not part of [ROADMAP.md](../../ROADMAP.md). The out-of-game stages (K1 to K3) ship as an **experimental** feature (off by default under Admin console → Experimental).
 
-Talewyrd is TaleWeaver's own collectible card and dice game. Players build decks by hand or generate them (with card art in a chosen image style), and later play them against NPCs inside adventures. The first playable stage is a duel dialog in the portal, outside any adventure.
+Talewyrd is TaleWeaver's own collectible card and dice game. Players build decks by hand or generate them (with card art in a chosen image style), and later play them against NPCs inside adventures. The first playable stage is a duel in the portal, outside any adventure.
 
 - **Core idea:** the card gives the base values and abilities, the die gives the variable part. Dice are also the action budget of a turn.
 - **Original game:** Talewyrd takes no names, card texts, terms, symbols or designs from existing trading card games. Resources, card kinds, keywords and the board (three paths instead of free attacks) are its own.
@@ -144,7 +144,7 @@ Next to "My decks" there is a card manager for **every card** the player can use
 - The image is **illustration only**. Frame, name, values, rules text and rarity are drawn by the frontend in HTML/CSS on top, so texts stay translatable and readable and image models never have to render lettering.
 - Generated as a background job for a whole deck (`/api/decks/{deck_id}/generate-images`) or for missing artwork on the current filter selection in "My cards" (`/api/cards/generate-images`), using the simple or advanced image model, with redraw and upload per card. Stored under `data/decks/<user_id>/` with UUID file names; every path goes through `backend.utils.path_security`.
 - **Opponent's dice (implemented):** small dice in the opponent's status panel show its roll; spent dice are dimmed and carry the icon of their use (attack, ability, Ember, sacrifice). It follows the revealed log events (`utils/duelDice.ts`, `DuelOpponentDice.vue`), because the opponent's whole turn is over when the server answers, and keeps the last roll until the next one. Ability buttons, like attacks and sacrifices, are only active when the server lists them as legal (`utils/duelActions.ts`); a star then takes the value the ability needs. Every log event that spends a die carries its `die_index` (a sacrifice its `die_indices`).
-- **Deck cover (implemented):** every deck fills its 2:3 tile in "My decks" with its cover, which also appears next to the deck choice of the duel dialog. The deck editor offers three sources: *Automatic* (the first card of the deck with artwork), *Card from the deck* (any illustrated card in it), or *Own image*. Own images are generated from a prompt (written or improved by the small model; empty = the deck's name, description and cards) in the deck's image style, or uploaded (PNG, JPEG or WEBP, at most 8 MB, cropped to 2:3 around the center). They are drafts until the deck is saved (`/api/decks/cover/{suggest-prompt,draft,upload}`, `deck_cover_api.py`, `engine/cards/deck_cover.py`); saving another choice deletes the previous own image. If the chosen card leaves the deck or has no artwork, the cover falls back to *Automatic*.
+- **Deck cover (implemented):** every deck fills its 2:3 tile in "My decks" with its cover, which also appears on the deck choice of the lobby. The deck editor offers three sources: *Automatic* (the first card of the deck with artwork), *Card from the deck* (any illustrated card in it), or *Own image*. Own images are generated from a prompt (written or improved by the small model; empty = the deck's name, description and cards) in the deck's image style, or uploaded (PNG, JPEG or WEBP, at most 8 MB, cropped to 2:3 around the center). They are drafts until the deck is saved (`/api/decks/cover/{suggest-prompt,draft,upload}`, `deck_cover_api.py`, `engine/cards/deck_cover.py`); saving another choice deletes the previous own image. If the chosen card leaves the deck or has no artwork, the cover falls back to *Automatic*.
 - Optional card back per deck and an image per die item.
 
 ### Export and import (K3)
@@ -161,24 +161,28 @@ Next to "My decks" there is a card manager for **every card** the player can use
 
 ## 4. First stage: duel in the portal (K1, K2)
 
-A standalone duel dialog in the portal, without an adventure or session. It uses the same rules core, AI and board as later matches in adventures.
+A standalone duel in the portal, without an adventure or session. It uses the same rules core, AI and board as later matches in adventures.
 
 ### Flow
 
-1. Open "Talewyrd" in the portal (own tile or Workbench entry).
+1. Open "Talewyrd" in the portal's sidebar. It is a page of the portal (`/?section=talewyrd`) with two tabs: **New duel** sets up a duel, **My duels** lists running duels (resume, delete), the record and finished duels. `/?duel=<deckId>` opens it with that deck preselected.
 2. Pick **your deck** from "My decks" (at first starter decks from the base set and hand-built decks).
-3. Pick the **opponent** from "My characters" (`UserCharacter`). The character's portrait, name and profile texts give the opponent a face and a personality for its lines. The player plays as themselves, without a hero of their own (a hero as avatar may come later).
+3. Pick the **opponent** from "My characters" (`UserCharacter`). The character's portrait, name and profile texts give the opponent a face and a personality for its lines. The player picks an own character the same way. Both sides are large portrait tiles; a click on the portrait or the deck opens a picture picker.
 4. Pick the **opponent's deck**: one of your decks, a starter deck, "random fitting deck" or the character's saved favourite deck (preselected when there is one). Also pick skill (Novice, Adept, Master) and play style.
-5. Pick the variant (quick or standard), the dice for both players and the remark and speech options, then play. After the match: result, rematch, back.
+5. Pick the variant (quick or standard), the **arena style**, the dice for both players and the remark and speech options, then play. The duel fills the whole window; leaving it returns to the lobby. After the match: result, rematch (same characters, decks, skill and play style), back.
+
+### Arena style
+
+The player picks one of the designs of the game view (`SKINS` in `skins/skinRegistry.ts`, default Classic) in the lobby; the choice is remembered in the browser (`useDuelPreferences.arenaStyle`). It changes the floor, the cards, fonts and colors of the board, the bars, the hand and the chronicle. `skins/duelArena.css` describes each design with `--duel-*` tokens; `arena/arenaStyle.ts` reads the same tokens for the PixiJS board, so a new design needs its block there and nothing else. The card dialogs keep their neutral look.
 
 ### Technical notes
 
 - Matches live in their own table `card_duels` (owner, state JSON with seed, result), endpoints under `/api/duels` with an owner check. A running match can be resumed.
 - A `DuelRunner` in `backend/engine/cards/` runs a match independently of the `GameTurnManager`. In adventures the `CardMatchManager` later wraps the same runner and only adds session concerns (stakes, clock, triggers, checkpoints).
-- The board is its own component (`CardDuelBoard.vue`), embedded by the portal dialog (`CardDuelPortalModal.vue`) and later by the in-game dialog. Hovering a fighter in the arena or a card in the own hand shows an enlarged preview with values, keyword explanations and rules text (`DuelCardHoverPreview.vue`).
+- The board is its own component (`CardDuelBoard.vue`), embedded by the portal's duel screen (`TalewyrdDuelScreen.vue`) and later by the in-game dialog. The lobby lives in `components/portal/cards/lobby/` (`TalewyrdLobby.vue`, state in `useDuelLobby.ts`). Hovering a fighter in the arena or a card in the own hand shows an enlarged preview with values, keyword explanations and rules text (`DuelCardHoverPreview.vue`).
 - Opponent lines as in section 6: small model with fallback lines, personality from the character sheet.
 - Small statistics per opponent character (wins, losses) and per deck; they also help with balancing.
-- **Experimental:** the duel dialog, "My cards" and "My decks" carry an "Experimental" badge with a short note: rules, cards and the deck format may still change, and saved decks and matches may be reset. A server setting hides the feature for all players while it is experimental.
+- **Experimental:** the lobby, "My cards" and "My decks" are marked "Experimental" with a short note: rules, cards and the deck format may still change, and saved decks and matches may be reset. A server setting hides the feature for all players while it is experimental.
 
 ## 5. Matches against NPCs (K4)
 
@@ -248,7 +252,7 @@ Project rules that apply (`.claude/rules/`): paths only through `backend.utils.p
 Effort S/M/L. K1 to K3 stay outside adventures and are experimental; K4 to K6 bring the game into adventures, only once the portal duel works well.
 
 1. **K1 Rules core (L):** `engine/cards/` with state, turn sequence, effect blocks, deck check, balancing budget, `DuelRunner` and a deterministic AI with three skill levels; a base set of about 40 cards and a few starter decks. Tests and a simulator (AI vs AI, win rates per deck); no UI yet.
-2. **K2 Portal duel (L):** "My cards" with grid, filters and details, "My decks" in a simple form (build by hand from the base set, check, save), `card_duels` and `/api/duels`, the duel dialog with deck and opponent choice from "My characters", `CardDuelBoard.vue`, opponent lines, statistics, experimental badge and server switch.
+2. **K2 Portal duel (L):** "My cards" with grid, filters and details, "My decks" in a simple form (build by hand from the base set, check, save), `card_duels` and `/api/duels`, the duel page with deck and opponent choice from "My characters", `CardDuelBoard.vue`, opponent lines, statistics, experimental badge and server switch.
 3. **K3 Generate and design decks (L):** own cards in "My cards" (duplicate, edit, generate single cards, `.cardz` import and export), deck generation with the small model, card art in a chosen style as a background job, `.deckz` export and import.
 4. **K4 Matches in adventures (L):** item types `CARD` / `CARD_PACK` / `DIE`, card binder, `card_player` block, `/card_challenge`, `CardMatchManager` around the `DuelRunner`, in-game dialog with the same board, result card, stakes, checkpoints.
 5. **K5 Author tools (M):** editor page "Card game" (sets, cards, NPC decks, adventure switch), `tw.cards`, triggers, quest and award conditions, manifest and `.adz`, validator, library decks in adventures.

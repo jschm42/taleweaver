@@ -41,7 +41,7 @@ import GenerationProgressModal from '@/components/portal/GenerationProgressModal
 import MigrateAdventureModal from '@/components/portal/MigrateAdventureModal.vue'
 import EngineOutdatedModal from '@/components/portal/EngineOutdatedModal.vue'
 import HeroSelectModal from '@/components/portal/HeroSelectModal.vue'
-import CardDuelPortalModal from '@/components/portal/cards/CardDuelPortalModal.vue'
+import TalewyrdLobby from '@/components/portal/cards/lobby/TalewyrdLobby.vue'
 import { useHeroSelection } from '@/composables/useHeroSelection'
 import AdventureLibraryDialog from '@/components/portal/AdventureLibraryDialog.vue'
 import { useAdventureLibrary } from '@/composables/useAdventureLibrary'
@@ -50,7 +50,6 @@ import type { AdventureTemplateSummary } from '@/types'
 
 const { route, router, activeSection, pushSection } = usePortalSectionRouting()
 const showAboutModal = ref(false)
-const showTalewyrdModal = ref(false)
 const duelDeckId = ref('')
 const showSetupWarningModal = ref(false)
 const hasCheckedSetup = ref(false)
@@ -361,9 +360,8 @@ onMounted(() => {
   // "Play a duel" in the card library leads here with the installed deck.
   if (typeof route.query.duel === 'string') {
     duelDeckId.value = route.query.duel
-    showTalewyrdModal.value = true
     const { duel: _duel, ...remainingQuery } = route.query
-    router.replace({ name: 'portal', query: remainingQuery })
+    router.replace({ name: 'portal', query: { ...remainingQuery, section: 'talewyrd' } })
   }
 
   const newId = typeof route.query.new_id === 'string' ? route.query.new_id : ''
@@ -419,7 +417,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="portal-atmosphere flex h-full min-h-0 text-slate-200 font-ui overflow-hidden" :style="atmosphereStyle">
+  <div class="portal-atmosphere flex h-full min-h-0 text-slate-200 font-ui overflow-clip" :style="atmosphereStyle">
     <PortalSidebar
       :is-admin="isAdmin"
       :is-talewyrd-enabled="configState.isTalewyrdEnabled"
@@ -429,7 +427,6 @@ onUnmounted(() => {
       @admin="router.push('/admin')"
       @characters="router.push({ name: 'characters' })"
       @music="router.push({ name: 'music' })"
-      @talewyrd="showTalewyrdModal = true"
       @about="showAboutModal = true"
       @close-mobile="closeMobileSidebar"
     />
@@ -500,8 +497,16 @@ onUnmounted(() => {
           @reset-filters="activeSection === 'templates' ? templateFilters.resetFilters() : sessionFilters.resetFilters()"
         />
 
+        <!-- Waits for the server's settings, which say whether Talewyrd is switched on. -->
+        <template v-if="activeSection === 'talewyrd'">
+          <TalewyrdLobby v-if="configState.isTalewyrdEnabled" :deck-id="duelDeckId" />
+          <p v-else-if="configState.isLoaded" class="py-24 text-center text-sm text-slate-400">
+            Talewyrd is switched off on this server.
+          </p>
+        </template>
+
         <!-- Loading State -->
-        <div v-if="isLoading && templates.length === 0 && sessions.length === 0 && pendingCards.length === 0" class="flex flex-col items-center justify-center py-20 sm:py-32 gap-6">
+        <div v-else-if="isLoading && templates.length === 0 && sessions.length === 0 && pendingCards.length === 0" class="flex flex-col items-center justify-center py-20 sm:py-32 gap-6">
           <div class="w-12 h-12 sm:w-16 sm:h-16 border-4 border-aether-primary/10 border-t-aether-primary rounded-full animate-spin"></div>
           <p class="text-aether-primary font-bold uppercase tracking-[0.3em] text-xxs">Accessing Archives...</p>
         </div>
@@ -752,12 +757,6 @@ onUnmounted(() => {
         @close="heroSelection.close"
         @confirm="heroSelection.confirm"
         @create="heroSelection.confirmNew"
-      />
-
-      <CardDuelPortalModal
-        :open="showTalewyrdModal"
-        :deck-id="duelDeckId"
-        @close="showTalewyrdModal = false"
       />
 
       <div

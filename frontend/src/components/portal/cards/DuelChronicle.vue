@@ -60,13 +60,13 @@ function submitRemark(): void {
 <template>
   <aside
     v-if="!collapsed"
-    class="rounded-xl border border-slate-700/80 bg-slate-950/85 p-3 flex flex-col min-h-[260px] max-h-full overflow-hidden"
+    class="tw-duel-chronicle p-3 flex flex-col min-h-[260px] max-h-full overflow-hidden"
   >
     <div class="flex items-center justify-between mb-2">
-      <span class="text-xs font-bold uppercase text-slate-400">Chronicle</span>
+      <span class="tw-duel-label text-xs font-bold">Chronicle</span>
       <button
         type="button"
-        class="rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+        class="rounded-md p-1 opacity-70 hover:opacity-100"
         aria-label="Collapse chronicle"
         aria-expanded="true"
         title="Collapse chronicle"
@@ -79,24 +79,24 @@ function submitRemark(): void {
       <div
         v-for="(entry, idx) in entries"
         :key="idx"
-        class="rounded-md px-2 py-1 leading-snug"
+        class="tw-duel-entry px-2 py-1 leading-snug"
         :class="[
           entry.kind === 'banter'
-            ? 'bg-amber-500/10 text-amber-200 italic border border-amber-300/20'
+            ? 'tw-duel-tone-gold italic'
             : entry.kind === 'remark'
-              ? 'bg-sky-500/10 text-sky-200 border border-sky-300/20'
+              ? 'tw-duel-tone-info'
               : entry.kind === 'fighter_remark'
-                ? 'bg-violet-500/10 text-violet-200 italic border border-violet-300/20'
-                : 'text-slate-300 bg-white/5',
+                ? 'tw-duel-tone-magic italic'
+                : 'tw-duel-entry--event',
         ]"
       >
-        <span class="text-slate-500 mr-1">R{{ entry.round_number }}</span>
+        <span class="mr-1 opacity-60">R{{ entry.round_number }}</span>
         <template v-if="speakerOf(entry)">
           <strong v-if="entry.kind === 'fighter_remark'" class="mr-1 not-italic">{{ entry.meta.name }}:</strong>
           <span
             v-for="tag in parseBanterDisplay(entry.text).tags"
             :key="tag"
-            class="inline-block mr-1 rounded px-1 py-0.5 text-[10px] not-italic bg-amber-400/15 text-amber-300/90 border border-amber-300/20"
+            class="inline-block mr-1 text-[10px] not-italic opacity-75"
           >
             {{ tag }}
           </span>
@@ -104,7 +104,7 @@ function submitRemark(): void {
           <button
             v-if="configState.isTtsEnabled"
             type="button"
-            class="ml-1.5 inline-flex align-middle text-amber-300/75 hover:text-amber-200"
+            class="ml-1.5 inline-flex align-middle opacity-75 hover:opacity-100"
             :aria-label="`Speak the remark of ${speakerOf(entry)?.name}`"
             @click="speakLine(entry)"
           >
@@ -120,11 +120,11 @@ function submitRemark(): void {
         type="text"
         maxlength="240"
         placeholder="Say something to your opponent..."
-        class="flex-1 min-w-0 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+        class="flex-1 min-w-0 tw-duel-field px-2.5 py-1.5 text-xs"
       />
       <button
         type="submit"
-        class="rounded-md bg-slate-800 border border-slate-700 px-2.5 py-1.5 text-amber-300 hover:bg-slate-700 disabled:opacity-40"
+        class="tw-duel-button tw-duel-tone-gold px-2.5 py-1.5"
         :disabled="!remarkInput.trim() || busy"
         aria-label="Send remark"
       >
@@ -135,13 +135,13 @@ function submitRemark(): void {
   <button
     v-else
     type="button"
-    class="rounded-xl border border-slate-700/80 bg-slate-950/85 p-2 flex md:flex-col items-center gap-2 text-slate-400 hover:bg-slate-900 hover:text-white"
+    class="tw-duel-chronicle p-2 flex md:flex-col items-center gap-2"
     aria-label="Expand chronicle"
     aria-expanded="false"
     title="Expand chronicle"
     @click="emit('toggle')"
   >
     <PanelRightOpen class="w-4 h-4" aria-hidden="true" />
-    <span class="text-xs font-bold uppercase md:[writing-mode:vertical-rl]">Chronicle</span>
+    <span class="tw-duel-label text-xs font-bold md:[writing-mode:vertical-rl]">Chronicle</span>
   </button>
 </template>

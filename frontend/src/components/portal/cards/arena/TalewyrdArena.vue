@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { applySkinColors } from '@/components/game/combat/arena/palette'
 import { CombatSounds } from '@/components/game/combat/combatSounds'
 import { audioService } from '@/services/audioService'
 import { configState } from '@/store/config'
@@ -11,6 +10,7 @@ import { parseBanterDisplay } from '@/utils/banterDisplay'
 import { remarkSpeaker, speakDuelLine, type DuelSpeaker } from '@/utils/duelSpeech'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import type { DuelLogEntry, DuelSide, DuelView, FighterInstance, RolledDie } from '@/types/cards'
+import { applyArenaStyle } from './arenaStyle'
 import { DICE_ROW_H, type BoardLayout } from './boardLayout'
 import { TalewyrdBoardRenderer } from './TalewyrdBoardRenderer'
 import { TalewyrdEventPlayer, type FighterSpeaker } from './TalewyrdEventPlayer'
@@ -273,14 +273,14 @@ watch(() => [props.fast, props.reducedMotion], applySpeed)
 
 onMounted(async () => {
   sounds.preload()
-  if (host.value) applySkinColors(host.value)
+  const font = host.value ? applyArenaStyle(host.value) : ''
   renderer = new TalewyrdBoardRenderer()
   renderer.onPathClick = (side, path) => emit('pathClick', side, path)
   renderer.onHover = (fighter, event) => emit('hover', fighter, event)
   renderer.onLayout = placeOpponentDice
   renderer.onInspect = (fighter) => emit('inspect', fighter)
   try {
-    if (!host.value || !(await renderer.init(host.value))) return
+    if (!host.value || !(await renderer.init(host.value, font))) return
   } catch (err) {
     console.warn('PixiJS Talewyrd arena unavailable', err)
     failed.value = true
@@ -340,7 +340,7 @@ onBeforeUnmount(() => {
         <span
           v-for="tag in bubble.tags"
           :key="tag"
-          class="inline-block mr-1 rounded px-1 py-0.5 text-[10px] not-italic bg-amber-400/15 text-amber-300/90 border border-amber-300/20"
+          class="inline-block mr-1 px-1 py-0.5 text-[10px] not-italic opacity-80"
         >
           {{ tag }}
         </span>
@@ -349,7 +349,7 @@ onBeforeUnmount(() => {
     </Transition>
     <div
       v-if="failed"
-      class="absolute inset-0 flex items-center justify-center text-sm text-slate-400 italic"
+      class="absolute inset-0 flex items-center justify-center text-sm text-slate-200 italic"
     >
       Animated board unavailable on this device. Follow the match chronicle on the right.
     </div>

@@ -29,7 +29,7 @@ function useLabel(die: LoggedDie): string {
 
 <template>
   <div class="flex items-center gap-1.5 h-full" role="group" :aria-label="`Dice of ${name}: ${status}`">
-    <span v-if="dice.dice.length === 0" class="text-xs text-slate-400">{{ status }}</span>
+    <span v-if="dice.dice.length === 0" class="text-xs text-slate-300">{{ status }}</span>
     <span v-for="(die, idx) in dice.dice" :key="idx" class="duel-mini-die relative inline-flex">
       <span :class="{ 'opacity-40': die.use }"><DuelDieFace :die="die" /></span>
       <span

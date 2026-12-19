@@ -64,12 +64,12 @@ export class TalewyrdBoardRenderer {
   private ready = false
   private destroyed = false
 
-  init(host: HTMLElement): Promise<boolean> {
-    this.initPromise = this.doInit(host)
+  init(host: HTMLElement, font: string): Promise<boolean> {
+    this.initPromise = this.doInit(host, font)
     return this.initPromise
   }
 
-  private async doInit(host: HTMLElement): Promise<boolean> {
+  private async doInit(host: HTMLElement, font: string): Promise<boolean> {
     // TaleWeaver's CSP forbids blob: workers, so load images via main-thread <img>.
     Assets.setPreferences({
       preferWorkers: false,
@@ -77,7 +77,7 @@ export class TalewyrdBoardRenderer {
       crossOrigin: 'anonymous',
     })
     try {
-      await document.fonts?.load('18px Acme')
+      await document.fonts?.load(`18px "${font}"`)
     } catch {
       // Fallback font is fine.
     }

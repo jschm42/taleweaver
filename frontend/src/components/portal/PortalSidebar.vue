@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { X, ChevronsLeft, ChevronsRight } from 'lucide-vue-next'
+import type { PortalSection } from '@/composables/usePortalSectionRouting'
 
-type Section = 'templates' | 'sessions' | 'leaderboard' | 'profile'
+type Section = PortalSection
 
 const props = defineProps<{
   isAdmin: boolean
@@ -16,7 +17,6 @@ const emit = defineEmits<{
   (e: 'admin'): void
   (e: 'characters'): void
   (e: 'music'): void
-  (e: 'talewyrd'): void
   (e: 'about'): void
   (e: 'close-mobile'): void
 }>()
@@ -119,11 +119,12 @@ function itemClass(active: boolean): string {
         </button>
         <button
           v-if="props.isTalewyrdEnabled"
-          :class="[itemClass(false), isCollapsed ? 'lg:justify-center lg:px-0' : '']"
+          :aria-current="props.activeSection === 'talewyrd' ? 'page' : undefined"
+          :class="[itemClass(props.activeSection === 'talewyrd'), isCollapsed ? 'lg:justify-center lg:px-0' : '']"
           :title="isCollapsed ? 'Talewyrd (Experimental)' : undefined"
-          @click="emit('talewyrd'); emit('close-mobile')"
+          @click="selectSection('talewyrd')"
         >
-          <i class="ra ra-cards text-lg w-5 text-center"></i>
+          <i class="ra ra-spades-card text-lg w-5 text-center"></i>
           <span class="font-fantasy font-bold text-[15px] tracking-wider flex items-center gap-2" :class="isCollapsed ? 'lg:hidden' : ''">
             Talewyrd
             <span class="text-[10px] font-sans font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-300/30">Exp</span>

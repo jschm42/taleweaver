@@ -1,5 +1,6 @@
 import { computed, ref, watch, type Ref, type WritableComputedRef } from 'vue'
 import { audioService } from '@/services/audioService'
+import { isSkinId, type SkinId } from '@/skins/skinRegistry'
 import { configState } from '@/store/config'
 
 const PREFIX = 'taleweaver.talewyrd.'
@@ -13,6 +14,8 @@ export interface DuelPreferences {
   fighterTts: Ref<boolean>
   /** Preset ids of the dice both sides roll; empty = the server's default set. */
   dice: Ref<string[]>
+  /** Design of the duel arena. */
+  arenaStyle: Ref<SkinId>
 }
 
 function read(key: string): string | null {
@@ -55,11 +58,15 @@ export function useDuelPreferences(): DuelPreferences {
   })
   const dice = ref<string[]>((read('dice') ?? '').split(',').filter(Boolean))
   watch(dice, (ids) => write('dice', ids.join(',')))
+  const storedStyle = read('arena_style')
+  const arenaStyle = ref<SkinId>(isSkinId(storedStyle) ? storedStyle : 'classic')
+  watch(arenaStyle, (id) => write('arena_style', id))
   return {
     fast: storedSwitch('fast'),
     autoTts,
     fighterRemarks: storedSwitch('fighter_remarks'),
     fighterTts: storedSwitch('fighter_tts', true),
     dice,
+    arenaStyle,
   }
 }
