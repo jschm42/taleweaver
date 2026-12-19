@@ -12,6 +12,7 @@ from backend.core import prompts
 from backend.core.llm_logger import log_structured_event
 from backend.engine.conversations.relations import relations_prompt_block
 from backend.engine.party.party_prompt import companion_prompt_block
+from backend.engine.rules.ability_prompt import ABILITY_SHORT, mechanics_detail
 from backend.engine.rules.container_contents import contained_item_ids
 from backend.engine.rules.crafting_recipes import is_recipe
 from backend.engine.rules.game_clock import get_elapsed_ticks, gm_time_allowed, read_clock
@@ -215,6 +216,7 @@ class TurnLlmContextBuilder:
         visible: list[WorldEntity],
         hidden: list[WorldEntity],
         global_unlock_rules_prompt_block: str,
+        user_msg: str,
     ) -> tuple[str, str]:
         """Returns the (mechanics, narration) CURRENT STATE blocks."""
         state = self.manager.state
@@ -239,6 +241,9 @@ class TurnLlmContextBuilder:
         mechanics_state_block = MemoryManager.build_state_block(
             self.manager.avatar,
             location_detail_level="concise",
+            ability_detail=mechanics_detail(
+                self.manager.avatar.stats, user_msg, self.manager._is_combat_active()
+            ),
             other_npcs=self._remembered_off_scene_npcs(world.all_entities),
             **state_kwargs,
         )
@@ -253,6 +258,7 @@ class TurnLlmContextBuilder:
         narration_state_block = MemoryManager.build_state_block(
             self.manager.avatar,
             location_detail_level="full",
+            ability_detail=ABILITY_SHORT,
             other_npcs=None,
             **state_kwargs,
         )
@@ -321,7 +327,7 @@ class TurnLlmContextBuilder:
 
         static_prompt = self._build_static_prompt()
         mechanics_state_block, narration_state_block = self._build_state_blocks(
-            world, visible, hidden, global_unlock_rules_prompt_block
+            world, visible, hidden, global_unlock_rules_prompt_block, user_msg
         )
         narration_static_prompt = static_prompt
         if language:
