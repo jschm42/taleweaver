@@ -115,6 +115,7 @@ tests = [
     "test_location_decor_cap.py",
     "test_feature_modules.py",
     "test_ability_prompt_detail.py",
+    "test_pass1_schema_variant.py",
     "test_history_compression.py",
     "test_consequences_and_rumors.py",
     "test_message_deletion.py",

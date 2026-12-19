@@ -35,5 +35,14 @@ imports and clones keep them.
 `resolve_features(raw, flags)`. `backend/engine/features/content.py` computes the content
 flags from plain dicts, so the validator and the runtime share the same detection.
 
-Not yet wired into the turn pipeline or the editor: see #186 (Pass 1 schema), #187 (prompt
-fragments and the existing switches) and #188 (editor page with token estimates).
+Wired into the turn pipeline:
+
+* **Pass 1 schema (#186):** a module lists the Pass 1 fields it adds (`pass1_fields`). While it
+  does not apply, those fields are left out of the `MechanicsIntent` schema
+  (`llm_intents.mechanics_intent_for`, cached per set of disabled fields). Today only NPC
+  memory has Pass 1 fields (`npc_memories`).
+* **NPC memory:** when the module does not apply, the NPC MEMORY blocks of both passes are
+  left out as well, so the prompt never asks for fields the schema no longer has.
+
+Not yet: the other existing switches read through the registry, the prompt fragments and the
+rule texts (#187), and the editor page with token estimates (#188).

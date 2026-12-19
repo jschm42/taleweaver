@@ -39,6 +39,8 @@ class FeatureModule:
     label: str
     description: str
     has_content: Callable[[FeatureContent], bool]
+    # Pass 1 (MechanicsIntent) fields the module adds; left out of the schema while it is off.
+    pass1_fields: frozenset[str] = frozenset()
 
 
 def _npc_field(npc: Data, key: str) -> Any:
@@ -83,6 +85,7 @@ FEATURE_MODULES: tuple[FeatureModule, ...] = (
         "NPC memory",
         "NPCs remember short facts about the protagonist.",
         _has_npc_memory,
+        pass1_fields=frozenset({"npc_memories"}),
     ),
     FeatureModule(
         "npc_conversations",

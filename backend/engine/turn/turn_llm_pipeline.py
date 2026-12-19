@@ -2,15 +2,20 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from pydantic import BaseModel
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm.attributes import flag_modified
 
 from backend.core import prompts
 from backend.core.llm_logger import log_structured_event
 from backend.engine.conversations.relations import relations_prompt_block
+from backend.engine.features.content import content_flags
+from backend.engine.features.settings import disabled_pass1_fields, feature_enabled
+from backend.engine.interaction.llm_intents import MechanicsIntent, mechanics_intent_for
 from backend.engine.party.party_prompt import companion_prompt_block
 from backend.engine.rules.ability_prompt import ABILITY_SHORT, mechanics_detail
 from backend.engine.rules.container_contents import contained_item_ids
@@ -72,6 +77,8 @@ class TurnLlmContext:
     compression_model_provider: str = "openai"
     compression_model: str = ""
     compression_max_tokens: int = 4096
+    # Pass 1 response schema without the fields of switched-off feature modules (#186).
+    mechanics_intent_model: type[BaseModel] = MechanicsIntent
 
     @property
     def mechanics_system_prompt(self) -> str:
@@ -86,6 +93,22 @@ class _WorldSnapshot:
     exits: list[WorldExit]
     all_scenes: list[WorldScene]
     all_exits: list[WorldExit]
+
+
+def _feature_content_flags(adventure: Any, world: _WorldSnapshot) -> dict[str, bool]:
+    """Which feature modules have content in this adventure (the input of ``auto``)."""
+    adventure_view: Mapping[str, Any] = {
+        "cutscenes": getattr(adventure, "cutscenes", None),
+        "audio_tracks": getattr(adventure, "audio_tracks", None),
+        "npc_conversations": getattr(adventure, "npc_conversations", None),
+    }
+    scenes = [{"is_fast_travel_point": s.is_fast_travel_point} for s in world.all_scenes]
+    npcs = [
+        {"metadata_json": e.metadata_json or {}}
+        for e in world.all_entities
+        if e.entity_type == "NPC"
+    ]
+    return content_flags(adventure_view, scenes, npcs)
 
 
 class TurnLlmContextBuilder:
@@ -217,6 +240,7 @@ class TurnLlmContextBuilder:
         hidden: list[WorldEntity],
         global_unlock_rules_prompt_block: str,
         user_msg: str,
+        npc_memory_on: bool,
     ) -> tuple[str, str]:
         """Returns the (mechanics, narration) CURRENT STATE blocks."""
         state = self.manager.state
@@ -281,13 +305,15 @@ class TurnLlmContextBuilder:
             *companion_args, scene_labels, for_mechanics=False
         )
         # Chat mode has no npc_memories field: it only narrates what earlier turns stored.
-        if adventure.strict_rules:
+        # A switched-off NPC memory module sends neither the rules nor the facts.
+        if npc_memory_on and adventure.strict_rules:
             mechanics_state_block += npc_memory_prompt_block(
                 state.entity_states, visible, for_mechanics=True
             )
-        narration_state_block += npc_memory_prompt_block(
-            state.entity_states, visible, for_mechanics=False
-        )
+        if npc_memory_on:
+            narration_state_block += npc_memory_prompt_block(
+                state.entity_states, visible, for_mechanics=False
+            )
         # How the present NPCs see each other, so their talk has direction.
         narration_state_block += relations_prompt_block(visible, state.entity_states)
         session_memory_block = (
@@ -326,8 +352,16 @@ class TurnLlmContextBuilder:
         logger.debug("[Turn %s] LLM Context DB prep took %.4fs", self.manager.game_id, db_duration)
 
         static_prompt = self._build_static_prompt()
+        adventure = self.manager.adventure
+        flags = _feature_content_flags(adventure, world)
+        npc_memory_on = feature_enabled(
+            getattr(adventure, "features", None), "npc_memory", bool(flags.get("npc_memory"))
+        )
+        pass1_model = mechanics_intent_for(
+            disabled_pass1_fields(getattr(adventure, "features", None), flags)
+        )
         mechanics_state_block, narration_state_block = self._build_state_blocks(
-            world, visible, hidden, global_unlock_rules_prompt_block, user_msg
+            world, visible, hidden, global_unlock_rules_prompt_block, user_msg, npc_memory_on
         )
         narration_static_prompt = static_prompt
         if language:
@@ -361,6 +395,7 @@ class TurnLlmContextBuilder:
         )
 
         return TurnLlmContext(
+            mechanics_intent_model=pass1_model,
             history=history,
             entities=visible,
             all_entities=world.all_entities,

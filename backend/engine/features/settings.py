@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.engine.features.catalog import FEATURE_IDS
+from backend.engine.features.catalog import FEATURE_IDS, FEATURE_MODULES
 
 AUTO = "auto"
 ON = "on"
@@ -44,6 +44,15 @@ def feature_enabled(raw: Any, feature_id: str, has_content: bool) -> bool:
     if state == OFF:
         return False
     return has_content
+
+
+def disabled_pass1_fields(raw: Any, content_flags: dict[str, bool]) -> frozenset[str]:
+    """Pass 1 fields of every module that does not apply to this adventure."""
+    fields: set[str] = set()
+    for module in FEATURE_MODULES:
+        if not feature_enabled(raw, module.id, bool(content_flags.get(module.id))):
+            fields |= module.pass1_fields
+    return frozenset(fields)
 
 
 def resolve_features(raw: Any, content_flags: dict[str, bool]) -> dict[str, bool]:
