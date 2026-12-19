@@ -45,7 +45,6 @@ CHECKS: tuple[Check, ...] = (
     topology.check_duplicate_ids,
     topology.check_entity_placement,
     topology.check_npc_allowed_scenes,
-    topology.check_npc_usual_scenes,
     sections.check_scene_sections,
     sections.check_section_coverage,
     travel.check_script_unlocked_points,

@@ -79,7 +79,6 @@ export type EntityFormProps = {
     is_wearable_slots_fixed?: boolean
     moveable?: boolean
     allowed_scenes_input?: string[]
-    usual_scenes_input?: string[]
     notes?: string
     unlock_expression?: string
     on_unlock_success_script?: string
@@ -184,7 +183,6 @@ const localForm = ref<LocalEntityForm>({
   reveal_rule: '',
   moveable: false,
   allowed_scenes_input: [] as string[],
-  usual_scenes_input: [] as string[],
   notes: '',
   pickup_trigger_mode: 'silent',
   pickup_trigger_cue: '',
@@ -572,7 +570,6 @@ watch(() => props.initialForm, (newVal) => {
     reveal_rule: '',
     moveable: false,
     allowed_scenes_input: [],
-    usual_scenes_input: [],
     notes: '',
     pickup_trigger_mode: 'silent',
     pickup_trigger_cue: '',
@@ -618,7 +615,6 @@ watch(() => props.show, (newVal) => {
       reveal_rule: '',
       moveable: false,
       allowed_scenes_input: [],
-      usual_scenes_input: [],
       notes: '',
       pickup_trigger_mode: 'silent',
       pickup_trigger_cue: '',
@@ -667,6 +663,21 @@ const sceneReferenceOptions = computed(() => {
     (entry) => String(entry.type || '').toUpperCase() === 'SCENE'
   )
 })
+
+function isSceneAllowed(sceneId: string): boolean {
+  const list = localForm.value.allowed_scenes_input || []
+  return list.some((id: string) => String(id).toUpperCase() === String(sceneId).toUpperCase())
+}
+
+function toggleAllowedScene(sceneId: string): void {
+  const current = localForm.value.allowed_scenes_input || []
+  const upper = String(sceneId).toUpperCase()
+  if (isSceneAllowed(sceneId)) {
+    localForm.value.allowed_scenes_input = current.filter((id: string) => String(id).toUpperCase() !== upper)
+  } else {
+    localForm.value.allowed_scenes_input = [...current, upper]
+  }
+}
 
 watch(() => localForm.value.entity_id, (newVal) => {
   if (newVal) {
@@ -839,7 +850,6 @@ function handleSave() {
     appearance: String(localForm.value.appearance || '').trim(),
     moveable: Boolean(localForm.value.moveable),
     allowed_scenes: (localForm.value.allowed_scenes_input || []).map((s: any) => String(s).trim().toUpperCase()).filter(Boolean),
-    usual_scenes: (localForm.value.usual_scenes_input || []).map((s: any) => String(s).trim().toUpperCase()).filter(Boolean),
     notes: String(localForm.value.notes || '').trim(),
     attack_mode: localForm.value.attack_mode,
     unlock_expression: String(localForm.value.unlock_expression || '').trim(),
@@ -1032,6 +1042,8 @@ const textLogPreviewClass = computed(() => {
     isFormInvalid,
     weaponInvalid,
     sceneReferenceOptions,
+    isSceneAllowed,
+    toggleAllowedScene,
     handleSave,
     isGenerating,
     handleGenerateTraits,

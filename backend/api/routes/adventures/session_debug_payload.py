@@ -12,7 +12,6 @@ from backend.api.routes.adventures.session_debug_npc_social import (
     conversation_session_debug,
     npc_social_debug,
 )
-from backend.engine.rules.usual_scenes import usual_scenes
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
@@ -115,7 +114,6 @@ def _build_npc_info(
         "allowed_scenes": override.get("allowed_scenes")
         or getattr(ent, "allowed_scenes", None)
         or [],
-        "usual_scenes": usual_scenes(getattr(ent, "metadata_json", None)),
         "is_in_current_scene": loc_id == current_scene_id,
         "stats": {stat: getattr(ent, f"stat_modifier_{stat}", 0) or 10 for stat in _STAT_FIELDS},
     }

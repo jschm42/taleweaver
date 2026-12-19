@@ -354,7 +354,6 @@ _GM_MECHANICS_SHARED_RULES = (
     "For `rule_to_unlock`, unlock only when the narrative rule is fulfilled this turn.\n"
     "NPCS: Use `updated_entities` for NPC stats, `spatial_position` within the scene, and condition `notes` (e.g. 'is badly hurt'). "
     "Move movable NPCs (respecting `allowed_scenes`) with `moved_entities` (`to_scene_id`, `to_spatial_position`); stationary NPCs never leave. "
-    "An NPC marked 'usually in' keeps to those scenes unless the story gives it a reason to go elsewhere. "
     "`new_status_effects` is strictly for the PROTAGONIST's condition (e.g. 'Poisoned').\n"
     "TIME: The engine advances a base amount of time after every narrated player message. "
     "Use `extra_time_minutes` for prolonged actions (or `extra_time_units` when TIME SCALE specifies custom units); "

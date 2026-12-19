@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useEntityFormContext } from '@/composables/editor/entityFormContext'
-import SceneChecklist from '@/components/editor/entity/SceneChecklist.vue'
+import UiBadge from '@/components/ui/UiBadge.vue'
+import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiSection from '@/components/ui/UiSection.vue'
 import UiToggle from '@/components/ui/UiToggle.vue'
 
@@ -15,21 +16,28 @@ const ef = useEntityFormContext()
       description="The Game Master decides when the character moves."
     />
 
-    <template v-if="ef.localForm.moveable">
-      <SceneChecklist
-        v-model="ef.localForm.usual_scenes_input"
-        label="Usually found in"
-        hint="Where the character normally is; the Game Master may send them elsewhere when the story gives a reason."
-        empty-label="No preference"
-        :scenes="ef.sceneReferenceOptions"
-      />
-      <SceneChecklist
-        v-model="ef.localForm.allowed_scenes_input"
-        label="Allowed scenes"
-        hint="A hard limit the character can never leave; with none selected, they may go anywhere."
-        empty-label="All scenes"
-        :scenes="ef.sceneReferenceOptions"
-      />
-    </template>
+    <div v-if="ef.localForm.moveable" class="space-y-2">
+      <div class="flex items-center justify-between gap-3">
+        <p class="wb-label">Allowed scenes</p>
+        <UiBadge>
+          {{ (ef.localForm.allowed_scenes_input || []).length === 0 ? 'All scenes' : `${(ef.localForm.allowed_scenes_input || []).length} selected` }}
+        </UiBadge>
+      </div>
+      <p class="wb-hint">With none selected, the character may go anywhere.</p>
+      <div
+        v-if="ef.sceneReferenceOptions.length"
+        class="grid max-h-48 grid-cols-1 gap-2 overflow-y-auto rounded-md border border-wb-line p-2 sm:grid-cols-2"
+      >
+        <UiCheckbox
+          v-for="s in ef.sceneReferenceOptions"
+          :key="s.id"
+          :model-value="ef.isSceneAllowed(s.id)"
+          :label="s.name || s.id"
+          :description="s.id"
+          @update:model-value="ef.toggleAllowedScene(s.id)"
+        />
+      </div>
+      <p v-else class="wb-hint">This adventure has no scenes yet.</p>
+    </div>
   </UiSection>
 </template>

@@ -136,7 +136,6 @@ const allNpcs = computed<any[]>(() => {
         goal: over.goal || n.goal || '',
         moveable: over.moveable != null ? boolVal(over.moveable) : (n.moveable != null ? boolVal(n.moveable) : String(n.movement_type || '').toUpperCase() === 'MOVABLE'),
         allowed_scenes: over.allowed_scenes || n.allowed_scenes || [],
-        usual_scenes: n.usual_scenes || n.metadata_json?.usual_scenes || [],
         is_in_current_scene: (over.current_scene_id || n.start_scene_id) === currentSceneId.value,
         stats: { strength: 10, dexterity: 10, intelligence: 10, wisdom: 10, charisma: 10, armor_class: 10 },
       }

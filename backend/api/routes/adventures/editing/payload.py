@@ -34,7 +34,6 @@ from backend.engine.rules.status_effects import (
     CONSUMABLE_STATUS_LIST_FIELDS,
     extract_consumable_status_fields,
 )
-from backend.engine.rules.usual_scenes import usual_scenes
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.world.scene_fields import SCENE_SCRIPT_FIELDS
 from backend.models.adventure_template import AdventureTemplate
@@ -195,7 +194,6 @@ def _entity_extras(entity: WorldEntity, _data: dict[str, Any]) -> dict[str, Any]
             "stats": {"hp": entity.hp, "mana": entity.mana, "stamina": entity.stamina},
             **_text_fields(dict(entity.metadata_json or {}), _NPC_METADATA_FIELDS),
             "memory_slots": memory_slots(entity.metadata_json),
-            "usual_scenes": usual_scenes(entity.metadata_json),
             **conversation_fields(entity.metadata_json),
         }
     if entity.entity_type == "OBJECT":

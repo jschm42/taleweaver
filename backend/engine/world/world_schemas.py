@@ -422,14 +422,6 @@ class WorldNPCSchema(WorldBaseSchema):
         default=[],
         description="List of scene IDs this NPC is allowed to move between. If empty, can move through all scenes.",
     )
-    usual_scenes: list[str] = Field(
-        default=[],
-        description=(
-            "Scene IDs where a movable NPC is normally found (home, workplace, favourite inn). A "
-            "soft hint: it may go elsewhere with a story reason. Prefer this over allowed_scenes "
-            "unless the NPC really must not leave. Use [] for stationary NPCs."
-        ),
-    )
     notes: Optional[str] = Field(
         default=None, description="Dynamic state/status notes or conditions regarding the NPC."
     )

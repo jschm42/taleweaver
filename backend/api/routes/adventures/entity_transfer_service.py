@@ -30,7 +30,6 @@ from backend.engine.characters.character_view import CharacterAvatar
 from backend.engine.characters.roster import ensure_roster
 from backend.engine.characters.sheet import DEFAULT_HERO_ID
 from backend.engine.characters.storage import store_roster
-from backend.engine.rules.usual_scenes import store_usual_scenes, usual_scenes
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
@@ -266,19 +265,6 @@ async def _resolve_scene(
     return target
 
 
-def _drop_missing_usual_scenes(
-    values: dict[str, Any], ids: _TemplateIds, warnings: list[str]
-) -> None:
-    wanted = usual_scenes(values.get("metadata_json"))
-    known = [s for s in wanted if s in ids.scenes]
-    if len(known) == len(wanted):
-        return
-    metadata = dict(values["metadata_json"])
-    store_usual_scenes(metadata, known)
-    values["metadata_json"] = metadata
-    warnings.append("Removed usual scenes that do not exist in this adventure.")
-
-
 def _drop_missing_references(
     values: dict[str, Any], ids: _TemplateIds, warnings: list[str]
 ) -> None:
@@ -289,7 +275,6 @@ def _drop_missing_references(
     if len(allowed) != len(values.get("allowed_scenes") or []):
         warnings.append("Removed allowed scenes that do not exist in this adventure.")
     values["allowed_scenes"] = allowed
-    _drop_missing_usual_scenes(values, ids, warnings)
 
     inventory = [i for i in values.get("inventory") or [] if _inventory_item_id(i) in objects]
     if len(inventory) != len(values.get("inventory") or []):

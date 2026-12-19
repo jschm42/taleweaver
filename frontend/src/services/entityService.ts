@@ -138,7 +138,6 @@ export interface EntityEditData {
   on_recruit_failure_text?: string | null
   reveal_guard_expression?: string | null
   memory_slots?: number | null
-  usual_scenes?: string[]
   relations?: NpcRelation[]
   chatty?: boolean
   conversation_topics?: ConversationTopic[]

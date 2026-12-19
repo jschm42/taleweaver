@@ -47,7 +47,6 @@ from backend.engine.conversations.npc_fields import CONVERSATION_FIELDS, store_c
 from backend.engine.rules.fast_travel import normalize_unlock_mode
 from backend.engine.rules.npc_memory import store_memory_slots
 from backend.engine.rules.travel_time import normalize_travel_label, normalize_travel_minutes
-from backend.engine.rules.usual_scenes import store_usual_scenes
 from backend.engine.world.scene_fields import SCENE_SCRIPT_FIELDS
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.world_entity import WorldEntity, WorldExit
@@ -263,11 +262,6 @@ def _patch_npc_fields(ent: WorldEntity, updates: dict[str, Any]) -> None:
     if "memory_slots" in updates:
         metadata_json = dict(ent.metadata_json or {})
         store_memory_slots(metadata_json, updates["memory_slots"])
-        ent.metadata_json = metadata_json
-        flag_modified(ent, "metadata_json")
-    if "usual_scenes" in updates:
-        metadata_json = dict(ent.metadata_json or {})
-        store_usual_scenes(metadata_json, updates["usual_scenes"])
         ent.metadata_json = metadata_json
         flag_modified(ent, "metadata_json")
     if any(key in updates for key in CONVERSATION_FIELDS):

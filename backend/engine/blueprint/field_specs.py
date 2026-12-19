@@ -343,8 +343,6 @@ NPC_KEYS: dict[str, FieldSpec] = {
     "stamina": FieldSpec("stamina", integer),
     "moves": FieldSpec("*", movement),
     "allowed_scenes": _refs("allowed_scenes"),
-    # Soft hint next to the hard allowed_scenes limit.
-    "usual_scenes": _refs("usual_scenes"),
     "attackable": FieldSpec("is_attackable", boolean),
     "killable": FieldSpec("is_killable", boolean),
     "hidden": FieldSpec("is_hidden", boolean),
