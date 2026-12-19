@@ -202,7 +202,7 @@ The physical locations composing the world map.
 | `label` | `string` | Human-readable scene name displayed in the UI. |
 | `description` | `string` | Sensory, atmospheric description of the location. |
 | `image_url` | `string` | Path or URL to the background scenery image. |
-| `decorative_objects` | `array` | Up to 7 static background details (max 100 chars each). The narration mentions them, the player cannot use them; usable things are `objects`. |
+| `decorative_objects` | `array` | Up to 7 static background details (max 100 chars each). The narration mentions them, the player cannot use them; usable things are `objects`. The narration names at most the first four. |
 | `audio_track_id` | `string` \| `null` | Optional `id` of the `adventure.audio_tracks` entry that plays in this scene. Scenes sharing a track keep it playing across a scene change; without one the audio fades out. |
 | `is_respawn_point` | `boolean` | Optional, default `false`. A revival point: in respawn mode a protagonist who falls to 0 HP wakes up at the last one reached (see [Respawn](#respawn)). *(since 1.4.0)* |
 | `section_id` | `string` \| `null` | `id` of the `sections` entry (region) the scene lies in. Missing, `null` or unknown: the first built region on import. A scene may not belong to a planned (`stub`) region. *(since 1.5.0)* |

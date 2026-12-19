@@ -112,6 +112,7 @@ tests = [
     "test_language_independent_ids.py",
     "test_note_coercion.py",
     "test_location_context_appearance.py",
+    "test_location_decor_cap.py",
     "test_history_compression.py",
     "test_consequences_and_rumors.py",
     "test_message_deletion.py",
