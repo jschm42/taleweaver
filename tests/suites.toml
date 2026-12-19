@@ -582,6 +582,8 @@ sources = [
     "backend/services/library_core/*",
     "backend/api/routes/card_library_settings_api.py",
     "scripts/build_card_library.py",
+    "scripts/card_workshop.py",
+    ".claude/skills/taleweaver-card-creator/*",
     "backend/models/user_card*.py",
     "backend/models/card_duel.py",
     "backend/api/routes/cards_*.py",

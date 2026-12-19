@@ -9,6 +9,7 @@ from backend.engine.cards.base_set import BASE_SET_CARDS, STARTER_DECKS
 from backend.engine.cards.models import (
     AiSkill,
     AiStyle,
+    CardDefinition,
     DeckDefinition,
     DuelSide,
     RulesVariant,
@@ -52,11 +53,12 @@ def simulate_match(
     style_b: AiStyle = AiStyle.CAUTIOUS,
     variant: RulesVariant = RulesVariant.QUICK,
     seed: int = 42,
+    catalog: dict[str, CardDefinition] | None = None,
 ) -> SimulationResult:
-    """Run one complete AI-vs-AI match and return its outcome."""
+    """Run one complete AI-vs-AI match; ``catalog`` is needed for cards outside the base set."""
     runner = DuelRunner()
     state = runner.start_match(
-        player_deck, opponent_deck, BASE_SET_CARDS, variant=variant, seed=seed
+        player_deck, opponent_deck, catalog or BASE_SET_CARDS, variant=variant, seed=seed
     )
     for _ in range(MAX_SIM_ROUNDS * 2):
         if state.phase is TurnPhase.FINISHED or state.round_number > MAX_SIM_ROUNDS:

@@ -1,0 +1,143 @@
+---
+name: taleweaver-card-creator
+description: Design new Talewyrd cards and decks, or assemble decks from existing cards, as one JSON source that is checked, play-tested against the starter decks, packed as .cardz/.deckz and optionally installed on a TaleWeaver server with artwork. Use when the user wants new cards, a card set, a themed deck, a deck built from base cards, or a package for a card repository. Not for changing the starter decks or base set in the engine code.
+---
+
+# TaleWeaver Card Creator
+
+Writes Talewyrd cards and decks into one **JSON source file** and turns it into `.deckz` / `.cardz`
+packages with [scripts/card_workshop.py](../../../scripts/card_workshop.py). All commands except
+`install` work offline. Run them from the repo root with `poetry run python scripts/card_workshop.py`.
+
+Start from [example.json](example.json), a complete source with three own cards and one deck. Rules of
+the game: [talewyrd_card_game.md](../../../docs/specs/talewyrd_card_game.md), section 1. Package format:
+[card_library.md](../../../docs/specs/card_library.md).
+
+## Workflow
+
+1. **Settle the brief.** Theme, number of own cards, decks, variant (`quick` or `standard`), play
+   style. Take sensible defaults for what the user left open and name them; do not ask about details.
+   Assembling a deck from base cards only needs no own cards: leave `cards` empty.
+2. **Look at what exists**, so new cards are not copies of base cards:
+   ```bash
+   poetry run python scripts/card_workshop.py catalog --kind FIGHTER --max-cost 3
+   poetry run python scripts/card_workshop.py catalog --search "draw"
+   ```
+3. **Write the source** to the scratchpad, or to a folder the user names.
+4. **Check** until there are no errors, and no warning you cannot justify:
+   ```bash
+   poetry run python scripts/card_workshop.py check <source.json>
+   ```
+5. **Play-test** every deck. The AI plays it against each starter deck of the variant:
+   ```bash
+   poetry run python scripts/card_workshop.py simulate <source.json> --games 20
+   ```
+   Aim for **42 to 58 %** overall. Change one or two cards at a time and simulate again. With 20 games
+   per opponent the result still moves by several points; confirm the final list with `--games 60`.
+6. **Show the user** the cards (name, values, rules text) and deck lists with the win rates.
+7. **Pack.** Writes one `.deckz` per deck, or one `.cardz` with all own cards when there is no deck
+   (`--cards-only` forces it):
+   ```bash
+   poetry run python scripts/card_workshop.py pack <source.json> --output <folder>
+   ```
+   The first run adds an `origin_id` to every entry of the source. Keep them: they make a later
+   version update installed cards that nobody changed, instead of adding copies. Raise `package.release` for an update.
+8. **Deliver** in the way the user wants:
+   - The user imports the file in **My decks** / **My cards** → Import.
+   - `install` on a server, see below.
+   - A card repository: `scripts/build_card_library.py unpack <repo> <file>`, then `check --strict`.
+     Show the content to the user before you push anything to a public repository.
+
+## Source format
+
+Unknown keys are errors, so typos do not disappear.
+
+**`package`**: `title` (required), `description`, `release`, `author`, `copyright`, `license`,
+`license_url`, `language`, `age_rating` (`0`, `6`, `12`, `16`, `18`), `content_warnings`, `cover`
+(card pack only). Its credits are the default for every card.
+
+**`cards[]`**, own cards only:
+
+| Key | Values |
+| --- | --- |
+| `id` | `[A-Z0-9_]`, not the id of a base card. |
+| `name`, `flavor`, `set_id` | Free text. Flavor is one sentence. |
+| `kind` | `FIGHTER`, `TRICK` (one-off), `SEAL` (stays for `duration` turns; without it permanent). |
+| `cost` | 0 to 7 Ember. |
+| `might`, `endurance` | Fighters only, endurance at least 1. |
+| `keywords` | Fighters only: `SWIFT`, `WARDEN`, `BREAKTHROUGH`, `TOUGH:N`, `LUCKY`, `ECHO`, `SPARK:N`, `TWIN`. |
+| `abilities` | At most 5 building blocks, see below. One or two read best. |
+| `rarity` | `COMMON`, `UNCOMMON`, `RARE`, `LEGENDARY`. |
+| `image_prompt` | English, scene only, for a vertical 2:3 picture. |
+| `image` | Optional picture (PNG, JPEG, WEBP) next to the source file. |
+
+`rules_text` is never written by hand; the engine renders it from the blocks.
+
+**`decks[]`**: `name`, `description`, `variant`, `play_style` (`aggressive`, `cautious`, `playful`; only
+used by the simulation), `image_style`, `cover` (picture) or `cover_card` (own card of the deck), and
+`cards` as `{"CARD_ID": count}` with own and base cards.
+
+Deck rules: 15 cards for `quick`, 30 for `standard`, at most 2 copies of a card, at most 1 legendary.
+Decks carry **no dice**; those are chosen per duel and are the same for both sides.
+
+### Ability blocks
+
+`{"trigger", "effect", "target", "amount"}` plus optional `die_min` / `die_exact`, `pair`,
+`keyword` (for `GRANT_KEYWORD`) and `dice_cost` (for `ON_SACRIFICE`).
+
+| Trigger | Works on | Notes |
+| --- | --- | --- |
+| `ON_PLAY` | all | The only trigger of a trick. |
+| `ON_TURN_START`, `ON_TURN_END`, `ON_STAR_ROLLED` | fighter, seal | Stars need a star die in the duel (the default set has one). |
+| `ON_DIE_ASSIGNED` | fighter | Costs the player the die and 1 Ember. Add `die_min` or `die_exact`. |
+| `ON_ATTACK`, `ON_FALL` | fighter | |
+| `ON_SACRIFICE` | fighter | `dice_cost` 1 to 3, no die condition, no `DIE_MOD`. 1 die = useful, 2 = strong, 3 = game-changing. |
+
+| Effect | Targets with an effect |
+| --- | --- |
+| `DAMAGE` | one fighter, `ALL_ENEMY_FIGHTERS`, `ENEMY_VITALITY`, `SELF_VITALITY` |
+| `HEAL` | one fighter, `ALL_ALLY_FIGHTERS`, `SELF_VITALITY` |
+| `MIGHT_MOD` | one fighter, `ALL_ALLY_FIGHTERS` |
+| `GRANT_KEYWORD`, `RETURN_TO_HAND` | one fighter |
+| `DRAW`, `EMBER`, `REROLL` | The target is ignored; write `SELF_VITALITY`. |
+| `DIE_MOD` | `ASSIGNED_DIE` |
+
+*One fighter* is `SELF`, `ALLY_FIGHTER`, `ENEMY_FIGHTER`, `OPPOSITE_FIGHTER` or
+`RANDOM_ENEMY_FIGHTER`. Tricks and seals have no position, so `SELF` and `OPPOSITE_FIGHTER` do nothing
+there. `check` reports every block that can never have an effect.
+
+## Design advice
+
+- **Cost:** the budget is `3 + 3 × cost` (+1 for legendaries), but only fighters come close to it. Base
+  tricks use at most about half, seals about a quarter. `check` compares each card with the base cards
+  of its kind.
+- **One idea per card.** A name, one hook, values that fit. Give a set a shared mechanic (two or three
+  cards that feed each other), not one of everything.
+- **Every die use costs 1 Ember**, and only half the roll is added to attacks. A deck that wants to
+  attack with three dice needs cheap cards.
+- **Deck shape:** about 60 to 70 % fighters, because an empty path lets every hit through. Most cards
+  cost 1 to 3; in `quick` at most two cost 5 or more. Include a way to remove a fighter.
+- **Original content only.** No names, texts, terms or pictures from other card games, and no real
+  people. Card texts are in English unless the user asks for another language (then set `language`).
+- **Image prompts** describe subject, action, setting, light and framing. No text, numbers, borders or
+  card frames, and no style words: the image style comes from the server's catalog.
+
+## Install on a server
+
+Needs a running server with Talewyrd enabled and `TW_API_URL`, `TW_USERNAME` and `TW_PASSWORD` (or
+`TW_TOKEN`) in the environment or `.env`. It changes the account of that user, so do it only when the
+user asked for it.
+
+```bash
+# Preview: what would be added, updated or kept
+poetry run python scripts/card_workshop.py install <file.deckz>
+
+# Import, then draw the missing artwork of the own cards
+poetry run python scripts/card_workshop.py install <file.deckz> --confirm --art simple --art-style "Dark Fantasy"
+```
+
+`--art` uses the server's image model and may cost money per picture: say how many pictures it will be
+before you start it. Never replace it with another image generator. Say also that drawn
+pictures count as a local change: a later version of the package then keeps the installed cards (or adds
+copies) instead of updating them. For cards that will get updates, export the deck from the app, unzip
+it and name its pictures as `image` in the source, so they are part of the package.

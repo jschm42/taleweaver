@@ -94,6 +94,15 @@ The same envelope with `"kind": "deck"`, the same `cards` list, and a `deck` blo
   fields of a newer minor version are reported as a warning.
 - `release` is the author's version of the content and drives update detection.
 
+### Writing packages without the app
+
+`scripts/card_workshop.py` builds packages from one hand-written JSON source with own cards and any
+number of decks (`engine/cards/packages/source.py`). It lists the base cards (`catalog`), finds
+abilities that can never have an effect and unusual budgets (`check`, `engine/cards/card_lint.py`),
+plays the decks against the starter decks (`simulate`), writes `.deckz` / `.cardz` (`pack`) and imports
+them on a server (`install`). Source format and design advice are in the agent skill
+[taleweaver-card-creator](../../.claude/skills/taleweaver-card-creator/SKILL.md).
+
 ### Booster packs (planned, L5)
 
 A `.cardz` may later carry an optional block that turns its cards into a booster pool:
