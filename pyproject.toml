@@ -140,6 +140,7 @@ files = [
     "backend/engine/time",
     "backend/engine/characters",
     "backend/engine/music",
+    "backend/engine/cards",
 ]
 exclude = [
     "venv",

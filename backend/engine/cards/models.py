@@ -1,0 +1,249 @@
+"""Data models, enums, and constants for the Talewyrd card and dice game."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+MAX_EMBER = 7
+HAND_LIMIT = 7
+NUM_PATHS = 3
+MIN_DICE_BAG = 3
+MAX_DICE_BAG = 5
+OPENING_HAND_SIZE = 3
+EMPTY_DECK_PENALTY = 2
+MAX_COPIES_PER_CARD = 2
+MAX_LEGENDARIES_PER_DECK = 1
+ALLOWED_DIE_SIDES = (4, 6, 8, 10, 12)
+
+
+class CardKind(StrEnum):
+    FIGHTER = "FIGHTER"
+    TRICK = "TRICK"
+    SEAL = "SEAL"
+
+
+class Rarity(StrEnum):
+    COMMON = "COMMON"
+    UNCOMMON = "UNCOMMON"
+    RARE = "RARE"
+    LEGENDARY = "LEGENDARY"
+
+
+class Keyword(StrEnum):
+    SWIFT = "SWIFT"
+    WARDEN = "WARDEN"
+    BREAKTHROUGH = "BREAKTHROUGH"
+    TOUGH = "TOUGH"
+    LUCKY = "LUCKY"
+    ECHO = "ECHO"
+    SPARK = "SPARK"
+    TWIN = "TWIN"
+
+
+class Trigger(StrEnum):
+    ON_PLAY = "ON_PLAY"
+    ON_DIE_ASSIGNED = "ON_DIE_ASSIGNED"
+    ON_ATTACK = "ON_ATTACK"
+    ON_FALL = "ON_FALL"
+    ON_TURN_START = "ON_TURN_START"
+    ON_TURN_END = "ON_TURN_END"
+    ON_STAR_ROLLED = "ON_STAR_ROLLED"
+
+
+class EffectType(StrEnum):
+    DAMAGE = "DAMAGE"
+    HEAL = "HEAL"
+    DRAW = "DRAW"
+    EMBER = "EMBER"
+    REROLL = "REROLL"
+    DIE_MOD = "DIE_MOD"
+    MIGHT_MOD = "MIGHT_MOD"
+    GRANT_KEYWORD = "GRANT_KEYWORD"
+    RETURN_TO_HAND = "RETURN_TO_HAND"
+
+
+class TargetType(StrEnum):
+    SELF = "SELF"
+    SELF_VITALITY = "SELF_VITALITY"
+    ENEMY_VITALITY = "ENEMY_VITALITY"
+    OPPOSITE_FIGHTER = "OPPOSITE_FIGHTER"
+    ENEMY_FIGHTER = "ENEMY_FIGHTER"
+    ALLY_FIGHTER = "ALLY_FIGHTER"
+    ALL_ENEMY_FIGHTERS = "ALL_ENEMY_FIGHTERS"
+    ALL_ALLY_FIGHTERS = "ALL_ALLY_FIGHTERS"
+    RANDOM_ENEMY_FIGHTER = "RANDOM_ENEMY_FIGHTER"
+    ASSIGNED_DIE = "ASSIGNED_DIE"
+
+
+class RulesVariant(StrEnum):
+    STANDARD = "standard"
+    QUICK = "quick"
+
+
+class AiSkill(StrEnum):
+    NOVICE = "novice"
+    ADEPT = "adept"
+    MASTER = "master"
+
+
+class AiStyle(StrEnum):
+    CAUTIOUS = "cautious"
+    AGGRESSIVE = "aggressive"
+    PLAYFUL = "playful"
+
+
+class DuelSide(StrEnum):
+    PLAYER = "player"
+    OPPONENT = "opponent"
+
+    def other(self) -> DuelSide:
+        return DuelSide.OPPONENT if self is DuelSide.PLAYER else DuelSide.PLAYER
+
+
+class TurnPhase(StrEnum):
+    MAIN = "main"
+    FINISHED = "finished"
+
+
+VARIANT_RULES: dict[RulesVariant, tuple[int, int]] = {
+    RulesVariant.STANDARD: (30, 20),
+    RulesVariant.QUICK: (15, 12),
+}
+
+DieFace = int | Literal["STAR"]
+DieSides = Literal[4, 6, 8, 10, 12]
+
+
+def _default_d6_faces() -> list[DieFace]:
+    return [1, 2, 3, 4, 5, 6]
+
+
+class DieDefinition(BaseModel):
+    """A playable die in a player's dice bag, optionally with custom faces or star jokers."""
+
+    id: str
+    name: str
+    sides: DieSides = 6
+    faces: list[DieFace] = Field(default_factory=_default_d6_faces)
+
+    @model_validator(mode="after")
+    def _check_faces(self) -> DieDefinition:
+        if len(self.faces) != self.sides:
+            raise ValueError(f"Die '{self.name}' must have exactly {self.sides} faces.")
+        for face in self.faces:
+            if face == "STAR":
+                continue
+            if not isinstance(face, int) or face < 1 or face > self.sides:
+                raise ValueError(
+                    f"Die '{self.name}' face {face!r} must be between 1 and {self.sides} or 'STAR'."
+                )
+        return self
+
+
+def standard_die(sides: DieSides = 6, die_id: Optional[str] = None) -> DieDefinition:
+    """Return a standard fair die with faces 1..sides."""
+    return DieDefinition(
+        id=die_id or f"STD_D{sides}",
+        name=f"Standard d{sides}",
+        sides=sides,
+        faces=list(range(1, sides + 1)),
+    )
+
+
+def default_dice_bag() -> list[DieDefinition]:
+    """Return the starting bag of three standard d6 dice."""
+    return [standard_die(6, f"STD_D6_{i}") for i in range(1, 4)]
+
+
+class AbilityBlock(BaseModel):
+    """A fixed, data-driven effect building block attached to a card."""
+
+    trigger: Trigger
+    effect: EffectType
+    target: TargetType
+    amount: int = 0
+    keyword: Optional[str] = None
+    die_min: Optional[int] = Field(default=None, ge=1, le=12)
+    die_exact: Optional[int] = Field(default=None, ge=1, le=12)
+    pair: bool = False
+
+
+class CardDefinition(BaseModel):
+    """Static definition of a Talewyrd card."""
+
+    id: str
+    set_id: str = "CORE"
+    name: str
+    kind: CardKind
+    cost: int = Field(ge=0, le=MAX_EMBER)
+    might: int = Field(default=0, ge=0, le=20)
+    endurance: int = Field(default=0, ge=0, le=30)
+    duration: Optional[int] = Field(default=None, ge=1, le=10)
+    keywords: list[str] = Field(default_factory=list)
+    abilities: list[AbilityBlock] = Field(default_factory=list)
+    rules_text: str = ""
+    flavor: str = ""
+    rarity: Rarity = Rarity.COMMON
+    origin: str = "base"
+    image_style: Optional[str] = None
+    image_url: Optional[str] = None
+    image_prompt: Optional[str] = None
+
+    @field_validator("keywords")
+    @classmethod
+    def _validate_keywords(cls, values: list[str]) -> list[str]:
+        for raw in values:
+            parse_keyword(raw)
+        return values
+
+
+def parse_keyword(raw: str) -> tuple[Keyword, int]:
+    """Parse a keyword string like ``'SWIFT'`` or ``'TOUGH:2'``."""
+    parts = raw.strip().upper().split(":", 1)
+    kw = Keyword(parts[0])
+    if len(parts) == 1:
+        return kw, 1
+    value = int(parts[1])
+    if value < 1:
+        raise ValueError(f"Keyword value in {raw!r} must be >= 1.")
+    return kw, value
+
+
+def has_keyword(keywords: list[str], target: Keyword) -> bool:
+    """Return True when ``target`` is present among the given keyword tags."""
+    for raw in keywords:
+        kw, _ = parse_keyword(raw)
+        if kw is target:
+            return True
+    return False
+
+
+def keyword_value(keywords: list[str], target: Keyword) -> int:
+    """Return the stacked numeric value of ``target`` (0 if absent)."""
+    total = 0
+    for raw in keywords:
+        kw, val = parse_keyword(raw)
+        if kw is target:
+            total += val
+    return total
+
+
+class DeckEntry(BaseModel):
+    card_id: str
+    count: int = Field(ge=1, le=10)
+
+
+class DeckDefinition(BaseModel):
+    """A deck list paired with a dice bag and target rules variant."""
+
+    id: str
+    name: str
+    description: str = ""
+    variant: RulesVariant = RulesVariant.STANDARD
+    cards: list[DeckEntry] = Field(default_factory=list)
+    dice_bag: list[DieDefinition] = Field(default_factory=default_dice_bag)
+    style: Optional[str] = None
+    is_starter: bool = False

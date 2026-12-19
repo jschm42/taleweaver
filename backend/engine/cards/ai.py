@@ -1,0 +1,200 @@
+"""Deterministic heuristic AI opponent for Talewyrd (no LLM calls)."""
+
+from __future__ import annotations
+
+import random
+
+from backend.engine.cards.models import (
+    AiSkill,
+    AiStyle,
+    DuelSide,
+    Keyword,
+    TurnPhase,
+    has_keyword,
+)
+from backend.engine.cards.runner import DuelRunner
+from backend.engine.cards.state import DuelAction, MatchState
+
+MAX_ACTIONS_PER_TURN = 25
+_BEAM_WIDTH = 5
+
+_STYLE_WEIGHTS: dict[AiStyle, dict[str, float]] = {
+    AiStyle.AGGRESSIVE: {
+        "my_vit": 1.4,
+        "opp_vit": 2.8,
+        "my_might": 2.0,
+        "my_endurance": 1.0,
+        "opp_might": 1.3,
+        "opp_endurance": 1.0,
+        "hand": 0.9,
+        "ember": 0.3,
+        "seals": 1.2,
+    },
+    AiStyle.CAUTIOUS: {
+        "my_vit": 2.8,
+        "opp_vit": 1.7,
+        "my_might": 1.2,
+        "my_endurance": 2.0,
+        "opp_might": 2.2,
+        "opp_endurance": 1.4,
+        "hand": 1.3,
+        "ember": 0.4,
+        "seals": 1.8,
+    },
+    AiStyle.PLAYFUL: {
+        "my_vit": 1.9,
+        "opp_vit": 2.1,
+        "my_might": 1.5,
+        "my_endurance": 1.4,
+        "opp_might": 1.5,
+        "opp_endurance": 1.1,
+        "hand": 1.5,
+        "ember": 0.45,
+        "seals": 2.2,
+    },
+}
+
+
+def _fighter_bonus(keywords: list[str], has_attack_die: bool) -> float:
+    bonus = 0.0
+    if has_keyword(keywords, Keyword.WARDEN):
+        bonus += 1.2
+    if has_keyword(keywords, Keyword.TOUGH):
+        bonus += 1.0
+    if has_keyword(keywords, Keyword.ECHO):
+        bonus += 1.4
+    if has_keyword(keywords, Keyword.BREAKTHROUGH):
+        bonus += 0.8
+    if has_keyword(keywords, Keyword.LUCKY):
+        bonus += 1.0
+    if has_keyword(keywords, Keyword.TWIN):
+        bonus += 0.9
+    if has_attack_die:
+        bonus += 1.8
+    return bonus
+
+
+def score_state(state: MatchState, side: DuelSide, style: AiStyle) -> float:
+    """Evaluate ``state`` from ``side``'s perspective using weighted heuristics."""
+    if state.phase is TurnPhase.FINISHED:
+        if state.winner is side:
+            return 10000.0
+        if state.winner is side.other():
+            return -10000.0
+        return 0.0
+    w = _STYLE_WEIGHTS[style]
+    me = state.players[side]
+    opp = state.players[side.other()]
+
+    my_might = sum((f.might + f.might_bonus) for f in me.paths if f)
+    my_end = sum(f.endurance for f in me.paths if f)
+    my_kw = sum(_fighter_bonus(f.keywords, f.attack_die_index is not None) for f in me.paths if f)
+    opp_might = sum((f.might + f.might_bonus) for f in opp.paths if f)
+    opp_end = sum(f.endurance for f in opp.paths if f)
+    opp_kw = sum(_fighter_bonus(f.keywords, f.attack_die_index is not None) for f in opp.paths if f)
+
+    unassigned = sum(1 for d in me.rolled_dice if d.assigned_to is None)
+    return (
+        me.vitality * w["my_vit"]
+        - opp.vitality * w["opp_vit"]
+        + my_might * w["my_might"]
+        + my_end * w["my_endurance"]
+        + my_kw
+        - opp_might * w["opp_might"]
+        - opp_end * w["opp_endurance"]
+        - opp_kw
+        + len(me.hand) * w["hand"]
+        + len(me.seals) * w["seals"]
+        + (me.ember * w["ember"] if state.active_side is side else 0.0)
+        + (unassigned * 0.5 if state.active_side is side else 0.0)
+    )
+
+
+def _score_after_action(
+    runner: DuelRunner,
+    state: MatchState,
+    action: DuelAction,
+    side: DuelSide,
+    style: AiStyle,
+) -> tuple[float, MatchState]:
+    nxt = runner.apply_action(state, action)
+    return score_state(nxt, side, style), nxt
+
+
+def _master_score(
+    runner: DuelRunner,
+    state: MatchState,
+    first_action: DuelAction,
+    side: DuelSide,
+    style: AiStyle,
+) -> float:
+    base_score, after_first = _score_after_action(runner, state, first_action, side, style)
+    if after_first.phase is TurnPhase.FINISHED or after_first.active_side is not side:
+        return base_score
+    follow_ups = runner.legal_actions(after_first)
+    candidates = [a for a in follow_ups if a.kind != "reroll_die"][: _BEAM_WIDTH * 3]
+    best = base_score
+    for follow in candidates:
+        s, _ = _score_after_action(runner, after_first, follow, side, style)
+        best = max(best, s)
+    return best
+
+
+def choose_action(
+    state: MatchState,
+    skill: AiSkill = AiSkill.ADEPT,
+    style: AiStyle = AiStyle.AGGRESSIVE,
+    runner: DuelRunner | None = None,
+) -> DuelAction:
+    """Choose the next legal action for the active side."""
+    engine = runner or DuelRunner()
+    side = state.active_side
+    actions = engine.legal_actions(state)
+    if not actions:
+        return DuelAction(kind="end_turn")
+    if len(actions) == 1:
+        return actions[0]
+
+    scored: list[tuple[float, DuelAction, MatchState]] = []
+    for action in actions:
+        s, nxt = _score_after_action(engine, state, action, side, style)
+        scored.append((s, action, nxt))
+    scored.sort(key=lambda item: item[0], reverse=True)
+
+    if skill is AiSkill.NOVICE:
+        top = scored[:3]
+        rng = random.Random(f"ai:{state.seed}:{state.rng_step}:{len(state.log)}")
+        return rng.choice(top)[1]
+
+    if skill is AiSkill.MASTER:
+        shortlist = scored[:_BEAM_WIDTH]
+        best_action = shortlist[0][1]
+        best_val = -1e9
+        for _, action, _ in shortlist:
+            val = _master_score(engine, state, action, side, style)
+            if val > best_val:
+                best_val = val
+                best_action = action
+        return best_action
+
+    return scored[0][1]
+
+
+def run_opponent_turn(
+    state: MatchState,
+    skill: AiSkill = AiSkill.ADEPT,
+    style: AiStyle = AiStyle.AGGRESSIVE,
+    runner: DuelRunner | None = None,
+) -> MatchState:
+    """Play out the active side's entire turn until control passes or match finishes."""
+    engine = runner or DuelRunner()
+    acting_side = state.active_side
+    current = state
+    for _ in range(MAX_ACTIONS_PER_TURN):
+        if current.phase is TurnPhase.FINISHED or current.active_side is not acting_side:
+            return current
+        action = choose_action(current, skill=skill, style=style, runner=engine)
+        current = engine.apply_action(current, action)
+    if current.phase is not TurnPhase.FINISHED and current.active_side is acting_side:
+        current = engine.apply_action(current, DuelAction(kind="end_turn"))
+    return current

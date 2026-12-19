@@ -565,3 +565,18 @@ sources = [
     "backend/services/telemetry_service.py",
     "backend/mcp/*",
 ]
+
+[suites.cards]
+description = "Talewyrd card and dice game (experimental K1-K2)"
+tests = [
+    "test_cards_*.py",
+    "test_talewyrd_*.py",
+]
+sources = [
+    "backend/engine/cards/*",
+    "backend/models/user_card*.py",
+    "backend/models/card_duel.py",
+    "backend/api/routes/cards_*.py",
+    "backend/api/routes/decks_api.py",
+    "backend/api/routes/duels_api.py",
+]

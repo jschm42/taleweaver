@@ -1,0 +1,270 @@
+"""Unit tests for the Talewyrd K1 rules core."""
+
+from __future__ import annotations
+
+import pytest
+
+from backend.engine.cards.base_set import BASE_SET_CARDS, DICE_PRESETS, STARTER_DECKS
+from backend.engine.cards.effects import damage_fighter, draw_cards, has_pair
+from backend.engine.cards.models import (
+    AbilityBlock,
+    CardDefinition,
+    CardKind,
+    DeckDefinition,
+    DeckEntry,
+    DieDefinition,
+    DuelSide,
+    EffectType,
+    Rarity,
+    RulesVariant,
+    TargetType,
+    Trigger,
+    TurnPhase,
+    standard_die,
+)
+from backend.engine.cards.rules_text import evaluate_card_budget, render_rules_text
+from backend.engine.cards.runner import DuelRunner, RuleViolationError
+from backend.engine.cards.state import DuelAction, FighterInstance, RolledDie, public_match_view
+from backend.engine.cards.validation import validate_deck
+
+
+def _quick_match(seed: int = 123):
+    runner = DuelRunner()
+    state = runner.start_match(
+        STARTER_DECKS["STARTER_EMBER_QUICK"],
+        STARTER_DECKS["STARTER_BASTION_QUICK"],
+        BASE_SET_CARDS,
+        variant=RulesVariant.QUICK,
+        seed=seed,
+    )
+    return runner, state
+
+
+def test_base_set_has_40_cards_and_all_starters_are_valid():
+    # Arrange & Act
+    assert len(BASE_SET_CARDS) == 40
+    for card in BASE_SET_CARDS.values():
+        assert card.rules_text == render_rules_text(card)
+        budget = evaluate_card_budget(card)
+        assert not budget.over_budget, f"{card.id} over budget: {budget}"
+
+    for deck in STARTER_DECKS.values():
+        result = validate_deck(deck, BASE_SET_CARDS)
+        # Assert
+        assert result.valid, f"{deck.id} invalid: {result.errors}"
+        assert result.warnings == [], f"{deck.id} warnings: {result.warnings}"
+
+
+def test_deck_validation_rejects_bad_counts_and_legendaries():
+    # Arrange
+    legendary = next(c for c in BASE_SET_CARDS.values() if c.rarity is Rarity.LEGENDARY)
+    common = next(c for c in BASE_SET_CARDS.values() if c.rarity is Rarity.COMMON)
+    deck = DeckDefinition(
+        id="BAD",
+        name="Bad Deck",
+        variant=RulesVariant.QUICK,
+        cards=[
+            DeckEntry(card_id=legendary.id, count=2),
+            DeckEntry(card_id=common.id, count=3),
+            DeckEntry(card_id="DOES_NOT_EXIST", count=1),
+        ],
+        dice_bag=[standard_die(6)],
+    )
+
+    # Act
+    result = validate_deck(deck, BASE_SET_CARDS)
+
+    # Assert
+    assert not result.valid
+    assert any("Unknown card" in e for e in result.errors)
+    assert any("limit of 2 copies" in e for e in result.errors)
+    assert any("legendary" in e.lower() for e in result.errors)
+    assert any("15 cards" in e for e in result.errors)
+    assert any("Dice bag" in e for e in result.errors)
+
+
+def test_deterministic_seed_replay_and_hidden_hand():
+    # Arrange & Act
+    _, s1 = _quick_match(seed=777)
+    _, s2 = _quick_match(seed=777)
+    view = public_match_view(s1, DuelSide.PLAYER)
+
+    # Assert
+    assert s1.players[DuelSide.PLAYER].hand == s2.players[DuelSide.PLAYER].hand
+    assert s1.players[DuelSide.PLAYER].rolled_dice == s2.players[DuelSide.PLAYER].rolled_dice
+    assert len(view["you"]["hand"]) == 4
+    assert view["opponent"]["hand"] == []
+    assert view["opponent"]["hand_count"] == 3
+
+
+def test_keywords_swift_warden_breakthrough_tough_lucky_echo_spark():
+    # Arrange
+    runner, state = _quick_match(seed=10)
+    p = state.players[DuelSide.PLAYER]
+    o = state.players[DuelSide.OPPONENT]
+    p.paths = [None, None, None]
+    o.paths = [None, None, None]
+    p.ember = 7
+    p.rolled_dice = [
+        RolledDie(die_id="d1", name="d6", sides=6, raw_value=6, resolved_value=6),
+        RolledDie(die_id="d2", name="d6", sides=6, raw_value=5, resolved_value=5),
+    ]
+    # Add SWIFT + SPARK fighter and play it on path 0
+    swift_card = CardDefinition(
+        id="TEST_SWIFT",
+        name="Test Swift",
+        kind=CardKind.FIGHTER,
+        cost=1,
+        might=3,
+        endurance=3,
+        keywords=["SWIFT", "SPARK:2", "BREAKTHROUGH", "LUCKY"],
+    )
+    state.card_catalog[swift_card.id] = swift_card
+    p.hand = [swift_card.id]
+    o.paths[1] = FighterInstance(
+        uid="ow1",
+        card_id="BASTION_WATCH",
+        name="Warden Dummy",
+        path=1,
+        might=1,
+        endurance=3,
+        max_endurance=3,
+        keywords=["WARDEN", "TOUGH:1"],
+        played_on_round=0,
+    )
+    o_vit_before = o.vitality
+
+    # Act: play Spark fighter -> Spark deals 2 to empty path 0 -> opponent vitality -2
+    state = runner.apply_action(state, DuelAction(kind="play_card", hand_index=0, path=0))
+    assert state.players[DuelSide.OPPONENT].vitality == o_vit_before - 2
+
+    # Assign 6 die (Lucky capped at 6 -> 3+6 = 9 damage) to Swift fighter on path 0
+    state = runner.apply_action(state, DuelAction(kind="assign_die_attack", die_index=0, path=0))
+    state = runner.apply_action(state, DuelAction(kind="end_turn"))
+
+    # Assert: Warden on path 1 intercepted, Tough reduced 9->8, killed 3HP Warden, Breakthrough dealt 5
+    assert state.players[DuelSide.OPPONENT].paths[1] is None
+    assert state.players[DuelSide.OPPONENT].vitality == o_vit_before - 2 - 5
+
+    # Echo returns once on fall
+    echo_fighter = FighterInstance(
+        uid="ef1",
+        card_id="MOTH_ECHO",
+        name="Moth Echo",
+        path=0,
+        might=1,
+        endurance=1,
+        max_endurance=1,
+        keywords=["ECHO"],
+        played_on_round=0,
+    )
+    state.players[DuelSide.PLAYER].paths[0] = echo_fighter
+    state.players[DuelSide.PLAYER].hand = []
+    damage_fighter(state, DuelSide.PLAYER, 0, 5)
+    assert state.players[DuelSide.PLAYER].paths[0] is None
+    assert "MOTH_ECHO" in state.players[DuelSide.PLAYER].hand
+
+
+def test_star_joker_die_reroll_trade_ember_and_twin():
+    # Arrange
+    runner, state = _quick_match(seed=42)
+    p = state.players[DuelSide.PLAYER]
+    p.ember = 2
+    state.card_catalog["PAIR_JUGGLER"] = BASE_SET_CARDS["PAIR_JUGGLER"].model_copy(deep=True)
+    p.paths = [
+        FighterInstance(
+            uid="tf1",
+            card_id="PAIR_JUGGLER",
+            name="Pair Juggler",
+            path=0,
+            might=2,
+            endurance=4,
+            max_endurance=4,
+            keywords=["TWIN"],
+            played_on_round=0,
+        ),
+        None,
+        None,
+    ]
+    p.rolled_dice = [
+        RolledDie(die_id="s1", name="Star d6", sides=6, raw_value="STAR", is_star=True),
+        RolledDie(die_id="d2", name="d6", sides=6, raw_value=4, resolved_value=4),
+        RolledDie(die_id="d3", name="d6", sides=6, raw_value=4, resolved_value=4),
+    ]
+    assert has_pair(p.rolled_dice)
+
+    # Reject missing star_value
+    with pytest.raises(RuleViolationError):
+        runner.apply_action(state, DuelAction(kind="assign_die_attack", die_index=0, path=0))
+
+    # Act: choose 6 for Star die, trade die 1 for Ember, reroll die 2
+    o_vit = state.players[DuelSide.OPPONENT].vitality
+    state = runner.apply_action(
+        state, DuelAction(kind="assign_die_attack", die_index=0, path=0, star_value=6)
+    )
+    state = runner.apply_action(state, DuelAction(kind="trade_die_ember", die_index=1))
+    assert state.players[DuelSide.PLAYER].ember == 3
+    state = runner.apply_action(state, DuelAction(kind="reroll_die", die_index=2))
+    assert state.players[DuelSide.PLAYER].reroll_used is True
+
+    # Cannot reroll twice in one turn without extra_rerolls
+    with pytest.raises(RuleViolationError):
+        runner.apply_action(state, DuelAction(kind="reroll_die", die_index=2))
+
+    # End turn -> Twin doubles Pair Juggler's 1 ON_ATTACK damage to 2, plus 2+6 attack = 10
+    state.players[DuelSide.OPPONENT].paths = [None, None, None]
+    state.players[DuelSide.PLAYER].rolled_dice[2].resolved_value = 4
+    state = runner.apply_action(state, DuelAction(kind="end_turn"))
+    assert state.players[DuelSide.OPPONENT].vitality == o_vit - 10
+
+
+def test_star_rolled_trigger_and_empty_deck_fatigue_and_seal_expiry():
+    # Arrange
+    runner, state = _quick_match(seed=99)
+    p = state.players[DuelSide.PLAYER]
+    seal = CardDefinition(
+        id="TEST_SEAL",
+        name="Test Seal",
+        kind=CardKind.SEAL,
+        cost=1,
+        duration=1,
+        abilities=[
+            AbilityBlock(
+                trigger=Trigger.ON_STAR_ROLLED,
+                effect=EffectType.HEAL,
+                target=TargetType.SELF_VITALITY,
+                amount=2,
+            )
+        ],
+    )
+    state.card_catalog[seal.id] = seal
+    p.hand = [seal.id]
+    p.ember = 3
+    state = runner.apply_action(state, DuelAction(kind="play_card", hand_index=0))
+    assert len(state.players[DuelSide.PLAYER].seals) == 1
+
+    # End turn -> 1-turn seal expires
+    state = runner.apply_action(state, DuelAction(kind="end_turn"))
+    assert len(state.players[DuelSide.PLAYER].seals) == 0
+
+    # Fatigue when deck is empty
+    state.players[DuelSide.PLAYER].deck = []
+    vit_before = state.players[DuelSide.PLAYER].vitality
+    draw_cards(state, DuelSide.PLAYER, 2)
+    assert state.players[DuelSide.PLAYER].vitality == vit_before - 4
+
+
+def test_die_preset_validation_and_concede():
+    # Arrange
+    runner, state = _quick_match(seed=5)
+    assert any(d.id == "STAR_D6" for d in DICE_PRESETS)
+
+    with pytest.raises(ValueError):
+        DieDefinition(id="BAD", name="Bad", sides=6, faces=[1, 2, 3])
+
+    # Act
+    finished = runner.apply_action(state, DuelAction(kind="concede"))
+
+    # Assert
+    assert finished.phase is TurnPhase.FINISHED
+    assert finished.winner is DuelSide.OPPONENT
