@@ -19,6 +19,7 @@ from backend.engine.cards.packages.schema import (
     PackageError,
     PackageInfo,
     PackageKind,
+    PackageManifest,
 )
 from backend.utils.image_files import local_image_file
 
@@ -58,6 +59,20 @@ class LoadedPackage:
     deck: Optional[PackageDeck] = None
     cover: Optional[PackageImage] = None
     warnings: list[str] = field(default_factory=list)
+
+    def set_origin(self, origin: str) -> None:
+        """Marks the cards as ``imported`` (a file) or ``library`` (a card source)."""
+        for item in self.cards:
+            item.card.origin = origin
+
+
+@dataclass
+class PackageOutline:
+    """The manifest of a package without its images."""
+
+    manifest: PackageManifest
+    # In the order of ``manifest.cards``.
+    cards: list[LoadedCard]
 
 
 def checked_image(data: bytes, label: str) -> PackageImage:

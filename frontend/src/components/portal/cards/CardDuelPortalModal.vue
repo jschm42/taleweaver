@@ -41,6 +41,8 @@ const DUEL_AUDIO_DUCK = 0.55
 
 const props = defineProps<{
   open: boolean
+  /** An own deck to preselect, e.g. one just installed from the library. */
+  deckId?: string
 }>()
 
 const emit = defineEmits<{
@@ -232,6 +234,13 @@ watch(opponentCharacterId, () => {
   }
 })
 
+function preselectDeck(): void {
+  const wanted = userDecks.value.find((deck) => deck.id === props.deckId && deck.validation.valid)
+  if (!wanted) return
+  variant.value = wanted.variant
+  playerDeckId.value = wanted.id
+}
+
 async function loadLobby(): Promise<void> {
   loading.value = true
   try {
@@ -244,6 +253,7 @@ async function loadLobby(): Promise<void> {
     userDecks.value = decksRes.decks
     starterDecks.value = decksRes.starter_decks
     characters.value = charList
+    preselectDeck()
     if (!playerDeckId.value && allValidDecks.value[0]) playerDeckId.value = allValidDecks.value[0].id
     if (!opponentDeckId.value && allValidDecks.value[0]) opponentDeckId.value = allValidDecks.value[0].id
     if (!playerCharacterId.value && characters.value[0]) {

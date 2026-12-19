@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowUpDown, Download, Layers, LayoutGrid, List, Plus, Sparkles, Upload } from 'lucide-vue-next'
+import { ArrowUpDown, Download, Layers, LayoutGrid, Library, List, Plus, Sparkles, Upload } from 'lucide-vue-next'
 import type {
   CardCatalogItem,
   CardFilterState,
@@ -30,6 +30,7 @@ import CardDesignerModal from '@/components/cards/CardDesignerModal.vue'
 import CardArtBatchModal from '@/components/cards/CardArtBatchModal.vue'
 import CardArtJobBanner from '@/components/cards/CardArtJobBanner.vue'
 import ExperimentalNotice from '@/components/cards/ExperimentalNotice.vue'
+import CardLibraryModal from '@/components/cards/library/CardLibraryModal.vue'
 import PackageExportModal from '@/components/cards/transfer/PackageExportModal.vue'
 import PackageImportModal from '@/components/cards/transfer/PackageImportModal.vue'
 import type { ImportResult } from '@/types/cardPackages'
@@ -53,6 +54,7 @@ const editingItem = ref<CardCatalogItem | null>(null)
 const artModalOpen = ref(false)
 const artJob = useCardArtJob(refreshCards)
 const importOpen = ref(false)
+const libraryOpen = ref(false)
 const exportOpen = ref(false)
 const exportCards = ref<CardCatalogItem[]>([])
 
@@ -305,6 +307,14 @@ watch(
           <UiButton variant="secondary" :icon="Layers" @click="router.push({ name: 'decks' })">
             My decks
           </UiButton>
+          <UiButton
+            v-if="configState.isTalewyrdEnabled"
+            variant="secondary"
+            :icon="Library"
+            @click="libraryOpen = true"
+          >
+            Browse library
+          </UiButton>
           <UiMenu v-if="configState.isTalewyrdEnabled" :items="transferMenu" label="Import and export" />
         </template>
       </PageHeader>
@@ -425,6 +435,7 @@ watch(
         @saved="onCardSaved"
       />
 
+      <CardLibraryModal v-model:open="libraryOpen" initial-tab="cards" @installed="loadAll" />
       <PackageImportModal v-model:open="importOpen" @imported="onImported" />
       <PackageExportModal v-model:open="exportOpen" :cards="exportCards" />
 

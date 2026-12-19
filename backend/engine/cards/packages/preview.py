@@ -103,3 +103,19 @@ def plan_preview(plan: ImportPlan, collection: Collection) -> dict[str, Any]:
         "deck": _deck(plan, plan.deck, collection) if plan.deck else None,
         "warnings": _warnings(plan),
     }
+
+
+def needs_answer(preview: dict[str, Any]) -> bool:
+    """True when the player has to decide something, or should know something first."""
+    deck = preview["deck"]
+    changing = [
+        item
+        for item in [*preview["cards"], *([deck] if deck else [])]
+        if item["status"] != Status.SAME.value
+    ]
+    return bool(preview["warnings"]) or any(
+        len(item["options"]) > 1
+        or item.get("over_budget", False)
+        or not item.get("validation", {"valid": True})["valid"]
+        for item in changing
+    )

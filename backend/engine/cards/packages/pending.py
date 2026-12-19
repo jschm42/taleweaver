@@ -1,7 +1,7 @@
-"""Uploaded packages between the preview and the player's confirmation.
+"""Packages between the preview and the player's confirmation: uploads and library downloads.
 
 They are kept as files in the player's own folder, so an import id only works for the player who
-uploaded the package, and for one hour.
+asked for the preview, and for one hour. The file name remembers where the package came from.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from backend.utils.path_security import assert_within_data_dir
 
 MAX_AGE_SECONDS = 60 * 60
 MAX_PENDING = 3
+_SUFFIXES = {"imported": ".zip", "library": ".library.zip"}
 _IMPORT_ID = re.compile(r"[0-9a-f]{32}")
 
 
@@ -26,14 +27,16 @@ def _folder(user_id: str) -> str:
     return folder
 
 
-def _file(user_id: str, import_id: str) -> Optional[str]:
-    """The existing, unexpired file of an import id."""
+def _file(user_id: str, import_id: str) -> Optional[tuple[str, str]]:
+    """The existing, unexpired file of an import id, and its origin."""
     if not _IMPORT_ID.fullmatch(import_id):
         return None
-    path = assert_within_data_dir(os.path.join(_folder(user_id), f"{import_id}.zip"))
-    if not os.path.isfile(path) or os.path.getmtime(path) < time.time() - MAX_AGE_SECONDS:
-        return None
-    return path
+    folder = _folder(user_id)
+    for origin, suffix in _SUFFIXES.items():
+        path = assert_within_data_dir(os.path.join(folder, import_id + suffix))
+        if os.path.isfile(path) and os.path.getmtime(path) >= time.time() - MAX_AGE_SECONDS:
+            return path, origin
+    return None
 
 
 def _prune(folder: str) -> None:
@@ -45,25 +48,28 @@ def _prune(folder: str) -> None:
             os.remove(assert_within_data_dir(path))
 
 
-def keep_pending(user_id: str, data: bytes) -> str:
+def keep_pending(user_id: str, data: bytes, origin: str = "imported") -> str:
     """Stores a checked package; returns its import id."""
     folder = _folder(user_id)
     import_id = uuid.uuid4().hex
-    with open(assert_within_data_dir(os.path.join(folder, f"{import_id}.zip")), "wb") as handle:
+    path = assert_within_data_dir(os.path.join(folder, import_id + _SUFFIXES[origin]))
+    with open(path, "wb") as handle:
         handle.write(data)
     _prune(folder)
     return import_id
 
 
-def load_pending(user_id: str, import_id: str) -> Optional[bytes]:
-    path = _file(user_id, import_id)
-    if not path:
+def load_pending(user_id: str, import_id: str) -> Optional[tuple[bytes, str]]:
+    """The package of an import id and its origin (``imported`` or ``library``)."""
+    found = _file(user_id, import_id)
+    if not found:
         return None
+    path, origin = found
     with open(path, "rb") as handle:
-        return handle.read()
+        return handle.read(), origin
 
 
 def drop_pending(user_id: str, import_id: str) -> None:
-    path = _file(user_id, import_id)
-    if path:
-        os.remove(path)
+    found = _file(user_id, import_id)
+    if found:
+        os.remove(found[0])

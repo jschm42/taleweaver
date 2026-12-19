@@ -37,6 +37,8 @@ class CardSummary(BaseModel):
     # A card of the base set: part of the deck, but not of the package.
     base: bool = False
     image: Optional[AssetPath] = None
+    # Identity of a packed card, to tell which of them a player already has.
+    origin_id: Optional[str] = Field(default=None, max_length=64)
 
 
 class CardLibraryEntry(BaseModel):

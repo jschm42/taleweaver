@@ -84,7 +84,10 @@ function errorMessage(err: unknown, fallback: string): string {
 /** Owns the adventure library dialog: catalog, selection and sequential installs. */
 export function useAdventureLibrary(options: UseAdventureLibraryOptions = {}): UseAdventureLibraryResult {
   const isOpen = ref(false)
-  const librarySources = useLibrarySources()
+  const librarySources = useLibrarySources(
+    adventureLibraryService.fetchSources,
+    'tw.adventureLibrary.source',
+  )
   const { selectedSourceId } = librarySources
   const libraryName = ref('')
   const libraryDescription = ref('')

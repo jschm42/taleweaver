@@ -1,5 +1,5 @@
 /** API client for Talewyrd K2 endpoints (`/api/cards`, `/api/decks`, `/api/duels`). */
-import { apiFetch } from '@/services/http'
+import { apiFetch, type ApiFetchInit } from '@/services/http'
 import type {
   CardArtDraftPayload,
   CardArtSubject,
@@ -35,7 +35,8 @@ async function failure(res: Response): Promise<Error> {
   return new Error(text.trim() || `Request failed (${res.status}).`)
 }
 
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+/** One JSON request to the card API; errors carry the server's message. */
+export async function cardsRequest<T>(path: string, init: ApiFetchInit = {}): Promise<T> {
   const json = typeof init.body === 'string'
   const res = await apiFetch(path, { ...init, includeJson: json })
   if (!res.ok) throw await failure(res)
@@ -45,40 +46,40 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const cardsService = {
   listCards(): Promise<CardCatalogResponse> {
-    return call('/cards')
+    return cardsRequest('/cards')
   },
   getCard(cardId: string): Promise<CardCatalogItem> {
-    return call(`/cards/${encodeURIComponent(cardId)}`)
+    return cardsRequest(`/cards/${encodeURIComponent(cardId)}`)
   },
   suggestCardIdea(payload: CardIdeaPayload): Promise<{ text: string }> {
-    return call('/cards/idea', { method: 'POST', body: JSON.stringify(payload) })
+    return cardsRequest('/cards/idea', { method: 'POST', body: JSON.stringify(payload) })
   },
   generateCardDraft(payload: CardGeneratePayload): Promise<CardDraftResponse> {
-    return call('/cards/generate', { method: 'POST', body: JSON.stringify(payload) })
+    return cardsRequest('/cards/generate', { method: 'POST', body: JSON.stringify(payload) })
   },
   createCard(payload: CardWritePayload): Promise<CardCatalogItem> {
-    return call('/cards', { method: 'POST', body: JSON.stringify(payload) })
+    return cardsRequest('/cards', { method: 'POST', body: JSON.stringify(payload) })
   },
   updateCard(cardId: string, payload: CardWritePayload): Promise<CardCatalogItem> {
-    return call(`/cards/${encodeURIComponent(cardId)}`, {
+    return cardsRequest(`/cards/${encodeURIComponent(cardId)}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     })
   },
   duplicateCard(cardId: string): Promise<CardCatalogItem> {
-    return call(`/cards/${encodeURIComponent(cardId)}/duplicate`, { method: 'POST' })
+    return cardsRequest(`/cards/${encodeURIComponent(cardId)}/duplicate`, { method: 'POST' })
   },
   deleteCard(cardId: string): Promise<void> {
-    return call(`/cards/${encodeURIComponent(cardId)}`, { method: 'DELETE' })
+    return cardsRequest(`/cards/${encodeURIComponent(cardId)}`, { method: 'DELETE' })
   },
   suggestCardArtPrompt(subject: CardArtSubject): Promise<{ prompt: string }> {
-    return call('/cards/art/suggest-prompt', { method: 'POST', body: JSON.stringify(subject) })
+    return cardsRequest('/cards/art/suggest-prompt', { method: 'POST', body: JSON.stringify(subject) })
   },
   drawCardArt(payload: CardArtDraftPayload): Promise<{ image_url: string }> {
-    return call('/cards/art/draft', { method: 'POST', body: JSON.stringify(payload) })
+    return cardsRequest('/cards/art/draft', { method: 'POST', body: JSON.stringify(payload) })
   },
   discardCardArt(imageUrls: string[]): Promise<void> {
-    return call('/cards/art/discard', {
+    return cardsRequest('/cards/art/discard', {
       method: 'POST',
       body: JSON.stringify({ image_urls: imageUrls }),
     })
@@ -96,7 +97,7 @@ export const cardsService = {
       validation?: DeckValidationResult
     }>
   }> {
-    return call(`/cards/${encodeURIComponent(cardId)}/add-to-decks`, {
+    return cardsRequest(`/cards/${encodeURIComponent(cardId)}/add-to-decks`, {
       method: 'POST',
       body: JSON.stringify({ deck_ids: deckIds }),
     })
@@ -104,93 +105,93 @@ export const cardsService = {
   generateCardsImages(
     payload: GenerateCardsImagesPayload,
   ): Promise<{ job: DeckArtJobStatus }> {
-    return call('/cards/generate-images', {
+    return cardsRequest('/cards/generate-images', {
       method: 'POST',
       body: JSON.stringify(payload),
     })
   },
   getCardsImageJob(): Promise<{ job: DeckArtJobStatus | null }> {
-    return call('/cards/generate-images/status')
+    return cardsRequest('/cards/generate-images/status')
   },
   cancelCardsImageJob(): Promise<{ job: DeckArtJobStatus | null }> {
-    return call('/cards/generate-images/cancel', {
+    return cardsRequest('/cards/generate-images/cancel', {
       method: 'POST',
     })
   },
   listDecks(): Promise<DeckListResponse> {
-    return call('/decks')
+    return cardsRequest('/decks')
   },
   getDeck(deckId: string): Promise<UserDeckRecord> {
-    return call(`/decks/${encodeURIComponent(deckId)}`)
+    return cardsRequest(`/decks/${encodeURIComponent(deckId)}`)
   },
   createDeck(payload: DeckWritePayload): Promise<UserDeckRecord> {
-    return call('/decks', { method: 'POST', body: JSON.stringify(payload) })
+    return cardsRequest('/decks', { method: 'POST', body: JSON.stringify(payload) })
   },
   cloneStarter(starterId: string): Promise<UserDeckRecord> {
-    return call(`/decks/from-starter/${encodeURIComponent(starterId)}`, { method: 'POST' })
+    return cardsRequest(`/decks/from-starter/${encodeURIComponent(starterId)}`, { method: 'POST' })
   },
   updateDeck(deckId: string, payload: DeckWritePayload): Promise<UserDeckRecord> {
-    return call(`/decks/${encodeURIComponent(deckId)}`, {
+    return cardsRequest(`/decks/${encodeURIComponent(deckId)}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     })
   },
   deleteDeck(deckId: string): Promise<void> {
-    return call(`/decks/${encodeURIComponent(deckId)}`, { method: 'DELETE' })
+    return cardsRequest(`/decks/${encodeURIComponent(deckId)}`, { method: 'DELETE' })
   },
   suggestDeckCoverPrompt(subject: DeckCoverSubject): Promise<{ prompt: string }> {
-    return call('/decks/cover/suggest-prompt', { method: 'POST', body: JSON.stringify(subject) })
+    return cardsRequest('/decks/cover/suggest-prompt', { method: 'POST', body: JSON.stringify(subject) })
   },
   drawDeckCover(payload: DeckCoverDraftPayload): Promise<{ image_url: string }> {
-    return call('/decks/cover/draft', { method: 'POST', body: JSON.stringify(payload) })
+    return cardsRequest('/decks/cover/draft', { method: 'POST', body: JSON.stringify(payload) })
   },
   uploadDeckCover(file: File): Promise<{ image_url: string }> {
     const body = new FormData()
     body.append('file', file)
-    return call('/decks/cover/upload', { method: 'POST', body })
+    return cardsRequest('/decks/cover/upload', { method: 'POST', body })
   },
   validateDeck(payload: DeckWritePayload): Promise<DeckValidationResult> {
-    return call('/decks/validate', { method: 'POST', body: JSON.stringify(payload) })
+    return cardsRequest('/decks/validate', { method: 'POST', body: JSON.stringify(payload) })
   },
   generateDeckImages(
     deckId: string,
     payload: GenerateDeckImagesPayload,
   ): Promise<{ job: DeckArtJobStatus }> {
-    return call(`/decks/${encodeURIComponent(deckId)}/generate-images`, {
+    return cardsRequest(`/decks/${encodeURIComponent(deckId)}/generate-images`, {
       method: 'POST',
       body: JSON.stringify(payload),
     })
   },
   getDeckImageJob(deckId: string): Promise<{ job: DeckArtJobStatus | null }> {
-    return call(`/decks/${encodeURIComponent(deckId)}/generate-images/status`)
+    return cardsRequest(`/decks/${encodeURIComponent(deckId)}/generate-images/status`)
   },
   cancelDeckImageJob(deckId: string): Promise<{ job: DeckArtJobStatus | null }> {
-    return call(`/decks/${encodeURIComponent(deckId)}/generate-images/cancel`, {
+    return cardsRequest(`/decks/${encodeURIComponent(deckId)}/generate-images/cancel`, {
       method: 'POST',
     })
   },
   listDuels(): Promise<DuelListResponse> {
-    return call('/duels')
+    return cardsRequest('/duels')
   },
   createDuel(payload: CreateDuelPayload): Promise<DuelView> {
-    return call('/duels', { method: 'POST', body: JSON.stringify(payload) })
+    return cardsRequest('/duels', { method: 'POST', body: JSON.stringify(payload) })
   },
   getDuel(duelId: string): Promise<DuelView> {
-    return call(`/duels/${encodeURIComponent(duelId)}`)
+    return cardsRequest(`/duels/${encodeURIComponent(duelId)}`)
   },
   sendAction(duelId: string, action: DuelAction): Promise<DuelView> {
-    return call(`/duels/${encodeURIComponent(duelId)}/action`, {
+    return cardsRequest(`/duels/${encodeURIComponent(duelId)}/action`, {
       method: 'POST',
       body: JSON.stringify(action),
     })
   },
   sendRemark(duelId: string, message: string): Promise<DuelView> {
-    return call(`/duels/${encodeURIComponent(duelId)}/remark`, {
+    return cardsRequest(`/duels/${encodeURIComponent(duelId)}/remark`, {
       method: 'POST',
       body: JSON.stringify({ message }),
     })
   },
   deleteDuel(duelId: string): Promise<void> {
-    return call(`/duels/${encodeURIComponent(duelId)}`, { method: 'DELETE' })
+    return cardsRequest(`/duels/${encodeURIComponent(duelId)}`, { method: 'DELETE' })
   },
 }

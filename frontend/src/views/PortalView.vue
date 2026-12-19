@@ -51,6 +51,7 @@ import type { AdventureTemplateSummary } from '@/types'
 const { route, router, activeSection, pushSection } = usePortalSectionRouting()
 const showAboutModal = ref(false)
 const showTalewyrdModal = ref(false)
+const duelDeckId = ref('')
 const showSetupWarningModal = ref(false)
 const hasCheckedSetup = ref(false)
 const showDeleteAllAdventuresConfirm = ref(false)
@@ -356,6 +357,14 @@ onMounted(() => {
   }
 
   startLoadingWords()
+
+  // "Play a duel" in the card library leads here with the installed deck.
+  if (typeof route.query.duel === 'string') {
+    duelDeckId.value = route.query.duel
+    showTalewyrdModal.value = true
+    const { duel: _duel, ...remainingQuery } = route.query
+    router.replace({ name: 'portal', query: remainingQuery })
+  }
 
   const newId = typeof route.query.new_id === 'string' ? route.query.new_id : ''
   const newTitle = typeof route.query.new_title === 'string' ? route.query.new_title : 'New Adventure'
@@ -747,6 +756,7 @@ onUnmounted(() => {
 
       <CardDuelPortalModal
         :open="showTalewyrdModal"
+        :deck-id="duelDeckId"
         @close="showTalewyrdModal = false"
       />
 

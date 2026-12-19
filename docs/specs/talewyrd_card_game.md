@@ -119,6 +119,7 @@ Next to "My decks" there is a card manager for **every card** the player can use
 - **Default credits:** new cards and copies of base set cards start with the copyright notice and license from the player's profile (`User.game_settings["content_credits"]`, `backend/core/content_credits.py`). Newly generated adventures use the same defaults.
 - **Edit and delete:** saving a card that sits in decks shows "used in N decks" and re-checks those decks. Deleting asks first and removes the card from every deck.
 - **Import and export:** a single card, a selection or a whole set as `.cardz`, with a preview before anything is added ([card_library.md](card_library.md)).
+- **Browse library:** decks and card packs from the card sources of the server, with search, filters, details and install ([card_library.md](card_library.md#5-browser)).
 - **Add to decks:** straight from the card view into one or more decks, with the deck rule check.
 - **Technical:** table `user_cards` (one row per own card definition, optional set label); routes under `/api/cards` with an owner check; page `CardCollectionView.vue`.
 

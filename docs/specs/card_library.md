@@ -1,7 +1,7 @@
 # Card Library: Discovering and Sharing Cards and Decks
 
-Status: **stages L1 (packages: export and import of files) and L2 (repositories, admin sources,
-build script) implemented**; L3 to L5 are a concept. Extends [Talewyrd](talewyrd_card_game.md) stage K3 and
+Status: **stages L1 (packages: export and import of files), L2 (repositories, admin sources,
+build script) and L3 (browser) implemented**; L4 and L5 are a concept. Extends [Talewyrd](talewyrd_card_game.md) stage K3 and
 replaces the `.twc` / `.twd` formats planned there.
 
 Players can browse cards and decks from online repositories and install them into *My cards* and
@@ -189,7 +189,7 @@ and imports it.
       "variant": "quick",
       "cards": [
         { "name": "Ember Fox", "kind": "FIGHTER", "cost": 1, "rarity": "COMMON", "count": 2, "base": true },
-        { "name": "Harbor Lantern", "kind": "FIGHTER", "cost": 2, "rarity": "UNCOMMON", "count": 2, "image": "assets/harbor_lantern.webp" }
+        { "name": "Harbor Lantern", "kind": "FIGHTER", "cost": 2, "rarity": "UNCOMMON", "count": 2, "image": "assets/harbor_lantern.webp", "origin_id": "0b7c..." }
       ],
       "files": ["talewyrd.json", "assets/cover.webp", "assets/harbor_lantern.webp"]
     }
@@ -197,7 +197,8 @@ and imports it.
 }
 ```
 
-`cards` is a short summary for filters and the cost curve, so the browser needs no extra requests.
+`cards` is a short summary, so the browser can search and filter without extra requests. The
+`origin_id` of a packed card tells it which cards a player already has; base cards have none.
 The index is capped at 2 MiB, like `library.json`. A broken entry is skipped, the others stay usable.
 
 Only `id`, `kind`, `slug`, `title`, `version` and `files` are required. `id` is the package's
@@ -245,7 +246,8 @@ all endpoints are only available while Talewyrd is switched on.
 
 ## 5. Browser
 
-*Browse library* opens from *My cards* and *My decks*, on the matching tab:
+*Browse library* opens from *My cards* and *My decks*, on the matching tab. The last source is
+remembered per browser:
 
 ```text
 +--------------------------------------------------------------+
@@ -260,13 +262,22 @@ all endpoints are only available while Talewyrd is switched on.
 +--------------------------------------------------------------+
 ```
 
-- **Details** show every card, the cost curve, kind distribution, dice, credits, license and size.
-  They reuse `CardTile` and `DeckCurveCharts`.
+- The search covers titles, teasers, authors and card names. *Kind* and *Rarity* find packages with at
+  least one card that matches both.
+- **Details** show every card, dice, credits, license and size, and for decks the cost curve and kind
+  distribution. The server downloads only the package's manifest for this; the browser loads the
+  artwork from the source.
 - **Install** shows the import plan only when there is something to decide or warn about. Otherwise
-  it installs right away and offers *Open deck* and *Play a duel*.
-- An installed deck can be played at once. Its cards appear in *My cards* with origin *Library*.
-- Removing a deck offers to remove the cards that came with it and are used in no other deck.
-- Updates are marked in *My cards* and *My decks*, and never install themselves.
+  it installs right away. Both ways end with *Open deck* and, for a legal deck, *Play a duel*, which
+  opens the duel lobby with that deck selected (`/?duel=<deck id>`).
+- The cards of a package appear in *My cards* with origin *Library*.
+- A card pack counts as installed once all of its cards are in the collection; before that, the
+  browser says how many are. Its version is the oldest release among them.
+- An update is offered when the listed version is higher than the installed one. Cards that did not
+  change take over the new release, so the offer ends after one update.
+- Packages above the server's age rating are only counted, not listed, and cannot be installed.
+- Planned for L4: removing a deck offers to remove the cards that came with it and are used in no
+  other deck, and updates are also marked in *My cards* and *My decks*. They never install themselves.
 
 ## 6. Technical outline
 
@@ -280,11 +291,11 @@ both libraries use it. Copying it would mean fixing every security problem twice
 | Card index, package download, updates | `backend/services/card_library/` |
 | Package reader, writer, import plan | `backend/engine/cards/packages/` |
 | API | `cards_library_api.py`, `cards_transfer_api.py` in `backend/api/routes/` |
-| UI | `components/cards/library/`; `LibrarySourcePicker` and `LibrarySourcesSection` become generic |
+| UI | `components/cards/library/`, state in `useCardLibrary.ts`; `useLibrarySources.ts` serves both libraries |
 
 New columns: `origin_id`, `source_release` and `source_hash` on `user_cards` and `user_card_decks`.
 Decks also get `credits` (author, copyright, license), so a re-export keeps them. Cards imported from
-a file have the origin `imported`; L2 adds `library`.
+a file have the origin `imported`, cards installed from a source `library`.
 
 | Endpoint | Purpose |
 | --- | --- |
@@ -295,7 +306,8 @@ a file have the origin `imported`; L2 adds `library`.
 | `GET /api/cards/library/sources` | Available sources and the default. |
 | `GET /api/cards/library/catalog?source=` | Packages with install state. |
 | `POST /api/cards/library/refresh?source=` | The same without the cache. |
-| `POST /api/cards/library/install` | `{source, id}`; answers with a preview when decisions are needed. |
+| `GET /api/cards/library/package?source=&id=` | Every card of one package, with the deck's validation and dice. |
+| `POST /api/cards/library/install` | `{source, id}`; answers `{result, plan}`: the finished install, or the import plan to confirm with `POST /api/cards/import/{import_id}`. |
 | `GET` / `PUT /api/settings/card-library` | Admin settings. |
 | `POST /api/settings/card-library/test` | `{url}`: loads an index and describes it (admins only). |
 
@@ -322,7 +334,7 @@ a file have the origin `imported`; L2 adds `library`.
 | --- | --- | --- |
 | **L1 Packages** (done) | `.cardz` / `.deckz` export and import with preview, `origin_id`, migration | M |
 | **L2 Repositories** (done) | `library_core` extraction, card index, admin section, `build_card_library.py` | M |
-| **L3 Browser** | Dialog with decks and card packs, details, install | M |
+| **L3 Browser** (done) | Dialog with decks and card packs, details, install | M |
 | **L4 Updates** | Update marks, local changes, removing unused cards, public repository with first decks | S |
 | **L5 Booster packs** | Optional `booster` block, opening packs | M |
 

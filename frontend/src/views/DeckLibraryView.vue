@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Copy, Layers, LayoutGrid, Plus, ShieldAlert, Upload } from 'lucide-vue-next'
+import { Copy, Layers, LayoutGrid, Library, Plus, ShieldAlert, Upload } from 'lucide-vue-next'
 import type { CardCatalogItem, DieDefinition, UserDeckRecord } from '@/types/cards'
 import { api } from '@/composables/useApi'
 import { cardsService } from '@/services/cardsService'
@@ -19,6 +19,7 @@ import UiSpinner from '@/components/ui/UiSpinner.vue'
 import DeckCoverThumb from '@/components/cards/DeckCoverThumb.vue'
 import DeckEditor from '@/components/cards/DeckEditor.vue'
 import ExperimentalNotice from '@/components/cards/ExperimentalNotice.vue'
+import CardLibraryModal from '@/components/cards/library/CardLibraryModal.vue'
 import PackageExportModal from '@/components/cards/transfer/PackageExportModal.vue'
 import PackageImportModal from '@/components/cards/transfer/PackageImportModal.vue'
 import type { ImportResult } from '@/types/cardPackages'
@@ -37,6 +38,7 @@ const dicePresets = ref<DieDefinition[]>([])
 const cards = ref<CardCatalogItem[]>([])
 const styleOptions = ref<string[]>([])
 const importOpen = ref(false)
+const libraryOpen = ref(false)
 const exportOpen = ref(false)
 
 const currentDeck = computed(() => decks.value.find((d) => d.id === props.deckId) ?? null)
@@ -192,6 +194,14 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
           <UiButton
             v-if="configState.isTalewyrdEnabled"
             variant="secondary"
+            :icon="Library"
+            @click="libraryOpen = true"
+          >
+            Browse library
+          </UiButton>
+          <UiButton
+            v-if="configState.isTalewyrdEnabled"
+            variant="secondary"
             :icon="Upload"
             @click="importOpen = true"
           >
@@ -317,6 +327,7 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
       </template>
 
       <PackageImportModal v-model:open="importOpen" @imported="onImported" />
+      <CardLibraryModal v-model:open="libraryOpen" initial-tab="deck" @installed="loadAll" />
       <PackageExportModal
         v-if="currentDeck"
         v-model:open="exportOpen"

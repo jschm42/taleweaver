@@ -14,16 +14,16 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.cards_access import build_user_card_catalog, owned_deck
+from backend.api.routes.cards_access import owned_deck
+from backend.api.routes.cards_import_flow import import_package, own_collection
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.engine.cards.packages.content import LoadedPackage
 from backend.engine.cards.packages.export import cards_package, deck_package
 from backend.engine.cards.packages.pending import drop_pending, keep_pending, load_pending
-from backend.engine.cards.packages.plan import Action, Collection, build_plan
+from backend.engine.cards.packages.plan import Action, build_plan
 from backend.engine.cards.packages.preview import plan_preview
 from backend.engine.cards.packages.reader import read_package
 from backend.engine.cards.packages.schema import (
@@ -33,7 +33,6 @@ from backend.engine.cards.packages.schema import (
     PackageError,
     PackageMeta,
 )
-from backend.engine.cards.packages.store import carry_out, load_collection
 from backend.engine.cards.packages.writer import write_package
 from backend.models.user import User
 from backend.utils.download_headers import attachment_disposition
@@ -63,10 +62,6 @@ def _bad_request(exc: PackageError) -> HTTPException:
     return HTTPException(status_code=400, detail=str(exc))
 
 
-async def _collection(db: AsyncSession, user: User) -> Collection:
-    return await load_collection(db, user.id, await build_user_card_catalog(db, user))
-
-
 async def _download(db: AsyncSession, package: LoadedPackage) -> Response:
     data = await run_in_threadpool(write_package, package)
     await db.commit()  # origin ids given by this export
@@ -84,7 +79,7 @@ async def export_cards(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Response:
-    own = await _collection(db, current_user)
+    own = await own_collection(db, current_user)
     try:
         package = cards_package(payload.card_ids, own.catalog, own.cards, payload.package)
         return await _download(db, package)
@@ -100,7 +95,7 @@ async def export_deck(
     current_user: User = Depends(get_current_user),
 ) -> Response:
     deck = await owned_deck(db, deck_id, current_user)
-    own = await _collection(db, current_user)
+    own = await own_collection(db, current_user)
     try:
         return await _download(db, deck_package(deck, own.catalog, own.cards, payload.package))
     except PackageError as exc:
@@ -115,7 +110,7 @@ async def preview_import(
 ) -> dict[str, Any]:
     user_id = current_user.id
     data = await file.read(MAX_PACKAGE_BYTES + 1)
-    own = await _collection(db, current_user)
+    own = await own_collection(db, current_user)
     try:
         package = await run_in_threadpool(read_package, data, file.filename or "")
         preview = await run_in_threadpool(plan_preview, build_plan(package, own), own)
@@ -133,31 +128,17 @@ async def confirm_import(
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     user_id = current_user.id
-    data = await run_in_threadpool(load_pending, user_id, import_id)
-    if data is None:
-        raise HTTPException(status_code=404, detail="The import has expired. Open the file again.")
-    own = await _collection(db, current_user)
+    pending = await run_in_threadpool(load_pending, user_id, import_id)
+    if pending is None:
+        raise HTTPException(status_code=404, detail="The import has expired. Start it again.")
+    data, origin = pending
+    own = await own_collection(db, current_user)
     try:
         package = await run_in_threadpool(read_package, data)
-        result = await carry_out(
-            db,
-            user_id,
-            build_plan(package, own),
-            own,
-            decisions=payload.cards,
-            deck_decision=payload.deck,
-        )
+        package.set_origin(origin)
+        plan = build_plan(package, own)
+        result = await import_package(db, user_id, plan, own, payload.cards, payload.deck)
     except PackageError as exc:
         raise _bad_request(exc) from exc
-    except IntegrityError as exc:
-        raise HTTPException(
-            status_code=409, detail="Your collection changed in the meantime. Open the file again."
-        ) from exc
     drop_pending(user_id, import_id)
-    return {
-        "added": result.added,
-        "updated": result.updated,
-        "kept": result.kept,
-        "deck_id": result.deck_id,
-        "deck_action": result.deck_action.value if result.deck_action else None,
-    }
+    return result

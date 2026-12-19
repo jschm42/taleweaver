@@ -11,10 +11,12 @@ from pydantic import BaseModel, ValidationError
 
 from backend.engine.cards.base_set import BASE_SET_CARDS
 from backend.engine.cards.card_content import CardContent, CardContentError, card_from_content
+from backend.engine.cards.models import CardDefinition
 from backend.engine.cards.packages.content import (
     LoadedCard,
     LoadedPackage,
     PackageImage,
+    PackageOutline,
     checked_image,
 )
 from backend.engine.cards.packages.schema import (
@@ -75,14 +77,27 @@ def read_package(data: bytes, filename: str = "") -> LoadedPackage:
         raise PackageError("The file is not a readable Talewyrd package.") from exc
 
 
+def read_outline(raw: bytes) -> PackageOutline:
+    """The checked content of a ``talewyrd.json`` alone, for showing a package undownloaded."""
+    manifest, _ = _manifest(raw)
+    _check_structure(manifest)
+    cards = [LoadedCard(str(entry.origin_id), _definition(entry)) for entry in manifest.cards]
+    _check_content(manifest, cards)
+    return PackageOutline(manifest, cards)
+
+
+def _check_content(manifest: PackageManifest, cards: list[LoadedCard]) -> None:
+    _check_unique(cards)
+    if manifest.deck:
+        _check_deck(manifest.deck, {item.card.id for item in cards})
+
+
 def _read(archive: _Archive, filename: str) -> LoadedPackage:
     manifest, warnings = _manifest(archive.read(MANIFEST_NAME, MAX_MANIFEST_BYTES))
     _check_suffix(filename, manifest.kind)
     _check_structure(manifest)
     cards = [_card(archive, entry) for entry in manifest.cards]
-    _check_unique(cards)
-    if manifest.deck:
-        _check_deck(manifest.deck, {item.card.id for item in cards})
+    _check_content(manifest, cards)
     cover = None
     if manifest.package.cover:
         cover = _image(archive, manifest.package.cover, "Cover")
@@ -164,7 +179,7 @@ def _validated[T: BaseModel](model: type[T], entry: PackageCard, label: str) -> 
         raise PackageError(f"{label}: {_first_error(exc)}") from exc
 
 
-def _card(archive: _Archive, entry: PackageCard) -> LoadedCard:
+def _definition(entry: PackageCard) -> CardDefinition:
     card_id = _validated(PackageCardIdentity, entry, "A card").id
     label = f"Card {card_id}"
     content = _validated(CardContent, entry, label)
@@ -172,10 +187,14 @@ def _card(archive: _Archive, entry: PackageCard) -> LoadedCard:
         # Foreign cards never pose as the server's base set.
         content.set_id = "OWN"
     try:
-        card = card_from_content(content, card_id, origin="imported")
+        return card_from_content(content, card_id, origin="imported")
     except CardContentError as exc:
         raise PackageError(f"{label}: {exc}") from exc
-    image = _image(archive, entry.image, label) if entry.image else None
+
+
+def _card(archive: _Archive, entry: PackageCard) -> LoadedCard:
+    card = _definition(entry)
+    image = _image(archive, entry.image, f"Card {card.id}") if entry.image else None
     return LoadedCard(str(entry.origin_id), card, image)
 
 

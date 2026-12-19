@@ -20,7 +20,9 @@ from backend.engine.cards.packages.plan import (
     ImportPlan,
     PlannedCard,
     PlannedDeck,
+    Status,
     deck_entries,
+    is_older,
     local_deck_hash,
 )
 from backend.engine.cards.packages.schema import PackageInfo
@@ -119,11 +121,21 @@ def _counted(actions: list[Action]) -> ImportResult:
     )
 
 
+def _confirm_release(item: PlannedCard | PlannedDeck, info: PackageInfo) -> None:
+    """An unchanged part of a newer release counts as that release, so no update stays open."""
+    row = item.existing
+    if row is None or not row.source_hash or item.status is not Status.SAME:
+        return
+    if not is_older(info.release, row.source_release):
+        row.source_release = info.release
+
+
 def _write_card(
     db: AsyncSession, files: _Files, info: PackageInfo, item: PlannedCard, action: Action
 ) -> Optional[CardDefinition]:
     """Adds or updates one card; None when the player's card stays as it is."""
     if action is Action.KEEP:
+        _confirm_release(item, info)
         return None
     origin = item.loaded.card.origin
     if action is Action.UPDATE and item.existing:
@@ -164,6 +176,7 @@ def _write_deck(
     catalog: dict[str, CardDefinition],
 ) -> UserCardDeck:
     if action is Action.KEEP and planned.existing:
+        _confirm_release(planned, plan.package.info)
         return planned.existing
     info, deck = plan.package.info, planned.deck
     own_cover = plan.package.cover if deck.cover_source == "image" else None

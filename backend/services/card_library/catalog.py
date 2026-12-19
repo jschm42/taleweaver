@@ -90,4 +90,5 @@ async def download_package(
     package = await asyncio.to_thread(read_package, data, entry.slug + SUFFIXES[entry.kind])
     if str(package.info.origin_id) != entry.id:
         raise PackageError("The package does not match its entry in the library.")
+    package.set_origin("library")
     return data, package

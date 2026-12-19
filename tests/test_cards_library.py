@@ -27,7 +27,7 @@ from backend.engine.cards.packages.schema import (
     PackageInfo,
 )
 from backend.engine.cards.packages.writer import write_package
-from backend.services.card_library import catalog
+from backend.services.card_library import catalog, source_access
 from backend.services.card_library.catalog import (
     CardLibraryService,
     download_package,
@@ -41,6 +41,7 @@ from tests.server_settings_helpers import seed_server_settings
 
 BASE = "https://cards.example.org/repo"
 ADMIN = "/api/settings/card-library"
+LIBRARY = "/api/cards/library"
 BASE_CARD = next(iter(BASE_SET_CARDS))
 DECK_ID = "6f0c2b1e-0d0f-4a57-9c39-0f5a3c1d7e21"
 
@@ -263,3 +264,151 @@ async def test_source_test_reports_the_index(auth_client: AsyncClient, monkeypat
     (repository / "card-library.json").unlink()
     failed = await auth_client.post(f"{ADMIN}/test", json={"url": BASE})
     assert failed.status_code == 502 and "404" in failed.json()["detail"]
+
+
+@pytest.fixture
+async def browser(auth_client: AsyncClient, monkeypatch, repository: Path) -> AsyncClient:
+    """A signed-in player whose only card source is ``repository``."""
+    await _enable(library_settings={"max_age_rating": 12})
+    monkeypatch.setattr(
+        source_access.CardSources,
+        "service",
+        lambda self, source_id: None if source_id == "server:gone" else _service(repository),
+    )
+    return auth_client
+
+
+def _publish(root: Path, tmp_path: Path, package: LoadedPackage, kind: str = "deck") -> None:
+    """Puts a newer version of a package into the repository and drops the cached index."""
+    suffix = "deckz" if kind == "deck" else "cardz"
+    archive = _archive(tmp_path, package, f"next.{suffix}")
+    script.unpack_packages(root, [archive], overwrite=True)
+    script.build_library(root)
+    catalog._CACHES.clear()
+
+
+async def _only_package(client: AsyncClient) -> dict[str, Any]:
+    result = await client.get(f"{LIBRARY}/catalog")
+    assert result.status_code == 200, result.text
+    (package,) = result.json()["packages"]
+    return package
+
+
+async def _install(client: AsyncClient, package_id: str = DECK_ID) -> dict[str, Any]:
+    result = await client.post(f"{LIBRARY}/install", json={"id": package_id})
+    assert result.status_code == 200, result.text
+    return result.json()
+
+
+async def test_catalog_hides_packages_above_the_age_rating(browser: AsyncClient):
+    # Act
+    result = (await browser.get(f"{LIBRARY}/catalog")).json()
+    sources = (await browser.get(f"{LIBRARY}/sources")).json()
+
+    # Assert
+    assert sources["default_source_id"] == "official"
+    assert [item["title"] for item in result["packages"]] == ["Harbor Smugglers"]
+    assert (result["rating_hidden"], result["max_age_rating"]) == (1, 12)
+    package = result["packages"][0]
+    assert package["cover_url"] == f"{BASE}/decks/harbor-smugglers/assets/cover.png"
+    assert package["installed"] is False and package["deck_id"] is None
+    assert "files" not in package
+
+
+async def test_details_show_every_card_with_its_artwork(browser: AsyncClient):
+    # Act
+    result = (await browser.get(f"{LIBRARY}/package", params={"id": DECK_ID})).json()
+
+    # Assert
+    base, lantern = result["cards"]
+    assert base["base"] is True and base["definition"]["id"] == BASE_CARD
+    assert (lantern["count"], lantern["definition"]["name"]) == (2, "Harbor Lantern")
+    assert lantern["definition"]["image_url"].startswith(f"{BASE}/decks/harbor-smugglers/assets/")
+    assert result["deck"]["validation"]["total_cards"] == 3
+    assert result["package"]["license"] == "CC BY 4.0"
+
+
+async def test_install_asks_first_when_the_deck_is_not_playable(browser: AsyncClient):
+    # Act: three cards are no legal quick deck
+    answer = await _install(browser)
+    before = (await browser.get("/api/decks")).json()["decks"]
+    confirmed = await browser.post(f"/api/cards/import/{answer['plan']['import_id']}", json={})
+
+    # Assert
+    assert answer["result"] is None and before == []
+    assert confirmed.status_code == 200, confirmed.text
+    package = await _only_package(browser)
+    assert package["installed"] is True and package["installed_version"] == "1.0.0"
+    assert package["deck_id"] == confirmed.json()["deck_id"]
+    cards = (await browser.get("/api/cards")).json()["cards"]
+    origins = {c["definition"]["name"]: c["definition"]["origin"] for c in cards}
+    assert origins["Harbor Lantern"] == "library"
+
+
+async def test_card_pack_installs_at_once_and_updates(
+    browser: AsyncClient, repository: Path, tmp_path: Path
+):
+    # Arrange
+    pack_id = str(uuid.uuid4())
+    pack = _package("cards", origin_id=pack_id, title="Lanterns")
+    _publish(repository, tmp_path, pack, "cards")
+
+    async def state() -> dict[str, Any]:
+        packages = (await browser.get(f"{LIBRARY}/catalog")).json()["packages"]
+        return next(item for item in packages if item["id"] == pack_id)
+
+    # Act & Assert: nothing to decide
+    assert (await state())["installed"] is False
+    installed = await _install(browser, pack_id)
+    assert installed["plan"] is None and installed["result"]["added"] == 1
+    assert (await state())["installed"] is True
+
+    # A new release with the same cards is done after one install.
+    newer = _package("cards", origin_id=pack_id, title="Lanterns", release="1.1.0")
+    _publish(repository, tmp_path, newer, "cards")
+    assert (await state())["update_available"] is True
+    assert (await _install(browser, pack_id))["result"]["kept"] == 1
+    assert (await state())["update_available"] is False
+
+    # A changed card is the player's decision.
+    newer = _package("cards", origin_id=pack_id, title="Lanterns", release="1.2.0")
+    newer.cards[0].card.might = 1
+    _publish(repository, tmp_path, newer, "cards")
+    answer = await _install(browser, pack_id)
+    assert answer["plan"]["cards"][0]["status"] == "update"
+
+
+async def test_library_requests_are_refused(browser: AsyncClient, repository: Path):
+    # Arrange
+    index = json.loads((repository / "card-library.json").read_text(encoding="utf-8"))
+    adult = next(item["id"] for item in index["packages"] if item["age_rating"] == 18)
+
+    async def install(**body: str) -> int:
+        return (await browser.post(f"{LIBRARY}/install", json=body)).status_code
+
+    # Act & Assert
+    assert await install(id=adult) == 403
+    assert await install(id=str(uuid.uuid4())) == 404
+    assert await install(id=DECK_ID, source="server:gone") == 404
+    assert (await browser.get(f"{LIBRARY}/package", params={"id": adult})).status_code == 403
+    (repository / "decks/harbor-smugglers/talewyrd.json").unlink()
+    assert await install(id=DECK_ID) == 502
+    (repository / "card-library.json").unlink()
+    refreshed = await browser.post(f"{LIBRARY}/refresh")
+    assert refreshed.status_code == 200 and refreshed.json()["stale"] is True
+
+
+async def test_a_manifest_rated_higher_than_listed_is_refused(
+    browser: AsyncClient, repository: Path
+):
+    # Arrange
+    path = repository / "decks/harbor-smugglers/talewyrd.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["package"]["age_rating"] = 18
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    # Act
+    result = await browser.post(f"{LIBRARY}/install", json={"id": DECK_ID})
+
+    # Assert
+    assert result.status_code == 403

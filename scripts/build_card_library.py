@@ -116,8 +116,9 @@ def _warn_about_metadata(label: str, package: LoadedPackage, report: CheckReport
 
 
 def _card_summary(
-    card: CardDefinition, *, count: int = 1, base: bool = False, image: str | None = None
+    card: CardDefinition, count: int = 1, image: str | None = None, origin_id: str | None = None
 ) -> dict[str, Any]:
+    """``origin_id`` is missing for cards of the base set, which are not in the package."""
     summary: dict[str, Any] = {
         "name": card.name,
         "kind": card.kind.value,
@@ -125,7 +126,9 @@ def _card_summary(
         "rarity": card.rarity.value,
         "count": count,
     }
-    if base:
+    if origin_id:
+        summary["origin_id"] = origin_id
+    else:
         summary["base"] = True
     if image:
         summary["image"] = image
@@ -135,16 +138,17 @@ def _card_summary(
 def _summaries(manifest: PackageManifest, package: LoadedPackage) -> list[dict[str, Any]]:
     images = {str(entry.origin_id): entry.image for entry in manifest.cards}
     if package.deck is None:
-        return [_card_summary(i.card, image=images[i.origin_id]) for i in package.cards]
+        return [_card_summary(i.card, 1, images[i.origin_id], i.origin_id) for i in package.cards]
     packed = {item.card.id: item for item in package.cards}
     result = []
     for entry in package.deck.cards:
         if entry.base:
             card = BASE_SET_CARDS[entry.card_id]
-            result.append(_card_summary(card, count=entry.count, base=True))
+            result.append(_card_summary(card, entry.count))
             continue
         item = packed[entry.card_id]
-        result.append(_card_summary(item.card, count=entry.count, image=images[item.origin_id]))
+        image = images[item.origin_id]
+        result.append(_card_summary(item.card, entry.count, image, item.origin_id))
     return result
 
 

@@ -129,7 +129,7 @@ def _release_key(release: Optional[str]) -> Optional[tuple[int, ...]]:
     return tuple(numbers)
 
 
-def _is_older(incoming: str, current: Optional[str]) -> bool:
+def is_older(incoming: str, current: Optional[str]) -> bool:
     new, old = _release_key(incoming), _release_key(current)
     return new is not None and old is not None and new < old
 
@@ -222,8 +222,8 @@ def _plan_card(
         item.content_hash,
         card_hash(current, file_digest(current.image_url)),
         row.source_hash,
-        older=_is_older(item.card.version, current.version)
-        or _is_older(package.info.release, row.source_release),
+        older=is_older(item.card.version, current.version)
+        or is_older(package.info.release, row.source_release),
     )
     return PlannedCard(
         status=status,
@@ -245,7 +245,7 @@ def _plan_deck(
         _incoming_deck_hash(package, deck, ids),
         local_deck_hash(row, collection.catalog),
         row.source_hash,
-        older=_is_older(package.info.release, row.source_release),
+        older=is_older(package.info.release, row.source_release),
     )
     return PlannedDeck(
         status=status,
