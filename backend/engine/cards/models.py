@@ -188,6 +188,9 @@ class CardDefinition(BaseModel):
     flavor: str = ""
     rarity: Rarity = Rarity.COMMON
     origin: str = "base"
+    author: Optional[str] = Field(default=None, max_length=120)
+    copyright: Optional[str] = Field(default=None, max_length=200)
+    version: str = Field(default="1.0", max_length=32)
     image_style: Optional[str] = None
     image_url: Optional[str] = None
     image_prompt: Optional[str] = None

@@ -91,6 +91,15 @@ const abilityInfos = computed(() =>
   (props.card?.abilities ?? []).map((ab) => describeAbility(ab)),
 )
 
+const attributionLine = computed(() => {
+  if (!props.card) return ''
+  const parts: string[] = []
+  parts.push(`v${props.card.version || '1.0'}`)
+  if (props.card.author) parts.push(`Author: ${props.card.author}`)
+  if (props.card.copyright) parts.push(props.card.copyright)
+  return parts.join(' · ')
+})
+
 function handleKeydown(event: KeyboardEvent): void {
   if (props.card && event.key === 'Escape') {
     emit('close')
@@ -254,6 +263,13 @@ onBeforeUnmount(() => {
                   tone="ai"
                 />
               </div>
+            </div>
+
+            <div
+              v-if="attributionLine"
+              class="pt-3 border-t border-slate-800 text-[11px] text-slate-400"
+            >
+              {{ attributionLine }}
             </div>
           </div>
         </div>

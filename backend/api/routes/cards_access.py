@@ -20,6 +20,7 @@ from backend.engine.cards.models import (
     RulesVariant,
     default_dice_bag,
 )
+from backend.engine.cards.rules_text import evaluate_card_budget
 from backend.engine.cards.state import MatchState
 from backend.models.card_duel import CardDuel
 from backend.models.user import User
@@ -103,6 +104,30 @@ async def user_deck_rows(db: AsyncSession, user: User) -> list[UserCardDeck]:
         .order_by(UserCardDeck.updated_at.desc())
     )
     return list(result.scalars())
+
+
+def deck_usage_map(decks: list[UserCardDeck]) -> dict[str, list[dict[str, str]]]:
+    """Map each card id to the user decks referencing it."""
+    usage: dict[str, list[dict[str, str]]] = {}
+    for deck in decks:
+        seen: set[str] = set()
+        for entry in deck.cards or []:
+            cid = str(entry.get("card_id") or "")
+            if cid and cid not in seen:
+                seen.add(cid)
+                usage.setdefault(cid, []).append({"id": deck.id, "name": deck.name})
+    return usage
+
+
+def card_item_payload(card: CardDefinition, used_in: list[dict[str, str]]) -> dict[str, Any]:
+    """Serialize one card catalog entry for API responses."""
+    return {
+        "id": card.id,
+        "definition": card.model_dump(),
+        "budget": evaluate_card_budget(card).model_dump(),
+        "used_in_decks": used_in,
+        "readonly": card.origin == "base",
+    }
 
 
 def deck_from_row(row: UserCardDeck) -> DeckDefinition:

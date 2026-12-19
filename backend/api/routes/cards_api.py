@@ -8,8 +8,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.api.routes import cards_designer_api
 from backend.api.routes.cards_access import (
     build_user_card_catalog,
+    card_item_payload,
+    deck_usage_map,
     owned_deck,
     require_talewyrd_enabled,
     user_deck_rows,
@@ -24,7 +27,6 @@ from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.engine.cards.models import (
     MAX_COPIES_PER_CARD,
-    CardDefinition,
     DeckDefinition,
     DeckEntry,
     DieDefinition,
@@ -32,7 +34,6 @@ from backend.engine.cards.models import (
     RulesVariant,
     default_dice_bag,
 )
-from backend.engine.cards.rules_text import evaluate_card_budget
 from backend.engine.cards.validation import validate_deck
 from backend.models.user import User
 from backend.models.user_card_deck import UserCardDeck
@@ -42,6 +43,7 @@ router = APIRouter(
     tags=["Talewyrd Cards"],
     dependencies=[Depends(require_talewyrd_enabled)],
 )
+router.include_router(cards_designer_api.router)
 
 
 class AddCardToDecksPayload(BaseModel):
@@ -53,28 +55,6 @@ class GenerateCardsImagesPayload(BaseModel):
     image_style: Optional[str] = Field(default=None, max_length=200)
     quality: Literal["simple", "advanced"] = "simple"
     overwrite_existing: bool = False
-
-
-def _deck_usage_map(decks: list[UserCardDeck]) -> dict[str, list[dict[str, str]]]:
-    usage: dict[str, list[dict[str, str]]] = {}
-    for deck in decks:
-        seen: set[str] = set()
-        for entry in deck.cards or []:
-            cid = str(entry.get("card_id") or "")
-            if cid and cid not in seen:
-                seen.add(cid)
-                usage.setdefault(cid, []).append({"id": deck.id, "name": deck.name})
-    return usage
-
-
-def _card_item(card: CardDefinition, used_in: list[dict[str, str]]) -> dict[str, Any]:
-    return {
-        "id": card.id,
-        "definition": card.model_dump(),
-        "budget": evaluate_card_budget(card).model_dump(),
-        "used_in_decks": used_in,
-        "readonly": card.origin == "base",
-    }
 
 
 def _row_to_deck_def(row: UserCardDeck) -> DeckDefinition:
@@ -98,8 +78,8 @@ async def list_cards(
 ) -> dict[str, Any]:
     catalog = await build_user_card_catalog(db, current_user)
     decks = await user_deck_rows(db, current_user)
-    usage = _deck_usage_map(decks)
-    items = [_card_item(card, usage.get(cid, [])) for cid, card in catalog.items()]
+    usage = deck_usage_map(decks)
+    items = [card_item_payload(card, usage.get(cid, [])) for cid, card in catalog.items()]
     sets = sorted({card.set_id for card in catalog.values()})
     origins = sorted({card.origin for card in catalog.values()})
     keywords = sorted({kw.split(":", 1)[0] for card in catalog.values() for kw in card.keywords})
@@ -110,6 +90,15 @@ async def list_cards(
         "keywords": keywords,
         "rarities": [r.value for r in Rarity],
     }
+
+
+@router.post("", status_code=201)
+async def create_card(
+    payload: cards_designer_api.CardWritePayload,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    return await cards_designer_api.create_custom_card(payload, db, current_user)
 
 
 @router.post("/generate-images", status_code=202)
@@ -185,8 +174,8 @@ async def get_card(
     if card is None:
         raise HTTPException(status_code=404, detail="Card not found.")
     decks = await user_deck_rows(db, current_user)
-    usage = _deck_usage_map(decks)
-    return _card_item(card, usage.get(card_id, []))
+    usage = deck_usage_map(decks)
+    return card_item_payload(card, usage.get(card_id, []))
 
 
 @router.post("/{card_id}/add-to-decks")

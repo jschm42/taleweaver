@@ -1,0 +1,266 @@
+"""AI single-card draft generation and normalization for Talewyrd."""
+
+from __future__ import annotations
+
+import logging
+import re
+from typing import Optional
+
+from pydantic import BaseModel, Field
+
+from backend.engine.cards.models import (
+    MAX_EMBER,
+    AbilityBlock,
+    CardDefinition,
+    CardKind,
+    EffectType,
+    Rarity,
+    TargetType,
+    Trigger,
+    parse_keyword,
+)
+from backend.engine.cards.rules_text import render_rules_text
+from backend.engine.world.section_context import clip
+
+logger = logging.getLogger(__name__)
+
+MAX_CARD_PROMPT_LENGTH = 1500
+MAX_CARD_IDEA_LENGTH = 500
+MAX_CARD_ID_LENGTH = 64
+MAX_DRAFT_KEYWORDS = 4
+MAX_DRAFT_ABILITIES = 3
+_ID_RE = re.compile(r"[^A-Z0-9]+")
+
+
+class CardAbilityDraftSchema(BaseModel):
+    """Structured ability block emitted by the small model."""
+
+    trigger: Trigger
+    effect: EffectType
+    target: TargetType
+    amount: int = 1
+    keyword: Optional[str] = Field(
+        default=None,
+        description="Required only for GRANT_KEYWORD, e.g. 'SWIFT' or 'TOUGH:1'.",
+    )
+    die_min: Optional[int] = Field(
+        default=None,
+        description="Optional minimum die value (1-12) required for this ability.",
+    )
+    die_exact: Optional[int] = Field(
+        default=None,
+        description="Optional exact die value (1-12) required for this ability.",
+    )
+    pair: bool = Field(
+        default=False,
+        description="True when the ability requires rolling a pair of matching dice.",
+    )
+
+    model_config = {"extra": "forbid"}
+
+
+class CardDraftSchema(BaseModel):
+    """Structured single-card draft returned by the LLM before persistence."""
+
+    name: str = Field(..., description="Short evocative card name (2-30 chars).")
+    kind: CardKind = Field(..., description="FIGHTER, TRICK, or SEAL.")
+    cost: int = Field(..., description="Ember cost between 0 and 7.")
+    might: int = Field(default=0, description="Fighter attack (0-20). Always 0 for TRICK/SEAL.")
+    endurance: int = Field(default=0, description="Fighter health (1-30). Always 0 for TRICK/SEAL.")
+    duration: Optional[int] = Field(
+        default=None, description="SEAL duration in turns (1-10), or null for permanent."
+    )
+    keywords: list[str] = Field(
+        default_factory=list,
+        description=(
+            "0-4 tags from SWIFT, WARDEN, BREAKTHROUGH, TOUGH:N, LUCKY, ECHO, SPARK:N, TWIN."
+        ),
+    )
+    abilities: list[CardAbilityDraftSchema] = Field(
+        default_factory=list,
+        description="0-3 fixed effect building blocks matching Talewyrd rules.",
+    )
+    flavor: str = Field(default="", description="One atmospheric sentence of flavor text.")
+    rarity: Rarity = Field(default=Rarity.COMMON, description="COMMON, UNCOMMON, RARE, LEGENDARY.")
+    image_prompt: str = Field(
+        default="",
+        description=(
+            "English illustration-only prompt for vertical 2:3 fantasy art. "
+            "No text, borders, numbers, or card frames."
+        ),
+    )
+
+    model_config = {"extra": "forbid"}
+
+
+CARD_SYSTEM_PROMPT = (
+    "You design original single cards for Talewyrd, a fantasy card and dice game.\n"
+    "Keep every requirement stated by the player; invent fitting details for the rest.\n"
+    "Allowed card kinds: FIGHTER (stays on a path with might and endurance), "
+    "TRICK (one-off effect, might=0, endurance=0), SEAL (persists for duration turns or "
+    "permanent null, might=0, endurance=0).\n"
+    "Allowed rarities: COMMON, UNCOMMON, RARE, LEGENDARY.\n"
+    "Allowed keywords (max 4): SWIFT, WARDEN, BREAKTHROUGH, TOUGH:N, LUCKY, ECHO, SPARK:N, TWIN.\n"
+    "Allowed ability triggers: ON_PLAY, ON_DIE_ASSIGNED, ON_ATTACK, ON_FALL, "
+    "ON_TURN_START, ON_TURN_END, ON_STAR_ROLLED.\n"
+    "Allowed ability effects: DAMAGE, HEAL, DRAW, EMBER, REROLL, DIE_MOD, MIGHT_MOD, "
+    "GRANT_KEYWORD, RETURN_TO_HAND.\n"
+    "Allowed targets: SELF, SELF_VITALITY, ENEMY_VITALITY, OPPOSITE_FIGHTER, ENEMY_FIGHTER, "
+    "ALLY_FIGHTER, ALL_ENEMY_FIGHTERS, ALL_ALLY_FIGHTERS, RANDOM_ENEMY_FIGHTER, ASSIGNED_DIE.\n"
+    "Balance point budget: budget = 3 + 3 * cost + (1 if LEGENDARY else 0). "
+    "Ember cost must be 0..7. Keep total power close to or under the budget.\n"
+    "Write image_prompt in English describing only the focal scene/subject for vertical 2:3 "
+    "fantasy art, with NO text, NO borders, NO frames, and NO numbers."
+)
+
+CARD_IDEA_SYSTEM_PROMPT = (
+    "You help players brainstorm a single card for Talewyrd, a fantasy card and dice game. "
+    "Respond with ONLY the card concept in 1-3 short sentences describing its theme, role, "
+    "dice/ability hook, and visual mood. No headings, no lists, no quotes."
+)
+
+
+def build_card_prompt(
+    description: str,
+    *,
+    name: str = "",
+    kind: Optional[CardKind] = None,
+    min_cost: int = 0,
+    max_cost: int = MAX_EMBER,
+    rarity: Optional[Rarity] = None,
+) -> str:
+    low = max(0, min(MAX_EMBER, min_cost))
+    high = max(low, min(MAX_EMBER, max_cost))
+    constraints = [f"Cost range: {low} to {high} Ember."]
+    if name.strip():
+        constraints.append(f"Keep the card name: {name.strip()}.")
+    if kind is not None:
+        constraints.append(f"Required card kind: {kind.value}.")
+    if rarity is not None:
+        constraints.append(f"Required rarity: {rarity.value}.")
+    body = clip(description, MAX_CARD_PROMPT_LENGTH) or "Invent an original memorable card."
+    return "\n".join(constraints) + f"\n\nPLAYER DESCRIPTION:\n{body}"
+
+
+def build_card_idea_prompt(
+    current: str = "",
+    *,
+    name: str = "",
+    kind: Optional[CardKind] = None,
+    rarity: Optional[Rarity] = None,
+) -> str:
+    hints: list[str] = []
+    if name.strip():
+        hints.append(f"Name: {name.strip()}.")
+    if kind is not None:
+        hints.append(f"Kind: {kind.value}.")
+    if rarity is not None:
+        hints.append(f"Rarity: {rarity.value}.")
+    body = clip(current, MAX_CARD_PROMPT_LENGTH)
+    task = (
+        f"Improve and enrich this card idea:\n{body}"
+        if body
+        else "Invent one original, flavorful Talewyrd card idea."
+    )
+    if not hints:
+        return task
+    return "\n".join(hints) + f"\n\n{task}"
+
+
+def clean_card_idea(text: str) -> str:
+    cleaned = (text or "").strip().strip("`").strip().strip('"').strip()
+    return cleaned[:MAX_CARD_IDEA_LENGTH]
+
+
+def slugify_card_id(name: str, existing_ids: set[str]) -> str:
+    """Derive a unique uppercase identifier ``[A-Z0-9_]`` from a card name."""
+    raw = _ID_RE.sub("_", (name or "").upper()).strip("_")
+    base = (raw or "CUSTOM_CARD")[: MAX_CARD_ID_LENGTH - 6].strip("_") or "CUSTOM_CARD"
+    if base not in existing_ids:
+        return base
+    suffix = 2
+    while f"{base}_{suffix}" in existing_ids:
+        suffix += 1
+    return f"{base}_{suffix}"
+
+
+def _clamp(value: int, low: int, high: int) -> int:
+    return max(low, min(high, value))
+
+
+def _sanitize_keywords(raw_keywords: list[str]) -> list[str]:
+    clean: list[str] = []
+    seen: set[str] = set()
+    for raw in raw_keywords:
+        if len(clean) >= MAX_DRAFT_KEYWORDS:
+            break
+        try:
+            kw, val = parse_keyword(raw)
+        except (ValueError, KeyError) as exc:
+            logger.debug("Skipping invalid generated keyword %r: %s", raw, exc)
+            continue
+        if kw.value in seen:
+            continue
+        seen.add(kw.value)
+        is_valued = kw.value in {"TOUGH", "SPARK"}
+        clean.append(f"{kw.value}:{_clamp(val, 1, 5)}" if is_valued else kw.value)
+    return clean
+
+
+def _sanitize_abilities(raw_abilities: list[CardAbilityDraftSchema]) -> list[AbilityBlock]:
+    blocks: list[AbilityBlock] = []
+    for item in raw_abilities:
+        if len(blocks) >= MAX_DRAFT_ABILITIES:
+            break
+        keyword: Optional[str] = None
+        if item.effect is EffectType.GRANT_KEYWORD:
+            sanitized = _sanitize_keywords([item.keyword] if item.keyword else [])
+            if not sanitized:
+                continue
+            keyword = sanitized[0]
+        die_min = _clamp(item.die_min, 1, 12) if item.die_min is not None else None
+        die_exact = _clamp(item.die_exact, 1, 12) if item.die_exact is not None else None
+        blocks.append(
+            AbilityBlock(
+                trigger=item.trigger,
+                effect=item.effect,
+                target=item.target,
+                amount=_clamp(item.amount, -10, 20),
+                keyword=keyword,
+                die_min=die_min,
+                die_exact=die_exact,
+                pair=bool(item.pair),
+            )
+        )
+    return blocks
+
+
+def normalize_card_draft(draft: CardDraftSchema, *, set_id: str = "OWN") -> CardDefinition:
+    """Clamp and normalize an LLM card draft into a valid Talewyrd CardDefinition."""
+    name = (draft.name or "").strip()[:80] or "Unnamed Card"
+    cost = _clamp(draft.cost, 0, MAX_EMBER)
+    is_fighter = draft.kind is CardKind.FIGHTER
+    might = _clamp(draft.might, 0, 20) if is_fighter else 0
+    endurance = _clamp(draft.endurance, 1, 30) if is_fighter else 0
+    duration: Optional[int] = None
+    if draft.kind is CardKind.SEAL and draft.duration is not None:
+        duration = _clamp(draft.duration, 1, 10)
+    card = CardDefinition(
+        id=slugify_card_id(name, set()),
+        set_id=(set_id or "OWN").strip()[:80] or "OWN",
+        name=name,
+        kind=draft.kind,
+        cost=cost,
+        might=might,
+        endurance=endurance,
+        duration=duration,
+        keywords=_sanitize_keywords(draft.keywords),
+        abilities=_sanitize_abilities(draft.abilities),
+        flavor=(draft.flavor or "").strip()[:240],
+        rarity=draft.rarity,
+        origin="generated",
+        version="1.0",
+        image_prompt=(draft.image_prompt or "").strip()[:1500] or None,
+    )
+    card.rules_text = render_rules_text(card)
+    return card

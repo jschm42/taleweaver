@@ -164,6 +164,32 @@ async def _generate_one_card(
     )
 
 
+async def generate_and_persist_card_art(
+    db: AsyncSession,
+    user: User,
+    scope_id: str,
+    card: CardDefinition,
+    *,
+    style: Optional[str],
+    quality: Literal["simple", "advanced"],
+) -> CardArtItemResult:
+    """Generate and persist 2:3 artwork for a single Talewyrd card."""
+    style_instruction = (
+        resolve_style_instruction([style], user.image_styles_catalog) if style else None
+    )
+    target_dir = deck_art_dir(user.id)
+    return await _generate_one_card(
+        db,
+        user,
+        scope_id,
+        card,
+        style=style,
+        style_instruction=style_instruction,
+        quality=quality,
+        target_dir=target_dir,
+    )
+
+
 async def _run_job_body(
     job: DeckArtJobState,
     user_id: str,

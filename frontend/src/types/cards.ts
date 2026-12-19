@@ -41,6 +41,9 @@ export interface CardDefinition {
   flavor: string
   rarity: CardRarity
   origin: string
+  author?: string | null
+  copyright?: string | null
+  version?: string
   image_style?: string | null
   image_url?: string | null
   image_prompt?: string | null
@@ -327,4 +330,51 @@ export interface GenerateCardsImagesPayload {
   image_style: string | null
   quality: DeckArtQuality
   overwrite_existing?: boolean
+}
+
+export interface CardWritePayload {
+  id?: string | null
+  set_id?: string
+  name: string
+  kind: CardKind
+  cost: number
+  might: number
+  endurance: number
+  duration?: number | null
+  keywords: string[]
+  abilities: AbilityBlock[]
+  flavor: string
+  rarity: CardRarity
+  author?: string | null
+  copyright?: string | null
+  version?: string
+  image_style?: string | null
+  image_prompt?: string | null
+}
+
+export interface CardIdeaPayload {
+  prompt: string
+  name?: string
+  kind?: CardKind | null
+  rarity?: CardRarity | null
+}
+
+export interface CardGeneratePayload {
+  prompt: string
+  name?: string
+  kind?: CardKind | null
+  rarity?: CardRarity | null
+  min_cost?: number
+  max_cost?: number
+}
+
+export interface CardDraftResponse {
+  definition: CardDefinition
+  budget: CardBudgetReport
+}
+
+export interface GenerateSingleCardImagePayload {
+  image_style?: string | null
+  quality: DeckArtQuality
+  image_prompt?: string | null
 }

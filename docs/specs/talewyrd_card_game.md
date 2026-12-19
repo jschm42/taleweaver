@@ -1,6 +1,6 @@
 # Talewyrd: Card and Dice Game
 
-Status: **K1 (rules core), K2 (portal duel with PixiJS arena, My cards, manual My decks, experimental toggle) and K3 deck-wide card art background generation implemented**; remaining K3 and K4 to K6 planned. A side project; it is not part of [ROADMAP.md](../../ROADMAP.md). The out-of-game stages (K1 to K3) ship as an **experimental** feature (off by default under Admin console → Experimental).
+Status: **K1 (rules core), K2 (portal duel with PixiJS arena, My cards, manual My decks, experimental toggle) and K3 single-card designer/AI generator plus card art generation implemented**; remaining K3 (deck generation, `.twc`/`.twd` import/export) and K4 to K6 planned. A side project; it is not part of [ROADMAP.md](../../ROADMAP.md). The out-of-game stages (K1 to K3) ship as an **experimental** feature (off by default under Admin console → Experimental).
 
 Talewyrd is TaleWeaver's own collectible card and dice game. Players build decks by hand or generate them (with card art in a chosen image style), and later play them against NPCs inside adventures. The first playable stage is a duel dialog in the portal, outside any adventure.
 
@@ -78,6 +78,9 @@ Fighters without an attack die do not attack but still hold their path. Every di
   "rules_text": "Swift. With a die of 5 or more: deal 2 damage to an enemy fighter.",
   "flavor": "Where it runs, the alley smells of smoke.",
   "rarity": "UNCOMMON",
+  "author": "Player Name",
+  "copyright": "© 2026 Player Name",
+  "version": "1.0",
   "image_url": "...",
   "image_prompt": "..."
 }
@@ -109,7 +112,7 @@ Next to "My decks" there is a card manager for **every card** the player can use
 - **Grid and details:** card tiles in three sizes or a sortable table; a click opens the card large with all values, effects and the decks that use it.
 - **Filters:** text search (name, rules text), kind, Ember cost, rarity, keyword, die condition, set, image style, origin (base set, own, generated, imported), usage (in a deck, unused). Filters and view are kept in the browser.
 - **Duplicate:** turns any card, base set cards included, into an own copy with a new id that can then be changed freely (values, effects, art).
-- **Generate a single card:** give a description, kind, cost range and style; the small model proposes name, values and blocks, the engine checks the budget, and the art can be drawn right away. Idea helper as for decks.
+- **Generate and design a single card:** open the single-card designer dialog from **My cards** ("New card", "Edit", or "Duplicate") to set stats, keywords, abilities, flavor, `author`, `copyright`, and `version` with live rules text and point-budget feedback. Optionally give a description, kind, cost range, and rarity so the small model drafts name, stats, blocks, and an illustration prompt, and generate the card's 2:3 artwork right from the dialog. Idea helper as for decks.
 - **Edit and delete:** saving a card that sits in decks shows "used in N decks" and re-checks those decks. Deleting asks first and removes the card from every deck.
 - **Import and export:** single cards, a selection or a whole set as `.twc` (a ZIP with `cards.json` and `art/`). Ids that already exist get new ids on import.
 - **Add to decks:** straight from the card view into one or more decks, with the deck rule check.

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Plus } from 'lucide-vue-next'
+import { Copy, Pencil, Plus, Trash2 } from 'lucide-vue-next'
 import type { CardCatalogItem, UserDeckRecord } from '@/types/cards'
 import { cardsService } from '@/services/cardsService'
+import { useConfirm } from '@/composables/useDialogs'
 import { useToast } from '@/composables/useToast'
 import { describeAbility, describeKeyword } from '@/utils/cardGlossary'
 import UiBadge from '@/components/ui/UiBadge.vue'
@@ -21,11 +22,16 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'close'): void
   (e: 'updated'): void
+  (e: 'edit', item: CardCatalogItem): void
+  (e: 'duplicate', item: CardCatalogItem): void
+  (e: 'deleted', cardId: string): void
 }>()
 
+const confirm = useConfirm()
 const toast = useToast()
 const selectedDeckIds = ref<string[]>([])
 const isAdding = ref(false)
+const isDeleting = ref(false)
 
 const keywordInfos = computed(() =>
   (props.item?.definition.keywords ?? []).map((kw) => describeKeyword(kw)),
@@ -70,6 +76,35 @@ async function addToSelectedDecks(): Promise<void> {
     isAdding.value = false
   }
 }
+
+async function deleteCurrentCard(): Promise<void> {
+  if (!props.item || props.item.readonly || isDeleting.value) return
+  const deckCount = props.item.used_in_decks.length
+  const deckWarning =
+    deckCount > 0
+      ? ` It will also be removed from ${deckCount} deck${deckCount === 1 ? '' : 's'}.`
+      : ''
+  const ok = await confirm({
+    title: 'Delete custom card',
+    message: `Delete "${props.item.definition.name}" permanently?${deckWarning}`,
+    confirmLabel: 'Delete',
+    danger: true,
+  })
+  if (!ok) return
+
+  isDeleting.value = true
+  try {
+    const id = props.item.id
+    await cardsService.deleteCard(id)
+    toast.success('Card deleted.')
+    emit('deleted', id)
+    emit('close')
+  } catch (err: unknown) {
+    toast.error(err instanceof Error ? err.message : 'Failed to delete card.')
+  } finally {
+    isDeleting.value = false
+  }
+}
 </script>
 
 <template>
@@ -92,11 +127,18 @@ async function addToSelectedDecks(): Promise<void> {
           <div class="flex flex-wrap gap-2">
             <UiBadge tone="neutral">Set: {{ item.definition.set_id }}</UiBadge>
             <UiBadge tone="neutral">Origin: {{ item.definition.origin }}</UiBadge>
+            <UiBadge tone="neutral">v{{ item.definition.version || '1.0' }}</UiBadge>
+            <UiBadge v-if="item.definition.author" tone="neutral">
+              Author: {{ item.definition.author }}
+            </UiBadge>
             <UiBadge v-if="item.readonly" tone="info">Read-only base card</UiBadge>
             <UiBadge :tone="item.budget.over_budget ? 'warn' : 'accent'">
               Budget: {{ item.budget.used }} / {{ item.budget.budget }}
             </UiBadge>
           </div>
+          <p v-if="item.definition.copyright" class="wb-hint text-wb-muted mt-2">
+            {{ item.definition.copyright }}
+          </p>
         </UiSection>
 
         <UiSection
@@ -165,5 +207,42 @@ async function addToSelectedDecks(): Promise<void> {
         </UiSection>
       </div>
     </div>
+
+    <template v-if="item" #footer>
+      <div class="flex flex-wrap items-center justify-between gap-2 w-full">
+        <div>
+          <UiButton
+            v-if="!item.readonly"
+            variant="ghost"
+            size="sm"
+            :icon="Trash2"
+            :loading="isDeleting"
+            @click="deleteCurrentCard"
+          >
+            Delete
+          </UiButton>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <UiButton
+            variant="secondary"
+            size="sm"
+            :icon="Copy"
+            :disabled="isDeleting"
+            @click="emit('duplicate', item)"
+          >
+            Duplicate
+          </UiButton>
+          <UiButton
+            v-if="!item.readonly"
+            size="sm"
+            :icon="Pencil"
+            :disabled="isDeleting"
+            @click="emit('edit', item)"
+          >
+            Edit
+          </UiButton>
+        </div>
+      </div>
+    </template>
   </UiModal>
 </template>

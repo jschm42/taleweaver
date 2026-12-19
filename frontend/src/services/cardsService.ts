@@ -3,6 +3,10 @@ import { apiFetch } from '@/services/http'
 import type {
   CardCatalogItem,
   CardCatalogResponse,
+  CardDraftResponse,
+  CardGeneratePayload,
+  CardIdeaPayload,
+  CardWritePayload,
   CreateDuelPayload,
   DeckListResponse,
   DeckValidationResult,
@@ -13,6 +17,7 @@ import type {
   DeckArtJobStatus,
   GenerateCardsImagesPayload,
   GenerateDeckImagesPayload,
+  GenerateSingleCardImagePayload,
   UserDeckRecord,
 } from '@/types/cards'
 
@@ -41,6 +46,36 @@ export const cardsService = {
   },
   getCard(cardId: string): Promise<CardCatalogItem> {
     return call(`/cards/${encodeURIComponent(cardId)}`)
+  },
+  suggestCardIdea(payload: CardIdeaPayload): Promise<{ text: string }> {
+    return call('/cards/idea', { method: 'POST', body: JSON.stringify(payload) })
+  },
+  generateCardDraft(payload: CardGeneratePayload): Promise<CardDraftResponse> {
+    return call('/cards/generate', { method: 'POST', body: JSON.stringify(payload) })
+  },
+  createCard(payload: CardWritePayload): Promise<CardCatalogItem> {
+    return call('/cards', { method: 'POST', body: JSON.stringify(payload) })
+  },
+  updateCard(cardId: string, payload: CardWritePayload): Promise<CardCatalogItem> {
+    return call(`/cards/${encodeURIComponent(cardId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+  duplicateCard(cardId: string): Promise<CardCatalogItem> {
+    return call(`/cards/${encodeURIComponent(cardId)}/duplicate`, { method: 'POST' })
+  },
+  deleteCard(cardId: string): Promise<void> {
+    return call(`/cards/${encodeURIComponent(cardId)}`, { method: 'DELETE' })
+  },
+  generateCardImage(
+    cardId: string,
+    payload: GenerateSingleCardImagePayload,
+  ): Promise<CardCatalogItem> {
+    return call(`/cards/${encodeURIComponent(cardId)}/generate-image`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
   },
   addCardToDecks(
     cardId: string,

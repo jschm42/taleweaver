@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowUpDown, Layers, LayoutGrid, List, Sparkles } from 'lucide-vue-next'
+import { ArrowUpDown, Layers, LayoutGrid, List, Plus, Sparkles } from 'lucide-vue-next'
 import type {
   CardCatalogItem,
   CardFilterState,
@@ -25,6 +25,7 @@ import UiSpinner from '@/components/ui/UiSpinner.vue'
 import CardTile from '@/components/cards/CardTile.vue'
 import CardFilterBar from '@/components/cards/CardFilterBar.vue'
 import CardDetailModal from '@/components/cards/CardDetailModal.vue'
+import CardDesignerModal from '@/components/cards/CardDesignerModal.vue'
 import CardArtBatchModal from '@/components/cards/CardArtBatchModal.vue'
 import CardArtJobBanner from '@/components/cards/CardArtJobBanner.vue'
 import ExperimentalNotice from '@/components/cards/ExperimentalNotice.vue'
@@ -43,6 +44,8 @@ const keywords = ref<string[]>([])
 const origins = ref<string[]>([])
 const styleOptions = ref<string[]>([])
 const selectedCard = ref<CardCatalogItem | null>(null)
+const designerOpen = ref(false)
+const editingItem = ref<CardCatalogItem | null>(null)
 const artModalOpen = ref(false)
 const artJob = useCardArtJob(refreshCards)
 
@@ -164,6 +167,39 @@ async function startMissingArtJob(options: {
   if (await artJob.start(cardIds, options)) artModalOpen.value = false
 }
 
+function openCreateDesigner(): void {
+  editingItem.value = null
+  designerOpen.value = true
+}
+
+function openEditDesigner(item: CardCatalogItem): void {
+  selectedCard.value = null
+  editingItem.value = item
+  designerOpen.value = true
+}
+
+async function duplicateAndEdit(item: CardCatalogItem): Promise<void> {
+  try {
+    const copy = await cardsService.duplicateCard(item.id)
+    selectedCard.value = null
+    await loadAll()
+    editingItem.value = cards.value.find((c) => c.id === copy.id) || copy
+    designerOpen.value = true
+    toast.success(`Created editable copy "${copy.definition.name}".`)
+  } catch (err: unknown) {
+    toast.error(err instanceof Error ? err.message : 'Failed to duplicate card.')
+  }
+}
+
+async function onCardSaved(): Promise<void> {
+  await loadAll()
+}
+
+async function onCardDeleted(): Promise<void> {
+  selectedCard.value = null
+  await loadAll()
+}
+
 async function loadAll(): Promise<void> {
   if (!configState.isTalewyrdEnabled) {
     loading.value = false
@@ -211,6 +247,13 @@ onMounted(async () => {
         description="Browse the Talewyrd Core base set and inspect which decks use each card."
       >
         <template #actions>
+          <UiButton
+            v-if="configState.isTalewyrdEnabled"
+            :icon="Plus"
+            @click="openCreateDesigner"
+          >
+            New card
+          </UiButton>
           <UiButton
             v-if="configState.isTalewyrdEnabled"
             variant="ai"
@@ -333,6 +376,16 @@ onMounted(async () => {
         :decks="decks"
         @close="selectedCard = null"
         @updated="loadAll"
+        @edit="openEditDesigner"
+        @duplicate="duplicateAndEdit"
+        @deleted="onCardDeleted"
+      />
+
+      <CardDesignerModal
+        v-model:open="designerOpen"
+        :item="editingItem"
+        :style-options="styleOptions"
+        @saved="onCardSaved"
       />
 
       <CardArtBatchModal
