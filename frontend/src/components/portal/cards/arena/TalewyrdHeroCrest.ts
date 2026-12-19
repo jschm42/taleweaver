@@ -77,6 +77,7 @@ export class TalewyrdHeroCrest extends Container {
     })
     this.sealsText.anchor.set(1, 0)
 
+    this.portraitMask.visible = false
     this.flash.alpha = 0
     this.addChild(
       this.bg,
@@ -132,6 +133,7 @@ export class TalewyrdHeroCrest extends Container {
       .clear()
       .roundRect(-this.crestWidth / 2, -this.crestHeight / 2, this.crestWidth, this.crestHeight, 12)
       .fill({ color })
+    this.portraitMask.visible = false
     this.flash.alpha = 0.65
     return this.flash
   }
@@ -140,18 +142,22 @@ export class TalewyrdHeroCrest extends Container {
     this.bgGradient?.destroy()
     this.bgGradient = null
     if (this.portrait) {
+      this.portrait.mask = null
       this.portrait.destroy()
       this.portrait = null
     }
+    this.portraitMask.visible = false
     super.destroy(options)
   }
 
   private async loadPortrait(url: string | null): Promise<void> {
     if (this.portrait) {
+      this.portrait.mask = null
       this.removeChild(this.portrait)
       this.portrait.destroy()
       this.portrait = null
     }
+    this.portraitMask.visible = false
     if (!url) {
       this.iconText.visible = true
       return
@@ -160,12 +166,15 @@ export class TalewyrdHeroCrest extends Container {
       const texture = await Assets.load<Texture>({ src: url, parser: 'texture' })
       if (this.destroyed || this.portraitUrl !== url || !texture) return
       const sprite = new Sprite(texture)
+      this.portraitMask.visible = true
       sprite.mask = this.portraitMask
       this.portrait = sprite
       this.addChildAt(sprite, this.getChildIndex(this.portraitMask))
       this.iconText.visible = false
       this.fitPortrait()
-    } catch {
+    } catch (err) {
+      console.warn('Talewyrd portrait load failed', url, err)
+      this.portraitMask.visible = false
       this.iconText.visible = true
     }
   }

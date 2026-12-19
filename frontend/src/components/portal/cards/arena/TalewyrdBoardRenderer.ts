@@ -1,5 +1,6 @@
 import {
   Application,
+  Assets,
   Container,
   FillGradient,
   Graphics,
@@ -61,6 +62,12 @@ export class TalewyrdBoardRenderer {
   }
 
   private async doInit(host: HTMLElement): Promise<boolean> {
+    // TaleWeaver's CSP forbids blob: workers, so load images via main-thread <img>.
+    Assets.setPreferences({
+      preferWorkers: false,
+      preferCreateImageBitmap: false,
+      crossOrigin: 'anonymous',
+    })
     try {
       await document.fonts?.load('18px Acme')
     } catch {

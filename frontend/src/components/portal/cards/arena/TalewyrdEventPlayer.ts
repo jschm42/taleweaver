@@ -8,6 +8,7 @@ import type { RolledDieSummary } from './types'
 const GHOST_HOLD_MS = 350
 
 export type BanterSpeakHandler = (line: string) => Promise<void>
+export type CardImageResolver = (cardId: string) => string | null
 
 /** Turns Talewyrd DuelLogEntry records into PixiJS animations and sound effects. */
 export class TalewyrdEventPlayer {
@@ -17,6 +18,7 @@ export class TalewyrdEventPlayer {
     private readonly renderer: TalewyrdBoardRenderer,
     private readonly speak: BanterSpeakHandler,
     private readonly sounds: CombatSoundPlayer,
+    private readonly resolveCardImage: CardImageResolver = () => null,
   ) {
     this.handlers = {
       start: () => this.onStart(),
@@ -102,12 +104,13 @@ export class TalewyrdEventPlayer {
     const kind = String(e.meta.card_kind || '')
     const name = String(e.meta.card_name || 'Card')
     if (kind === 'FIGHTER' && typeof e.meta.path === 'number') {
+      const cardId = String(e.meta.card_id || '')
       this.sounds.play('engage')
       await this.renderer.spawnFighter({
         uid: String(e.meta.uid || `${s}-${e.meta.path}`),
-        cardId: String(e.meta.card_id || ''),
+        cardId,
         name,
-        imageUrl: null,
+        imageUrl: cardId ? this.resolveCardImage(cardId) : null,
         path: e.meta.path,
         side: s,
         might: Number(e.meta.might || 0),

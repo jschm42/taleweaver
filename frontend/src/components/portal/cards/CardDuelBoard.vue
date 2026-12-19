@@ -10,6 +10,7 @@ import type {
   RolledDie,
 } from '@/types/cards'
 import { useConfirm } from '@/composables/useDialogs'
+import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import DiceBadge from '@/components/game/immersive/dice/DiceBadge.vue'
 import type { TalewyrdFighterData } from './arena/types'
 
@@ -118,6 +119,10 @@ watch(
 function onPlaying(val: boolean): void {
   arenaPlaying.value = val
   emit('playing', val)
+}
+
+function cardArtUrl(raw: string | null | undefined): string | null {
+  return raw && hasRenderableImagePath(raw) ? getImageUrl(raw) : null
 }
 
 function clearSelection(): void {
@@ -424,6 +429,16 @@ function submitRemark(): void {
               <Flame class="w-3 h-3" />{{ card.cost }}
             </span>
           </div>
+          <div
+            v-if="cardArtUrl(card.image_url)"
+            class="h-16 w-full rounded-md overflow-hidden border border-white/10 bg-slate-950/80"
+          >
+            <img
+              :src="cardArtUrl(card.image_url)!"
+              :alt="card.name"
+              class="w-full h-full object-cover"
+            />
+          </div>
           <p class="text-[11px] text-slate-300 leading-snug line-clamp-2 flex-1">
             {{ card.rules_text }}
           </p>
@@ -483,6 +498,16 @@ function submitRemark(): void {
         class="fixed z-[260] pointer-events-none max-w-[230px] rounded-xl border border-amber-300/35 bg-slate-950/95 p-2.5 shadow-2xl text-xs text-slate-200 space-y-1"
         :style="{ left: `${hoverInfo.x}px`, top: `${hoverInfo.y}px` }"
       >
+        <div
+          v-if="cardArtUrl(hoverCardDef.image_url)"
+          class="w-full aspect-[3/2] rounded-lg overflow-hidden border border-white/10 bg-slate-900 mb-1"
+        >
+          <img
+            :src="cardArtUrl(hoverCardDef.image_url)!"
+            :alt="hoverInfo.fighter.name"
+            class="w-full h-full object-cover"
+          />
+        </div>
         <div class="font-bold text-white">{{ hoverInfo.fighter.name }}</div>
         <div class="text-amber-300 font-semibold">
           Might {{ hoverInfo.fighter.might + hoverInfo.fighter.mightBonus }} &middot;

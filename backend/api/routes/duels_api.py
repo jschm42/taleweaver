@@ -281,6 +281,15 @@ async def create_duel(
     return _duel_response(duel, state)
 
 
+async def _refresh_catalog_art(db: AsyncSession, user: User, state: MatchState) -> None:
+    latest = await build_user_card_catalog(db, user)
+    for cid, card in state.card_catalog.items():
+        fresh = latest.get(cid)
+        if fresh is not None:
+            card.image_url = fresh.image_url
+            card.image_style = fresh.image_style
+
+
 @router.get("/{duel_id}")
 async def get_duel(
     duel_id: str,
@@ -289,6 +298,7 @@ async def get_duel(
 ) -> dict[str, Any]:
     duel = await owned_duel(db, duel_id, current_user)
     state = MatchState.model_validate(duel.state_json)
+    await _refresh_catalog_art(db, current_user, state)
     return _duel_response(duel, state)
 
 
@@ -335,6 +345,7 @@ async def apply_duel_action(
         append_log(state, "banter", line, DuelSide.OPPONENT)
         state.last_banter_round = state.round_number
 
+    await _refresh_catalog_art(db, current_user, state)
     _sync_duel_status(duel, state)
     await db.commit()
     await db.refresh(duel)
@@ -369,6 +380,7 @@ async def send_duel_remark(
         seed=state.seed + len(state.log),
     )
     append_log(state, "banter", reply, DuelSide.OPPONENT)
+    await _refresh_catalog_art(db, current_user, state)
     duel.state_json = state.model_dump(mode="json")
     await db.commit()
     await db.refresh(duel)

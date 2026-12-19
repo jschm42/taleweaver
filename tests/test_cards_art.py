@@ -222,3 +222,79 @@ async def test_deck_image_generation_job_deduplicates_skips_and_overwrites(
         assert mock_gen.await_count == 2
     assert job3["completed"] == 2
     assert not old_cinder_file.exists()
+
+
+@pytest.mark.asyncio
+async def test_active_duel_refreshes_newly_generated_deck_art(client: AsyncClient, tmp_path):
+    # Arrange: enable Talewyrd + T2I, clone starter deck, create opponent, start duel BEFORE art
+    await _configure_server(talewyrd_enabled=True, with_t2i=True)
+    user_id, headers = await _auth_headers("art_duel_refresh_user")
+    clone = await client.post("/api/decks/from-starter/STARTER_EMBER_QUICK", headers=headers)
+    assert clone.status_code == 201
+    deck_id = clone.json()["id"]
+
+    char_resp = await client.post(
+        "/api/characters",
+        json={"sheet": {"name": "Kaelen Ash", "role": "Rival"}},
+        headers=headers,
+    )
+    assert char_resp.status_code == 201
+    char_id = char_resp.json()["id"]
+
+    with patch(
+        "backend.api.routes.duels_api.generate_opponent_line",
+        new=AsyncMock(return_value="Show me your cards!"),
+    ):
+        duel_resp = await client.post(
+            "/api/duels",
+            json={
+                "player_deck_id": deck_id,
+                "opponent_character_id": char_id,
+                "opponent_deck_mode": "starter",
+                "opponent_deck_id": "STARTER_BASTION_QUICK",
+                "variant": "quick",
+            },
+            headers=headers,
+        )
+    assert duel_resp.status_code == 201
+    duel_data = duel_resp.json()
+    duel_id = duel_data["id"]
+    initial_hand_ids = [card["id"] for card in duel_data["match"]["you"]["hand"]]
+    assert all(card["image_url"] is None for card in duel_data["match"]["you"]["hand"])
+
+    counter = {"n": 0}
+
+    async def fake_generate(**kwargs):
+        counter["n"] += 1
+        rel = f"decks/{user_id}/duel_card_{counter['n']}.png"
+        full = tmp_path / rel
+        full.parent.mkdir(parents=True, exist_ok=True)
+        full.write_bytes(_png())
+        return f"/data/{rel}"
+
+    # Act: generate artwork for the deck while the duel is already active
+    with patch(
+        "backend.api.routes.deck_art_api.MediaEngine.generate_entity_image",
+        new=AsyncMock(side_effect=fake_generate),
+    ):
+        start_resp = await client.post(
+            f"/api/decks/{deck_id}/generate-images",
+            json={"image_style": "Dark Ink", "quality": "simple", "overwrite_existing": False},
+            headers=headers,
+        )
+        assert start_resp.status_code == 202
+        job = await _wait_for_job(client, deck_id, headers)
+    assert job["status"] == "completed"
+    assert job["completed"] == job["total"]
+
+    # Assert: GET /api/duels/{duel_id} refreshes both card_catalog and hand image_url
+    refreshed = await client.get(f"/api/duels/{duel_id}", headers=headers)
+    assert refreshed.status_code == 200
+    match = refreshed.json()["match"]
+    for cid in initial_hand_ids:
+        assert match["card_catalog"][cid]["image_url"].startswith(f"/data/decks/{user_id}/")
+        assert match["card_catalog"][cid]["image_style"] == "Dark Ink"
+    assert all(
+        card["image_url"] and card["image_url"].startswith(f"/data/decks/{user_id}/")
+        for card in match["you"]["hand"]
+    )

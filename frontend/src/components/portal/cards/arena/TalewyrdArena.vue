@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { applySkinColors } from '@/components/game/combat/arena/palette'
 import { CombatSounds } from '@/components/game/combat/combatSounds'
+import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import type { DuelLogEntry, DuelSide, DuelView, FighterInstance, RolledDie } from '@/types/cards'
 import { TalewyrdBoardRenderer } from './TalewyrdBoardRenderer'
 import { TalewyrdEventPlayer } from './TalewyrdEventPlayer'
@@ -44,6 +45,14 @@ function canFighterAttack(f: FighterInstance | null): boolean {
   )
 }
 
+function resolveImageUrl(raw: string | null | undefined): string | null {
+  return raw && hasRenderableImagePath(raw) ? getImageUrl(raw) : null
+}
+
+function resolveCardImage(cardId: string): string | null {
+  return resolveImageUrl(props.duel.match.card_catalog[cardId]?.image_url)
+}
+
 function toFighterData(
   f: FighterInstance | null,
   side: DuelSide,
@@ -58,7 +67,7 @@ function toFighterData(
     uid: f.uid,
     cardId: f.card_id,
     name: f.name,
-    imageUrl: cardDef?.image_url ?? null,
+    imageUrl: resolveImageUrl(cardDef?.image_url),
     path: f.path,
     side,
     might: f.might,
@@ -94,7 +103,7 @@ function buildSnapshot(): TalewyrdBoardSnapshot {
     opponentHero: {
       side: 'opponent',
       name: props.duel.opponent_name,
-      portraitUrl: props.duel.opponent_portrait,
+      portraitUrl: resolveImageUrl(props.duel.opponent_portrait),
       vitality: m.opponent.vitality,
       maxVitality: m.opponent.max_vitality,
       ember: m.opponent.ember,
@@ -181,7 +190,15 @@ function onLogChange(): void {
 
 watch(() => props.duel.match.log.length, onLogChange)
 watch(
-  () => [props.summonHighlight, props.selectedDie, props.duel.match.you.ember, props.duel.match.you.paths],
+  () => [
+    props.duel.id,
+    props.summonHighlight,
+    props.selectedDie,
+    props.duel.match.you.ember,
+    props.duel.match.you.paths,
+    props.duel.match.opponent.paths,
+    props.duel.match.card_catalog,
+  ],
   () => {
     if (ready && !playing) renderer?.sync(buildSnapshot(), true)
   },
@@ -203,7 +220,7 @@ onMounted(async () => {
     onLogChange()
     return
   }
-  player = new TalewyrdEventPlayer(renderer, speak, sounds)
+  player = new TalewyrdEventPlayer(renderer, speak, sounds, resolveCardImage)
   ready = true
   applySpeed()
   const logs = props.duel.match.log

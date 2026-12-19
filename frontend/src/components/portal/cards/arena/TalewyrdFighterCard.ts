@@ -111,6 +111,7 @@ export class TalewyrdFighterCard extends Container {
         blendMode: 'add',
       }),
     ]
+    this.artMask.visible = false
     this.flash.alpha = 0
 
     this.addChild(
@@ -175,6 +176,7 @@ export class TalewyrdFighterCard extends Container {
     const hw = this.cardWidth / 2
     const hh = this.cardHeight / 2
     this.flash.clear().roundRect(-hw, -hh, this.cardWidth, this.cardHeight, RADIUS).fill({ color })
+    this.artMask.visible = false
     this.flash.alpha = 0.85
     return this.flash
   }
@@ -194,19 +196,23 @@ export class TalewyrdFighterCard extends Container {
     this.frameGradient?.destroy()
     this.frameGradient = null
     if (this.artSprite) {
+      this.artSprite.mask = null
       this.artSprite.destroy()
       this.artSprite = null
     }
+    this.artMask.visible = false
     super.destroy(options)
   }
 
   private async loadArt(url: string | null): Promise<void> {
     if (this.artSprite) {
+      this.artSprite.mask = null
       this.removeChild(this.artSprite)
       // Preserve Assets-cached texture; destroy only the Sprite node.
       this.artSprite.destroy()
       this.artSprite = null
     }
+    this.artMask.visible = false
     if (!url) {
       this.placeholder.visible = true
       return
@@ -215,12 +221,15 @@ export class TalewyrdFighterCard extends Container {
       const texture = await Assets.load<Texture>({ src: url, parser: 'texture' })
       if (this.destroyed || this.artUrl !== url || !texture) return
       const sprite = new Sprite(texture)
+      this.artMask.visible = true
       sprite.mask = this.artMask
       this.artSprite = sprite
       this.addChildAt(sprite, this.getChildIndex(this.artMask))
       this.placeholder.visible = false
       this.fitArt()
-    } catch {
+    } catch (err) {
+      console.warn('Talewyrd card art load failed', url, err)
+      this.artMask.visible = false
       this.placeholder.visible = true
     }
   }
