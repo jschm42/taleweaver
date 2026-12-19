@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Copy, Download, Pencil, Plus, Trash2 } from 'lucide-vue-next'
+import type { LibraryUpdate } from '@/types/cardLibrary'
 import type { CardCatalogItem, UserDeckRecord } from '@/types/cards'
 import { cardsService } from '@/services/cardsService'
 import { useConfirm } from '@/composables/useDialogs'
@@ -13,15 +14,18 @@ import UiModal from '@/components/ui/UiModal.vue'
 import UiSection from '@/components/ui/UiSection.vue'
 import CardAbilityBadge from '@/components/cards/CardAbilityBadge.vue'
 import CardTile from '@/components/cards/CardTile.vue'
+import LibraryUpdateNotice from '@/components/cards/library/LibraryUpdateNotice.vue'
 
 const props = defineProps<{
   item: CardCatalogItem | null
   decks: UserDeckRecord[]
+  update?: LibraryUpdate | null
 }>()
 
 const emit = defineEmits<{
   (e: 'close'): void
   (e: 'updated'): void
+  (e: 'viewUpdate', update: LibraryUpdate): void
   (e: 'edit', item: CardCatalogItem): void
   (e: 'duplicate', item: CardCatalogItem): void
   (e: 'export', item: CardCatalogItem): void
@@ -124,6 +128,7 @@ async function deleteCurrentCard(): Promise<void> {
       </div>
 
       <div class="space-y-5">
+        <LibraryUpdateNotice v-if="update" :update="update" @view="emit('viewUpdate', update)" />
         <UiSection title="Card info">
           <div class="flex flex-wrap gap-2">
             <UiBadge tone="neutral">Set: {{ item.definition.set_id }}</UiBadge>

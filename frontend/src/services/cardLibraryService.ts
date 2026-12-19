@@ -4,6 +4,7 @@ import type {
   CardLibraryCatalog,
   LibraryInstallAnswer,
   LibraryPackageDetails,
+  LibraryUpdates,
 } from '@/types/cardLibrary'
 import type { LibrarySourcesResponse } from '@/types/adventureLibrary'
 
@@ -36,6 +37,10 @@ export const cardLibraryService = {
     return cardsRequest(`/cards/library/package?${query({ source, id })}`, {
       timeoutMs: CATALOG_TIMEOUT_MS,
     })
+  },
+  /** Newer releases of installed decks and cards, from every source. */
+  fetchUpdates(): Promise<LibraryUpdates> {
+    return cardsRequest('/cards/library/updates', { timeoutMs: CATALOG_TIMEOUT_MS })
   },
   install(source: string, id: string): Promise<LibraryInstallAnswer> {
     return cardsRequest('/cards/library/install', {

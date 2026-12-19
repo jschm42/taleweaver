@@ -76,6 +76,29 @@ export interface LibraryPackageDetails {
   } | null
 }
 
+/** A newer release of an installed deck or card; `id` is its id in the collection. */
+export interface LibraryUpdate {
+  id: string
+  source_id: string
+  package_id: string
+  title: string
+  version: string
+  installed_version: string
+  /** The player changed it since it was installed. */
+  edited: boolean
+}
+
+export interface LibraryUpdates {
+  decks: LibraryUpdate[]
+  cards: LibraryUpdate[]
+}
+
+/** A package the library dialog opens right away. */
+export interface LibraryTarget {
+  source_id: string
+  package_id: string
+}
+
 /** Either the package is installed, or the player has to confirm the plan first. */
 export type LibraryInstallAnswer =
   | { result: ImportResult; plan: null }

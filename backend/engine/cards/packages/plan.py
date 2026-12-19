@@ -178,6 +178,16 @@ def local_deck_hash(row: UserCardDeck, catalog: dict[str, CardDefinition]) -> st
     )
 
 
+def is_card_edited(row: UserCard, catalog: dict[str, CardDefinition]) -> bool:
+    """Whether the player changed an installed card; their own cards count as edited."""
+    card = catalog.get(row.card_id)
+    return card is None or row.source_hash != card_hash(card, file_digest(card.image_url))
+
+
+def is_deck_edited(row: UserCardDeck, catalog: dict[str, CardDefinition]) -> bool:
+    return row.source_hash != local_deck_hash(row, catalog)
+
+
 def _incoming_deck_hash(package: LoadedPackage, deck: PackageDeck, ids: dict[str, str]) -> str:
     detail: Optional[str] = None
     if deck.cover_source == "image" and package.cover:

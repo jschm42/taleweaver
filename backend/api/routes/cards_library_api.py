@@ -3,6 +3,7 @@
 * ``GET /cards/library/sources``: the sources and the default.
 * ``GET /cards/library/catalog`` / ``POST /cards/library/refresh``: the packages of one source.
 * ``GET /cards/library/package``: every card of one package, without downloading its artwork.
+* ``GET /cards/library/updates``: installed decks and cards with a newer release.
 * ``POST /cards/library/install``: installs a package, or returns an import plan when the player
   has something to decide (confirmed with ``POST /cards/import/{import_id}``).
 
@@ -35,6 +36,7 @@ from backend.services.card_library.details import load_outline, outline_view
 from backend.services.card_library.models import CardLibrary, CardLibraryEntry
 from backend.services.card_library.owned import Owned, load_owned
 from backend.services.card_library.source_access import CardSources, load_card_sources
+from backend.services.card_library.updates import find_updates, load_libraries
 from backend.services.library_core.remote_index import LibraryError
 
 router = APIRouter(prefix="/library")
@@ -165,6 +167,21 @@ async def refresh_catalog(
 ) -> dict[str, Any]:
     """The catalog without the cache."""
     return await _catalog(db, current_user, source, force_refresh=True)
+
+
+@router.get("/updates")
+async def get_updates(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """``{decks, cards}`` with a newer release in any source. Nothing is installed."""
+    owned = await load_owned(db, current_user.id)
+    if not owned.cards and not owned.decks:
+        return {"decks": [], "cards": []}
+    sources = await load_card_sources(db)
+    own = await own_collection(db, current_user)
+    libraries = await load_libraries(sources)
+    return await run_in_threadpool(find_updates, libraries, sources, owned, own)
 
 
 @router.get("/package")

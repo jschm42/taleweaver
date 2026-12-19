@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import Any, Optional
 
 import uuid6
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,9 +18,11 @@ from backend.api.routes.cards_access import (
     require_talewyrd_enabled,
     user_deck_rows,
 )
+from backend.api.routes.cards_import_flow import own_collection
 from backend.api.routes.deck_cover_api import DeckCoverChoice, apply_deck_cover, drop_cover_file
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
+from backend.engine.cards.art import remove_card_art
 from backend.engine.cards.base_set import DICE_PRESETS, STARTER_DECKS
 from backend.engine.cards.deck_cover import deck_cover
 from backend.engine.cards.models import (
@@ -30,9 +33,11 @@ from backend.engine.cards.models import (
     RulesVariant,
     default_dice_bag,
 )
+from backend.engine.cards.packages.cleanup import unused_cards
 from backend.engine.cards.validation import validate_deck
 from backend.models.card_duel import CardDuel
 from backend.models.user import User
+from backend.models.user_card import UserCard
 from backend.models.user_card_deck import UserCardDeck
 from backend.models.user_character import UserCharacter
 
@@ -277,9 +282,32 @@ async def update_deck(
     return _serialize_deck(row, catalog, stats_map)
 
 
+async def _unused_cards(db: AsyncSession, row: UserCardDeck, user: User) -> list[UserCard]:
+    own = await own_collection(db, user)
+    return await run_in_threadpool(unused_cards, row, own)
+
+
+@router.get("/{deck_id}/unused-cards")
+async def get_unused_cards(
+    deck_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Installed cards that no deck would use any more without this one."""
+    row = await owned_deck(db, deck_id, current_user)
+    cards = await _unused_cards(db, row, current_user)
+    return {
+        "cards": [
+            {"id": card.card_id, "name": (card.definition or {}).get("name") or card.card_id}
+            for card in cards
+        ]
+    }
+
+
 @router.delete("/{deck_id}", status_code=204)
 async def delete_deck(
     deck_id: str,
+    remove_cards: bool = Query(default=False, description="Also delete its unused cards"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> None:
@@ -292,7 +320,13 @@ async def delete_deck(
     )
     for char in chars.scalars():
         char.favorite_deck_id = None
+    user_id = current_user.id
     cover_url = row.cover_image_url
-    await db.delete(row)
+    cards = await _unused_cards(db, row, current_user) if remove_cards else []
+    art = [card.image_url for card in cards if card.image_url]
+    for item in (row, *cards):
+        await db.delete(item)
     await db.commit()
     drop_cover_file(current_user, cover_url)
+    for url in art:
+        remove_card_art(user_id, url)

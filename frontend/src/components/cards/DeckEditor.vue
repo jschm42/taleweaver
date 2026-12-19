@@ -10,7 +10,6 @@ import type {
 } from '@/types/cards'
 import { cardsService } from '@/services/cardsService'
 import { cloneValue, useDraft } from '@/composables/useDraft'
-import { useConfirm } from '@/composables/useDialogs'
 import { useToast } from '@/composables/useToast'
 import { coverChoice, validCoverChoice } from '@/utils/deckCover'
 import UiBadge from '@/components/ui/UiBadge.vue'
@@ -26,6 +25,7 @@ import CardTile from '@/components/cards/CardTile.vue'
 import DeckArtPanel from '@/components/cards/DeckArtPanel.vue'
 import DeckCoverPanel from '@/components/cards/DeckCoverPanel.vue'
 import DeckCurveCharts from '@/components/cards/DeckCurveCharts.vue'
+import DeckDeleteModal from '@/components/cards/DeckDeleteModal.vue'
 
 const props = defineProps<{
   deck: UserDeckRecord
@@ -41,7 +41,7 @@ const emit = defineEmits<{
   (e: 'export'): void
 }>()
 
-const confirm = useConfirm()
+const deleteOpen = ref(false)
 const toast = useToast()
 
 const { draft, isDirty, changedCount, isSaving, reset, commit } = useDraft(() => ({
@@ -206,23 +206,6 @@ async function save(): Promise<void> {
     toast.error(err instanceof Error ? err.message : 'Failed to save deck.')
   }
 }
-
-async function remove(): Promise<void> {
-  const ok = await confirm({
-    title: 'Delete deck',
-    message: `Delete "${props.deck.name}"? Characters using it as their favourite deck will be cleared.`,
-    confirmLabel: 'Delete',
-    danger: true,
-  })
-  if (!ok) return
-  try {
-    await cardsService.deleteDeck(props.deck.id)
-    toast.success('Deck deleted.')
-    emit('deleted', props.deck.id)
-  } catch (err: unknown) {
-    toast.error(err instanceof Error ? err.message : 'Failed to delete deck.')
-  }
-}
 </script>
 
 <template>
@@ -243,7 +226,7 @@ async function remove(): Promise<void> {
           >
             Export
           </UiButton>
-          <UiButton variant="ghost" size="sm" :icon="Trash2" @click="remove">Delete</UiButton>
+          <UiButton variant="ghost" size="sm" :icon="Trash2" @click="deleteOpen = true">Delete</UiButton>
         </div>
       </template>
 
@@ -415,5 +398,7 @@ async function remove(): Promise<void> {
       @save="save"
       @discard="reset"
     />
+
+    <DeckDeleteModal v-model:open="deleteOpen" :deck="deck" @deleted="emit('deleted', $event)" />
   </div>
 </template>

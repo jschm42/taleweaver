@@ -33,6 +33,8 @@ import ExperimentalNotice from '@/components/cards/ExperimentalNotice.vue'
 import CardLibraryModal from '@/components/cards/library/CardLibraryModal.vue'
 import PackageExportModal from '@/components/cards/transfer/PackageExportModal.vue'
 import PackageImportModal from '@/components/cards/transfer/PackageImportModal.vue'
+import { useCardUpdates } from '@/composables/useCardUpdates'
+import type { LibraryTarget } from '@/types/cardLibrary'
 import type { ImportResult } from '@/types/cardPackages'
 
 type ViewMode = 'grid-sm' | 'grid-md' | 'grid-lg' | 'table'
@@ -56,6 +58,15 @@ const artJob = useCardArtJob(refreshCards)
 const importOpen = ref(false)
 const libraryOpen = ref(false)
 const exportOpen = ref(false)
+const { cardUpdates, loadUpdates } = useCardUpdates()
+const libraryTarget = ref<LibraryTarget | null>(null)
+
+/** The library dialog, on one package when an update mark opened it. */
+function openLibrary(target: LibraryTarget | null = null): void {
+  selectedCard.value = null
+  libraryTarget.value = target
+  libraryOpen.value = true
+}
 const exportCards = ref<CardCatalogItem[]>([])
 
 function readPrefs(): { filters: CardFilterState; viewMode: ViewMode; sortKey: CardSortKey; sortDir: 'asc' | 'desc' } {
@@ -238,6 +249,7 @@ async function loadAll(): Promise<void> {
     return
   }
   loading.value = true
+  void loadUpdates()
   try {
     const [cardRes, deckRes] = await Promise.all([
       cardsService.listCards(),
@@ -311,7 +323,7 @@ watch(
             v-if="configState.isTalewyrdEnabled"
             variant="secondary"
             :icon="Library"
-            @click="libraryOpen = true"
+            @click="openLibrary()"
           >
             Browse library
           </UiButton>
@@ -394,7 +406,10 @@ watch(
                 class="border-b border-wb-line last:border-b-0 hover:bg-wb-raised cursor-pointer"
                 @click="selectedCard = item"
               >
-                <td class="px-3 py-2.5 wb-label text-wb-text">{{ item.definition.name }}</td>
+                <td class="px-3 py-2.5 wb-label text-wb-text">
+                  {{ item.definition.name }}
+                  <UiBadge v-if="cardUpdates.has(item.id)" tone="info">Update</UiBadge>
+                </td>
                 <td class="px-3 py-2.5 wb-hint text-wb-muted">{{ item.definition.kind }}</td>
                 <td class="px-3 py-2.5 wb-label text-wb-accent">{{ item.definition.cost }}</td>
                 <td class="px-3 py-2.5 wb-hint text-wb-text">{{ item.definition.kind === 'FIGHTER' ? item.definition.might : '-' }}</td>
@@ -412,6 +427,7 @@ watch(
             :key="item.id"
             :card="item.definition"
             :size="tileSize"
+            :update-available="cardUpdates.has(item.id)"
             @click="selectedCard = item"
           />
         </div>
@@ -420,6 +436,8 @@ watch(
       <CardDetailModal
         :item="selectedCard"
         :decks="decks"
+        :update="cardUpdates.get(selectedCard?.id ?? '') ?? null"
+        @view-update="openLibrary"
         @close="selectedCard = null"
         @updated="loadAll"
         @edit="openEditDesigner"
@@ -435,7 +453,7 @@ watch(
         @saved="onCardSaved"
       />
 
-      <CardLibraryModal v-model:open="libraryOpen" initial-tab="cards" @installed="loadAll" />
+      <CardLibraryModal v-model:open="libraryOpen" initial-tab="cards" :target="libraryTarget" @installed="loadAll" />
       <PackageImportModal v-model:open="importOpen" @imported="onImported" />
       <PackageExportModal v-model:open="exportOpen" :cards="exportCards" />
 

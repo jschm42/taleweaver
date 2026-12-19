@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, Download, PackageOpen, RefreshCw, Swords } from 'lucide-vue-next'
-import type { LibraryPackageKind } from '@/types/cardLibrary'
+import type { LibraryPackageKind, LibraryTarget } from '@/types/cardLibrary'
 import type { ImportResult } from '@/types/cardPackages'
 import { useCardLibrary } from '@/composables/useCardLibrary'
 import { defaultLibraryFilters, filterPackages, packageLanguages } from '@/utils/cardLibrary'
@@ -24,7 +24,11 @@ import UiTabs from '@/components/ui/UiTabs.vue'
 /** Browses the card sources: the packages of a source, one package, and the install question. */
 const open = defineModel<boolean>('open', { required: true })
 
-const props = defineProps<{ initialTab: LibraryPackageKind }>()
+const props = defineProps<{
+  initialTab: LibraryPackageKind
+  /** Opens this package instead of the list, e.g. from an update mark. */
+  target?: LibraryTarget | null
+}>()
 const emit = defineEmits<{ installed: [result: ImportResult] }>()
 
 const router = useRouter()
@@ -59,7 +63,7 @@ watch(open, (isOpen) => {
   if (!isOpen) return
   tab.value = props.initialTab
   filters.value = defaultLibraryFilters()
-  void lib.start()
+  void lib.start(props.target)
 })
 
 function openDeck(deckId: string): void {
@@ -148,7 +152,7 @@ function playDuel(deckId: string): void {
             :tab="tab"
             :languages="packageLanguages(packages)"
           />
-          <div v-if="visible.length > 0" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div v-if="visible.length > 0" class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
             <LibraryPackageTile
               v-for="item in visible"
               :key="item.id"

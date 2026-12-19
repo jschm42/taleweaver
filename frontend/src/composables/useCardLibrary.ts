@@ -2,7 +2,12 @@ import { computed, ref } from 'vue'
 import { useLibrarySources } from '@/composables/useLibrarySources'
 import { cardLibraryService } from '@/services/cardLibraryService'
 import { cardPackageService } from '@/services/cardPackageService'
-import type { CardLibraryCatalog, LibraryPackage, LibraryPackageDetails } from '@/types/cardLibrary'
+import type {
+  CardLibraryCatalog,
+  LibraryPackage,
+  LibraryPackageDetails,
+  LibraryTarget,
+} from '@/types/cardLibrary'
 import type { ImportDecisions, ImportPlan, ImportResult } from '@/types/cardPackages'
 import { initialDecisions } from '@/utils/cardPackages'
 
@@ -58,13 +63,18 @@ export function useCardLibrary(onInstalled: (result: ImportResult) => void) {
     }
   }
 
-  async function start(): Promise<void> {
+  /** Loads the catalog; with a `target` its package opens at once. */
+  async function start(target: LibraryTarget | null = null): Promise<void> {
     closePackage()
     closePlan()
     finished.value = null
     loading.value = true
     await loadSources()
+    if (target) selectSource(target.source_id)
+    if (catalog.value?.source_id !== selectedSourceId.value) catalog.value = null
     await loadCatalog()
+    const wanted = catalog.value?.packages.find((item) => item.id === target?.package_id)
+    if (wanted) await openPackage(wanted)
   }
 
   async function changeSource(id: string): Promise<void> {

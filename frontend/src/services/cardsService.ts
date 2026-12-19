@@ -136,8 +136,16 @@ export const cardsService = {
       body: JSON.stringify(payload),
     })
   },
-  deleteDeck(deckId: string): Promise<void> {
-    return cardsRequest(`/decks/${encodeURIComponent(deckId)}`, { method: 'DELETE' })
+  /** Installed cards that no deck would use any more without this one. */
+  async unusedDeckCards(deckId: string): Promise<{ id: string; name: string }[]> {
+    const answer = await cardsRequest<{ cards: { id: string; name: string }[] }>(
+      `/decks/${encodeURIComponent(deckId)}/unused-cards`,
+    )
+    return answer.cards
+  },
+  deleteDeck(deckId: string, removeCards = false): Promise<void> {
+    const query = removeCards ? '?remove_cards=true' : ''
+    return cardsRequest(`/decks/${encodeURIComponent(deckId)}${query}`, { method: 'DELETE' })
   },
   suggestDeckCoverPrompt(subject: DeckCoverSubject): Promise<{ prompt: string }> {
     return cardsRequest('/decks/cover/suggest-prompt', { method: 'POST', body: JSON.stringify(subject) })

@@ -255,13 +255,18 @@ remembered per browser:
 | [ Decks 12 ] [ Card packs 30 ]        Search [____________]  |
 | Kind v   Rarity v   Variant v   Language v   [ ] Installed   |
 +--------------------------------------------------------------+
-| +-------+ Harbor Smugglers      | +-------+ Ember Court      |
-| | cover | Quick deck, 15 cards  | | cover | Standard, 30     |
-| |       | by Jane Doe   1.1.0   | |       | Update available |
-| +-------+ [Details] [Install]   | +-------+ [Details][Update]|
+| +----------------+   +----------------+                      |
+| |         Update |   |            12+ |                      |
+| |  cover image   |   |  cover image   |                      |
+| | Ember Court    |   | Harbor Smugg.. |                      |
+| | Standard, 30   |   | Quick, 15      |                      |
+| |[Details][Updat]|   |[Details][Inst.]|                      |
+| +----------------+   +----------------+                      |
 +--------------------------------------------------------------+
 ```
 
+- Packages and the decks in *My decks* are 2:3 tiles (`DeckTile.vue`): the cover fills the tile, and a
+  dark fade carries title, details and buttons, like on a card.
 - The search covers titles, teasers, authors and card names. *Kind* and *Rarity* find packages with at
   least one card that matches both.
 - **Details** show every card, dice, credits, license and size, and for decks the cost curve and kind
@@ -276,8 +281,13 @@ remembered per browser:
 - An update is offered when the listed version is higher than the installed one. Cards that did not
   change take over the new release, so the offer ends after one update.
 - Packages above the server's age rating are only counted, not listed, and cannot be installed.
-- Planned for L4: removing a deck offers to remove the cards that came with it and are used in no
-  other deck, and updates are also marked in *My cards* and *My decks*. They never install themselves.
+- *My decks* and *My cards* mark installed decks and cards that have a newer release in any source.
+  *View update* opens that package in the browser; updates never install themselves. The cards of a
+  deck are updated with the deck, so only the deck is marked. Cards get a
+  mark of their own when they belong to a completely installed card pack.
+  A deck or card the player changed is never overwritten, and the notice says so.
+- Deleting a deck offers to delete the installed cards that no other deck uses. The option is off by
+  default, names the cards, and never lists own cards, copies or cards the player changed.
 
 ## 6. Technical outline
 
@@ -307,6 +317,8 @@ a file have the origin `imported`, cards installed from a source `library`.
 | `GET /api/cards/library/catalog?source=` | Packages with install state. |
 | `POST /api/cards/library/refresh?source=` | The same without the cache. |
 | `GET /api/cards/library/package?source=&id=` | Every card of one package, with the deck's validation and dice. |
+| `GET /api/cards/library/updates` | Installed decks and cards with a newer release; a source that does not answer is left out. |
+| `GET /api/decks/{id}/unused-cards` | Installed cards only this deck uses; `DELETE /api/decks/{id}?remove_cards=true` deletes them too. |
 | `POST /api/cards/library/install` | `{source, id}`; answers `{result, plan}`: the finished install, or the import plan to confirm with `POST /api/cards/import/{import_id}`. |
 | `GET` / `PUT /api/settings/card-library` | Admin settings. |
 | `POST /api/settings/card-library/test` | `{url}`: loads an index and describes it (admins only). |
@@ -335,7 +347,7 @@ a file have the origin `imported`, cards installed from a source `library`.
 | **L1 Packages** (done) | `.cardz` / `.deckz` export and import with preview, `origin_id`, migration | M |
 | **L2 Repositories** (done) | `library_core` extraction, card index, admin section, `build_card_library.py` | M |
 | **L3 Browser** (done) | Dialog with decks and card packs, details, install | M |
-| **L4 Updates** | Update marks, local changes, removing unused cards, public repository with first decks | S |
+| **L4 Updates** (done) | Update marks, local changes, removing unused cards, public repository with a first test deck | S |
 | **L5 Booster packs** | Optional `booster` block, opening packs | M |
 
 L1 is useful alone: players can already swap files. L2 starts with a pure refactoring that the
@@ -350,5 +362,5 @@ The first and the license question are decided; the others are proposals.
 | May a `.cardz` hold several cards? | Yes (decided). Otherwise a set of 40 cards is 40 files, or needs a third format. |
 | Separate source list for cards? | Yes, as requested. A repository with both content types is entered in both lists. |
 | Who may install? | Every player, into their own collection. Nothing is shared on the server. |
-| Which license covers the built-in repository? | CC BY 4.0 for its cards and art (decided). Its `LICENSE` file is still AGPL-3.0 and has to be changed before the first deck is published. |
+| Which license covers the built-in repository? | CC BY 4.0 for its cards and art (decided). |
 | May players publish from the app? | Not in this concept. Publishing stays a pull request to a repository, where somebody reviews content and licenses. |

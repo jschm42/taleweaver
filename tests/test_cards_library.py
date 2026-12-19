@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import uuid
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -412,3 +413,108 @@ async def test_a_manifest_rated_higher_than_listed_is_refused(
 
     # Assert
     assert result.status_code == 403
+
+
+async def _confirmed_deck(client: AsyncClient) -> str:
+    """Installs the demo deck and returns its id in the collection."""
+    plan = (await _install(client))["plan"]
+    confirmed = await client.post(f"/api/cards/import/{plan['import_id']}", json={})
+    assert confirmed.status_code == 200, confirmed.text
+    return confirmed.json()["deck_id"]
+
+
+async def _updates(client: AsyncClient) -> dict[str, Any]:
+    result = await client.get(f"{LIBRARY}/updates")
+    assert result.status_code == 200, result.text
+    return result.json()
+
+
+async def test_updates_mark_decks_and_cards_of_packs(
+    browser: AsyncClient, repository: Path, tmp_path: Path
+):
+    # Arrange
+    pack_id = str(uuid.uuid4())
+    other = str(uuid.uuid4())
+    pack = _package("cards", origin_id=pack_id, title="Lanterns")
+    pack.cards[0] = replace(pack.cards[0], origin_id=other)
+    _publish(repository, tmp_path, pack, "cards")
+    assert await _updates(browser) == {"decks": [], "cards": []}
+    deck_id = await _confirmed_deck(browser)
+    # Its card id is taken by the card of the deck, so the player has to confirm the new one.
+    answer = await _install(browser, pack_id)
+    if answer["plan"]:
+        await browser.post(f"/api/cards/import/{answer['plan']['import_id']}", json={})
+    assert await _updates(browser) == {"decks": [], "cards": []}
+
+    # Act
+    _publish(repository, tmp_path, _package(release="1.1.0"))
+    newer = _package("cards", origin_id=pack_id, title="Lanterns", release="2.0.0")
+    newer.cards[0] = replace(newer.cards[0], origin_id=other)
+    _publish(repository, tmp_path, newer, "cards")
+    renamed = {"name": "My smugglers", "variant": "quick", "cards": [], "dice_bag": []}
+    before = await _updates(browser)
+    saved = await browser.put(f"/api/decks/{deck_id}", json=renamed)
+    after = await _updates(browser)
+
+    # Assert: the card of the deck is not listed on its own
+    assert saved.status_code == 200, saved.text
+    (deck,) = before["decks"]
+    assert (deck["id"], deck["package_id"], deck["source_id"]) == (deck_id, DECK_ID, "official")
+    assert (deck["installed_version"], deck["version"], deck["edited"]) == ("1.0.0", "1.1.0", False)
+    assert [(c["id"], c["version"]) for c in before["cards"]] == [("HARBOR_LANTERN_2", "2.0.0")]
+    assert after["decks"][0]["edited"] is True
+
+
+async def test_a_source_that_does_not_answer_has_no_updates(browser: AsyncClient, repository: Path):
+    # Arrange
+    await _confirmed_deck(browser)
+    (repository / "card-library.json").unlink()
+    catalog._CACHES.clear()
+    for copy in Path(settings.DATA_DIR).rglob("library_cache*.json"):
+        copy.unlink()
+
+    # Act & Assert
+    assert await _updates(browser) == {"decks": [], "cards": []}
+
+
+async def test_deleting_a_deck_can_remove_its_unused_cards(browser: AsyncClient):
+    # Arrange
+    deck_id = await _confirmed_deck(browser)
+
+    async def own_cards() -> list[dict[str, Any]]:
+        cards = (await browser.get("/api/cards")).json()["cards"]
+        return [card for card in cards if not card["readonly"]]
+
+    async def unused(target: str) -> list[str]:
+        result = await browser.get(f"/api/decks/{target}/unused-cards")
+        return [card["id"] for card in result.json()["cards"]]
+
+    second = {"name": "Second", "cards": [{"card_id": "HARBOR_LANTERN", "count": 1}]}
+    second_id = (await browser.post("/api/decks", json=second)).json()["id"]
+
+    # Act & Assert: a card that another deck uses stays
+    assert await unused(deck_id) == []
+    url = f"/api/decks/{deck_id}"
+    assert (await browser.delete(url, params={"remove_cards": True})).status_code == 204
+    (card,) = await own_cards()
+    art = Path(settings.DATA_DIR) / card["definition"]["image_url"].removeprefix("/data/")
+    assert art.is_file()
+
+    # Now nothing else uses it.
+    assert await unused(second_id) == ["HARBOR_LANTERN"]
+    url = f"/api/decks/{second_id}"
+    assert (await browser.delete(url, params={"remove_cards": True})).status_code == 204
+    assert await own_cards() == [] and not art.exists()
+    assert (await browser.get(f"{url}/unused-cards")).status_code == 404
+
+
+async def test_a_changed_card_is_never_an_unused_card(browser: AsyncClient):
+    # Arrange
+    deck_id = await _confirmed_deck(browser)
+    changed = {"name": "My Lantern", "kind": "FIGHTER", "cost": 2, "might": 3, "endurance": 1}
+    saved = await browser.put("/api/cards/HARBOR_LANTERN", json=changed)
+    assert saved.status_code == 200, saved.text
+
+    # Act & Assert
+    result = await browser.get(f"/api/decks/{deck_id}/unused-cards")
+    assert result.json() == {"cards": []}

@@ -13,15 +13,17 @@ import WorkbenchNav, { type WorkbenchNavGroup } from '@/components/workbench/Wor
 import PageHeader from '@/components/workbench/PageHeader.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
-import UiCard from '@/components/ui/UiCard.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiSpinner from '@/components/ui/UiSpinner.vue'
-import DeckCoverThumb from '@/components/cards/DeckCoverThumb.vue'
+import DeckTile from '@/components/cards/DeckTile.vue'
 import DeckEditor from '@/components/cards/DeckEditor.vue'
 import ExperimentalNotice from '@/components/cards/ExperimentalNotice.vue'
 import CardLibraryModal from '@/components/cards/library/CardLibraryModal.vue'
 import PackageExportModal from '@/components/cards/transfer/PackageExportModal.vue'
 import PackageImportModal from '@/components/cards/transfer/PackageImportModal.vue'
+import LibraryUpdateNotice from '@/components/cards/library/LibraryUpdateNotice.vue'
+import { useCardUpdates } from '@/composables/useCardUpdates'
+import type { LibraryTarget } from '@/types/cardLibrary'
 import type { ImportResult } from '@/types/cardPackages'
 
 const props = defineProps<{ deckId?: string }>()
@@ -40,8 +42,18 @@ const styleOptions = ref<string[]>([])
 const importOpen = ref(false)
 const libraryOpen = ref(false)
 const exportOpen = ref(false)
+const { deckUpdates, loadUpdates } = useCardUpdates()
+const libraryTarget = ref<LibraryTarget | null>(null)
+
+/** The library dialog, on one package when an update mark opened it. */
+function openLibrary(target: LibraryTarget | null = null): void {
+  libraryTarget.value = target
+  libraryOpen.value = true
+}
 
 const currentDeck = computed(() => decks.value.find((d) => d.id === props.deckId) ?? null)
+
+const currentUpdate = computed(() => deckUpdates.value.get(props.deckId ?? '') ?? null)
 
 const currentCards = computed(() => {
   const ids = new Set(currentDeck.value?.cards.map((entry) => entry.card_id))
@@ -96,6 +108,7 @@ async function loadAll(): Promise<void> {
     return
   }
   loading.value = true
+  void loadUpdates()
   try {
     const [deckRes, cardRes] = await Promise.all([
       cardsService.listDecks(),
@@ -195,7 +208,7 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
             v-if="configState.isTalewyrdEnabled"
             variant="secondary"
             :icon="Library"
-            @click="libraryOpen = true"
+            @click="openLibrary()"
           >
             Browse library
           </UiButton>
@@ -230,18 +243,24 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
         <UiSpinner />
       </div>
 
-      <DeckEditor
-        v-else-if="currentDeck"
-        :key="currentDeck.id"
-        :deck="currentDeck"
-        :cards="cards"
-        :dice-presets="dicePresets"
-        :style-options="styleOptions"
-        @saved="onSaved"
-        @deleted="onDeleted"
-        @cards-updated="refreshCards"
-        @export="exportOpen = true"
-      />
+      <div v-else-if="currentDeck" class="space-y-6">
+        <LibraryUpdateNotice
+          v-if="currentUpdate"
+          :update="currentUpdate"
+          @view="openLibrary(currentUpdate)"
+        />
+        <DeckEditor
+          :key="currentDeck.id"
+          :deck="currentDeck"
+          :cards="cards"
+          :dice-presets="dicePresets"
+          :style-options="styleOptions"
+          @saved="onSaved"
+          @deleted="onDeleted"
+          @cards-updated="refreshCards"
+          @export="exportOpen = true"
+        />
+      </div>
 
       <UiEmptyState
         v-else-if="props.deckId"
@@ -263,71 +282,55 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
             title="No custom decks yet"
             description="Create a blank deck or copy one of the starter decks below."
           />
-          <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            <UiCard
+          <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            <DeckTile
               v-for="deck in decks"
               :key="deck.id"
               :title="deck.name"
-              class="cursor-pointer"
-              @click="open(deck.id)"
+              :cover-url="deck.cover.image_url"
+              clickable
+              @open="open(deck.id)"
             >
-              <template #actions>
+              <template #badges>
+                <UiBadge v-if="deckUpdates.has(deck.id)" tone="info">Update</UiBadge>
                 <UiBadge :tone="deck.validation.valid ? 'accent' : 'warn'">
                   {{ deck.validation.valid ? 'Valid' : 'Incomplete' }}
                 </UiBadge>
               </template>
-              <div class="flex gap-4">
-                <DeckCoverThumb :cover="deck.cover" />
-                <div class="min-w-0 space-y-2">
-                  <p v-if="deck.description" class="wb-body text-wb-muted line-clamp-2">
-                    {{ deck.description }}
-                  </p>
-                  <div class="flex flex-wrap items-center gap-2 wb-hint text-wb-muted">
-                    <span>{{ deck.variant }}</span>
-                    <span>&middot;</span>
-                    <span>{{ deck.validation.total_cards }}/{{ deck.validation.expected_cards }} cards</span>
-                    <span>&middot;</span>
-                    <span>{{ deck.stats.wins }}W / {{ deck.stats.losses }}L</span>
-                  </div>
-                </div>
-              </div>
-            </UiCard>
+              <p v-if="deck.description" class="wb-hint line-clamp-2">{{ deck.description }}</p>
+              <p class="wb-hint">
+                {{ deck.variant }} &middot;
+                {{ deck.validation.total_cards }}/{{ deck.validation.expected_cards }} cards &middot;
+                {{ deck.stats.wins }}W / {{ deck.stats.losses }}L
+              </p>
+            </DeckTile>
           </div>
         </div>
 
         <div class="space-y-3">
           <h2 class="wb-subheading text-wb-text">Starter decks</h2>
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <UiCard v-for="starter in starterDecks" :key="starter.id" :title="starter.name">
-              <template #actions>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            <DeckTile
+              v-for="starter in starterDecks"
+              :key="starter.id"
+              :title="starter.name"
+              :cover-url="starter.cover.image_url"
+            >
+              <template #badges>
                 <UiBadge tone="info">{{ starter.variant }}</UiBadge>
               </template>
-              <div class="space-y-3">
-                <div class="flex gap-3">
-                  <DeckCoverThumb v-if="starter.cover.image_url" :cover="starter.cover" />
-                  <p class="min-w-0 wb-hint text-wb-muted">{{ starter.description }}</p>
-                </div>
-                <div class="flex items-center justify-between">
-                  <span class="wb-hint text-wb-muted">
-                    {{ starter.stats.wins }}W / {{ starter.stats.losses }}L
-                  </span>
-                  <UiButton
-                    variant="secondary"
-                    size="sm"
-                    :icon="Copy"
-                    @click="copyStarter(starter.id)"
-                  >
-                    Copy to my decks
-                  </UiButton>
-                </div>
-              </div>
-            </UiCard>
+              <p class="wb-hint line-clamp-3">{{ starter.description }}</p>
+              <p class="wb-hint">{{ starter.stats.wins }}W / {{ starter.stats.losses }}L</p>
+              <template #actions>
+                <UiButton size="sm" :icon="Copy" @click="copyStarter(starter.id)">Copy to my decks</UiButton>
+              </template>
+            </DeckTile>
           </div>
         </div>
       </template>
 
       <PackageImportModal v-model:open="importOpen" @imported="onImported" />
-      <CardLibraryModal v-model:open="libraryOpen" initial-tab="deck" @installed="loadAll" />
+      <CardLibraryModal v-model:open="libraryOpen" initial-tab="deck" :target="libraryTarget" @installed="loadAll" />
       <PackageExportModal
         v-if="currentDeck"
         v-model:open="exportOpen"

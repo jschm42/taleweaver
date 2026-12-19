@@ -10,6 +10,8 @@ const props = withDefaults(
     card: CardDefinition
     size?: 'sm' | 'md' | 'lg'
     interactive?: boolean
+    /** A newer release is in one of the card sources. */
+    updateAvailable?: boolean
   }>(),
   { size: 'md', interactive: true },
 )
@@ -117,6 +119,7 @@ function formatKeyword(raw: string): string {
         <component :is="kindIcon" class="w-3.5 h-3.5 shrink-0" />
         <span>{{ kindLabel }}</span>
       </div>
+      <UiBadge v-if="updateAvailable" tone="info" class="ml-auto">Update</UiBadge>
       <span
         class="inline-flex items-center gap-0.5 rounded-md border border-wb-line bg-wb-canvas/85 text-wb-accent px-2 py-0.5 wb-label shrink-0"
         aria-label="Ember cost"
