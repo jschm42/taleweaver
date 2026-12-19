@@ -7,6 +7,7 @@ import { cardPackageService } from '@/services/cardPackageService'
 import { authState } from '@/store/auth'
 import { useToast } from '@/composables/useToast'
 import { restrictedCards } from '@/utils/cardPackages'
+import { AGE_RATING_OPTIONS } from '@/utils/contentRating'
 import { isLicenseUrl } from '@/utils/licensePresets'
 import CreditsFields from '@/components/cards/CreditsFields.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -15,6 +16,7 @@ import UiField from '@/components/ui/UiField.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiNotice from '@/components/ui/UiNotice.vue'
+import UiSelect from '@/components/ui/UiSelect.vue'
 import UiTextarea from '@/components/ui/UiTextarea.vue'
 
 /** Exports a deck as `.deckz`, or the chosen own cards as one `.cardz`. */
@@ -54,6 +56,7 @@ function startMeta(): PackageMeta {
   return {
     title: props.deck?.name ?? single?.name ?? '',
     description: '',
+    age_rating: null,
     release: props.deck?.release ?? single?.version ?? '1.0.0',
     author: credits.author || '',
     copyright: credits.copyright || '',
@@ -136,6 +139,14 @@ async function run(): Promise<void> {
           <UiInput v-model="meta.release" maxlength="32" :disabled="exporting" placeholder="1.0.0" />
         </UiField>
       </CreditsFields>
+      <UiField label="Age rating" hint="Online libraries hide packages without a rating by default.">
+        <UiSelect
+          v-model="meta.age_rating"
+          :options="AGE_RATING_OPTIONS"
+          :disabled="exporting"
+          placeholder="Not rated"
+        />
+      </UiField>
       <p class="wb-hint">These credits describe the {{ deck ? 'deck' : 'package' }}. Each card keeps its own.</p>
 
       <UiNotice v-if="restricted.length > 0" tone="warn">

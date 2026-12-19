@@ -40,6 +40,7 @@ from backend.api.routes import (
     auth_api,
     auth_settings_api,
     avatars,
+    card_library_settings_api,
     cards_api,
     catalog_defaults_api,
     config_api,
@@ -250,6 +251,7 @@ app.include_router(leaderboard_api.router, prefix="/api")
 app.include_router(api_keys_api.router, prefix="/api")
 app.include_router(mcp_settings_api.router, prefix="/api")
 app.include_router(library_settings_api.router, prefix="/api")
+app.include_router(card_library_settings_api.router, prefix="/api")
 app.include_router(auth_settings_api.router, prefix="/api")
 app.include_router(tts_api.router, prefix="/api")
 app.include_router(tts_stream_api.router, prefix="/api")

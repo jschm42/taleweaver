@@ -62,7 +62,7 @@ const { settings, builtin, isLoading, loadError, isDirty, changedCount, isSaving
           <UiToggle
             v-model="settings.allow_unrated"
             label="Allow unrated content"
-            description="Allow browsing and importing adventures and card packages that have no age rating."
+            description="Show unrated adventures and card packages in the libraries, and allow importing unrated adventures."
           />
         </div>
       </UiCard>

@@ -62,4 +62,37 @@ function sourceSettingsService<T extends SourceSettings>(path: string): SourceSe
   }
 }
 
+/** What the test of a card source found (`POST /api/settings/card-library/test`). */
+interface CardSourceTest {
+  name: string
+  decks: number
+  card_packs: number
+  skipped: number
+  rating_hidden: number
+}
+
+function testText(result: CardSourceTest): string {
+  const parts = [
+    `${result.decks} deck${result.decks === 1 ? '' : 's'}`,
+    `${result.card_packs} card pack${result.card_packs === 1 ? '' : 's'}`,
+  ]
+  if (result.skipped > 0) parts.push(`${result.skipped} broken and skipped`)
+  if (result.rating_hidden > 0) parts.push(`${result.rating_hidden} hidden by the age rating policy`)
+  return `Found${result.name ? ` "${result.name}"` : ''}: ${parts.join(', ')}.`
+}
+
+/** Admin settings for card sources (`/api/settings/card-library`). */
+export const cardLibrarySettingsService = {
+  ...sourceSettingsService<SourceSettings>('/settings/card-library'),
+  /** Loads the index below `url` and describes it; throws when it cannot be read. */
+  async test(url: string): Promise<string> {
+    const res = await apiFetch('/settings/card-library/test', {
+      method: 'POST',
+      includeJson: true,
+      body: JSON.stringify({ url }),
+    })
+    return testText(await readJson<CardSourceTest>(res))
+  },
+}
+
 export const librarySettingsService = sourceSettingsService<LibrarySettings>('/settings/library')

@@ -215,7 +215,7 @@ class RemoteIndexService[IndexT: BaseModel]:
     async def get_library(self, *, force_refresh: bool = False) -> IndexT:
         """Return the current index; raises :class:`LibraryError` only without any copy."""
         cache = self._cache()
-        cached = cache["library"]
+        cached: IndexT | None = cache["library"]
         age = time.monotonic() - cache["timestamp"]
         if cached is not None and not force_refresh and age < cache["ttl"]:
             return cached
@@ -250,7 +250,7 @@ class RemoteIndexService[IndexT: BaseModel]:
         Used where a remote fetch must not delay the response, e.g. the update badges of
         the "My Adventures" list. ``None`` when the library was never loaded.
         """
-        cached = self._cache()["library"]
+        cached: IndexT | None = self._cache()["library"]
         if cached is not None:
             return cached
         try:

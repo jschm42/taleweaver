@@ -1,6 +1,7 @@
 # Card Library: Discovering and Sharing Cards and Decks
 
-Status: **stage L1 (packages: export and import of files) implemented**; L2 to L5 are a concept. Extends [Talewyrd](talewyrd_card_game.md) stage K3 and
+Status: **stages L1 (packages: export and import of files) and L2 (repositories, admin sources,
+build script) implemented**; L3 to L5 are a concept. Extends [Talewyrd](talewyrd_card_game.md) stage K3 and
 replaces the `.twc` / `.twd` formats planned there.
 
 Players can browse cards and decks from online repositories and install them into *My cards* and
@@ -143,6 +144,7 @@ deck stays invalid for duels until the player fixes it.
   `.cardz`.
 - *My decks*: one saved deck as `.deckz`, from the deck editor.
 - Base set cards cannot be exported on their own.
+- The dialog asks for an age rating, because libraries hide unrated packages by default.
 - The export dialog pre-fills credits from the player's profile (`content_credits`) and warns when a
   contained card has a license such as "All rights reserved" and another author.
 
@@ -186,6 +188,7 @@ and imports it.
       "size_bytes": 2400000,
       "variant": "quick",
       "cards": [
+        { "name": "Ember Fox", "kind": "FIGHTER", "cost": 1, "rarity": "COMMON", "count": 2, "base": true },
         { "name": "Harbor Lantern", "kind": "FIGHTER", "cost": 2, "rarity": "UNCOMMON", "count": 2, "image": "assets/harbor_lantern.webp" }
       ],
       "files": ["talewyrd.json", "assets/cover.webp", "assets/harbor_lantern.webp"]
@@ -197,7 +200,31 @@ and imports it.
 `cards` is a short summary for filters and the cost curve, so the browser needs no extra requests.
 The index is capped at 2 MiB, like `library.json`. A broken entry is skipped, the others stay usable.
 
-`scripts/build_card_library.py` offers `unpack`, `build` and `check`, like `build_library.py`.
+Only `id`, `kind`, `slug`, `title`, `version` and `files` are required. `id` is the package's
+`origin_id`; a download whose manifest names another one is refused.
+
+### Building a repository
+
+`scripts/build_card_library.py` checks every package with the importer's own reader, so a repository
+that passes can be imported:
+
+```bash
+# Unpack exported files into decks/<slug>/ and cards/<slug>/ and rebuild the index
+poetry run python scripts/build_card_library.py unpack /path/to/my-cards \
+  ~/Downloads/*.deckz ~/Downloads/*.cardz --name "Community cards"
+
+# A newer version of a known package goes back into its folder
+poetry run python scripts/build_card_library.py unpack /path/to/my-cards \
+  ~/Downloads/harbor-smugglers.deckz --overwrite
+
+# After manual edits, and before publishing
+poetry run python scripts/build_card_library.py build /path/to/my-cards
+poetry run python scripts/build_card_library.py check /path/to/my-cards --strict
+```
+
+It warns about packages or cards without a license and packages without an age rating (`0`, `6`,
+`12`, `16`, `18`). Hosting works as described in
+[Hosting a custom adventure library](../custom-adventure-library.md#5-hosting-options).
 
 ## 4. Admin settings
 
@@ -205,7 +232,8 @@ The index is capped at 2 MiB, like `library.json`. A broken entry is skipped, th
 
 - add, rename, reorder and remove up to 20 sources; GitHub page addresses are accepted,
 - show or hide the built-in source and pick the default source,
-- a **Test** button that loads the index and reports the number of packages and skipped entries.
+- a **Test** button that loads the index, also before saving, and reports the number of decks and card
+  packs, broken entries and packages the age rating policy hides.
 
 The age rating policy is **shared** with adventures. It is a rule of the server, and two settings for
 it would sooner or later differ. The built-in source comes from
@@ -269,6 +297,7 @@ a file have the origin `imported`; L2 adds `library`.
 | `POST /api/cards/library/refresh?source=` | The same without the cache. |
 | `POST /api/cards/library/install` | `{source, id}`; answers with a preview when decisions are needed. |
 | `GET` / `PUT /api/settings/card-library` | Admin settings. |
+| `POST /api/settings/card-library/test` | `{url}`: loads an index and describes it (admins only). |
 
 `library`, `import` and `export` are fixed path segments and must be registered before
 `/api/cards/{card_id}`.
@@ -292,7 +321,7 @@ a file have the origin `imported`; L2 adds `library`.
 | Stage | Content | Effort |
 | --- | --- | --- |
 | **L1 Packages** (done) | `.cardz` / `.deckz` export and import with preview, `origin_id`, migration | M |
-| **L2 Repositories** | `library_core` extraction, card index, admin section, `build_card_library.py` | M |
+| **L2 Repositories** (done) | `library_core` extraction, card index, admin section, `build_card_library.py` | M |
 | **L3 Browser** | Dialog with decks and card packs, details, install | M |
 | **L4 Updates** | Update marks, local changes, removing unused cards, public repository with first decks | S |
 | **L5 Booster packs** | Optional `booster` block, opening packs | M |

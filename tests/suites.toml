@@ -397,6 +397,7 @@ sources = [
     "backend/api/routes/adventures/editing/hero_*.py",
     "backend/services/adventure_library/*",
     "backend/services/library_core/*",
+    "backend/services/library_origins.py",
     "backend/services/default_adventures.py",
     "scripts/build_library.py",
     "scripts/library_build_support.py",
@@ -577,6 +578,10 @@ tests = [
 ]
 sources = [
     "backend/engine/cards/*",
+    "backend/services/card_library/*",
+    "backend/services/library_core/*",
+    "backend/api/routes/card_library_settings_api.py",
+    "scripts/build_card_library.py",
     "backend/models/user_card*.py",
     "backend/models/card_duel.py",
     "backend/api/routes/cards_*.py",

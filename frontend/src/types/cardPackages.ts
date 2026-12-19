@@ -20,6 +20,8 @@ export interface PackageMeta extends ContentCreditFields {
   title: string
   description: string
   release: string
+  /** 0, 6, 12, 16 or 18; null = not rated. */
+  age_rating: number | null
 }
 
 export type ImportAction = 'add' | 'keep' | 'update' | 'copy'
@@ -52,7 +54,6 @@ export interface ImportPlan {
   package: PackageMeta & {
     origin_id: string
     language: string
-    age_rating: number | null
     content_warnings: string[]
   }
   cover: string | null

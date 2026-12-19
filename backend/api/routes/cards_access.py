@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.core.database import get_db
 from backend.core.global_settings import read_server_settings
 from backend.engine.cards.base_set import BASE_SET_CARDS
+from backend.engine.cards.feature import is_talewyrd_enabled
 from backend.engine.cards.models import (
     CardDefinition,
     DeckDefinition,
@@ -33,8 +34,7 @@ logger = logging.getLogger(__name__)
 async def require_talewyrd_enabled(db: AsyncSession = Depends(get_db)) -> None:
     """Reject Talewyrd API calls while the experimental feature switch is disabled."""
     server = await read_server_settings(db)
-    enabled = bool((server.game_settings or {}).get("talewyrd_enabled"))
-    if not enabled:
+    if not is_talewyrd_enabled(server.game_settings):
         raise HTTPException(
             status_code=403,
             detail="Talewyrd is currently disabled in server settings.",

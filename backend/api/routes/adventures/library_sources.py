@@ -15,8 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.models.user import User
-from backend.services.adventure_library.index_csp import image_origins
-from backend.services.adventure_library.source_access import library_settings, load_sources
+from backend.services.adventure_library.source_access import load_sources
+from backend.services.library_origins import library_image_origins
 
 router = APIRouter(tags=["Adventures"])
 
@@ -35,9 +35,9 @@ async def get_library_sources(
 
 @router.get("/library/image-origins")
 async def get_library_image_origins(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
-    """Origins the portal's image CSP must allow for library covers.
+    """Origins the portal's image CSP must allow for library covers (adventures and cards).
 
     No sign-in: the Vite dev server reads it while serving ``index.html``, before anyone is
     signed in. The same origins are public in every served ``index.html`` anyway.
     """
-    return {"origins": image_origins(await library_settings(db))}
+    return {"origins": await library_image_origins(db)}

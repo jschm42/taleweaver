@@ -1,0 +1,265 @@
+"""Card repositories: index, package download, admin sources and the build script."""
+
+from __future__ import annotations
+
+import io
+import json
+import uuid
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from httpx import AsyncClient
+from PIL import Image
+
+from backend.api.routes import card_library_settings_api as settings_routes
+from backend.core.config import settings
+from backend.engine.cards.base_set import BASE_SET_CARDS
+from backend.engine.cards.card_content import CardContent, card_from_content
+from backend.engine.cards.models import RulesVariant, default_dice_bag
+from backend.engine.cards.packages.content import LoadedCard, LoadedPackage, PackageImage
+from backend.engine.cards.packages.schema import (
+    PackageDeck,
+    PackageDeckEntry,
+    PackageDie,
+    PackageError,
+    PackageInfo,
+)
+from backend.engine.cards.packages.writer import write_package
+from backend.services.card_library import catalog
+from backend.services.card_library.catalog import (
+    CardLibraryService,
+    download_package,
+    parse_card_library,
+)
+from backend.services.library_core.remote_index import LibraryError
+from scripts import build_card_library as script
+from scripts.library_build_support import LibraryBuildError
+from tests.conftest import TestSessionLocal
+from tests.server_settings_helpers import seed_server_settings
+
+BASE = "https://cards.example.org/repo"
+ADMIN = "/api/settings/card-library"
+BASE_CARD = next(iter(BASE_SET_CARDS))
+DECK_ID = "6f0c2b1e-0d0f-4a57-9c39-0f5a3c1d7e21"
+
+
+@pytest.fixture(autouse=True)
+def _isolated(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setattr(settings, "CARD_LIBRARY_URL", BASE)
+    catalog._CACHES.clear()
+    yield
+    catalog._CACHES.clear()
+
+
+def _image() -> PackageImage:
+    buffer = io.BytesIO()
+    Image.new("RGB", (40, 60), (200, 120, 40)).save(buffer, format="PNG")
+    return PackageImage(buffer.getvalue(), "png")
+
+
+def _package(kind: str = "deck", **info: Any) -> LoadedPackage:
+    content = CardContent(
+        name="Harbor Lantern", kind="FIGHTER", cost=2, might=2, endurance=2, license="CC BY 4.0"
+    )
+    card = card_from_content(content, "HARBOR_LANTERN", origin="imported")
+    meta = {"title": "Harbor Smugglers", "license": "CC BY 4.0", "age_rating": 12} | info
+    deck = PackageDeck(
+        variant=RulesVariant.QUICK,
+        cards=[
+            PackageDeckEntry(card_id=BASE_CARD, count=1, base=True),
+            PackageDeckEntry(card_id="HARBOR_LANTERN", count=2),
+        ],
+        dice_bag=[PackageDie.model_validate(die.model_dump()) for die in default_dice_bag()],
+    )
+    return LoadedPackage(
+        kind="deck" if kind == "deck" else "cards",
+        info=PackageInfo(**{"origin_id": DECK_ID} | meta),
+        cards=[LoadedCard(str(uuid.uuid5(uuid.NAMESPACE_OID, "lantern")), card, _image())],
+        deck=deck if kind == "deck" else None,
+        cover=_image(),
+    )
+
+
+def _archive(tmp_path: Path, package: LoadedPackage, name: str) -> Path:
+    path = tmp_path / name
+    path.write_bytes(write_package(package))
+    return path
+
+
+@pytest.fixture
+def repository(tmp_path: Path) -> Path:
+    """A built repository with one deck and one card pack."""
+    root = tmp_path / "repo"
+    pack = _package("cards", origin_id=str(uuid.uuid4()), title="Harbor Town", age_rating=18)
+    archives = [
+        _archive(tmp_path, _package(), "deck.deckz"),
+        _archive(tmp_path, pack, "pack.cardz"),
+    ]
+    args = ["unpack", str(root), *map(str, archives), "--name", "Test cards"]
+    assert script.main(args) == 0
+    return root
+
+
+def _service(root: Path) -> CardLibraryService:
+    """Serves ``root`` as the built-in source."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        path = root / str(request.url).removeprefix(BASE + "/")
+        return (
+            httpx.Response(200, content=path.read_bytes())
+            if path.is_file()
+            else (httpx.Response(404))
+        )
+
+    return CardLibraryService(httpx.AsyncClient(transport=httpx.MockTransport(answer)))
+
+
+async def test_repository_round_trip(repository: Path):
+    # Act
+    service = _service(repository)
+    library = await service.get_library()
+    deck = service.resolve_entry(library, DECK_ID)
+    data, package = await download_package(deck, service)
+
+    # Assert: the index describes both packages
+    assert library.name == "Test cards" and library.skipped == 0
+    assert [(e.kind, e.folder) for e in library.packages] == [
+        ("deck", "decks/harbor-smugglers"),
+        ("cards", "cards/harbor-town"),
+    ]
+    assert [(c.name, c.count, c.base) for c in deck.cards] == [
+        (BASE_SET_CARDS[BASE_CARD].name, 1, True),
+        ("Harbor Lantern", 2, False),
+    ]
+    assert service.url(deck.folder, deck.cover) == f"{BASE}/decks/harbor-smugglers/assets/cover.png"
+    # and the download is the importable package
+    assert package.kind == "deck" and package.cards[0].card.name == "Harbor Lantern"
+    assert data[:2] == b"PK"
+
+
+async def test_download_refuses_a_package_that_is_not_the_listed_one(repository: Path):
+    # Arrange
+    service = _service(repository)
+    entry = (await service.get_library()).packages[0]
+    path = repository / "decks/harbor-smugglers/talewyrd.json"
+    path.write_text(path.read_text(encoding="utf-8").replace(DECK_ID, str(uuid.uuid4())))
+
+    # Act & Assert
+    with pytest.raises(PackageError, match="does not match"):
+        await download_package(entry, service)
+    path.unlink()
+    with pytest.raises(LibraryError, match="404"):
+        await download_package(entry, service)
+
+
+def test_broken_entries_are_skipped_and_counted(repository: Path):
+    # Arrange
+    payload = json.loads((repository / "card-library.json").read_text(encoding="utf-8"))
+    good = payload["packages"][0]
+    other = {**good, "id": str(uuid.uuid4())}
+    payload["packages"] += [
+        good,
+        {**other, "files": ["talewyrd.json", "../secret"]},
+        {**other, "slug": "../up"},
+        {**other, "id": "no-uuid"},
+        "text",
+    ]
+
+    # Act
+    library = parse_card_library(payload)
+
+    # Assert
+    assert len(library.packages) == 2 and library.skipped == 5
+
+
+def test_check_finds_outdated_missing_and_unused_files(repository: Path):
+    # Arrange
+    assert script.main(["check", str(repository), "--strict"]) == 0
+    deck = repository / "decks/harbor-smugglers"
+    (deck / "assets/extra.png").write_bytes(_image().data)
+    manifest = json.loads((deck / "talewyrd.json").read_text(encoding="utf-8"))
+    manifest["package"]["release"] = "2.0.0"
+    (deck / "talewyrd.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    # Act & Assert
+    report, count = script.check_library(repository)
+    assert count == 2
+    assert report.errors == ["harbor-smugglers: entry is outdated; run build"]
+    assert "unused file 'assets/extra.png'" in report.warnings[0]
+    script.build_library(repository)
+    assert script.check_library(repository)[0].errors == []
+    (deck / "assets/cover.png").unlink()
+    assert "assets/cover.png" in script.check_library(repository)[0].errors[0]
+
+
+def test_unpack_updates_a_known_package_in_its_folder(repository: Path, tmp_path: Path):
+    # Arrange
+    newer = _archive(tmp_path, _package(title="Renamed", release="1.1.0"), "new.deckz")
+
+    # Act & Assert
+    with pytest.raises(LibraryBuildError, match="--overwrite"):
+        script.unpack_packages(repository, [newer])
+    assert script.unpack_packages(repository, [newer], overwrite=True) == ["decks/harbor-smugglers"]
+    document, _ = script.build_library(repository)
+    assert document["name"] == "Test cards"
+    assert (document["packages"][0]["title"], document["packages"][0]["version"]) == (
+        "Renamed",
+        "1.1.0",
+    )
+
+
+async def _enable(**values: Any) -> None:
+    async with TestSessionLocal() as db:
+        await seed_server_settings(db, game_settings={"talewyrd_enabled": True}, **values)
+        await db.commit()
+
+
+async def test_admin_saves_sources_and_the_csp_allows_them(auth_client: AsyncClient):
+    # Arrange
+    assert (await auth_client.get(ADMIN)).status_code == 403  # Talewyrd is off
+    await _enable()
+
+    # Act
+    payload = {
+        "default_source_id": "server:club",
+        "sources": [{"id": "club", "name": "Club", "url": "https://github.com/club/cards"}],
+    }
+    saved = await auth_client.put(ADMIN, json=payload)
+    loaded = (await auth_client.get(ADMIN)).json()
+    origins = (await auth_client.get("/api/adventures/library/image-origins")).json()["origins"]
+
+    # Assert
+    assert saved.status_code == 200, saved.text
+    assert loaded["builtin"]["url"] == BASE
+    assert loaded["sources"][0]["url"] == "https://raw.githubusercontent.com/club/cards/main"
+    assert "https://cards.example.org" in origins
+    bad = await auth_client.put(ADMIN, json={**payload, "default_source_id": "server:gone"})
+    assert bad.status_code == 422
+
+
+async def test_source_test_reports_the_index(auth_client: AsyncClient, monkeypatch, repository):
+    # Arrange
+    await _enable(library_settings={"max_age_rating": 12})
+    monkeypatch.setattr(settings_routes, "_make_service", lambda source: _service(repository))
+
+    # Act
+    result = await auth_client.post(f"{ADMIN}/test", json={"url": BASE})
+
+    # Assert
+    assert result.json() == {
+        "name": "Test cards",
+        "decks": 1,
+        "card_packs": 1,
+        "skipped": 0,
+        "rating_hidden": 1,
+    }
+    assert catalog._CACHES == {}
+    assert (
+        await auth_client.post(f"{ADMIN}/test", json={"url": "http://x.org"})
+    ).status_code == 422
+    (repository / "card-library.json").unlink()
+    failed = await auth_client.post(f"{ADMIN}/test", json={"url": BASE})
+    assert failed.status_code == 502 and "404" in failed.json()["detail"]

@@ -5,20 +5,21 @@
 import { computed, type ComputedRef, type WritableComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  AudioLines, Bot, Brain, Feather, FlaskConical, Image, KeyRound, Library, Lock, Mic, Music, Palette, Plug, ScrollText,
+  AudioLines, Bot, Brain, Feather, FlaskConical, Image, KeyRound, Layers, Library, Lock, Mic, Music, Palette, Plug, ScrollText,
   Users, UsersRound,
 } from 'lucide-vue-next'
 import type { WorkbenchNavGroup } from '@/components/workbench/WorkbenchNav.vue'
 import { settingsService } from '@/services/settingsService'
 import { userService } from '@/services/userService'
 import { catalogService } from '@/services/catalogService'
+import { configState } from '@/store/config'
 
 export type AdminSection =
   | 'keys' | 'llm' | 'play-agent' | 't2i' | 'tts' | 'voice-map' | 'stt' | 'audio' | 'styles' | 'tones' | 'voices'
-  | 'library' | 'users' | 'auth' | 'mcp' | 'experimental'
+  | 'library' | 'card-library' | 'users' | 'auth' | 'mcp' | 'experimental'
 
 const SECTIONS: AdminSection[] = [
-  'keys', 'llm', 'play-agent', 't2i', 'tts', 'voice-map', 'stt', 'audio', 'styles', 'tones', 'voices', 'library', 'users', 'auth', 'mcp', 'experimental',
+  'keys', 'llm', 'play-agent', 't2i', 'tts', 'voice-map', 'stt', 'audio', 'styles', 'tones', 'voices', 'library', 'card-library', 'users', 'auth', 'mcp', 'experimental',
 ]
 
 export interface AdminNavigation {
@@ -88,6 +89,7 @@ export function useAdminNavigation(): AdminNavigation {
         { id: 'tones', label: 'Narrative tones', icon: Feather, badge: catalogService.toneCatalog.value.length },
         { id: 'voices', label: 'Narrator personas', icon: ScrollText },
         { id: 'library', label: 'Adventure sources', icon: Library },
+        ...(configState.isTalewyrdEnabled ? [{ id: 'card-library', label: 'Card sources', icon: Layers }] : []),
       ],
     },
     {

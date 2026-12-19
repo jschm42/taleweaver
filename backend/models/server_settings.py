@@ -51,3 +51,6 @@ class ServerSettings(Base, TimestampMixin):
     # Adventure library sources (built-in switch, default source, admin sources, whether
     # players may add their own); see backend/services/adventure_library/sources.py.
     library_settings: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    # Card sources; see backend/services/card_library/source_access.py. The age rating policy
+    # in library_settings applies to card packages too.
+    card_library_settings: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
