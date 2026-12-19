@@ -426,6 +426,8 @@ def _normalize_game_settings(game_settings: Optional[dict]) -> dict:
     }
     if "whisper_model" not in normalized:
         normalized["whisper_model"] = "tiny"
+    if "talewyrd_enabled" not in normalized:
+        normalized["talewyrd_enabled"] = False
     return normalized
 
 
@@ -594,7 +596,8 @@ class T2ISettingsPayload(ComfySettings):
 
 
 class GameSettingsPayload(BaseModel):
-    whisper_model: str = "tiny"
+    whisper_model: Optional[str] = None
+    talewyrd_enabled: Optional[bool] = None
 
 
 class TTSSettingsPayload(BaseModel):
@@ -1386,10 +1389,11 @@ async def update_game_settings(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_admin),
 ):
-    """Updates the general game preferences."""
+    """Updates the general game preferences (merging partial payloads cleanly)."""
     server = await get_server_settings_for_update(db)
-
-    server.game_settings = shared_game_settings(payload.model_dump())
+    merged = _normalize_game_settings(server.game_settings)
+    merged.update(payload.model_dump(exclude_none=True))
+    server.game_settings = shared_game_settings(merged)
     await db.commit()
     return {"status": "success", "message": "Game settings updated."}
 

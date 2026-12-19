@@ -1,6 +1,6 @@
 # Talewyrd: Card and Dice Game
 
-Status: concept, not implemented. A side project; it is not part of [ROADMAP.md](../../ROADMAP.md). The out-of-game stages (K1 to K3) ship as an **experimental** feature.
+Status: **K1 (rules core) and K2 (portal duel, My cards, manual My decks, experimental toggle) implemented**; K3 to K6 planned. A side project; it is not part of [ROADMAP.md](../../ROADMAP.md). The out-of-game stages (K1 to K3) ship as an **experimental** feature (off by default under Admin console → Experimental).
 
 Talewyrd is TaleWeaver's own collectible card and dice game. Players build decks by hand or generate them (with card art in a chosen image style), and later play them against NPCs inside adventures. The first playable stage is a duel dialog in the portal, outside any adventure.
 

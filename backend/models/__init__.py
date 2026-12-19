@@ -4,6 +4,7 @@ from .adventure_template import AdventureTemplate
 from .ai_fix_cache import AIFixCache
 from .avatar import Avatar
 from .base import Base
+from .card_duel import CardDuel
 from .chat import ChatMessage
 from .external_identity import ExternalIdentity
 from .game_session import GameSession
@@ -15,6 +16,8 @@ from .oauth_session import ExternalAuthState, OAuthAuthorizationCode, OAuthToken
 from .session_checkpoint import SessionCheckpoint
 from .session_state import SessionState
 from .user import User
+from .user_card import UserCard
+from .user_card_deck import UserCardDeck
 from .user_character import UserCharacter
 from .user_music import UserMusicProfile, UserMusicTrack
 from .validation_run import ValidationRun
@@ -26,6 +29,7 @@ __all__ = [
     "AIFixCache",
     "Avatar",
     "Base",
+    "CardDuel",
     "ChatMessage",
     "ExternalIdentity",
     "GameSession",
@@ -39,6 +43,8 @@ __all__ = [
     "SessionCheckpoint",
     "SessionState",
     "User",
+    "UserCard",
+    "UserCardDeck",
     "UserCharacter",
     "UserMusicProfile",
     "UserMusicTrack",

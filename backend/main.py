@@ -20,6 +20,7 @@ from starlette.responses import Response
 # Import all models so SQLAlchemy metadata registers them before create_all
 import backend.models.adventure_template
 import backend.models.avatar
+import backend.models.card_duel
 import backend.models.chat
 import backend.models.external_identity
 import backend.models.game_session
@@ -29,6 +30,8 @@ import backend.models.oauth_key
 import backend.models.oauth_session
 import backend.models.session_state
 import backend.models.user
+import backend.models.user_card
+import backend.models.user_card_deck
 import backend.models.world_map
 from backend.api.routes import (
     adventures,
@@ -37,9 +40,12 @@ from backend.api.routes import (
     auth_api,
     auth_settings_api,
     avatars,
+    cards_api,
     catalog_defaults_api,
     config_api,
     data,
+    decks_api,
+    duels_api,
     leaderboard_api,
     library_settings_api,
     map_api,
@@ -233,6 +239,9 @@ app.include_router(adventures.router, prefix="/api")
 app.include_router(avatars.router, prefix="/api")
 app.include_router(user_characters.router, prefix="/api")
 app.include_router(user_music.router, prefix="/api")
+app.include_router(cards_api.router, prefix="/api")
+app.include_router(decks_api.router, prefix="/api")
+app.include_router(duels_api.router, prefix="/api")
 app.include_router(data.router, prefix="/api")
 app.include_router(map_api.router, prefix="/api")
 app.include_router(auth_api.router, prefix="/api")

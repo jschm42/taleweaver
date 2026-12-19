@@ -1,0 +1,144 @@
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { Plus } from 'lucide-vue-next'
+import type { CardCatalogItem, UserDeckRecord } from '@/types/cards'
+import { cardsService } from '@/services/cardsService'
+import { useToast } from '@/composables/useToast'
+import UiBadge from '@/components/ui/UiBadge.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiCheckbox from '@/components/ui/UiCheckbox.vue'
+import UiModal from '@/components/ui/UiModal.vue'
+import UiSection from '@/components/ui/UiSection.vue'
+import CardTile from '@/components/cards/CardTile.vue'
+
+const props = defineProps<{
+  item: CardCatalogItem | null
+  decks: UserDeckRecord[]
+}>()
+
+const emit = defineEmits<{
+  (e: 'close'): void
+  (e: 'updated'): void
+}>()
+
+const toast = useToast()
+const selectedDeckIds = ref<string[]>([])
+const isAdding = ref(false)
+
+watch(
+  () => props.item,
+  () => {
+    selectedDeckIds.value = []
+  },
+)
+
+function toggleDeck(deckId: string, checked: boolean): void {
+  if (checked) {
+    selectedDeckIds.value = [...new Set([...selectedDeckIds.value, deckId])]
+  } else {
+    selectedDeckIds.value = selectedDeckIds.value.filter((id) => id !== deckId)
+  }
+}
+
+async function addToSelectedDecks(): Promise<void> {
+  if (!props.item || selectedDeckIds.value.length === 0) return
+  isAdding.value = true
+  try {
+    const res = await cardsService.addCardToDecks(props.item.id, selectedDeckIds.value)
+    const added = res.results.filter((r) => r.added).length
+    const skipped = res.results.filter((r) => !r.added)
+    if (added > 0) {
+      toast.success(`Added to ${added} deck${added === 1 ? '' : 's'}.`)
+    }
+    for (const s of skipped) {
+      toast.error(`${s.deck_name}: ${s.reason || 'Could not add card.'}`)
+    }
+    selectedDeckIds.value = []
+    emit('updated')
+  } catch (err: unknown) {
+    toast.error(err instanceof Error ? err.message : 'Failed to add card to decks.')
+  } finally {
+    isAdding.value = false
+  }
+}
+</script>
+
+<template>
+  <UiModal
+    :open="Boolean(item)"
+    :title="item?.definition.name || 'Card details'"
+    size="lg"
+    @close="emit('close')"
+  >
+    <div v-if="item" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="space-y-3">
+        <CardTile :card="item.definition" size="lg" :interactive="false" />
+        <p v-if="item.definition.flavor" class="wb-body italic text-wb-muted">
+          &ldquo;{{ item.definition.flavor }}&rdquo;
+        </p>
+      </div>
+
+      <div class="space-y-5">
+        <UiSection title="Card info">
+          <div class="flex flex-wrap gap-2">
+            <UiBadge tone="neutral">Set: {{ item.definition.set_id }}</UiBadge>
+            <UiBadge tone="neutral">Origin: {{ item.definition.origin }}</UiBadge>
+            <UiBadge v-if="item.readonly" tone="info">Read-only base card</UiBadge>
+            <UiBadge :tone="item.budget.over_budget ? 'warn' : 'accent'">
+              Budget: {{ item.budget.used }} / {{ item.budget.budget }}
+            </UiBadge>
+          </div>
+          <div v-if="item.definition.abilities.length > 0" class="mt-3 space-y-2">
+            <div
+              v-for="(ab, idx) in item.definition.abilities"
+              :key="idx"
+              class="rounded-md border border-wb-line bg-wb-canvas p-2 wb-mono text-wb-text"
+            >
+              {{ ab.trigger }} &rarr; {{ ab.effect }} ({{ ab.target }}, {{ ab.amount }})
+              <span v-if="ab.die_min != null"> &middot; die &ge; {{ ab.die_min }}</span>
+              <span v-if="ab.die_exact != null"> &middot; die = {{ ab.die_exact }}</span>
+              <span v-if="ab.pair"> &middot; pair</span>
+            </div>
+          </div>
+        </UiSection>
+
+        <UiSection title="Used in decks">
+          <div v-if="item.used_in_decks.length === 0" class="wb-hint text-wb-muted">
+            Not included in any of your decks yet.
+          </div>
+          <div v-else class="flex flex-wrap gap-2">
+            <UiBadge v-for="d in item.used_in_decks" :key="d.id" tone="accent">
+              {{ d.name }}
+            </UiBadge>
+          </div>
+        </UiSection>
+
+        <UiSection title="Add to decks">
+          <div v-if="decks.length === 0" class="wb-hint text-wb-muted">
+            Create a deck in &ldquo;My decks&rdquo; first to add cards directly.
+          </div>
+          <div v-else class="space-y-2">
+            <div class="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+              <UiCheckbox
+                v-for="deck in decks"
+                :key="deck.id"
+                :model-value="selectedDeckIds.includes(deck.id)"
+                :label="`${deck.name} (${deck.validation.total_cards}/${deck.validation.expected_cards})`"
+                @update:model-value="(val) => toggleDeck(deck.id, Boolean(val))"
+              />
+            </div>
+            <UiButton
+              size="sm"
+              :icon="Plus"
+              :disabled="selectedDeckIds.length === 0"
+              :loading="isAdding"
+              @click="addToSelectedDecks"
+            >
+              Add copy to selected
+            </UiButton>
+          </div>
+        </UiSection>
+      </div>
+    </div>
+  </UiModal>
+</template>

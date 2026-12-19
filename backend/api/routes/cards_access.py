@@ -1,0 +1,87 @@
+"""Access guards, feature toggle check, and card catalog helpers for Talewyrd routes."""
+
+from __future__ import annotations
+
+import logging
+
+from fastapi import Depends, HTTPException
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.core.database import get_db
+from backend.core.global_settings import read_server_settings
+from backend.engine.cards.base_set import BASE_SET_CARDS
+from backend.engine.cards.models import CardDefinition
+from backend.models.card_duel import CardDuel
+from backend.models.user import User
+from backend.models.user_card import UserCard
+from backend.models.user_card_deck import UserCardDeck
+
+logger = logging.getLogger(__name__)
+
+
+async def require_talewyrd_enabled(db: AsyncSession = Depends(get_db)) -> None:
+    """Reject Talewyrd API calls while the experimental feature switch is disabled."""
+    server = await read_server_settings(db)
+    enabled = bool((server.game_settings or {}).get("talewyrd_enabled"))
+    if not enabled:
+        raise HTTPException(
+            status_code=403,
+            detail="Talewyrd is currently disabled in server settings.",
+        )
+
+
+async def owned_deck(db: AsyncSession, deck_id: str, user: User) -> UserCardDeck:
+    """Return a deck owned by ``user`` or raise 404."""
+    result = await db.execute(
+        select(UserCardDeck).where(UserCardDeck.id == deck_id, UserCardDeck.user_id == user.id)
+    )
+    deck = result.scalars().first()
+    if not deck:
+        raise HTTPException(status_code=404, detail="Deck not found.")
+    return deck
+
+
+async def owned_duel(db: AsyncSession, duel_id: str, user: User) -> CardDuel:
+    """Return a duel owned by ``user`` or raise 404."""
+    result = await db.execute(
+        select(CardDuel).where(CardDuel.id == duel_id, CardDuel.user_id == user.id)
+    )
+    duel = result.scalars().first()
+    if not duel:
+        raise HTTPException(status_code=404, detail="Duel not found.")
+    return duel
+
+
+async def build_user_card_catalog(db: AsyncSession, user: User) -> dict[str, CardDefinition]:
+    """Merge the read-only Talewyrd Core base set with the user's own cards."""
+    catalog: dict[str, CardDefinition] = {
+        cid: card.model_copy(deep=True) for cid, card in BASE_SET_CARDS.items()
+    }
+    result = await db.execute(select(UserCard).where(UserCard.user_id == user.id))
+    for row in result.scalars():
+        try:
+            card = CardDefinition.model_validate(
+                {
+                    **(row.definition or {}),
+                    "id": row.card_id,
+                    "origin": row.origin or "own",
+                    "set_id": row.set_label or (row.definition or {}).get("set_id") or "OWN",
+                    "image_style": row.image_style,
+                    "image_url": row.image_url,
+                }
+            )
+        except Exception as exc:
+            logger.warning("Skipping invalid user card '%s': %s", row.card_id, exc)
+            continue
+        catalog[card.id] = card
+    return catalog
+
+
+async def user_deck_rows(db: AsyncSession, user: User) -> list[UserCardDeck]:
+    result = await db.execute(
+        select(UserCardDeck)
+        .where(UserCardDeck.user_id == user.id)
+        .order_by(UserCardDeck.updated_at.desc())
+    )
+    return list(result.scalars())

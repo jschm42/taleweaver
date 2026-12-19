@@ -1,0 +1,276 @@
+"""Talewyrd 'My decks' endpoints (K2: manual deck builder, starter cloning, live validation)."""
+
+from __future__ import annotations
+
+from typing import Any, Optional
+
+import uuid6
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.api.routes.cards_access import (
+    build_user_card_catalog,
+    owned_deck,
+    require_talewyrd_enabled,
+    user_deck_rows,
+)
+from backend.core.auth import get_current_user
+from backend.core.database import get_db
+from backend.engine.cards.base_set import DICE_PRESETS, STARTER_DECKS
+from backend.engine.cards.models import (
+    CardDefinition,
+    DeckDefinition,
+    DeckEntry,
+    DieDefinition,
+    RulesVariant,
+    default_dice_bag,
+)
+from backend.engine.cards.validation import validate_deck
+from backend.models.card_duel import CardDuel
+from backend.models.user import User
+from backend.models.user_card_deck import UserCardDeck
+from backend.models.user_character import UserCharacter
+
+router = APIRouter(
+    prefix="/decks",
+    tags=["Talewyrd Decks"],
+    dependencies=[Depends(require_talewyrd_enabled)],
+)
+
+
+class DeckEntryPayload(BaseModel):
+    card_id: str = Field(min_length=1, max_length=80)
+    count: int = Field(ge=1, le=10)
+
+
+class DeckWritePayload(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: Optional[str] = Field(default="", max_length=500)
+    variant: RulesVariant = RulesVariant.STANDARD
+    image_style: Optional[str] = Field(default=None, max_length=200)
+    cards: list[DeckEntryPayload] = Field(default_factory=list, max_length=60)
+    dice_bag: list[DieDefinition] = Field(default_factory=default_dice_bag, max_length=5)
+
+
+def _deck_def_from_row(row: UserCardDeck) -> DeckDefinition:
+    entries = [DeckEntry.model_validate(e) for e in (row.cards or [])]
+    dice = [DieDefinition.model_validate(d) for d in (row.dice_bag or [])] or default_dice_bag()
+    return DeckDefinition(
+        id=row.id,
+        name=row.name,
+        description=row.description or "",
+        variant=RulesVariant(row.variant or RulesVariant.STANDARD.value),
+        cards=entries,
+        dice_bag=dice,
+        style=row.image_style,
+    )
+
+
+async def _deck_duel_stats(db: AsyncSession, user: User) -> dict[str, dict[str, int]]:
+    result = await db.execute(
+        select(CardDuel.player_deck_id, CardDuel.status).where(
+            CardDuel.user_id == user.id,
+            CardDuel.status.in_(["won", "lost"]),
+        )
+    )
+    stats: dict[str, dict[str, int]] = {}
+    for deck_id, status in result.all():
+        if not deck_id:
+            continue
+        bucket = stats.setdefault(deck_id, {"wins": 0, "losses": 0})
+        if status == "won":
+            bucket["wins"] += 1
+        elif status == "lost":
+            bucket["losses"] += 1
+    return stats
+
+
+def _serialize_deck(
+    row: UserCardDeck,
+    catalog: dict[str, CardDefinition],
+    stats_map: dict[str, dict[str, int]],
+) -> dict[str, Any]:
+    deck_def = _deck_def_from_row(row)
+    validation = validate_deck(deck_def, catalog)
+    return {
+        "id": row.id,
+        "name": row.name,
+        "description": row.description or "",
+        "variant": deck_def.variant.value,
+        "image_style": row.image_style,
+        "cards": [e.model_dump() for e in deck_def.cards],
+        "dice_bag": [d.model_dump() for d in deck_def.dice_bag],
+        "is_starter": False,
+        "validation": validation.model_dump(),
+        "stats": stats_map.get(row.id, {"wins": 0, "losses": 0}),
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+    }
+
+
+def _serialize_starter(
+    deck_def: DeckDefinition,
+    catalog: dict[str, CardDefinition],
+    stats_map: dict[str, dict[str, int]],
+) -> dict[str, Any]:
+    validation = validate_deck(deck_def, catalog)
+    return {
+        "id": deck_def.id,
+        "name": deck_def.name,
+        "description": deck_def.description,
+        "variant": deck_def.variant.value,
+        "image_style": deck_def.style,
+        "cards": [e.model_dump() for e in deck_def.cards],
+        "dice_bag": [d.model_dump() for d in deck_def.dice_bag],
+        "is_starter": True,
+        "validation": validation.model_dump(),
+        "stats": stats_map.get(deck_def.id, {"wins": 0, "losses": 0}),
+        "updated_at": None,
+    }
+
+
+def _ensure_known_cards(
+    entries: list[DeckEntryPayload], catalog: dict[str, CardDefinition]
+) -> None:
+    unknown = [e.card_id for e in entries if e.card_id not in catalog]
+    if unknown:
+        raise HTTPException(status_code=400, detail=f"Unknown card(s): {', '.join(unknown)}.")
+
+
+@router.get("")
+async def list_decks(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    catalog = await build_user_card_catalog(db, current_user)
+    rows = await user_deck_rows(db, current_user)
+    stats_map = await _deck_duel_stats(db, current_user)
+    return {
+        "decks": [_serialize_deck(row, catalog, stats_map) for row in rows],
+        "starter_decks": [
+            _serialize_starter(deck, catalog, stats_map) for deck in STARTER_DECKS.values()
+        ],
+        "dice_presets": [die.model_dump() for die in DICE_PRESETS],
+    }
+
+
+@router.post("/validate")
+async def validate_deck_draft(
+    payload: DeckWritePayload,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    catalog = await build_user_card_catalog(db, current_user)
+    deck_def = DeckDefinition(
+        id="draft",
+        name=payload.name.strip() or "Draft",
+        description=payload.description or "",
+        variant=payload.variant,
+        cards=[DeckEntry(card_id=e.card_id, count=e.count) for e in payload.cards],
+        dice_bag=payload.dice_bag,
+    )
+    return validate_deck(deck_def, catalog).model_dump()
+
+
+@router.post("", status_code=201)
+async def create_deck(
+    payload: DeckWritePayload,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    catalog = await build_user_card_catalog(db, current_user)
+    _ensure_known_cards(payload.cards, catalog)
+    row = UserCardDeck(
+        id=str(uuid6.uuid7()),
+        user_id=current_user.id,
+        name=payload.name.strip(),
+        description=(payload.description or "").strip(),
+        variant=payload.variant.value,
+        image_style=payload.image_style,
+        cards=[e.model_dump() for e in payload.cards],
+        dice_bag=[d.model_dump() for d in payload.dice_bag],
+    )
+    db.add(row)
+    await db.commit()
+    await db.refresh(row)
+    return _serialize_deck(row, catalog, {})
+
+
+@router.post("/from-starter/{starter_id}", status_code=201)
+async def clone_starter_deck(
+    starter_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    starter = STARTER_DECKS.get(starter_id)
+    if starter is None:
+        raise HTTPException(status_code=404, detail="Starter deck not found.")
+    catalog = await build_user_card_catalog(db, current_user)
+    row = UserCardDeck(
+        id=str(uuid6.uuid7()),
+        user_id=current_user.id,
+        name=starter.name,
+        description=starter.description,
+        variant=starter.variant.value,
+        image_style=starter.style,
+        cards=[e.model_dump() for e in starter.cards],
+        dice_bag=[d.model_dump() for d in starter.dice_bag],
+    )
+    db.add(row)
+    await db.commit()
+    await db.refresh(row)
+    return _serialize_deck(row, catalog, {})
+
+
+@router.get("/{deck_id}")
+async def get_deck(
+    deck_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    row = await owned_deck(db, deck_id, current_user)
+    catalog = await build_user_card_catalog(db, current_user)
+    stats_map = await _deck_duel_stats(db, current_user)
+    return _serialize_deck(row, catalog, stats_map)
+
+
+@router.put("/{deck_id}")
+async def update_deck(
+    deck_id: str,
+    payload: DeckWritePayload,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    row = await owned_deck(db, deck_id, current_user)
+    catalog = await build_user_card_catalog(db, current_user)
+    _ensure_known_cards(payload.cards, catalog)
+    row.name = payload.name.strip()
+    row.description = (payload.description or "").strip()
+    row.variant = payload.variant.value
+    row.image_style = payload.image_style
+    row.cards = [e.model_dump() for e in payload.cards]
+    row.dice_bag = [d.model_dump() for d in payload.dice_bag]
+    await db.commit()
+    await db.refresh(row)
+    stats_map = await _deck_duel_stats(db, current_user)
+    return _serialize_deck(row, catalog, stats_map)
+
+
+@router.delete("/{deck_id}", status_code=204)
+async def delete_deck(
+    deck_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> None:
+    row = await owned_deck(db, deck_id, current_user)
+    chars = await db.execute(
+        select(UserCharacter).where(
+            UserCharacter.user_id == current_user.id,
+            UserCharacter.favorite_deck_id == deck_id,
+        )
+    )
+    for char in chars.scalars():
+        char.favorite_deck_id = None
+    await db.delete(row)
+    await db.commit()

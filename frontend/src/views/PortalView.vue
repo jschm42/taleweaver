@@ -41,6 +41,7 @@ import GenerationProgressModal from '@/components/portal/GenerationProgressModal
 import MigrateAdventureModal from '@/components/portal/MigrateAdventureModal.vue'
 import EngineOutdatedModal from '@/components/portal/EngineOutdatedModal.vue'
 import HeroSelectModal from '@/components/portal/HeroSelectModal.vue'
+import CardDuelPortalModal from '@/components/portal/cards/CardDuelPortalModal.vue'
 import { useHeroSelection } from '@/composables/useHeroSelection'
 import AdventureLibraryDialog from '@/components/portal/AdventureLibraryDialog.vue'
 import { useAdventureLibrary } from '@/composables/useAdventureLibrary'
@@ -49,6 +50,7 @@ import type { AdventureTemplateSummary } from '@/types'
 
 const { route, router, activeSection, pushSection } = usePortalSectionRouting()
 const showAboutModal = ref(false)
+const showTalewyrdModal = ref(false)
 const showSetupWarningModal = ref(false)
 const hasCheckedSetup = ref(false)
 const showDeleteAllAdventuresConfirm = ref(false)
@@ -411,12 +413,14 @@ onUnmounted(() => {
   <div class="portal-atmosphere flex h-full min-h-0 text-slate-200 font-ui overflow-hidden" :style="atmosphereStyle">
     <PortalSidebar
       :is-admin="isAdmin"
+      :is-talewyrd-enabled="configState.isTalewyrdEnabled"
       :active-section="activeSection"
       :is-mobile-open="isMobileSidebarOpen"
       @section="pushSection($event)"
       @admin="router.push('/admin')"
       @characters="router.push({ name: 'characters' })"
       @music="router.push({ name: 'music' })"
+      @talewyrd="showTalewyrdModal = true"
       @about="showAboutModal = true"
       @close-mobile="closeMobileSidebar"
     />
@@ -739,6 +743,11 @@ onUnmounted(() => {
         @close="heroSelection.close"
         @confirm="heroSelection.confirm"
         @create="heroSelection.confirmNew"
+      />
+
+      <CardDuelPortalModal
+        :open="showTalewyrdModal"
+        @close="showTalewyrdModal = false"
       />
 
       <div

@@ -6,6 +6,7 @@ type Section = 'templates' | 'sessions' | 'leaderboard' | 'profile'
 
 const props = defineProps<{
   isAdmin: boolean
+  isTalewyrdEnabled?: boolean
   activeSection: Section
   isMobileOpen?: boolean
 }>()
@@ -15,6 +16,7 @@ const emit = defineEmits<{
   (e: 'admin'): void
   (e: 'characters'): void
   (e: 'music'): void
+  (e: 'talewyrd'): void
   (e: 'about'): void
   (e: 'close-mobile'): void
 }>()
@@ -114,6 +116,18 @@ function itemClass(active: boolean): string {
         >
           <i class="ra ra-ocarina text-lg w-5 text-center"></i>
           <span class="font-fantasy font-bold text-[15px] tracking-wider" :class="isCollapsed ? 'lg:hidden' : ''">My music</span>
+        </button>
+        <button
+          v-if="props.isTalewyrdEnabled"
+          :class="[itemClass(false), isCollapsed ? 'lg:justify-center lg:px-0' : '']"
+          :title="isCollapsed ? 'Talewyrd (Experimental)' : undefined"
+          @click="emit('talewyrd'); emit('close-mobile')"
+        >
+          <i class="ra ra-cards text-lg w-5 text-center"></i>
+          <span class="font-fantasy font-bold text-[15px] tracking-wider flex items-center gap-2" :class="isCollapsed ? 'lg:hidden' : ''">
+            Talewyrd
+            <span class="text-[10px] font-sans font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-300/30">Exp</span>
+          </span>
         </button>
         <button
           v-if="props.isAdmin"

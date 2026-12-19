@@ -1,0 +1,285 @@
+/** Type definitions for the Talewyrd card and dice game (K1–K2). */
+
+export type CardKind = 'FIGHTER' | 'TRICK' | 'SEAL'
+export type CardRarity = 'COMMON' | 'UNCOMMON' | 'RARE' | 'LEGENDARY'
+export type RulesVariant = 'standard' | 'quick'
+export type AiSkill = 'novice' | 'adept' | 'master'
+export type AiStyle = 'cautious' | 'aggressive' | 'playful'
+export type DuelSide = 'player' | 'opponent'
+export type DieFace = number | 'STAR'
+
+export interface DieDefinition {
+  id: string
+  name: string
+  sides: 4 | 6 | 8 | 10 | 12
+  faces: DieFace[]
+}
+
+export interface AbilityBlock {
+  trigger: string
+  effect: string
+  target: string
+  amount: number
+  keyword?: string | null
+  die_min?: number | null
+  die_exact?: number | null
+  pair?: boolean
+}
+
+export interface CardDefinition {
+  id: string
+  set_id: string
+  name: string
+  kind: CardKind
+  cost: number
+  might: number
+  endurance: number
+  duration?: number | null
+  keywords: string[]
+  abilities: AbilityBlock[]
+  rules_text: string
+  flavor: string
+  rarity: CardRarity
+  origin: string
+  image_style?: string | null
+  image_url?: string | null
+  image_prompt?: string | null
+}
+
+export interface CardBudgetReport {
+  used: number
+  budget: number
+  over_budget: boolean
+  margin: number
+}
+
+export interface CardUsageRef {
+  id: string
+  name: string
+}
+
+export interface CardCatalogItem {
+  id: string
+  definition: CardDefinition
+  budget: CardBudgetReport
+  used_in_decks: CardUsageRef[]
+  readonly: boolean
+}
+
+export interface CardCatalogResponse {
+  cards: CardCatalogItem[]
+  sets: string[]
+  origins: string[]
+  keywords: string[]
+  rarities: CardRarity[]
+}
+
+export interface DeckEntry {
+  card_id: string
+  count: number
+}
+
+export interface DeckValidationResult {
+  valid: boolean
+  errors: string[]
+  warnings: string[]
+  total_cards: number
+  expected_cards: number
+  legendary_count: number
+  cost_curve: Record<string, number>
+  kind_counts: Record<string, number>
+  rarity_counts: Record<string, number>
+}
+
+export interface DeckStats {
+  wins: number
+  losses: number
+}
+
+export interface UserDeckRecord {
+  id: string
+  name: string
+  description: string
+  variant: RulesVariant
+  image_style?: string | null
+  cards: DeckEntry[]
+  dice_bag: DieDefinition[]
+  is_starter: boolean
+  validation: DeckValidationResult
+  stats: DeckStats
+  updated_at: string | null
+}
+
+export interface DeckWritePayload {
+  name: string
+  description: string
+  variant: RulesVariant
+  image_style?: string | null
+  cards: DeckEntry[]
+  dice_bag: DieDefinition[]
+}
+
+export interface DeckListResponse {
+  decks: UserDeckRecord[]
+  starter_decks: UserDeckRecord[]
+  dice_presets: DieDefinition[]
+}
+
+export interface RolledDie {
+  die_id: string
+  name: string
+  sides: number
+  raw_value: DieFace
+  is_star: boolean
+  resolved_value: number | null
+  assigned_to: string | null
+  bonus: number
+}
+
+export interface FighterInstance {
+  uid: string
+  card_id: string
+  name: string
+  path: number
+  might: number
+  might_bonus: number
+  endurance: number
+  max_endurance: number
+  keywords: string[]
+  played_on_round: number
+  attack_die_index: number | null
+  tough_used_round: number
+  echo_used: boolean
+}
+
+export interface SealInstance {
+  uid: string
+  card_id: string
+  name: string
+  remaining_turns: number | null
+  target_path: number | null
+}
+
+export interface PublicPlayerMatchState {
+  deck_name: string
+  vitality: number
+  max_vitality: number
+  ember: number
+  reroll_used: boolean
+  extra_rerolls: number
+  deck_count: number
+  hand_count: number
+  discard_count: number
+  hand: CardDefinition[]
+  paths: (FighterInstance | null)[]
+  seals: SealInstance[]
+  dice_bag: DieDefinition[]
+  rolled_dice: RolledDie[]
+}
+
+export interface DuelLogEntry {
+  round_number: number
+  side: DuelSide | null
+  kind: string
+  text: string
+  meta: Record<string, unknown>
+}
+
+export interface PublicMatchView {
+  variant: RulesVariant
+  round_number: number
+  active_side: DuelSide
+  phase: 'main' | 'finished'
+  winner: DuelSide | null
+  you: PublicPlayerMatchState
+  opponent: PublicPlayerMatchState
+  card_catalog: Record<string, CardDefinition>
+  log: DuelLogEntry[]
+}
+
+export interface DuelAction {
+  kind:
+    | 'play_card'
+    | 'assign_die_attack'
+    | 'assign_die_ability'
+    | 'trade_die_ember'
+    | 'reroll_die'
+    | 'end_turn'
+    | 'concede'
+  hand_index?: number
+  path?: number
+  die_index?: number
+  star_value?: number
+  target_path?: number
+  fighter_uid?: string
+  ability_index?: number
+}
+
+export interface DuelSummary {
+  id: string
+  status: 'active' | 'won' | 'lost'
+  variant: RulesVariant
+  player_deck_id: string | null
+  player_deck_name: string
+  opponent_character_id: string | null
+  opponent_name: string
+  opponent_portrait: string | null
+  opponent_deck_id: string | null
+  opponent_deck_name: string
+  opponent_skill: AiSkill
+  opponent_style: AiStyle
+  turns_played: number
+  created_at: string | null
+  finished_at: string | null
+}
+
+export interface DuelView extends DuelSummary {
+  match: PublicMatchView
+  legal_actions: DuelAction[]
+  latest_banter: string | null
+}
+
+export interface DuelStatsBucket {
+  name: string
+  wins: number
+  losses: number
+}
+
+export interface DuelStats {
+  total_wins: number
+  total_losses: number
+  by_opponent: Record<string, DuelStatsBucket>
+  by_deck: Record<string, DuelStatsBucket>
+}
+
+export interface DuelListResponse {
+  active_duels: DuelSummary[]
+  recent_duels: DuelSummary[]
+  stats: DuelStats
+}
+
+export interface CreateDuelPayload {
+  player_deck_id: string
+  opponent_character_id: string
+  opponent_deck_mode: 'deck' | 'starter' | 'random' | 'favorite'
+  opponent_deck_id?: string | null
+  save_favorite_deck?: boolean
+  skill: AiSkill
+  style: AiStyle
+  variant: RulesVariant
+}
+
+export interface CardFilterState {
+  search: string
+  kind: string
+  cost: string
+  rarity: string
+  keyword: string
+  dieCondition: 'all' | 'die_min' | 'die_exact' | 'pair' | 'star'
+  setId: string
+  imageStyle: string
+  origin: string
+  usage: 'all' | 'in_deck' | 'unused'
+}
+
+export type CardSortKey = 'cost' | 'name' | 'might' | 'endurance' | 'rarity' | 'kind'

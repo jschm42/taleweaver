@@ -87,6 +87,22 @@ const router = createRouter({
       component: () => import('@/views/CharacterLibraryView.vue'),
       props: true,
     },
+    {
+      path: '/cards',
+      name: 'cards',
+      component: () => import('@/views/CardCollectionView.vue'),
+    },
+    {
+      path: '/decks',
+      name: 'decks',
+      component: () => import('@/views/DeckLibraryView.vue'),
+    },
+    {
+      path: '/decks/:deckId',
+      name: 'deck-edit',
+      component: () => import('@/views/DeckLibraryView.vue'),
+      props: true,
+    },
     // Workbench component showcase (docs/specs/workbench_ui.md); dev server only.
     ...(import.meta.env.DEV
       ? [{ path: '/dev/ui', name: 'dev-ui', component: () => import('@/views/dev/UiShowcaseView.vue') }]

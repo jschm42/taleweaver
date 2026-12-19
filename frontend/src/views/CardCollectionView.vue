@@ -1,0 +1,269 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { ArrowUpDown, Layers, LayoutGrid, List } from 'lucide-vue-next'
+import type {
+  CardCatalogItem,
+  CardFilterState,
+  CardSortKey,
+  UserDeckRecord,
+} from '@/types/cards'
+import { cardsService } from '@/services/cardsService'
+import { configState } from '@/store/config'
+import { defaultCardFilters, filterAndSortCards } from '@/utils/cardFilters'
+import { useToast } from '@/composables/useToast'
+import WorkbenchShell from '@/components/workbench/WorkbenchShell.vue'
+import PageHeader from '@/components/workbench/PageHeader.vue'
+import UiBadge from '@/components/ui/UiBadge.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiEmptyState from '@/components/ui/UiEmptyState.vue'
+import UiSegmented from '@/components/ui/UiSegmented.vue'
+import UiSpinner from '@/components/ui/UiSpinner.vue'
+import CardTile from '@/components/cards/CardTile.vue'
+import CardFilterBar from '@/components/cards/CardFilterBar.vue'
+import CardDetailModal from '@/components/cards/CardDetailModal.vue'
+import ExperimentalNotice from '@/components/cards/ExperimentalNotice.vue'
+
+type ViewMode = 'grid-sm' | 'grid-md' | 'grid-lg' | 'table'
+
+const STORAGE_KEY = 'tw_talewyrd_card_collection_prefs'
+const router = useRouter()
+const toast = useToast()
+
+const loading = ref(true)
+const cards = ref<CardCatalogItem[]>([])
+const decks = ref<UserDeckRecord[]>([])
+const sets = ref<string[]>([])
+const keywords = ref<string[]>([])
+const origins = ref<string[]>([])
+const selectedCard = ref<CardCatalogItem | null>(null)
+
+function readPrefs(): { filters: CardFilterState; viewMode: ViewMode; sortKey: CardSortKey; sortDir: 'asc' | 'desc' } {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      return {
+        filters: { ...defaultCardFilters(), ...(parsed.filters || {}) },
+        viewMode: parsed.viewMode || 'grid-md',
+        sortKey: parsed.sortKey || 'cost',
+        sortDir: parsed.sortDir === 'desc' ? 'desc' : 'asc',
+      }
+    }
+  } catch {
+    // Ignore storage errors in private mode.
+  }
+  return { filters: defaultCardFilters(), viewMode: 'grid-md', sortKey: 'cost', sortDir: 'asc' }
+}
+
+const prefs = readPrefs()
+const filters = ref<CardFilterState>(prefs.filters)
+const viewMode = ref<ViewMode>(prefs.viewMode)
+const sortKey = ref<CardSortKey>(prefs.sortKey)
+const sortDir = ref<'asc' | 'desc'>(prefs.sortDir)
+
+watch(
+  [filters, viewMode, sortKey, sortDir],
+  () => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          filters: filters.value,
+          viewMode: viewMode.value,
+          sortKey: sortKey.value,
+          sortDir: sortDir.value,
+        }),
+      )
+    } catch {
+      // Ignore storage errors.
+    }
+  },
+  { deep: true },
+)
+
+const imageStyles = computed(() =>
+  [...new Set(cards.value.map((c) => c.definition.image_style || '').filter(Boolean))].sort(),
+)
+
+const visibleCards = computed(() =>
+  filterAndSortCards(cards.value, filters.value, sortKey.value, sortDir.value),
+)
+
+const VIEW_OPTIONS: { value: ViewMode; label: string }[] = [
+  { value: 'grid-sm', label: 'Small' },
+  { value: 'grid-md', label: 'Medium' },
+  { value: 'grid-lg', label: 'Large' },
+  { value: 'table', label: 'Table' },
+]
+
+const gridClass = computed(() => {
+  if (viewMode.value === 'grid-sm') return 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6'
+  if (viewMode.value === 'grid-lg') return 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+  return 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+})
+
+const tileSize = computed<'sm' | 'md' | 'lg'>(() => {
+  if (viewMode.value === 'grid-sm') return 'sm'
+  if (viewMode.value === 'grid-lg') return 'lg'
+  return 'md'
+})
+
+function toggleSort(key: CardSortKey): void {
+  if (sortKey.value === key) {
+    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortKey.value = key
+    sortDir.value = 'asc'
+  }
+}
+
+async function loadAll(): Promise<void> {
+  if (!configState.isTalewyrdEnabled) {
+    loading.value = false
+    return
+  }
+  loading.value = true
+  try {
+    const [cardRes, deckRes] = await Promise.all([
+      cardsService.listCards(),
+      cardsService.listDecks(),
+    ])
+    cards.value = cardRes.cards
+    sets.value = cardRes.sets
+    keywords.value = cardRes.keywords
+    origins.value = cardRes.origins
+    decks.value = deckRes.decks
+    if (selectedCard.value) {
+      selectedCard.value = cards.value.find((c) => c.id === selectedCard.value?.id) || null
+    }
+  } catch (err: unknown) {
+    toast.error(err instanceof Error ? err.message : 'Failed to load cards.')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(loadAll)
+</script>
+
+<template>
+  <WorkbenchShell
+    title="My cards"
+    subtitle="Talewyrd collection"
+    back-label="Back to the portal"
+    page-key="cards"
+    @back="router.push({ name: 'portal' })"
+  >
+    <div class="space-y-6">
+      <PageHeader
+        title="My cards"
+        description="Browse the Talewyrd Core base set and inspect which decks use each card."
+      >
+        <template #actions>
+          <UiButton variant="secondary" :icon="Layers" @click="router.push({ name: 'decks' })">
+            My decks
+          </UiButton>
+        </template>
+      </PageHeader>
+
+      <ExperimentalNotice />
+
+      <UiEmptyState
+        v-if="!configState.isTalewyrdEnabled"
+        :icon="LayoutGrid"
+        title="Talewyrd is disabled"
+        description="An administrator can enable Talewyrd under Admin console → Experimental."
+      />
+
+      <template v-else>
+        <CardFilterBar
+          v-model="filters"
+          :sets="sets"
+          :keywords="keywords"
+          :origins="origins"
+          :image-styles="imageStyles"
+        />
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="wb-body text-wb-muted">
+            Showing <strong class="text-wb-text">{{ visibleCards.length }}</strong> of {{ cards.length }} cards
+          </div>
+          <UiSegmented v-model="viewMode" :options="VIEW_OPTIONS" label="Card view mode" />
+        </div>
+
+        <div v-if="loading" class="flex justify-center py-12">
+          <UiSpinner />
+        </div>
+
+        <UiEmptyState
+          v-else-if="visibleCards.length === 0"
+          :icon="List"
+          title="No cards match these filters"
+          description="Try clearing or adjusting one of your filter criteria."
+        />
+
+        <div v-else-if="viewMode === 'table'" class="overflow-x-auto rounded-xl border border-wb-line bg-wb-surface">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-wb-line text-wb-muted wb-label">
+                <th class="px-3 py-2.5">
+                  <UiButton variant="ghost" size="sm" :icon="ArrowUpDown" @click="toggleSort('name')">Name</UiButton>
+                </th>
+                <th class="px-3 py-2.5">
+                  <UiButton variant="ghost" size="sm" :icon="ArrowUpDown" @click="toggleSort('kind')">Kind</UiButton>
+                </th>
+                <th class="px-3 py-2.5">
+                  <UiButton variant="ghost" size="sm" :icon="ArrowUpDown" @click="toggleSort('cost')">Cost</UiButton>
+                </th>
+                <th class="px-3 py-2.5">
+                  <UiButton variant="ghost" size="sm" :icon="ArrowUpDown" @click="toggleSort('might')">Might</UiButton>
+                </th>
+                <th class="px-3 py-2.5">
+                  <UiButton variant="ghost" size="sm" :icon="ArrowUpDown" @click="toggleSort('endurance')">End.</UiButton>
+                </th>
+                <th class="px-3 py-2.5">
+                  <UiButton variant="ghost" size="sm" :icon="ArrowUpDown" @click="toggleSort('rarity')">Rarity</UiButton>
+                </th>
+                <th class="px-3 py-2.5">Decks</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="item in visibleCards"
+                :key="item.id"
+                class="border-b border-wb-line last:border-b-0 hover:bg-wb-raised cursor-pointer"
+                @click="selectedCard = item"
+              >
+                <td class="px-3 py-2.5 wb-label text-wb-text">{{ item.definition.name }}</td>
+                <td class="px-3 py-2.5 wb-hint text-wb-muted">{{ item.definition.kind }}</td>
+                <td class="px-3 py-2.5 wb-label text-wb-accent">{{ item.definition.cost }}</td>
+                <td class="px-3 py-2.5 wb-hint text-wb-text">{{ item.definition.kind === 'FIGHTER' ? item.definition.might : '-' }}</td>
+                <td class="px-3 py-2.5 wb-hint text-wb-text">{{ item.definition.kind === 'FIGHTER' ? item.definition.endurance : '-' }}</td>
+                <td class="px-3 py-2.5"><UiBadge tone="neutral">{{ item.definition.rarity }}</UiBadge></td>
+                <td class="px-3 py-2.5 wb-hint text-wb-muted">{{ item.used_in_decks.length }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div v-else class="grid gap-3" :class="gridClass">
+          <CardTile
+            v-for="item in visibleCards"
+            :key="item.id"
+            :card="item.definition"
+            :size="tileSize"
+            @click="selectedCard = item"
+          />
+        </div>
+      </template>
+
+      <CardDetailModal
+        :item="selectedCard"
+        :decks="decks"
+        @close="selectedCard = null"
+        @updated="loadAll"
+      />
+    </div>
+  </WorkbenchShell>
+</template>

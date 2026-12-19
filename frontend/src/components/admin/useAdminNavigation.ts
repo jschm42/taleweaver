@@ -5,7 +5,7 @@
 import { computed, type ComputedRef, type WritableComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  AudioLines, Bot, Brain, Feather, Image, KeyRound, Library, Lock, Mic, Music, Palette, Plug, ScrollText,
+  AudioLines, Bot, Brain, Feather, FlaskConical, Image, KeyRound, Library, Lock, Mic, Music, Palette, Plug, ScrollText,
   Users, UsersRound,
 } from 'lucide-vue-next'
 import type { WorkbenchNavGroup } from '@/components/workbench/WorkbenchNav.vue'
@@ -15,10 +15,10 @@ import { catalogService } from '@/services/catalogService'
 
 export type AdminSection =
   | 'keys' | 'llm' | 'play-agent' | 't2i' | 'tts' | 'voice-map' | 'stt' | 'audio' | 'styles' | 'tones' | 'voices'
-  | 'library' | 'users' | 'auth' | 'mcp'
+  | 'library' | 'users' | 'auth' | 'mcp' | 'experimental'
 
 const SECTIONS: AdminSection[] = [
-  'keys', 'llm', 'play-agent', 't2i', 'tts', 'voice-map', 'stt', 'audio', 'styles', 'tones', 'voices', 'library', 'users', 'auth', 'mcp',
+  'keys', 'llm', 'play-agent', 't2i', 'tts', 'voice-map', 'stt', 'audio', 'styles', 'tones', 'voices', 'library', 'users', 'auth', 'mcp', 'experimental',
 ]
 
 export interface AdminNavigation {
@@ -96,6 +96,7 @@ export function useAdminNavigation(): AdminNavigation {
         { id: 'users', label: 'Users', icon: Users, badge: userService.usersList.value.length },
         { id: 'auth', label: 'Authentication', icon: Lock },
         { id: 'mcp', label: 'MCP Server', icon: Plug },
+        { id: 'experimental', label: 'Experimental', icon: FlaskConical },
       ],
     },
   ])
