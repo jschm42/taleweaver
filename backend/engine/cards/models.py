@@ -12,8 +12,7 @@ from backend.core.content_credits import LICENSE_URL_PATTERN
 MAX_EMBER = 7
 HAND_LIMIT = 7
 NUM_PATHS = 3
-# The side that goes second starts with this much more, because striking first is an advantage.
-SECOND_SIDE_CARDS = 1
+# The side that goes second gets this in its first turn, because striking first is an advantage.
 SECOND_SIDE_EMBER = 1
 MIN_DICE_BAG = 3
 MAX_DICE_BAG = 5
@@ -120,6 +119,11 @@ class TurnPhase(StrEnum):
 VARIANT_RULES: dict[RulesVariant, tuple[int, int]] = {
     RulesVariant.STANDARD: (30, 20),
     RulesVariant.QUICK: (15, 12),
+}
+# Extra opening cards of the side that goes second; the first strike weighs more in short duels.
+SECOND_SIDE_CARDS: dict[RulesVariant, int] = {
+    RulesVariant.STANDARD: 1,
+    RulesVariant.QUICK: 2,
 }
 
 DieFace = int | Literal["STAR"]

@@ -273,12 +273,14 @@ class DuelRunner:
         draw_cards(state, DuelSide.PLAYER, OPENING_HAND_SIZE)
         draw_cards(state, DuelSide.OPPONENT, OPENING_HAND_SIZE)
         second_side = first_side.other()
-        draw_cards(state, second_side, SECOND_SIDE_CARDS)
+        extra_cards = SECOND_SIDE_CARDS[variant]
+        draw_cards(state, second_side, extra_cards)
         append_log(
             state,
             "start",
             f"Talewyrd {variant.value} duel begins! {first_side.value.capitalize()} goes first; "
-            f"{second_side.value} gets an extra card and 1 more Ember in the first turn.",
+            f"{second_side.value} gets {extra_cards} more card{'s' if extra_cards > 1 else ''} and "
+            f"{SECOND_SIDE_EMBER} more Ember in the first turn.",
             meta={"first_side": first_side.value},
         )
         _start_turn(state, first_side)

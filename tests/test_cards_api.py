@@ -126,10 +126,10 @@ async def test_cards_decks_duels_lifecycle_and_owner_isolation(
     duel_id = duel["id"]
     assert duel["latest_banter"] == "Ready to roll?"
     assert duel["match"]["opponent"]["hand"] == []
-    # The opponent went first: its turn is over and the player, going second, holds 3 + 1 + 1 cards.
+    # The opponent went first: its turn is over and the player, going second, holds 3 + 2 + 1 cards.
     assert duel["match"]["active_side"] == "player"
     assert duel["match"]["round_number"] == 1
-    assert len(duel["match"]["you"]["hand"]) == 5
+    assert len(duel["match"]["you"]["hand"]) == 6
     assert duel["match"]["you"]["ember"] == 2
 
     # Character stores favorite_deck_id

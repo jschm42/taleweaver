@@ -119,7 +119,9 @@ def test_the_second_side_is_compensated():
 
         # The first side has drawn for its turn already.
         assert len(state.players[first].hand) == OPENING_HAND_SIZE + 1
-        assert len(state.players[second].hand) == OPENING_HAND_SIZE + SECOND_SIDE_CARDS
+        assert (
+            len(state.players[second].hand) == OPENING_HAND_SIZE + SECOND_SIDE_CARDS[state.variant]
+        )
         assert (state.active_side, state.players[first].ember) == (first, 1)
 
         runner = DuelRunner()

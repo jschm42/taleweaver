@@ -30,7 +30,7 @@ Two players each bring a deck; the dice are chosen per duel and are the same for
 
 ### Who goes first
 
-A random draw decides. Striking first is an advantage, so the side that goes second starts with one more card in hand and gets 1 extra Ember in its first turn. When the opponent goes first, the board plays its whole first turn after the intro (`utils/duelOpening.ts`).
+A random draw decides. Striking first is an advantage, so the side that goes second starts with extra cards in hand (2 in a quick match, 1 in a standard one, `SECOND_SIDE_CARDS`) and gets 1 extra Ember in its first turn. When the opponent goes first, the board plays its whole first turn after the intro (`utils/duelOpening.ts`).
 
 ### Turn sequence
 

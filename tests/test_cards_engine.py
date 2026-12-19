@@ -103,7 +103,7 @@ def test_deterministic_seed_replay_and_hidden_hand():
     assert s1.players[DuelSide.PLAYER].rolled_dice == s2.players[DuelSide.PLAYER].rolled_dice
     assert len(view["you"]["hand"]) == 4
     assert view["opponent"]["hand"] == []
-    assert view["opponent"]["hand_count"] == 4
+    assert view["opponent"]["hand_count"] == 5
 
 
 def test_keywords_swift_warden_breakthrough_tough_lucky_echo_spark():
