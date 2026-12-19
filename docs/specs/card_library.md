@@ -1,0 +1,296 @@
+# Card Library: Discovering and Sharing Cards and Decks
+
+Status: **concept, nothing implemented yet**. Extends [Talewyrd](talewyrd_card_game.md) stage K3 and
+replaces the `.twc` / `.twd` formats planned there.
+
+Players can browse cards and decks from online repositories and install them into *My cards* and
+*My decks*, the same way *Browse Library* works for adventures. Admins choose the repositories.
+One package format serves the browser, manual import and export:
+
+| Suffix | Content |
+| --- | --- |
+| `.cardz` | One or more cards. A single card is a package with one entry; a selection or a whole set uses the same file type. |
+| `.deckz` | One deck with its dice and every card it needs that is not in the base set. |
+
+The model is the [adventure library](adventure_library_format.md). This document only describes what
+is different for cards.
+
+## 1. Package format
+
+Both files are plain ZIP archives like `.adz`, with the same layout:
+
+```text
+talewyrd.json          manifest (required)
+assets/<name>.<ext>    card art, optional cover (png, jpg, webp)
+```
+
+A shared manifest name and envelope mean one reader, one writer and one set of limits. `kind`
+decides what the package holds, and it must match the file suffix.
+
+### `.cardz`
+
+```json
+{
+  "format": "TalewyrdPackage",
+  "version": "1.0.0",
+  "kind": "cards",
+  "package": {
+    "origin_id": "6f0c2b1e-0d0f-4a57-9c39-0f5a3c1d7e21",
+    "title": "Harbor Town",
+    "description": "Smugglers, lanterns and salt fog.",
+    "release": "1.1.0",
+    "author": "Jane Doe",
+    "copyright": "© 2026 Jane Doe",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "language": "en",
+    "age_rating": 12,
+    "content_warnings": [],
+    "cover": "assets/cover.webp"
+  },
+  "cards": [
+    {
+      "origin_id": "b1a6b0f4-5a86-4b43-8a0b-6f1d0f4f2c11",
+      "image": "assets/harbor_lantern.webp",
+      "definition": { "id": "HARBOR_LANTERN", "name": "Harbor Lantern", "kind": "FIGHTER", "cost": 2 }
+    }
+  ]
+}
+```
+
+`definition` is a complete `CardDefinition` without `image_url` and `origin`. Each card keeps its
+own author, copyright and license; the package fields describe the collection.
+
+### `.deckz`
+
+The same envelope with `"kind": "deck"`, the same `cards` list, and a `deck` block:
+
+```json
+{
+  "deck": {
+    "variant": "quick",
+    "image_style": "Dark Fantasy",
+    "cards": [
+      { "card_id": "EMBER_FOX", "count": 2, "base": true },
+      { "card_id": "HARBOR_LANTERN", "count": 2 }
+    ],
+    "dice_bag": [{ "id": "STD_D6_1", "name": "Standard d6", "sides": 6, "faces": [1, 2, 3, 4, 5, 6] }]
+  }
+}
+```
+
+- `base: true` refers to a base set card, which is never packed.
+- The deck's cover choice travels with it: an own cover image as `package.cover`, a chosen card as
+  `deck.cover_card_id`. Without either, the cover is automatic. `package.cover` is always filled on
+  export when the deck has artwork, so the browser can show it; `deck.cover_source` (`auto`, `card`,
+  `image`) says whether an import stores that file as the deck's own image.
+- Every other `card_id` must appear in `cards`. A package with a missing card is rejected.
+
+### Versions
+
+- `version` is the format version. A newer major version than the server knows is rejected; unknown
+  fields of a newer minor version are reported as a warning.
+- `release` is the author's version of the content and drives update detection.
+
+### Identity
+
+A card's `id` (`HARBOR_LANTERN`) is only unique within one player's collection, so it cannot
+identify a card across servers. Cards and decks therefore get an `origin_id` (UUID), as adventures
+have. It is created on the first export and kept on re-export. Duplicating a card gives the copy no
+`origin_id`, so it becomes a new work.
+
+## 2. Import
+
+Manual import and library install run the same code: `engine/cards/packages/` reads, checks and
+returns a plan, and only the confirmed plan is written.
+
+1. **Read:** size limits, safe paths, manifest schema, suffix and `kind` agree.
+2. **Check:** cards are validated like cards from the designer. `rules_text` is always generated
+   again, never taken from the file. Decks run through `validate_deck`.
+3. **Plan:** for each card, compare `origin_id` with the player's collection:
+
+| Situation | Result |
+| --- | --- |
+| Unknown `origin_id`, free `id` | Added. |
+| Unknown `origin_id`, `id` already used | Added with a new `id` (`HARBOR_LANTERN_2`); the deck's references follow. |
+| Known `origin_id`, same content | Skipped, the existing card is reused. |
+| Known `origin_id`, newer content, not edited locally | Updated. |
+| Known `origin_id`, edited locally | The player chooses: keep mine (default), or add the new one as a copy. |
+
+4. **Preview:** the player sees cards, warnings (over budget, invalid deck, changed ids) and the
+   license before confirming.
+5. **Write:** one database transaction. Images are stored as new files below `data/decks/<user_id>/`.
+
+"Edited locally" compares a content hash stored at install time with the current definition.
+
+An over-budget card or an invalid deck is a warning, as it is for the player's own cards. An invalid
+deck stays invalid for duels until the player fixes it.
+
+### Export
+
+- *My cards*: one card from its detail view, or a selection as one `.cardz`.
+- *My decks*: one deck as `.deckz`.
+- Base set cards cannot be exported on their own.
+- The export dialog pre-fills credits from the player's profile (`content_credits`) and warns when a
+  contained card has a license such as "All rights reserved" and another author.
+
+## 3. Repositories
+
+A source is an HTTPS base URL, as for adventures. Its index is a separate file, so one repository can
+serve adventures and cards side by side:
+
+```text
+<base>/card-library.json
+<base>/decks/<slug>/talewyrd.json
+<base>/decks/<slug>/assets/...
+<base>/cards/<slug>/talewyrd.json
+<base>/cards/<slug>/assets/...
+```
+
+Packages are stored unpacked. Covers and card art can then load directly in the browser, and Git
+diffs stay readable. The server fetches the listed files, builds the `.cardz` or `.deckz` in memory
+and imports it.
+
+```json
+{
+  "schema": 1,
+  "name": "Community cards",
+  "description": "Cards and decks by the TaleWeaver community.",
+  "packages": [
+    {
+      "id": "6f0c2b1e-0d0f-4a57-9c39-0f5a3c1d7e21",
+      "kind": "deck",
+      "slug": "harbor-smugglers",
+      "title": "Harbor Smugglers",
+      "teaser": "Fast fighters that strike from the fog.",
+      "version": "1.1.0",
+      "author": "Jane Doe",
+      "language": "en",
+      "license": "CC BY 4.0",
+      "cover": "assets/cover.webp",
+      "format_version": "1.0.0",
+      "age_rating": 12,
+      "content_warnings": [],
+      "size_bytes": 2400000,
+      "variant": "quick",
+      "cards": [
+        { "name": "Harbor Lantern", "kind": "FIGHTER", "cost": 2, "rarity": "UNCOMMON", "count": 2, "image": "assets/harbor_lantern.webp" }
+      ],
+      "files": ["talewyrd.json", "assets/cover.webp", "assets/harbor_lantern.webp"]
+    }
+  ]
+}
+```
+
+`cards` is a short summary for filters and the cost curve, so the browser needs no extra requests.
+The index is capped at 2 MiB, like `library.json`. A broken entry is skipped, the others stay usable.
+
+`scripts/build_card_library.py` offers `unpack`, `build` and `check`, like `build_library.py`.
+
+## 4. Admin settings
+
+*Admin → Catalogs → Card sources*, next to *Adventure sources* and built from the same component:
+
+- add, rename, reorder and remove up to 20 sources; GitHub page addresses are accepted,
+- show or hide the built-in source and pick the default source,
+- a **Test** button that loads the index and reports the number of packages and skipped entries.
+
+The age rating policy is **shared** with adventures. It is a rule of the server, and two settings for
+it would sooner or later differ. The built-in source comes from
+`CARD_LIBRARY_URL` (default: the `main` branch of
+[`jschm42/taleweaver-cards`](https://github.com/jschm42/taleweaver-cards)).
+
+The settings live in a new column `ServerSettings.card_library_settings` (migration). The section and
+all endpoints are only available while Talewyrd is switched on.
+
+## 5. Browser
+
+*Browse library* opens from *My cards* and *My decks*, on the matching tab:
+
+```text
++--------------------------------------------------------------+
+| Card library            Source [Community cards v] [Refresh] |
+| [ Decks 12 ] [ Card packs 30 ]        Search [____________]  |
+| Kind v   Rarity v   Variant v   Language v   [ ] Installed   |
++--------------------------------------------------------------+
+| +-------+ Harbor Smugglers      | +-------+ Ember Court      |
+| | cover | Quick deck, 15 cards  | | cover | Standard, 30     |
+| |       | by Jane Doe   1.1.0   | |       | Update available |
+| +-------+ [Details] [Install]   | +-------+ [Details][Update]|
++--------------------------------------------------------------+
+```
+
+- **Details** show every card, the cost curve, kind distribution, dice, credits, license and size.
+  They reuse `CardTile` and `DeckCurveCharts`.
+- **Install** shows the import plan only when there is something to decide or warn about. Otherwise
+  it installs right away and offers *Open deck* and *Play a duel*.
+- An installed deck can be played at once. Its cards appear in *My cards* with origin *Library*.
+- Removing a deck offers to remove the cards that came with it and are used in no other deck.
+- Updates are marked in *My cards* and *My decks*, and never install themselves.
+
+## 6. Technical outline
+
+Most of the adventure library does not depend on adventures: sources, URL rules, cache, commit
+pinning, limited downloads and image CSP. That part moves into `backend/services/library_core/`, and
+both libraries use it. Copying it would mean fixing every security problem twice.
+
+| Part | Place |
+| --- | --- |
+| Shared sources, fetching, caching, CSP origins | `backend/services/library_core/` (extracted from `adventure_library/`) |
+| Card index, package download, updates | `backend/services/card_library/` |
+| Package reader, writer, import plan | `backend/engine/cards/packages/` |
+| API | `cards_library_api.py`, `cards_transfer_api.py` in `backend/api/routes/` |
+| UI | `components/cards/library/`; `LibrarySourcePicker` and `LibrarySourcesSection` become generic |
+
+New columns: `origin_id`, `source_release` and `source_hash` on `user_cards` and `user_card_decks`.
+The value `library` is added to the card origins.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/cards/export` | `{card_ids}` as `.cardz`. |
+| `GET /api/decks/{id}/export` | One deck as `.deckz`. |
+| `POST /api/cards/import/preview` | Upload; returns the plan and a short-lived import id. Writes nothing to the collection. |
+| `POST /api/cards/import/{import_id}` | Carries out the plan with the player's decisions. |
+| `GET /api/cards/library/sources` | Available sources and the default. |
+| `GET /api/cards/library/catalog?source=` | Packages with install state. |
+| `POST /api/cards/library/refresh?source=` | The same without the cache. |
+| `POST /api/cards/library/install` | `{source, id}`; answers with a preview when decisions are needed. |
+| `GET` / `PUT /api/settings/card-library` | Admin settings. |
+
+`library`, `import` and `export` are fixed path segments and must be registered before
+`/api/cards/{card_id}`.
+
+### Security
+
+- Clients name a source id and a package id, never a URL (CWE-918).
+- Listed paths are checked before they become a URL or a file name; stored files get UUID names
+  (CWE-22).
+- Proposed limits: 50 MB per package, 10 MB per image, 200 cards, 250 ZIP entries, plus the total
+  unpacked size, counted while reading.
+- Images are opened and checked with Pillow. SVG is not allowed.
+- Cards contain only the fixed effect blocks. Packages never carry scripts; if K6 adds scripts per
+  card, they need their own decision here.
+- License links must start with `http://` or `https://`.
+- Every import belongs to the signed-in user, and import ids are bound to that user.
+
+## 7. Stages
+
+| Stage | Content | Effort |
+| --- | --- | --- |
+| **L1 Packages** | `.cardz` / `.deckz` export and import with preview, `origin_id`, migration | M |
+| **L2 Repositories** | `library_core` extraction, card index, admin section, `build_card_library.py` | M |
+| **L3 Browser** | Dialog with decks and card packs, details, install | M |
+| **L4 Updates** | Update marks, local changes, removing unused cards, public repository with first decks | S |
+
+L1 is useful alone: players can already swap files. L2 starts with a pure refactoring that the
+existing adventure library tests must pass unchanged.
+
+## 8. Open decisions
+
+| Question | Proposal |
+| --- | --- |
+| May a `.cardz` hold several cards? | Yes. Otherwise a set of 40 cards is 40 files, or needs a third format. |
+| Separate source list for cards? | Yes, as requested. A repository with both content types is entered in both lists. |
+| Who may install? | Every player, into their own collection. Nothing is shared on the server. |
+| Which license covers the built-in repository? | The repository has an AGPL-3.0 `LICENSE`, which is made for software. Cards and art need a content license such as CC BY 4.0; proposal: each package names its own, and the repository's README says that this one counts. |
+| May players publish from the app? | Not in this concept. Publishing stays a pull request to a repository, where somebody reviews content and licenses. |
