@@ -122,32 +122,29 @@ function buildSnapshot(): TalewyrdBoardSnapshot {
   }
 }
 
+function triggerAutoTts(rawLine: string): void {
+  if (!props.autoTts || !configState.isTtsEnabled) return
+  audioService.unlock()
+  const voice = props.duel.opponent_voice || undefined
+  const speaker = props.duel.opponent_name
+  void audioService.speak(rawLine, {
+    speaker,
+    voiceOverride: voice,
+    npcMetadata: voice ? { [speaker]: { name: speaker, voice } } : undefined,
+    interruptCurrent: true,
+  })
+}
+
 async function speak(rawLine: string): Promise<void> {
   if (!renderer) return
   const { tags, text } = parseBanterDisplay(rawLine)
   const anchor = renderer.portraitSpeechAnchor('opponent')
   const x = Math.min(Math.max(anchor.x, 140), Math.max(140, renderer.width - 140))
   bubble.value = { name: props.duel.opponent_name, tags, line: text, x, y: Math.max(76, anchor.y) }
+  triggerAutoTts(rawLine)
   const minReadMs = Math.min(4600, 1600 + text.length * 40)
   try {
-    if (props.autoTts && configState.isTtsEnabled) {
-      const voice = props.duel.opponent_voice || undefined
-      const speaker = props.duel.opponent_name
-      const ttsPromise = audioService
-        .speak(rawLine, {
-          speaker,
-          voiceOverride: voice,
-          npcMetadata: voice ? { [speaker]: { name: speaker, voice } } : undefined,
-          interruptCurrent: true,
-        })
-        .catch(() => undefined)
-      await Promise.all([
-        renderer.tween.wait(minReadMs),
-        Promise.race([ttsPromise, renderer.tween.wait(7500)]),
-      ])
-    } else {
-      await renderer.tween.wait(minReadMs)
-    }
+    await renderer.tween.wait(minReadMs)
   } finally {
     bubble.value = null
   }
@@ -194,6 +191,11 @@ async function drainQueue(): Promise<void> {
 function onLogChange(): void {
   const logs = props.duel.match.log
   if (!ready || failed.value) {
+    if (failed.value && logs.length > seenCount) {
+      for (const entry of logs.slice(seenCount)) {
+        if (entry.kind === 'banter') triggerAutoTts(entry.text)
+      }
+    }
     seenCount = logs.length
     emit('revealed', seenCount)
     return
@@ -257,11 +259,16 @@ onMounted(async () => {
   renderer.sync(buildSnapshot(), true)
   emit('revealed', seenCount)
   if (props.duel.match.phase === 'main' && props.duel.match.round_number === 1) {
+    playing = true
+    emit('playing', true)
     await renderer.playIntro()
+    playing = false
     const openingBanter = [...logs].reverse().find((e) => e.kind === 'banter')
     if (openingBanter) {
       queue.push(openingBanter)
       void drainQueue()
+    } else {
+      emit('playing', false)
     }
   }
 })

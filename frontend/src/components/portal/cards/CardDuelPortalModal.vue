@@ -30,7 +30,7 @@ import { characterLibraryService } from '@/services/characterLibraryService'
 import { audioService } from '@/services/audioService'
 import { useDialogSkin } from '@/skins/dialogSkin'
 import { audioDuck, audioMuted } from '@/store/audioPreferences'
-import { configState } from '@/store/config'
+import { configState, refreshConfig } from '@/store/config'
 import { useToast } from '@/composables/useToast'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import CardDuelBoard from '@/components/portal/cards/CardDuelBoard.vue'
@@ -71,7 +71,7 @@ const skill = ref<AiSkill>('adept')
 const style = ref<AiStyle>('aggressive')
 
 const fast = ref(readFastPreference())
-const autoTts = ref(readAutoTtsPreference())
+const autoTts = ref(readStoredAutoTts() ?? defaultAutoTts())
 const prefersReducedMotion = ref(false)
 const isBrowserFullscreen = ref(false)
 const canUseBrowserFullscreen = typeof document !== 'undefined' && Boolean(document.fullscreenEnabled)
@@ -85,7 +85,7 @@ function readFastPreference(): boolean {
   }
 }
 
-function readAutoTtsPreference(): boolean {
+function readStoredAutoTts(): boolean | null {
   try {
     const raw = window.localStorage.getItem(AUTO_TTS_STORAGE_KEY)
     if (raw === '1') return true
@@ -93,7 +93,22 @@ function readAutoTtsPreference(): boolean {
   } catch {
     // Ignore storage errors.
   }
+  return null
+}
+
+function defaultAutoTts(): boolean {
   return Boolean(configState.isTtsEnabled && audioService.autoSpeechEnabled.value)
+}
+
+function setAutoTts(enabled: boolean): void {
+  autoTts.value = enabled
+  try {
+    window.localStorage.setItem(AUTO_TTS_STORAGE_KEY, enabled ? '1' : '0')
+  } catch {
+    // Ignore storage errors.
+  }
+  if (enabled) audioService.unlock()
+  else audioService.stop()
 }
 
 function toggleFast(): void {
@@ -106,19 +121,26 @@ function toggleFast(): void {
 }
 
 function toggleAutoTts(): void {
-  autoTts.value = !autoTts.value
-  if (autoTts.value) audioService.unlock()
-  else audioService.stop()
+  setAutoTts(!autoTts.value)
 }
 
-watch(autoTts, (enabled) => {
-  try {
-    window.localStorage.setItem(AUTO_TTS_STORAGE_KEY, enabled ? '1' : '0')
-  } catch {
-    // Ignore storage errors.
-  }
-  if (!enabled) audioService.stop()
-})
+watch(
+  () => configState.isLoaded,
+  (loaded) => {
+    if (loaded && readStoredAutoTts() === null) {
+      autoTts.value = defaultAutoTts()
+    }
+  },
+)
+
+watch(
+  () => audioService.lastError.value,
+  (message) => {
+    if (message && props.open && activeDuel.value) {
+      toast.error(message)
+    }
+  },
+)
 
 function toggleAudioMute(): void {
   audioMuted.value = !audioMuted.value
@@ -238,6 +260,9 @@ watch(
   (isOpen) => {
     if (isOpen) {
       activeDuel.value = null
+      void refreshConfig().then(() => {
+        if (readStoredAutoTts() === null) autoTts.value = defaultAutoTts()
+      })
       void loadLobby()
     } else {
       audioService.stop()
@@ -386,7 +411,10 @@ function go(name: 'cards' | 'decks' | 'characters'): void {
             :title="configState.isTtsEnabled ? 'Toggle automatic opponent speech (Auto-TTS)' : 'TTS is disabled in Admin console → Speech'"
             @click="toggleAutoTts"
           >
-            <MessageSquareQuote class="w-3.5 h-3.5" /> Auto-TTS
+            <MessageSquareQuote
+              class="w-3.5 h-3.5"
+              :class="audioService.isGenerating.value || audioService.isPlaying.value ? 'animate-pulse' : ''"
+            /> Auto-TTS
           </button>
           <button
             type="button"
@@ -434,6 +462,7 @@ function go(name: 'cards' | 'decks' | 'characters'): void {
       <!-- Active PixiJS duel -->
       <div v-if="activeDuel" class="relative flex-1 min-h-0 flex flex-col p-2 sm:p-3">
         <CardDuelBoard
+          :key="activeDuel.id"
           :duel="activeDuel"
           :busy="busy"
           :fast="fast"
@@ -631,7 +660,11 @@ function go(name: 'cards' | 'decks' | 'characters'): void {
 
               <div class="space-y-1">
                 <label class="inline-flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
-                  <input v-model="autoTts" type="checkbox" />
+                  <input
+                    :checked="autoTts"
+                    type="checkbox"
+                    @change="setAutoTts(($event.target as HTMLInputElement).checked)"
+                  />
                   <span>Auto-TTS: speak opponent remarks aloud (with emotion tags)</span>
                 </label>
                 <p v-if="!configState.isTtsEnabled" class="text-[11px] text-slate-400 pl-5">

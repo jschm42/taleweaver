@@ -10,6 +10,7 @@ import type {
   RolledDie,
 } from '@/types/cards'
 import { useConfirm } from '@/composables/useDialogs'
+import { useToast } from '@/composables/useToast'
 import { audioService } from '@/services/audioService'
 import { configState } from '@/store/config'
 import { parseBanterDisplay } from '@/utils/banterDisplay'
@@ -38,6 +39,7 @@ const emit = defineEmits<{
 }>()
 
 const confirm = useConfirm()
+const toast = useToast()
 
 const arenaPlaying = ref(false)
 const revealedCount = ref(0)
@@ -130,7 +132,10 @@ function cardArtUrl(raw: string | null | undefined): string | null {
 }
 
 function speakBanterLine(rawText: string): void {
-  if (!configState.isTtsEnabled) return
+  if (!configState.isTtsEnabled) {
+    toast.info('Speech (TTS) is disabled in Admin console → Speech.')
+    return
+  }
   audioService.unlock()
   const voice = props.duel.opponent_voice || undefined
   const speaker = props.duel.opponent_name
