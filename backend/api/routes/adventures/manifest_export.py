@@ -3,6 +3,7 @@
 from typing import Any, Optional
 
 from backend.engine.conversations.settings import normalize_conversation_settings
+from backend.engine.features.settings import normalize_features
 from backend.engine.world.sections import normalize_sections
 from backend.models.adventure_template import AdventureTemplate
 
@@ -51,6 +52,7 @@ def backfill_manifest_metadata(manifest: dict[str, Any], adventure: AdventureTem
     manifest["fast_travel_enabled"] = adventure.fast_travel_enabled is not False
     manifest["title_track_id"] = adventure.title_track_id
     manifest["npc_conversations"] = normalize_conversation_settings(adventure.npc_conversations)
+    manifest["features"] = normalize_features(adventure.features)
 
 
 def _register_object(objects: list[dict[str, Any]], obj_dict: Any) -> None:

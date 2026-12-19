@@ -21,6 +21,7 @@ from backend.engine.characters.storage import protagonist_block
 from backend.engine.characters.transfer import export_hero_section
 from backend.engine.conversations.settings import normalize_conversation_settings
 from backend.engine.cutscenes.transfer import localized_cutscenes
+from backend.engine.features.settings import normalize_features
 from backend.engine.rules.status_effects import (
     CONSUMABLE_STATUS_FIELDS,
     CONSUMABLE_STATUS_LIST_FIELDS,
@@ -535,6 +536,7 @@ def _build_adventure_section(adv: AdventureTemplate) -> dict[str, Any]:
         "time_config": adv.time_config,
         "game_over_rules": adv.game_over_rules,
         "npc_conversations": normalize_conversation_settings(adv.npc_conversations),
+        "features": normalize_features(adv.features),
         "allow_dynamic_items": adv.allow_dynamic_items,
         "can_damage_npcs": adv.can_damage_npcs,
         "npcs_can_damage_protagonist": adv.npcs_can_damage_protagonist,

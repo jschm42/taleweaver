@@ -16,6 +16,7 @@ from backend.engine.audio.audio_library import normalize_tracks, title_track_or_
 from backend.engine.conversations.settings import normalize_conversation_settings
 from backend.engine.cutscenes.library import cutscene_ref_or_none
 from backend.engine.cutscenes.transfer import merged_cutscenes
+from backend.engine.features.settings import normalize_features
 from backend.engine.manifest_apply.assets import is_usable_image_url, resolve_source_asset_image
 from backend.engine.manifest_apply.context import ApplyContext, generator_module
 from backend.engine.manifest_apply.visuals import publish_status, t2i_config
@@ -64,6 +65,7 @@ _RUNTIME_SETTINGS: tuple[tuple[str, Optional[Callable[[Any], Any]], bool], ...] 
     ("npcs_can_damage_protagonist", None, False),
     ("game_over_rules", None, False),
     ("npc_conversations", normalize_conversation_settings, False),
+    ("features", normalize_features, False),
     ("audio_enabled", bool, False),
     ("fast_travel_enabled", bool, False),
     ("selected_image_styles", None, True),

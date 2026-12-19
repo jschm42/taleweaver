@@ -115,6 +115,7 @@ General configuration, narrative constraints, and gameplay settings.
 | `starting_kit_extras` | `array \| null` | *Before 1.6.0 only*: extra starting items per hero tag. Read on import and folded into the characters with the tag; never written. |
 | `game_over_rules` | `object \| null` | Optional. What happens when the protagonist falls to 0 HP: `{on_zero_hp: "game_over" \| "respawn", respawn_hp_percent: 1-100}`. Default (`null` or `game_over`): the adventure ends. See [Respawn](#respawn). *(respawn since 1.4.0)* |
 | `npc_conversations` | `object \| null` | Optional. NPCs talking with each other: `{chatter: "OFF" \| "RARE" \| "NORMAL" \| "LIVELY", gossip: bool}`. `null` = chatter off, no gossip. Session state (player switch, quiet counter, heard topics, script relation changes) lives in `entity_states["__conversations__"]`. See [NPC conversations](../world-builder-syntax.md#npc-conversations). *(since 1.4.0)* |
+| `features` | `object \| null` | Optional. Feature module switches `{"<id>": "on" \| "off"}`; a missing id is `auto` (on as soon as the adventure has its content). Ids and rules: [Feature modules](feature_modules.md). Omitted when every feature is auto. |
 
 #### Respawn
 

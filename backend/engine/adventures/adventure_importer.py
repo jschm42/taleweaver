@@ -41,6 +41,7 @@ from backend.engine.characters.transfer import import_hero_section
 from backend.engine.conversations.settings import normalize_conversation_settings
 from backend.engine.cutscenes.library import cutscene_ref_or_none
 from backend.engine.cutscenes.transfer import imported_cutscenes
+from backend.engine.features.settings import normalize_features
 from backend.engine.media.image_prompt_context import clean_appearance
 from backend.engine.rules.item_logic import normalize_equipment_keys
 from backend.engine.rules.sequence_walkthrough import apply_legacy_walkthrough
@@ -495,6 +496,9 @@ class AdventureTemplateImporter:
                     npc_conversations=normalize_conversation_settings(
                         adv_data.get("npc_conversations") or manifest_data.get("npc_conversations")
                     ),
+                    features=normalize_features(
+                        adv_data.get("features") or manifest_data.get("features")
+                    ),
                     allow_dynamic_items=adv_data.get("allow_dynamic_items", False)
                     if "allow_dynamic_items" in adv_data
                     else (manifest_data.get("allow_dynamic_items", False)),
@@ -724,6 +728,7 @@ class AdventureTemplateImporter:
             ui_theme=normalize_ui_theme(old_adv.get("ui_theme")),
             game_over_rules=old_adv.get("game_over_rules"),
             npc_conversations=normalize_conversation_settings(old_adv.get("npc_conversations")),
+            features=normalize_features(old_adv.get("features")),
             quests=old_adv.get("quests", []),
             awards=old_adv.get("awards", []),
             status_effects=normalize_status_effects(
@@ -983,6 +988,7 @@ class AdventureTemplateImporter:
             npc_conversations=normalize_conversation_settings(
                 adv_meta.get("npc_conversations") or manifest.get("npc_conversations")
             ),
+            features=normalize_features(adv_meta.get("features") or manifest.get("features")),
             max_memory_turns=adv_meta.get("max_memory_turns")
             or manifest.get("max_memory_turns")
             or 10,
