@@ -43,6 +43,7 @@ deck_art_jobs = DeckArtJobRegistry()
 session_factory = AsyncSessionLocal
 _background_tasks: set[asyncio.Task[None]] = set()
 _KEYLESS_PROVIDERS = {"ollama", "stable_diffusion", "comfyui"}
+COLLECTION_JOB_KEY = "collection"
 
 
 class GenerateDeckImagesPayload(BaseModel):
@@ -51,7 +52,7 @@ class GenerateDeckImagesPayload(BaseModel):
     overwrite_existing: bool = False
 
 
-def _ensure_t2i_ready(user: User, quality: Literal["simple", "advanced"]) -> None:
+def ensure_t2i_ready(user: User, quality: Literal["simple", "advanced"]) -> None:
     t2i = user.t2i_settings or {}
     prefix = "advanced" if quality == "advanced" else "simple"
     provider = str(t2i.get(f"{prefix}_model_provider") or t2i.get("provider") or "openai").lower()
@@ -250,6 +251,31 @@ async def _run_deck_art_job(
         deck_art_jobs.finish(job_id, "failed", error=str(exc))
 
 
+def launch_card_art_job(
+    user_id: str,
+    scope_id: str,
+    card_ids: list[str],
+    style: Optional[str],
+    quality: Literal["simple", "advanced"],
+    overwrite_existing: bool,
+) -> DeckArtJobState:
+    job = deck_art_jobs.create(user_id, scope_id, len(card_ids))
+    task = asyncio.create_task(
+        _run_deck_art_job(
+            job.job_id,
+            user_id,
+            scope_id,
+            card_ids,
+            style,
+            quality,
+            overwrite_existing,
+        )
+    )
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+    return job
+
+
 @router.post("/{deck_id}/generate-images", status_code=202)
 async def start_deck_image_generation(
     deck_id: str,
@@ -269,27 +295,21 @@ async def start_deck_image_generation(
             detail="Add at least one card to this deck before generating images.",
         )
 
-    _ensure_t2i_ready(current_user, payload.quality)
+    ensure_t2i_ready(current_user, payload.quality)
     raw_style = payload.image_style if payload.image_style is not None else deck.image_style
     style = (raw_style or "").strip() or None
     if payload.image_style is not None and deck.image_style != style:
         deck.image_style = style
         await db.commit()
 
-    job = deck_art_jobs.create(current_user.id, deck.id, len(card_ids))
-    task = asyncio.create_task(
-        _run_deck_art_job(
-            job.job_id,
-            current_user.id,
-            deck.id,
-            card_ids,
-            style,
-            payload.quality,
-            payload.overwrite_existing,
-        )
+    job = launch_card_art_job(
+        current_user.id,
+        deck.id,
+        card_ids,
+        style,
+        payload.quality,
+        payload.overwrite_existing,
     )
-    _background_tasks.add(task)
-    task.add_done_callback(_background_tasks.discard)
     return {"job": job.model_dump()}
 
 

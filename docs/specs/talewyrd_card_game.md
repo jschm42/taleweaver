@@ -126,7 +126,7 @@ Next to "My decks" there is a card manager for **every card** the player can use
 
 - One image per card definition, aspect 2:3 like the catalog preview images (`media/catalog_tile_image.py`). The style comes from the server's image style catalog, chosen per deck or set, with an override per card.
 - The image is **illustration only**. Frame, name, values, rules text and rarity are drawn by the frontend in HTML/CSS on top, so texts stay translatable and readable and image models never have to render lettering.
-- Generated as a background job for a whole deck (like region media), simple or advanced image model, redraw and upload per card. Stored under `data/decks/<user_id>/` with UUID file names; every path goes through `backend.utils.path_security`.
+- Generated as a background job for a whole deck (`/api/decks/{deck_id}/generate-images`) or for missing artwork on the current filter selection in "My cards" (`/api/cards/generate-images`), using the simple or advanced image model, with redraw and upload per card. Stored under `data/decks/<user_id>/` with UUID file names; every path goes through `backend.utils.path_security`.
 - Optional card back per deck and an image per die item.
 
 ### Export and import (K3)

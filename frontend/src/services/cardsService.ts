@@ -11,6 +11,7 @@ import type {
   DuelListResponse,
   DuelView,
   DeckArtJobStatus,
+  GenerateCardsImagesPayload,
   GenerateDeckImagesPayload,
   UserDeckRecord,
 } from '@/types/cards'
@@ -57,6 +58,22 @@ export const cardsService = {
     return call(`/cards/${encodeURIComponent(cardId)}/add-to-decks`, {
       method: 'POST',
       body: JSON.stringify({ deck_ids: deckIds }),
+    })
+  },
+  generateCardsImages(
+    payload: GenerateCardsImagesPayload,
+  ): Promise<{ job: DeckArtJobStatus }> {
+    return call('/cards/generate-images', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+  getCardsImageJob(): Promise<{ job: DeckArtJobStatus | null }> {
+    return call('/cards/generate-images/status')
+  },
+  cancelCardsImageJob(): Promise<{ job: DeckArtJobStatus | null }> {
+    return call('/cards/generate-images/cancel', {
+      method: 'POST',
     })
   },
   listDecks(): Promise<DeckListResponse> {

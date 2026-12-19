@@ -316,3 +316,10 @@ export interface GenerateDeckImagesPayload {
   quality: DeckArtQuality
   overwrite_existing: boolean
 }
+
+export interface GenerateCardsImagesPayload {
+  card_ids: string[]
+  image_style: string | null
+  quality: DeckArtQuality
+  overwrite_existing?: boolean
+}

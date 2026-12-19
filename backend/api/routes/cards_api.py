@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -13,6 +13,12 @@ from backend.api.routes.cards_access import (
     owned_deck,
     require_talewyrd_enabled,
     user_deck_rows,
+)
+from backend.api.routes.deck_art_api import (
+    COLLECTION_JOB_KEY,
+    deck_art_jobs,
+    ensure_t2i_ready,
+    launch_card_art_job,
 )
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
@@ -40,6 +46,13 @@ router = APIRouter(
 
 class AddCardToDecksPayload(BaseModel):
     deck_ids: list[str] = Field(min_length=1, max_length=30)
+
+
+class GenerateCardsImagesPayload(BaseModel):
+    card_ids: list[str] = Field(min_length=1, max_length=200)
+    image_style: Optional[str] = Field(default=None, max_length=200)
+    quality: Literal["simple", "advanced"] = "simple"
+    overwrite_existing: bool = False
 
 
 def _deck_usage_map(decks: list[UserCardDeck]) -> dict[str, list[dict[str, str]]]:
@@ -97,6 +110,68 @@ async def list_cards(
         "keywords": keywords,
         "rarities": [r.value for r in Rarity],
     }
+
+
+@router.post("/generate-images", status_code=202)
+async def start_cards_image_generation(
+    payload: GenerateCardsImagesPayload,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    existing = deck_art_jobs.running_for_deck(current_user.id, COLLECTION_JOB_KEY)
+    if existing is not None:
+        return {"job": existing.model_dump()}
+
+    catalog = await build_user_card_catalog(db, current_user)
+    deduped = dict.fromkeys(cid.strip() for cid in payload.card_ids if cid.strip())
+    valid_ids = [cid for cid in deduped if cid in catalog]
+    if not valid_ids:
+        raise HTTPException(
+            status_code=400,
+            detail="No matching cards found in your collection.",
+        )
+
+    target_ids = (
+        valid_ids
+        if payload.overwrite_existing
+        else [cid for cid in valid_ids if not catalog[cid].image_url]
+    )
+    if not target_ids:
+        raise HTTPException(
+            status_code=400,
+            detail="All selected cards already have artwork.",
+        )
+
+    ensure_t2i_ready(current_user, payload.quality)
+    style = (payload.image_style or "").strip() or None
+    job = launch_card_art_job(
+        current_user.id,
+        COLLECTION_JOB_KEY,
+        target_ids,
+        style,
+        payload.quality,
+        payload.overwrite_existing,
+    )
+    return {"job": job.model_dump()}
+
+
+@router.get("/generate-images/status")
+async def get_cards_image_generation_status(
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    job = deck_art_jobs.latest_for_deck(current_user.id, COLLECTION_JOB_KEY)
+    return {"job": job.model_dump() if job else None}
+
+
+@router.post("/generate-images/cancel")
+async def cancel_cards_image_generation(
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    job = deck_art_jobs.running_for_deck(current_user.id, COLLECTION_JOB_KEY)
+    if job is not None:
+        deck_art_jobs.request_cancel(job.job_id)
+    latest = deck_art_jobs.latest_for_deck(current_user.id, COLLECTION_JOB_KEY)
+    return {"job": latest.model_dump() if latest else None}
 
 
 @router.get("/{card_id}")

@@ -115,14 +115,12 @@ async def test_deck_image_generation_requires_t2i_and_flag(client: AsyncClient):
 
 
 async def _wait_for_job(client: AsyncClient, deck_id: str, headers: dict[str, str]) -> dict:
-    job = {}
-    for _ in range(30):
-        await asyncio.sleep(0.02)
-        resp = await client.get(f"/api/decks/{deck_id}/generate-images/status", headers=headers)
-        job = resp.json()["job"]
-        if job["status"] != "running":
-            return job
-    return job
+    # Let background tasks finish before polling so StaticPool's shared SQLite connection
+    # does not roll back an uncommitted insert when the status request closes its session.
+    while deck_art_api._background_tasks:
+        await asyncio.gather(*list(deck_art_api._background_tasks), return_exceptions=True)
+    resp = await client.get(f"/api/decks/{deck_id}/generate-images/status", headers=headers)
+    return resp.json()["job"]
 
 
 @pytest.mark.asyncio
@@ -298,3 +296,97 @@ async def test_active_duel_refreshes_newly_generated_deck_art(client: AsyncClien
         card["image_url"] and card["image_url"].startswith(f"/data/decks/{user_id}/")
         for card in match["you"]["hand"]
     )
+
+
+async def _wait_for_collection_job(client: AsyncClient, headers: dict[str, str]) -> dict:
+    while deck_art_api._background_tasks:
+        await asyncio.gather(*list(deck_art_api._background_tasks), return_exceptions=True)
+    resp = await client.get("/api/cards/generate-images/status", headers=headers)
+    return resp.json()["job"]
+
+
+@pytest.mark.asyncio
+async def test_collection_missing_card_image_generation_job(client: AsyncClient, tmp_path):
+    # Arrange
+    await _configure_server(talewyrd_enabled=True, with_t2i=True)
+    user_id, headers = await _auth_headers("col_art_owner")
+    _, other_headers = await _auth_headers("col_art_other")
+
+    counter = {"n": 0}
+
+    async def fake_generate(**kwargs):
+        counter["n"] += 1
+        rel = f"decks/{user_id}/col_card_{counter['n']}.png"
+        full = tmp_path / rel
+        full.parent.mkdir(parents=True, exist_ok=True)
+        full.write_bytes(_png())
+        return f"/data/{rel}"
+
+    # Act 1: pre-generate art for one card
+    with patch(
+        "backend.api.routes.deck_art_api.MediaEngine.generate_entity_image",
+        new=AsyncMock(side_effect=fake_generate),
+    ):
+        first = await client.post(
+            "/api/cards/generate-images",
+            json={
+                "card_ids": ["CINDER_SPRITE"],
+                "image_style": "Dark Ink",
+                "quality": "simple",
+                "overwrite_existing": False,
+            },
+            headers=headers,
+        )
+        assert first.status_code == 202
+        first_job = await _wait_for_collection_job(client, headers)
+    assert (first_job["status"], first_job["total"], first_job["completed"]) == ("completed", 1, 1)
+
+    # Act 2: request 3 cards -> only the 2 missing cards are queued
+    with patch(
+        "backend.api.routes.deck_art_api.MediaEngine.generate_entity_image",
+        new=AsyncMock(side_effect=fake_generate),
+    ) as mock_gen:
+        second = await client.post(
+            "/api/cards/generate-images",
+            json={
+                "card_ids": ["CINDER_SPRITE", "SPARK_BOLT", "ASH_SCOUT"],
+                "image_style": "Dark Ink",
+                "quality": "simple",
+                "overwrite_existing": False,
+            },
+            headers=headers,
+        )
+        assert second.status_code == 202
+        second_job = await _wait_for_collection_job(client, headers)
+        assert mock_gen.await_count == 2
+    assert (second_job["status"], second_job["total"], second_job["completed"]) == (
+        "completed",
+        2,
+        2,
+    )
+
+    # Verify all 3 cards carry image_url and image_style in GET /api/cards
+    cards_resp = await client.get("/api/cards", headers=headers)
+    by_id = {item["id"]: item["definition"] for item in cards_resp.json()["cards"]}
+    for cid in ("CINDER_SPRITE", "SPARK_BOLT", "ASH_SCOUT"):
+        assert by_id[cid]["image_url"].startswith(f"/data/decks/{user_id}/")
+        assert by_id[cid]["image_style"] == "Dark Ink"
+
+    # Act 3: requesting the same 3 cards again with overwrite_existing=False returns 400
+    all_done = await client.post(
+        "/api/cards/generate-images",
+        json={
+            "card_ids": ["CINDER_SPRITE", "SPARK_BOLT", "ASH_SCOUT"],
+            "overwrite_existing": False,
+        },
+        headers=headers,
+    )
+    assert all_done.status_code == 400
+    assert "already have artwork" in all_done.json()["detail"].lower()
+
+    # Cancel endpoint works cleanly and status is isolated per user
+    cancel_resp = await client.post("/api/cards/generate-images/cancel", headers=headers)
+    assert cancel_resp.status_code == 200
+    other_status = await client.get("/api/cards/generate-images/status", headers=other_headers)
+    assert other_status.status_code == 200
+    assert other_status.json()["job"] is None

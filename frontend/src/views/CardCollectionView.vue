@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowUpDown, Layers, LayoutGrid, List } from 'lucide-vue-next'
+import { ArrowUpDown, Layers, LayoutGrid, List, Sparkles } from 'lucide-vue-next'
 import type {
   CardCatalogItem,
   CardFilterState,
   CardSortKey,
+  DeckArtQuality,
   UserDeckRecord,
 } from '@/types/cards'
+import { api } from '@/composables/useApi'
+import { useCardArtJob } from '@/composables/useCardArtJob'
 import { cardsService } from '@/services/cardsService'
 import { configState } from '@/store/config'
 import { defaultCardFilters, filterAndSortCards } from '@/utils/cardFilters'
@@ -22,6 +25,8 @@ import UiSpinner from '@/components/ui/UiSpinner.vue'
 import CardTile from '@/components/cards/CardTile.vue'
 import CardFilterBar from '@/components/cards/CardFilterBar.vue'
 import CardDetailModal from '@/components/cards/CardDetailModal.vue'
+import CardArtBatchModal from '@/components/cards/CardArtBatchModal.vue'
+import CardArtJobBanner from '@/components/cards/CardArtJobBanner.vue'
 import ExperimentalNotice from '@/components/cards/ExperimentalNotice.vue'
 
 type ViewMode = 'grid-sm' | 'grid-md' | 'grid-lg' | 'table'
@@ -36,7 +41,10 @@ const decks = ref<UserDeckRecord[]>([])
 const sets = ref<string[]>([])
 const keywords = ref<string[]>([])
 const origins = ref<string[]>([])
+const styleOptions = ref<string[]>([])
 const selectedCard = ref<CardCatalogItem | null>(null)
+const artModalOpen = ref(false)
+const artJob = useCardArtJob(refreshCards)
 
 function readPrefs(): { filters: CardFilterState; viewMode: ViewMode; sortKey: CardSortKey; sortDir: 'asc' | 'desc' } {
   try {
@@ -90,6 +98,10 @@ const visibleCards = computed(() =>
   filterAndSortCards(cards.value, filters.value, sortKey.value, sortDir.value),
 )
 
+const missingVisibleCards = computed(() =>
+  visibleCards.value.filter((c) => !c.definition.image_url),
+)
+
 const VIEW_OPTIONS: { value: ViewMode; label: string }[] = [
   { value: 'grid-sm', label: 'Small' },
   { value: 'grid-md', label: 'Medium' },
@@ -118,6 +130,40 @@ function toggleSort(key: CardSortKey): void {
   }
 }
 
+async function loadStyles(): Promise<void> {
+  try {
+    const settings = await api.getSettings({ includeAvailableConstants: false })
+    styleOptions.value = (settings.image_styles_catalog || [])
+      .map((style) => String(style.name || style.id || ''))
+      .filter(Boolean)
+  } catch {
+    styleOptions.value = []
+  }
+}
+
+async function refreshCards(): Promise<void> {
+  try {
+    const cardRes = await cardsService.listCards()
+    cards.value = cardRes.cards
+    sets.value = cardRes.sets
+    keywords.value = cardRes.keywords
+    origins.value = cardRes.origins
+    if (selectedCard.value) {
+      selectedCard.value = cards.value.find((c) => c.id === selectedCard.value?.id) || null
+    }
+  } catch {
+    // Keep existing card catalog on transient refresh errors.
+  }
+}
+
+async function startMissingArtJob(options: {
+  imageStyle: string | null
+  quality: DeckArtQuality
+}): Promise<void> {
+  const cardIds = missingVisibleCards.value.map((c) => c.id)
+  if (await artJob.start(cardIds, options)) artModalOpen.value = false
+}
+
 async function loadAll(): Promise<void> {
   if (!configState.isTalewyrdEnabled) {
     loading.value = false
@@ -128,6 +174,7 @@ async function loadAll(): Promise<void> {
     const [cardRes, deckRes] = await Promise.all([
       cardsService.listCards(),
       cardsService.listDecks(),
+      loadStyles(),
     ])
     cards.value = cardRes.cards
     sets.value = cardRes.sets
@@ -144,7 +191,10 @@ async function loadAll(): Promise<void> {
   }
 }
 
-onMounted(loadAll)
+onMounted(async () => {
+  await loadAll()
+  if (configState.isTalewyrdEnabled) await artJob.syncInitialStatus()
+})
 </script>
 
 <template>
@@ -161,6 +211,19 @@ onMounted(loadAll)
         description="Browse the Talewyrd Core base set and inspect which decks use each card."
       >
         <template #actions>
+          <UiButton
+            v-if="configState.isTalewyrdEnabled"
+            variant="ai"
+            :icon="Sparkles"
+            :disabled="missingVisibleCards.length === 0 || artJob.isRunning.value"
+            @click="artModalOpen = true"
+          >
+            {{
+              artJob.isRunning.value
+                ? 'Generating images…'
+                : `Generate missing images (${missingVisibleCards.length})`
+            }}
+          </UiButton>
           <UiButton variant="secondary" :icon="Layers" @click="router.push({ name: 'decks' })">
             My decks
           </UiButton>
@@ -183,6 +246,13 @@ onMounted(loadAll)
           :keywords="keywords"
           :origins="origins"
           :image-styles="imageStyles"
+        />
+
+        <CardArtJobBanner
+          v-if="artJob.showBanner.value && artJob.job.value"
+          :job="artJob.job.value"
+          @cancel="artJob.cancel"
+          @dismiss="artJob.dismiss"
         />
 
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -263,6 +333,15 @@ onMounted(loadAll)
         :decks="decks"
         @close="selectedCard = null"
         @updated="loadAll"
+      />
+
+      <CardArtBatchModal
+        v-model:open="artModalOpen"
+        :filtered-count="visibleCards.length"
+        :missing-count="missingVisibleCards.length"
+        :style-options="styleOptions"
+        :starting="artJob.starting.value"
+        @confirm="startMissingArtJob"
       />
     </div>
   </WorkbenchShell>
