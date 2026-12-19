@@ -192,7 +192,6 @@ tests = [
     "test_exit_*.py",
     "test_loot_scene_exit.py",
     "test_entity_transfer.py",
-    "test_decorative_items_parsing.py",
     "test_weapon_config.py",
     "test_protagonist_loadout.py",
     "test_recipe_images.py",

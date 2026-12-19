@@ -195,7 +195,8 @@ FIX_PATCH_FIELD_RULES = """- Allowed `target_type` values: scene, object, npc, e
       on_recruit_success_script, on_recruit_success_text, on_recruit_failure_script,
       on_recruit_failure_text (companions with a Recruit action only), memory_slots (0-8;
       how many facts about the protagonist the character remembers, 0 = off; only for
-      recurring characters the player talks to, never enemies), relations (full list of
+      recurring characters the player talks to, never enemies), usual_scenes (full list of scene
+      ids where a movable character is normally found; a hint, not a limit), relations (full list of
       {npc_id, kind: FRIEND|FAMILY|PARTNER|ALLY|COLLEAGUE|SUPERIOR|SUBORDINATE|RIVAL|ENEMY,
       note}), chatty (false keeps the NPC out of NPC chatter), conversation_topics (full list
       of {id, topic, with_npc_id, must_convey, guard_expression, repeatable, on_heard_script,
@@ -231,7 +232,7 @@ FIX_PATCH_FIELD_RULES = """- Allowed `target_type` values: scene, object, npc, e
 - NEVER invent new ids. `target_id` must reference an existing entity you can see in
   the provided world context.
 - Each value in `field_updates` must be a primitive (string, number, boolean) or a
-  plain list of strings (for decorative_objects). No nested objects.
+  plain list of strings (for decorative_objects and usual_scenes). No nested objects.
 - Reply with ONLY the JSON object (no markdown fence, no commentary, no preamble).
 """
 

@@ -142,6 +142,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
             <div v-if="npc.moveable && npc.allowed_scenes?.length">
               <span class="text-slate-500 font-bold uppercase">Allowed scenes:</span> {{ npc.allowed_scenes.join(', ') }}
             </div>
+            <div v-if="npc.moveable && npc.usual_scenes?.length">
+              <span class="text-slate-500 font-bold uppercase">Usually in:</span> {{ npc.usual_scenes.join(', ') }}
+            </div>
             <div v-if="npc.start_scene_id"><span class="text-slate-500 font-bold uppercase">Start scene:</span> {{ npc.start_scene_id }}</div>
           </div>
 

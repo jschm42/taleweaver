@@ -296,6 +296,7 @@ function openCreateNpc(targetSceneId?: string) {
     is_killable: true,
     moveable: false,
     allowed_scenes_input: [],
+    usual_scenes_input: [],
     notes: '',
     item_type: 'DEFAULT',
     is_portable: true,
@@ -1153,6 +1154,7 @@ function loadEntityEditor(type: string, id: string, currentName: string, current
     is_killable: isKillable ?? true,
     moveable: selectedNpc?.moveable != null ? Boolean(selectedNpc.moveable) : (String(selectedNpc?.movement_type || '').toUpperCase() === 'MOVABLE'),
     allowed_scenes_input: Array.isArray(selectedNpc?.allowed_scenes) ? [...selectedNpc.allowed_scenes] : [],
+    usual_scenes_input: Array.isArray(selectedNpc?.usual_scenes) ? [...selectedNpc.usual_scenes] : [],
     notes: selectedNpc?.notes || '',
     item_type: selectedObject?.item_type || 'DEFAULT',
     is_portable: selectedObject?.is_portable !== false,
@@ -1404,6 +1406,7 @@ async function saveEntityText(data: any) {
           on_interact_text: data.on_interact_text || undefined,
           metadata_json: {
             ...(Number(data.memory_slots) > 0 ? { memory_slots: Number(data.memory_slots) } : {}),
+            ...(data.usual_scenes?.length ? { usual_scenes: data.usual_scenes } : {}),
             ...conversationSavePayload(data),
           },
         })
@@ -1600,6 +1603,7 @@ async function saveEntityText(data: any) {
       is_killable: editEntityContext.value.type === 'npc' ? data.is_killable : undefined,
       moveable: editEntityContext.value.type === 'npc' ? data.moveable : undefined,
       allowed_scenes: editEntityContext.value.type === 'npc' ? data.allowed_scenes : undefined,
+      usual_scenes: editEntityContext.value.type === 'npc' ? data.usual_scenes : undefined,
       notes: editEntityContext.value.type === 'npc' ? data.notes : undefined,
       is_portable: editEntityContext.value.type === 'object' ? data.is_portable : undefined,
       locked: editEntityContext.value.type === 'object' ? data.locked : undefined,

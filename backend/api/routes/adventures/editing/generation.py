@@ -1,8 +1,6 @@
 """LLM-backed text generation endpoints for the editor."""
 
-import json
 import logging
-import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,8 +10,6 @@ from backend.api.routes.adventures.editing.common import _get_owned_adventure_or
 from backend.api.routes.adventures.schemas import (
     BiographyGenerationRequest,
     BiographyGenerationResponse,
-    DecorativeItemsGenerationRequest,
-    DecorativeItemsGenerationResponse,
     QuestDescriptionGenerationRequest,
     QuestDescriptionGenerationResponse,
     QuestGenerationRequest,
@@ -29,8 +25,6 @@ from backend.core.llm_router import GameMasterLLM
 from backend.core.prompts import (
     BIOGRAPHY_GENERATION_SYSTEM_PROMPT,
     BIOGRAPHY_GENERATION_USER_PROMPT_TEMPLATE,
-    DECORATIVE_ITEMS_GENERATION_SYSTEM_PROMPT,
-    DECORATIVE_ITEMS_GENERATION_USER_PROMPT_TEMPLATE,
     QUEST_DESCRIPTION_GENERATION_SYSTEM_PROMPT,
     QUEST_DESCRIPTION_GENERATION_USER_PROMPT_TEMPLATE,
     QUEST_GENERATION_SYSTEM_PROMPT,
@@ -46,8 +40,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Editor"])
 
 _MAX_TEXT_LENGTH = 1000
-_MAX_DECORATIVE_ITEMS = 7
-_MAX_DECORATIVE_ITEM_LENGTH = 100
 _DEFAULT_THEME = "Fantasy Adventure"
 _TRAIT_FOCUS = {
     "goal": "IMPORTANT: Focus specifically on generating a compelling Goal/Motivation.",
@@ -227,91 +219,3 @@ async def generate_scene_description(
         current_user, SCENE_DESCRIPTION_GENERATION_SYSTEM_PROMPT, user_prompt, "scene description"
     )
     return SceneDescriptionGenerationResponse(description=_clean_generated_text(text))
-
-
-def _decorative_items_array(text: str) -> Any:
-    """The ``items`` list of the answer. Models sometimes add stray characters after the JSON
-    (e.g. ``{"items": [...]} "}"``) or return a bare array, so on invalid JSON only the
-    array itself is decoded and anything around it is ignored."""
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError:
-        key_at = text.find('"items"')
-        start = text.find("[", max(key_at, 0))
-        if start == -1:
-            raise
-        data, _end = json.JSONDecoder().raw_decode(text, start)
-    return data.get("items") if isinstance(data, dict) else data
-
-
-def _parse_decorative_items(
-    generated_text: str, existing_lower: set[str], max_new: int
-) -> list[str]:
-    """Parse the ``{"items": [...]}`` answer into new, de-duplicated, lowercase noun phrases."""
-    cleaned = generated_text.strip()
-    # Strip optional code fences the model sometimes wraps the JSON in.
-    if cleaned.startswith("```"):
-        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
-        cleaned = re.sub(r"\s*```$", "", cleaned)
-    raw_items = _decorative_items_array(cleaned)
-    if not isinstance(raw_items, list):
-        raise ValueError("LLM response did not contain an 'items' array.")
-
-    seen = set(existing_lower)
-    parsed: list[str] = []
-    for raw in raw_items:
-        value = raw.strip().rstrip(",.;:!?").strip().lower() if isinstance(raw, str) else ""
-        value = value[:_MAX_DECORATIVE_ITEM_LENGTH]
-        if not value or value in seen:
-            continue
-        seen.add(value)
-        parsed.append(value)
-        if len(parsed) >= max_new:
-            break
-    return parsed
-
-
-@router.post(
-    "/{template_id}/editor/generate-decorative-items",
-    response_model=DecorativeItemsGenerationResponse,
-)
-async def generate_decorative_items(
-    template_id: str,
-    payload: DecorativeItemsGenerationRequest,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Generates a list of decorative background details fitting a scene using the Simple LLM.
-
-    The result is a JSON array of short noun-phrase strings (e.g. "metal table", "flickering torch").
-    Existing items in `payload.existing_items` are excluded from the result and the total is capped
-    so the merged list does not exceed 7 entries.
-    """
-    adv = await _get_owned_adventure_or_404(db, template_id, current_user.id)
-    existing = [
-        str(item).strip() for item in (payload.existing_items or []) if str(item or "").strip()
-    ]
-    max_new = max(0, _MAX_DECORATIVE_ITEMS - len(existing))
-    if max_new == 0:
-        return DecorativeItemsGenerationResponse(items=[])
-
-    user_prompt = DECORATIVE_ITEMS_GENERATION_USER_PROMPT_TEMPLATE.format(
-        name=payload.name,
-        theme=payload.adventure_theme or adv.original_prompt or _DEFAULT_THEME,
-        description=payload.description or "(no description available)",
-        existing_block="\n".join(f"- {item}" for item in existing) or "- (none)",
-        max_new=max_new,
-    )
-    generated_text = await _run_text(
-        current_user, DECORATIVE_ITEMS_GENERATION_SYSTEM_PROMPT, user_prompt, "decorative items"
-    )
-    try:
-        items = _parse_decorative_items(
-            generated_text, {item.lower() for item in existing}, max_new
-        )
-    except Exception as e:
-        logger.error(f"Failed to parse decorative items response: {e}; raw=%r", generated_text)
-        raise HTTPException(
-            status_code=500, detail="LLM returned an invalid response for decorative items."
-        ) from e
-    return DecorativeItemsGenerationResponse(items=items)

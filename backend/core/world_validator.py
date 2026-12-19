@@ -15,6 +15,7 @@ from backend.core.script_validator import check_scripts_and_guards
 from backend.core.world_validation import (
     combat_groups,
     companions,
+    content_rating,
     conversations,
     cutscenes,
     entities,
@@ -44,6 +45,7 @@ CHECKS: tuple[Check, ...] = (
     topology.check_duplicate_ids,
     topology.check_entity_placement,
     topology.check_npc_allowed_scenes,
+    topology.check_npc_usual_scenes,
     sections.check_scene_sections,
     sections.check_section_coverage,
     travel.check_script_unlocked_points,
@@ -74,6 +76,7 @@ CHECKS: tuple[Check, ...] = (
     story.check_image_coverage,
     story.check_combat_needs_rpg_mode,
     story.check_story_fields,
+    content_rating.check_content_rating,
     gm_context.check_premise,
     gm_context.check_chapter_refs,
     story.check_decorative_objects_overflow,

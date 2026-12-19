@@ -15,6 +15,7 @@ from backend.api.routes.adventures.editing import (
     hero_cast_routes,
     hero_generate_routes,
     payload,
+    scene_furnish_routes,
     script_assist,
     section_crud,
     section_discard_routes,
@@ -62,6 +63,7 @@ for _module in (
     hero_generate_routes,
     entity_update,
     generation,
+    scene_furnish_routes,
 ):
     router.include_router(_module.router)
 

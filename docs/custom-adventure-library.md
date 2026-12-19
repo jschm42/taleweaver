@@ -49,7 +49,7 @@ TaleWeaver includes `scripts/build_library.py` to unpack `.adz` exports, generat
 In the TaleWeaver Editor before exporting:
 
 1. Fill in the adventure metadata that the library dialog displays: **Version** (e.g. `1.0.0`), **Creator**, **Language**, **License**, and **Teaser**.
-2. Set **Age rating** (`0`, `6`, `12`, `16`, or `18`) and **Content warnings** if applicable. Unrated adventures are hidden by default (`allow_unrated: false`).
+2. Set **Age rating** (`0`, `6`, `12`, `16`, or `18`) and **Content warnings** if applicable. Unrated adventures are hidden by default (`allow_unrated: false`); the editor validation warns (`content_rating_missing`) when an adventure has neither.
 3. Export as **`.adz`** (not raw `.adv`). An `.adz` export ensures:
    * `adventure.origin_id` is assigned (used as `id` in `library.json` for update detection),
    * media paths are localized to `assets/...`, and

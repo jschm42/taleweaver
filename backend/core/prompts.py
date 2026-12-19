@@ -354,6 +354,7 @@ _GM_MECHANICS_SHARED_RULES = (
     "For `rule_to_unlock`, unlock only when the narrative rule is fulfilled this turn.\n"
     "NPCS: Use `updated_entities` for NPC stats, `spatial_position` within the scene, and condition `notes` (e.g. 'is badly hurt'). "
     "Move movable NPCs (respecting `allowed_scenes`) with `moved_entities` (`to_scene_id`, `to_spatial_position`); stationary NPCs never leave. "
+    "An NPC marked 'usually in' keeps to those scenes unless the story gives it a reason to go elsewhere. "
     "`new_status_effects` is strictly for the PROTAGONIST's condition (e.g. 'Poisoned').\n"
     "TIME: The engine advances a base amount of time after every narrated player message. "
     "Use `extra_time_minutes` for prolonged actions (or `extra_time_units` when TIME SCALE specifies custom units); "
@@ -802,38 +803,6 @@ SCENE_DESCRIPTION_GENERATION_USER_PROMPT_TEMPLATE = (
 """
 User prompt for `generate-scene-description`. Variables: name, theme.
 The `theme` fallback chain (payload.adventure_theme -> adv.original_prompt -> 'Fantasy Adventure') is applied by the caller.
-"""
-
-# --- Editor: Decorative Items ---
-
-DECORATIVE_ITEMS_GENERATION_SYSTEM_PROMPT = (
-    "You are a master creative writer and game designer for interactive text adventure RPGs.\n"
-    "Your task is to suggest simple, static decorative background details for a single world Scene.\n"
-    "Each detail must be a short, concrete noun phrase (2-5 words, lowercase, no trailing punctuation).\n"
-    "Examples: 'metal table', 'flickering torch', 'dusty bookshelf', 'cobblestone floor'.\n"
-    "Do NOT include interactive or takeable items (no weapons, keys, quest items, containers).\n"
-    "Do NOT include living beings (no NPCs, animals, monsters).\n"
-    "Do NOT repeat or paraphrase any items from the 'Already present' list.\n"
-    'Respond with ONLY a valid JSON object of the form {"items": ["...", "..."]}. '
-    "Do NOT wrap it in code fences and do NOT add any additional text."
-)
-"""
-System prompt used by the editor endpoint `generate-decorative-items` to fill a scene's `decorative_objects` list.
-The LLM must return strict JSON: {"items": [string, ...]}; server-side validation handles dedup, length, and the 7-item cap.
-"""
-
-DECORATIVE_ITEMS_GENERATION_USER_PROMPT_TEMPLATE = (
-    "Scene Name: {name}\n"
-    "Adventure Theme / Global Context: {theme}\n"
-    "Scene Description: {description}\n\n"
-    "Already present in this scene (do NOT repeat):\n{existing_block}\n\n"
-    "Generate exactly {max_new} new decorative background details that would fit this scene, "
-    "themed by the adventure context, and that are visually static props.\n"
-    "Return only the JSON object now."
-)
-"""
-User prompt for `generate-decorative-items`. Variables: name, theme, description, existing_block, max_new.
-The caller composes `existing_block` as one bullet per existing item, and `max_new = max(0, 7 - len(existing))`.
 """
 
 # --- Editor: Template Field (Generic Adventure Field Filler) ---

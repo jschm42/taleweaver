@@ -9,6 +9,7 @@ from typing import Any, Optional
 from backend.core.world_validation.context import (
     INVENTORY_LOCATION,
     ValidationContext,
+    entity_field,
     entity_id,
     entity_kind,
     exit_is_bidirectional,
@@ -18,6 +19,7 @@ from backend.core.world_validation.context import (
 )
 from backend.core.world_validation.heroes import payload_roster
 from backend.engine.characters.hero_kit import roster_item_ids
+from backend.engine.rules.usual_scenes import USUAL_SCENES_KEY
 from backend.engine.world.dynamic_scene_schemas import is_dynamic_exit_dict
 from backend.schemas.validation import ValidationFinding
 
@@ -251,6 +253,32 @@ def check_entity_placement(ctx: ValidationContext) -> list[ValidationFinding]:
                 missing_scene=location or None,
             )
         )
+    return findings
+
+
+def check_npc_usual_scenes(ctx: ValidationContext) -> list[ValidationFinding]:
+    """Usual scenes must exist and lie within the hard ``allowed_scenes`` limit."""
+    findings: list[ValidationFinding] = []
+    for npc in ctx.entities_of("NPC"):
+        eid = entity_id(npc) or "?"
+        allowed = {sid.upper() for sid in ref_ids(npc.get("allowed_scenes"))}
+        for sid in ref_ids(entity_field(npc, USUAL_SCENES_KEY)):
+            if sid not in ctx.scene_ids:
+                code, problem = "npc_usual_scene_missing", "which does not exist"
+            elif allowed and sid.upper() not in allowed:
+                code, problem = "npc_usual_scene_not_allowed", "which is not an allowed scene"
+            else:
+                continue
+            findings.append(
+                finding(
+                    "warn",
+                    code,
+                    f"NPC '{eid}' is usually found in scene '{sid}', {problem}.",
+                    location=f"entity:{eid}",
+                    entity_id=eid,
+                    scene_id=sid,
+                )
+            )
     return findings
 
 

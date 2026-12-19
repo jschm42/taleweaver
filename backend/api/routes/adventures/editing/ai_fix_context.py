@@ -67,6 +67,8 @@ def _npc_summary(entity: dict[str, Any]) -> dict[str, Any]:
         "goal": _short_state(entity.get("goal")),
         "character": _short_state(entity.get("character")),
         "is_killable": entity.get("is_killable"),
+        "allowed_scenes": entity.get("allowed_scenes") or [],
+        "usual_scenes": entity.get("usual_scenes") or [],
         "stats": entity.get("stats") or {},
         "scripts": script_summary(entity, NPC_SCRIPT_FIELDS),
     }

@@ -14,12 +14,13 @@ import {
   hasAnyScript,
   sanitizeEditorId,
 } from '@/utils/editor_utils'
-import { Save, X, Trash2, ArrowLeft, Sparkles, Brain } from 'lucide-vue-next'
+import { Save, X, Trash2, ArrowLeft, Brain } from 'lucide-vue-next'
 import EditorIdInput from '@/components/editor/EditorIdInput.vue'
 import InlineEditableField from '@/components/editor/InlineEditableField.vue'
 import EntityImagePreview from '@/components/editor/EntityImagePreview.vue'
 import SceneConstructablesGroup from '@/components/editor/SceneConstructablesGroup.vue'
 import SceneScriptsSection from '@/components/editor/SceneScriptsSection.vue'
+import SceneFurnishingPanel from '@/components/editor/scenes/SceneFurnishingPanel.vue'
 import SceneAudioSelect from '@/components/editor/SceneAudioSelect.vue'
 import DynamicZoneFields, { type DynamicZoneForm } from '@/components/editor/DynamicZoneFields.vue'
 import SceneRespawnToggle from '@/components/editor/SceneRespawnToggle.vue'
@@ -79,68 +80,6 @@ const emit = defineEmits<{
 // Local states for editing name and description
 const sceneDescFieldRef = ref<any>(null)
 const isGeneratingSceneDesc = ref(false)
-
-// Decorative Background Details editing
-const newDecorativeInput = ref('')
-
-async function addDecorativeObject() {
-  const scene = routeSceneDetails.value
-  if (!scene) return
-  const val = newDecorativeInput.value.trim()
-  if (!val) return
-  
-  const currentDecor = [...(scene.decorative_objects || [])]
-  if (currentDecor.length >= 7) {
-    notificationService.add('Maximum of 7 decorative details allowed.', 'error')
-    return
-  }
-  
-  if (currentDecor.includes(val)) {
-    notificationService.add('This detail already exists.', 'error')
-    return
-  }
-  
-  currentDecor.push(val)
-  newDecorativeInput.value = ''
-  
-  localIsSavingText.value = true
-  try {
-    await entityService.saveEntityText(props.adventureId, {
-      target_type: 'scene',
-      target_id: String(scene.id),
-      decorative_objects: currentDecor,
-    })
-    emit('refresh')
-    notificationService.add('Decorative background details updated.', 'success')
-  } catch (error: any) {
-    notificationService.add(error?.message || 'Failed to update decorative background details.', 'error')
-  } finally {
-    localIsSavingText.value = false
-  }
-}
-
-async function removeDecorativeObject(index: number) {
-  const scene = routeSceneDetails.value
-  if (!scene) return
-  
-  const currentDecor = [...(scene.decorative_objects || [])]
-  currentDecor.splice(index, 1)
-  
-  localIsSavingText.value = true
-  try {
-    await entityService.saveEntityText(props.adventureId, {
-      target_type: 'scene',
-      target_id: String(scene.id),
-      decorative_objects: currentDecor,
-    })
-    emit('refresh')
-    notificationService.add('Decorative background details updated.', 'success')
-  } catch (error: any) {
-    notificationService.add(error?.message || 'Failed to update decorative background details.', 'error')
-  } finally {
-    localIsSavingText.value = false
-  }
-}
 
 // Inline Scene ID editing
 const isEditingSceneId = ref(false)
@@ -256,6 +195,9 @@ const routeSceneDetails = computed<any | null>(() => {
   return editorScenes.value.find((scene: any) => String(scene.id) === sId) || null
 })
 const decorativeObjects = computed<string[]>(() => routeSceneDetails.value?.decorative_objects || [])
+const takenIds = computed<string[]>(() =>
+  [...editorScenes.value, ...editorNpcs.value, ...editorAllObjects.value].map((entry: any) => String(entry.id)),
+)
 
 const routeSceneImageUrl = computed(() => {
   const imagePath = routeSceneDetails.value?.image_url
@@ -493,56 +435,6 @@ async function handleGenerateSceneDesc() {
   }
 }
 
-const isGeneratingDecorativeItems = ref(false)
-
-async function handleGenerateDecorativeItems() {
-  const scene = routeSceneDetails.value
-  if (!scene || !props.adventureId) return
-  const sceneName = scene.label || scene.name || scene.id
-  const currentDecor: string[] = Array.isArray(scene.decorative_objects) ? scene.decorative_objects : []
-  if (currentDecor.length >= 7) {
-    notificationService.add('Maximum of 7 decorative details allowed.', 'error')
-    return
-  }
-
-  const adventureTheme = props.debugData?.adventure?.plot || props.debugData?.adventure?.original_prompt || undefined
-  const sceneDescription = scene.description || ''
-
-  isGeneratingDecorativeItems.value = true
-  try {
-    const result = await entityService.generateDecorativeItems(
-      props.adventureId,
-      sceneName,
-      currentDecor,
-      { description: sceneDescription, adventureTheme }
-    )
-    const fresh = (result.items || []).filter((item) => item && !currentDecor.includes(item))
-    if (fresh.length === 0) {
-      notificationService.add('AI had no new suggestions for this scene.', 'info')
-      return
-    }
-    const merged = [...currentDecor, ...fresh].slice(0, 7)
-    localIsSavingText.value = true
-    try {
-      await entityService.saveEntityText(props.adventureId, {
-        target_type: 'scene',
-        target_id: String(scene.id),
-        decorative_objects: merged,
-      })
-      emit('refresh')
-      notificationService.add(`Added ${fresh.length} decorative ${fresh.length === 1 ? 'detail' : 'details'}.`, 'success')
-    } catch (error: any) {
-      notificationService.add(error?.message || 'Failed to save decorative background details.', 'error')
-    } finally {
-      localIsSavingText.value = false
-    }
-  } catch (error: any) {
-    notificationService.add(error?.message || 'Failed to generate decorative background details.', 'error')
-  } finally {
-    isGeneratingDecorativeItems.value = false
-  }
-}
-
 function shouldShowSceneGroup(filteredCount: number): boolean {
   return !hideEmptyFilteredGroups.value || filteredCount > 0
 }
@@ -731,72 +623,15 @@ function editRouteEntity(type: 'npc' | 'object', entity: any) {
           </InlineEditableField>
         </div>
 
-        <!-- Decorative Background Details Column -->
-        <div class="space-y-2">
-          <div class="flex flex-wrap justify-between items-center gap-2">
-            <label class="block text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Decorative Background Details <span class="text-slate-400">({{ (routeSceneDetails?.decorative_objects || []).length }}/7)</span></label>
-            <div class="flex items-center gap-2">
-              <span class="text-[9px] text-slate-400 font-medium hidden sm:inline">Simple, static background details (max 7)</span>
-              <button
-                v-if="(routeSceneDetails?.decorative_objects || []).length < 7"
-                type="button"
-                @click="handleGenerateDecorativeItems"
-                :disabled="isGeneratingDecorativeItems || localIsSavingText"
-                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-cyan-400/20 bg-cyan-500/10 text-cyan-300 text-[9px] font-black uppercase tracking-widest transition-all hover:bg-cyan-500/20 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-                title="Use the Simple LLM to suggest decorative background details that fit this scene"
-              >
-                <Sparkles :class="['w-3 h-3', isGeneratingDecorativeItems ? 'animate-spin' : '']" />
-                {{ isGeneratingDecorativeItems ? 'Generating...' : 'AI Generate' }}
-              </button>
-            </div>
-          </div>
-          <div class="bg-slate-950/30 border border-white/5 rounded-xl p-4 space-y-3 shadow-inner">
-            <!-- Existing Tags -->
-            <div class="flex flex-wrap gap-2">
-              <div 
-                v-for="(item, idx) in decorativeObjects" 
-                :key="idx"
-                class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 bg-slate-900/60 text-xs text-slate-300 hover:text-white hover:border-white/20 transition-all shadow-sm"
-              >
-                <span>{{ item }}</span>
-                <button
-                  type="button"
-                  @click="removeDecorativeObject(idx)"
-                  class="text-slate-500 hover:text-red-400 transition-colors cursor-pointer"
-                  title="Remove detail"
-                >
-                  <X class="w-3.5 h-3.5" />
-                </button>
-              </div>
-              <div v-if="!(routeSceneDetails?.decorative_objects || []).length" class="text-xs text-slate-500 italic py-1">
-                No decorative details added yet. These fill the room with static items (e.g. "metal table", "bookshelf").
-              </div>
-            </div>
-
-            <!-- Add Input -->
-            <div v-if="(routeSceneDetails?.decorative_objects || []).length < 7" class="flex gap-2 items-center">
-              <input
-                v-model="newDecorativeInput"
-                type="text"
-                maxlength="100"
-                placeholder="e.g. metal table, light fixture, sterile kacheln..."
-                class="flex-1 bg-slate-950/80 border border-white/10 rounded-xl px-4 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500/50 focus:ring-2 ring-emerald-500/10 placeholder-slate-600 transition-all font-medium"
-                @keydown.enter="addDecorativeObject"
-              />
-              <button
-                type="button"
-                @click="addDecorativeObject"
-                :disabled="!newDecorativeInput.trim() || localIsSavingText"
-                class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:hover:bg-emerald-600 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition-all shadow-md flex items-center gap-1 shrink-0 cursor-pointer"
-              >
-                Add Detail
-              </button>
-            </div>
-            <div v-else class="text-[10px] text-amber-400 font-bold uppercase tracking-wider pl-1">
-              Maximum limit of 7 decorative details reached.
-            </div>
-          </div>
-        </div>
+        <SceneFurnishingPanel
+          v-if="routeSceneDetails"
+          :key="`furnishing-${routeSceneDetails.id}`"
+          :adventure-id="adventureId"
+          :scene-id="String(routeSceneDetails.id)"
+          :decorations="decorativeObjects"
+          :taken-ids="takenIds"
+          @refresh="emit('refresh')"
+        />
 
         <!-- Scene background audio: a track of the adventure's audio library -->
         <SceneAudioSelect

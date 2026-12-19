@@ -12,6 +12,7 @@ from typing import Any, Optional
 
 from backend.engine.interaction.switch_states import state_label
 from backend.engine.rules.reveal_policy import entity_is_script_only
+from backend.engine.rules.usual_scenes import usual_scenes
 from backend.engine.world.exit_labels import exit_display_name
 
 VALID_NPC_TYPES = {"HUMANOID", "BEING", "ANIMAL", "MONSTER"}
@@ -65,12 +66,23 @@ def _movement_label(entity: Any, separator: str) -> str:
         getattr(entity, "moveable", False)
         or str(getattr(entity, "movement_type", "") or "").upper() == "MOVABLE"
     )
+    if not is_moveable:
+        return f"{separator}Stationary"
     allowed = getattr(entity, "allowed_scenes", None) or []
-    if is_moveable and allowed:
+    usual = usual_scenes(getattr(entity, "metadata_json", None))
+    if usual and allowed:
+        return (
+            f"{separator}Movable: usually in {', '.join(usual)}; "
+            f"allowed only in {', '.join(allowed)}"
+        )
+    if usual:
+        return (
+            f"{separator}Movable: usually in {', '.join(usual)}; "
+            "may go elsewhere with a story reason"
+        )
+    if allowed:
         return f"{separator}Movable: Allowed in {', '.join(allowed)}"
-    if is_moveable:
-        return f"{separator}Movable: Any scene"
-    return f"{separator}Stationary"
+    return f"{separator}Movable: Any scene"
 
 
 def _describe_npc(e: Any, detail: str) -> str:
