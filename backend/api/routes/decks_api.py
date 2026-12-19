@@ -10,16 +10,18 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes import deck_art_api
+from backend.api.routes import deck_art_api, deck_cover_api
 from backend.api.routes.cards_access import (
     build_user_card_catalog,
     owned_deck,
     require_talewyrd_enabled,
     user_deck_rows,
 )
+from backend.api.routes.deck_cover_api import DeckCoverChoice, apply_deck_cover, drop_cover_file
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.engine.cards.base_set import DICE_PRESETS, STARTER_DECKS
+from backend.engine.cards.deck_cover import deck_cover
 from backend.engine.cards.models import (
     CardDefinition,
     DeckDefinition,
@@ -39,6 +41,7 @@ router = APIRouter(
     tags=["Talewyrd Decks"],
     dependencies=[Depends(require_talewyrd_enabled)],
 )
+router.include_router(deck_cover_api.router)
 router.include_router(deck_art_api.router)
 
 
@@ -54,6 +57,7 @@ class DeckWritePayload(BaseModel):
     image_style: Optional[str] = Field(default=None, max_length=200)
     cards: list[DeckEntryPayload] = Field(default_factory=list, max_length=60)
     dice_bag: list[DieDefinition] = Field(default_factory=default_dice_bag, max_length=5)
+    cover: Optional[DeckCoverChoice] = None
 
 
 def _deck_def_from_row(row: UserCardDeck) -> DeckDefinition:
@@ -102,6 +106,9 @@ def _serialize_deck(
         "description": row.description or "",
         "variant": deck_def.variant.value,
         "image_style": row.image_style,
+        "cover": deck_cover(
+            deck_def.cards, catalog, card_id=row.cover_card_id, image_url=row.cover_image_url
+        ),
         "cards": [e.model_dump() for e in deck_def.cards],
         "dice_bag": [d.model_dump() for d in deck_def.dice_bag],
         "is_starter": False,
@@ -122,7 +129,9 @@ def _serialize_starter(
         "name": deck_def.name,
         "description": deck_def.description,
         "variant": deck_def.variant.value,
-        "image_style": deck_def.style,
+        # A starter's ``style`` is its play style, not an image style.
+        "image_style": None,
+        "cover": deck_cover(deck_def.cards, catalog),
         "cards": [e.model_dump() for e in deck_def.cards],
         "dice_bag": [d.model_dump() for d in deck_def.dice_bag],
         "is_starter": True,
@@ -193,6 +202,8 @@ async def create_deck(
         cards=[e.model_dump() for e in payload.cards],
         dice_bag=[d.model_dump() for d in payload.dice_bag],
     )
+    if payload.cover:
+        apply_deck_cover(row, current_user, payload.cover, {e.card_id for e in payload.cards})
     db.add(row)
     await db.commit()
     await db.refresh(row)
@@ -215,7 +226,6 @@ async def clone_starter_deck(
         name=starter.name,
         description=starter.description,
         variant=starter.variant.value,
-        image_style=starter.style,
         cards=[e.model_dump() for e in starter.cards],
         dice_bag=[d.model_dump() for d in starter.dice_bag],
     )
@@ -253,7 +263,12 @@ async def update_deck(
     row.image_style = payload.image_style
     row.cards = [e.model_dump() for e in payload.cards]
     row.dice_bag = [d.model_dump() for d in payload.dice_bag]
+    unused_cover = None
+    if payload.cover:
+        card_ids = {e.card_id for e in payload.cards}
+        unused_cover = apply_deck_cover(row, current_user, payload.cover, card_ids)
     await db.commit()
+    drop_cover_file(current_user, unused_cover)
     await db.refresh(row)
     stats_map = await _deck_duel_stats(db, current_user)
     return _serialize_deck(row, catalog, stats_map)
@@ -274,5 +289,7 @@ async def delete_deck(
     )
     for char in chars.scalars():
         char.favorite_deck_id = None
+    cover_url = row.cover_image_url
     await db.delete(row)
     await db.commit()
+    drop_cover_file(current_user, cover_url)

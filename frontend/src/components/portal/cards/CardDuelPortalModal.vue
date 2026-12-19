@@ -182,6 +182,10 @@ const selectedCharacter = computed(
   () => characters.value.find((c) => c.id === opponentCharacterId.value) ?? null,
 )
 
+const playerDeckCover = computed(() =>
+  getImageUrl(allValidDecks.value.find((d) => d.id === playerDeckId.value)?.cover.image_url),
+)
+
 function charPortraitUrl(char: LibraryCharacter | null): string | null {
   const raw = char?.sheet?.profile_image
   return raw && hasRenderableImagePath(raw) ? getImageUrl(raw) : null
@@ -542,14 +546,22 @@ function go(name: 'cards' | 'decks' | 'characters'): void {
                 </label>
                 <label class="space-y-1 text-xs">
                   <span class="font-semibold text-slate-300">Your deck</span>
-                  <select
-                    v-model="playerDeckId"
-                    class="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                  >
-                    <option v-for="deck in allValidDecks" :key="deck.id" :value="deck.id">
-                      {{ deck.name }}{{ deck.is_starter ? ' (Starter)' : '' }}
-                    </option>
-                  </select>
+                  <div class="flex items-center gap-2">
+                    <img
+                      v-if="playerDeckCover"
+                      :src="playerDeckCover"
+                      alt=""
+                      class="h-12 w-8 shrink-0 rounded border border-emerald-400/40 object-cover"
+                    />
+                    <select
+                      v-model="playerDeckId"
+                      class="flex-1 min-w-0 rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                    >
+                      <option v-for="deck in allValidDecks" :key="deck.id" :value="deck.id">
+                        {{ deck.name }}{{ deck.is_starter ? ' (Starter)' : '' }}
+                      </option>
+                    </select>
+                  </div>
                 </label>
                 <label class="space-y-1 text-xs">
                   <span class="font-semibold text-slate-300">Your character (My characters)</span>

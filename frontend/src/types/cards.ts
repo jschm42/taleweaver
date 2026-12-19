@@ -101,6 +101,30 @@ export interface DeckStats {
   losses: number
 }
 
+export type DeckCoverSource = 'auto' | 'card' | 'image'
+
+/** The stored cover choice and the image the deck shows. */
+export interface DeckCover {
+  source: DeckCoverSource
+  card_id: string | null
+  image_url: string | null
+}
+
+/** The choice sent when saving; `image` without a draft keeps the stored image. */
+export interface DeckCoverChoice {
+  source: DeckCoverSource
+  card_id: string | null
+  draft_url: string | null
+}
+
+/** The parts of an unsaved deck its cover is based on. */
+export interface DeckCoverSubject {
+  name: string
+  description: string
+  card_names: string[]
+  image_prompt: string
+}
+
 export interface UserDeckRecord {
   id: string
   name: string
@@ -110,6 +134,7 @@ export interface UserDeckRecord {
   cards: DeckEntry[]
   dice_bag: DieDefinition[]
   is_starter: boolean
+  cover: DeckCover
   validation: DeckValidationResult
   stats: DeckStats
   updated_at: string | null
@@ -122,6 +147,8 @@ export interface DeckWritePayload {
   image_style?: string | null
   cards: DeckEntry[]
   dice_bag: DieDefinition[]
+  /** Left out: the cover stays as it is. */
+  cover?: DeckCoverChoice
 }
 
 export interface DeckListResponse {
@@ -386,6 +413,11 @@ export interface CardArtSubject {
   keywords: string[]
   flavor: string
   image_prompt: string
+}
+
+export interface DeckCoverDraftPayload extends DeckCoverSubject {
+  image_style: string | null
+  quality: DeckArtQuality
 }
 
 export interface CardArtDraftPayload extends CardArtSubject {

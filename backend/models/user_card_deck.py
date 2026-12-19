@@ -24,5 +24,8 @@ class UserCardDeck(Base, TimestampMixin):
     description: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     variant: Mapped[str] = mapped_column(String(20), nullable=False, default="standard")
     image_style: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    # Cover: an own image wins over a chosen card; neither = the first illustrated card.
+    cover_card_id: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    cover_image_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     cards: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
     dice_bag: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)

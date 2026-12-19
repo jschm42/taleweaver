@@ -12,6 +12,7 @@ import { cardsService } from '@/services/cardsService'
 import { cloneValue, useDraft } from '@/composables/useDraft'
 import { useConfirm } from '@/composables/useDialogs'
 import { useToast } from '@/composables/useToast'
+import { coverChoice, validCoverChoice } from '@/utils/deckCover'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCard from '@/components/ui/UiCard.vue'
@@ -23,6 +24,7 @@ import UiSelect from '@/components/ui/UiSelect.vue'
 import UiTextarea from '@/components/ui/UiTextarea.vue'
 import CardTile from '@/components/cards/CardTile.vue'
 import DeckArtPanel from '@/components/cards/DeckArtPanel.vue'
+import DeckCoverPanel from '@/components/cards/DeckCoverPanel.vue'
 import DeckCurveCharts from '@/components/cards/DeckCurveCharts.vue'
 
 const props = defineProps<{
@@ -48,6 +50,7 @@ const { draft, isDirty, changedCount, isSaving, reset, commit } = useDraft(() =>
   image_style: props.deck.image_style || null,
   cards: cloneValue(props.deck.cards),
   dice_bag: cloneValue(props.deck.dice_bag),
+  cover: coverChoice(props.deck.cover),
 }))
 
 const poolSearch = ref('')
@@ -188,7 +191,10 @@ async function save(): Promise<void> {
   try {
     let saved: UserDeckRecord | null = null
     await commit(async (value) => {
-      saved = await cardsService.updateDeck(props.deck.id, cloneValue(value))
+      saved = await cardsService.updateDeck(props.deck.id, {
+        ...cloneValue(value),
+        cover: validCoverChoice(value.cover, value.cards),
+      })
     })
     if (saved) {
       liveValidation.value = (saved as UserDeckRecord).validation
@@ -242,6 +248,16 @@ async function remove(): Promise<void> {
         </UiField>
       </div>
     </UiCard>
+
+    <DeckCoverPanel
+      v-model:cover="draft.cover"
+      :saved="deck.cover"
+      :name="draft.name"
+      :description="draft.description"
+      :cards="draft.cards"
+      :catalog="cards"
+      :image-style="draft.image_style"
+    />
 
     <DeckArtPanel
       v-model:image-style="draft.image_style"

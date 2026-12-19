@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Copy, Layers, LayoutGrid, Plus, ShieldAlert } from 'lucide-vue-next'
 import type { CardCatalogItem, DieDefinition, UserDeckRecord } from '@/types/cards'
@@ -16,6 +16,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiSpinner from '@/components/ui/UiSpinner.vue'
+import DeckCoverThumb from '@/components/cards/DeckCoverThumb.vue'
 import DeckEditor from '@/components/cards/DeckEditor.vue'
 import ExperimentalNotice from '@/components/cards/ExperimentalNotice.vue'
 
@@ -147,7 +148,8 @@ function onDeleted(id: string): void {
   open(OVERVIEW)
 }
 
-onMounted(loadAll)
+// After a page reload the server settings may arrive later than this view.
+watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
 </script>
 
 <template>
@@ -240,16 +242,19 @@ onMounted(loadAll)
                   {{ deck.validation.valid ? 'Valid' : 'Incomplete' }}
                 </UiBadge>
               </template>
-              <div class="space-y-2">
-                <p v-if="deck.description" class="wb-body text-wb-muted line-clamp-2">
-                  {{ deck.description }}
-                </p>
-                <div class="flex flex-wrap items-center gap-2 wb-hint text-wb-muted">
-                  <span>{{ deck.variant }}</span>
-                  <span>&middot;</span>
-                  <span>{{ deck.validation.total_cards }}/{{ deck.validation.expected_cards }} cards</span>
-                  <span>&middot;</span>
-                  <span>{{ deck.stats.wins }}W / {{ deck.stats.losses }}L</span>
+              <div class="flex gap-4">
+                <DeckCoverThumb :cover="deck.cover" />
+                <div class="min-w-0 space-y-2">
+                  <p v-if="deck.description" class="wb-body text-wb-muted line-clamp-2">
+                    {{ deck.description }}
+                  </p>
+                  <div class="flex flex-wrap items-center gap-2 wb-hint text-wb-muted">
+                    <span>{{ deck.variant }}</span>
+                    <span>&middot;</span>
+                    <span>{{ deck.validation.total_cards }}/{{ deck.validation.expected_cards }} cards</span>
+                    <span>&middot;</span>
+                    <span>{{ deck.stats.wins }}W / {{ deck.stats.losses }}L</span>
+                  </div>
                 </div>
               </div>
             </UiCard>
@@ -264,7 +269,10 @@ onMounted(loadAll)
                 <UiBadge tone="info">{{ starter.variant }}</UiBadge>
               </template>
               <div class="space-y-3">
-                <p class="wb-hint text-wb-muted">{{ starter.description }}</p>
+                <div class="flex gap-3">
+                  <DeckCoverThumb v-if="starter.cover.image_url" :cover="starter.cover" />
+                  <p class="min-w-0 wb-hint text-wb-muted">{{ starter.description }}</p>
+                </div>
                 <div class="flex items-center justify-between">
                   <span class="wb-hint text-wb-muted">
                     {{ starter.stats.wins }}W / {{ starter.stats.losses }}L

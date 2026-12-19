@@ -10,6 +10,8 @@ import type {
   CardIdeaPayload,
   CardWritePayload,
   CreateDuelPayload,
+  DeckCoverDraftPayload,
+  DeckCoverSubject,
   DeckListResponse,
   DeckValidationResult,
   DeckWritePayload,
@@ -135,6 +137,17 @@ export const cardsService = {
   },
   deleteDeck(deckId: string): Promise<void> {
     return call(`/decks/${encodeURIComponent(deckId)}`, { method: 'DELETE' })
+  },
+  suggestDeckCoverPrompt(subject: DeckCoverSubject): Promise<{ prompt: string }> {
+    return call('/decks/cover/suggest-prompt', { method: 'POST', body: JSON.stringify(subject) })
+  },
+  drawDeckCover(payload: DeckCoverDraftPayload): Promise<{ image_url: string }> {
+    return call('/decks/cover/draft', { method: 'POST', body: JSON.stringify(payload) })
+  },
+  uploadDeckCover(file: File): Promise<{ image_url: string }> {
+    const body = new FormData()
+    body.append('file', file)
+    return call('/decks/cover/upload', { method: 'POST', body })
   },
   validateDeck(payload: DeckWritePayload): Promise<DeckValidationResult> {
     return call('/decks/validate', { method: 'POST', body: JSON.stringify(payload) })
