@@ -23,11 +23,12 @@ from backend.api.routes.cards_access import (
     user_deck_rows,
 )
 from backend.core.auth import get_current_user
-from backend.core.content_credits import LICENSE_URL_PATTERN, resolve_content_credits
+from backend.core.content_credits import resolve_content_credits
 from backend.core.database import get_db
 from backend.core.llm_router import GameMasterLLM
 from backend.engine.cards.art import card_art_draft_dir, deck_art_dir, remove_card_art
 from backend.engine.cards.base_set import BASE_SET_CARDS
+from backend.engine.cards.card_content import CardContent, CardContentError, card_from_content
 from backend.engine.cards.card_generator import (
     CARD_IDEA_SYSTEM_PROMPT,
     CARD_SYSTEM_PROMPT,
@@ -42,12 +43,9 @@ from backend.engine.cards.card_generator import (
 )
 from backend.engine.cards.models import (
     MAX_EMBER,
-    AbilityBlock,
     CardDefinition,
     CardKind,
-    EffectType,
     Rarity,
-    parse_keyword,
 )
 from backend.engine.cards.rules_text import evaluate_card_budget, render_rules_text
 from backend.models.user import User
@@ -59,29 +57,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _CUSTOM_ID_RE = re.compile(r"^[A-Z0-9][A-Z0-9_]{1,63}$")
-_VALUED_KEYWORDS = {"TOUGH", "SPARK"}
 
 
-class CardWritePayload(BaseModel):
+class CardWritePayload(CardContent):
     id: Optional[str] = Field(default=None, max_length=MAX_CARD_ID_LENGTH)
-    set_id: str = Field(default="OWN", max_length=80)
-    name: str = Field(min_length=1, max_length=80)
-    kind: CardKind
-    cost: int = Field(ge=0, le=MAX_EMBER)
-    might: int = Field(default=0, ge=0, le=20)
-    endurance: int = Field(default=0, ge=0, le=30)
-    duration: Optional[int] = Field(default=None, ge=1, le=10)
-    keywords: list[str] = Field(default_factory=list, max_length=8)
-    abilities: list[AbilityBlock] = Field(default_factory=list, max_length=5)
-    flavor: str = Field(default="", max_length=400)
-    rarity: Rarity = Rarity.COMMON
-    author: Optional[str] = Field(default=None, max_length=120)
-    copyright: Optional[str] = Field(default=None, max_length=200)
-    license: Optional[str] = Field(default=None, max_length=100)
-    license_url: Optional[str] = Field(default=None, max_length=500, pattern=LICENSE_URL_PATTERN)
-    version: str = Field(default="1.0", max_length=32)
-    image_style: Optional[str] = Field(default=None, max_length=200)
-    image_prompt: Optional[str] = Field(default=None, max_length=1500)
     # A generated artwork draft to keep as the card's image (cards_art_draft_api.py).
     art_draft_url: Optional[str] = Field(default=None, max_length=500)
 
@@ -112,79 +91,17 @@ def small_llm(user: User) -> tuple[GameMasterLLM, str]:
         ) from exc
 
 
-def normalize_keywords(raw_keywords: list[str]) -> list[str]:
-    clean: list[str] = []
-    seen: set[str] = set()
-    for raw in raw_keywords:
-        try:
-            kw, val = parse_keyword(raw)
-        except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Invalid keyword '{raw}'.") from exc
-        if kw.value in seen:
-            continue
-        seen.add(kw.value)
-        clean.append(f"{kw.value}:{val}" if kw.value in _VALUED_KEYWORDS else kw.value)
-    return clean
-
-
-def _normalize_abilities(abilities: list[AbilityBlock]) -> list[AbilityBlock]:
-    normalized: list[AbilityBlock] = []
-    for ab in abilities:
-        keyword: Optional[str] = None
-        if ab.effect is EffectType.GRANT_KEYWORD:
-            if not ab.keyword or not ab.keyword.strip():
-                raise HTTPException(
-                    status_code=400, detail="GRANT_KEYWORD ability requires a keyword."
-                )
-            keyword = normalize_keywords([ab.keyword])[0]
-        normalized.append(ab.model_copy(update={"keyword": keyword}))
-    return normalized
-
-
-def _normalize_write_card(
+def _written_card(
     payload: CardWritePayload,
     card_id: str,
     *,
     origin: str = "own",
-    existing_image_url: Optional[str] = None,
+    image_url: Optional[str] = None,
 ) -> CardDefinition:
-    name = payload.name.strip()
-    if not name:
-        raise HTTPException(status_code=400, detail="Card name is required.")
-    is_fighter = payload.kind is CardKind.FIGHTER
-    if is_fighter and payload.endurance < 1:
-        raise HTTPException(status_code=400, detail="Fighters must have Endurance of at least 1.")
-    might = payload.might if is_fighter else 0
-    endurance = payload.endurance if is_fighter else 0
-    duration = payload.duration if payload.kind is CardKind.SEAL else None
-    keywords = normalize_keywords(payload.keywords)
-    abilities = _normalize_abilities(payload.abilities)
-
-    card = CardDefinition(
-        id=card_id,
-        set_id=payload.set_id.strip() or "OWN",
-        name=name,
-        kind=payload.kind,
-        cost=payload.cost,
-        might=might,
-        endurance=endurance,
-        duration=duration,
-        keywords=keywords,
-        abilities=abilities,
-        flavor=payload.flavor.strip(),
-        rarity=payload.rarity,
-        origin=origin,
-        author=(payload.author or "").strip() or None,
-        copyright=(payload.copyright or "").strip() or None,
-        license=(payload.license or "").strip() or None,
-        license_url=(payload.license_url or "").strip() or None,
-        version=(payload.version or "").strip() or "1.0",
-        image_style=(payload.image_style or "").strip() or None,
-        image_url=existing_image_url,
-        image_prompt=(payload.image_prompt or "").strip() or None,
-    )
-    card.rules_text = render_rules_text(card)
-    return card
+    try:
+        return card_from_content(payload, card_id, origin=origin, image_url=image_url)
+    except CardContentError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 async def _owned_card_row(db: AsyncSession, card_id: str, user: User) -> Optional[UserCard]:
@@ -289,7 +206,7 @@ async def create_custom_card(
     else:
         card_id = slugify_card_id(payload.name, set(catalog.keys()))
 
-    card = _normalize_write_card(payload, card_id)
+    card = _written_card(payload, card_id)
     card.image_url = _adopt_art_draft(current_user, payload.art_draft_url)
     row = UserCard(
         id=str(uuid6.uuid7()),
@@ -327,11 +244,11 @@ async def update_card(
             detail="Base set cards are read-only. Duplicate the card to edit a copy.",
         )
 
-    card = _normalize_write_card(
+    card = _written_card(
         payload,
         card_id,
         origin=row.origin or "own",
-        existing_image_url=row.image_url,
+        image_url=row.image_url,
     )
     old_image_url = row.image_url
     new_image_url = _adopt_art_draft(current_user, payload.art_draft_url)

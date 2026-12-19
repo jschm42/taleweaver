@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes import deck_art_api, deck_cover_api
+from backend.api.routes import cards_transfer_api, deck_art_api, deck_cover_api
 from backend.api.routes.cards_access import (
     build_user_card_catalog,
     owned_deck,
@@ -43,6 +43,7 @@ router = APIRouter(
 )
 router.include_router(deck_cover_api.router)
 router.include_router(deck_art_api.router)
+router.include_router(cards_transfer_api.deck_router)
 
 
 class DeckEntryPayload(BaseModel):
@@ -112,6 +113,8 @@ def _serialize_deck(
         "cards": [e.model_dump() for e in deck_def.cards],
         "dice_bag": [d.model_dump() for d in deck_def.dice_bag],
         "is_starter": False,
+        "credits": row.credits,
+        "release": row.source_release,
         "validation": validation.model_dump(),
         "stats": stats_map.get(row.id, {"wins": 0, "losses": 0}),
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,

@@ -29,3 +29,10 @@ class UserCardDeck(Base, TimestampMixin):
     cover_image_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     cards: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
     dice_bag: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    # Identity across servers, given on the first export or taken from an imported package.
+    origin_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True, index=True)
+    # Package release and content hash of the last import; a different hash = edited since then.
+    source_release: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    source_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    # Author, copyright and license of an imported deck, kept for the next export.
+    credits: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)

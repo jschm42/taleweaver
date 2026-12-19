@@ -1,6 +1,6 @@
 # Card Library: Discovering and Sharing Cards and Decks
 
-Status: **concept, nothing implemented yet**. Extends [Talewyrd](talewyrd_card_game.md) stage K3 and
+Status: **stage L1 (packages: export and import of files) implemented**; L2 to L5 are a concept. Extends [Talewyrd](talewyrd_card_game.md) stage K3 and
 replaces the `.twc` / `.twd` formats planned there.
 
 Players can browse cards and decks from online repositories and install them into *My cards* and
@@ -92,6 +92,17 @@ The same envelope with `"kind": "deck"`, the same `cards` list, and a `deck` blo
   fields of a newer minor version are reported as a warning.
 - `release` is the author's version of the content and drives update detection.
 
+### Booster packs (planned, L5)
+
+A `.cardz` may later carry an optional block that turns its cards into a booster pool:
+
+```json
+{ "booster": { "cards_per_pack": 5, "guarantees": [{ "rarity": "RARE", "count": 1 }] } }
+```
+
+Without the block, or on a server that does not know it, the package is a plain set of cards. L1
+ignores it. How packs are earned and opened is decided in that stage.
+
 ### Identity
 
 A card's `id` (`HARBOR_LANTERN`) is only unique within one player's collection, so it cannot
@@ -114,7 +125,7 @@ returns a plan, and only the confirmed plan is written.
 | Unknown `origin_id`, free `id` | Added. |
 | Unknown `origin_id`, `id` already used | Added with a new `id` (`HARBOR_LANTERN_2`); the deck's references follow. |
 | Known `origin_id`, same content | Skipped, the existing card is reused. |
-| Known `origin_id`, newer content, not edited locally | Updated. |
+| Known `origin_id`, other content, not edited locally | Updated; an older release is offered, but not preselected. |
 | Known `origin_id`, edited locally | The player chooses: keep mine (default), or add the new one as a copy. |
 
 4. **Preview:** the player sees cards, warnings (over budget, invalid deck, changed ids) and the
@@ -128,8 +139,9 @@ deck stays invalid for duels until the player fixes it.
 
 ### Export
 
-- *My cards*: one card from its detail view, or a selection as one `.cardz`.
-- *My decks*: one deck as `.deckz`.
+- *My cards*: one card from its detail view, or a selection of the own cards the filters show, as one
+  `.cardz`.
+- *My decks*: one saved deck as `.deckz`, from the deck editor.
 - Base set cards cannot be exported on their own.
 - The export dialog pre-fills credits from the player's profile (`content_credits`) and warns when a
   contained card has a license such as "All rights reserved" and another author.
@@ -243,12 +255,13 @@ both libraries use it. Copying it would mean fixing every security problem twice
 | UI | `components/cards/library/`; `LibrarySourcePicker` and `LibrarySourcesSection` become generic |
 
 New columns: `origin_id`, `source_release` and `source_hash` on `user_cards` and `user_card_decks`.
-The value `library` is added to the card origins.
+Decks also get `credits` (author, copyright, license), so a re-export keeps them. Cards imported from
+a file have the origin `imported`; L2 adds `library`.
 
 | Endpoint | Purpose |
 | --- | --- |
-| `POST /api/cards/export` | `{card_ids}` as `.cardz`. |
-| `GET /api/decks/{id}/export` | One deck as `.deckz`. |
+| `POST /api/cards/export` | `{card_ids, package}` as `.cardz`; `package` holds title, description, release and credits. |
+| `POST /api/decks/{id}/export` | `{package}`: one deck as `.deckz`. |
 | `POST /api/cards/import/preview` | Upload; returns the plan and a short-lived import id. Writes nothing to the collection. |
 | `POST /api/cards/import/{import_id}` | Carries out the plan with the player's decisions. |
 | `GET /api/cards/library/sources` | Available sources and the default. |
@@ -265,32 +278,36 @@ The value `library` is added to the card origins.
 - Clients name a source id and a package id, never a URL (CWE-918).
 - Listed paths are checked before they become a URL or a file name; stored files get UUID names
   (CWE-22).
-- Proposed limits: 50 MB per package, 10 MB per image, 200 cards, 250 ZIP entries, plus the total
-  unpacked size, counted while reading.
+- Limits: 50 MB per package, 10 MB per image, 200 cards, 250 ZIP entries, and
+  200 MB unpacked, counted while reading.
 - Images are opened and checked with Pillow. SVG is not allowed.
 - Cards contain only the fixed effect blocks. Packages never carry scripts; if K6 adds scripts per
   card, they need their own decision here.
 - License links must start with `http://` or `https://`.
-- Every import belongs to the signed-in user, and import ids are bound to that user.
+- Every import belongs to the signed-in user, and import ids are bound to that user. A checked upload
+  waits for its confirmation for one hour, at most three per user.
 
 ## 7. Stages
 
 | Stage | Content | Effort |
 | --- | --- | --- |
-| **L1 Packages** | `.cardz` / `.deckz` export and import with preview, `origin_id`, migration | M |
+| **L1 Packages** (done) | `.cardz` / `.deckz` export and import with preview, `origin_id`, migration | M |
 | **L2 Repositories** | `library_core` extraction, card index, admin section, `build_card_library.py` | M |
 | **L3 Browser** | Dialog with decks and card packs, details, install | M |
 | **L4 Updates** | Update marks, local changes, removing unused cards, public repository with first decks | S |
+| **L5 Booster packs** | Optional `booster` block, opening packs | M |
 
 L1 is useful alone: players can already swap files. L2 starts with a pure refactoring that the
 existing adventure library tests must pass unchanged.
 
-## 8. Open decisions
+## 8. Decisions
 
-| Question | Proposal |
+The first and the license question are decided; the others are proposals.
+
+| Question | Answer |
 | --- | --- |
-| May a `.cardz` hold several cards? | Yes. Otherwise a set of 40 cards is 40 files, or needs a third format. |
+| May a `.cardz` hold several cards? | Yes (decided). Otherwise a set of 40 cards is 40 files, or needs a third format. |
 | Separate source list for cards? | Yes, as requested. A repository with both content types is entered in both lists. |
 | Who may install? | Every player, into their own collection. Nothing is shared on the server. |
-| Which license covers the built-in repository? | The repository has an AGPL-3.0 `LICENSE`, which is made for software. Cards and art need a content license such as CC BY 4.0; proposal: each package names its own, and the repository's README says that this one counts. |
+| Which license covers the built-in repository? | CC BY 4.0 for its cards and art (decided). Its `LICENSE` file is still AGPL-3.0 and has to be changed before the first deck is published. |
 | May players publish from the app? | Not in this concept. Publishing stays a pull request to a repository, where somebody reviews content and licenses. |

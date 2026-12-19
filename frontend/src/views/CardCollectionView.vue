@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowUpDown, Layers, LayoutGrid, List, Plus, Sparkles } from 'lucide-vue-next'
+import { ArrowUpDown, Download, Layers, LayoutGrid, List, Plus, Sparkles, Upload } from 'lucide-vue-next'
 import type {
   CardCatalogItem,
   CardFilterState,
@@ -19,6 +19,7 @@ import WorkbenchShell from '@/components/workbench/WorkbenchShell.vue'
 import PageHeader from '@/components/workbench/PageHeader.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiMenu, { type MenuItem } from '@/components/ui/UiMenu.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSpinner from '@/components/ui/UiSpinner.vue'
@@ -29,6 +30,9 @@ import CardDesignerModal from '@/components/cards/CardDesignerModal.vue'
 import CardArtBatchModal from '@/components/cards/CardArtBatchModal.vue'
 import CardArtJobBanner from '@/components/cards/CardArtJobBanner.vue'
 import ExperimentalNotice from '@/components/cards/ExperimentalNotice.vue'
+import PackageExportModal from '@/components/cards/transfer/PackageExportModal.vue'
+import PackageImportModal from '@/components/cards/transfer/PackageImportModal.vue'
+import type { ImportResult } from '@/types/cardPackages'
 
 type ViewMode = 'grid-sm' | 'grid-md' | 'grid-lg' | 'table'
 
@@ -48,6 +52,9 @@ const designerOpen = ref(false)
 const editingItem = ref<CardCatalogItem | null>(null)
 const artModalOpen = ref(false)
 const artJob = useCardArtJob(refreshCards)
+const importOpen = ref(false)
+const exportOpen = ref(false)
+const exportCards = ref<CardCatalogItem[]>([])
 
 function readPrefs(): { filters: CardFilterState; viewMode: ViewMode; sortKey: CardSortKey; sortDir: 'asc' | 'desc' } {
   try {
@@ -104,6 +111,29 @@ const visibleCards = computed(() =>
 const missingVisibleCards = computed(() =>
   visibleCards.value.filter((c) => !c.definition.image_url),
 )
+
+const visibleOwnCards = computed(() => visibleCards.value.filter((item) => !item.readonly))
+
+const transferMenu = computed<MenuItem[]>(() => [
+  { label: 'Import cards or deck', icon: Upload, onSelect: () => { importOpen.value = true } },
+  {
+    label: `Export cards (${visibleOwnCards.value.length})`,
+    icon: Download,
+    disabled: visibleOwnCards.value.length === 0,
+    onSelect: () => openExport(visibleOwnCards.value),
+  },
+])
+
+function openExport(items: CardCatalogItem[]): void {
+  selectedCard.value = null
+  exportCards.value = items
+  exportOpen.value = true
+}
+
+async function onImported(result: ImportResult): Promise<void> {
+  if (result.deck_id) await router.push({ name: 'deck-edit', params: { deckId: result.deck_id } })
+  else await loadAll()
+}
 
 const VIEW_OPTIONS: { value: ViewMode; label: string }[] = [
   { value: 'grid-sm', label: 'Small' },
@@ -275,6 +305,7 @@ watch(
           <UiButton variant="secondary" :icon="Layers" @click="router.push({ name: 'decks' })">
             My decks
           </UiButton>
+          <UiMenu v-if="configState.isTalewyrdEnabled" :items="transferMenu" label="Import and export" />
         </template>
       </PageHeader>
 
@@ -383,6 +414,7 @@ watch(
         @updated="loadAll"
         @edit="openEditDesigner"
         @duplicate="duplicateAndEdit"
+        @export="openExport([$event])"
         @deleted="onCardDeleted"
       />
 
@@ -392,6 +424,9 @@ watch(
         :style-options="styleOptions"
         @saved="onCardSaved"
       />
+
+      <PackageImportModal v-model:open="importOpen" @imported="onImported" />
+      <PackageExportModal v-model:open="exportOpen" :cards="exportCards" />
 
       <CardArtBatchModal
         v-model:open="artModalOpen"

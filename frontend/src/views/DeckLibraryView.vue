@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Copy, Layers, LayoutGrid, Plus, ShieldAlert } from 'lucide-vue-next'
+import { Copy, Layers, LayoutGrid, Plus, ShieldAlert, Upload } from 'lucide-vue-next'
 import type { CardCatalogItem, DieDefinition, UserDeckRecord } from '@/types/cards'
 import { api } from '@/composables/useApi'
 import { cardsService } from '@/services/cardsService'
@@ -19,6 +19,9 @@ import UiSpinner from '@/components/ui/UiSpinner.vue'
 import DeckCoverThumb from '@/components/cards/DeckCoverThumb.vue'
 import DeckEditor from '@/components/cards/DeckEditor.vue'
 import ExperimentalNotice from '@/components/cards/ExperimentalNotice.vue'
+import PackageExportModal from '@/components/cards/transfer/PackageExportModal.vue'
+import PackageImportModal from '@/components/cards/transfer/PackageImportModal.vue'
+import type { ImportResult } from '@/types/cardPackages'
 
 const props = defineProps<{ deckId?: string }>()
 
@@ -33,8 +36,15 @@ const starterDecks = ref<UserDeckRecord[]>([])
 const dicePresets = ref<DieDefinition[]>([])
 const cards = ref<CardCatalogItem[]>([])
 const styleOptions = ref<string[]>([])
+const importOpen = ref(false)
+const exportOpen = ref(false)
 
 const currentDeck = computed(() => decks.value.find((d) => d.id === props.deckId) ?? null)
+
+const currentCards = computed(() => {
+  const ids = new Set(currentDeck.value?.cards.map((entry) => entry.card_id))
+  return cards.value.filter((item) => ids.has(item.id))
+})
 
 const navGroups = computed<WorkbenchNavGroup[]>(() => {
   const overview = {
@@ -139,6 +149,11 @@ async function copyStarter(starterId: string): Promise<void> {
   }
 }
 
+async function onImported(result: ImportResult): Promise<void> {
+  await loadAll()
+  if (result.deck_id) open(result.deck_id)
+}
+
 function onSaved(updated: UserDeckRecord): void {
   decks.value = [updated, ...decks.value.filter((d) => d.id !== updated.id)]
 }
@@ -176,6 +191,14 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
           </UiButton>
           <UiButton
             v-if="configState.isTalewyrdEnabled"
+            variant="secondary"
+            :icon="Upload"
+            @click="importOpen = true"
+          >
+            Import
+          </UiButton>
+          <UiButton
+            v-if="configState.isTalewyrdEnabled"
             :icon="Plus"
             @click="createDeck"
           >
@@ -207,6 +230,7 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
         @saved="onSaved"
         @deleted="onDeleted"
         @cards-updated="refreshCards"
+        @export="exportOpen = true"
       />
 
       <UiEmptyState
@@ -291,6 +315,14 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
           </div>
         </div>
       </template>
+
+      <PackageImportModal v-model:open="importOpen" @imported="onImported" />
+      <PackageExportModal
+        v-if="currentDeck"
+        v-model:open="exportOpen"
+        :cards="currentCards"
+        :deck="currentDeck"
+      />
     </div>
   </WorkbenchShell>
 </template>

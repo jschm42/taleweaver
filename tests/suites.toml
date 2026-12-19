@@ -567,7 +567,7 @@ sources = [
 ]
 
 [suites.cards]
-description = "Talewyrd card and dice game (experimental K1-K2)"
+description = "Talewyrd card and dice game (experimental K1-K3)"
 tests = [
     "test_cards_*.py",
     "test_talewyrd_*.py",

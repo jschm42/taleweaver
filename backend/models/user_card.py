@@ -27,3 +27,8 @@ class UserCard(Base, TimestampMixin):
     origin: Mapped[str] = mapped_column(String(20), nullable=False, default="own")
     image_style: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
     image_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    # Identity across servers, given on the first export or taken from an imported package.
+    origin_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True, index=True)
+    # Package release and content hash of the last import; a different hash = edited since then.
+    source_release: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    source_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)

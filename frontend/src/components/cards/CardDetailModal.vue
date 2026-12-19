@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Copy, Pencil, Plus, Trash2 } from 'lucide-vue-next'
+import { Copy, Download, Pencil, Plus, Trash2 } from 'lucide-vue-next'
 import type { CardCatalogItem, UserDeckRecord } from '@/types/cards'
 import { cardsService } from '@/services/cardsService'
 import { useConfirm } from '@/composables/useDialogs'
@@ -24,6 +24,7 @@ const emit = defineEmits<{
   (e: 'updated'): void
   (e: 'edit', item: CardCatalogItem): void
   (e: 'duplicate', item: CardCatalogItem): void
+  (e: 'export', item: CardCatalogItem): void
   (e: 'deleted', cardId: string): void
 }>()
 
@@ -234,6 +235,16 @@ async function deleteCurrentCard(): Promise<void> {
           </UiButton>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <UiButton
+            v-if="!item.readonly"
+            variant="secondary"
+            size="sm"
+            :icon="Download"
+            :disabled="isDeleting"
+            @click="emit('export', item)"
+          >
+            Export
+          </UiButton>
           <UiButton
             variant="secondary"
             size="sm"

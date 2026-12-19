@@ -20,12 +20,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from backend.api.routes.adventures.prompt_enhancer import enhance_image_prompt
-from backend.api.routes.cards_designer_api import normalize_keywords, small_llm
+from backend.api.routes.cards_designer_api import small_llm
 from backend.api.routes.deck_art_api import COLLECTION_JOB_KEY, draw_art, ensure_t2i_ready
 from backend.core import prompts
 from backend.core.auth import get_current_user
 from backend.core.style_catalog import resolve_style_instruction
 from backend.engine.cards.art import MAX_PROMPT_CHARS, card_art_draft_dir, card_art_prompt
+from backend.engine.cards.card_content import CardContentError, normalize_keywords
 from backend.engine.cards.card_generator import card_art_description
 from backend.engine.cards.models import CardDefinition, CardKind
 from backend.models.user import User
@@ -62,12 +63,16 @@ def _subject_card(payload: CardArtSubject) -> CardDefinition:
     name = payload.name.strip()
     if not name and not payload.image_prompt.strip():
         raise HTTPException(status_code=400, detail="Enter a card name or an image prompt first.")
+    try:
+        keywords = normalize_keywords(payload.keywords)
+    except CardContentError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return CardDefinition(
         id="DRAFT",
         name=name or "Untitled card",
         kind=payload.kind,
         cost=0,
-        keywords=normalize_keywords(payload.keywords),
+        keywords=keywords,
         flavor=payload.flavor.strip(),
         image_prompt=payload.image_prompt.strip() or None,
     )

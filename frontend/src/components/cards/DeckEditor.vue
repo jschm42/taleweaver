@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { AlertCircle, CheckCircle2, Dices, Minus, Plus, Trash2 } from 'lucide-vue-next'
+import { AlertCircle, CheckCircle2, Dices, Download, Minus, Plus, Trash2 } from 'lucide-vue-next'
 import type {
   CardCatalogItem,
   DeckValidationResult,
@@ -38,6 +38,7 @@ const emit = defineEmits<{
   (e: 'saved', deck: UserDeckRecord): void
   (e: 'deleted', deckId: string): void
   (e: 'cardsUpdated'): void
+  (e: 'export'): void
 }>()
 
 const confirm = useConfirm()
@@ -232,6 +233,16 @@ async function remove(): Promise<void> {
           <UiBadge :tone="liveValidation.valid ? 'accent' : 'warn'">
             {{ liveValidation.total_cards }} / {{ liveValidation.expected_cards }} cards
           </UiBadge>
+          <span v-if="isDirty" class="wb-hint">Save to export</span>
+          <UiButton
+            variant="ghost"
+            size="sm"
+            :icon="Download"
+            :disabled="isDirty || deck.cards.length === 0"
+            @click="emit('export')"
+          >
+            Export
+          </UiButton>
           <UiButton variant="ghost" size="sm" :icon="Trash2" @click="remove">Delete</UiButton>
         </div>
       </template>

@@ -135,6 +135,9 @@ export interface UserDeckRecord {
   dice_bag: DieDefinition[]
   is_starter: boolean
   cover: DeckCover
+  /** Credits and version of an imported deck. */
+  credits?: { author: string; copyright: string; license: string; license_url: string } | null
+  release?: string | null
   validation: DeckValidationResult
   stats: DeckStats
   updated_at: string | null
