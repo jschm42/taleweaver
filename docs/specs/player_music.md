@@ -140,8 +140,10 @@ before.
 Playlist playback (`useGameAudio`): a player track does not loop unless its playlist holds only
 one track. When it ends, `onTrackEnded` moves the playlist on (`PlaylistCursor`); shuffle plays a
 random order per round and never starts a round with the track just played. A track that fails to
-load is skipped; after three failures in a row the player's music gives way to the adventure's for
-the rest of the visit. Mute, volume and the profile's *Music* switch (`store/musicPolicy.ts`)
+load is skipped. When every track of a playlist, or three in a row, failed (`shouldGiveUp`), a
+toast names the playlist and its situation counts as having none: a fight falls back to the
+*Exploring* playlist, exploring to the adventure's music. It is tried again on the next visit or
+when the active music is changed. Mute, volume and the profile's *Music* switch (`store/musicPolicy.ts`)
 apply as for all background music.
 
 ## 5. Frontend
