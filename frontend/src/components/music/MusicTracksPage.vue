@@ -1,7 +1,7 @@
 <script setup lang="ts">
-/** All tracks of the player: add links (streams, Suno songs), upload files, edit, listen, delete. */
+/** All tracks of the player: add links (streams), upload files, edit, listen, delete. */
 import { computed, ref } from 'vue'
-import { ExternalLink, Music, Pencil, Play, Plus, Square, Trash2, Upload } from 'lucide-vue-next'
+import { Music, Pencil, Play, Plus, Square, Trash2, Upload } from 'lucide-vue-next'
 import { trackSourceLabel, type MusicTrack } from '@/types/playerMusic'
 import { MUSIC_TRACK_LIMIT, type MusicLibraryState } from '@/composables/useMusicLibrary'
 import { useConfirm } from '@/composables/useDialogs'
@@ -65,7 +65,7 @@ async function onFiles(event: Event): Promise<void> {
 
 function detail(track: MusicTrack): string {
   if (track.kind === 'upload') return track.file_size ? `${(track.file_size / (1024 * 1024)).toFixed(1)} MB` : 'Uploaded file'
-  return maskTrackUrl(track.source_url ?? track.url)
+  return maskTrackUrl(track.url)
 }
 
 async function remove(track: MusicTrack): Promise<void> {
@@ -85,7 +85,7 @@ async function remove(track: MusicTrack): Promise<void> {
 </script>
 
 <template>
-  <PageHeader title="Tracks" description="Stream links, Suno songs and your own audio files, to put into playlists.">
+  <PageHeader title="Tracks" description="Stream links and your own audio files, to put into playlists.">
     <template #actions>
       <UiButton
         v-if="uploads.enabled"
@@ -106,7 +106,7 @@ async function remove(track: MusicTrack): Promise<void> {
     v-else-if="!props.library.tracks.value.length"
     :icon="Music"
     title="No tracks yet"
-    description="Add a Suno song link or a music stream, or upload audio files. Then put them into a playlist."
+    description="Add a music stream or upload audio files. Then put them into a playlist."
   >
     <template #action>
       <UiButton size="sm" variant="primary" :icon="Plus" @click="add">Add link</UiButton>
@@ -128,17 +128,7 @@ async function remove(track: MusicTrack): Promise<void> {
             </p>
             <p class="wb-hint truncate">{{ detail(track) }}</p>
           </div>
-          <UiBadge>{{ trackSourceLabel(track, props.library.providers.value) }}</UiBadge>
-          <a
-            v-if="track.source_url"
-            :href="track.source_url"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="wb-hint inline-flex items-center"
-            :aria-label="`Open ${track.title} on ${trackSourceLabel(track, props.library.providers.value)}`"
-          >
-            <ExternalLink class="h-4 w-4" />
-          </a>
+          <UiBadge>{{ trackSourceLabel(track) }}</UiBadge>
           <UiIconButton :icon="Pencil" :label="`Edit ${track.title}`" @click="edit(track)" />
           <UiIconButton :icon="Trash2" :label="`Delete ${track.title}`" variant="danger" @click="remove(track)" />
         </li>

@@ -4,11 +4,11 @@ Players keep their own music and TaleWeaver plays it during adventures, switchin
 game situation (exploring, fighting). The idea came from
 [discussion #133](https://github.com/jschm42/taleweaver/discussions/133).
 
-Players collect tracks from three sources: direct audio files and streams, song links of music
-providers (Suno for now), and audio files they upload. Tracks go into **playlists**; a playlist
+Players collect tracks from two sources: direct audio files and streams, and audio files they
+upload. Tracks go into **playlists**; a playlist
 plays on its own, or a **profile** picks one playlist per game situation.
 
-Streaming services without a direct audio stream (YouTube, Spotify) are out of scope: the browser
+Streaming services without a direct audio stream (YouTube, Spotify, Suno) are out of scope: the browser
 plays every track itself through the native `<audio>` element, which is what cross-fading and
 ducking need.
 
@@ -17,18 +17,17 @@ ducking need.
 | Phase | Content | Status |
 | --- | --- | --- |
 | 1 | Direct audio URLs, profiles with *Exploring* and *Combat*, the three playback modes, the "My music" page | implemented |
-| 1b | Playlists (name, description, link, shuffle), Suno song links, uploaded audio files, featured (promoted) playlists from a JSON file, choosing the active music in the portal profile and in-game | implemented |
+| 1b | Playlists (name, description, link, shuffle), uploaded audio files, featured (promoted) playlists from a JSON file, choosing the active music in the portal profile and in-game | implemented |
 | 2 | Situations *Cut-scene*, *Victory*, *Game over*; a choice per session; resuming the exploring track after a fight; a track-title hint; an adventure combat track for authors (`combat_track_id`) | planned |
 | 3 | Local files and folders chosen in the browser (File System Access API, handles in IndexedDB) | planned |
 | 4 | Scene moods (`WorldScene.mood` from a small fixed catalog, editor, World-Builder, manifest, `tw.audio.set_mood`) and matching profile situations | planned |
-| - | More song link providers (`engine/music/link_providers.py`, `PROVIDERS`) | open |
 
 ## 2. Data model
 
 | Table / key | Content |
 | --- | --- |
-| `user_music_tracks` | `id`, `user_id` (None for promoted tracks), `kind` (`url`, `upload` or a provider id such as `suno`), `title`, `artist`, `url` (what the browser plays), `source_url` (a provider's song page), `file_name` / `file_size` (uploads), `promoted_key` |
-| `user_music_playlists` | `id`, `user_id` (None for promoted playlists), `name`, `description`, `link_url` (e.g. the artist's Suno profile), `track_ids` (ordered), `shuffle`, `promoted_key`, `position` |
+| `user_music_tracks` | `id`, `user_id` (None for promoted tracks), `kind` (`url` or `upload`), `title`, `artist`, `url` (what the browser plays), `file_name` / `file_size` (uploads), `promoted_key` |
+| `user_music_playlists` | `id`, `user_id` (None for promoted playlists), `name`, `description`, `link_url` (e.g. the artist's website), `track_ids` (ordered), `shuffle`, `promoted_key`, `position` |
 | `user_music_profiles` | `id`, `user_id`, `name`, `situations` (`{situation: playlist id}`) |
 | `User.game_settings["player_music"]` | `{"mode": "fill", "profile_id": "<id>" or null, "playlist_id": "<id>" or null}`; at most one of both ids; player-owned (`USER_SCOPED_GAME_SETTING_KEYS`) |
 
@@ -45,23 +44,6 @@ without spaces or control characters. The server stores them but never requests 
 no server-side fetch (no SSRF). Track URLs of self-hosted servers often carry credentials in the
 query string (Subsonic `u`, `t`, `s`, Jellyfin `api_key`); the "My music" page shows them masked,
 and `engine/music/catalog.mask_track_url` masks them for logs.
-
-### Provider song links (Suno)
-
-A song page cannot be played as such. `engine/music/link_providers.py` recognizes provider links
-and looks up the audio file once, when the track is saved (and again only when the player changes
-the link): the track keeps `source_url` (shown and linked) and `url` (played).
-
-| Link | Look-up |
-| --- | --- |
-| `https://suno.com/s/<code>` (share link) | `GET https://suno.com/s/<code>` without following redirects; the song id comes from the redirect target `/song/<id>`, else from the page |
-| `https://suno.com/song/<id>`, `/embed/<id>` | none needed; the page is read for the title only |
-| `https://cdn1.suno.ai/<id>.mp3` | none |
-
-The audio file is `https://cdn1.suno.ai/<id>.mp3`. Requests only go to `suno.com`, never to a
-host the player chose. An empty title is taken from the song page (`og:title`). The song must be
-public. A new provider is a class with `id`, `label`, `matches(url)` and `resolve(url)` in
-`PROVIDERS`; the client's link pattern in `MusicTrackDialog.vue` follows it.
 
 ### Uploads
 
@@ -84,8 +66,7 @@ Deleting the track deletes the file.
 *Featured*, can play, choose in a profile or as active music, and copy tracks from, but never
 change or delete (their rows have no `user_id`, so every change answers 404). The server imports
 the file at start in the background (`engine/music/promoted.py`, `main.lifespan`): it creates or
-updates rows by `key`, removes what the file no longer names and looks up song links once (a
-failed look-up is retried at the next start). Format:
+updates rows by `key` and removes what the file no longer names. Format:
 
 ```json
 {
@@ -94,11 +75,10 @@ failed look-up is retried at the next start). Format:
       "key": "taleweaver-background",
       "name": "TaleWeaver Background Songs",
       "description": "Background songs made for TaleWeaver adventures.",
-      "link_url": "https://suno.com/@yourname",
+      "link_url": "https://artist.example.org",
       "shuffle": true,
       "tracks": [
-        { "url": "https://suno.com/s/uG67x8X6F90XUff1" },
-        { "title": "Misty Forest", "artist": "Jean", "url": "https://suno.com/song/<id>" },
+        { "title": "Misty Forest", "artist": "Jean", "url": "https://music.example.org/misty.mp3" },
         { "title": "Stream", "url": "https://music.example.org/a.mp3" }
       ]
     }
@@ -107,24 +87,24 @@ failed look-up is retried at the next start). Format:
 ```
 
 `key` is `[a-z0-9][a-z0-9_-]*` (at most 64) and keeps the playlist's id stable, so players' choices
-survive a restart. A track is identified by its `url` within the playlist; `title` and `artist`
-are optional for provider links. `audio_url` may give the audio file directly and skips the
-look-up.
+survive a restart. A track is identified by its `url` within the playlist, which
+must be a direct audio link; a track with any other URL is skipped. `artist` is optional.
 
 ### Content-Security-Policy
 
 The Content-Security-Policy allows `media-src 'self' data: blob: https: http://localhost:*
-http://127.0.0.1:*` (in `frontend/index.html` and in the header set by `backend/main.py`). That
+http://127.0.0.1:*` (in `frontend/index.html`, in the header set by `backend/main.py`
+and in the `vite preview` header in `frontend/vite.config.ts`; the browser enforces all of them). That
 opens media sources only, never scripts.
 
 ## 3. API (`/api/music`)
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/music` | tracks, playlists (featured first, with their tracks), profiles, preferences, upload limits and providers for the "My music" page |
+| `GET /api/music` | tracks, playlists (featured first, with their tracks), profiles, preferences and upload limits for the "My music" page |
 | `GET /api/music/active` | the game view's music: `{mode, source: {kind: "profile" or "playlist", id, name} or null, situations: {situation: {playlist_id, name, shuffle, tracks}}}`; a single playlist is the `explore` situation |
 | `GET /api/music/choices` | preferences plus the names of profiles and playlists (portal profile, in-game settings) |
-| `POST /api/music/tracks`, `PUT/DELETE /api/music/tracks/{id}` | add a link (stream or provider song), edit, delete (deleting removes it from every playlist) |
+| `POST /api/music/tracks`, `PUT/DELETE /api/music/tracks/{id}` | add a link (a stream or audio file URL), edit, delete (deleting removes it from every playlist) |
 | `POST /api/music/uploads` | upload an audio file as a new track |
 | `GET /api/music/files/{id}?exp&sig` | an uploaded file, only with a valid signed link (no Bearer token) |
 | `POST /api/music/playlists`, `PUT/DELETE /api/music/playlists/{id}` | add, edit, delete a playlist (deleting removes it from profiles and clears it as active music) |
@@ -134,8 +114,7 @@ opens media sources only, never scripts.
 Every endpoint works on the current user's rows only; another user's id answers `404`, and so does
 a change to a featured playlist or track. Routes: `api/routes/user_music.py`,
 `user_music_playlists.py`, `user_music_files.py`; logic in `backend/engine/music/`
-(`catalog.py`, `library.py`, `playlists.py`, `payloads.py`, `preferences.py`, `link_providers.py`,
-`uploads.py`, `promoted.py`).
+(`catalog.py`, `library.py`, `playlists.py`, `payloads.py`, `preferences.py`, `uploads.py`, `promoted.py`).
 
 ## 4. Which music plays
 
@@ -184,8 +163,8 @@ apply as for all background music.
 ## 6. Tests
 
 `tests/test_player_music.py` (URL rules, masking, playlists, profiles, preferences, owner
-checks), `tests/test_player_music_links.py` (Suno links with a fake suno.com, featured playlist
-import, re-import, read-only), `tests/test_player_music_uploads.py` (file checks, quota, switch,
+checks), `tests/test_player_music_promoted.py` (featured playlist import, re-import,
+read-only), `tests/test_player_music_uploads.py` (file checks, quota, switch,
 signed links, the blocked `/data` folder), `tests/test_audio_scenes.py` (`silenced` in the
 snapshot) and `frontend/tests/playerMusicQueue.test.mjs` (modes, combat playlist, shuffle,
 cursor, URL masking).

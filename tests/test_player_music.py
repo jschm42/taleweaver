@@ -219,7 +219,7 @@ async def test_playlist_fields_are_cleaned(client):
         json={
             "name": "  Night  ",
             "description": "Line one  \n\n  line two",
-            "link_url": "https://suno.com/@someone",
+            "link_url": "https://artist.example.org/someone",
             "shuffle": False,
             "track_ids": [track["id"], "unknown", track["id"]],
         },
@@ -232,7 +232,7 @@ async def test_playlist_fields_are_cleaned(client):
     body = saved.json()
     assert body["name"] == "Night"
     assert body["description"] == "Line one\n\nline two"
-    assert body["link_url"] == "https://suno.com/@someone"
+    assert body["link_url"] == "https://artist.example.org/someone"
     assert body["shuffle"] is False
     assert body["track_ids"] == [track["id"]]
     assert body["promoted"] is False

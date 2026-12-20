@@ -8,7 +8,6 @@ import { playerMusicService } from '@/services/playerMusicService'
 import { useToast } from '@/composables/useToast'
 import {
   PLAYER_MUSIC_CHANGED_EVENT,
-  type MusicLibrary,
   type MusicPlaylist,
   type MusicPlaylistInput,
   type MusicPreferences,
@@ -33,7 +32,6 @@ export interface MusicLibraryState {
   profiles: Ref<MusicProfile[]>
   preferences: Ref<MusicPreferences>
   uploads: Ref<MusicUploadLimits>
-  providers: Ref<MusicLibrary['providers']>
   loading: Ref<boolean>
   load: () => Promise<void>
   saveTrack: (input: MusicTrackInput, id?: string) => Promise<MusicTrack | null>
@@ -67,7 +65,6 @@ export function useMusicLibrary(): MusicLibraryState {
   const profiles = ref<MusicProfile[]>([])
   const preferences = ref<MusicPreferences>({ ...NO_CHOICE })
   const uploads = ref<MusicUploadLimits>({ enabled: false, max_file_mb: 0, quota_mb: 0, extensions: [] })
-  const providers = ref<MusicLibrary['providers']>([])
   const loading = ref(true)
 
   const ownPlaylists = computed(() => playlists.value.filter((p) => !p.promoted))
@@ -87,7 +84,6 @@ export function useMusicLibrary(): MusicLibraryState {
       profiles.value = library.profiles
       preferences.value = library.preferences
       uploads.value = library.uploads
-      providers.value = library.providers
     } catch (err) {
       toast.error(message(err, 'Failed to load your music.'))
     } finally {
@@ -202,7 +198,6 @@ export function useMusicLibrary(): MusicLibraryState {
     profiles,
     preferences,
     uploads,
-    providers,
     loading,
     load,
     saveTrack,

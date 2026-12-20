@@ -22,7 +22,6 @@ from backend.engine.music.catalog import (
     clean_text,
     normalize_situations,
 )
-from backend.engine.music.link_providers import provider_for
 from backend.engine.music.uploads import remove_upload, signed_file_url
 from backend.models.user_music import UserMusicPlaylist, UserMusicProfile, UserMusicTrack
 
@@ -36,7 +35,6 @@ def track_card(track: UserMusicTrack) -> dict[str, Any]:
         "title": track.title,
         "artist": track.artist,
         "url": url,
-        "source_url": track.source_url,
         "file_size": track.file_size,
         "promoted": track.user_id is None,
     }
@@ -104,33 +102,11 @@ async def count_rows(db: AsyncSession, model: Any, user_id: str) -> int:
     return int(total or 0)
 
 
-async def apply_link(track: UserMusicTrack, raw_url: Any) -> Optional[str]:
-    """Store a pasted link on ``track``; returns the title a provider page suggests.
-
-    A provider's song page (e.g. a Suno share link) is looked up once and only again when the
-    player changes it; any other link must be a playable https URL.
-    """
-    url = str(raw_url or "").strip()
-    provider = provider_for(url)
-    if provider is None:
-        track.url = check_track_url(url)
-        track.kind = "url"
-        track.source_url = None
-        return None
-    if track.kind == provider.id and url in (track.source_url, track.url):
-        return None
-    resolved = await provider.resolve(url)
-    track.kind = provider.id
-    track.url = resolved.audio_url
-    track.source_url = resolved.source_url
-    return resolved.title
-
-
-async def apply_track_fields(track: UserMusicTrack, data: dict[str, Any]) -> None:
+def apply_track_fields(track: UserMusicTrack, data: dict[str, Any]) -> None:
     """Validate and copy title, artist and link onto ``track`` (uploads keep their file)."""
-    suggested = None if track.kind == "upload" else await apply_link(track, data.get("url"))
-    title = data.get("title") or suggested
-    track.title = clean_text(title, MAX_TITLE_CHARS, "A track needs a title.") or ""
+    if track.kind != "upload":
+        track.url = check_track_url(data.get("url"))
+    track.title = clean_text(data.get("title"), MAX_TITLE_CHARS, "A track needs a title.") or ""
     track.artist = clean_text(data.get("artist"), MAX_TITLE_CHARS)
 
 
@@ -142,7 +118,7 @@ async def ensure_track_room(db: AsyncSession, user_id: str) -> None:
 async def create_track(db: AsyncSession, user_id: str, data: dict[str, Any]) -> UserMusicTrack:
     await ensure_track_room(db, user_id)
     track = UserMusicTrack(user_id=user_id, kind="url")
-    await apply_track_fields(track, data)
+    apply_track_fields(track, data)
     db.add(track)
     return track
 

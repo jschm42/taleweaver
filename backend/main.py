@@ -131,7 +131,7 @@ async def lifespan(_app: FastAPI):
         if removed_dirs:
             logger.info("Startup cleanup removed %s stale empty session directories.", removed_dirs)
 
-    # Promoted music playlists: imported in the background, their song links may need a look-up.
+    # Promoted music playlists: imported in the background.
     promoted_task = asyncio.create_task(_sync_promoted_music())
 
     yield

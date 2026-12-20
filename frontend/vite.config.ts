@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
     frontendEnv.VITE_REDUCED_EFFECTS || frontendEnv.REDUCED_EFFECTS || repoEnv.REDUCED_EFFECTS || ''
   // Like the backend's CSP header, img-src allows any https host here: the meta tag in
   // index.html holds the exact list (see vite-plugins/libraryCoverCsp.ts).
-  const cspHeader = "default-src 'self'; script-src 'self' 'unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; font-src 'self' data: https://cdnjs.cloudflare.com; connect-src 'self' ws: wss: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  const cspHeader = "default-src 'self'; script-src 'self' 'unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; font-src 'self' data: https://cdnjs.cloudflare.com; connect-src 'self' ws: wss: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; media-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
   return {
     plugins: [vue(), libraryCoverCsp(backendPort)],
