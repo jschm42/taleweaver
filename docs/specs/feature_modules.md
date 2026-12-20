@@ -60,7 +60,9 @@ draft `features` returns the Pass 1 / Pass 2 totals and the blocks, measured on 
 session of the adventure (`backend/engine/features/token_estimate.py`, the same measurement as
 `scripts/prompt_token_budget.py`). A session plays on its own copy of the adventure taken at its
 start, so the draft replaces the switches of that copy in memory and the transaction is rolled
-back: nothing is stored. Saved switches reach only sessions started after saving. Without a session of the user the answer is `available: false`: the
+back: nothing is stored. Saved switches reach only sessions started after saving. The page lists the
+largest blocks and sums up the rest, and marks a shown estimate as outdated once the switches
+differ from the measured ones. Without a session of the user the answer is `available: false`: the
 estimate needs a started adventure (starting a session writes files, so no sandbox session is used).
 
 Not yet: the other existing switches read through the registry, and the prompt fragments and the

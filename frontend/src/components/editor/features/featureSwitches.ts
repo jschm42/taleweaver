@@ -40,6 +40,12 @@ export function withSwitch(stored: unknown, id: string, state: SwitchState): Sto
   return Object.keys(next).length > 0 ? next : null
 }
 
+/** Whether two stored (or drafted) switch sets mean the same; "auto" equals a missing value. */
+export function sameSwitches(a: unknown, b: unknown): boolean {
+  const ids = new Set([a, b].flatMap((stored) => (isRecord(stored) ? Object.keys(stored) : [])))
+  return [...ids].every((id) => switchState(a, id) === switchState(b, id))
+}
+
 /** Whether a module applies now, for the switch state and whether the adventure has its content. */
 export function appliesNow(state: SwitchState, hasContent: boolean): boolean {
   if (state === 'on') return true
