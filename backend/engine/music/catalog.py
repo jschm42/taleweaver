@@ -2,8 +2,7 @@
 
 The server stores the player's tracks, playlists and profiles; the client decides which
 situation is current (exploring, a fight, ...) and plays the playlist chosen for it. The server
-never fetches a stream URL itself: the browser plays it directly. The only outgoing requests are
-the look-ups of song pages of known providers (``link_providers``), on fixed hosts.
+never fetches a stream URL itself: the browser plays it directly.
 """
 
 from __future__ import annotations

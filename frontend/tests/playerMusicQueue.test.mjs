@@ -10,7 +10,7 @@ const js = ts.transpileModule(source, {
 const tempFile = new URL('./__temp_playerMusicQueue.mjs', import.meta.url)
 writeFileSync(tempFile, js)
 after(() => { try { unlinkSync(tempFile) } catch { /* best-effort cleanup */ } })
-const { playlistFor, shuffled, PlaylistCursor } = await import(tempFile.href)
+const { playlistFor, shouldGiveUp, shuffled, PlaylistCursor } = await import(tempFile.href)
 
 const track = (id) => ({ id, kind: 'url', title: id, artist: null, url: `https://m.example/${id}.mp3` })
 const situation = (tracks, shuffle = false) => ({ playlist_id: 'l', name: 'L', shuffle, tracks })
@@ -51,6 +51,23 @@ test('adventure mode and a missing profile leave the adventure audio alone', () 
   assert.equal(playlistFor({ mode: 'adventure', source: choice, situations: profile({ explore: [track('a')] }) }, gap, false), null)
   assert.equal(playlistFor({ mode: 'fill', source: null, situations: {} }, gap, false), null)
   assert.equal(playlistFor(null, gap, false), null)
+})
+
+test('a playlist is given up once all of its tracks, or three in a row, failed', () => {
+  assert.equal(shouldGiveUp(0, 1), false)
+  assert.equal(shouldGiveUp(1, 1), true)
+  assert.equal(shouldGiveUp(1, 2), false)
+  assert.equal(shouldGiveUp(2, 2), true)
+  assert.equal(shouldGiveUp(2, 50), false)
+  assert.equal(shouldGiveUp(3, 50), true)
+})
+
+test('a given-up playlist leaves its situation to the next music in line', () => {
+  const active = { mode: 'own', source: choice, situations: profile({ explore: [track('a')], combat: [track('b')] }) }
+
+  assert.equal(playlistFor(active, sceneAudio, true, { combat: true }).situation, 'explore')
+  assert.equal(playlistFor(active, sceneAudio, false, { combat: true }).situation, 'explore')
+  assert.equal(playlistFor(active, sceneAudio, false, { explore: true }), null)
 })
 
 test('a new shuffled round never starts with the track just played', () => {

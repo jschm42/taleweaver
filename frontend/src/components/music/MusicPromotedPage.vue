@@ -72,17 +72,7 @@ async function playEverywhere(): Promise<void> {
           <span class="wb-body min-w-0 flex-1 truncate">
             {{ track.title }}<span v-if="track.artist" class="text-wb-muted"> · {{ track.artist }}</span>
           </span>
-          <UiBadge>{{ trackSourceLabel(track, props.library.providers.value) }}</UiBadge>
-          <a
-            v-if="track.source_url"
-            :href="track.source_url"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="wb-hint inline-flex items-center"
-            :aria-label="`Open ${track.title} on ${trackSourceLabel(track, props.library.providers.value)}`"
-          >
-            <ExternalLink class="h-4 w-4" />
-          </a>
+          <UiBadge>{{ trackSourceLabel(track) }}</UiBadge>
         </li>
       </ol>
     </div>

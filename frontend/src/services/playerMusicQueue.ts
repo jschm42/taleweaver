@@ -5,8 +5,13 @@
 import type { AudioSnapshot } from '@/types'
 import type { ActiveMusic, MusicSituation, MusicTrack } from '@/types/playerMusic'
 
-/** Load errors in a row after which the player's music gives way to the adventure's again. */
-export const MAX_CONSECUTIVE_ERRORS = 3
+/** Load errors in a row after which a playlist is given up, however long it is. */
+const MAX_CONSECUTIVE_ERRORS = 3
+
+/** True when a playlist cannot play: every track of a short one, or several in a row, failed. */
+export function shouldGiveUp(errorsInRow: number, trackCount: number): boolean {
+  return errorsInRow >= Math.min(MAX_CONSECUTIVE_ERRORS, trackCount)
+}
 
 /** The situation whose playlist plays now. */
 export interface PlaylistChoice {
@@ -17,15 +22,21 @@ export interface PlaylistChoice {
 
 /**
  * The tracks to play now, or null when the adventure's audio (or its silence) stays.
- * A script track and a deliberate script silence always win (tw.audio).
+ * A script track and a deliberate script silence always win (tw.audio). Situations in
+ * `gaveUp` count as having no playlist (their tracks could not be loaded).
  */
-export function playlistFor(active: ActiveMusic | null, base: AudioSnapshot | null, inCombat: boolean): PlaylistChoice | null {
+export function playlistFor(
+  active: ActiveMusic | null,
+  base: AudioSnapshot | null,
+  inCombat: boolean,
+  gaveUp: Partial<Record<MusicSituation, boolean>> = {},
+): PlaylistChoice | null {
   if (!active?.source || active.mode === 'adventure') return null
   if (base?.now?.source === 'script' || base?.silenced) return null
-  const combat = active.situations.combat
+  const combat = gaveUp.combat ? undefined : active.situations.combat
   // An own combat playlist plays in fights in both modes; it replaces the ducked scene track.
   if (inCombat && combat?.tracks.length) return { situation: 'combat', tracks: combat.tracks, shuffle: combat.shuffle }
-  const explore = active.situations.explore
+  const explore = gaveUp.explore ? undefined : active.situations.explore
   if (!explore?.tracks.length) return null
   if (active.mode === 'fill' && base?.now) return null
   return { situation: 'explore', tracks: explore.tracks, shuffle: explore.shuffle }

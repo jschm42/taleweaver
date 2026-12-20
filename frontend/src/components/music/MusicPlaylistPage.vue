@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** One of the player's playlists: name, description, a link (e.g. a Suno profile), shuffle and its tracks. */
+/** One of the player's playlists: name, description, a link (e.g. an artist page), shuffle and its tracks. */
 import { computed } from 'vue'
 import { Play, Trash2 } from 'lucide-vue-next'
 import type { MusicPlaylist } from '@/types/playerMusic'
@@ -98,8 +98,8 @@ async function remove(): Promise<void> {
       <UiField label="Description" hint="What the playlist is for, e.g. the mood or the adventures it fits.">
         <UiTextarea v-model="description" :rows="3" />
       </UiField>
-      <UiField label="Link" hint="A page about the playlist, such as your Suno profile.">
-        <UiInput v-model="linkUrl" type="url" placeholder="https://suno.com/@yourname" />
+      <UiField label="Link" hint="A page about the playlist, such as the artist's website.">
+        <UiInput v-model="linkUrl" type="url" placeholder="https://artist.example.org" />
       </UiField>
       <UiNotice v-if="!props.library.allTracks.value.length" tone="info">
         Your library has no tracks yet. Add some on the Tracks page first.
