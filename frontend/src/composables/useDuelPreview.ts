@@ -16,16 +16,19 @@ export interface DuelPreview {
 
 /** Height of the floating card preview with a small margin. */
 const PREVIEW_H = 356
+const PREVIEW_W = 232
+const GAP = 14
 
-/** Right of `left` (the cursor, unless given), but never below the window's edge. */
-function position(event: MouseEvent, left = event.clientX): { x: number; y: number } {
-  return { x: left + 14, y: Math.max(0, Math.min(event.clientY - 12, window.innerHeight - PREVIEW_H)) }
+/** Beside the cursor, but never below the window's edge. */
+function position(event: MouseEvent, x = event.clientX + GAP): { x: number; y: number } {
+  return { x, y: Math.max(0, Math.min(event.clientY - 12, window.innerHeight - PREVIEW_H)) }
 }
 
-/** The right edge of the whole row, so the preview leaves the other seals visible. */
-function sealRowEdge(event: MouseEvent): number | undefined {
-  const row = event.currentTarget instanceof Element ? event.currentTarget.closest('ul') : null
-  return row?.getBoundingClientRect().right
+/** Left of the whole column, so the preview leaves the other seals visible. */
+function besideSeals(event: MouseEvent): number {
+  const column = event.currentTarget instanceof Element ? event.currentTarget.closest('ul') : null
+  const left = column?.getBoundingClientRect().left ?? event.clientX
+  return Math.max(0, left - GAP - PREVIEW_W)
 }
 
 /** The card shown beside the cursor while it is over a fighter or a seal on the board. */
@@ -44,7 +47,7 @@ export function useDuelPreview(): {
   function previewSeal(side: DuelSide, seal: LoggedSeal | null, event: MouseEvent | null): void {
     preview.value =
       seal && event
-        ? { cardId: seal.cardId, side, fighter: null, sealNote: sealDuration(seal.turnsLeft), ...position(event, sealRowEdge(event)) }
+        ? { cardId: seal.cardId, side, fighter: null, sealNote: sealDuration(seal.turnsLeft), ...position(event, besideSeals(event)) }
         : null
   }
 

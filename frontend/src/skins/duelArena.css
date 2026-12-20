@@ -290,7 +290,6 @@
   outline: none;
 }
 
-/* Seal slots lie on the portrait picture as well. */
 .tw-duel-seal,
 .tw-duel-seal-empty {
   border-radius: min(var(--duel-radius), 8px);
@@ -314,8 +313,8 @@
 }
 
 .tw-duel-seal-empty {
-  border: 1px dashed rgb(255 255 255 / 0.35);
-  background: rgb(2 6 23 / 0.2);
+  border: 1px dashed rgb(255 255 255 / 0.3);
+  background: rgb(2 6 23 / 0.18);
 }
 
 .tw-duel-seal-turns {

@@ -5,7 +5,7 @@ import type { CardDefinition } from '@/types/cards'
 import { SEAL_SLOTS, sealDuration, type LoggedSeal } from '@/utils/duelSeals'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 
-/** The seal slots of one side, on its portrait. Empty slots are faint outlines. */
+/** The seal slots of one side, a column right of its paths. Empty slots are faint outlines. */
 const props = defineProps<{
   label: string
   seals: LoggedSeal[]
@@ -39,8 +39,8 @@ const filled = computed(() =>
 </script>
 
 <template>
-  <ul class="flex h-full w-full items-stretch gap-1" :aria-label="label">
-    <li v-for="{ seal, glows, art, text } in filled" :key="seal.uid" class="min-w-0 flex-1">
+  <ul class="flex h-full w-full flex-col items-stretch gap-1.5" :aria-label="label">
+    <li v-for="{ seal, glows, art, text } in filled" :key="seal.uid" class="min-h-0 flex-1">
       <button
         type="button"
         class="tw-duel-seal pointer-events-auto relative block h-full w-full overflow-hidden"
@@ -59,6 +59,6 @@ const filled = computed(() =>
         </span>
       </button>
     </li>
-    <li v-for="slot in emptySlots" :key="`empty-${slot}`" class="tw-duel-seal-empty min-w-0 flex-1" aria-hidden="true" />
+    <li v-for="slot in emptySlots" :key="`empty-${slot}`" class="tw-duel-seal-empty min-h-0 flex-1" aria-hidden="true" />
   </ul>
 </template>

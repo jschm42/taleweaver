@@ -155,7 +155,7 @@ export class TalewyrdEventPlayer {
       return
     }
     if (kind === 'SEAL') {
-      const { x, y, w, h } = this.renderer.sealRow(s)
+      const { x, y, w, h } = this.renderer.sealColumn(s)
       const pt = { x, y }
       this.sounds.play('buff')
       await Promise.all([
@@ -452,11 +452,11 @@ export class TalewyrdEventPlayer {
   }
 
   private async onSealBreak(e: DuelLogEntry): Promise<void> {
-    const { x, y, w, h } = this.renderer.sealRow(this.side(e.meta.side))
+    const { x, y, w, h } = this.renderer.sealColumn(this.side(e.meta.side))
     const pt = { x, y }
     this.sounds.play('enemy_defeated')
     await Promise.all([
-      this.renderer.impact.shards(pt, w / 3, h, COLORS.gold),
+      this.renderer.impact.shards(pt, w, h / 3, COLORS.gold),
       this.renderer.effects.floatText(pt, 'SEAL BROKEN', COLORS.hp, 22),
     ])
   }

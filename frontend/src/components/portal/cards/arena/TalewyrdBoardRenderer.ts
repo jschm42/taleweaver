@@ -165,7 +165,7 @@ export class TalewyrdBoardRenderer {
     return { x, y }
   }
 
-  sealRow(side: DuelSide): CenteredBox {
+  sealColumn(side: DuelSide): CenteredBox {
     return this.layout().seals[side]
   }
 

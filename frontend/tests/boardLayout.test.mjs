@@ -45,14 +45,15 @@ test('both heroes stand on the left, the opponent above the player', () => {
   }
 })
 
-test('the seal slots lie on their own portrait and leave its upper edge to the pile', () => {
-  for (const [w, h] of [[902, 373], [1222, 473], [390, 561], [1900, 900]]) {
-    const { seals, portrait } = boardLayout(w, h)
-    for (const [side, top] of [['opponent', 0], ['player', h - portrait.h]]) {
+test('the seal slots are a column right of the paths, or of the status on narrow boards', () => {
+  for (const [w, h] of [[902, 373], [902, 555], [1222, 473], [390, 561], [1900, 900]]) {
+    const { seals, rows, columns, card, crest } = boardLayout(w, h)
+    for (const side of ['opponent', 'player']) {
       const box = seals[side]
-      assert.ok(box.y - box.h / 2 >= top + 36 && box.y + box.h / 2 <= top + portrait.h, `${side} at ${w}x${h}`)
-      assert.ok(box.x + box.w / 2 <= portrait.w)
-      assert.ok(box.w / 3 >= 28 && box.h >= 28, `slots of ${side} are too small at ${w}x${h}`)
+      const left = w < 800 ? crest[side].x + crest[side].w / 2 : columns[2] + card.w / 2
+      assert.ok(box.x - box.w / 2 >= left, `${side} at ${w}x${h}`)
+      if (w >= 800) assert.deepEqual([box.y, box.h], [rows[side], card.h])
+      assert.ok(box.w >= 34 && box.h / 3 >= 34, `slots of ${side} are too small at ${w}x${h}`)
     }
   }
 })

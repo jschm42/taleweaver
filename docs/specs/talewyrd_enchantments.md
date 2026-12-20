@@ -67,20 +67,19 @@ First draft; values follow from the simulation.
 
 ## 5. Board
 
-The slots lie **on the portrait tile**, so the fighter cards keep their size.
+The slots form **a column right of the paths**, so the portrait stays free and a slot is tall enough for its sockets.
 
 ```
- wide board (from about 900 px)        narrow board (768 px)
-+----------------------+----+        +----------+-----------------+
-| [discards 4]         | d  |        |[disc. 4] | name            |
-|        portrait      | i  |        | portrait | Vitality, Ember |
-| [seal][seal][ + ]    | c  |        | [s][s][+]| dice            |
-| name, Vitality, Ember| e  |        +----------+-----------------+
-+----------------------+----+
+ wide board (from about 900 px)                narrow board (768 px)
++----------+---+------+------+------+----+    +--------+---------------+---+
+| portrait | d |      |      |      |seal|    |portrait| name, Vitality|[s]|
+|          | i | left |middle|right |seal|    |        |---------------|[s]|
+| status   | c |      |      |      | +  |    |        | dice          |[+]|
++----------+---+------+------+------+----+    +--------+---------------+---+
 ```
 
 - A slot shows the card picture, the turns left and one socket per die: an empty socket carries the wanted face (`6`, `4+`), a filled one the die. Seals without charge show picture and turns only. Empty slots are faint outlines.
-- Wide: about 72 x 64 px per slot, in a row above the status. Narrow: about 32 x 32 px with a number such as `2/3` instead of sockets. There is no text line for seals, which gives narrow boards a little more height.
+- Wide: 48 to 88 px wide, each slot almost a third of a fighter card tall. Narrow: about 34 x 34 px with a number such as `2/3` instead of sockets. There is no text line for seals, which gives narrow boards a little more height.
 - Laying a die works like an attack: click a die, every slot and fighter that can take it glows, click the slot. With two fitting charges the bar below the board asks which one. The last die asks for the target the same way as a trick does.
 - Hover shows the card with its charge ("Charged: 2 of 3 sixes"), a click on the opponent's seal shows its details. Firing gets an effect line from the slot to its target.
 - The opponent's charge is always visible. A complete charge must never come as a surprise.
