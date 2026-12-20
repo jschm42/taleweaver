@@ -736,6 +736,7 @@ const form = ref({
   gm_time_control: true,
   game_over_rules: null as Record<string, any> | null,
   npc_conversations: null as Record<string, any> | null,
+  features: null as Record<string, string> | null,
   max_memory_turns: 10,
   clock_enabled: false,
   fast_travel_enabled: true,
@@ -933,6 +934,7 @@ async function fetchAdventure() {
     form.value.gm_time_control = data.gm_time_control ?? true
     form.value.game_over_rules = data.game_over_rules ?? null
     form.value.npc_conversations = data.npc_conversations ?? null
+    form.value.features = (data.features ?? null) as Record<string, string> | null
     form.value.max_memory_turns = typeof data.max_memory_turns === 'number' ? data.max_memory_turns : 10
     form.value.clock_enabled = data.clock_enabled ?? false
     form.value.fast_travel_enabled = data.fast_travel_enabled !== false

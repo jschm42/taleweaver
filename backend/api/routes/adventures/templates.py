@@ -44,6 +44,7 @@ from backend.core.prompts import (
 )
 from backend.engine.characters.presets import find_preset
 from backend.engine.characters.roster import load_roster
+from backend.engine.features.settings import normalize_features
 from backend.engine.rules.item_logic import normalize_equipment_keys
 from backend.engine.rules.status_effects import normalize_status_effects
 from backend.engine.sessions.adventure_logic import AdventureLogic
@@ -826,6 +827,8 @@ async def update_adventure(
         update_data["max_containers"] = max(0, min(30, int(update_data["max_containers"])))
     if "status_effects" in update_data and update_data["status_effects"] is not None:
         update_data["status_effects"] = normalize_status_effects(update_data["status_effects"])
+    if "features" in update_data:
+        update_data["features"] = normalize_features(update_data["features"])
 
     for field, value in update_data.items():
         setattr(adv, field, value)

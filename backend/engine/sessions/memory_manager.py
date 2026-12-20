@@ -5,6 +5,7 @@ from typing import Any, Optional
 from backend.core import prompts
 from backend.core.content_rules import content_rules_block
 from backend.engine.interaction import location_context
+from backend.engine.rules.ability_prompt import ABILITY_FULL, sheet_stats
 from backend.engine.rules.stat_aggregator import calculate_total_stats
 from backend.engine.rules.status_effect_runtime import effect_label_of
 from backend.engine.time.adapter import TimeFormatAdapter
@@ -155,6 +156,7 @@ class MemoryManager:
     def build_character_sheet(
         avatar: Avatar,
         status_catalog: Optional[dict[str, dict[str, Any]]] = None,
+        ability_detail: str = ABILITY_FULL,
     ) -> dict:
         projected_effects = [
             (
@@ -171,7 +173,9 @@ class MemoryManager:
             "hp": avatar.hp,
             "stamina": avatar.stamina,
             "mana": avatar.mana,
-            "stats": calculate_total_stats(avatar, status_catalog=status_catalog),
+            "stats": sheet_stats(
+                calculate_total_stats(avatar, status_catalog=status_catalog), ability_detail
+            ),
             "equipment": MemoryManager._project_equipment(avatar.equipment),
             "inventory": [
                 MemoryManager._project_inventory_item(i) for i in (avatar.inventory or [])
@@ -195,6 +199,7 @@ class MemoryManager:
         hidden_entities: Optional[list] = None,
         region: str = "",
         status_catalog: Optional[dict[str, dict[str, Any]]] = None,
+        ability_detail: str = ABILITY_FULL,
     ) -> str:
         """
         Builds the volatile CURRENT STATE block (time, location, NPCs, character sheet).
@@ -212,6 +217,8 @@ class MemoryManager:
                 hidden_entities, for_narration=location_detail_level == "full"
             ),
             sheet_json=MemoryManager._compact_json(
-                MemoryManager.build_character_sheet(avatar, status_catalog=status_catalog)
+                MemoryManager.build_character_sheet(
+                    avatar, status_catalog=status_catalog, ability_detail=ability_detail
+                )
             ),
         )

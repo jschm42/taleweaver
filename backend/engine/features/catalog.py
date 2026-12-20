@@ -1,0 +1,120 @@
+"""The feature modules and the content that makes ``auto`` switch them on.
+
+A module is only detected from plain data (the adventure dict, scene dicts, NPC dicts), so the
+validator and the runtime can share it without importing each other.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from backend.engine.conversations.settings import (
+    NPC_CONVERSATIONS_FIELD,
+    normalize_conversation_settings,
+)
+from backend.engine.cutscenes.library import normalize_cutscenes
+from backend.engine.rules.npc_memory import MEMORY_SLOTS_KEY, memory_slots
+
+Data = Mapping[str, Any]
+RELATIONS_KEY = "relations"
+TOPICS_KEY = "conversation_topics"
+
+
+@dataclass(frozen=True)
+class FeatureContent:
+    """The adventure data a feature module looks at, as plain dicts."""
+
+    adventure: Data
+    scenes: Iterable[Data]
+    npcs: Iterable[Data]
+
+
+@dataclass(frozen=True)
+class FeatureModule:
+    """One switchable feature: its id, the author-facing label and its content check."""
+
+    id: str
+    label: str
+    description: str
+    has_content: Callable[[FeatureContent], bool]
+    # Pass 1 (MechanicsIntent) fields the module adds; left out of the schema while it is off.
+    pass1_fields: frozenset[str] = frozenset()
+
+
+def _npc_field(npc: Data, key: str) -> Any:
+    """A top-level NPC field or the one in ``metadata_json`` (where the engine stores it)."""
+    if key in npc:
+        return npc.get(key)
+    metadata = npc.get("metadata_json")
+    return metadata.get(key) if isinstance(metadata, Mapping) else None
+
+
+def _has_npc_memory(content: FeatureContent) -> bool:
+    slots = (
+        memory_slots({MEMORY_SLOTS_KEY: _npc_field(npc, MEMORY_SLOTS_KEY)}) for npc in content.npcs
+    )
+    return any(count > 0 for count in slots)
+
+
+def _has_npc_conversations(content: FeatureContent) -> bool:
+    if normalize_conversation_settings(content.adventure.get(NPC_CONVERSATIONS_FIELD)):
+        return True
+    return any(
+        _npc_field(npc, RELATIONS_KEY) or _npc_field(npc, TOPICS_KEY) for npc in content.npcs
+    )
+
+
+def _has_cutscenes(content: FeatureContent) -> bool:
+    return bool(normalize_cutscenes(content.adventure.get("cutscenes")))
+
+
+def _has_fast_travel(content: FeatureContent) -> bool:
+    return any(scene.get("is_fast_travel_point") is True for scene in content.scenes)
+
+
+def _has_audio(content: FeatureContent) -> bool:
+    tracks = content.adventure.get("audio_tracks")
+    return isinstance(tracks, list) and any(isinstance(t, Mapping) for t in tracks)
+
+
+FEATURE_MODULES: tuple[FeatureModule, ...] = (
+    FeatureModule(
+        "npc_memory",
+        "NPC memory",
+        "NPCs remember short facts about the protagonist.",
+        _has_npc_memory,
+        pass1_fields=frozenset({"npc_memories"}),
+    ),
+    FeatureModule(
+        "npc_conversations",
+        "NPC conversations",
+        "NPCs talk to each other and gossip, with relations and topics.",
+        _has_npc_conversations,
+    ),
+    FeatureModule(
+        "cutscenes",
+        "Cut-scenes",
+        "Narrated slide shows at the start, at chapters and when scripts play them.",
+        _has_cutscenes,
+    ),
+    FeatureModule(
+        "fast_travel",
+        "Fast travel",
+        "Scenes marked as fast travel points can be reached in one step.",
+        _has_fast_travel,
+    ),
+    FeatureModule(
+        "audio",
+        "Audio",
+        "Background tracks for scenes and the title track.",
+        _has_audio,
+    ),
+)
+
+FEATURE_IDS: frozenset[str] = frozenset(module.id for module in FEATURE_MODULES)
+
+
+def module_by_id(feature_id: str) -> FeatureModule | None:
+    return next((module for module in FEATURE_MODULES if module.id == feature_id), None)

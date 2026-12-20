@@ -24,6 +24,7 @@ from backend.engine.characters.roster import load_roster
 from backend.engine.characters.transfer import clone_hero_section
 from backend.engine.conversations.settings import normalize_conversation_settings
 from backend.engine.cutscenes.transfer import cloned_cutscenes
+from backend.engine.features.settings import normalize_features
 from backend.engine.media.media_engine import MediaEngine
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User
@@ -227,6 +228,7 @@ def _create_cloned_template_entity(
         ui_theme=(deepcopy(original.ui_theme) if original.ui_theme else None),
         game_over_rules=(deepcopy(original.game_over_rules) if original.game_over_rules else None),
         npc_conversations=normalize_conversation_settings(original.npc_conversations),
+        features=normalize_features(original.features),
         quests=deepcopy(original.quests) if original.quests else None,
         is_completed=False,
         is_ready=original.is_ready,

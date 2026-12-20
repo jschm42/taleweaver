@@ -46,6 +46,7 @@ class CreateAdventureTemplatePayload(BaseModel):
     time_config: Optional[dict[str, Any]] = None
     game_over_rules: Optional[dict[str, Any]] = None
     npc_conversations: Optional[dict[str, Any]] = None
+    features: Optional[dict[str, Any]] = None
     selected_image_styles: Optional[list[dict[str, Any]]] = None
     selected_tone: Optional[dict[str, Any]] = None
     tts_director_notes: Optional[str] = None
@@ -347,6 +348,7 @@ class AdventureTemplateResponse(BaseModel):
     starting_timestamp: int = 0
     game_over_rules: Optional[dict[str, Any]]
     npc_conversations: Optional[dict[str, Any]] = None
+    features: Optional[dict[str, Any]] = None
     selected_image_styles: Optional[list[dict[str, Any]]] = None
     selected_tone: Optional[dict[str, Any]] = None
     narrator_voice: Optional[dict[str, Any]] = None
@@ -777,6 +779,7 @@ class AdventureTemplateUpdate(BaseModel):
     strict_rules: Optional[bool] = None
     game_over_rules: Optional[dict[str, Any]] = None
     npc_conversations: Optional[dict[str, Any]] = None
+    features: Optional[dict[str, Any]] = None
     selected_style_id: Optional[str] = None
     selected_tone_id: Optional[str] = None
     time_system: Optional[str] = None
@@ -1083,3 +1086,9 @@ class ScriptValidateResponse(BaseModel):
     valid: bool
     errors: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+
+
+class FeatureEstimateRequest(BaseModel):
+    """Draft feature switches to estimate the token budget with (None = all auto)."""
+
+    features: Optional[dict[str, str]] = None

@@ -114,7 +114,6 @@ from backend.engine.rules.walkthrough_unlocks import WALKTHROUGH_REVEAL_COST
 from backend.engine.sessions.session_checkpoint_service import SessionCheckpointService
 from backend.engine.interaction.llm_intents import (
     ChatProgressionIntent,
-    MechanicsIntent,
     to_game_event,
 )
 from backend.engine.rules.rule_engine import (
@@ -1417,7 +1416,7 @@ class GameTurnManager:
                 mechanics_intent = await llm.aexecute_complex_task(
                     mechanics_prompt,
                     mechanics_user_prompt,
-                    response_model=MechanicsIntent,
+                    response_model=ctx.mechanics_intent_model,
                     model=small_model,
                     operation="chat_turn",
                     phase="mechanics",
