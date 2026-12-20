@@ -30,6 +30,8 @@ export interface TalewyrdFighterData {
   canAttack: boolean
   blocking: boolean
   isDieTarget: boolean
+  /** An ability can be used now; a click opens the ability panel. */
+  hasAbility: boolean
 }
 
 /** A place on the board the player can choose for the current move. */

@@ -429,6 +429,15 @@ button.tw-duel-die:hover {
   box-shadow: 0 0 0 2px var(--duel-enemy);
 }
 
+.tw-duel-tray .tw-duel-die.is-choosable:not(.is-sacrificed) {
+  border-color: var(--duel-gold);
+  box-shadow: 0 0 10px 2px var(--duel-gold);
+}
+
+.tw-duel-tray .tw-duel-die.is-unfit {
+  opacity: 0.4;
+}
+
 .tw-duel-tray button.tw-duel-die {
   pointer-events: auto;
   cursor: pointer;

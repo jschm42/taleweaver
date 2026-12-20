@@ -2,17 +2,6 @@
 import type { AbilityBlock, DuelAction, DuelView } from '@/types/cards'
 import { describeAbility } from '@/utils/cardGlossary'
 
-export interface SacrificeOffer {
-  key: string
-  fighterName: string
-  diceCost: number
-  /** One legal action per possible target. */
-  actions: DuelAction[]
-  /** The effect in words, e.g. "Sacrifice 2 dice: deal 4 damage to the opposite fighter." */
-  text: string
-  ability: AbilityBlock
-}
-
 export function canAttackOnPath(actions: DuelAction[], path: number): boolean {
   return actions.some((action) => action.kind === 'assign_die_attack' && action.path === path)
 }
@@ -30,67 +19,61 @@ export function hasMovesLeft(actions: DuelAction[]): boolean {
   return actions.some((action) => !idle.includes(action.kind))
 }
 
-export interface DieAbilityOffer {
+/** An ability of an own fighter, as the ability panel lists it. */
+export interface FighterAbility {
   key: string
-  /** The effect in words, with its die condition. */
-  text: string
-  ability: AbilityBlock
   fighterName: string
-  /** One legal action per possible target; empty while the die does not meet the condition. */
+  ability: AbilityBlock
+  /** The effect in words, e.g. "Sacrifice 2 dice: deal 4 damage to the opposite fighter." */
+  text: string
+  /** False for abilities that work on their own. */
+  activatable: boolean
+  /** How many dice it takes; 0 for abilities that work on their own. */
+  diceCost: number
+  /** The dice that can pay for it now. */
+  diceOptions: number[]
+  /** One legal action per possible target and fitting die; empty while it cannot be used. */
   actions: DuelAction[]
 }
 
-/** The die abilities of the player's fighters for one die; a star takes the value that works best. */
-export function dieAbilityOffers(
-  duel: Pick<DuelView, 'match' | 'legal_actions'>,
-  dieIndex: number,
-): DieAbilityOffer[] {
-  return duel.match.you.paths.flatMap((fighter) => {
-    const abilities = fighter ? (duel.match.card_catalog[fighter.card_id]?.abilities ?? []) : []
-    return abilities.flatMap((ability, index) => {
-      if (!fighter || ability.trigger !== 'ON_DIE_ASSIGNED') return []
-      const actions = duel.legal_actions.filter(
-        (item) =>
-          item.kind === 'assign_die_ability' &&
-          item.die_index === dieIndex &&
-          item.fighter_uid === fighter.uid &&
-          item.ability_index === index,
-      )
-      return [
-        {
-          key: `${fighter.uid}-${index}`,
-          text: describeAbility(ability).description,
-          ability,
-          fighterName: fighter.name,
-          actions,
-        },
-      ]
-    })
+type Duel = Pick<DuelView, 'match' | 'legal_actions'>
+
+const ACTIVATED: Record<string, DuelAction['kind']> = {
+  ON_DIE_ASSIGNED: 'assign_die_ability',
+  ON_SACRIFICE: 'sacrifice_dice',
+}
+
+function payingDice(duel: Duel, actions: DuelAction[]): number[] {
+  if (actions.length === 0) return []
+  // A die ability has its own action per fitting die; a sacrifice takes any unused dice.
+  if (actions[0].die_index != null) return [...new Set(actions.flatMap((action) => action.die_index ?? []))]
+  return duel.match.you.rolled_dice.flatMap((die, index) => (die.assigned_to ? [] : [index]))
+}
+
+/** Everything the own fighter can do besides attacking, in the order of its card. */
+export function fighterAbilities(duel: Duel, uid: string): FighterAbility[] {
+  const fighter = duel.match.you.paths.find((item) => item?.uid === uid)
+  const abilities = fighter ? (duel.match.card_catalog[fighter.card_id]?.abilities ?? []) : []
+  return abilities.map((ability, index) => {
+    const kind = ACTIVATED[ability.trigger]
+    const actions = duel.legal_actions.filter(
+      (action) => kind && action.kind === kind && action.fighter_uid === uid && action.ability_index === index,
+    )
+    return {
+      key: `${uid}-${index}`,
+      fighterName: fighter?.name ?? '',
+      ability,
+      text: describeAbility(ability).description,
+      activatable: Boolean(kind),
+      diceCost: kind ? (ability.dice_cost ?? 1) : 0,
+      diceOptions: payingDice(duel, actions),
+      actions,
+    }
   })
 }
 
-/** The sacrifice abilities the player can pay for now. */
-export function sacrificeOffers(duel: Pick<DuelView, 'match' | 'legal_actions'>): SacrificeOffer[] {
-  const offers = new Map<string, SacrificeOffer>()
-  for (const action of duel.legal_actions) {
-    if (action.kind !== 'sacrifice_dice' || action.ability_index == null) continue
-    const key = `${action.fighter_uid}-${action.ability_index}`
-    const known = offers.get(key)
-    if (known) {
-      known.actions.push(action)
-      continue
-    }
-    const fighter = duel.match.you.paths.find((item) => item?.uid === action.fighter_uid)
-    const ability = fighter && duel.match.card_catalog[fighter.card_id]?.abilities[action.ability_index]
-    if (!fighter || !ability) continue
-    offers.set(key, {
-      key,
-      fighterName: fighter.name,
-      diceCost: ability.dice_cost ?? 1,
-      actions: [action],
-      text: describeAbility(ability).description,
-      ability,
-    })
-  }
-  return [...offers.values()]
+/** The own fighters with an ability that can be used right now. */
+export function fightersWithAbility(actions: DuelAction[]): string[] {
+  const kinds = Object.values(ACTIVATED)
+  return [...new Set(actions.flatMap((action) => (kinds.includes(action.kind) ? (action.fighter_uid ?? []) : [])))]
 }

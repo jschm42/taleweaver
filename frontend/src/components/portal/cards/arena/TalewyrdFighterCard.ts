@@ -28,6 +28,9 @@ const RARITY_FRAME: Record<
   LEGENDARY: { color: 0xfbbf24, width: 3, innerColor: 0xfde68a, innerAlpha: 0.78 },
 }
 
+/** Own accent of usable abilities; gold already means attack and target. */
+const ABILITY_COLOR = 0xe879f9
+
 /** PixiJS v8 playing-card widget representing a Fighter standing on one of the three paths. */
 export class TalewyrdFighterCard extends Container {
   data: TalewyrdFighterData
@@ -47,6 +50,7 @@ export class TalewyrdFighterCard extends Container {
   private readonly flash = new Graphics()
   private readonly bars = new Graphics()
   private readonly dieBadgeBg = new Graphics()
+  private readonly abilityBadge = new Graphics()
   private readonly placeholder: Text
   private readonly nameText: Text
   private readonly keywordText: Text
@@ -149,6 +153,7 @@ export class TalewyrdFighterCard extends Container {
       this.enduranceText,
       this.dieBadgeBg,
       this.dieBadgeText,
+      this.abilityBadge,
       this.flash,
     )
 
@@ -205,6 +210,10 @@ export class TalewyrdFighterCard extends Container {
   pulse(phase: number): void {
     if (this.data.isDieTarget) {
       this.glow.alpha = 0.52 + Math.sin(phase * 1.4) * 0.24
+    } else if (this.data.hasAbility) {
+      const wave = Math.sin(phase * 1.2)
+      this.glow.alpha = 0.72 + wave * 0.28
+      this.abilityBadge.scale.set(1.06 + wave * 0.12)
     } else if (this.data.attackDieBonus !== null) {
       this.glow.alpha = 0.36 + Math.sin(phase) * 0.16
     } else if (this.data.rarity === 'LEGENDARY') {
@@ -326,15 +335,17 @@ export class TalewyrdFighterCard extends Container {
     const hh = h / 2
     const sideColor = this.data.side === 'player' ? COLORS.player : COLORS.enemy
     const rarityStyle = RARITY_FRAME[this.data.rarity]
-    const frameColor = this.data.isDieTarget ? COLORS.gold : (rarityStyle.color ?? sideColor)
-    const frameWidth = this.data.isDieTarget ? 3.5 : rarityStyle.width
-    const glowColor =
-      this.data.isDieTarget || this.data.attackDieBonus !== null
-        ? COLORS.gold
-        : (rarityStyle.color ?? sideColor)
+    const { isDieTarget, hasAbility, attackDieBonus } = this.data
+    const cardColor = rarityStyle.color ?? sideColor
+    const abilityColor = hasAbility ? ABILITY_COLOR : null
+    const frameColor = isDieTarget ? COLORS.gold : (abilityColor ?? cardColor)
+    const frameWidth = isDieTarget || hasAbility ? 3.5 : rarityStyle.width
+    const restingGlow = attackDieBonus !== null ? COLORS.gold : cardColor
+    const glowColor = isDieTarget ? COLORS.gold : (abilityColor ?? restingGlow)
+    const glowSize = hasAbility ? 8 : 3
 
     this.hitArea = new Rectangle(-hw, -hh, w, h)
-    this.glow.clear().roundRect(-hw - 3, -hh - 3, w + 6, h + 6, duelStyle.radius + 3).fill({ color: glowColor })
+    this.glow.clear().roundRect(-hw - glowSize, -hh - glowSize, w + glowSize * 2, h + glowSize * 2, duelStyle.radius + glowSize).fill({ color: glowColor })
 
     const gradient = this.rebuildFrameGradient()
     this.frame
@@ -374,6 +385,7 @@ export class TalewyrdFighterCard extends Container {
 
     this.drawBarsAndStats()
     this.drawDieBadge()
+    this.drawAbilityBadge()
   }
 
   private drawBarsAndStats(): void {
@@ -407,6 +419,22 @@ export class TalewyrdFighterCard extends Container {
 
     this.enduranceText.text = `🛡 ${Math.ceil(this.displayedEndurance)}`
     this.enduranceText.position.set(hw - pad, hh - 12 * k)
+  }
+
+  /** A spark in the corner, so the ability shows without the color too. */
+  private drawAbilityBadge(): void {
+    this.abilityBadge.visible = this.data.hasAbility
+    if (!this.data.hasAbility) return
+    const k = this.textScale
+    this.abilityBadge.position.set(-this.cardWidth / 2 + 14 * k, -this.cardHeight / 2 + 14 * k)
+    this.abilityBadge
+      .clear()
+      .circle(0, 0, 13 * k)
+      .fill({ color: ABILITY_COLOR })
+      .stroke({ width: 2, color: COLORS.ink })
+      .star(0, 0, 4, 9 * k, 3.5 * k)
+      .fill({ color: COLORS.white })
+      .stroke({ width: 1.5, color: COLORS.ink })
   }
 
   private drawDieBadge(): void {

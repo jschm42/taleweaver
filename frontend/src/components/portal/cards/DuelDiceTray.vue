@@ -23,8 +23,10 @@ const props = withDefaults(
     selectable?: boolean
     selectedIndex?: number | null
     sacrificed?: number[]
+    /** The dice that can pay for the current move; null while none are asked for. */
+    choosable?: number[] | null
   }>(),
-  { selectable: false, selectedIndex: null, sacrificed: () => [] },
+  { selectable: false, selectedIndex: null, sacrificed: () => [], choosable: null },
 )
 
 const emit = defineEmits<{ select: [index: number] }>()
@@ -64,10 +66,14 @@ function useLabel(die: LoggedDie): string {
 }
 
 function stateClass(die: LoggedDie, index: number): Record<string, boolean> {
+  const asked = props.choosable !== null
+  const fits = Boolean(props.choosable?.includes(index))
   return {
     'is-spent': Boolean(die.use) || props.dice.turnOver,
     'is-sacrificed': props.sacrificed.includes(index),
     'is-selected': props.selectedIndex === index,
+    'is-choosable': asked && !die.use && fits,
+    'is-unfit': asked && !die.use && !fits,
   }
 }
 </script>

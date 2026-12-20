@@ -35,10 +35,17 @@ export interface SealPlace {
 
 export type MoveStep = 'dice' | 'path' | 'replace' | 'break' | 'target' | 'confirm'
 
+/** True when every fitting die has an action of its own, instead of a list of dice to pay. */
+export function usesOneDie(move: PendingMove): boolean {
+  return move.candidates.some((action) => action.die_index != null)
+}
+
 /** The legal actions that are left after the choices made so far. */
 function remaining(move: PendingMove): DuelAction[] {
+  const die = usesOneDie(move) ? move.picked[0] : undefined
   return move.candidates.filter(
     (action) =>
+      (die === undefined || action.die_index === die) &&
       (move.path === null || action.path === move.path) &&
       (move.replaceUid === null || action.replace_uid === move.replaceUid) &&
       (move.breakUid === null || action.target_seal === move.breakUid),
@@ -102,7 +109,7 @@ export function moveAction(move: PendingMove, target?: BoardPlace): DuelAction |
   )
   if (!action || move.picked.length < move.diceCount) return null
   const { dice_options: _options, ...sent } = action
-  return move.diceCount > 0 ? { ...sent, dice: [...move.picked] } : sent
+  return move.diceCount > 0 && !usesOneDie(move) ? { ...sent, dice: [...move.picked] } : sent
 }
 
 /** True when nothing is left to choose, so the move is played at once. */

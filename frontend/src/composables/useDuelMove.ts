@@ -1,6 +1,6 @@
 import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
 import type { CardDefinition, DuelAction, DuelSide, DuelView } from '@/types/cards'
-import type { DieAbilityOffer, SacrificeOffer } from '@/utils/duelActions'
+import type { FighterAbility } from '@/utils/duelActions'
 import {
   cardMove,
   isImmediate,
@@ -24,8 +24,7 @@ export interface DuelMove {
   /** The seals that glow: own ones that can make room, or enemy ones to break. */
   seals: ComputedRef<SealPlace[]>
   playCard: (handIndex: number, card: CardDefinition) => void
-  useAbility: (offer: DieAbilityOffer) => void
-  sacrifice: (offer: SacrificeOffer) => void
+  useAbility: (offer: FighterAbility, die?: number | null) => void
   toggleDie: (index: number) => void
   /** Answers the current step with a place on the board; false when it is no answer. */
   choosePlace: (side: DuelSide, path: number) => boolean
@@ -76,35 +75,21 @@ export function useDuelMove(duel: () => DuelView, submit: (action: DuelAction) =
     if (move) start(move)
   }
 
-  function useAbility(offer: DieAbilityOffer): void {
+  /** `die` is a die the player chose beforehand. */
+  function useAbility(offer: FighterAbility, die: number | null = null): void {
     if (offer.actions.length === 0) return
+    const { diceCost, diceOptions } = offer
+    const chosen = die !== null && diceOptions.includes(die) ? [die] : []
     start({
       handIndex: null,
       label: offer.fighterName,
       text: offer.text,
       ability: offer.ability,
       candidates: offer.actions,
-      diceCount: 0,
-      diceOptions: [],
-      picked: [],
-      path: null,
-      replaceUid: null,
-      breakUid: null,
-    })
-  }
-
-  function sacrifice(offer: SacrificeOffer): void {
-    const unused = duel().match.you.rolled_dice.flatMap((die, index) => (die.assigned_to ? [] : [index]))
-    start({
-      handIndex: null,
-      label: offer.fighterName,
-      text: offer.text,
-      ability: offer.ability,
-      candidates: offer.actions,
-      diceCount: offer.diceCost,
-      diceOptions: unused,
-      // Nothing to choose when every remaining die is needed.
-      picked: unused.length === offer.diceCost ? unused : [],
+      diceCount: diceCost,
+      diceOptions,
+      // Nothing to choose when every fitting die is needed.
+      picked: diceOptions.length === diceCost ? [...diceOptions] : chosen,
       path: null,
       replaceUid: null,
       breakUid: null,
@@ -141,6 +126,6 @@ export function useDuelMove(duel: () => DuelView, submit: (action: DuelAction) =
   watch(() => duel().match.log.length, cancel)
 
   return {
-    pending, step, places, seals, playCard, useAbility, sacrifice, toggleDie, choosePlace, chooseSeal, confirm, cancel,
+    pending, step, places, seals, playCard, useAbility, toggleDie, choosePlace, chooseSeal, confirm, cancel,
   }
 }

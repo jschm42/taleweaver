@@ -145,6 +145,7 @@ export class TalewyrdEventPlayer {
         canAttack: false,
         blocking: false,
         isDieTarget: false,
+        hasAbility: false,
       })
       void this.renderer.effects.burst(
         this.renderer.slotCenter(s, e.meta.path),

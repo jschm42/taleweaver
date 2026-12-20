@@ -102,3 +102,25 @@ test('a dice price starts with the cheapest dice and takes others instead', () =
   assert.equal(moveStep(move), 'dice')
   assert.equal(moveAction(move), null)
 })
+
+test('a die ability asks for a fitting die, then only for the targets of that die', () => {
+  const ability = (die_index, target_path) => ({
+    kind: 'assign_die_ability', fighter_uid: 'f1', ability_index: 0, die_index, target_side: 'opponent', target_path,
+  })
+  let move = {
+    ...cardMove([play()], 0, 'Smith'),
+    candidates: [ability(1, 0), ability(1, 2), ability(2, 2)],
+    diceCount: 1,
+    diceOptions: [1, 2],
+    picked: [],
+  }
+  assert.equal(moveStep(move), 'dice')
+  assert.deepEqual(toggleMoveDie(move, 0).picked, [])
+  move = toggleMoveDie(move, 2)
+  assert.equal(moveStep(move), 'target')
+  assert.deepEqual(movePlaces(move), [{ side: 'opponent', path: 2 }])
+  move = toggleMoveDie(move, 1)
+  const action = moveAction(move, { side: 'opponent', path: 0 })
+  assert.equal(action.die_index, 1)
+  assert.equal('dice' in action, false)
+})

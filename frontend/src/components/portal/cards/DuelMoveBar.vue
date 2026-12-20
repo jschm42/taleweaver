@@ -1,21 +1,24 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import CardRulesText from '@/components/cards/CardRulesText.vue'
-import type { MoveStep, PendingMove } from '@/utils/duelMoves'
+import { usesOneDie, type MoveStep, type PendingMove } from '@/utils/duelMoves'
 
 /** What the player still has to choose for the move they started. */
 const props = defineProps<{ move: PendingMove; step: MoveStep; locked: boolean }>()
 
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
 
-const isCard = computed(() => props.move.handIndex !== null)
+const confirmLabel = computed(() => {
+  if (props.move.handIndex !== null) return 'Pay and play'
+  return usesOneDie(props.move) ? 'Use ability' : 'Sacrifice'
+})
 
 const dicePrompt = computed(() => {
   const { diceCount, diceOptions, picked } = props.move
   if (diceCount === 0) return ''
   if (props.step === 'dice') {
-    const noun = diceCount === 1 ? 'a die' : `${diceCount} dice`
-    return `Choose ${noun} beside your portrait (${picked.length} of ${diceCount}).`
+    const noun = diceCount === 1 ? 'a glowing die' : `${diceCount} glowing dice`
+    return `Click ${noun} beside your portrait (${picked.length} of ${diceCount}).`
   }
   return diceOptions.length > diceCount ? 'Click another die to pay with that one.' : ''
 })
@@ -44,7 +47,7 @@ const prompt = computed(() => {
       :disabled="locked || step !== 'confirm'"
       @click="emit('confirm')"
     >
-      {{ isCard ? 'Pay and play' : 'Sacrifice' }}
+      {{ confirmLabel }}
     </button>
     <button type="button" class="tw-duel-button shrink-0 px-2.5 py-1 font-semibold" @click="emit('cancel')">Cancel</button>
   </div>

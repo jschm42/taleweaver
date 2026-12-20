@@ -9,14 +9,15 @@ import type {
   FighterInstance,
   RolledDie,
 } from '@/types/cards'
+import { useAbilityPanel } from '@/composables/useAbilityPanel'
 import { useConfirm } from '@/composables/useDialogs'
 import { useDuelMove } from '@/composables/useDuelMove'
 import { useDuelPreview } from '@/composables/useDuelPreview'
-import { canAttackOnPath, dieAbilityOffers, hasMovesLeft, sacrificeOffers, stanceAction, type DieAbilityOffer, type SacrificeOffer } from '@/utils/duelActions'
+import { canAttackOnPath, hasMovesLeft, stanceAction, type FighterAbility } from '@/utils/duelActions'
 import { attackDieBonus, diceFromLog } from '@/utils/duelDice'
 import { playableCards } from '@/utils/duelMoves'
 import { sealsFromLog, type LoggedSeal } from '@/utils/duelSeals'
-import CardRulesText from '@/components/cards/CardRulesText.vue'
+import DuelAbilityPanel from './DuelAbilityPanel.vue'
 import DuelChronicle from './DuelChronicle.vue'
 import DuelCardDetailModal from './DuelCardDetailModal.vue'
 import DuelCardHoverPreview from './DuelCardHoverPreview.vue'
@@ -25,7 +26,6 @@ import DuelDiscardButton from './DuelDiscardButton.vue'
 import DuelDiscardModal from './DuelDiscardModal.vue'
 import DuelHand from './DuelHand.vue'
 import DuelMoveBar from './DuelMoveBar.vue'
-import DuelSacrificeBar from './DuelSacrificeBar.vue'
 import DuelSealSlots from './DuelSealSlots.vue'
 import DuelTurnControls from './DuelTurnControls.vue'
 import type { TalewyrdFighterData } from './arena/types'
@@ -84,7 +84,6 @@ const lowHealth = computed(() => {
 })
 
 const playable = computed(() => playableCards(props.duel.legal_actions))
-const sacrificeOfferList = computed(() => (isMyTurn.value ? sacrificeOffers(props.duel) : []))
 
 /** What the selected die adds to an attack, before the fighter's own bonuses. */
 const selectedDieDamage = computed(() => {
@@ -97,6 +96,12 @@ const selectedDie = computed<RolledDie | null>(() => {
   if (selectedDieIndex.value === null) return null
   return match.value.you.rolled_dice[selectedDieIndex.value] ?? null
 })
+
+const abilityPanel = useAbilityPanel(
+  () => props.duel,
+  () => ({ resting: locked.value || pendingMove.value !== null, attacking: selectedDie.value !== null }),
+)
+const { fighter: panelFighter, shining: abilityFighters } = abilityPanel
 
 const canReroll = computed(
   () =>
@@ -120,20 +125,20 @@ const dieCanAttack = computed(() =>
   ),
 )
 
-const blockHint = computed(() =>
-  props.duel.legal_actions.some((action) => action.kind === 'block')
-    ? ' Fighters attack at turn end; click one to block instead.'
-    : '',
-)
+const fighterHint = computed(() => {
+  const ability = abilityFighters.value.length > 0 ? ' Click a shining fighter to use its ability.' : ''
+  const canBlock = props.duel.legal_actions.some((action) => action.kind === 'block')
+  return ability + (canBlock ? ' Fighters attack at turn end; click one to block instead.' : '')
+})
 
 const hint = computed(() => {
   if (isFinished.value) return ''
-  if (selectedDie.value && !dieCanAttack.value) return 'No fighter can attack with this die now.'
+  if (selectedDie.value && !dieCanAttack.value) return `No fighter can attack with this die now.${fighterHint.value}`
   if (selectedDie.value) return `Or click a glowing fighter to attack: +${selectedDieDamage.value} damage.`
   if (locked.value) return isMyTurn.value ? '' : 'Your opponent is playing.'
   return nothingLeft.value
-    ? `Nothing left to play. End your turn.${blockHint.value}`
-    : `Choose a card or a die.${blockHint.value}`
+    ? `Nothing left to play. End your turn.${fighterHint.value}`
+    : `Choose a card or a die.${fighterHint.value}`
 })
 
 const visibleLogs = computed(() => match.value.log.slice(0, revealedCount.value))
@@ -142,10 +147,6 @@ const opponentDice = computed(() => diceFromLog(visibleLogs.value, 'opponent'))
 const ownSeals = computed(() => sealsFromLog(visibleLogs.value, 'player'))
 const opponentSeals = computed(() => sealsFromLog(visibleLogs.value, 'opponent'))
 const ownDice = computed(() => diceFromLog(visibleLogs.value, 'player'))
-
-const abilityOffers = computed(() =>
-  selectedDieIndex.value === null ? [] : dieAbilityOffers(props.duel, selectedDieIndex.value),
-)
 
 const hoverCardDef = computed(() =>
   hoverInfo.value ? match.value.card_catalog[hoverInfo.value.cardId] ?? null : null,
@@ -214,7 +215,7 @@ function onArenaPathClick(side: DuelSide, pathIdx: number): void {
     clearSelection()
     return
   }
-  if (selectedDie.value || pendingMove.value) return
+  if (pendingMove.value || abilityPanel.open(pathIdx) || selectedDie.value) return
   const stance = stanceAction(props.duel.legal_actions, pathIdx)
   if (stance) emit('action', stance)
 }
@@ -240,15 +241,23 @@ function inspectFighter(fighterData: TalewyrdFighterData): void {
   hoverInfo.value = null
 }
 
-function triggerAbility(offer: DieAbilityOffer): void {
+function startAbility(offer: FighterAbility): void {
+  abilityPanel.close()
   if (locked.value) return
+  move.useAbility(offer, selectedDieIndex.value)
   selectedDieIndex.value = null
-  move.useAbility(offer)
 }
 
-function startSacrifice(offer: SacrificeOffer): void {
-  selectedDieIndex.value = null
-  move.sacrifice(offer)
+function changeStance(action: DuelAction): void {
+  abilityPanel.close()
+  if (!locked.value) emit('action', action)
+}
+
+function inspectPanelFighter(): void {
+  const fighter = panelFighter.value
+  const card = fighter && match.value.card_catalog[fighter.card_id]
+  abilityPanel.close()
+  if (card) inspected.value = { card, fighter }
 }
 
 function tradeDieForEmber(): void {
@@ -304,6 +313,7 @@ async function concede(): Promise<void> {
           :duel="duel"
           :targets="movePlaces"
           :selected-die="selectedDie"
+          :ability-fighters="abilityFighters"
           :fast="fast"
           :auto-tts="autoTts"
           :fighter-tts="fighterTts"
@@ -353,6 +363,7 @@ async function concede(): Promise<void> {
               :selectable="!locked"
               :selected-index="selectedDieIndex"
               :sacrificed="pendingMove?.picked"
+              :choosable="pendingMove && pendingMove.diceCount > 0 ? pendingMove.diceOptions : null"
               @select="selectDie"
             />
           </template>
@@ -428,28 +439,10 @@ async function concede(): Promise<void> {
           >
             <RotateCcw class="w-3.5 h-3.5" /> Reroll (1)
           </button>
-          <button
-            v-for="item in abilityOffers"
-            :key="item.key"
-            type="button"
-            class="tw-duel-button tw-duel-tone-magic px-2 py-1 text-xs font-semibold"
-            :title="item.text"
-            :disabled="item.actions.length === 0 || locked"
-            @click="triggerAbility(item)"
-          >
-            {{ item.fighterName }} – <CardRulesText :abilities="[item.ability]" />
-          </button>
           <span class="pl-1">{{ hint }}</span>
         </template>
-        <template v-else>
-          <!-- With the block hint it may take two lines on narrow boards. -->
-          <span v-if="hint" class="pr-1 leading-tight" :class="{ 'min-w-60 whitespace-normal': blockHint }">{{ hint }}</span>
-          <DuelSacrificeBar
-            :offers="sacrificeOfferList"
-            :locked="locked"
-            @start="startSacrifice"
-          />
-        </template>
+        <!-- It may take two lines on narrow boards. -->
+        <span v-else-if="hint" class="whitespace-normal pr-1 leading-tight">{{ hint }}</span>
       </div>
 
       <!-- Hand and turn controls -->
@@ -484,14 +477,26 @@ async function concede(): Promise<void> {
       @remark="emit('remark', $event)"
     />
 
-    <!-- Floating card preview: arena fighters and seals follow the cursor -->
+    <!-- Floating card preview: arena fighters and seals follow the cursor. Paying dice needs the buttons it would cover. -->
     <DuelCardHoverPreview
-      v-if="hoverInfo && hoverCardDef"
+      v-if="hoverInfo && hoverCardDef && moveStep !== 'dice' && moveStep !== 'confirm'"
       :card="hoverCardDef"
       :fighter="hoverInfo.fighter"
       :seal-note="hoverInfo.sealNote"
       :piles="hoverPiles"
       :position="{ left: `${hoverInfo.x}px`, top: `${hoverInfo.y}px` }"
+    />
+
+    <DuelAbilityPanel
+      v-if="panelFighter"
+      :fighter="panelFighter"
+      :card="match.card_catalog[panelFighter.card_id]"
+      :abilities="abilityPanel.abilities.value"
+      :stance="stanceAction(duel.legal_actions, panelFighter.path)"
+      @use="startAbility"
+      @stance="changeStance"
+      @inspect="inspectPanelFighter"
+      @close="abilityPanel.close()"
     />
 
     <DuelDiscardModal

@@ -23,6 +23,8 @@ const props = defineProps<{
   /** Glowing paths and fighters while the player chooses where a move goes. */
   targets: BoardTarget[]
   selectedDie: RolledDie | null
+  /** Own fighters that shine because a click opens their abilities. */
+  abilityFighters: string[]
   fast?: boolean
   autoTts?: boolean
   fighterTts?: boolean
@@ -109,6 +111,7 @@ function toFighterData(
     canAttack: canAtk,
     blocking: Boolean(f.blocking),
     isDieTarget: (Boolean(props.selectedDie) && canAtk) || isTarget(side, f.path),
+    hasAbility: side === 'player' && props.abilityFighters.includes(f.uid),
   }
 }
 
@@ -263,6 +266,7 @@ watch(
     props.duel.id,
     props.targets,
     props.selectedDie,
+    props.abilityFighters,
     props.duel.match.you.ember,
     props.duel.match.you.paths,
     props.duel.match.opponent.paths,

@@ -15,7 +15,7 @@ writeFileSync(
   }).outputText,
 )
 after(() => unlinkSync(file))
-const { dieAbilityOffers, hasMovesLeft, sacrificeOffers, stanceAction } = await import(file.href)
+const { fighterAbilities, fightersWithAbility, hasMovesLeft, stanceAction } = await import(file.href)
 
 const kinds = (...names) => names.map((kind) => ({ kind }))
 
@@ -41,26 +41,34 @@ test('a playable card, an attack, an ability or a sacrifice does', () => {
   }
 })
 
-test('moves that differ only in their target are one offer', () => {
-  const fighter = { uid: 'f1', card_id: 'SMITH', name: 'Smith' }
-  const aimed = (kind, ability_index, target_path) => ({
-    kind, fighter_uid: 'f1', ability_index, die_index: 0, target_side: 'opponent', target_path,
-  })
+function smithDuel(legal_actions) {
   const abilities = [
     { trigger: 'ON_SACRIFICE', effect: 'DAMAGE', amount: 4, dice_cost: 2 },
     { trigger: 'ON_DIE_ASSIGNED', effect: 'DAMAGE', amount: 2, die_min: 4 },
+    { trigger: 'ON_FALL', effect: 'DRAW', amount: 1 },
   ]
-  const duel = {
-    match: { you: { paths: [null, fighter, null] }, card_catalog: { SMITH: { abilities } } },
-    legal_actions: [
-      ...[0, 2].map((path) => aimed('sacrifice_dice', 0, path)),
-      ...[0, 2].map((path) => aimed('assign_die_ability', 1, path)),
-    ],
-  }
-  const [sacrifice, ...others] = sacrificeOffers(duel)
-  assert.equal(others.length, 0)
-  assert.equal(sacrifice.diceCost, 2)
-  assert.deepEqual(sacrifice.actions.map((action) => action.target_path), [0, 2])
-  assert.deepEqual(dieAbilityOffers(duel, 0).map((offer) => offer.actions.length), [2])
-  assert.deepEqual(dieAbilityOffers(duel, 1).map((offer) => offer.actions.length), [0])
+  const fighter = { uid: 'f1', card_id: 'SMITH', name: 'Smith' }
+  const rolled_dice = [{ assigned_to: null }, { assigned_to: 'ember' }, { assigned_to: null }, { assigned_to: null }]
+  return { match: { you: { paths: [null, fighter, null], rolled_dice }, card_catalog: { SMITH: { abilities } } }, legal_actions }
+}
+const aimed = (kind, ability_index, target_path, fields = {}) => ({
+  kind, fighter_uid: 'f1', ability_index, target_side: 'opponent', target_path, ...fields,
+})
+
+test('the panel lists every ability with the dice that can pay for it', () => {
+  const duel = smithDuel([
+    ...[0, 2].map((path) => aimed('sacrifice_dice', 0, path, { dice: [0, 2] })),
+    ...[2, 3].flatMap((die_index) => [0, 2].map((path) => aimed('assign_die_ability', 1, path, { die_index }))),
+  ])
+  const [sacrifice, die, passive] = fighterAbilities(duel, 'f1')
+  assert.deepEqual([sacrifice.diceCost, sacrifice.diceOptions, sacrifice.actions.length], [2, [0, 2, 3], 2])
+  assert.deepEqual([die.diceCost, die.diceOptions, die.actions.length], [1, [2, 3], 4])
+  assert.deepEqual([passive.activatable, passive.diceCost, passive.actions.length], [false, 0, 0])
+  assert.deepEqual(fightersWithAbility(duel.legal_actions), ['f1'])
+})
+
+test('an ability the server does not offer is listed but not usable', () => {
+  const duel = smithDuel([{ kind: 'assign_die_attack', path: 1, die_index: 0 }])
+  assert.deepEqual(fighterAbilities(duel, 'f1').map((item) => [item.activatable, item.actions.length]), [[true, 0], [true, 0], [false, 0]])
+  assert.deepEqual(fightersWithAbility(duel.legal_actions), [])
 })
