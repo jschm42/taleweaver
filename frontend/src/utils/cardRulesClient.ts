@@ -8,6 +8,7 @@ import type {
   CardRarity,
   DicePrice,
 } from '@/types/cards'
+import { growthText, isGrowth } from '@/utils/cardGlossary'
 
 export interface SelectOptionItem {
   value: string
@@ -37,9 +38,11 @@ export const KEYWORD_KEYS = [
   'SPARK',
   'TWIN',
   'SLUGGISH',
+  'THORNS',
+  'WALL',
 ] as const
 
-export const VALUED_KEYWORDS = new Set<string>(['TOUGH', 'SPARK'])
+export const VALUED_KEYWORDS = new Set<string>(['TOUGH', 'SPARK', 'THORNS', 'WALL'])
 
 export const TRIGGER_OPTIONS: SelectOptionItem[] = [
   { value: 'ON_PLAY', label: 'When played' },
@@ -87,6 +90,8 @@ const KEYWORD_LABELS: Record<string, string> = {
   SPARK: 'Spark',
   TWIN: 'Twin',
   SLUGGISH: 'Sluggish',
+  THORNS: 'Thorns',
+  WALL: 'Wall',
 }
 
 const TRIGGER_LABELS: Record<string, string> = Object.fromEntries(
@@ -116,6 +121,8 @@ const KEYWORD_COSTS: Record<string, number> = {
   SPARK: 1.2,
   TWIN: 1.5,
   SLUGGISH: -1.5,
+  THORNS: 1.2,
+  WALL: 2.5,
 }
 
 const EFFECT_UNIT_COST: Record<string, number> = {
@@ -150,6 +157,7 @@ const TRIGGER_MULT: Record<string, number> = {
 export const MAX_SACRIFICE_DICE = 3
 
 const SACRIFICE_MULT: Record<number, number> = { 1: 0.75, 2: 0.5, 3: 0.35 }
+const GROWTH_MULT = 1.2
 
 /** The number of dice an ability costs, or 0 when it takes no sacrifice. */
 export function sacrificeCost(ab: AbilityBlock): number {
@@ -252,6 +260,10 @@ export function renderCardRulesText(
       sentences.push(`${cond.charAt(0).toUpperCase() + cond.slice(1)}: ${effect}.`)
       continue
     }
+    if (isGrowth(ab)) {
+      sentences.push(`Each sacrificed die: ${growthText(ab)}.`)
+      continue
+    }
     const dice = sacrificeCost(ab)
     if (dice > 0) {
       sentences.push(`Sacrifice ${dice} ${dice === 1 ? 'die' : 'dice'}: ${effect}.`)
@@ -263,12 +275,18 @@ export function renderCardRulesText(
   return sentences.join(' ')
 }
 
+/** Thorns and Wall count by their number, every other granted keyword the same. */
+function grantedKeywordCost(ab: AbilityBlock): number {
+  const { key, value } = parseKeywordTag(ab.keyword ?? '')
+  return key === 'THORNS' || key === 'WALL' ? KEYWORD_COSTS[key] * value : EFFECT_UNIT_COST.GRANT_KEYWORD
+}
+
 function abilityCost(ab: AbilityBlock): number {
   const unit = EFFECT_UNIT_COST[ab.effect] ?? 1.0
   const magnitude = Math.max(1, Math.abs(ab.amount))
-  const flat = ab.effect === 'REROLL' || ab.effect === 'GRANT_KEYWORD'
-  const base = flat ? unit : unit * magnitude
-  const triggerMult = SACRIFICE_MULT[sacrificeCost(ab)] ?? TRIGGER_MULT[ab.trigger] ?? 1.0
+  const plain = ab.effect === 'REROLL' ? unit : unit * magnitude
+  const base = ab.effect === 'GRANT_KEYWORD' ? grantedKeywordCost(ab) : plain
+  const triggerMult = isGrowth(ab) ? GROWTH_MULT : SACRIFICE_MULT[sacrificeCost(ab)] ?? TRIGGER_MULT[ab.trigger] ?? 1.0
   let cost = base * (TARGET_MULT[ab.target] ?? 1.0) * triggerMult
   if (ab.die_min != null && ab.die_min >= 4) {
     cost *= 0.85 - (ab.die_min - 4) * 0.08

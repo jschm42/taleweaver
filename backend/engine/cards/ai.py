@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 
 from backend.engine.cards.dice_actions import attack_die_bonus
+from backend.engine.cards.growth import reduce_hit
 from backend.engine.cards.models import (
     BLOCK_REDUCTION,
     AiSkill,
@@ -76,7 +77,21 @@ def _fighter_bonus(keywords: list[str]) -> float:
         bonus += 1.0
     if has_keyword(keywords, Keyword.TWIN):
         bonus += 0.9
+    bonus += 0.8 * keyword_value(keywords, Keyword.THORNS)
+    bonus += 1.8 * keyword_value(keywords, Keyword.WALL)
     return bonus
+
+
+def _hit_cost(fighter: FighterInstance, damage: int, weights: dict[str, float]) -> float:
+    """What ``damage`` to an own fighter is worth, with the rest of the fighter when it falls."""
+    if damage < fighter.endurance:
+        return damage * weights["my_endurance"]
+    might = fighter.might + fighter.might_bonus
+    return (
+        fighter.endurance * weights["my_endurance"]
+        + might * weights["my_might"]
+        + _fighter_bonus(fighter.keywords)
+    )
 
 
 def _attack_value(
@@ -94,8 +109,11 @@ def _attack_value(
         target = state.players[enemy].paths[warden_path] if warden_path is not None else None
     if target is None:
         return damage * weights["opp_vit"]
+    thorns = keyword_value(target.keywords, Keyword.THORNS)
+    cost = _hit_cost(fighter, thorns, weights) if thorns else 0.0
+    damage = reduce_hit(target, damage, state.round_number, is_attack=True).amount
     if damage < target.endurance:
-        return damage * weights["opp_endurance"]
+        return damage * weights["opp_endurance"] - cost
     value = (
         target.endurance * weights["opp_endurance"]
         + (target.might + target.might_bonus) * weights["opp_might"]
@@ -103,7 +121,7 @@ def _attack_value(
     )
     if has_keyword(fighter.keywords, Keyword.BREAKTHROUGH):
         value += (damage - target.endurance) * weights["opp_vit"]
-    return value
+    return value - cost
 
 
 def _block_value(
@@ -116,7 +134,9 @@ def _block_value(
     threat = rival.might + rival.might_bonus
     if not has_keyword(rival.keywords, Keyword.SLUGGISH):
         threat += _LIKELY_DIE_BONUS
-    threat = max(0, threat - keyword_value(fighter.keywords, Keyword.TOUGH))
+    # The hit comes next round, when Tough is fresh again; the block itself is weighed below.
+    unblocked = fighter.model_copy(update={"blocking": False, "tough_used_round": 0})
+    threat = reduce_hit(unblocked, max(0, threat), state.round_number, is_attack=True).amount
     value = min(BLOCK_REDUCTION, threat) * weights["my_endurance"]
     if threat - BLOCK_REDUCTION < fighter.endurance <= threat:
         might = fighter.might + fighter.might_bonus

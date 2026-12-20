@@ -13,6 +13,7 @@ from backend.engine.cards.effects import (
     next_rng,
     trigger_abilities,
 )
+from backend.engine.cards.growth import is_growth
 from backend.engine.cards.models import (
     NUM_PATHS,
     AbilityBlock,
@@ -179,7 +180,8 @@ def _do_sacrifice_dice(state: MatchState, action: DuelAction) -> None:
     if fighter is None:
         raise RuleViolationError("Ability fighter not found.")
     ability = _sacrifice_ability(state, fighter, action.ability_index)
-    if fighter.sacrifice_round == state.round_number:
+    grows = is_growth(ability)
+    if not grows and fighter.sacrifice_round == state.round_number:
         raise RuleViolationError(f"{fighter.name} has already taken a sacrifice this round.")
     if not is_fighter_ready(fighter, state.round_number):
         raise RuleViolationError(f"{fighter.name} cannot take a sacrifice in its first round.")
@@ -189,7 +191,8 @@ def _do_sacrifice_dice(state: MatchState, action: DuelAction) -> None:
     for die_index in action.dice:
         _, die = _require_unassigned_die(state, die_index)
         die.assigned_to = f"sacrifice:{fighter.uid}:{action.ability_index}"
-    fighter.sacrifice_round = state.round_number
+    if not grows:
+        fighter.sacrifice_round = state.round_number
     noun = "die" if cost == 1 else "dice"
     append_log(
         state,
@@ -325,13 +328,13 @@ def _legal_sacrifice_actions(
     """The moves of every ability, paid with the weakest dice: the faces make no difference."""
     actions: list[DuelAction] = []
     for fighter in state.players[side].paths:
-        if fighter is None or fighter.sacrifice_round == state.round_number:
-            continue
-        card = state.card_catalog.get(fighter.card_id)
-        if card is None or not is_fighter_ready(fighter, state.round_number):
+        card = state.card_catalog.get(fighter.card_id) if fighter else None
+        if fighter is None or card is None or not is_fighter_ready(fighter, state.round_number):
             continue
         for ab_idx, ab in enumerate(card.abilities):
             if ab.trigger is not Trigger.ON_SACRIFICE or (ab.dice_cost or 1) > len(weakest_first):
+                continue
+            if fighter.sacrifice_round == state.round_number and not is_growth(ab):
                 continue
             move = DuelAction(
                 kind="sacrifice_dice",

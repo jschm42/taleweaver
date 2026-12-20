@@ -47,6 +47,14 @@ class Keyword(StrEnum):
     SPARK = "SPARK"
     TWIN = "TWIN"
     SLUGGISH = "SLUGGISH"
+    THORNS = "THORNS"
+    WALL = "WALL"
+
+
+# These carry a number, e.g. ``TOUGH:2``.
+VALUED_KEYWORDS = {Keyword.TOUGH, Keyword.SPARK, Keyword.THORNS, Keyword.WALL}
+# Granting one of these again adds to its number.
+GROWING_KEYWORDS = {Keyword.THORNS, Keyword.WALL}
 
 
 class Trigger(StrEnum):

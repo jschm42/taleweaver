@@ -52,9 +52,37 @@ const KEYWORD_DESCRIPTIONS: Record<string, { label: string; description: string 
     label: 'Twin',
     description: 'Triggers twice when you rolled a pair (two dice showing the same value).',
   },
+  THORNS: {
+    label: 'Thorns',
+    description: 'Every fighter that attacks this one takes N damage.',
+  },
+  WALL: {
+    label: 'Wall',
+    description: 'Every hit deals N less damage, but at least 1 gets through.',
+  },
 }
 
-const VALUED_KEYWORDS = new Set(['TOUGH', 'SPARK'])
+/** What a keyword with a number does, once the number is known. */
+const VALUED_KEYWORDS: Record<string, (value: number) => string> = {
+  TOUGH: (value) => `Reduces the first hit this fighter takes each round by ${value}.`,
+  SPARK: (value) => `Deals ${value} damage to the opposite fighter (or enemy Vitality if empty) when played.`,
+  THORNS: (value) => `Every fighter that attacks this one takes ${value} damage.`,
+  WALL: (value) => `Every hit deals ${value} less damage, but at least 1 gets through.`,
+}
+
+/** One die for a lasting bonus of the fighter itself; may be repeated with every unused die. */
+export function isGrowth(ab: AbilityBlock): boolean {
+  if (ab.trigger !== 'ON_SACRIFICE' || (ab.dice_cost ?? 1) !== 1 || ab.target !== 'SELF') return false
+  if (ab.effect === 'MIGHT_MOD') return ab.amount > 0
+  return ab.effect === 'GRANT_KEYWORD' && /^(THORNS|WALL)\b/i.test(ab.keyword ?? '')
+}
+
+/** "+1 Might" or "+1 Thorns" */
+export function growthText(ab: AbilityBlock): string {
+  if (ab.effect === 'MIGHT_MOD') return `+${ab.amount} Might`
+  const [key = '', value] = (ab.keyword ?? '').split(':', 2)
+  return `+${parsePositiveInt(value)} ${titleCase(key)}`
+}
 
 const TRIGGER_META: Record<string, { label: string; short: string; timing: string }> = {
   ON_PLAY: {
@@ -137,21 +165,23 @@ export function describeKeyword(raw: string): KeywordInfo {
     return { key, label, description: 'Special card keyword.' }
   }
 
-  if (!VALUED_KEYWORDS.has(key)) {
+  const describeValue = VALUED_KEYWORDS[key]
+  if (!describeValue) {
     return { key, label: meta.label, description: meta.description }
   }
 
   const value = parsePositiveInt(rawVal)
-  const noun = value === 1 ? 'damage' : 'damage'
-  const description =
-    key === 'TOUGH'
-      ? `Reduces the first hit this fighter takes each round by ${value}.`
-      : `Deals ${value} ${noun} to the opposite fighter (or enemy Vitality if empty) when played.`
-  return {
-    key,
-    label: `${meta.label} ${value}`,
-    description,
+  return { key, label: `${meta.label} ${value}`, description: describeValue(value) }
+}
+
+/** Each keyword once; of repeated ones the last counts, so a fighter's own values beat its card's. */
+export function describeKeywords(raws: string[]): KeywordInfo[] {
+  const unique = new Map<string, KeywordInfo>()
+  for (const raw of raws) {
+    const info = describeKeyword(raw)
+    if (info.key) unique.set(info.key, info)
   }
+  return [...unique.values()]
 }
 
 function formatEffect(ab: AbilityBlock): string {
@@ -247,6 +277,17 @@ function buildTagPrefix(ab: AbilityBlock, shortTrigger: string): string {
 }
 
 export function describeAbility(ab: AbilityBlock): AbilityInfo {
+  if (isGrowth(ab)) {
+    return {
+      tag: `Grows: ${growthText(ab)}`,
+      title: 'Grows',
+      description: `Each sacrificed die: ${growthText(ab)}.`,
+      details: [
+        'Give up any of your unused dice, one at a time and as many as you like. The bonus stays until the fighter leaves its path.',
+        ...(ab.keyword ? [describeKeyword(ab.keyword).description] : []),
+      ],
+    }
+  }
   const triggerKey = ab.trigger.toUpperCase()
   const trigger = TRIGGER_META[triggerKey] ?? {
     label: titleCase(triggerKey),

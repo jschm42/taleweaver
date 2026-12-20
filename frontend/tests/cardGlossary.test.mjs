@@ -10,7 +10,7 @@ const js = ts.transpileModule(source, {
 const tempFile = new URL('./__temp_cardGlossary.mjs', import.meta.url)
 writeFileSync(tempFile, js)
 after(() => { try { unlinkSync(tempFile) } catch { /* best-effort cleanup */ } })
-const { describeKeyword, describeAbility } = await import(tempFile.href)
+const { describeKeyword, describeKeywords, describeAbility } = await import(tempFile.href)
 
 test('describeKeyword explains standard and valued keywords case-insensitively', () => {
   const tough = describeKeyword('TOUGH:2')
@@ -61,4 +61,17 @@ test('describeAbility includes granted keyword explanation for GRANT_KEYWORD', (
   assert.equal(info.tag, 'On play: Grant Tough 2')
   assert.match(info.description, /When played: grant Tough 2 to an allied fighter\./i)
   assert.ok(info.details.some((d) => d.includes('Tough 2:') && d.includes('by 2')))
+})
+
+test('a fighter on the board shows its grown values, not those of its card', () => {
+  const infos = describeKeywords(['SWIFT', 'WALL:1', 'SWIFT', 'WALL:3', 'THORNS:2'])
+  assert.deepEqual(infos.map((info) => info.label), ['Swift', 'Wall 3', 'Thorns 2'])
+  assert.match(infos[1].description, /3 less damage.*at least 1/)
+})
+
+test('growth is told apart from an ordinary sacrifice', () => {
+  const ability = { trigger: 'ON_SACRIFICE', effect: 'GRANT_KEYWORD', target: 'SELF', amount: 1, keyword: 'THORNS:1', dice_cost: 1 }
+  assert.equal(describeAbility(ability).description, 'Each sacrificed die: +1 Thorns.')
+  assert.match(describeAbility(ability).details[0], /as many as you like/)
+  assert.match(describeAbility({ ...ability, dice_cost: 2 }).description, /^Sacrifice 2 dice: grant Thorns 1/)
 })

@@ -6,8 +6,8 @@ import random
 from collections.abc import Callable
 from typing import Optional
 
+from backend.engine.cards.growth import add_keyword, reduce_hit
 from backend.engine.cards.models import (
-    BLOCK_REDUCTION,
     EMPTY_DECK_PENALTY,
     HAND_LIMIT,
     MAX_EMBER,
@@ -20,8 +20,8 @@ from backend.engine.cards.models import (
     Trigger,
     TurnPhase,
     has_keyword,
-    keyword_value,
 )
+from backend.engine.cards.rules_text import format_keyword
 from backend.engine.cards.state import (
     DuelLogEntry,
     FighterInstance,
@@ -200,34 +200,34 @@ def damage_fighter(
     *,
     breakthrough: bool = False,
     is_attack: bool = False,
+    thorns: bool = False,
 ) -> int:
     """Apply damage to a fighter on ``path``; returns excess damage dealt to Vitality."""
     fighter = state.players[defender_side].paths[path]
     if fighter is None or raw_amount <= 0:
         return 0
-    blocked = min(BLOCK_REDUCTION, raw_amount) if is_attack and fighter.blocking else 0
-    if blocked:
+    hit = reduce_hit(fighter, raw_amount, state.round_number, is_attack=is_attack)
+    amount = hit.amount
+    if hit.blocked:
         fighter.blocking = False
-    amount = raw_amount - blocked
-    tough = keyword_value(fighter.keywords, Keyword.TOUGH)
-    if tough > 0 and fighter.tough_used_round != state.round_number:
+    if has_keyword(fighter.keywords, Keyword.TOUGH):
         fighter.tough_used_round = state.round_number
-        amount = max(0, amount - tough)
     before = fighter.endurance
-    tough_blocked = raw_amount - blocked - amount
     fighter.endurance -= amount
     append_log(
         state,
         "damage",
-        f"{fighter.name} takes {amount} damage.",
+        f"{fighter.name} takes {amount} damage{' from thorns' if thorns else ''}.",
         defender_side,
         meta={
             "target_side": defender_side.value,
             "target_path": path,
             "fighter_uid": fighter.uid,
             "amount": amount,
-            "tough_blocked": tough_blocked,
-            "blocked": blocked,
+            "tough_blocked": hit.tough,
+            "wall_blocked": hit.wall,
+            "blocked": hit.blocked,
+            "thorns": thorns,
             "to_vitality": False,
             "endurance_after": max(0, fighter.endurance),
         },
@@ -293,6 +293,22 @@ def _pick_fighter_target(
 
 def _all_fighters(state: MatchState, side: DuelSide) -> list[FighterInstance]:
     return [f for f in state.players[side].paths if f is not None]
+
+
+def _fighter_targets(
+    state: MatchState,
+    caster: DuelSide,
+    ability: AbilityBlock,
+    source_fighter: Optional[FighterInstance],
+    target_path: Optional[int],
+) -> list[tuple[DuelSide, FighterInstance]]:
+    """All allied fighters, or the one fighter the ability aims at."""
+    if ability.target is TargetType.ALL_ALLY_FIGHTERS:
+        return [(caster, fighter) for fighter in _all_fighters(state, caster)]
+    side, fighter = _pick_fighter_target(
+        state, caster, ability.target, source_fighter=source_fighter, target_path=target_path
+    )
+    return [(side, fighter)] if fighter is not None else []
 
 
 def _apply_damage(
@@ -373,28 +389,7 @@ def _apply_heal(
             },
         )
         return
-    if ability.target is TargetType.ALL_ALLY_FIGHTERS:
-        for f in _all_fighters(state, caster):
-            f.endurance = min(f.max_endurance, f.endurance + amount)
-            append_log(
-                state,
-                "heal",
-                f"{f.name} heals {amount}.",
-                caster,
-                meta={
-                    "target_side": caster.value,
-                    "target_path": f.path,
-                    "fighter_uid": f.uid,
-                    "to_vitality": False,
-                    "amount": amount,
-                    "endurance_after": f.endurance,
-                },
-            )
-        return
-    t_side, fighter = _pick_fighter_target(
-        state, caster, ability.target, source_fighter=source_fighter, target_path=target_path
-    )
-    if fighter is not None:
+    for t_side, fighter in _fighter_targets(state, caster, ability, source_fighter, target_path):
         fighter.endurance = min(fighter.max_endurance, fighter.endurance + amount)
         append_log(
             state,
@@ -491,27 +486,7 @@ def _apply_might_mod(
     target_path: Optional[int],
     _die: Optional[RolledDie],
 ) -> None:
-    if ability.target is TargetType.ALL_ALLY_FIGHTERS:
-        for f in _all_fighters(state, caster):
-            f.might_bonus += amount
-            append_log(
-                state,
-                "buff",
-                f"{f.name} gains {'+' if amount >= 0 else ''}{amount} Might.",
-                caster,
-                meta={
-                    "target_side": caster.value,
-                    "target_path": f.path,
-                    "fighter_uid": f.uid,
-                    "stat": "might",
-                    "amount": amount,
-                },
-            )
-        return
-    _, fighter = _pick_fighter_target(
-        state, caster, ability.target, source_fighter=source_fighter, target_path=target_path
-    )
-    if fighter is not None:
+    for _, fighter in _fighter_targets(state, caster, ability, source_fighter, target_path):
         fighter.might_bonus += amount
         append_log(
             state,
@@ -542,12 +517,11 @@ def _apply_grant_keyword(
     _, fighter = _pick_fighter_target(
         state, caster, ability.target, source_fighter=source_fighter, target_path=target_path
     )
-    if fighter is not None and ability.keyword not in fighter.keywords:
-        fighter.keywords.append(ability.keyword)
+    if fighter is not None and add_keyword(fighter.keywords, ability.keyword):
         append_log(
             state,
             "buff",
-            f"{fighter.name} gains {ability.keyword}.",
+            f"{fighter.name} gains {format_keyword(ability.keyword)}.",
             caster,
             meta={
                 "target_side": caster.value,
@@ -555,6 +529,7 @@ def _apply_grant_keyword(
                 "fighter_uid": fighter.uid,
                 "stat": "keyword",
                 "keyword": ability.keyword,
+                "keywords": list(fighter.keywords),
             },
         )
 

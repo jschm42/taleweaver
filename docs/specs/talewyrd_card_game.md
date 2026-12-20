@@ -45,7 +45,7 @@ Every die is a real choice: strengthen an attack, fire an ability, sacrifice it,
 
 ### Blocking
 
-Instead of attacking, a ready fighter without an attack die may block (`engine/cards/stance.py`). The next attack that hits it before its side's next turn deals 2 less damage (`BLOCK_REDUCTION`); that attack uses the block up. Effects (tricks, abilities, sacrifices) pass it. A *Warden* also blocks what it intercepts, and *Tough X* is taken off as well. The player can take a block back until the turn ends. The simulation preferred 2 to 3: with 3 the AI blocked so often that duels became about one round longer and Bastion won two thirds of them.
+Instead of attacking, a ready fighter without an attack die may block (`engine/cards/stance.py`). The next attack that hits it before its side's next turn deals 2 less damage (`BLOCK_REDUCTION`); that attack uses the block up. Effects (tricks, abilities, sacrifices) pass it. A *Warden* also blocks what it intercepts, and *Tough X* and *Wall X* are taken off as well (in this order: block, Tough, Wall). The player can take a block back until the turn ends. The simulation preferred 2 to 3: with 3 the AI blocked so often that duels became about one round longer and Bastion won two thirds of them.
 
 ### Choosing targets
 
@@ -59,6 +59,10 @@ Strong cards may cost rolled dice on top of their Ember (`dice_price`): `count` 
 
 Some fighters have an ability that costs **1 to 3 dice** instead of Ember (`trigger: ON_SACRIFICE`, `dice_cost`). Any unused dice will do, whatever they show, so bad rolls keep a use. Each fighter takes at most one sacrifice per round, from the round after it was played (*Swift*: at once); *Twin* does not double it. The dice are gone for attacks and trades. Rough scale: 1 die = useful, 2 dice = strong, 3 dice = game-changing. Only fighters can have such an ability, and its effect cannot change a die.
 
+### Growing fighters
+
+A sacrifice ability that takes **1 die** and gives only its own fighter Thorns, Wall or Might is *growth* (`engine/cards/growth.py`, rules text "Each sacrificed die: +1 Wall."). It is not bound to one sacrifice per round: every unused die may go in, one after the other, and it does not use up the fighter's sacrifice of the round. The bonus stays until the fighter leaves its path; *Echo* brings it back without. Thorns and Wall add up, also when a trick grants them. There is no Might keyword, because Might already is a number on the card. Base cards: Bramble Ward (Thorns), Mortar Golem (Wall), Pip Eater (Might) and the trick Crown of Briars (Thorns 2 for an ally), `base_set_growth.py`.
+
 ### Keywords (starter set)
 
 | Keyword | Effect |
@@ -67,6 +71,8 @@ Some fighters have an ability that costs **1 to 3 dice** instead of Ember (`trig
 | Warden | Also intercepts attacks on adjacent empty paths |
 | Breakthrough | Excess damage hits Vitality |
 | Tough X | The first hit each round is reduced by X |
+| Wall X | Every hit deals X less damage, but at least 1 gets through |
+| Thorns X | Every fighter that attacks this one takes X damage, also when this one falls |
 | Lucky | The attack die adds 1 more damage |
 | Sluggish | Attacks only with a die; a drawback that makes room for higher values |
 | Echo | Returns to the hand the first time it falls |
@@ -265,7 +271,7 @@ Project rules that apply (`.claude/rules/`): paths only through `backend.utils.p
 
 Effort S/M/L. K1 to K3 stay outside adventures and are experimental; K4 to K6 bring the game into adventures, only once the portal duel works well.
 
-1. **K1 Rules core (L):** `engine/cards/` with state, turn sequence, effect blocks, deck check, balancing budget, `DuelRunner` and a deterministic AI with three skill levels; a base set (58 cards by now) and a few starter decks. Tests and a simulator (AI vs AI, win rates per deck); no UI yet.
+1. **K1 Rules core (L):** `engine/cards/` with state, turn sequence, effect blocks, deck check, balancing budget, `DuelRunner` and a deterministic AI with three skill levels; a base set (62 cards by now) and a few starter decks. Tests and a simulator (AI vs AI, win rates per deck); no UI yet.
 2. **K2 Portal duel (L):** "My cards" with grid, filters and details, "My decks" in a simple form (build by hand from the base set, check, save), `card_duels` and `/api/duels`, the duel page with deck and opponent choice from "My characters", `CardDuelBoard.vue`, opponent lines, statistics, experimental badge and server switch.
 3. **K3 Generate and design decks (L):** own cards in "My cards" (duplicate, edit, generate single cards, `.cardz` import and export), deck generation with the small model, card art in a chosen style as a background job, `.deckz` export and import.
 4. **K4 Matches in adventures (L):** item types `CARD` / `CARD_PACK` / `DIE`, card binder, `card_player` block, `/card_challenge`, `CardMatchManager` around the `DuelRunner`, in-game dialog with the same board, result card, stakes, checkpoints.
@@ -276,10 +282,9 @@ Effort S/M/L. K1 to K3 stay outside adventures and are experimental; K4 to K6 br
 
 Suggested order. Each step is simulated against all starter decks before the next one starts.
 
-1. **Growing keywords (S to M).** *Thorns X* (the attacker takes X damage), *Wall X* (takes X less damage from each hit) and *Might X*, each raised by sacrificed dice, 1 per die. Wall has to be told apart from *Tough X* (first hit only) and from blocking.
-2. **Discard pile cards (S).** Strength from the number of cards in the own or the opponent's discard pile. The pile already exists in the match state (`discard`); it needs a view on the board and an amount source in the effect blocks.
-3. **Reactions (M).** Triggers when a fighter is healed or damaged, e.g. to grow stronger. Needs a limit per round, so that two cards cannot feed each other forever.
-4. **Enchantments (L).** Three slots per side beside the paths, lasting or permanent. Dice are laid on them and their faces and number decide the effect (three sixes destroy an enemy fighter, two fives deal 3 damage to all enemy fighters). Seals are the starting point: they already stay in play and would move into these slots. Comes with cards that destroy enchantments.
+1. **Discard pile cards (S).** Strength from the number of cards in the own or the opponent's discard pile. The pile already exists in the match state (`discard`); it needs a view on the board and an amount source in the effect blocks.
+2. **Reactions (M).** Triggers when a fighter is healed or damaged, e.g. to grow stronger. Needs a limit per round, so that two cards cannot feed each other forever.
+3. **Enchantments (L).** Three slots per side beside the paths, lasting or permanent. Dice are laid on them and their faces and number decide the effect (three sixes destroy an enemy fighter, two fives deal 3 damage to all enemy fighters). Seals are the starting point: they already stay in play and would move into these slots. Comes with cards that destroy enchantments.
 
 Later, after K6: player-vs-player matches with library decks.
 

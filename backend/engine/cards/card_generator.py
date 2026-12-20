@@ -12,6 +12,7 @@ from backend.engine.cards.card_content import sacrifice_problem
 from backend.engine.cards.models import (
     MAX_EMBER,
     MAX_SACRIFICE_DICE,
+    VALUED_KEYWORDS,
     AbilityBlock,
     CardDefinition,
     CardKind,
@@ -44,7 +45,7 @@ class CardAbilityDraftSchema(BaseModel):
     amount: int = 1
     keyword: Optional[str] = Field(
         default=None,
-        description="Required only for GRANT_KEYWORD, e.g. 'SWIFT' or 'TOUGH:1'.",
+        description="Required only for GRANT_KEYWORD, e.g. 'SWIFT', 'TOUGH:1' or 'THORNS:1'.",
     )
     die_min: Optional[int] = Field(
         default=None,
@@ -98,7 +99,8 @@ class CardDraftSchema(BaseModel):
     keywords: list[str] = Field(
         default_factory=list,
         description=(
-            "0-4 tags from SWIFT, WARDEN, BREAKTHROUGH, TOUGH:N, LUCKY, ECHO, SPARK:N, TWIN, SLUGGISH."
+            "0-4 tags from SWIFT, WARDEN, BREAKTHROUGH, TOUGH:N, LUCKY, ECHO, SPARK:N, TWIN, "
+            "SLUGGISH, THORNS:N, WALL:N."
         ),
     )
     abilities: list[CardAbilityDraftSchema] = Field(
@@ -126,9 +128,13 @@ CARD_SYSTEM_PROMPT = (
     "permanent null, might=0, endurance=0).\n"
     "Allowed rarities: COMMON, UNCOMMON, RARE, LEGENDARY.\n"
     "Allowed keywords (max 4): SWIFT, WARDEN, BREAKTHROUGH, TOUGH:N, LUCKY, ECHO, SPARK:N, TWIN, "
-    "SLUGGISH.\n"
+    "SLUGGISH, THORNS:N, WALL:N.\n"
     "Fighters attack every turn with their might; a die adds to it. SLUGGISH is a drawback for big "
     "fighters: they only attack with a die.\n"
+    "THORNS:N deals N damage to every fighter that attacks this one. WALL:N takes N off every hit, "
+    "but at least 1 damage gets through; keep N at 1 or 2.\n"
+    "A growing fighter has ON_SACRIFICE with dice_cost 1, target SELF and either MIGHT_MOD amount 1 "
+    "or GRANT_KEYWORD THORNS:1 / WALL:1: it takes any number of dice per round and keeps the bonus.\n"
     "Allowed ability triggers: ON_PLAY, ON_DIE_ASSIGNED, ON_ATTACK, ON_FALL, "
     "ON_TURN_START, ON_TURN_END, ON_STAR_ROLLED, ON_SACRIFICE.\n"
     "ON_SACRIFICE is for fighters only: once per round the owner gives up dice_cost rolled dice "
@@ -247,7 +253,7 @@ def _sanitize_keywords(raw_keywords: list[str]) -> list[str]:
         if kw.value in seen:
             continue
         seen.add(kw.value)
-        is_valued = kw.value in {"TOUGH", "SPARK"}
+        is_valued = kw in VALUED_KEYWORDS
         clean.append(f"{kw.value}:{_clamp(val, 1, 5)}" if is_valued else kw.value)
     return clean
 

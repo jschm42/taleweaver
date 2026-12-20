@@ -141,6 +141,20 @@ def _resolve_attacks(state: MatchState, side: DuelSide) -> None:
         _execute_fighter_attack(state, side, enemy, path, fighter, damage, die_val)
 
 
+def _strike_fighter(
+    state: MatchState, side: DuelSide, attacker: FighterInstance, path: int, damage: int
+) -> None:
+    """The hit of an attack, and what the thorns of its target give back."""
+    enemy = side.other()
+    target = state.players[enemy].paths[path]
+    thorns = keyword_value(target.keywords, Keyword.THORNS) if target else 0
+    breakthrough = has_keyword(attacker.keywords, Keyword.BREAKTHROUGH)
+    damage_fighter(state, enemy, path, damage, breakthrough=breakthrough, is_attack=True)
+    still_there = state.players[side].paths[attacker.path] is attacker
+    if thorns and still_there and state.phase is not TurnPhase.FINISHED:
+        damage_fighter(state, side, attacker.path, thorns, thorns=True)
+
+
 def _execute_fighter_attack(
     state: MatchState,
     side: DuelSide,
@@ -159,7 +173,6 @@ def _execute_fighter_attack(
         "amount": damage,
         "die_value": die_val,
     }
-    breakthrough = has_keyword(fighter.keywords, Keyword.BREAKTHROUGH)
     if state.players[enemy].paths[path] is not None:
         append_log(
             state,
@@ -168,7 +181,7 @@ def _execute_fighter_attack(
             side,
             meta={**base_meta, "target_path": path, "to_vitality": False},
         )
-        damage_fighter(state, enemy, path, damage, breakthrough=breakthrough, is_attack=True)
+        _strike_fighter(state, side, fighter, path, damage)
         return
     warden_path = find_warden_path(state, enemy, path)
     if warden_path is not None:
@@ -195,7 +208,7 @@ def _execute_fighter_attack(
                 "intercepted": True,
             },
         )
-        damage_fighter(state, enemy, warden_path, damage, breakthrough=breakthrough, is_attack=True)
+        _strike_fighter(state, side, fighter, warden_path, damage)
         return
     state.players[enemy].vitality -= damage
     append_log(

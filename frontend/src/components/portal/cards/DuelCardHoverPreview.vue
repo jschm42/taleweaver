@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { CSSProperties } from 'vue'
 import type { CardDefinition } from '@/types/cards'
-import { describeAbility, describeKeyword } from '@/utils/cardGlossary'
+import { describeAbility, describeKeywords } from '@/utils/cardGlossary'
 import { renderDicePrice } from '@/utils/cardRulesClient'
 import { innerRarityFrame, RARITY_HAND_BORDER } from '@/utils/duelCardFrame'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
@@ -20,15 +20,7 @@ const artUrl = computed(() => {
   return raw && hasRenderableImagePath(raw) ? getImageUrl(raw) : null
 })
 
-const keywords = computed(() => {
-  const merged = [...props.card.keywords, ...(props.fighter?.keywords ?? [])]
-  const unique = new Map<string, string>()
-  for (const raw of merged) {
-    const key = raw.trim().toUpperCase()
-    if (key && !unique.has(key)) unique.set(key, raw)
-  }
-  return [...unique.values()].map((kw) => describeKeyword(kw))
-})
+const keywords = computed(() => describeKeywords([...props.card.keywords, ...(props.fighter?.keywords ?? [])]))
 
 // The rules text repeats the keywords, which a fighter's preview already explains one by one.
 const effectText = computed(() => {

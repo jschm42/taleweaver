@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
+from backend.engine.cards.growth import is_growth
 from backend.engine.cards.models import (
+    GROWING_KEYWORDS,
+    VALUED_KEYWORDS,
     AbilityBlock,
     CardDefinition,
     CardKind,
@@ -27,9 +30,9 @@ _KEYWORD_LABELS: dict[Keyword, str] = {
     Keyword.SPARK: "Spark",
     Keyword.TWIN: "Twin",
     Keyword.SLUGGISH: "Sluggish",
+    Keyword.THORNS: "Thorns",
+    Keyword.WALL: "Wall",
 }
-
-_VALUED_KEYWORDS = {Keyword.TOUGH, Keyword.SPARK}
 
 _TRIGGER_LABELS: dict[Trigger, str] = {
     Trigger.ON_PLAY: "When played",
@@ -66,6 +69,8 @@ _KEYWORD_COSTS: dict[Keyword, float] = {
     Keyword.TWIN: 1.5,
     # A drawback: it makes room for other values.
     Keyword.SLUGGISH: -1.5,
+    Keyword.THORNS: 1.2,
+    Keyword.WALL: 2.5,
 }
 
 _EFFECT_UNIT_COST: dict[EffectType, float] = {
@@ -103,13 +108,15 @@ _RARE_FACE_POINTS = 2.5
 
 # The dice are most of the price, so the effect weighs less on the card's budget.
 _SACRIFICE_MULT = {1: 0.75, 2: 0.5, 3: 0.35}
+# Growth takes every die that is left, so it weighs more than one sacrifice per round.
+_GROWTH_MULT = 1.2
 
 
 def format_keyword(raw: str) -> str:
     """Format a single keyword tag for player-facing display."""
     kw, val = parse_keyword(raw)
     label = _KEYWORD_LABELS[kw]
-    return f"{label} {val}" if kw in _VALUED_KEYWORDS else label
+    return f"{label} {val}" if kw in VALUED_KEYWORDS else label
 
 
 def _format_condition(ability: AbilityBlock) -> str:
@@ -143,12 +150,21 @@ def _format_effect(ability: AbilityBlock) -> str:
     return templates.get(ability.effect, "apply effect")
 
 
+def _format_growth(ability: AbilityBlock) -> str:
+    if ability.keyword is None:
+        return f"+{ability.amount} Might"
+    kw, value = parse_keyword(ability.keyword)
+    return f"+{value} {_KEYWORD_LABELS[kw]}"
+
+
 def render_ability_text(ability: AbilityBlock) -> str:
     """Render one ability block into readable English rules text."""
     cond = _format_condition(ability)
     effect = _format_effect(ability)
     if ability.trigger is Trigger.ON_DIE_ASSIGNED and cond:
         return f"{cond.capitalize()}: {effect}."
+    if is_growth(ability):
+        return f"Each sacrificed die: {_format_growth(ability)}."
     if ability.trigger is Trigger.ON_SACRIFICE:
         noun = "die" if ability.dice_cost == 1 else "dice"
         return f"Sacrifice {ability.dice_cost} {noun}: {effect}."
@@ -194,20 +210,29 @@ class CardBudgetReport(BaseModel):
     margin: float
 
 
+def _granted_keyword_cost(ability: AbilityBlock) -> float:
+    """Thorns and Wall count by their number, every other granted keyword the same."""
+    kw, value = parse_keyword(ability.keyword) if ability.keyword else (None, 1)
+    if kw in GROWING_KEYWORDS:
+        return _KEYWORD_COSTS[kw] * value
+    return _EFFECT_UNIT_COST[EffectType.GRANT_KEYWORD]
+
+
+def _trigger_mult(ability: AbilityBlock) -> float:
+    if is_growth(ability):
+        return _GROWTH_MULT
+    if ability.dice_cost is not None:
+        return _SACRIFICE_MULT[ability.dice_cost]
+    return _TRIGGER_MULT.get(ability.trigger, 1.0)
+
+
 def _ability_cost(ability: AbilityBlock) -> float:
     unit = _EFFECT_UNIT_COST.get(ability.effect, 1.0)
     magnitude = max(1, abs(ability.amount))
-    base = (
-        unit
-        if ability.effect in (EffectType.REROLL, EffectType.GRANT_KEYWORD)
-        else unit * magnitude
-    )
-    trigger_mult = (
-        _SACRIFICE_MULT[ability.dice_cost]
-        if ability.dice_cost is not None
-        else _TRIGGER_MULT.get(ability.trigger, 1.0)
-    )
-    cost = base * _TARGET_MULT.get(ability.target, 1.0) * trigger_mult
+    base = unit if ability.effect is EffectType.REROLL else unit * magnitude
+    if ability.effect is EffectType.GRANT_KEYWORD:
+        base = _granted_keyword_cost(ability)
+    cost = base * _TARGET_MULT.get(ability.target, 1.0) * _trigger_mult(ability)
     if ability.die_min is not None and ability.die_min >= 4:
         cost *= 0.85 - (ability.die_min - 4) * 0.08
     if ability.die_exact is not None:
@@ -237,7 +262,7 @@ def evaluate_card_budget(card: CardDefinition) -> CardBudgetReport:
         used += card.might * 1.4 + card.endurance * 1.0
     for raw in card.keywords:
         kw, val = parse_keyword(raw)
-        used += _KEYWORD_COSTS[kw] * (val if kw in _VALUED_KEYWORDS else 1.0)
+        used += _KEYWORD_COSTS[kw] * (val if kw in VALUED_KEYWORDS else 1.0)
     seal_mult = 1.0
     if card.kind is CardKind.SEAL:
         seal_mult = 1.3 if card.duration is None else min(1.25, 0.7 + card.duration * 0.15)

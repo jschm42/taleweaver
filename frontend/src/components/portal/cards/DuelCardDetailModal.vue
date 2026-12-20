@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { Bookmark, Flame, Shield, Sparkles, Swords, Wand2, X } from 'lucide-vue-next'
 import type { CardDefinition, FighterInstance } from '@/types/cards'
-import { describeAbility, describeKeyword } from '@/utils/cardGlossary'
+import { describeAbility, describeKeywords } from '@/utils/cardGlossary'
 import { renderDicePrice } from '@/utils/cardRulesClient'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import CardAbilityBadge from '@/components/cards/CardAbilityBadge.vue'
@@ -76,16 +76,7 @@ const liveMaxEndurance = computed(() => {
 
 const keywordInfos = computed(() => {
   if (!props.card) return []
-  const merged = [...props.card.keywords, ...(props.fighter?.keywords ?? [])]
-  const seen = new Set<string>()
-  const unique: string[] = []
-  for (const raw of merged) {
-    const key = raw.trim().toUpperCase()
-    if (!key || seen.has(key)) continue
-    seen.add(key)
-    unique.push(raw)
-  }
-  return unique.map((kw) => describeKeyword(kw))
+  return describeKeywords([...props.card.keywords, ...(props.fighter?.keywords ?? [])])
 })
 
 const abilityInfos = computed(() =>

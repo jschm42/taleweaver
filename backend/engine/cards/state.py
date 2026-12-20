@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal, Optional
+from typing import Any, Literal, NamedTuple, Optional
 
 from pydantic import BaseModel, Field
 
@@ -35,6 +35,15 @@ class RolledDie(BaseModel):
         if isinstance(self.raw_value, int):
             return max(1, min(self.sides, self.raw_value + self.bonus))
         return 0
+
+
+class HitReduction(NamedTuple):
+    """What is left of a hit on a fighter, and what took the rest."""
+
+    amount: int
+    blocked: int
+    tough: int
+    wall: int
 
 
 class FighterInstance(BaseModel):

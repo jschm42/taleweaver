@@ -5,7 +5,7 @@ import type { CardRarity, DuelLogEntry, DuelSide } from '@/types/cards'
 import { attackDieBonus } from '@/utils/duelDice'
 import { remarkSpeaker, type DuelSpeaker } from '@/utils/duelSpeech'
 import type { TalewyrdBoardRenderer } from './TalewyrdBoardRenderer'
-import type { RolledDieSummary } from './types'
+import { formatShortKeyword, type RolledDieSummary } from './types'
 
 const GHOST_HOLD_MS = 350
 /** Rolls tumble over this path, the middle of the rolling side's half. */
@@ -299,16 +299,19 @@ export class TalewyrdEventPlayer {
     const jobs: Promise<void>[] = [
       this.renderer.impact.slash(pt, heavy ? COLORS.gold : COLORS.white, heavy),
       this.renderer.effects.burst(pt, COLORS.hp, heavy ? 22 : 12, heavy ? 85 : 55),
-      this.renderer.effects.floatText(pt, `-${amount}`, COLORS.hp, heavy ? 34 : 28),
+      this.renderer.effects.floatText(pt, e.meta.thorns ? `THORNS -${amount}` : `-${amount}`, COLORS.hp, heavy ? 34 : 28),
     ]
     const parried = Number(e.meta.blocked || 0)
     if (parried > 0) {
       this.setBlocking(tSide, path, false)
       jobs.push(this.renderer.effects.floatText({ x: pt.x, y: pt.y - 50 }, `BLOCK -${parried}`, COLORS.mana, 20))
     }
-    const blocked = Number(e.meta.tough_blocked || 0)
-    if (blocked > 0) {
-      jobs.push(this.renderer.effects.floatText({ x: pt.x, y: pt.y - 26 }, `TOUGH -${blocked}`, COLORS.mana, 18))
+    const held = [
+      Number(e.meta.tough_blocked || 0) > 0 ? `TOUGH -${e.meta.tough_blocked}` : '',
+      Number(e.meta.wall_blocked || 0) > 0 ? `WALL -${e.meta.wall_blocked}` : '',
+    ].filter(Boolean)
+    if (held.length > 0) {
+      jobs.push(this.renderer.effects.floatText({ x: pt.x, y: pt.y - 26 }, held.join('  '), COLORS.mana, 18))
     }
     if (card) {
       jobs.push(
@@ -394,7 +397,10 @@ export class TalewyrdEventPlayer {
     const card = this.renderer.fighterCard(s, path)
     const pt = this.renderer.slotCenter(s, path)
     this.sounds.play('buff')
-    const label = e.meta.stat === 'keyword' ? `+${e.meta.keyword}` : `+${e.meta.amount} Might`
+    const label = e.meta.stat === 'keyword' ? `+ ${formatShortKeyword(String(e.meta.keyword))}` : `+${e.meta.amount} Might`
+    if (card && Array.isArray(e.meta.keywords)) {
+      card.setData({ ...card.data, keywords: e.meta.keywords.map(String) })
+    }
     if (card && e.meta.stat === 'might') {
       card.setData({ ...card.data, mightBonus: card.data.mightBonus + Number(e.meta.amount || 0) })
     }

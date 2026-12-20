@@ -3,13 +3,18 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, unlinkSync } from 'node:fs'
 import ts from 'typescript'
 
-const source = readFileSync(new URL('../src/utils/cardRulesClient.ts', import.meta.url), 'utf8')
-const js = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText
-const tempFile = new URL('./__temp_cardRulesClient.mjs', import.meta.url)
-writeFileSync(tempFile, js)
-after(() => { try { unlinkSync(tempFile) } catch { /* best-effort cleanup */ } })
+const transpile = (util, name) => {
+  const source = readFileSync(new URL(`../src/utils/${util}.ts`, import.meta.url), 'utf8')
+  const js = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText
+  const file = new URL(`./${name}`, import.meta.url)
+  writeFileSync(file, js.replace('@/utils/cardGlossary', './__temp_rulesGlossary.mjs'))
+  after(() => { try { unlinkSync(file) } catch { /* best-effort cleanup */ } })
+  return file
+}
+transpile('cardGlossary', '__temp_rulesGlossary.mjs')
+const tempFile = transpile('cardRulesClient', '__temp_cardRulesClient.mjs')
 const { renderCardRulesText, evaluateCardBudget, shortDicePrice } = await import(tempFile.href)
 
 test('renderCardRulesText matches backend formatting for fighters, tricks, and seals', () => {
@@ -92,4 +97,13 @@ test('a dice price is named first and raises the budget', () => {
   const card = { kind: 'FIGHTER', cost: 1, might: 1, endurance: 1, keywords: [], abilities: [], rarity: 'COMMON' }
   assert.equal(evaluateCardBudget({ ...card, dice_price: { count: 2 } }).budget, 10)
   assert.equal(evaluateCardBudget({ ...card, dice_price: { count: 1, die_exact: 6 } }).budget, 10.08)
+})
+
+test('a growing fighter reads and costs the same as on the server', () => {
+  const golem = {
+    kind: 'FIGHTER', cost: 3, might: 1, endurance: 4, keywords: ['WALL:1'], rarity: 'UNCOMMON',
+    abilities: [{ trigger: 'ON_SACRIFICE', effect: 'GRANT_KEYWORD', target: 'SELF', amount: 1, keyword: 'WALL:1', dice_cost: 1 }],
+  }
+  assert.equal(renderCardRulesText(golem), 'Wall 1. Each sacrificed die: +1 Wall.')
+  assert.equal(evaluateCardBudget(golem).used, 10.9)
 })

@@ -66,7 +66,7 @@ Unknown keys are errors, so typos do not disappear.
 | `cost` | 0 to 7 Ember. |
 | `dice_price` | Optional rolled dice on top: `{"count": 1-3}`, with `die_min` (2 to 12) or `die_exact` (1 to 12) for certain faces, e.g. `{"count": 2, "die_exact": 6}`. |
 | `might`, `endurance` | Fighters only, endurance at least 1. |
-| `keywords` | Fighters only: `SWIFT`, `WARDEN`, `BREAKTHROUGH`, `TOUGH:N`, `LUCKY`, `ECHO`, `SPARK:N`, `TWIN`, `SLUGGISH`. |
+| `keywords` | Fighters only: `SWIFT`, `WARDEN`, `BREAKTHROUGH`, `TOUGH:N`, `LUCKY`, `ECHO`, `SPARK:N`, `TWIN`, `SLUGGISH`, `THORNS:N`, `WALL:N`. |
 | `abilities` | At most 5 building blocks, see below. One or two read best. |
 | `rarity` | `COMMON`, `UNCOMMON`, `RARE`, `LEGENDARY`. |
 | `image_prompt` | English, scene only, for a vertical 2:3 picture. |
@@ -92,7 +92,7 @@ Decks carry **no dice**; those are chosen per duel and are the same for both sid
 | `ON_TURN_START`, `ON_TURN_END`, `ON_STAR_ROLLED` | fighter, seal | Stars need a star die in the duel (the default set has one). |
 | `ON_DIE_ASSIGNED` | fighter | Costs the player the die, no Ember. Add `die_min` or `die_exact`. |
 | `ON_ATTACK`, `ON_FALL` | fighter | |
-| `ON_SACRIFICE` | fighter | `dice_cost` 1 to 3, no die condition, no `DIE_MOD`. 1 die = useful, 2 = strong, 3 = game-changing. |
+| `ON_SACRIFICE` | fighter | `dice_cost` 1 to 3, no die condition, no `DIE_MOD`. 1 die = useful, 2 = strong, 3 = game-changing. Once per round, except for growth, see below. |
 
 | Effect | Targets with an effect |
 | --- | --- |
@@ -118,6 +118,10 @@ there. `check` reports every block that can never have an effect.
   round; high Might on cheap cards decides duels. `SLUGGISH` (attacks only with a die) is the drawback
   for big bodies and gives budget back. Fighters may block instead of attacking (the next attack deals 2
   less), which favours high Endurance and `WARDEN`.
+- **Growth:** `ON_SACRIFICE` with `dice_cost` 1, target `SELF` and `MIGHT_MOD` or `GRANT_KEYWORD`
+  `THORNS:N` / `WALL:N` takes any number of dice per round and keeps the bonus. Use an amount of 1 and
+  leave the fighter a little weak at the start. `WALL` (every hit deals N less, at least 1 gets through)
+  is worth much more than `TOUGH` (first hit of a round only); more than 2 on the card is too much.
 - **Dice are a second currency.** Each die strengthens an attack (half the roll is added), fires an ability, pays for a
   sacrifice or becomes 1 Ember, and does only one of these. Sacrifices compete with attacks, so their
   effect must be worth the attacks the player gives up.

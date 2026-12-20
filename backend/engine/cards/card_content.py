@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from backend.core.content_credits import LICENSE_URL_PATTERN
 from backend.engine.cards.models import (
     MAX_EMBER,
+    VALUED_KEYWORDS,
     AbilityBlock,
     CardDefinition,
     CardKind,
@@ -24,8 +25,6 @@ from backend.engine.cards.models import (
     parse_keyword,
 )
 from backend.engine.cards.rules_text import render_rules_text
-
-_VALUED_KEYWORDS = {"TOUGH", "SPARK"}
 
 
 class CardContentError(ValueError):
@@ -65,7 +64,7 @@ def normalize_keywords(raw_keywords: list[str]) -> list[str]:
         if kw.value in seen:
             continue
         seen.add(kw.value)
-        clean.append(f"{kw.value}:{val}" if kw.value in _VALUED_KEYWORDS else kw.value)
+        clean.append(f"{kw.value}:{val}" if kw in VALUED_KEYWORDS else kw.value)
     return clean
 
 
