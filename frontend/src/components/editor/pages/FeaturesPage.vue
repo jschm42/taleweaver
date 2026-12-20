@@ -4,15 +4,16 @@
  * (auto). Saved through the editor's save bar as `features`. The token estimate below measures
  * both passes on the user's latest session, with the draft switches applied.
  */
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useEditor } from '@/composables/editor/editorContext'
 import { estimateFeatureTokens, featureService, type FeatureModuleStatus, type TokenEstimate } from '@/services/featureService'
-import { appliesNow, SWITCH_STATES, switchState, withSwitch, type SwitchState } from '@/components/editor/features/featureSwitches'
+import { appliesNow, sameSwitches, SWITCH_STATES, switchState, withSwitch, type SwitchState } from '@/components/editor/features/featureSwitches'
 import PageHeader from '@/components/workbench/PageHeader.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSpinner from '@/components/ui/UiSpinner.vue'
+import UiNotice from '@/components/ui/UiNotice.vue'
 
 const editor = useEditor()
 const modules = ref<FeatureModuleStatus[]>([])
@@ -41,12 +42,17 @@ const estimate = ref<TokenEstimate | null>(null)
 const estimating = ref(false)
 const estimateError = ref<string | null>(null)
 const TOP_BLOCKS = 8
+/** The switches the shown estimate was measured with. */
+const estimatedFeatures = ref<unknown>(null)
+const outdated = computed(() => !sameSwitches(editor.form.features, estimatedFeatures.value))
 
 async function runEstimate(): Promise<void> {
   estimating.value = true
   estimateError.value = null
+  const features = editor.form.features
   try {
-    estimate.value = await estimateFeatureTokens(editor.adventureId, editor.form.features)
+    estimate.value = await estimateFeatureTokens(editor.adventureId, features)
+    estimatedFeatures.value = features
   } catch (err) {
     estimateError.value = err instanceof Error ? err.message : 'Failed to estimate the token budget'
   } finally {
@@ -54,9 +60,20 @@ async function runEstimate(): Promise<void> {
   }
 }
 
-function topBlocks(list: Extract<TokenEstimate, { available: true }>['blocks']) {
-  return [...list].sort((a, b) => b.tokens - a.tokens).slice(0, TOP_BLOCKS)
-}
+const largestBlocks = computed(() => {
+  if (!estimate.value?.available) return []
+  return [...estimate.value.blocks].sort((a, b) => b.tokens - a.tokens).slice(0, TOP_BLOCKS)
+})
+
+/** What the listed blocks leave of the total, so that the list adds up. */
+const otherBlocks = computed(() => {
+  if (!estimate.value?.available) return { count: 0, tokens: 0 }
+  const listed = largestBlocks.value.reduce((sum, block) => sum + block.tokens, 0)
+  return {
+    count: estimate.value.blocks.length - largestBlocks.value.length,
+    tokens: estimate.value.pass_totals.total - listed,
+  }
+})
 
 function contentLabel(hasContent: boolean): string {
   return hasContent ? 'This adventure has content for it' : 'No content in this adventure'
@@ -107,6 +124,9 @@ function contentLabel(hasContent: boolean): string {
             Start the adventure once to measure it. The estimate uses your latest session of this adventure.
           </p>
           <template v-else>
+            <UiNotice v-if="outdated" tone="warn">
+              The switches changed since this estimate. Estimate again to update the numbers.
+            </UiNotice>
             <dl class="grid grid-cols-3 gap-4">
               <div>
                 <dt class="wb-label text-wb-muted">Pass 1 (mechanics)</dt>
@@ -121,13 +141,18 @@ function contentLabel(hasContent: boolean): string {
                 <dd class="wb-subheading tabular-nums">{{ estimate.pass_totals.total }} tokens</dd>
               </div>
             </dl>
+            <h3 class="wb-subheading">Largest prompt blocks</h3>
             <ul class="divide-y divide-wb-line">
-              <li v-for="block in topBlocks(estimate.blocks)" :key="block.key" class="flex justify-between gap-4 py-2">
+              <li v-for="block in largestBlocks" :key="block.key" class="flex justify-between gap-4 py-2">
                 <span class="wb-body">{{ block.label }} <span class="wb-hint">· {{ block.pass === 'pass1' ? 'Pass 1' : 'Pass 2' }}</span></span>
                 <span class="wb-body tabular-nums">{{ block.tokens }}</span>
               </li>
+              <li v-if="otherBlocks.count > 0" class="flex justify-between gap-4 py-2">
+                <span class="wb-body text-wb-muted">{{ otherBlocks.count }} smaller blocks</span>
+                <span class="wb-body tabular-nums">{{ otherBlocks.tokens }}</span>
+              </li>
             </ul>
-            <p class="wb-hint">Estimated as one token per four characters. {{ estimate.method }}</p>
+            <p class="wb-hint">Rough estimate: one token per four characters. Measured on your latest session of this adventure.</p>
           </template>
         </template>
       </div>
