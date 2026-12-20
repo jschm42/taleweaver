@@ -1,5 +1,5 @@
 /** A move the player completes step by step: pay dice, choose a path, choose a target. */
-import type { DuelAction, DuelSide } from '@/types/cards'
+import type { AbilityBlock, DuelAction, DuelSide } from '@/types/cards'
 
 export interface BoardPlace {
   side: DuelSide
@@ -13,6 +13,8 @@ export interface PendingMove {
   label: string
   /** The effect in words, for moves that are not a card in hand. */
   text: string
+  /** The ability that is used; null for a card in hand. */
+  ability: AbilityBlock | null
   /** Every legal action that this move can become; they differ in path and target. */
   candidates: DuelAction[]
   diceCount: number
@@ -83,6 +85,7 @@ export function cardMove(actions: DuelAction[], handIndex: number, name: string)
     handIndex,
     label: name,
     text: '',
+    ability: null,
     candidates,
     diceCount: picked.length,
     diceOptions: candidates[0].dice_options ?? [],

@@ -2,10 +2,13 @@
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { Bookmark, Flame, Shield, Sparkles, Swords, Wand2, X } from 'lucide-vue-next'
 import type { CardDefinition, FighterInstance } from '@/types/cards'
-import { describeAbility, describeKeywords } from '@/utils/cardGlossary'
-import { renderDicePrice } from '@/utils/cardRulesClient'
+import { describeKeywords } from '@/utils/cardGlossary'
+import { priceNeed } from '@/utils/diceNeed'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import CardAbilityBadge from '@/components/cards/CardAbilityBadge.vue'
+import CardAbilityTag from '@/components/cards/CardAbilityTag.vue'
+import CardDice from '@/components/cards/CardDice.vue'
+import CardRulesText from '@/components/cards/CardRulesText.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -78,10 +81,6 @@ const keywordInfos = computed(() => {
   if (!props.card) return []
   return describeKeywords([...props.card.keywords, ...(props.fighter?.keywords ?? [])])
 })
-
-const abilityInfos = computed(() =>
-  (props.card?.abilities ?? []).map((ab) => describeAbility(ab)),
-)
 
 const attributionLine = computed(() => {
   if (!props.card) return ''
@@ -188,7 +187,7 @@ onBeforeUnmount(() => {
                 </span>
                 <span class="inline-flex items-center gap-1 rounded-md border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 font-semibold text-amber-200">
                   <Flame class="w-3.5 h-3.5" />
-                  {{ card.cost }} Ember<template v-if="card.dice_price"> + {{ renderDicePrice(card.dice_price) }}</template>
+                  {{ card.cost }} Ember<CardDice v-if="card.dice_price" :need="priceNeed(card.dice_price)" />
                 </span>
               </div>
             </div>
@@ -227,10 +226,10 @@ onBeforeUnmount(() => {
 
             <div v-if="card.rules_text" class="space-y-1">
               <div class="text-[11px] font-bold uppercase text-slate-400">Rules text</div>
-              <p class="text-sm text-slate-200 leading-relaxed">{{ card.rules_text }}</p>
+              <p class="text-sm text-slate-200 leading-relaxed"><CardRulesText :card="card" /></p>
             </div>
 
-            <div v-if="keywordInfos.length > 0 || abilityInfos.length > 0" class="space-y-2">
+            <div v-if="keywordInfos.length > 0 || card.abilities.length > 0" class="space-y-2">
               <div>
                 <div class="text-[11px] font-bold uppercase text-slate-400">Keywords &amp; abilities</div>
                 <p class="text-xs text-slate-400">
@@ -246,15 +245,7 @@ onBeforeUnmount(() => {
                   :description="kw.description"
                   tone="info"
                 />
-                <CardAbilityBadge
-                  v-for="(ab, idx) in abilityInfos"
-                  :key="`ab-${idx}`"
-                  :label="ab.tag"
-                  :title="ab.title"
-                  :description="ab.description"
-                  :details="ab.details"
-                  tone="ai"
-                />
+                <CardAbilityTag v-for="(ab, idx) in card.abilities" :key="`ab-${idx}`" :ability="ab" />
               </div>
             </div>
 

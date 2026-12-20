@@ -11,6 +11,8 @@ export interface KeywordInfo {
 
 export interface AbilityInfo {
   tag: string
+  /** The tag without what comes before its effect; used behind pictures of dice. */
+  shortEffect: string
   title: string
   description: string
   details: string[]
@@ -299,6 +301,7 @@ export function describeAbility(ab: AbilityBlock): AbilityInfo {
   if (isGrowth(ab)) {
     return {
       tag: `Grows: ${growthText(ab)}`,
+      shortEffect: growthText(ab),
       title: 'Grows',
       description: `Each sacrificed die: ${growthText(ab)}.`,
       details: [
@@ -336,6 +339,7 @@ export function describeAbility(ab: AbilityBlock): AbilityInfo {
 
   return {
     tag,
+    shortEffect,
     title: trigger.label,
     description,
     details,

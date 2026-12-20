@@ -6,13 +6,14 @@ import type { CardCatalogItem, UserDeckRecord } from '@/types/cards'
 import { cardsService } from '@/services/cardsService'
 import { useConfirm } from '@/composables/useDialogs'
 import { useToast } from '@/composables/useToast'
-import { describeAbility, describeKeyword } from '@/utils/cardGlossary'
+import { describeKeyword } from '@/utils/cardGlossary'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiSection from '@/components/ui/UiSection.vue'
 import CardAbilityBadge from '@/components/cards/CardAbilityBadge.vue'
+import CardAbilityTag from '@/components/cards/CardAbilityTag.vue'
 import CardTile from '@/components/cards/CardTile.vue'
 import LibraryUpdateNotice from '@/components/cards/library/LibraryUpdateNotice.vue'
 
@@ -41,10 +42,6 @@ const isDeleting = ref(false)
 const keywordInfos = computed(() =>
   (props.item?.definition.keywords ?? []).map((kw) => describeKeyword(kw)),
 )
-const abilityInfos = computed(() =>
-  (props.item?.definition.abilities ?? []).map((ab) => describeAbility(ab)),
-)
-
 watch(
   () => props.item,
   () => {
@@ -159,7 +156,7 @@ async function deleteCurrentCard(): Promise<void> {
         </UiSection>
 
         <UiSection
-          v-if="keywordInfos.length > 0 || abilityInfos.length > 0"
+          v-if="keywordInfos.length > 0 || item.definition.abilities.length > 0"
           title="Keywords & abilities"
         >
           <p class="wb-hint text-wb-muted mb-2">
@@ -174,15 +171,7 @@ async function deleteCurrentCard(): Promise<void> {
               :description="kw.description"
               tone="info"
             />
-            <CardAbilityBadge
-              v-for="(ab, idx) in abilityInfos"
-              :key="`ab-${idx}`"
-              :label="ab.tag"
-              :title="ab.title"
-              :description="ab.description"
-              :details="ab.details"
-              tone="ai"
-            />
+            <CardAbilityTag v-for="(ab, idx) in item.definition.abilities" :key="`ab-${idx}`" :ability="ab" />
           </div>
         </UiSection>
 

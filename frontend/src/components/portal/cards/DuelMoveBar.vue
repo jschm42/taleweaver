@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import CardRulesText from '@/components/cards/CardRulesText.vue'
 import type { MoveStep, PendingMove } from '@/utils/duelMoves'
 
 /** What the player still has to choose for the move they started. */
@@ -29,7 +30,7 @@ const prompt = computed(() => {
 <template>
   <div class="flex w-full min-w-0 items-center gap-2 text-xs" role="status">
     <span class="min-w-0 truncate" :title="move.text || undefined">
-      <strong>{{ move.label }}</strong><template v-if="move.text"> – {{ move.text }}</template>
+      <strong>{{ move.label }}</strong><template v-if="move.ability"> – <CardRulesText :abilities="[move.ability]" /></template>
     </span>
     <span v-if="prompt" class="shrink-0 font-semibold">{{ prompt }}</span>
     <!-- The choice of other dice is only a hint; narrow boards need the room for the buttons. -->

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, type Component } from 'vue'
-import { Flame, Skull, Sparkles, Swords } from 'lucide-vue-next'
+import { computed, h, type Component } from 'vue'
+import { Flame, Sparkles, Swords } from 'lucide-vue-next'
 import type { DieUse, LoggedDice, LoggedDie } from '@/utils/duelDice'
+import MiniDie from '@/components/game/immersive/dice/MiniDie.vue'
 import DuelDieFace from './DuelDieFace.vue'
 
 /**
@@ -28,11 +29,13 @@ const props = withDefaults(
 
 const emit = defineEmits<{ select: [index: number] }>()
 
+const BurningDie = () => h(MiniDie, { face: null, burning: true })
+
 const USES: Record<DieUse, { icon: Component; label: string }> = {
   attack: { icon: Swords, label: 'Attack' },
   ability: { icon: Sparkles, label: 'Ability' },
   ember: { icon: Flame, label: 'Ember' },
-  sacrifice: { icon: Skull, label: 'Sacrificed' },
+  sacrifice: { icon: BurningDie, label: 'Sacrificed' },
 }
 
 const isRow = computed(() => props.width > props.height)

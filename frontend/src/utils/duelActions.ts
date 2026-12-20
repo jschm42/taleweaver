@@ -10,6 +10,7 @@ export interface SacrificeOffer {
   actions: DuelAction[]
   /** The effect in words, e.g. "Sacrifice 2 dice: deal 4 damage to the opposite fighter." */
   text: string
+  ability: AbilityBlock
 }
 
 export function canAttackOnPath(actions: DuelAction[], path: number): boolean {
@@ -31,17 +32,12 @@ export function hasMovesLeft(actions: DuelAction[]): boolean {
 
 export interface DieAbilityOffer {
   key: string
-  label: string
   /** The effect in words, with its die condition. */
   text: string
+  ability: AbilityBlock
   fighterName: string
   /** One legal action per possible target; empty while the die does not meet the condition. */
   actions: DuelAction[]
-}
-
-function dieCondition(ability: AbilityBlock): string {
-  const value = ability.die_min ? `${ability.die_min}+` : ability.die_exact ? `=${ability.die_exact}` : ''
-  return [value, ability.pair ? 'pair' : ''].filter(Boolean).join(', ') || 'any'
 }
 
 /** The die abilities of the player's fighters for one die; a star takes the value that works best. */
@@ -63,8 +59,8 @@ export function dieAbilityOffers(
       return [
         {
           key: `${fighter.uid}-${index}`,
-          label: `${fighter.name} (${dieCondition(ability)} → ${ability.effect.toLowerCase()} ${ability.amount})`,
           text: describeAbility(ability).description,
+          ability,
           fighterName: fighter.name,
           actions,
         },
@@ -93,6 +89,7 @@ export function sacrificeOffers(duel: Pick<DuelView, 'match' | 'legal_actions'>)
       diceCost: ability.dice_cost ?? 1,
       actions: [action],
       text: describeAbility(ability).description,
+      ability,
     })
   }
   return [...offers.values()]

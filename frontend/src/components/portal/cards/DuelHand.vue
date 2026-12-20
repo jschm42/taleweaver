@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { Dices, Flame, Info } from 'lucide-vue-next'
+import { Flame, Info } from 'lucide-vue-next'
 import type { CardDefinition } from '@/types/cards'
-import { renderDicePrice, shortDicePrice } from '@/utils/cardRulesClient'
+import CardDice from '@/components/cards/CardDice.vue'
+import CardRulesText from '@/components/cards/CardRulesText.vue'
+import { renderDicePrice } from '@/utils/cardRulesClient'
+import { priceNeed } from '@/utils/diceNeed'
 import type { PileSizes } from '@/utils/discardScaling'
 import { innerRarityFrame, RARITY_HAND_BORDER } from '@/utils/duelCardFrame'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
@@ -102,7 +105,7 @@ function inspect(card: CardDefinition): void {
         <div class="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent px-2 pb-2 pt-12">
           <span class="text-xs font-bold text-white leading-tight truncate">{{ card.name }}</span>
           <p class="text-[10px] text-slate-300 leading-snug line-clamp-2">
-            {{ card.rules_text }}
+            <CardRulesText :card="card" />
           </p>
           <div class="flex items-center justify-between text-[11px] pt-1 mt-0.5 border-t border-white/15">
             <span class="text-slate-400 text-[10px]">
@@ -135,7 +138,7 @@ function inspect(card: CardDefinition): void {
             v-if="card.dice_price"
             class="inline-flex items-center gap-0.5 rounded bg-slate-950/85 border border-rose-300/50 px-1.5 py-0.5 text-rose-200"
           >
-            <Dices class="w-3 h-3" />{{ shortDicePrice(card.dice_price) }}
+            <CardDice :need="priceNeed(card.dice_price)" />
           </span>
         </div>
       </div>

@@ -115,7 +115,7 @@ function decideCard(id: string, action: ImportAction): void {
             {{ card.definition.cost }} Ember &middot; {{ card.definition.kind.toLowerCase() }} &middot;
             {{ card.definition.rarity.toLowerCase() }}
           </div>
-          <div v-if="card.definition.rules_text" class="wb-hint line-clamp-2">{{ card.definition.rules_text }}</div>
+          <div v-if="card.definition.rules_text" class="wb-hint line-clamp-2"><CardRulesText :card="card.definition" /></div>
         </div>
         <UiBadge :tone="TONES[card.status]">{{ statusLabel(card) }}</UiBadge>
         <UiSelect

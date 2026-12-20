@@ -237,10 +237,12 @@ export function renderDicePrice(price: DicePrice): string {
   return price.die_min != null ? `${text} of ${price.die_min} or more` : text
 }
 
-/** The dice price for a small badge: "2", "2×6" or "2×5+". */
-export function shortDicePrice(price: DicePrice): string {
-  if (price.die_exact != null) return `${price.count}×${price.die_exact}`
-  return price.die_min != null ? `${price.count}×${price.die_min}+` : String(price.count)
+export function triggerLabel(trigger: string): string {
+  return TRIGGER_LABELS[trigger] ?? trigger
+}
+
+export function abilityEffectText(ability: AbilityBlock): string {
+  return formatEffect(ability) + scalingText(ability.per_discard)
 }
 
 export function renderCardRulesText(
@@ -260,7 +262,7 @@ export function renderCardRulesText(
   }
   for (const ab of card.abilities) {
     const cond = formatCondition(ab)
-    const effect = formatEffect(ab) + scalingText(ab.per_discard)
+    const effect = abilityEffectText(ab)
     if (ab.trigger === 'ON_DIE_ASSIGNED' && cond) {
       sentences.push(`${cond.charAt(0).toUpperCase() + cond.slice(1)}: ${effect}.`)
       continue
@@ -274,7 +276,7 @@ export function renderCardRulesText(
       sentences.push(`Sacrifice ${dice} ${dice === 1 ? 'die' : 'dice'}: ${effect}.`)
       continue
     }
-    const trigger = TRIGGER_LABELS[ab.trigger] ?? ab.trigger
+    const trigger = triggerLabel(ab.trigger)
     sentences.push(cond ? `${trigger} ${cond}: ${effect}.` : `${trigger}: ${effect}.`)
   }
   return sentences.join(' ')

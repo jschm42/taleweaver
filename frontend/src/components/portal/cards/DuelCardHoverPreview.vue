@@ -2,8 +2,10 @@
 import { computed } from 'vue'
 import type { CSSProperties } from 'vue'
 import type { CardDefinition } from '@/types/cards'
-import { describeAbility, describeKeywords, describeScaledNow } from '@/utils/cardGlossary'
-import { renderDicePrice } from '@/utils/cardRulesClient'
+import { describeKeywords, describeScaledNow } from '@/utils/cardGlossary'
+import CardDice from '@/components/cards/CardDice.vue'
+import CardRulesText from '@/components/cards/CardRulesText.vue'
+import { priceNeed } from '@/utils/diceNeed'
 import type { PileSizes } from '@/utils/discardScaling'
 import { innerRarityFrame, RARITY_HAND_BORDER } from '@/utils/duelCardFrame'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
@@ -26,10 +28,7 @@ const artUrl = computed(() => {
 const keywords = computed(() => describeKeywords([...props.card.keywords, ...(props.fighter?.keywords ?? [])]))
 
 // The rules text repeats the keywords, which a fighter's preview already explains one by one.
-const effectText = computed(() => {
-  if (!props.fighter || keywords.value.length === 0) return props.card.rules_text
-  return props.card.abilities.map((ability) => describeAbility(ability).description).join(' ')
-})
+const showsKeywordsApart = computed(() => props.fighter !== null && keywords.value.length > 0)
 
 const scaledNow = computed(() => {
   // A fighter in play has its entry effect behind it.
@@ -42,13 +41,11 @@ const statsLine = computed(() => {
   if (fighter) {
     return `Might ${fighter.might + fighter.mightBonus} · Endurance ${fighter.endurance}/${fighter.maxEndurance}`
   }
-  const dice = card.dice_price ? ` + ${renderDicePrice(card.dice_price)}` : ''
-  const cost = `${card.cost} Ember${dice}`
-  if (card.kind === 'FIGHTER') return `${cost} · Might ${card.might} · Endurance ${card.endurance}`
+  if (card.kind === 'FIGHTER') return ` · Might ${card.might} · Endurance ${card.endurance}`
   if (card.kind === 'SEAL') {
-    return `${cost} · ${card.duration ? `Lasts ${card.duration} turns` : 'Permanent'}`
+    return ` · ${card.duration ? `Lasts ${card.duration} turns` : 'Permanent'}`
   }
-  return cost
+  return ''
 })
 </script>
 
@@ -73,7 +70,9 @@ const statsLine = computed(() => {
       />
       <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950 via-slate-950/92 to-transparent px-3 pb-3 pt-20 space-y-1.5">
         <div class="font-bold text-white text-sm leading-tight">{{ fighter?.name ?? card.name }}</div>
-        <div class="text-amber-300 font-semibold">{{ statsLine }}</div>
+        <div class="text-amber-300 font-semibold">
+          <template v-if="!fighter">{{ card.cost }} Ember<template v-if="card.dice_price">{{ ' ' }}<CardDice :need="priceNeed(card.dice_price)" /></template></template>{{ statsLine }}
+        </div>
         <div v-if="keywords.length > 0" class="space-y-1">
           <div
             v-for="kw in keywords"
@@ -85,11 +84,12 @@ const statsLine = computed(() => {
           </div>
         </div>
         <p
-          v-if="effectText"
+          v-if="card.rules_text"
           class="text-[11px] text-slate-300 leading-snug"
           :class="{ 'line-clamp-3': fighter }"
         >
-          {{ effectText }}
+          <CardRulesText v-if="showsKeywordsApart" :abilities="card.abilities" />
+          <CardRulesText v-else :card="card" />
         </p>
         <p v-if="scaledNow" class="text-[11px] font-semibold text-amber-200">Now: {{ scaledNow }}.</p>
         <p class="text-[10px] text-slate-400 pt-1 border-t border-white/10">

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { Plus, Trash2 } from 'lucide-vue-next'
 import type { AbilityBlock, CardKind } from '@/types/cards'
-import { describeAbility, describeKeyword } from '@/utils/cardGlossary'
+import { describeKeyword } from '@/utils/cardGlossary'
 import {
   EFFECT_OPTIONS,
   KEYWORD_KEYS,
@@ -14,6 +14,7 @@ import {
 } from '@/utils/cardRulesClient'
 import { SCALABLE_EFFECTS } from '@/utils/discardScaling'
 import CardAbilityBadge from '@/components/cards/CardAbilityBadge.vue'
+import CardAbilityTag from '@/components/cards/CardAbilityTag.vue'
 import CardAbilityScaling from '@/components/cards/CardAbilityScaling.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
@@ -239,13 +240,7 @@ function optionalNumber(raw: string | number | null): number | null {
         class="rounded-xl border border-wb-line bg-wb-canvas p-3 space-y-3"
       >
         <div class="flex items-center justify-between gap-2">
-          <CardAbilityBadge
-            :label="describeAbility(ab).tag"
-            :title="describeAbility(ab).title"
-            :description="describeAbility(ab).description"
-            :details="describeAbility(ab).details"
-            tone="ai"
-          />
+          <CardAbilityTag :ability="ab" />
           <UiIconButton
             :icon="Trash2"
             label="Remove ability"

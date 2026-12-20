@@ -14,6 +14,7 @@ import { useDuelMove } from '@/composables/useDuelMove'
 import { canAttackOnPath, dieAbilityOffers, hasMovesLeft, sacrificeOffers, stanceAction, type DieAbilityOffer, type SacrificeOffer } from '@/utils/duelActions'
 import { attackDieBonus, diceFromLog } from '@/utils/duelDice'
 import { playableCards } from '@/utils/duelMoves'
+import CardRulesText from '@/components/cards/CardRulesText.vue'
 import DuelChronicle from './DuelChronicle.vue'
 import DuelCardDetailModal from './DuelCardDetailModal.vue'
 import DuelCardHoverPreview from './DuelCardHoverPreview.vue'
@@ -404,7 +405,7 @@ async function concede(): Promise<void> {
             :disabled="item.actions.length === 0 || locked"
             @click="triggerAbility(item)"
           >
-            {{ item.label }} (1)
+            {{ item.fighterName }} – <CardRulesText :abilities="[item.ability]" />
           </button>
           <span class="pl-1">{{ hint }}</span>
         </template>

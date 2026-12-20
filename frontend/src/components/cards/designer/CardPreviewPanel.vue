@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { CardDefinition } from '@/types/cards'
 import { evaluateCardBudget } from '@/utils/cardRulesClient'
+import CardRulesText from '@/components/cards/CardRulesText.vue'
 import CardTile from '@/components/cards/CardTile.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiInfoPopover from '@/components/ui/UiInfoPopover.vue'
@@ -28,7 +29,9 @@ const budget = computed(() =>
         </div>
         <UiBadge :tone="budget.over_budget ? 'warn' : 'accent'">{{ budget.used }} / {{ budget.budget }}</UiBadge>
       </div>
-      <p class="wb-hint">{{ card.rules_text || 'No keywords or abilities yet.' }}</p>
+      <p class="wb-hint"><CardRulesText v-if="card.rules_text" :card="card" />
+        <template v-else>No keywords or abilities yet.</template>
+      </p>
     </div>
   </div>
 </template>

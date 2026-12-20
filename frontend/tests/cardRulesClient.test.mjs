@@ -16,7 +16,7 @@ const transpile = (util, name) => {
 transpile('discardScaling', '__temp_rulesScaling.mjs')
 transpile('cardGlossary', '__temp_rulesGlossary.mjs')
 const tempFile = transpile('cardRulesClient', '__temp_cardRulesClient.mjs')
-const { renderCardRulesText, evaluateCardBudget, shortDicePrice } = await import(tempFile.href)
+const { renderCardRulesText, evaluateCardBudget } = await import(tempFile.href)
 
 test('renderCardRulesText matches backend formatting for fighters, tricks, and seals', () => {
   const fighterText = renderCardRulesText({
@@ -91,10 +91,6 @@ test('a dice price is named first and raises the budget', () => {
   assert.equal(text({ count: 2, die_exact: 6 }), 'Costs 2 dice showing 6.')
   assert.equal(text({ count: 1, die_min: 4 }), 'Costs 1 die of 4 or more.')
   assert.equal(text({ count: 3 }), 'Costs 3 dice.')
-  assert.deepEqual(
-    [{ count: 2 }, { count: 2, die_exact: 6 }, { count: 2, die_min: 5 }].map(shortDicePrice),
-    ['2', '2×6', '2×5+'],
-  )
   const card = { kind: 'FIGHTER', cost: 1, might: 1, endurance: 1, keywords: [], abilities: [], rarity: 'COMMON' }
   assert.equal(evaluateCardBudget({ ...card, dice_price: { count: 2 } }).budget, 10)
   assert.equal(evaluateCardBudget({ ...card, dice_price: { count: 1, die_exact: 6 } }).budget, 10.08)

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Bookmark, Dices, Flame, Shield, Sparkles, Swords, Wand2 } from 'lucide-vue-next'
+import { Bookmark, Flame, Shield, Sparkles, Swords, Wand2 } from 'lucide-vue-next'
 import type { CardDefinition } from '@/types/cards'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
-import { renderDicePrice, shortDicePrice } from '@/utils/cardRulesClient'
+import { priceNeed } from '@/utils/diceNeed'
+import CardDice from '@/components/cards/CardDice.vue'
+import CardRulesText from '@/components/cards/CardRulesText.vue'
 import UiBadge, { type BadgeTone } from '@/components/ui/UiBadge.vue'
 
 const props = withDefaults(
@@ -124,10 +126,8 @@ function formatKeyword(raw: string): string {
       <span
         v-if="card.dice_price"
         class="ml-auto inline-flex items-center gap-0.5 rounded-md border border-wb-line bg-wb-canvas/85 text-wb-strong px-2 py-0.5 wb-label shrink-0"
-        :aria-label="`Costs ${renderDicePrice(card.dice_price)}`"
       >
-        <Dices class="w-3.5 h-3.5" aria-hidden="true" />
-        {{ shortDicePrice(card.dice_price) }}
+        <CardDice :need="priceNeed(card.dice_price)" />
       </span>
       <span
         class="inline-flex items-center gap-0.5 rounded-md border border-wb-line bg-wb-canvas/85 text-wb-accent px-2 py-0.5 wb-label shrink-0"
@@ -160,7 +160,7 @@ function formatKeyword(raw: string): string {
         class="text-wb-muted"
         :class="size === 'lg' ? 'wb-body line-clamp-3' : 'wb-hint line-clamp-2'"
       >
-        {{ card.rules_text }}
+        <CardRulesText :card="card" />
       </p>
 
       <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-wb-line">
