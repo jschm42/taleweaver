@@ -52,9 +52,9 @@ def _quick_match(seed: int = 123):
     return runner, state
 
 
-def test_base_set_has_72_cards_and_all_starters_are_valid():
+def test_base_set_has_75_cards_and_all_starters_are_valid():
     # Arrange & Act
-    assert len(BASE_SET_CARDS) == 72
+    assert len(BASE_SET_CARDS) == 75
     for card in BASE_SET_CARDS.values():
         assert card.rules_text == render_rules_text(card)
         budget = evaluate_card_budget(card)

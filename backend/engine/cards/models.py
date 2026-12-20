@@ -81,6 +81,8 @@ class EffectType(StrEnum):
     MIGHT_MOD = "MIGHT_MOD"
     GRANT_KEYWORD = "GRANT_KEYWORD"
     RETURN_TO_HAND = "RETURN_TO_HAND"
+    DESTROY = "DESTROY"
+    BREAK_SEAL = "BREAK_SEAL"
 
 
 class TargetType(StrEnum):
@@ -94,6 +96,7 @@ class TargetType(StrEnum):
     ALL_ALLY_FIGHTERS = "ALL_ALLY_FIGHTERS"
     RANDOM_ENEMY_FIGHTER = "RANDOM_ENEMY_FIGHTER"
     ASSIGNED_DIE = "ASSIGNED_DIE"
+    ENEMY_SEAL = "ENEMY_SEAL"
 
 
 class DiscardPile(StrEnum):
@@ -216,6 +219,13 @@ class AbilityBlock(BaseModel):
     # ON_SACRIFICE only: how many rolled dice the fighter's owner gives up for the effect.
     dice_cost: Optional[int] = Field(default=None, ge=1, le=MAX_SACRIFICE_DICE)
     per_discard: Optional[DiscardScaling] = None
+
+    @model_validator(mode="after")
+    def _check_seal_target(self) -> AbilityBlock:
+        # Breaking has one kind of target, so a generated or imported card cannot get it wrong.
+        if self.effect is EffectType.BREAK_SEAL:
+            self.target = TargetType.ENEMY_SEAL
+        return self
 
     @model_validator(mode="after")
     def _check_scaling(self) -> AbilityBlock:

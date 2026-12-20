@@ -21,7 +21,7 @@ from backend.engine.audio.voice_casting import (
     resolve_voice_setup,
 )
 from backend.engine.cards.banter import clean_banter_line, small_banter_llm, vocal_direction
-from backend.engine.cards.effects import next_rng
+from backend.engine.cards.match_log import next_rng
 from backend.engine.cards.models import CardDefinition, CardKind, DeckDefinition
 from backend.engine.cards.rules_text import render_rules_text
 from backend.engine.cards.state import DuelLogEntry, FighterLines, MatchState

@@ -136,6 +136,8 @@ class DuelAction(BaseModel):
     dice: list[int] = Field(default_factory=list, max_length=MAX_DICE_BAG)
     # The own seal that makes room for a new one when all slots are taken.
     replace_uid: Optional[str] = None
+    # The enemy seal to break.
+    target_seal: Optional[str] = None
     # Only set in the list of legal moves: the side of ``target_path`` and every die that could pay.
     target_side: Optional[DuelSide] = None
     dice_options: list[int] = Field(default_factory=list, max_length=MAX_DICE_BAG)

@@ -41,6 +41,7 @@ _TARGETS: dict[EffectType, set[TargetType]] = {
     EffectType.MIGHT_MOD: _ONE_FIGHTER | {TargetType.ALL_ALLY_FIGHTERS},
     EffectType.GRANT_KEYWORD: _ONE_FIGHTER,
     EffectType.RETURN_TO_HAND: _ONE_FIGHTER,
+    EffectType.DESTROY: _ONE_FIGHTER,
 }
 
 

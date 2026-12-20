@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from backend.engine.cards.base_card_builders import ability as _ab
 from backend.engine.cards.base_card_builders import base_card as _card
+from backend.engine.cards.base_set_breaking import BREAKING_CARDS
 from backend.engine.cards.base_set_dice import DICE_CARDS
 from backend.engine.cards.base_set_discard import DISCARD_CARDS
 from backend.engine.cards.base_set_growth import GROWTH_CARDS
@@ -542,5 +543,12 @@ _RAW_CARDS: list[CardDefinition] = [
 
 BASE_SET_CARDS: dict[str, CardDefinition] = {
     card.id: card
-    for card in [*_RAW_CARDS, *DICE_CARDS, *GROWTH_CARDS, *DISCARD_CARDS, *REACTION_CARDS]
+    for card in [
+        *_RAW_CARDS,
+        *DICE_CARDS,
+        *GROWTH_CARDS,
+        *DISCARD_CARDS,
+        *REACTION_CARDS,
+        *BREAKING_CARDS,
+    ]
 }

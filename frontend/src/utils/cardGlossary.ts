@@ -152,6 +152,12 @@ const TARGET_LABELS: Record<string, string> = {
   ALL_ALLY_FIGHTERS: 'all allied fighters',
   RANDOM_ENEMY_FIGHTER: 'a random enemy fighter',
   ASSIGNED_DIE: 'the assigned die',
+  ENEMY_SEAL: 'an enemy seal',
+}
+
+const EFFECT_DETAILS: Record<string, string[]> = {
+  DESTROY: ['The fighter falls whatever its Endurance, Tough, Wall or block. Echo and "When it falls" still work.'],
+  BREAK_SEAL: ['The seal goes to the discard pile without firing. Without an enemy seal nothing happens.'],
 }
 
 function titleCase(raw: string): string {
@@ -223,6 +229,10 @@ function formatEffect(ab: AbilityBlock): string {
       return kwLabel ? `grant ${kwLabel} to ${target}` : 'grant a keyword'
     case 'RETURN_TO_HAND':
       return `return ${target} to its owner's hand`
+    case 'DESTROY':
+      return `destroy ${target}`
+    case 'BREAK_SEAL':
+      return `break ${target}`
     default:
       return `${titleCase(ab.effect).toLowerCase()} (${amt}) on ${target}`
   }
@@ -251,6 +261,10 @@ function formatShortEffect(ab: AbilityBlock): string {
       return kwLabel ? `Grant ${kwLabel}` : 'Grant keyword'
     case 'RETURN_TO_HAND':
       return 'Return to hand'
+    case 'DESTROY':
+      return 'Destroy'
+    case 'BREAK_SEAL':
+      return 'Break seal'
     default:
       return titleCase(ab.effect)
   }
@@ -332,6 +346,7 @@ export function describeAbility(ab: AbilityBlock): AbilityInfo {
 
   const details = [trigger.timing, ...buildConditionDetails(ab)]
   if (ab.per_discard) details.push('Counts the pile at that moment. A trick lands there only after its effect.')
+  details.push(...(EFFECT_DETAILS[ab.effect.toUpperCase()] ?? []))
   if (ab.effect.toUpperCase() === 'GRANT_KEYWORD' && ab.keyword) {
     const kw = describeKeyword(ab.keyword)
     details.push(`${kw.label}: ${kw.description}`)

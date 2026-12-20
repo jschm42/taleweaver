@@ -1,11 +1,11 @@
-"""Moves whose effect needs one fighter as its target: one legal move per possible target."""
+"""Moves that aim at a fighter or at an enemy seal: one legal move per possible target."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 from typing import Optional
 
-from backend.engine.cards.models import AbilityBlock, DuelSide, EffectType, TargetType
+from backend.engine.cards.models import AbilityBlock, DuelSide, EffectType, TargetType, Trigger
 from backend.engine.cards.state import DuelAction, MatchState
 
 _AIMED_EFFECTS = {
@@ -14,7 +14,10 @@ _AIMED_EFFECTS = {
     EffectType.MIGHT_MOD,
     EffectType.GRANT_KEYWORD,
     EffectType.RETURN_TO_HAND,
+    EffectType.DESTROY,
 }
+# The player chooses a seal only for what happens right away.
+_IMMEDIATE = {Trigger.ON_PLAY, Trigger.ON_DIE_ASSIGNED, Trigger.ON_SACRIFICE}
 
 
 def _target_side(abilities: Iterable[AbilityBlock], caster: DuelSide) -> Optional[DuelSide]:
@@ -32,7 +35,31 @@ def _target_side(abilities: Iterable[AbilityBlock], caster: DuelSide) -> Optiona
 def aimed_moves(
     state: MatchState, caster: DuelSide, move: DuelAction, abilities: Iterable[AbilityBlock]
 ) -> list[DuelAction]:
-    """``move`` once per fighter it can aim at, or unchanged when there is nothing to choose."""
+    """``move`` once per target it can aim at, or unchanged when there is nothing to choose."""
+    blocks = list(abilities)
+    return [
+        aimed
+        for move_at_seal in _seal_moves(state, caster, move, blocks)
+        for aimed in _fighter_moves(state, caster, move_at_seal, blocks)
+    ]
+
+
+def _seal_moves(
+    state: MatchState, caster: DuelSide, move: DuelAction, abilities: list[AbilityBlock]
+) -> list[DuelAction]:
+    breaks = any(
+        ability.effect is EffectType.BREAK_SEAL and ability.trigger in _IMMEDIATE
+        for ability in abilities
+    )
+    seals = state.players[caster.other()].seals if breaks else []
+    if not seals:
+        return [move]
+    return [move.model_copy(update={"target_seal": seal.uid}) for seal in seals]
+
+
+def _fighter_moves(
+    state: MatchState, caster: DuelSide, move: DuelAction, abilities: list[AbilityBlock]
+) -> list[DuelAction]:
     side = _target_side(abilities, caster)
     if side is None:
         return [move]

@@ -15,15 +15,12 @@ from backend.engine.cards.dice_errors import RuleViolationError
 from backend.engine.cards.dice_price import dice_for_price, pay_dice_price
 from backend.engine.cards.dice_sets import build_dice_bag
 from backend.engine.cards.effects import (
-    allocate_uid,
-    append_log,
-    check_victory,
     damage_fighter,
     draw_cards,
     execute_ability,
-    next_rng,
     trigger_abilities,
 )
+from backend.engine.cards.match_log import allocate_uid, append_log, check_victory, next_rng
 from backend.engine.cards.models import (
     MAX_EMBER,
     NUM_PATHS,
@@ -382,7 +379,9 @@ def _do_play_card(state: MatchState, action: DuelAction) -> None:
     )
     for ab in card.abilities:
         if ab.trigger is Trigger.ON_PLAY:
-            execute_ability(state, side, ab, target_path=action.target_path)
+            execute_ability(
+                state, side, ab, target_path=action.target_path, target_seal=action.target_seal
+            )
     pstate.discard.append(card.id)
 
 
@@ -434,7 +433,12 @@ def _play_fighter(
     )
     _apply_spark(state, side, action.path, action.target_path, fighter)
     trigger_abilities(
-        state, side, Trigger.ON_PLAY, source_fighter=fighter, target_path=action.target_path
+        state,
+        side,
+        Trigger.ON_PLAY,
+        source_fighter=fighter,
+        target_path=action.target_path,
+        target_seal=action.target_seal,
     )
 
 

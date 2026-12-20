@@ -12,6 +12,8 @@ export interface LoggedSeal {
   turnsLeft: number | null
 }
 
+const GONE = new Set(['seal_expire', 'seal_replace', 'seal_break'])
+
 function sealFrom(entry: DuelLogEntry): LoggedSeal {
   const { uid, card_id, card_name, remaining_turns } = entry.meta
   return {
@@ -33,7 +35,7 @@ export function sealsFromLog(log: DuelLogEntry[], side: DuelSide): LoggedSeal[] 
       seals = seals.map((seal) => (seal.turnsLeft === null ? seal : { ...seal, turnsLeft: seal.turnsLeft - 1 }))
     }
     if (!own) continue
-    if (entry.kind === 'seal_expire' || entry.kind === 'seal_replace') {
+    if (GONE.has(entry.kind)) {
       const slot = seals.findIndex((seal) => seal.uid === entry.meta.uid)
       if (entry.kind === 'seal_replace') freedSlot = slot
       seals = seals.filter((seal) => seal.uid !== entry.meta.uid)

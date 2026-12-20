@@ -10,8 +10,10 @@ const props = defineProps<{
   label: string
   seals: LoggedSeal[]
   catalog: Record<string, CardDefinition>
-  /** The seals the player can replace right now; they glow. */
+  /** The seals that answer the current move; they glow. */
   choosable?: string[]
+  /** What choosing one does to it. */
+  verb: 'Replace' | 'Break'
 }>()
 
 const emit = defineEmits<{
@@ -30,7 +32,7 @@ const filled = computed(() =>
       seal,
       glows,
       art: raw && hasRenderableImagePath(raw) ? getImageUrl(raw) : null,
-      text: glows ? `Replace ${text}` : text,
+      text: glows ? `${props.verb} ${text}` : text,
     }
   }),
 )

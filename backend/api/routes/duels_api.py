@@ -35,12 +35,12 @@ from backend.engine.cards.dice_sets import (
     DICE_SETS,
     build_dice_bag,
 )
-from backend.engine.cards.effects import append_log
 from backend.engine.cards.fighter_remarks import (
     add_fighter_remarks,
     deck_fighters,
     prepare_fighter_remarks,
 )
+from backend.engine.cards.match_log import append_log
 from backend.engine.cards.models import (
     MAX_DICE_BAG,
     AiSkill,

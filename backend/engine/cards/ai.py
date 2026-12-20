@@ -17,6 +17,7 @@ from backend.engine.cards.models import (
     keyword_value,
 )
 from backend.engine.cards.runner import DuelRunner, find_warden_path
+from backend.engine.cards.seal_breaking import seal_threat
 from backend.engine.cards.seals import lasting_seals
 from backend.engine.cards.stance import will_attack
 from backend.engine.cards.state import DuelAction, FighterInstance, MatchState
@@ -180,6 +181,7 @@ def score_state(state: MatchState, side: DuelSide, style: AiStyle) -> float:
         - opp_kw
         + len(me.hand) * w["hand"]
         + lasting_seals(state, side) * w["seals"]
+        - seal_threat(state, side.other()) * w["seals"]
         + (me.ember * w["ember"] if state.active_side is side else 0.0)
         + (unassigned * 0.5 if state.active_side is side else 0.0)
     )

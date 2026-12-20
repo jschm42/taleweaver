@@ -103,6 +103,8 @@ amount counts once for every set of `cards` cards in that discard pile when the 
 | `HEAL` | one fighter, `ALL_ALLY_FIGHTERS`, `SELF_VITALITY` |
 | `MIGHT_MOD` | one fighter, `ALL_ALLY_FIGHTERS` |
 | `GRANT_KEYWORD`, `RETURN_TO_HAND` | one fighter |
+| `DESTROY` | one fighter; it falls whatever protects it. Only for rare, expensive cards, best with a `dice_price`. |
+| `BREAK_SEAL` | `ENEMY_SEAL`. Often there is none, so give the card a second use (a body, a drawn card). |
 | `DRAW`, `EMBER`, `REROLL` | The target is ignored; write `SELF_VITALITY`. |
 | `DIE_MOD` | `ASSIGNED_DIE` |
 

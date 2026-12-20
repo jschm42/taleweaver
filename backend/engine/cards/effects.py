@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
-import random
 from collections.abc import Callable
 from typing import Optional
 
 from backend.engine.cards.dice_conditions import die_matches_ability, has_pair
 from backend.engine.cards.discard_scaling import scaled_amount
+from backend.engine.cards.fighter_targets import (
+    all_fighters,
+    fighter_targets,
+    pick_fighter_target,
+)
 from backend.engine.cards.growth import add_keyword, reduce_hit
+from backend.engine.cards.match_log import append_log, check_victory
 from backend.engine.cards.models import (
     EMPTY_DECK_PENALTY,
     HAND_LIMIT,
@@ -25,75 +30,12 @@ from backend.engine.cards.models import (
 )
 from backend.engine.cards.reactions import take_reaction
 from backend.engine.cards.rules_text import format_keyword
+from backend.engine.cards.seal_breaking import break_seal
 from backend.engine.cards.state import (
-    DuelLogEntry,
     FighterInstance,
     MatchState,
     RolledDie,
 )
-
-
-def next_rng(state: MatchState) -> random.Random:
-    """Return a deterministic RNG instance derived from ``state.seed`` and ``rng_step``."""
-    rng = random.Random(f"{state.seed}:{state.rng_step}")
-    state.rng_step += 1
-    return rng
-
-
-def append_log(
-    state: MatchState,
-    kind: str,
-    text: str,
-    side: Optional[DuelSide] = None,
-    meta: Optional[dict[str, object]] = None,
-) -> None:
-    """Append a public event entry to the match log."""
-    state.log.append(
-        DuelLogEntry(
-            round_number=state.round_number,
-            side=side,
-            kind=kind,
-            text=text,
-            meta=dict(meta or {}),
-        )
-    )
-
-
-def allocate_uid(state: MatchState, prefix: str) -> str:
-    uid = f"{prefix}_{state.next_uid}"
-    state.next_uid += 1
-    return uid
-
-
-def check_victory(state: MatchState) -> bool:
-    """Set ``winner`` and ``phase`` when either player's Vitality drops to 0 or below."""
-    if state.phase is TurnPhase.FINISHED:
-        return True
-    p_vit = state.players[DuelSide.PLAYER].vitality
-    o_vit = state.players[DuelSide.OPPONENT].vitality
-    if o_vit <= 0 and p_vit > 0:
-        state.winner = DuelSide.PLAYER
-        state.phase = TurnPhase.FINISHED
-        append_log(
-            state,
-            "finish",
-            "You win the duel!",
-            DuelSide.PLAYER,
-            meta={"winner": DuelSide.PLAYER.value},
-        )
-        return True
-    if p_vit <= 0:
-        state.winner = DuelSide.OPPONENT
-        state.phase = TurnPhase.FINISHED
-        append_log(
-            state,
-            "finish",
-            "Your opponent wins the duel!",
-            DuelSide.OPPONENT,
-            meta={"winner": DuelSide.OPPONENT.value},
-        )
-        return True
-    return False
 
 
 def draw_cards(state: MatchState, side: DuelSide, count: int) -> None:
@@ -228,63 +170,6 @@ def damage_fighter(
     return excess
 
 
-def _fighter_at_or_first(
-    state: MatchState, side: DuelSide, *preferred: Optional[int]
-) -> Optional[FighterInstance]:
-    """The fighter on the first occupied of the ``preferred`` paths, else the leftmost one."""
-    paths = state.players[side].paths
-    for path in preferred:
-        if path is not None and paths[path]:
-            return paths[path]
-    return next((f for f in paths if f), None)
-
-
-def _pick_fighter_target(
-    state: MatchState,
-    caster: DuelSide,
-    target: TargetType,
-    *,
-    source_fighter: Optional[FighterInstance],
-    target_path: Optional[int],
-) -> tuple[DuelSide, Optional[FighterInstance]]:
-    enemy = caster.other()
-    result: tuple[DuelSide, Optional[FighterInstance]] = (enemy, None)
-    if target is TargetType.SELF:
-        result = (caster, source_fighter)
-    elif target is TargetType.OPPOSITE_FIGHTER and source_fighter is not None:
-        result = (enemy, state.players[enemy].paths[source_fighter.path])
-    elif target is TargetType.ALLY_FIGHTER:
-        result = (caster, _fighter_at_or_first(state, caster, target_path))
-    elif target is TargetType.ENEMY_FIGHTER:
-        # Effects nobody aims, such as those of an attack, prefer the fighter opposite.
-        opposite = source_fighter.path if source_fighter else None
-        result = (enemy, _fighter_at_or_first(state, enemy, target_path, opposite))
-    elif target is TargetType.RANDOM_ENEMY_FIGHTER:
-        alive = [f for f in state.players[enemy].paths if f]
-        result = (enemy, next_rng(state).choice(alive) if alive else None)
-    return result
-
-
-def _all_fighters(state: MatchState, side: DuelSide) -> list[FighterInstance]:
-    return [f for f in state.players[side].paths if f is not None]
-
-
-def _fighter_targets(
-    state: MatchState,
-    caster: DuelSide,
-    ability: AbilityBlock,
-    source_fighter: Optional[FighterInstance],
-    target_path: Optional[int],
-) -> list[tuple[DuelSide, FighterInstance]]:
-    """All allied fighters, or the one fighter the ability aims at."""
-    if ability.target is TargetType.ALL_ALLY_FIGHTERS:
-        return [(caster, fighter) for fighter in _all_fighters(state, caster)]
-    side, fighter = _pick_fighter_target(
-        state, caster, ability.target, source_fighter=source_fighter, target_path=target_path
-    )
-    return [(side, fighter)] if fighter is not None else []
-
-
 def _apply_damage(
     state: MatchState,
     caster: DuelSide,
@@ -328,10 +213,10 @@ def _apply_damage(
         check_victory(state)
         return
     if ability.target is TargetType.ALL_ENEMY_FIGHTERS:
-        for f in list(_all_fighters(state, enemy)):
+        for f in list(all_fighters(state, enemy)):
             damage_fighter(state, enemy, f.path, amount)
         return
-    t_side, fighter = _pick_fighter_target(
+    t_side, fighter = pick_fighter_target(
         state, caster, ability.target, source_fighter=source_fighter, target_path=target_path
     )
     if fighter is not None:
@@ -363,7 +248,7 @@ def _apply_heal(
             },
         )
         return
-    for t_side, fighter in _fighter_targets(state, caster, ability, source_fighter, target_path):
+    for t_side, fighter in fighter_targets(state, caster, ability, source_fighter, target_path):
         healed = min(amount, fighter.max_endurance - fighter.endurance)
         # A reaction to the healing of another fighter may have taken this one off its path.
         if healed <= 0 or state.players[t_side].paths[fighter.path] is not fighter:
@@ -466,7 +351,7 @@ def _apply_might_mod(
     target_path: Optional[int],
     _die: Optional[RolledDie],
 ) -> None:
-    for _, fighter in _fighter_targets(state, caster, ability, source_fighter, target_path):
+    for _, fighter in fighter_targets(state, caster, ability, source_fighter, target_path):
         fighter.might_bonus += amount
         append_log(
             state,
@@ -494,7 +379,7 @@ def _apply_grant_keyword(
 ) -> None:
     if not ability.keyword:
         return
-    _, fighter = _pick_fighter_target(
+    _, fighter = pick_fighter_target(
         state, caster, ability.target, source_fighter=source_fighter, target_path=target_path
     )
     if fighter is not None and add_keyword(fighter.keywords, ability.keyword):
@@ -523,7 +408,7 @@ def _apply_return_to_hand(
     target_path: Optional[int],
     _die: Optional[RolledDie],
 ) -> None:
-    t_side, fighter = _pick_fighter_target(
+    t_side, fighter = pick_fighter_target(
         state, caster, ability.target, source_fighter=source_fighter, target_path=target_path
     )
     if fighter is None:
@@ -546,6 +431,36 @@ def _apply_return_to_hand(
             "name": fighter.name,
         },
     )
+
+
+def _apply_destroy(
+    state: MatchState,
+    caster: DuelSide,
+    ability: AbilityBlock,
+    _amount: int,
+    source_fighter: Optional[FighterInstance],
+    target_path: Optional[int],
+    _die: Optional[RolledDie],
+) -> None:
+    """The fighter falls whatever protects it; this is no damage, so nothing reacts to that."""
+    t_side, fighter = pick_fighter_target(
+        state, caster, ability.target, source_fighter=source_fighter, target_path=target_path
+    )
+    if fighter is None:
+        return
+    append_log(
+        state,
+        "destroy",
+        f"{fighter.name} is destroyed.",
+        t_side,
+        meta={
+            "target_side": t_side.value,
+            "target_path": fighter.path,
+            "fighter_uid": fighter.uid,
+            "name": fighter.name,
+        },
+    )
+    _handle_fighter_fall(state, t_side, fighter)
 
 
 EffectHandler = Callable[
@@ -571,6 +486,7 @@ EFFECT_HANDLERS: dict[EffectType, EffectHandler] = {
     EffectType.MIGHT_MOD: _apply_might_mod,
     EffectType.GRANT_KEYWORD: _apply_grant_keyword,
     EffectType.RETURN_TO_HAND: _apply_return_to_hand,
+    EffectType.DESTROY: _apply_destroy,
 }
 
 
@@ -581,10 +497,14 @@ def execute_ability(
     *,
     source_fighter: Optional[FighterInstance] = None,
     target_path: Optional[int] = None,
+    target_seal: Optional[str] = None,
     die: Optional[RolledDie] = None,
     twin_source: bool = False,
 ) -> None:
     """Execute one ability block, doubling ``amount`` when Twin and a pair is active."""
+    if ability.effect is EffectType.BREAK_SEAL:
+        break_seal(state, caster, target_seal)
+        return
     amount = scaled_amount(state, caster, ability)
     if ability.per_discard is not None and amount == 0:
         append_log(
@@ -610,6 +530,7 @@ def _trigger_card_abilities(
     source_fighter: Optional[FighterInstance] = None,
     die: Optional[RolledDie] = None,
     target_path: Optional[int] = None,
+    target_seal: Optional[str] = None,
     twin_source: bool = False,
 ) -> None:
     card = state.card_catalog.get(card_id)
@@ -624,6 +545,7 @@ def _trigger_card_abilities(
                 ab,
                 source_fighter=source_fighter,
                 target_path=target_path,
+                target_seal=target_seal,
                 die=die,
                 twin_source=twin_source,
             )
@@ -637,6 +559,7 @@ def trigger_abilities(
     source_fighter: Optional[FighterInstance] = None,
     die: Optional[RolledDie] = None,
     target_path: Optional[int] = None,
+    target_seal: Optional[str] = None,
 ) -> None:
     """Fire matching abilities on a single fighter or across a player's board and seals."""
     if source_fighter is not None:
@@ -648,6 +571,7 @@ def trigger_abilities(
             source_fighter=source_fighter,
             die=die,
             target_path=target_path,
+            target_seal=target_seal,
             twin_source=has_keyword(source_fighter.keywords, Keyword.TWIN),
         )
         return

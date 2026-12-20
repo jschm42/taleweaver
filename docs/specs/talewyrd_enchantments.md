@@ -1,6 +1,6 @@
 # Talewyrd: enchantments (concept)
 
-Status: **stage S1 (slots) built, S2 and S3 open.** Rules of the game: [talewyrd_card_game.md](talewyrd_card_game.md). The decisions are in section 8.
+Status: **stages S1 (slots) and S2 (breaking) built, S3 open.** Rules of the game: [talewyrd_card_game.md](talewyrd_card_game.md). The decisions are in section 8.
 
 ## 1. Idea
 
@@ -63,6 +63,7 @@ First draft; values follow from the simulation.
 | Twin Altar | Seal, 5 turns, rare | 2 | 2 dice of 4 or more: restore 2 to all allied fighters. 2 dice of any face: gain 1 Ember. |
 | Wax Thief | Fighter 2/3 | 2 | When played: break an enemy seal. |
 | Unmake | Trick | 1 | Break an enemy seal. Draw 1 card. |
+| Last Toll | Trick, rare | 3 and a die of 5 or more | Destroy an enemy fighter. Added in S2, so that `DESTROY` has a card before charging exists. |
 
 ## 5. Board
 
@@ -100,7 +101,7 @@ The slots lie **on the portrait tile**, so the fighter cards keep their size.
 Each stage can be played and is simulated against all starter decks (aim: 42 to 58 %) before the next one starts.
 
 1. **S1 Slots (M), built.** Three slots with the existing seals on the board, replacing when full. No new effects.
-2. **S2 Breaking (S).** `DESTROY`, `BREAK_SEAL`, choosing a seal as the target, Wax Thief and Unmake. Comes before charging, so that there is an answer from the first day.
+2. **S2 Breaking (S), built.** `DESTROY`, `BREAK_SEAL`, choosing a seal as the target, Wax Thief and Unmake. Comes before charging, so that there is an answer from the first day.
 3. **S3 Charging (L).** Laying dice, AI, card editor and generator, the four charge seals, new starter decks.
 
 Main risk: balance. A strong seal that fires twice decides a duel, and a seal that never fires is a wasted card. If `DESTROY` proves too strong, the first lever is one firing per seal, the second a higher Ember price.

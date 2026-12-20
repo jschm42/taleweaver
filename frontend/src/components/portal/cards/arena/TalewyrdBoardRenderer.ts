@@ -372,13 +372,21 @@ export class TalewyrdBoardRenderer {
     card.on('rightclick', () => {
       this.onInspect?.(card.data)
     })
+    let hovered = false
     card.on('pointerover', (e: FederatedPointerEvent) => {
+      hovered = true
       this.onHover?.(card.data, e.nativeEvent as MouseEvent)
     })
     card.on('pointermove', (e: FederatedPointerEvent) => {
       this.onHover?.(card.data, e.nativeEvent as MouseEvent)
     })
-    card.on('pointerout', () => this.onHover?.(null, null))
+    const leave = (): void => {
+      if (hovered) this.onHover?.(null, null)
+      hovered = false
+    }
+    card.on('pointerout', leave)
+    // A card that falls under the cursor is never left.
+    card.on('destroyed', leave)
     this.cardLayer.addChild(card)
     return card
   }

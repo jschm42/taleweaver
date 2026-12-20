@@ -5,12 +5,13 @@ import type { AbilityBlock, CardKind } from '@/types/cards'
 import { describeKeyword } from '@/utils/cardGlossary'
 import {
   EFFECT_OPTIONS,
+  FLAT_EFFECTS,
   KEYWORD_KEYS,
   MAX_SACRIFICE_DICE,
-  TARGET_OPTIONS,
   TRIGGER_OPTIONS,
   VALUED_KEYWORDS,
   parseKeywordTag,
+  targetOptions,
 } from '@/utils/cardRulesClient'
 import { SCALABLE_EFFECTS } from '@/utils/discardScaling'
 import CardAbilityBadge from '@/components/cards/CardAbilityBadge.vue'
@@ -123,12 +124,14 @@ function onEffectChange(index: number, nextEffect: string | number | null): void
   const effect = String(nextEffect || 'DAMAGE')
   const current = abilities.value[index]
   if (!current) return
+  const fits = targetOptions(effect).some((option) => option.value === current.target)
+  const target = fits ? current.target : effect === 'BREAK_SEAL' ? 'ENEMY_SEAL' : 'ENEMY_FIGHTER'
   if (effect === 'GRANT_KEYWORD') {
-    patchAbility(index, { effect, keyword: current.keyword || 'SWIFT', per_discard: null })
+    patchAbility(index, { effect, target, keyword: current.keyword || 'SWIFT', per_discard: null })
     return
   }
   const perDiscard = SCALABLE_EFFECTS.has(effect) ? current.per_discard : null
-  patchAbility(index, { effect, keyword: null, per_discard: perDiscard })
+  patchAbility(index, { effect, target, keyword: null, per_discard: perDiscard })
 }
 
 function grantKey(ab: AbilityBlock): string {
@@ -272,13 +275,13 @@ function optionalNumber(raw: string | number | null): number | null {
           <UiField label="Target">
             <UiSelect
               :model-value="ab.target"
-              :options="TARGET_OPTIONS"
+              :options="targetOptions(ab.effect)"
               size="sm"
               :disabled="disabled"
               @update:model-value="(val) => patchAbility(idx, { target: String(val || 'SELF') })"
             />
           </UiField>
-          <UiField label="Amount">
+          <UiField v-if="!FLAT_EFFECTS.has(ab.effect)" label="Amount">
             <UiInput
               :model-value="ab.amount"
               type="number"

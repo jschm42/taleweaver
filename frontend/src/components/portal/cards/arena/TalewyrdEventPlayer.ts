@@ -54,6 +54,8 @@ export class TalewyrdEventPlayer {
       draw: (e) => this.onDraw(e),
       bounce: (e) => this.onBounce(e),
       fall: (e) => this.onFall(e),
+      destroy: (e) => this.onDestroy(e),
+      seal_break: (e) => this.onSealBreak(e),
       echo: (e) => this.onEcho(e),
       fatigue: (e) => this.onFatigue(e),
       banter: (e) => this.onBanter(e),
@@ -438,6 +440,25 @@ export class TalewyrdEventPlayer {
       ])
       this.renderer.removeFighter(s, path)
     }
+  }
+
+  private async onDestroy(e: DuelLogEntry): Promise<void> {
+    const pt = this.renderer.slotCenter(this.side(e.meta.target_side), Number(e.meta.target_path))
+    this.sounds.play('cast_magic')
+    await Promise.all([
+      this.renderer.impact.ring(pt, COLORS.hp, 110),
+      this.renderer.effects.floatText(pt, 'DESTROYED', COLORS.hp, 26),
+    ])
+  }
+
+  private async onSealBreak(e: DuelLogEntry): Promise<void> {
+    const { x, y, w, h } = this.renderer.sealRow(this.side(e.meta.side))
+    const pt = { x, y }
+    this.sounds.play('enemy_defeated')
+    await Promise.all([
+      this.renderer.impact.shards(pt, w / 3, h, COLORS.gold),
+      this.renderer.effects.floatText(pt, 'SEAL BROKEN', COLORS.hp, 22),
+    ])
   }
 
   private async onFall(e: DuelLogEntry): Promise<void> {

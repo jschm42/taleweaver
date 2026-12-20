@@ -59,6 +59,7 @@ _TARGET_LABELS: dict[TargetType, str] = {
     TargetType.ALL_ALLY_FIGHTERS: "all allied fighters",
     TargetType.RANDOM_ENEMY_FIGHTER: "a random enemy fighter",
     TargetType.ASSIGNED_DIE: "the assigned die",
+    TargetType.ENEMY_SEAL: "an enemy seal",
 }
 
 _KEYWORD_COSTS: dict[Keyword, float] = {
@@ -86,7 +87,11 @@ _EFFECT_UNIT_COST: dict[EffectType, float] = {
     EffectType.MIGHT_MOD: 1.5,
     EffectType.GRANT_KEYWORD: 1.8,
     EffectType.RETURN_TO_HAND: 2.0,
+    EffectType.DESTROY: 6.0,
+    EffectType.BREAK_SEAL: 1.5,
 }
+# These do the same whatever their amount says.
+_FLAT_EFFECTS = {EffectType.REROLL, EffectType.DESTROY, EffectType.BREAK_SEAL}
 
 _TARGET_MULT: dict[TargetType, float] = {
     TargetType.ALL_ENEMY_FIGHTERS: 1.8,
@@ -151,6 +156,8 @@ def _format_effect(ability: AbilityBlock) -> str:
         EffectType.MIGHT_MOD: f"give {target} {sign}{amt} Might",
         EffectType.GRANT_KEYWORD: f"grant {kw} to {target}" if kw else "apply effect",
         EffectType.RETURN_TO_HAND: f"return {target} to its owner's hand",
+        EffectType.DESTROY: f"destroy {target}",
+        EffectType.BREAK_SEAL: f"break {target}",
     }
     return templates.get(ability.effect, "apply effect") + format_scaling(ability)
 
@@ -234,7 +241,7 @@ def _trigger_mult(ability: AbilityBlock) -> float:
 def _ability_cost(ability: AbilityBlock) -> float:
     unit = _EFFECT_UNIT_COST.get(ability.effect, 1.0)
     magnitude = max(1, abs(ability.amount))
-    base = unit if ability.effect is EffectType.REROLL else unit * magnitude
+    base = unit if ability.effect in _FLAT_EFFECTS else unit * magnitude
     if ability.effect is EffectType.GRANT_KEYWORD:
         base = _granted_keyword_cost(ability)
     cost = base * _TARGET_MULT.get(ability.target, 1.0) * _trigger_mult(ability)

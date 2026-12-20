@@ -16,7 +16,7 @@ const transpile = (util, name) => {
 transpile('discardScaling', '__temp_rulesScaling.mjs')
 transpile('cardGlossary', '__temp_rulesGlossary.mjs')
 const tempFile = transpile('cardRulesClient', '__temp_cardRulesClient.mjs')
-const { renderCardRulesText, evaluateCardBudget } = await import(tempFile.href)
+const { renderCardRulesText, targetOptions, evaluateCardBudget } = await import(tempFile.href)
 
 test('renderCardRulesText matches backend formatting for fighters, tricks, and seals', () => {
   const fighterText = renderCardRulesText({
@@ -124,4 +124,19 @@ test('reactions name their limit in the rules text and weigh on the budget', () 
   assert.equal(renderCardRulesText(veteran('ON_DAMAGED')), 'When damaged (once per round): give this fighter +1 Might.')
   assert.equal(evaluateCardBudget(veteran('ON_DAMAGED')).used, 9.6)
   assert.equal(evaluateCardBudget(veteran('ON_HEALED')).used, 9.15)
+})
+
+test('destroying and breaking read and cost the same as on the server', () => {
+  const trick = (effect, target, amount) => ({
+    kind: 'TRICK', cost: 3, might: 0, endurance: 0, duration: null, rarity: 'RARE', keywords: [],
+    abilities: [{ trigger: 'ON_PLAY', effect, target, amount }],
+  })
+  const destroy = trick('DESTROY', 'ENEMY_FIGHTER', 4)
+  assert.equal(renderCardRulesText(destroy), 'When played: destroy an enemy fighter.')
+  assert.equal(evaluateCardBudget(destroy).used, 6)
+  const breaking = trick('BREAK_SEAL', 'ENEMY_SEAL', 1)
+  assert.equal(renderCardRulesText(breaking), 'When played: break an enemy seal.')
+  assert.equal(evaluateCardBudget(breaking).used, 1.5)
+  assert.deepEqual(targetOptions('BREAK_SEAL').map((option) => option.value), ['ENEMY_SEAL'])
+  assert.equal(targetOptions('DESTROY').some((option) => option.value === 'ENEMY_SEAL'), false)
 })

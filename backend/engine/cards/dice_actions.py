@@ -8,12 +8,11 @@ from typing import Optional
 from backend.engine.cards.dice_conditions import die_matches_ability
 from backend.engine.cards.dice_errors import RuleViolationError
 from backend.engine.cards.effects import (
-    append_log,
     execute_ability,
-    next_rng,
     trigger_abilities,
 )
 from backend.engine.cards.growth import is_growth
+from backend.engine.cards.match_log import append_log, next_rng
 from backend.engine.cards.models import (
     NUM_PATHS,
     AbilityBlock,
@@ -156,6 +155,7 @@ def _do_assign_die_ability(state: MatchState, action: DuelAction) -> None:
         ability,
         source_fighter=fighter,
         target_path=action.target_path,
+        target_seal=action.target_seal,
         die=die,
         twin_source=has_keyword(fighter.keywords, Keyword.TWIN),
     )
@@ -207,7 +207,14 @@ def _do_sacrifice_dice(state: MatchState, action: DuelAction) -> None:
             "effect": ability.effect.value,
         },
     )
-    execute_ability(state, side, ability, source_fighter=fighter, target_path=action.target_path)
+    execute_ability(
+        state,
+        side,
+        ability,
+        source_fighter=fighter,
+        target_path=action.target_path,
+        target_seal=action.target_seal,
+    )
 
 
 def _do_trade_die_ember(state: MatchState, action: DuelAction) -> None:

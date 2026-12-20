@@ -262,5 +262,5 @@ def test_fighter_abilities_hit_the_chosen_enemy(trigger, fields, kind):
 def test_every_base_card_with_a_price_shows_it():
     priced = [card for card in BASE_SET_CARDS.values() if card.dice_price]
 
-    assert len(priced) == 9
+    assert len(priced) == 10
     assert all(card.rules_text.startswith("Costs ") for card in priced)

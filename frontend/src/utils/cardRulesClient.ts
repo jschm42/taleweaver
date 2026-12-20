@@ -68,6 +68,8 @@ export const EFFECT_OPTIONS: SelectOptionItem[] = [
   { value: 'MIGHT_MOD', label: 'Modify Might' },
   { value: 'GRANT_KEYWORD', label: 'Grant keyword' },
   { value: 'RETURN_TO_HAND', label: 'Return to hand' },
+  { value: 'DESTROY', label: 'Destroy a fighter' },
+  { value: 'BREAK_SEAL', label: 'Break a seal' },
 ]
 
 export const TARGET_OPTIONS: SelectOptionItem[] = [
@@ -81,7 +83,16 @@ export const TARGET_OPTIONS: SelectOptionItem[] = [
   { value: 'ALL_ALLY_FIGHTERS', label: 'All allied fighters' },
   { value: 'RANDOM_ENEMY_FIGHTER', label: 'Random enemy fighter' },
   { value: 'ASSIGNED_DIE', label: 'Assigned die' },
+  { value: 'ENEMY_SEAL', label: 'An enemy seal' },
 ]
+
+/** The targets an effect offers; a seal can only be broken, and nothing else can be. */
+export function targetOptions(effect: string): SelectOptionItem[] {
+  return TARGET_OPTIONS.filter((option) => (option.value === 'ENEMY_SEAL') === (effect === 'BREAK_SEAL'))
+}
+
+/** These do the same whatever their amount says. */
+export const FLAT_EFFECTS = new Set<string>(['REROLL', 'DESTROY', 'BREAK_SEAL'])
 
 const KEYWORD_LABELS: Record<string, string> = {
   SWIFT: 'Swift',
@@ -112,6 +123,7 @@ const TARGET_LABELS: Record<string, string> = {
   ALL_ALLY_FIGHTERS: 'all allied fighters',
   RANDOM_ENEMY_FIGHTER: 'a random enemy fighter',
   ASSIGNED_DIE: 'the assigned die',
+  ENEMY_SEAL: 'an enemy seal',
 }
 
 const KEYWORD_COSTS: Record<string, number> = {
@@ -138,6 +150,8 @@ const EFFECT_UNIT_COST: Record<string, number> = {
   MIGHT_MOD: 1.5,
   GRANT_KEYWORD: 1.8,
   RETURN_TO_HAND: 2.0,
+  DESTROY: 6.0,
+  BREAK_SEAL: 1.5,
 }
 
 const TARGET_MULT: Record<string, number> = {
@@ -225,6 +239,10 @@ function formatEffect(ability: AbilityBlock): string {
       return kw ? `grant ${kw} to ${target}` : 'apply effect'
     case 'RETURN_TO_HAND':
       return `return ${target} to its owner's hand`
+    case 'DESTROY':
+      return `destroy ${target}`
+    case 'BREAK_SEAL':
+      return `break ${target}`
     default:
       return 'apply effect'
   }
@@ -291,7 +309,7 @@ function grantedKeywordCost(ab: AbilityBlock): number {
 function abilityCost(ab: AbilityBlock): number {
   const unit = EFFECT_UNIT_COST[ab.effect] ?? 1.0
   const magnitude = Math.max(1, Math.abs(ab.amount))
-  const plain = ab.effect === 'REROLL' ? unit : unit * magnitude
+  const plain = FLAT_EFFECTS.has(ab.effect) ? unit : unit * magnitude
   const base = ab.effect === 'GRANT_KEYWORD' ? grantedKeywordCost(ab) : plain
   const triggerMult = isGrowth(ab) ? GROWTH_MULT : SACRIFICE_MULT[sacrificeCost(ab)] ?? TRIGGER_MULT[ab.trigger] ?? 1.0
   let cost = base * (TARGET_MULT[ab.target] ?? 1.0) * triggerMult * typicalFactor(ab.per_discard)

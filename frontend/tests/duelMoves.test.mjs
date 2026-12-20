@@ -11,7 +11,7 @@ writeFileSync(
   }).outputText,
 )
 after(() => unlinkSync(file))
-const { cardMove, isImmediate, moveAction, movePlaces, moveStep, playableCards, replaceableSeals, toggleMoveDie } = await import(file.href)
+const { cardMove, isImmediate, moveAction, movePlaces, moveStep, playableCards, moveSeals, toggleMoveDie, withSeal } = await import(file.href)
 
 const play = (fields = {}) => ({ kind: 'play_card', hand_index: 0, path: null, target_path: null, ...fields })
 
@@ -60,16 +60,32 @@ test('with all slots taken a seal asks which one it replaces, then for its targe
     'Seal',
   )
   assert.equal(isImmediate(move), false)
-  assert.equal(moveStep(move), 'seal')
+  assert.equal(moveStep(move), 'replace')
   assert.deepEqual(movePlaces(move), [])
-  assert.deepEqual(replaceableSeals(move), ['s1', 's2'])
-  const placed = { ...move, replaceUid: 's2' }
+  assert.deepEqual(moveSeals(move), [{ side: 'player', uid: 's1' }, { side: 'player', uid: 's2' }])
+  const placed = withSeal(move, { side: 'player', uid: 's2' })
   assert.equal(moveStep(placed), 'target')
   const action = moveAction(placed, { side: 'player', path: 2 })
   assert.deepEqual([action.replace_uid, action.target_path], ['s2', 2])
   const plain = cardMove([play({ replace_uid: 's1' })], 0, 'Seal')
   assert.equal(isImmediate(plain), false)
   assert.equal(moveStep({ ...plain, replaceUid: 's1' }), 'confirm')
+})
+
+test('a fighter that breaks a seal asks for its path, then for the enemy seal', () => {
+  const move = cardMove(
+    [0, 1].flatMap((path) => ['e1', 'e2'].map((uid) => play({ path, target_seal: uid }))),
+    0,
+    'Wax Thief',
+  )
+  assert.equal(moveStep(move), 'path')
+  const placed = { ...move, path: 1 }
+  assert.equal(moveStep(placed), 'break')
+  assert.deepEqual(moveSeals(placed), [{ side: 'opponent', uid: 'e1' }, { side: 'opponent', uid: 'e2' }])
+  const chosen = withSeal(placed, { side: 'opponent', uid: 'e2' })
+  assert.equal(moveStep(chosen), 'confirm')
+  const action = moveAction(chosen)
+  assert.deepEqual([action.path, action.target_seal], [1, 'e2'])
 })
 
 test('a dice price starts with the cheapest dice and takes others instead', () => {

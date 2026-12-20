@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 from backend.engine.cards.dice_actions import is_fighter_ready
 from backend.engine.cards.dice_errors import RuleViolationError
-from backend.engine.cards.effects import append_log
+from backend.engine.cards.match_log import append_log
 from backend.engine.cards.models import DuelSide, Keyword, has_keyword
 from backend.engine.cards.state import DuelAction, FighterInstance, MatchState
 

@@ -201,6 +201,7 @@ function selectDie(idx: number): void {
 }
 
 function onArenaPathClick(side: DuelSide, pathIdx: number): void {
+  hoverInfo.value = null
   if (locked.value || move.choosePlace(side, pathIdx) || side !== 'player') return
   if (selectedDie.value && selectedDieIndex.value !== null && canAttackOnPath(props.duel.legal_actions, pathIdx)) {
     const action: DuelAction = {
@@ -218,10 +219,14 @@ function onArenaPathClick(side: DuelSide, pathIdx: number): void {
   if (stance) emit('action', stance)
 }
 
-/** Makes the seal give way to the new one, or shows its card. */
-function selectSeal(seal: LoggedSeal): void {
+function glowingSeals(side: DuelSide): string[] {
+  return moveSeals.value.filter((seal) => seal.side === side).map((seal) => seal.uid)
+}
+
+/** Answers the current move with the seal, or shows its card. */
+function selectSeal(side: DuelSide, seal: LoggedSeal): void {
   hoverInfo.value = null
-  if (!locked.value && move.chooseSeal(seal.uid)) return
+  if (!locked.value && move.chooseSeal(side, seal.uid)) return
   const card = match.value.card_catalog[seal.cardId]
   if (card) inspected.value = { card, fighter: null }
 }
@@ -320,7 +325,9 @@ async function concede(): Promise<void> {
               :label="`Seals of ${duel.opponent_name}`"
               :seals="opponentSeals"
               :catalog="match.card_catalog"
-              @select="selectSeal"
+              :choosable="glowingSeals('opponent')"
+              verb="Break"
+              @select="selectSeal('opponent', $event)"
               @hover="(seal, event) => previewSeal('opponent', seal, event)"
             />
           </template>
@@ -329,8 +336,9 @@ async function concede(): Promise<void> {
               label="Your seals"
               :seals="ownSeals"
               :catalog="match.card_catalog"
-              :choosable="moveSeals"
-              @select="selectSeal"
+              :choosable="glowingSeals('player')"
+              verb="Replace"
+              @select="selectSeal('player', $event)"
               @hover="(seal, event) => previewSeal('player', seal, event)"
             />
           </template>

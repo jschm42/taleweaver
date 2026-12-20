@@ -7,11 +7,13 @@ import {
   moveAction,
   movePlaces,
   moveStep,
-  replaceableSeals,
+  moveSeals,
   toggleMoveDie,
+  withSeal,
   type BoardPlace,
   type MoveStep,
   type PendingMove,
+  type SealPlace,
 } from '@/utils/duelMoves'
 
 export interface DuelMove {
@@ -19,16 +21,16 @@ export interface DuelMove {
   step: ComputedRef<MoveStep | null>
   /** The paths and fighters that glow. */
   places: ComputedRef<BoardPlace[]>
-  /** The own seals that glow because the new one can take their slot. */
-  seals: ComputedRef<string[]>
+  /** The seals that glow: own ones that can make room, or enemy ones to break. */
+  seals: ComputedRef<SealPlace[]>
   playCard: (handIndex: number, card: CardDefinition) => void
   useAbility: (offer: DieAbilityOffer) => void
   sacrifice: (offer: SacrificeOffer) => void
   toggleDie: (index: number) => void
   /** Answers the current step with a place on the board; false when it is no answer. */
   choosePlace: (side: DuelSide, path: number) => boolean
-  /** Chooses the seal that makes room; false when none is asked for. */
-  chooseSeal: (uid: string) => boolean
+  /** Answers the current step with a seal; false when it is no answer. */
+  chooseSeal: (side: DuelSide, uid: string) => boolean
   confirm: () => void
   cancel: () => void
 }
@@ -38,7 +40,10 @@ export function useDuelMove(duel: () => DuelView, submit: (action: DuelAction) =
   const pending = ref<PendingMove | null>(null)
   const step = computed(() => (pending.value ? moveStep(pending.value) : null))
   const places = computed(() => (pending.value ? movePlaces(pending.value) : []))
-  const seals = computed(() => (pending.value && step.value === 'seal' ? replaceableSeals(pending.value) : []))
+  const seals = computed(() => {
+    const asked = step.value === 'replace' || step.value === 'break'
+    return pending.value && asked ? moveSeals(pending.value) : []
+  })
 
   function cancel(): void {
     pending.value = null
@@ -84,6 +89,7 @@ export function useDuelMove(duel: () => DuelView, submit: (action: DuelAction) =
       picked: [],
       path: null,
       replaceUid: null,
+      breakUid: null,
     })
   }
 
@@ -101,6 +107,7 @@ export function useDuelMove(duel: () => DuelView, submit: (action: DuelAction) =
       picked: unused.length === offer.diceCost ? unused : [],
       path: null,
       replaceUid: null,
+      breakUid: null,
     })
   }
 
@@ -119,9 +126,10 @@ export function useDuelMove(duel: () => DuelView, submit: (action: DuelAction) =
     return true
   }
 
-  function chooseSeal(uid: string): boolean {
-    if (!pending.value || !seals.value.includes(uid)) return false
-    advance({ ...pending.value, replaceUid: uid })
+  function chooseSeal(side: DuelSide, uid: string): boolean {
+    const seal = seals.value.find((item) => item.side === side && item.uid === uid)
+    if (!pending.value || !seal) return false
+    advance(withSeal(pending.value, seal))
     return true
   }
 

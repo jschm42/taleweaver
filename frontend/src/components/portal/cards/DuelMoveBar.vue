@@ -22,7 +22,8 @@ const dicePrompt = computed(() => {
 
 const prompt = computed(() => {
   if (props.step === 'path') return 'Click a glowing path on your side.'
-  if (props.step === 'seal') return 'Slots are full. Click the seal to replace.'
+  if (props.step === 'replace') return 'Slots are full. Click the seal to replace.'
+  if (props.step === 'break') return 'Click the enemy seal to break.'
   if (props.step === 'target') return 'Click a glowing fighter as the target.'
   return ''
 })

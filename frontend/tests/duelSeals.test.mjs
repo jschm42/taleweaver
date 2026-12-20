@@ -34,6 +34,7 @@ test('an expired seal leaves, a replaced one hands its slot to the new seal', ()
   const replaced = [...log, event('seal_replace', 'player', { uid: 'b' }), seal('player', 'd', 4)]
   assert.deepEqual(brief(replaced).map(([uid]) => uid), ['a', 'd', 'c'])
   assert.deepEqual(brief([...log, event('seal_expire', 'player', { uid: 'a' })]).map(([uid]) => uid), ['b', 'c'])
+  assert.deepEqual(brief([...log, event('seal_break', 'player', { uid: 'c' })]).map(([uid]) => uid), ['a', 'b'])
 })
 
 test('other cards are no seals, and durations read as words', () => {

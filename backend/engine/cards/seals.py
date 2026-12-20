@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from backend.engine.cards.dice_errors import RuleViolationError
-from backend.engine.cards.effects import allocate_uid, append_log, execute_ability
+from backend.engine.cards.effects import execute_ability
+from backend.engine.cards.match_log import allocate_uid, append_log
 from backend.engine.cards.models import MAX_SEALS, CardDefinition, DuelSide, Trigger
 from backend.engine.cards.state import DuelAction, MatchState, PlayerMatchState, SealInstance
 
@@ -52,7 +53,9 @@ def play_seal(
     )
     for ability in card.abilities:
         if ability.trigger is Trigger.ON_PLAY:
-            execute_ability(state, side, ability, target_path=action.target_path)
+            execute_ability(
+                state, side, ability, target_path=action.target_path, target_seal=action.target_seal
+            )
 
 
 def _take_slot(state: MatchState, side: DuelSide, replace_uid: Optional[str]) -> int:
