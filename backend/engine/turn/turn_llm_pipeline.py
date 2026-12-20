@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -13,7 +12,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from backend.core import prompts
 from backend.core.llm_logger import log_structured_event
 from backend.engine.conversations.relations import relations_prompt_block
-from backend.engine.features.content import content_flags
+from backend.engine.features.content import flags_from_models
 from backend.engine.features.settings import disabled_pass1_fields, feature_enabled
 from backend.engine.interaction.llm_intents import MechanicsIntent, mechanics_intent_for
 from backend.engine.party.party_prompt import companion_prompt_block
@@ -97,18 +96,7 @@ class _WorldSnapshot:
 
 def _feature_content_flags(adventure: Any, world: _WorldSnapshot) -> dict[str, bool]:
     """Which feature modules have content in this adventure (the input of ``auto``)."""
-    adventure_view: Mapping[str, Any] = {
-        "cutscenes": getattr(adventure, "cutscenes", None),
-        "audio_tracks": getattr(adventure, "audio_tracks", None),
-        "npc_conversations": getattr(adventure, "npc_conversations", None),
-    }
-    scenes = [{"is_fast_travel_point": s.is_fast_travel_point} for s in world.all_scenes]
-    npcs = [
-        {"metadata_json": e.metadata_json or {}}
-        for e in world.all_entities
-        if e.entity_type == "NPC"
-    ]
-    return content_flags(adventure_view, scenes, npcs)
+    return flags_from_models(adventure, world.all_scenes, world.all_entities)
 
 
 class TurnLlmContextBuilder:

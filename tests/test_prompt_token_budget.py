@@ -140,7 +140,7 @@ async def test_budget_for_real_turn_context(setup_test_db):
         pass2 = {b.key: b for b in report.blocks_for("pass2")}
         assert pass1 and pass2
 
-        schema = mechanics_schema_text()
+        schema = mechanics_schema_text(ctx.mechanics_intent_model)
         assert pass1["mechanics_schema"].tokens == math.ceil(len(schema) / 4)
         assert 1500 < pass1["mechanics_schema"].tokens < 3500
 

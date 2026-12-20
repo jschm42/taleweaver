@@ -44,5 +44,24 @@ Wired into the turn pipeline:
 * **NPC memory:** when the module does not apply, the NPC MEMORY blocks of both passes are
   left out as well, so the prompt never asks for fields the schema no longer has.
 
-Not yet: the other existing switches read through the registry, the prompt fragments and the
-rule texts (#187), and the editor page with token estimates (#188).
+## Editor page
+
+"Features & token budget" (Logic group of the adventure editor, `components/editor/pages/FeaturesPage.vue`)
+lists every module with a switch (Auto / On / Off), whether the adventure has its content and
+whether the module applies now. Switches are part of the adventure form and go through the
+editor's save bar (`PATCH /api/adventures/{id}`, field `features`; `normalize_features` drops
+`auto`, so an all-auto adventure stores `null`). The module overview comes from
+`GET /api/adventures/{template_id}/editor/features` (`feature_routes.py`, `engine/features/overview.py`).
+The pure switch rules are in `components/editor/features/featureSwitches.ts` (tested in
+`frontend/tests/featureSwitches.test.mjs`).
+
+Token estimate (same page): `POST /api/adventures/{template_id}/editor/features/estimate` with the
+draft `features` returns the Pass 1 / Pass 2 totals and the blocks, measured on the user's latest
+session of the adventure (`backend/engine/features/token_estimate.py`, the same measurement as
+`scripts/prompt_token_budget.py`). A session plays on its own copy of the adventure taken at its
+start, so the draft replaces the switches of that copy in memory and the transaction is rolled
+back: nothing is stored. Saved switches reach only sessions started after saving. Without a session of the user the answer is `available: false`: the
+estimate needs a started adventure (starting a session writes files, so no sandbox session is used).
+
+Not yet: the other existing switches read through the registry, and the prompt fragments and the
+rule texts (#187, postponed).

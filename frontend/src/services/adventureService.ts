@@ -26,6 +26,7 @@ export interface Adventure {
   gm_time_control?: boolean
   game_over_rules?: Record<string, unknown> | null
   npc_conversations?: Record<string, unknown> | null
+  features?: Record<string, string> | null
   max_memory_turns?: number
   clock_enabled?: boolean
   fast_travel_enabled?: boolean
@@ -91,6 +92,7 @@ export interface AdventureFormData {
   gm_time_control?: boolean
   game_over_rules?: Record<string, unknown> | null
   npc_conversations?: Record<string, unknown> | null
+  features?: Record<string, string> | null
   max_memory_turns?: number
   clock_enabled?: boolean
   time_system?: string

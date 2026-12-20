@@ -94,45 +94,10 @@ def print_session_list(sessions: list[Any]) -> None:
 
 async def build_report(db: Any, session: Any, args: argparse.Namespace) -> Any:
     """Loads the session like a turn does and measures its prompt blocks."""
-    from sqlalchemy import select
+    from backend.engine.features.token_estimate import measure_session_budget
 
-    from backend.core.global_settings import apply_global_settings
-    from backend.engine.audio.browser_tts import uses_vocal_tags
-    from backend.engine.turn.prompt_token_budget import build_prompt_budget
-    from backend.engine.turn.silent_protagonist import silent_protagonist_rule
-    from backend.engine.turn.turn_llm_pipeline import TurnLlmContextBuilder
-    from backend.engine.turn.turn_manager import GameTurnManager
-    from backend.models.user import User
-
-    user = (await db.execute(select(User).where(User.id == session.user_id))).scalars().first()
-    if user is None:
-        raise SystemExit(f"Owner of session {session.id} not found.")
-    await apply_global_settings(db, user)
-    manager = GameTurnManager(db, session.id, user)
-    if not await manager.initialize():
-        raise SystemExit(f"Session {session.id} could not be initialized.")
-    ctx = await TurnLlmContextBuilder(manager).build_context(
-        user_msg=args.user_message, language=args.language
-    )
-    adventure = manager.adventure
-    tts_settings = user.tts_settings or {}
-    return build_prompt_budget(
-        ctx,
-        adventure=adventure,
-        state=manager.state,
-        rule_enforcement_mode=adventure.rule_enforcement_mode,
-        user_msg=args.user_message,
-        quests=manager._build_mechanics_quests(),
-        mechanics_awards=ctx.mechanics_awards,
-        narration_style=getattr(manager.state, "narration_style", None),
-        narrator_voice=getattr(adventure, "narrator_voice", None),
-        tts_provider=tts_settings.get("provider", "google"),
-        use_vocal_tags=uses_vocal_tags(tts_settings),
-        is_chat_mode=not adventure.strict_rules and not adventure.is_adventure_generator,
-        silent_protagonist_rule_text=silent_protagonist_rule(manager.state),
-        avatar=manager.avatar,
-        session_id=session.id,
-        adventure_title=session.adventure_title,
+    return await measure_session_budget(
+        db, session, user_message=args.user_message, language=args.language
     )
 
 
