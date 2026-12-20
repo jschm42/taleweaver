@@ -13,12 +13,15 @@ after(() => { try { unlinkSync(tempFile) } catch { /* best-effort cleanup */ } }
 const { playlistFor, shuffled, PlaylistCursor } = await import(tempFile.href)
 
 const track = (id) => ({ id, kind: 'url', title: id, artist: null, url: `https://m.example/${id}.mp3` })
-const profile = (situations) => ({ id: 'p', name: 'P', shuffle: false, situations })
+const situation = (tracks, shuffle = false) => ({ playlist_id: 'l', name: 'L', shuffle, tracks })
+const choice = { kind: 'profile', id: 'p', name: 'P' }
+const profile = (lists) =>
+  Object.fromEntries(Object.entries(lists).map(([key, tracks]) => [key, situation(tracks)]))
 const sceneAudio = { enabled: true, rev: 1, volume: 1, now: { id: 'track:calm', status: 'ready', url: '/x', loop: true, fade: 1, source: 'scene' } }
 const gap = { enabled: true, rev: 1, volume: 1, now: null, silenced: false }
 
 test('fill mode plays own music only where the adventure has none', () => {
-  const active = { mode: 'fill', profile: profile({ explore: [track('a')] }) }
+  const active = { mode: 'fill', source: choice, situations: profile({ explore: [track('a')] }) }
 
   assert.equal(playlistFor(active, sceneAudio, false), null)
   assert.equal(playlistFor(active, gap, false).situation, 'explore')
@@ -26,7 +29,7 @@ test('fill mode plays own music only where the adventure has none', () => {
 })
 
 test('own mode replaces scene tracks but never script tracks or script silence', () => {
-  const active = { mode: 'own', profile: profile({ explore: [track('a')] }) }
+  const active = { mode: 'own', source: choice, situations: profile({ explore: [track('a')] }) }
   const script = { ...sceneAudio, now: { ...sceneAudio.now, source: 'script' } }
   const silenced = { ...gap, silenced: true }
 
@@ -36,8 +39,8 @@ test('own mode replaces scene tracks but never script tracks or script silence',
 })
 
 test('an own combat playlist plays in fights, else exploring goes on', () => {
-  const withCombat = { mode: 'fill', profile: profile({ explore: [track('a')], combat: [track('b')] }) }
-  const withoutCombat = { mode: 'fill', profile: profile({ explore: [track('a')] }) }
+  const withCombat = { mode: 'fill', source: choice, situations: profile({ explore: [track('a')], combat: [track('b')] }) }
+  const withoutCombat = { mode: 'fill', source: choice, situations: profile({ explore: [track('a')] }) }
 
   assert.equal(playlistFor(withCombat, sceneAudio, true).situation, 'combat')
   assert.equal(playlistFor(withoutCombat, gap, true).situation, 'explore')
@@ -45,8 +48,8 @@ test('an own combat playlist plays in fights, else exploring goes on', () => {
 })
 
 test('adventure mode and a missing profile leave the adventure audio alone', () => {
-  assert.equal(playlistFor({ mode: 'adventure', profile: profile({ explore: [track('a')] }) }, gap, false), null)
-  assert.equal(playlistFor({ mode: 'fill', profile: null }, gap, false), null)
+  assert.equal(playlistFor({ mode: 'adventure', source: choice, situations: profile({ explore: [track('a')] }) }, gap, false), null)
+  assert.equal(playlistFor({ mode: 'fill', source: null, situations: {} }, gap, false), null)
   assert.equal(playlistFor(null, gap, false), null)
 })
 
