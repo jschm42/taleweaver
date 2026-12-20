@@ -32,6 +32,8 @@ export class TalewyrdEventPlayer {
     private readonly sounds: CombatSoundPlayer,
     private readonly resolveCardMeta: CardMetaResolver = () => ({ imageUrl: null, rarity: 'COMMON' }),
     private readonly playBanterSfx: () => boolean = () => true,
+    /** Shows a card the opponent played until it has been read. */
+    private readonly revealTrick: (cardId: string) => Promise<void> = async () => {},
   ) {
     this.handlers = {
       start: () => this.onStart(),
@@ -167,6 +169,7 @@ export class TalewyrdEventPlayer {
     }
     const pt = this.renderer.heroCenter(s)
     this.sounds.play('cast_magic')
+    if (s === 'opponent') await this.revealTrick(String(e.meta.card_id || ''))
     await Promise.all([
       this.renderer.effects.burst(pt, COLORS.gold, 16, 70),
       this.renderer.effects.floatText(pt, name, COLORS.gold, 24),

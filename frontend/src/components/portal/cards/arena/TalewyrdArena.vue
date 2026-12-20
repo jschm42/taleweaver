@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { CombatSounds } from '@/components/game/combat/combatSounds'
+import { useTrickReveal } from '@/composables/useTrickReveal'
 import { audioService } from '@/services/audioService'
 import { configState } from '@/store/config'
 import { attackDieBonus } from '@/utils/duelDice'
@@ -10,6 +11,7 @@ import { parseBanterDisplay } from '@/utils/banterDisplay'
 import { remarkSpeaker, speakDuelLine, type DuelSpeaker } from '@/utils/duelSpeech'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import type { DuelLogEntry, DuelSide, DuelView, FighterInstance, RolledDie } from '@/types/cards'
+import DuelTrickReveal from '../DuelTrickReveal.vue'
 import { applyArenaStyle } from './arenaStyle'
 import { boardLayout, pileCorners, type BoardLayout, type CenteredBox } from './boardLayout'
 import { TalewyrdBoardRenderer } from './TalewyrdBoardRenderer'
@@ -46,6 +48,7 @@ const diceBoxes = ref<BoardLayout['dice'] | null>(null)
 const sealBoxes = ref<BoardLayout['seals'] | null>(null)
 const piles = ref<ReturnType<typeof pileCorners> | null>(null)
 const sounds = new CombatSounds()
+const { card: trick, reveal, dismiss: dismissTrick } = useTrickReveal(() => Boolean(props.fast))
 
 let renderer: TalewyrdBoardRenderer | null = null
 let player: TalewyrdEventPlayer | null = null
@@ -196,6 +199,11 @@ async function speak(rawLine: string, fighter?: FighterSpeaker): Promise<void> {
   }
 }
 
+async function revealTrick(cardId: string): Promise<void> {
+  const card = props.duel.match.card_catalog[cardId]
+  if (card) await reveal(card)
+}
+
 function applySpeed(): void {
   if (!renderer?.tween) return
   renderer.tween.speed = props.reducedMotion ? 6 : props.fast ? 3 : 1
@@ -303,6 +311,7 @@ onMounted(async () => {
     sounds,
     resolveCardMeta,
     () => !(props.autoTts && configState.isTtsEnabled),
+    revealTrick,
   )
   ready = true
   applySpeed()
@@ -373,6 +382,9 @@ onBeforeUnmount(() => {
         </span>
         {{ bubble.line }}
       </div>
+    </Transition>
+    <Transition name="tw-combat-bubble">
+      <DuelTrickReveal v-if="trick" :card="trick" :opponent-name="duel.opponent_name" @close="dismissTrick" />
     </Transition>
     <div
       v-if="failed"
