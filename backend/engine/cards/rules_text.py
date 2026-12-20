@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
+from backend.engine.cards.discard_scaling import format_scaling, typical_factor
 from backend.engine.cards.growth import is_growth
 from backend.engine.cards.models import (
     GROWING_KEYWORDS,
@@ -147,7 +148,7 @@ def _format_effect(ability: AbilityBlock) -> str:
         EffectType.GRANT_KEYWORD: f"grant {kw} to {target}" if kw else "apply effect",
         EffectType.RETURN_TO_HAND: f"return {target} to its owner's hand",
     }
-    return templates.get(ability.effect, "apply effect")
+    return templates.get(ability.effect, "apply effect") + format_scaling(ability)
 
 
 def _format_growth(ability: AbilityBlock) -> str:
@@ -233,6 +234,7 @@ def _ability_cost(ability: AbilityBlock) -> float:
     if ability.effect is EffectType.GRANT_KEYWORD:
         base = _granted_keyword_cost(ability)
     cost = base * _TARGET_MULT.get(ability.target, 1.0) * _trigger_mult(ability)
+    cost *= typical_factor(ability)
     if ability.die_min is not None and ability.die_min >= 4:
         cost *= 0.85 - (ability.die_min - 4) * 0.08
     if ability.die_exact is not None:

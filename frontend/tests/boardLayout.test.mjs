@@ -12,7 +12,7 @@ writeFileSync(
   }).outputText,
 )
 after(() => unlinkSync(file))
-const { boardLayout } = await import(file.href)
+const { boardLayout, pileCorners } = await import(file.href)
 
 const overlaps = (a, b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2
 const inside = (box, w, h) =>
@@ -48,4 +48,12 @@ test('both heroes stand on the left, the opponent above the player', () => {
 test('cards grow with the board', () => {
   assert.ok(boardLayout(902, 373).card.h >= 160)
   assert.ok(boardLayout(1222, 473).card.h >= 210)
+})
+
+test('each pile starts in the upper left corner of its own portrait', () => {
+  const { portrait } = boardLayout(902, 373)
+  const { opponent, player } = pileCorners({ portrait }, 373)
+  assert.ok(opponent.y < portrait.h)
+  assert.ok(player.y >= 373 - portrait.h && player.y < 373)
+  assert.ok(opponent.x < portrait.w && player.x < portrait.w)
 })

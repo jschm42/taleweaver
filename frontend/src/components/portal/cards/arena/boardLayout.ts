@@ -23,6 +23,11 @@ export interface BoardLayout {
   dice: { opponent: CenteredBox; player: CenteredBox }
 }
 
+/** Upper left corner of each portrait, where the discard piles are shown. */
+export function pileCorners(layout: BoardLayout, height: number): Record<'opponent' | 'player', { x: number; y: number }> {
+  return { opponent: { x: EDGE, y: EDGE }, player: { x: EDGE, y: height - layout.portrait.h + EDGE } }
+}
+
 const CARD_RATIO = 0.67
 const EDGE = 8
 const COL_GAP = 12

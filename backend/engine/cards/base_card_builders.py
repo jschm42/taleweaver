@@ -7,6 +7,7 @@ from backend.engine.cards.models import (
     CardDefinition,
     CardKind,
     DicePrice,
+    DiscardScaling,
     EffectType,
     Rarity,
     TargetType,
@@ -26,6 +27,7 @@ def ability(
     die_exact: int | None = None,
     pair: bool = False,
     dice: int | None = None,
+    per_discard: DiscardScaling | None = None,
 ) -> AbilityBlock:
     return AbilityBlock(
         trigger=trigger,
@@ -37,6 +39,7 @@ def ability(
         die_exact=die_exact,
         pair=pair,
         dice_cost=dice,
+        per_discard=per_discard,
     )
 
 

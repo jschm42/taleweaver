@@ -9,10 +9,11 @@ const transpile = (util, name) => {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   }).outputText
   const file = new URL(`./${name}`, import.meta.url)
-  writeFileSync(file, js.replace('@/utils/cardGlossary', './__temp_rulesGlossary.mjs'))
+  writeFileSync(file, js.replace('@/utils/cardGlossary', './__temp_rulesGlossary.mjs').replace('@/utils/discardScaling', './__temp_rulesScaling.mjs'))
   after(() => { try { unlinkSync(file) } catch { /* best-effort cleanup */ } })
   return file
 }
+transpile('discardScaling', '__temp_rulesScaling.mjs')
 transpile('cardGlossary', '__temp_rulesGlossary.mjs')
 const tempFile = transpile('cardRulesClient', '__temp_cardRulesClient.mjs')
 const { renderCardRulesText, evaluateCardBudget, shortDicePrice } = await import(tempFile.href)
@@ -106,4 +107,15 @@ test('a growing fighter reads and costs the same as on the server', () => {
   }
   assert.equal(renderCardRulesText(golem), 'Wall 1. Each sacrificed die: +1 Wall.')
   assert.equal(evaluateCardBudget(golem).used, 10.9)
+})
+
+test('a discard pile scales the rules text and the budget like the backend', () => {
+  const trick = (per_discard) => ({
+    kind: 'TRICK', cost: 2, might: null, endurance: null, duration: null, rarity: 'COMMON', keywords: [],
+    abilities: [{ trigger: 'ON_PLAY', effect: 'DAMAGE', target: 'ENEMY_FIGHTER', amount: 1, per_discard }],
+  })
+  const scaled = trick({ pile: 'OWN', cards: 2 })
+  assert.equal(renderCardRulesText(scaled), 'When played: deal 1 damage to an enemy fighter for every 2 cards in your discard pile.')
+  const base = evaluateCardBudget(trick(null))
+  assert.equal(evaluateCardBudget(scaled).used, 2 * base.used)
 })

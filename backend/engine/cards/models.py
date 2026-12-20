@@ -93,6 +93,22 @@ class TargetType(StrEnum):
     ASSIGNED_DIE = "ASSIGNED_DIE"
 
 
+class DiscardPile(StrEnum):
+    OWN = "OWN"
+    ENEMY = "ENEMY"
+
+
+# Only the amount of these effects can depend on a discard pile.
+SCALABLE_EFFECTS = {
+    EffectType.DAMAGE,
+    EffectType.HEAL,
+    EffectType.DRAW,
+    EffectType.EMBER,
+    EffectType.MIGHT_MOD,
+}
+MAX_DISCARD_STEP = 5
+
+
 class RulesVariant(StrEnum):
     STANDARD = "standard"
     QUICK = "quick"
@@ -176,6 +192,13 @@ def standard_die(sides: DieSides = 6, die_id: Optional[str] = None) -> DieDefini
     )
 
 
+class DiscardScaling(BaseModel):
+    """The amount counts once for every ``cards`` cards in one of the discard piles."""
+
+    pile: DiscardPile = DiscardPile.OWN
+    cards: int = Field(default=1, ge=1, le=MAX_DISCARD_STEP)
+
+
 class AbilityBlock(BaseModel):
     """A fixed, data-driven effect building block attached to a card."""
 
@@ -189,6 +212,13 @@ class AbilityBlock(BaseModel):
     pair: bool = False
     # ON_SACRIFICE only: how many rolled dice the fighter's owner gives up for the effect.
     dice_cost: Optional[int] = Field(default=None, ge=1, le=MAX_SACRIFICE_DICE)
+    per_discard: Optional[DiscardScaling] = None
+
+    @model_validator(mode="after")
+    def _check_scaling(self) -> AbilityBlock:
+        if self.effect not in SCALABLE_EFFECTS:
+            self.per_discard = None
+        return self
 
     @model_validator(mode="after")
     def _check_dice_cost(self) -> AbilityBlock:

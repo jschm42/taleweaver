@@ -2,8 +2,9 @@
 import { computed } from 'vue'
 import type { CSSProperties } from 'vue'
 import type { CardDefinition } from '@/types/cards'
-import { describeAbility, describeKeywords } from '@/utils/cardGlossary'
+import { describeAbility, describeKeywords, describeScaledNow } from '@/utils/cardGlossary'
 import { renderDicePrice } from '@/utils/cardRulesClient'
+import type { PileSizes } from '@/utils/discardScaling'
 import { innerRarityFrame, RARITY_HAND_BORDER } from '@/utils/duelCardFrame'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import type { TalewyrdFighterData } from './arena/types'
@@ -13,6 +14,8 @@ const props = defineProps<{
   card: CardDefinition
   fighter: TalewyrdFighterData | null
   position: CSSProperties
+  /** Both discard piles as the card's owner sees them, for abilities that count them. */
+  piles: PileSizes
 }>()
 
 const artUrl = computed(() => {
@@ -26,6 +29,12 @@ const keywords = computed(() => describeKeywords([...props.card.keywords, ...(pr
 const effectText = computed(() => {
   if (!props.fighter || keywords.value.length === 0) return props.card.rules_text
   return props.card.abilities.map((ability) => describeAbility(ability).description).join(' ')
+})
+
+const scaledNow = computed(() => {
+  // A fighter in play has its entry effect behind it.
+  const open = props.card.abilities.filter((ability) => !props.fighter || ability.trigger !== 'ON_PLAY')
+  return describeScaledNow(open, props.piles).join('; ')
 })
 
 const statsLine = computed(() => {
@@ -82,6 +91,7 @@ const statsLine = computed(() => {
         >
           {{ effectText }}
         </p>
+        <p v-if="scaledNow" class="text-[11px] font-semibold text-amber-200">Now: {{ scaledNow }}.</p>
         <p class="text-[10px] text-slate-400 pt-1 border-t border-white/10">
           {{ fighter ? 'Click enemy or right-click any card for details' : 'Right-click for details' }}
         </p>

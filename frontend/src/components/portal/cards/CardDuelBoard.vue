@@ -18,6 +18,8 @@ import DuelChronicle from './DuelChronicle.vue'
 import DuelCardDetailModal from './DuelCardDetailModal.vue'
 import DuelCardHoverPreview from './DuelCardHoverPreview.vue'
 import DuelDiceTray from './DuelDiceTray.vue'
+import DuelDiscardButton from './DuelDiscardButton.vue'
+import DuelDiscardModal from './DuelDiscardModal.vue'
 import DuelHand from './DuelHand.vue'
 import DuelMoveBar from './DuelMoveBar.vue'
 import DuelSacrificeBar from './DuelSacrificeBar.vue'
@@ -56,7 +58,14 @@ const chronicleCollapsed = ref(readChronicleCollapsed())
 const hoverInfo = ref<{ fighter: TalewyrdFighterData; x: number; y: number } | null>(null)
 const inspected = ref<{ card: CardDefinition; fighter: FighterInstance | null } | null>(null)
 
+const shownPile = ref<DuelSide | null>(null)
+
 const match = computed(() => props.duel.match)
+const pileSizes = computed(() => ({ own: match.value.you.discard_count, enemy: match.value.opponent.discard_count }))
+const hoverPiles = computed(() => {
+  const { own, enemy } = pileSizes.value
+  return hoverInfo.value?.fighter.side === 'opponent' ? { own: enemy, enemy: own } : { own, enemy }
+})
 const move = useDuelMove(() => props.duel, (action) => emit('action', action))
 const { pending: pendingMove, step: moveStep, places: movePlaces } = move
 const isFinished = computed(() => match.value.phase === 'finished')
@@ -294,6 +303,12 @@ async function concede(): Promise<void> {
           @hover="onArenaHover"
           @inspect="inspectFighter"
         >
+          <template #opponent-pile>
+            <DuelDiscardButton :label="`Discard pile of ${duel.opponent_name}`" :count="pileSizes.enemy" @open="shownPile = 'opponent'" />
+          </template>
+          <template #player-pile>
+            <DuelDiscardButton label="Your discard pile" :count="pileSizes.own" @open="shownPile = 'player'" />
+          </template>
           <template #opponent-dice="box">
             <DuelDiceTray v-bind="box" :label="`Dice of ${duel.opponent_name}`" :dice="opponentDice" />
           </template>
@@ -411,6 +426,7 @@ async function concede(): Promise<void> {
           :playable="playable"
           :locked="locked"
           :selected-index="pendingMove?.handIndex ?? null"
+          :piles="pileSizes"
           @select="selectHandCard"
           @inspect="inspected = { card: $event, fighter: null }"
         />
@@ -440,7 +456,17 @@ async function concede(): Promise<void> {
       v-if="hoverInfo && hoverCardDef"
       :card="hoverCardDef"
       :fighter="hoverInfo.fighter"
+      :piles="hoverPiles"
       :position="{ left: `${hoverInfo.x}px`, top: `${hoverInfo.y}px` }"
+    />
+
+    <DuelDiscardModal
+      v-if="shownPile"
+      :title="shownPile === 'player' ? 'Your discard pile' : `Discard pile of ${duel.opponent_name}`"
+      :card-ids="(shownPile === 'player' ? match.you : match.opponent).discard ?? []"
+      :catalog="match.card_catalog"
+      @close="shownPile = null"
+      @inspect="(card) => { shownPile = null; inspected = { card, fighter: null } }"
     />
 
     <DuelCardDetailModal

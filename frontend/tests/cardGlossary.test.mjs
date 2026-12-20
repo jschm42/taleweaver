@@ -3,14 +3,42 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, unlinkSync } from 'node:fs'
 import ts from 'typescript'
 
-const source = readFileSync(new URL('../src/utils/cardGlossary.ts', import.meta.url), 'utf8')
-const js = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText
-const tempFile = new URL('./__temp_cardGlossary.mjs', import.meta.url)
-writeFileSync(tempFile, js)
-after(() => { try { unlinkSync(tempFile) } catch { /* best-effort cleanup */ } })
-const { describeKeyword, describeKeywords, describeAbility } = await import(tempFile.href)
+const transpile = (util, name) => {
+  const source = readFileSync(new URL(`../src/utils/${util}.ts`, import.meta.url), 'utf8')
+  const js = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText
+  const file = new URL(`./${name}`, import.meta.url)
+  writeFileSync(file, js.replace('@/utils/discardScaling', './__temp_glossaryScaling.mjs'))
+  after(() => { try { unlinkSync(file) } catch { /* best-effort cleanup */ } })
+  return file
+}
+transpile('discardScaling', '__temp_glossaryScaling.mjs')
+const tempFile = transpile('cardGlossary', '__temp_cardGlossary.mjs')
+const { describeKeyword, describeKeywords, describeAbility, describeScaledNow, isGrowth } = await import(tempFile.href)
+
+const LAST_RITES = { trigger: 'ON_PLAY', effect: 'DAMAGE', target: 'ENEMY_FIGHTER', amount: 1, per_discard: { pile: 'OWN', cards: 1 } }
+const CROW = { trigger: 'ON_PLAY', effect: 'DAMAGE', target: 'ENEMY_VITALITY', amount: 1, per_discard: { pile: 'ENEMY', cards: 3 } }
+
+test('an ability that counts a discard pile says so', () => {
+  const item = describeAbility(LAST_RITES)
+  assert.match(item.description, /deal 1 damage to an enemy fighter for every card in your discard pile/i)
+  assert.match(item.details.join(' '), /counts the pile at that moment/i)
+  assert.match(describeAbility(CROW).description, /for every 3 cards in your opponent's discard pile/i)
+})
+
+test('describeScaledNow gives the worth at the current pile sizes', () => {
+  assert.deepEqual(describeScaledNow([LAST_RITES], { own: 4, enemy: 0 }), ['deal 4 damage to an enemy fighter'])
+  assert.match(describeScaledNow([CROW], { own: 9, enemy: 8 })[0], /^deal 2 damage/)
+  assert.match(describeScaledNow([CROW], { own: 9, enemy: 2 })[0], /^nothing/)
+  assert.deepEqual(describeScaledNow([{ ...LAST_RITES, per_discard: null }], { own: 4, enemy: 4 }), [])
+})
+
+test('a sacrifice ability that counts a pile is not a growing value', () => {
+  const growth = { trigger: 'ON_SACRIFICE', effect: 'MIGHT_MOD', target: 'SELF', amount: 1, dice_cost: 1 }
+  assert.equal(isGrowth(growth), true)
+  assert.equal(isGrowth({ ...growth, per_discard: { pile: 'OWN', cards: 2 } }), false)
+})
 
 test('describeKeyword explains standard and valued keywords case-insensitively', () => {
   const tough = describeKeyword('TOUGH:2')

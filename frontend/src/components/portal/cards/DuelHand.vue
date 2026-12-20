@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { Dices, Flame, Info } from 'lucide-vue-next'
 import type { CardDefinition } from '@/types/cards'
 import { renderDicePrice, shortDicePrice } from '@/utils/cardRulesClient'
+import type { PileSizes } from '@/utils/discardScaling'
 import { innerRarityFrame, RARITY_HAND_BORDER } from '@/utils/duelCardFrame'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import DuelCardHoverPreview from './DuelCardHoverPreview.vue'
@@ -17,6 +18,7 @@ const props = defineProps<{
   playable: number[]
   locked: boolean
   selectedIndex: number | null
+  piles: PileSizes
 }>()
 
 const emit = defineEmits<{
@@ -142,6 +144,7 @@ function inspect(card: CardDefinition): void {
       v-if="hover"
       :card="hover.card"
       :fighter="null"
+      :piles="piles"
       :position="{ left: `${hover.left}px`, bottom: `${hover.bottom}px` }"
     />
   </div>

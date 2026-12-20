@@ -11,7 +11,7 @@ import { remarkSpeaker, speakDuelLine, type DuelSpeaker } from '@/utils/duelSpee
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import type { DuelLogEntry, DuelSide, DuelView, FighterInstance, RolledDie } from '@/types/cards'
 import { applyArenaStyle } from './arenaStyle'
-import { boardLayout, type BoardLayout, type CenteredBox } from './boardLayout'
+import { boardLayout, pileCorners, type BoardLayout, type CenteredBox } from './boardLayout'
 import { TalewyrdBoardRenderer } from './TalewyrdBoardRenderer'
 import { TalewyrdEventPlayer, type FighterSpeaker } from './TalewyrdEventPlayer'
 import type { BoardTarget, TalewyrdBoardSnapshot, TalewyrdFighterData } from './types'
@@ -41,6 +41,7 @@ const host = ref<HTMLElement | null>(null)
 const failed = ref(false)
 const bubble = ref<{ name: string; tags: string[]; line: string; x: number; y: number } | null>(null)
 const diceBoxes = ref<BoardLayout['dice'] | null>(null)
+const piles = ref<ReturnType<typeof pileCorners> | null>(null)
 const sounds = new CombatSounds()
 
 let renderer: TalewyrdBoardRenderer | null = null
@@ -50,8 +51,9 @@ let seenCount = 0
 let playing = false
 const queue: DuelLogEntry[] = []
 
-function placeDice({ dice }: BoardLayout): void {
-  diceBoxes.value = dice
+function placeWidgets(layout: BoardLayout): void {
+  diceBoxes.value = layout.dice
+  piles.value = pileCorners(layout, host.value?.clientHeight ?? 0)
 }
 
 function boxStyle({ x, y, w, h }: CenteredBox): Record<string, string> {
@@ -280,15 +282,15 @@ onMounted(async () => {
   renderer = new TalewyrdBoardRenderer()
   renderer.onPathClick = (side, path) => emit('pathClick', side, path)
   renderer.onHover = (fighter, event) => emit('hover', fighter, event)
-  renderer.onLayout = placeDice
+  renderer.onLayout = placeWidgets
   renderer.onInspect = (fighter) => emit('inspect', fighter)
   try {
     if (!host.value || !(await renderer.init(host.value, font))) return
   } catch (err) {
     console.warn('PixiJS Talewyrd arena unavailable', err)
     failed.value = true
-    // The dice are still needed to play without the animated board.
-    if (host.value) placeDice(boardLayout(host.value.clientWidth, host.value.clientHeight))
+    // Dice and piles are still needed to play without the animated board.
+    if (host.value) placeWidgets(boardLayout(host.value.clientWidth, host.value.clientHeight))
     onLogChange()
     return
   }
@@ -336,6 +338,14 @@ onBeforeUnmount(() => {
       </div>
       <div class="absolute z-[1] pointer-events-none" :style="boxStyle(diceBoxes.player)">
         <slot name="player-dice" :width="diceBoxes.player.w" :height="diceBoxes.player.h" />
+      </div>
+    </template>
+    <template v-if="piles">
+      <div class="absolute z-[1]" :style="{ left: `${piles.opponent.x}px`, top: `${piles.opponent.y}px` }">
+        <slot name="opponent-pile" />
+      </div>
+      <div class="absolute z-[1]" :style="{ left: `${piles.player.x}px`, top: `${piles.player.y}px` }">
+        <slot name="player-pile" />
       </div>
     </template>
     <Transition name="tw-combat-bubble">

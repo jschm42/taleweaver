@@ -84,7 +84,9 @@ Decks carry **no dice**; those are chosen per duel and are the same for both sid
 ### Ability blocks
 
 `{"trigger", "effect", "target", "amount"}` plus optional `die_min` / `die_exact`, `pair`,
-`keyword` (for `GRANT_KEYWORD`) and `dice_cost` (for `ON_SACRIFICE`).
+`keyword` (for `GRANT_KEYWORD`), `dice_cost` (for `ON_SACRIFICE`) and `per_discard`
+(`{"pile": "OWN" | "ENEMY", "cards": 1-5}`, for `DAMAGE`, `HEAL`, `DRAW`, `EMBER` and `MIGHT_MOD`): the
+amount counts once for every set of `cards` cards in that discard pile when the effect fires.
 
 | Trigger | Works on | Notes |
 | --- | --- | --- |
@@ -122,6 +124,9 @@ there. `check` reports every block that can never have an effect.
   `THORNS:N` / `WALL:N` takes any number of dice per round and keeps the bonus. Use an amount of 1 and
   leave the fighter a little weak at the start. `WALL` (every hit deals N less, at least 1 gets through)
   is worth much more than `TOUGH` (first hit of a round only); more than 2 on the card is too much.
+- **Discard pile:** use amount 1 with `per_discard`, and 1 to 3 cards per step. A pile holds about 4 cards
+  in the middle of a duel, up to 10 late; early on the effect does nothing, so the card needs a body or a
+  low price. Pair it with cheap tricks and fighters that fall soon. A trick does not count itself.
 - **Dice are a second currency.** Each die strengthens an attack (half the roll is added), fires an ability, pays for a
   sacrifice or becomes 1 Ember, and does only one of these. Sacrifices compete with attacks, so their
   effect must be worth the attacks the player gives up.

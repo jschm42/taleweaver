@@ -6,6 +6,7 @@ import random
 from collections.abc import Callable
 from typing import Optional
 
+from backend.engine.cards.discard_scaling import scaled_amount
 from backend.engine.cards.growth import add_keyword, reduce_hit
 from backend.engine.cards.models import (
     EMPTY_DECK_PENALTY,
@@ -605,7 +606,16 @@ def execute_ability(
     twin_source: bool = False,
 ) -> None:
     """Execute one ability block, doubling ``amount`` when Twin and a pair is active."""
-    amount = ability.amount
+    amount = scaled_amount(state, caster, ability)
+    if ability.per_discard is not None and amount == 0:
+        append_log(
+            state,
+            "fizzle",
+            "Nothing happens: too few cards in the discard pile.",
+            caster,
+            meta={"side": caster.value},
+        )
+        return
     if twin_source and has_pair(state.players[caster].rolled_dice):
         amount *= 2
     handler = EFFECT_HANDLERS[ability.effect]

@@ -126,8 +126,9 @@ def card_hash(card: CardDefinition, image_digest: Optional[str]) -> str:
     if content.get("dice_price") is None:
         content.pop("dice_price", None)
     for ability in content["abilities"]:
-        if ability.get("dice_cost") is None:
-            ability.pop("dice_cost", None)
+        for key in ("dice_cost", "per_discard"):
+            if ability.get(key) is None:
+                ability.pop(key, None)
     return _hash([content, image_digest])
 
 

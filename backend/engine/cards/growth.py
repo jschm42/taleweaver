@@ -20,7 +20,7 @@ def is_growth(ability: AbilityBlock) -> bool:
     """One die for a permanent bonus of the fighter itself; may be used once per unused die."""
     if ability.trigger is not Trigger.ON_SACRIFICE or ability.dice_cost != 1:
         return False
-    if ability.target is not TargetType.SELF:
+    if ability.target is not TargetType.SELF or ability.per_discard is not None:
         return False
     if ability.effect is EffectType.MIGHT_MOD:
         return ability.amount > 0

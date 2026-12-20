@@ -63,6 +63,10 @@ Some fighters have an ability that costs **1 to 3 dice** instead of Ember (`trig
 
 A sacrifice ability that takes **1 die** and gives only its own fighter Thorns, Wall or Might is *growth* (`engine/cards/growth.py`, rules text "Each sacrificed die: +1 Wall."). It is not bound to one sacrifice per round: every unused die may go in, one after the other, and it does not use up the fighter's sacrifice of the round. The bonus stays until the fighter leaves its path; *Echo* brings it back without. Thorns and Wall add up, also when a trick grants them. There is no Might keyword, because Might already is a number on the card. Base cards: Bramble Ward (Thorns), Mortar Golem (Wall), Pip Eater (Might) and the trick Crown of Briars (Thorns 2 for an ally), `base_set_growth.py`.
 
+### Effects that count a discard pile
+
+The amount of damage, healing, card draw, Ember or a Might bonus can depend on a discard pile (`per_discard: {"pile": "OWN", "cards": 2}`, `engine/cards/discard_scaling.py`): it counts once for every full set of `cards` (1 to 5) cards in the own or the opponent's (`ENEMY`) pile, rules text "... for every 2 cards in your discard pile". The pile is read when the effect fires and the result stays as it is, so a fighter does not grow with the pile afterwards. Played tricks, fallen fighters and expired seals go to the pile; a trick lands there only after its own effect and does not count itself. With too few cards nothing happens. The point budget assumes a pile of 4 cards. Such an ability never counts as growth. Base cards (`base_set_discard.py`): Grave Tender and Ossuary Giant (Might from the own pile), Carrion Crow (damage from the opponent's pile) and the trick Last Rites.
+
 ### Keywords (starter set)
 
 | Keyword | Effect |
@@ -116,7 +120,7 @@ A sacrifice ability that takes **1 die** and gives only its own fighter Thorns, 
 }
 ```
 
-- **Effects are fixed building blocks:** `trigger` (played, die assigned, attack, falls, turn start, turn end, star rolled, dice sacrificed), `effect` (damage, heal, draw, Ember, reroll, die +/-, Might +/-, grant keyword, return to hand), `target`, `amount`, optional die condition (`die_min`, `die_exact`, `pair`), `dice_cost` for sacrifices. `dice_price` (`{"count": 2, "die_exact": 6}`) belongs to the card, not to a block. No free Python, so cards stay safe, checkable, scorable by the AI and easy to generate. Per-card scripts (sandboxed like `tw`) come in K6 at the earliest.
+- **Effects are fixed building blocks:** `trigger` (played, die assigned, attack, falls, turn start, turn end, star rolled, dice sacrificed), `effect` (damage, heal, draw, Ember, reroll, die +/-, Might +/-, grant keyword, return to hand), `target`, `amount`, optional die condition (`die_min`, `die_exact`, `pair`), `dice_cost` for sacrifices, `per_discard` for amounts that count a discard pile. `dice_price` (`{"count": 2, "die_exact": 6}`) belongs to the card, not to a block. No free Python, so cards stay safe, checkable, scorable by the AI and easy to generate. Per-card scripts (sandboxed like `tw`) come in K6 at the earliest.
 - **Rules text** is built from the blocks and translated; authors only write name and flavor freely.
 - **Card sets:** definitions live in sets. A server base set ("Talewyrd Core") gives a starting pool and starter decks; players have their own cards in "My cards" (optionally grouped into sets); adventures get their own sets later (`AdventureTemplate.card_sets`, JSON like `cutscenes`).
 
@@ -199,7 +203,7 @@ The player picks one of the designs of the game view (`SKINS` in `skins/skinRegi
 
 - Matches live in their own table `card_duels` (owner, state JSON with seed, result), endpoints under `/api/duels` with an owner check. A running match can be resumed.
 - A `DuelRunner` in `backend/engine/cards/` runs a match independently of the `GameTurnManager`. In adventures the `CardMatchManager` later wraps the same runner and only adds session concerns (stakes, clock, triggers, checkpoints).
-- The board is its own component (`CardDuelBoard.vue`), embedded by the portal's duel screen (`TalewyrdDuelScreen.vue`) and later by the in-game dialog. The lobby lives in `components/portal/cards/lobby/` (`TalewyrdLobby.vue`, state in `useDuelLobby.ts`). Hovering a fighter in the arena or a card in the own hand shows an enlarged preview with values, keyword explanations and rules text (`DuelCardHoverPreview.vue`).
+- The board is its own component (`CardDuelBoard.vue`), embedded by the portal's duel screen (`TalewyrdDuelScreen.vue`) and later by the in-game dialog. The lobby lives in `components/portal/cards/lobby/` (`TalewyrdLobby.vue`, state in `useDuelLobby.ts`). Hovering a fighter in the arena or a card in the own hand shows an enlarged preview with values, keyword explanations and rules text (`DuelCardHoverPreview.vue`), and for effects that count a discard pile what they are worth right now. A button at the corner of each portrait shows the size of that side's discard pile and opens it (`DuelDiscardButton.vue`, `DuelDiscardModal.vue`); both piles are public (`discard` in the match view, the latest card last).
 - Opponent lines as in section 6: small model with fallback lines, personality from the character sheet.
 - Small statistics per opponent character (wins, losses) and per deck; they also help with balancing.
 - **Experimental:** the lobby, "My cards" and "My decks" are marked "Experimental" with a short note: rules, cards and the deck format may still change, and saved decks and matches may be reset. A server setting hides the feature for all players while it is experimental.
@@ -271,7 +275,7 @@ Project rules that apply (`.claude/rules/`): paths only through `backend.utils.p
 
 Effort S/M/L. K1 to K3 stay outside adventures and are experimental; K4 to K6 bring the game into adventures, only once the portal duel works well.
 
-1. **K1 Rules core (L):** `engine/cards/` with state, turn sequence, effect blocks, deck check, balancing budget, `DuelRunner` and a deterministic AI with three skill levels; a base set (62 cards by now) and a few starter decks. Tests and a simulator (AI vs AI, win rates per deck); no UI yet.
+1. **K1 Rules core (L):** `engine/cards/` with state, turn sequence, effect blocks, deck check, balancing budget, `DuelRunner` and a deterministic AI with three skill levels; a base set (66 cards by now) and a few starter decks. Tests and a simulator (AI vs AI, win rates per deck); no UI yet.
 2. **K2 Portal duel (L):** "My cards" with grid, filters and details, "My decks" in a simple form (build by hand from the base set, check, save), `card_duels` and `/api/duels`, the duel page with deck and opponent choice from "My characters", `CardDuelBoard.vue`, opponent lines, statistics, experimental badge and server switch.
 3. **K3 Generate and design decks (L):** own cards in "My cards" (duplicate, edit, generate single cards, `.cardz` import and export), deck generation with the small model, card art in a chosen style as a background job, `.deckz` export and import.
 4. **K4 Matches in adventures (L):** item types `CARD` / `CARD_PACK` / `DIE`, card binder, `card_player` block, `/card_challenge`, `CardMatchManager` around the `DuelRunner`, in-game dialog with the same board, result card, stakes, checkpoints.
@@ -282,9 +286,8 @@ Effort S/M/L. K1 to K3 stay outside adventures and are experimental; K4 to K6 br
 
 Suggested order. Each step is simulated against all starter decks before the next one starts.
 
-1. **Discard pile cards (S).** Strength from the number of cards in the own or the opponent's discard pile. The pile already exists in the match state (`discard`); it needs a view on the board and an amount source in the effect blocks.
-2. **Reactions (M).** Triggers when a fighter is healed or damaged, e.g. to grow stronger. Needs a limit per round, so that two cards cannot feed each other forever.
-3. **Enchantments (L).** Three slots per side beside the paths, lasting or permanent. Dice are laid on them and their faces and number decide the effect (three sixes destroy an enemy fighter, two fives deal 3 damage to all enemy fighters). Seals are the starting point: they already stay in play and would move into these slots. Comes with cards that destroy enchantments.
+1. **Reactions (M).** Triggers when a fighter is healed or damaged, e.g. to grow stronger. Needs a limit per round, so that two cards cannot feed each other forever.
+2. **Enchantments (L).** Three slots per side beside the paths, lasting or permanent. Dice are laid on them and their faces and number decide the effect (three sixes destroy an enemy fighter, two fives deal 3 damage to all enemy fighters). Seals are the starting point: they already stay in play and would move into these slots. Comes with cards that destroy enchantments.
 
 Later, after K6: player-vs-player matches with library decks.
 

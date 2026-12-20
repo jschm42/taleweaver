@@ -26,6 +26,13 @@ export interface AbilityBlock {
   pair?: boolean
   /** ON_SACRIFICE only: how many rolled dice the ability costs. */
   dice_cost?: number | null
+  /** The amount counts once for every `cards` cards in a discard pile. */
+  per_discard?: DiscardScaling | null
+}
+
+export interface DiscardScaling {
+  pile: 'OWN' | 'ENEMY'
+  cards: number
 }
 
 /** Rolled dice a card costs on top of its Ember; without a condition any faces will do. */
@@ -214,6 +221,8 @@ export interface PublicPlayerMatchState {
   deck_count: number
   hand_count: number
   discard_count: number
+  /** Card ids, the latest last. Duels read before this field existed have none. */
+  discard?: string[]
   hand: CardDefinition[]
   paths: (FighterInstance | null)[]
   seals: SealInstance[]

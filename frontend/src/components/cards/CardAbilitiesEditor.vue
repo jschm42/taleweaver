@@ -12,7 +12,9 @@ import {
   VALUED_KEYWORDS,
   parseKeywordTag,
 } from '@/utils/cardRulesClient'
+import { SCALABLE_EFFECTS } from '@/utils/discardScaling'
 import CardAbilityBadge from '@/components/cards/CardAbilityBadge.vue'
+import CardAbilityScaling from '@/components/cards/CardAbilityScaling.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiField from '@/components/ui/UiField.vue'
@@ -120,10 +122,11 @@ function onEffectChange(index: number, nextEffect: string | number | null): void
   const current = abilities.value[index]
   if (!current) return
   if (effect === 'GRANT_KEYWORD') {
-    patchAbility(index, { effect, keyword: current.keyword || 'SWIFT' })
+    patchAbility(index, { effect, keyword: current.keyword || 'SWIFT', per_discard: null })
     return
   }
-  patchAbility(index, { effect, keyword: null })
+  const perDiscard = SCALABLE_EFFECTS.has(effect) ? current.per_discard : null
+  patchAbility(index, { effect, keyword: null, per_discard: perDiscard })
 }
 
 function grantKey(ab: AbilityBlock): string {
@@ -316,6 +319,12 @@ function optionalNumber(raw: string | number | null): number | null {
               @update:model-value="(val) => onGrantValChange(idx, val)"
             />
           </UiField>
+          <CardAbilityScaling
+            v-if="SCALABLE_EFFECTS.has(ab.effect)"
+            :model-value="ab.per_discard ?? null"
+            :disabled="disabled"
+            @update:model-value="(val) => patchAbility(idx, { per_discard: val })"
+          />
           <UiField v-if="ab.trigger === 'ON_SACRIFICE'" label="Dice to sacrifice">
             <UiSelect
               :model-value="ab.dice_cost ?? 1"

@@ -1,6 +1,7 @@
 /** Player-facing glossary and hover descriptions for Talewyrd keywords and abilities. */
 
 import type { AbilityBlock } from '@/types/cards'
+import { abilityNow, scalingText, type PileSizes } from '@/utils/discardScaling'
 
 export interface KeywordInfo {
   key: string
@@ -72,7 +73,7 @@ const VALUED_KEYWORDS: Record<string, (value: number) => string> = {
 
 /** One die for a lasting bonus of the fighter itself; may be repeated with every unused die. */
 export function isGrowth(ab: AbilityBlock): boolean {
-  if (ab.trigger !== 'ON_SACRIFICE' || (ab.dice_cost ?? 1) !== 1 || ab.target !== 'SELF') return false
+  if (ab.per_discard || ab.trigger !== 'ON_SACRIFICE' || (ab.dice_cost ?? 1) !== 1 || ab.target !== 'SELF') return false
   if (ab.effect === 'MIGHT_MOD') return ab.amount > 0
   return ab.effect === 'GRANT_KEYWORD' && /^(THORNS|WALL)\b/i.test(ab.keyword ?? '')
 }
@@ -276,6 +277,14 @@ function buildTagPrefix(ab: AbilityBlock, shortTrigger: string): string {
   return shortTrigger
 }
 
+/** What the abilities that depend on a discard pile would do right now. */
+export function describeScaledNow(abilities: AbilityBlock[], piles: PileSizes): string[] {
+  return abilities
+    .filter((ability) => ability.per_discard)
+    .map((ability) => abilityNow(ability, piles))
+    .map((ability) => (ability.amount === 0 ? 'nothing, the pile is too small' : formatEffect(ability)))
+}
+
 export function describeAbility(ab: AbilityBlock): AbilityInfo {
   if (isGrowth(ab)) {
     return {
@@ -295,8 +304,8 @@ export function describeAbility(ab: AbilityBlock): AbilityInfo {
     timing: 'Triggers according to card rules.',
   }
   const condition = formatConditionPhrase(ab)
-  const effectText = formatEffect(ab)
-  const shortEffect = formatShortEffect(ab)
+  const effectText = formatEffect(ab) + scalingText(ab.per_discard)
+  const shortEffect = formatShortEffect(ab) + (ab.per_discard ? ' × discards' : '')
   const dice = triggerKey === 'ON_SACRIFICE' ? (ab.dice_cost ?? 1) : 0
   const prefix = dice > 0 ? `Sacrifice ${dice}` : buildTagPrefix(ab, trigger.short)
   const tag = `${prefix}: ${shortEffect}`
@@ -309,6 +318,7 @@ export function describeAbility(ab: AbilityBlock): AbilityInfo {
       : `${dice > 0 ? `Sacrifice ${dice} ${dice === 1 ? 'die' : 'dice'}` : trigger.label}: ${effectText}.`
 
   const details = [trigger.timing, ...buildConditionDetails(ab)]
+  if (ab.per_discard) details.push('Counts the pile at that moment. A trick lands there only after its effect.')
   if (ab.effect.toUpperCase() === 'GRANT_KEYWORD' && ab.keyword) {
     const kw = describeKeyword(ab.keyword)
     details.push(`${kw.label}: ${kw.description}`)

@@ -9,6 +9,7 @@ import type {
   DicePrice,
 } from '@/types/cards'
 import { growthText, isGrowth } from '@/utils/cardGlossary'
+import { scalingText, typicalFactor } from '@/utils/discardScaling'
 
 export interface SelectOptionItem {
   value: string
@@ -255,7 +256,7 @@ export function renderCardRulesText(
   }
   for (const ab of card.abilities) {
     const cond = formatCondition(ab)
-    const effect = formatEffect(ab)
+    const effect = formatEffect(ab) + scalingText(ab.per_discard)
     if (ab.trigger === 'ON_DIE_ASSIGNED' && cond) {
       sentences.push(`${cond.charAt(0).toUpperCase() + cond.slice(1)}: ${effect}.`)
       continue
@@ -287,7 +288,7 @@ function abilityCost(ab: AbilityBlock): number {
   const plain = ab.effect === 'REROLL' ? unit : unit * magnitude
   const base = ab.effect === 'GRANT_KEYWORD' ? grantedKeywordCost(ab) : plain
   const triggerMult = isGrowth(ab) ? GROWTH_MULT : SACRIFICE_MULT[sacrificeCost(ab)] ?? TRIGGER_MULT[ab.trigger] ?? 1.0
-  let cost = base * (TARGET_MULT[ab.target] ?? 1.0) * triggerMult
+  let cost = base * (TARGET_MULT[ab.target] ?? 1.0) * triggerMult * typicalFactor(ab.per_discard)
   if (ab.die_min != null && ab.die_min >= 4) {
     cost *= 0.85 - (ab.die_min - 4) * 0.08
   }

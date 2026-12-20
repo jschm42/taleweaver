@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from backend.engine.cards.card_content import sacrifice_problem
 from backend.engine.cards.models import (
+    MAX_DISCARD_STEP,
     MAX_EMBER,
     MAX_SACRIFICE_DICE,
     VALUED_KEYWORDS,
@@ -17,6 +18,8 @@ from backend.engine.cards.models import (
     CardDefinition,
     CardKind,
     DicePrice,
+    DiscardPile,
+    DiscardScaling,
     EffectType,
     Rarity,
     TargetType,
@@ -34,6 +37,15 @@ MAX_CARD_ID_LENGTH = 64
 MAX_DRAFT_KEYWORDS = 4
 MAX_DRAFT_ABILITIES = 3
 _ID_RE = re.compile(r"[^A-Z0-9]+")
+
+
+class DiscardScalingDraftSchema(BaseModel):
+    """A discard pile that sets the strength of an ability, as the small model writes it."""
+
+    pile: DiscardPile = Field(..., description="OWN or ENEMY discard pile.")
+    cards: int = Field(..., description="The amount counts once per this many cards (1-5).")
+
+    model_config = {"extra": "forbid"}
 
 
 class CardAbilityDraftSchema(BaseModel):
@@ -62,6 +74,10 @@ class CardAbilityDraftSchema(BaseModel):
     dice_cost: Optional[int] = Field(
         default=None,
         description="Required only for ON_SACRIFICE: dice given up for the effect (1-3).",
+    )
+    per_discard: Optional[DiscardScalingDraftSchema] = Field(
+        default=None,
+        description="Optional: the amount counts once per N cards in a discard pile.",
     )
 
     model_config = {"extra": "forbid"}
@@ -145,6 +161,9 @@ CARD_SYSTEM_PROMPT = (
     "sixes, or die_min). The rarer the dice, the stronger the card may be.\n"
     "Allowed ability effects: DAMAGE, HEAL, DRAW, EMBER, REROLL, DIE_MOD, MIGHT_MOD, "
     "GRANT_KEYWORD, RETURN_TO_HAND.\n"
+    "per_discard makes DAMAGE, HEAL, DRAW, EMBER or MIGHT_MOD as strong as a discard pile is high: "
+    "the amount counts once for every N cards in the OWN or ENEMY pile. A pile holds about 4 cards "
+    "in the middle of a duel, so use amount 1 and N from 1 to 3. Use it only for such a theme.\n"
     "Allowed targets: SELF, SELF_VITALITY, ENEMY_VITALITY, OPPOSITE_FIGHTER, ENEMY_FIGHTER, "
     "ALLY_FIGHTER, ALL_ENEMY_FIGHTERS, ALL_ALLY_FIGHTERS, RANDOM_ENEMY_FIGHTER, ASSIGNED_DIE.\n"
     "Balance point budget: budget = 3 + 3 * cost + (1 if LEGENDARY else 0), "
@@ -258,6 +277,12 @@ def _sanitize_keywords(raw_keywords: list[str]) -> list[str]:
     return clean
 
 
+def _sanitize_scaling(raw: Optional[DiscardScalingDraftSchema]) -> Optional[DiscardScaling]:
+    if raw is None:
+        return None
+    return DiscardScaling(pile=raw.pile, cards=_clamp(raw.cards, 1, MAX_DISCARD_STEP))
+
+
 def _sanitize_abilities(
     kind: CardKind, raw_abilities: list[CardAbilityDraftSchema]
 ) -> list[AbilityBlock]:
@@ -283,6 +308,7 @@ def _sanitize_abilities(
             die_exact=die_exact,
             pair=bool(item.pair),
             dice_cost=_clamp(item.dice_cost or 1, 1, MAX_SACRIFICE_DICE),
+            per_discard=_sanitize_scaling(item.per_discard),
         )
         problem = sacrifice_problem(kind, block)
         if problem:

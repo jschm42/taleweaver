@@ -275,6 +275,21 @@
   color: var(--tw-panel-ink);
 }
 
+/* Over the portrait picture, so it carries its own dark ground in every arena style. */
+.tw-duel-pile {
+  border: 1px solid rgb(148 163 184 / 0.5);
+  border-radius: 6px;
+  background: rgb(2 6 23 / 0.8);
+  color: #e2e8f0;
+}
+
+.tw-duel-pile:hover,
+.tw-duel-pile:focus-visible {
+  border-color: #fcd34d;
+  color: #fde68a;
+  outline: none;
+}
+
 .tw-duel-label {
   color: var(--tw-panel-muted);
   font-family: var(--tw-font-label);

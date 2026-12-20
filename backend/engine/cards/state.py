@@ -186,6 +186,7 @@ def _public_side_view(
         "deck_count": len(pstate.deck),
         "hand_count": len(pstate.hand),
         "discard_count": len(pstate.discard),
+        "discard": list(pstate.discard),
         "hand": hand_cards,
         "paths": [fighter.model_dump() if fighter else None for fighter in pstate.paths],
         "seals": [seal.model_dump() for seal in pstate.seals],
