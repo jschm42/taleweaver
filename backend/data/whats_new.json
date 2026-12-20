@@ -1,0 +1,44 @@
+[
+  {
+    "id": "2026-12-copy-npc-to-library",
+    "title": "Copy Adventure NPCs to My Characters",
+    "version": "0.9.0",
+    "date": "2026-12-20",
+    "body": "### Reuse your favorite adventure NPCs\n\nIn the **World Editor**, open any NPC's context menu (tile or table view) and choose **Copy to My characters** to add it to your personal library—including its portrait, bio, role, voice, vitals, and attributes.\n\n[Manage Characters](/characters) · [Open Portal](/)"
+  },
+  {
+    "id": "2026-12-talewyrd-growth",
+    "title": "Talewyrd: Growth, Thorns & Wall",
+    "version": "0.9.0",
+    "date": "2026-12-20",
+    "body": "### Growing fighters and reactive defense\n\nTalewyrd fighters can now **sacrifice unused dice** to grow stronger over the course of a duel:\n\n- **Thorns** deals damage back when struck in combat.\n- **Wall** absorbs incoming hits before your Endurance drops.\n- **Might growth** permanently boosts a fighter's attack power.\n\nNew Core cards showcasing these mechanics are now available in your collection and starter decks.\n\n[Open Portal](/) · [Manage Characters](/characters)"
+  },
+  {
+    "id": "2026-12-card-designer",
+    "title": "Custom Single-Card Designer & AI Generator",
+    "version": "0.9.0",
+    "date": "2026-12-19",
+    "body": "### Design and generate your own Talewyrd cards\n\nYou can now create, duplicate, edit, and delete custom cards with:\n\n- Live card preview with instant **rules text** and **point-budget** feedback.\n- Optional **AI card draft & idea helper** to propose stats, keywords, abilities, flavor text, and an artwork prompt.\n- Built-in **author**, **version**, and **copyright** fields.\n- One-click **2:3 artwork generation** right inside the designer.\n\n[Open Portal](/)"
+  },
+  {
+    "id": "2026-12-ability-tooltips",
+    "title": "Hover Explanations for Card Abilities",
+    "version": "0.9.0",
+    "date": "2026-12-19",
+    "body": "### No more memorizing keyword tags\n\nHover over any keyword or ability badge in the **card library details** or **in-game card details** dialog to see a short rules popup explaining triggers, conditions, and effects.\n\nDuring a duel, click an enemy fighter or right-click any card to open its full details.\n\n[Open Portal](/)"
+  },
+  {
+    "id": "2026-12-talewyrd-arena",
+    "title": "PixiJS Duel Arena & Character Banter",
+    "version": "0.9.0",
+    "date": "2026-12-18",
+    "body": "### Animated tabletop duels in the portal\n\nThe Talewyrd duel board now renders on a **PixiJS v8** canvas with animated damage effects, rarity-framed full-bleed cards, corner portraits, and in-character opponent banter with optional **Auto-TTS**.\n\n- Pick both your **player character** and your **opponent** before starting a duel.\n- Open a duel from the portal lobby.\n\n[Go to Portal](/) · [Manage Characters](/characters)"
+  },
+  {
+    "id": "2026-12-batch-card-art",
+    "title": "Batch Artwork Generation & Player Music",
+    "version": "0.9.0",
+    "date": "2026-12-17",
+    "body": "### Fill missing card art in one click\n\nGenerate 2:3 fantasy illustrations in the background for an entire deck or for missing artwork on filtered cards, and customize your adventure soundtrack in **My music**.\n\n[Open My Music](/music) · [Create an Adventure](/adventures/new)"
+  }
+]

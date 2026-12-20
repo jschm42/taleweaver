@@ -213,6 +213,9 @@ node_modules/
 *.db-shm
 *.db-wal
 data/
+!backend/data/
+backend/data/*
+!backend/data/whats_new.json
 logs/
 nginx/ssl/
 scratch/

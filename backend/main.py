@@ -48,6 +48,7 @@ from backend.api.routes import (
     narrator_voices_api,
     oauth_api,
     setup_wizard_api,
+    whats_new_api,
     spa_index,
     stt_api,
     tts_api,
@@ -58,6 +59,7 @@ from backend.api.routes import (
     user_music,
     users_api,
     voice_map_api,
+    whats_new_api,
 )
 from backend.core.config import settings
 from backend.core.database import get_db, run_db_migrations
@@ -228,6 +230,7 @@ app.include_router(audio_settings_api.router, prefix="/api")
 app.include_router(config_api.router, prefix="/api")
 app.include_router(catalog_defaults_api.router, prefix="/api")
 app.include_router(setup_wizard_api.router, prefix="/api")
+app.include_router(whats_new_api.router, prefix="/api")
 app.include_router(model_discovery_api.router, prefix="/api")
 app.include_router(adventures.router, prefix="/api")
 app.include_router(avatars.router, prefix="/api")

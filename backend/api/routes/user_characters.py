@@ -19,6 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes import (
+    user_character_from_npc,
     user_character_generate,
     user_character_portrait,
     user_character_portrait_prompt,
@@ -51,6 +52,7 @@ from backend.models.user import User
 from backend.models.user_character import UserCharacter
 
 router = APIRouter(prefix="/characters", tags=["Characters"])
+router.include_router(user_character_from_npc.router)
 router.include_router(user_character_portrait.router)
 router.include_router(user_character_generate.router)
 router.include_router(user_character_portrait_prompt.router)

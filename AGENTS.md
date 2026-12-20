@@ -62,6 +62,12 @@ Welcome to the TaleWeaver workspace! This file is the entry point for every codi
    - **Settings lookup**: `t2i_settings` and `encrypted_api_keys` are stored globally on `ServerSettings` (`backend/models/server_settings.py`), not on `User` rows. When calling `MediaEngine` from a script outside FastAPI `get_current_user`, call `await apply_global_settings(db, user)` (`backend/core/global_settings.py`) before reading `user.t2i_settings` or `user.encrypted_api_keys`.
    - If `t2i_settings` or API keys are still not configured after applying global settings, stop and inform the user instead of falling back to an external generator.
 
+7. **"What's New" Dialog Entries for New Features (Mandatory)**:
+   - Whenever a new user-facing feature is added, prepend a short, clear entry to the top of `backend/data/whats_new.json` in the same task so it appears in the **What's New** dialog on login.
+   - Each entry must include a unique `id` (e.g. `YYYY-MM-<slug>`), `title`, `version` (matching the app version), `date` (`YYYY-MM-DD`), and a concise Markdown `body` (in English) summarizing the change.
+   - Include at least one internal feature link when there is a direct route (e.g. `[Manage Characters](/characters)`, `[Open Portal](/)`) using only active routes defined in `frontend/src/router/index.ts`.
+   - The dialog and API automatically display the **latest 5 entries**; keep entries newest-first and remove nothing unless requested.
+
 ---
 
 ## 1. Workspace Rules (`.claude/rules/`)

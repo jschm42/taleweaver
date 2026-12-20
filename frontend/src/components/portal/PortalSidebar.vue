@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { X, ChevronsLeft, ChevronsRight } from 'lucide-vue-next'
+import { X, ChevronsLeft, ChevronsRight, Sparkles } from 'lucide-vue-next'
+import { whatsNewState } from '@/store/whatsNew'
 
 type Section = 'templates' | 'sessions' | 'leaderboard' | 'profile'
 
@@ -15,6 +16,7 @@ const emit = defineEmits<{
   (e: 'admin'): void
   (e: 'characters'): void
   (e: 'music'): void
+  (e: 'whats-new'): void
   (e: 'about'): void
   (e: 'close-mobile'): void
 }>()
@@ -128,6 +130,40 @@ function itemClass(active: boolean): string {
     </div>
 
     <div class="p-6 pt-4 border-t border-white/5 space-y-1" :class="isCollapsed ? 'lg:px-3' : 'lg:px-5'">
+      <button
+        type="button"
+        @click="emit('whats-new'); emit('close-mobile')"
+        class="relative w-full flex items-center gap-4 px-4 py-2.5 rounded-xl transition-all"
+        :class="[
+          whatsNewState.hasUnread
+            ? 'text-aether-primary hover:bg-aether-primary/10'
+            : 'text-slate-400 hover:bg-white/5 hover:text-white',
+          isCollapsed ? 'lg:justify-center lg:px-0' : '',
+        ]"
+        :title="isCollapsed ? 'What\'s New' : undefined"
+        :aria-label="whatsNewState.hasUnread ? 'What\'s New (unread updates)' : 'What\'s New'"
+      >
+        <span class="relative w-5 flex items-center justify-center shrink-0">
+          <Sparkles class="w-4 h-4" />
+          <span
+            v-if="whatsNewState.hasUnread"
+            class="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-aether-primary shadow-[0_0_8px_rgba(78,222,163,0.9)] animate-pulse"
+            aria-hidden="true"
+          />
+        </span>
+        <span
+          class="flex-1 flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-widest"
+          :class="isCollapsed ? 'lg:hidden' : ''"
+        >
+          <span>What's New</span>
+          <span
+            v-if="whatsNewState.hasUnread"
+            class="rounded-full bg-aether-primary/15 border border-aether-primary/35 px-1.5 py-0.5 text-[9px] font-bold text-aether-primary"
+          >
+            New
+          </span>
+        </span>
+      </button>
       <button
         @click="emit('about'); emit('close-mobile')"
         class="w-full flex items-center gap-4 px-4 py-2.5 rounded-xl text-slate-500 hover:bg-white/5 hover:text-white transition-all"

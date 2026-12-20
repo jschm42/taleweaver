@@ -384,6 +384,7 @@ tests = [
     "test_format_upgrade.py",
     "test_hero_sources.py",
     "test_character_library.py",
+    "test_character_from_npc.py",
     "test_library_heroes.py",
     "test_character_generation.py",
     "test_premise.py",
@@ -568,4 +569,15 @@ sources = [
     "backend/services/session_inspection_service.py",
     "backend/services/telemetry_service.py",
     "backend/mcp/*",
+]
+
+[suites.whats_new]
+description = "Per-user What's New changelog endpoints"
+tests = [
+    "test_whats_new_api.py",
+]
+sources = [
+    "backend/api/routes/whats_new_api.py",
+    "backend/core/tts_preferences.py",
+    "backend/data/whats_new.json",
 ]

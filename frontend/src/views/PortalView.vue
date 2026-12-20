@@ -19,6 +19,7 @@ import PortalFooter from '@/components/portal/PortalFooter.vue'
 import ContinueRow from '@/components/portal/ContinueRow.vue'
 import PortalForgeRow from '@/components/portal/PortalForgeRow.vue'
 import { ambientAccent } from '@/store/portalAmbient'
+import { openWhatsNew } from '@/store/whatsNew'
 import {
   usePortalFilters,
   extractAvailableTones,
@@ -417,6 +418,7 @@ onUnmounted(() => {
       @admin="router.push('/admin')"
       @characters="router.push({ name: 'characters' })"
       @music="router.push({ name: 'music' })"
+      @whats-new="openWhatsNew()"
       @about="showAboutModal = true"
       @close-mobile="closeMobileSidebar"
     />

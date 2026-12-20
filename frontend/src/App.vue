@@ -1,20 +1,33 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { authState, clearAuth } from '@/store/auth'
 import { configState, refreshConfig } from '@/store/config'
+import { loadWhatsNew, resetWhatsNew } from '@/store/whatsNew'
 import { api } from '@/composables/useApi'
 import { consumeOidcCode, oidcExchangeErrorMessage } from '@/composables/useOidcExchange'
 import { isPublicRoute } from '@/router'
 import GlobalHeader from '@/components/GlobalHeader.vue'
 import SetupWizardModal from '@/components/setup-wizard/SetupWizardModal.vue'
 import UserOnboardingWizard from '@/components/onboarding/UserOnboardingWizard.vue'
+import WhatsNewModal from '@/components/common/WhatsNewModal.vue'
 import BackendStatusBanner from '@/components/common/BackendStatusBanner.vue'
 import UiDialogHost from '@/components/ui/UiDialogHost.vue'
 import UiToastHost from '@/components/ui/UiToastHost.vue'
 
 const router = useRouter()
 const route = useRoute()
+
+watch(
+  () => authState.isAuthenticated,
+  (authenticated) => {
+    if (authenticated) {
+      void loadWhatsNew({ autoOpen: true })
+    } else {
+      resetWhatsNew()
+    }
+  },
+)
 
 function updateAppHeight() {
   if (typeof window === 'undefined') return
@@ -129,6 +142,7 @@ onUnmounted(() => {
     </main>
     <SetupWizardModal />
     <UserOnboardingWizard />
+    <WhatsNewModal />
     <BackendStatusBanner />
     <UiDialogHost />
     <UiToastHost />

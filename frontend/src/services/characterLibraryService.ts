@@ -82,6 +82,12 @@ export const characterLibraryService = {
   duplicate(id: string): Promise<LibraryCharacter> {
     return call(`/${encodeURIComponent(id)}/duplicate`, { method: 'POST' })
   },
+  copyFromNpc(templateId: string, npcId: string): Promise<LibraryCharacter> {
+    return call('/from-npc', {
+      method: 'POST',
+      body: JSON.stringify({ template_id: templateId, npc_id: npcId }),
+    })
+  },
   importBundle(file: File): Promise<LibraryCharacterImport> {
     return call('/import', { method: 'POST', body: fileBody(file) })
   },

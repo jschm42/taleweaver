@@ -6,7 +6,7 @@
  * three tile sizes and a table view (`characters/`), like the Items page.
  */
 import { computed } from 'vue'
-import { Copy, Download, FileDown, ImagePlus, MapPin, Pencil, Plus, RefreshCw, Swords, Upload, UsersRound, Wand2 } from 'lucide-vue-next'
+import { Copy, Download, FileDown, ImagePlus, MapPin, Pencil, Plus, RefreshCw, Swords, Upload, UserPlus, UsersRound, Wand2 } from 'lucide-vue-next'
 import { SIZE_OPTIONS, useListState, VIEW_OPTIONS, type TileSize } from '@/composables/editor/useListState'
 import { hasAnyScript } from '@/utils/editor_utils'
 import { sectionsOf } from '@/services/sectionService'
@@ -53,6 +53,7 @@ const emit = defineEmits<{
   (e: 'open-special-attacks', npc: any): void
   (e: 'export-entity', kind: 'npc', id: string, label: string): void
   (e: 'duplicate-entity', kind: 'npc', id: string): void
+  (e: 'copy-to-library', npc: any): void
   (e: 'import-entity', kind: 'npc'): void
 }>()
 
@@ -134,6 +135,7 @@ function menuOf(npc: any): MenuItem[] {
     ...(showStats.value ? [{ label: 'Combat and specials', icon: Swords, onSelect: () => emit('open-special-attacks', npc) }] : []),
     { label: 'Move to scene', icon: MapPin, onSelect: () => emit('request-move-npc-to-scene', npc.id, npc.name, npc.current_scene_id || '') },
     { label: 'Duplicate', icon: Copy, onSelect: () => emit('duplicate-entity', 'npc', npc.id) },
+    { label: 'Copy to My characters', icon: UserPlus, onSelect: () => emit('copy-to-library', npc) },
     { label: 'Export (.twe)', icon: FileDown, onSelect: () => emit('export-entity', 'npc', npc.id, npc.name) },
     { label: 'Regenerate image', icon: RefreshCw, tone: 'ai', separated: true, onSelect: () => emit('quick-regen', 'npc', npc.id) },
     { label: 'Regenerate with prompt', icon: Wand2, tone: 'ai', onSelect: () => emit('open-regen-dialog', 'npc', npc.id, npc.name) },
