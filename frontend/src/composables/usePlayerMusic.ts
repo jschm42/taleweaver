@@ -4,9 +4,9 @@
  * situation (exploring or an open fight) comes from state the game view already has.
  * Spec: docs/specs/player_music.md.
  */
-import { computed, onMounted, reactive, ref, type ComputedRef, type Ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, type ComputedRef, type Ref } from 'vue'
 import type { AudioSnapshot } from '@/types'
-import type { ActiveMusic, MusicSituation } from '@/types/playerMusic'
+import { PLAYER_MUSIC_CHANGED_EVENT, type ActiveMusic, type MusicSituation } from '@/types/playerMusic'
 import { playerMusicService } from '@/services/playerMusicService'
 import { MAX_CONSECUTIVE_ERRORS, PlaylistCursor, playlistFor } from '@/services/playerMusicQueue'
 
@@ -26,22 +26,33 @@ export function usePlayerMusic(audio: Readonly<Ref<AudioSnapshot | null>>, inCom
   let errorsInRow = 0
   const gaveUp = ref(false)
 
-  onMounted(async () => {
+  async function load(): Promise<void> {
     try {
       active.value = await playerMusicService.active()
+      gaveUp.value = false
+      errorsInRow = 0
     } catch {
       // Without the player's music the adventure's audio simply plays on.
       active.value = null
     }
+  }
+
+  // The in-game settings change the active music while the adventure runs.
+  const reload = (): void => {
+    void load()
+  }
+  onMounted(() => {
+    void load()
+    window.addEventListener(PLAYER_MUSIC_CHANGED_EVENT, reload)
   })
+  onBeforeUnmount(() => window.removeEventListener(PLAYER_MUSIC_CHANGED_EVENT, reload))
 
   const choice = computed(() => {
     if (gaveUp.value) return null
     const playlist = playlistFor(active.value, audio.value, inCombat.value)
     if (!playlist) return null
     void position[playlist.situation]
-    const shuffle = active.value?.profile?.shuffle ?? true
-    const track = cursors[playlist.situation].current(playlist.tracks, shuffle)
+    const track = cursors[playlist.situation].current(playlist.tracks, playlist.shuffle)
     return track ? { ...playlist, track } : null
   })
 
@@ -76,7 +87,7 @@ export function usePlayerMusic(audio: Readonly<Ref<AudioSnapshot | null>>, inCom
       gaveUp.value = true
       return
     }
-    cursors[picked.situation].advance(active.value?.profile?.shuffle ?? true)
+    cursors[picked.situation].advance(picked.shuffle)
     position[picked.situation] += 1
   }
 

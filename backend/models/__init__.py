@@ -16,7 +16,7 @@ from .session_checkpoint import SessionCheckpoint
 from .session_state import SessionState
 from .user import User
 from .user_character import UserCharacter
-from .user_music import UserMusicProfile, UserMusicTrack
+from .user_music import UserMusicPlaylist, UserMusicProfile, UserMusicTrack
 from .validation_run import ValidationRun
 from .world_entity import WorldEntity, WorldExit, WorldScene
 from .world_map import WorldMap
@@ -40,6 +40,7 @@ __all__ = [
     "SessionState",
     "User",
     "UserCharacter",
+    "UserMusicPlaylist",
     "UserMusicProfile",
     "UserMusicTrack",
     "ValidationRun",

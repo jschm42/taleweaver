@@ -114,6 +114,13 @@ class Settings(BaseSettings):
 
     DATA_DIR: str = "data"
 
+    # Players' own music (docs/specs/player_music.md): may players upload audio files to
+    # "My music"? Files live in DATA_DIR/music_uploads/<user id>/ and are only served through
+    # signed, short-lived links. Size limit per file and storage quota per player, in MB.
+    MUSIC_UPLOADS_ENABLED: bool = True
+    MUSIC_UPLOAD_MAX_FILE_MB: int = 30
+    MUSIC_UPLOAD_QUOTA_MB: int = 500
+
     # Adventure library: adventures stored unpacked in the taleweaver-adventures repository.
     # Base URL of that repository's raw content; library.json and every adventure file are
     # fetched below it. This is the built-in source "official"; admins add further sources

@@ -1,8 +1,9 @@
 """Situations, playback modes, limits and the normalization of profiles and track input.
 
-The server stores the player's tracks and profiles; the client decides which situation is
-current (exploring, a fight, ...) and plays the profile's playlist for it. The server never
-fetches a track URL itself: the browser plays it directly, so no request leaves the server.
+The server stores the player's tracks, playlists and profiles; the client decides which
+situation is current (exploring, a fight, ...) and plays the playlist chosen for it. The server
+never fetches a stream URL itself: the browser plays it directly. The only outgoing requests are
+the look-ups of song pages of known providers (``link_providers``), on fixed hosts.
 """
 
 from __future__ import annotations
@@ -23,10 +24,13 @@ DEFAULT_MODE = "fill"
 
 MAX_TRACKS = 500
 MAX_PROFILES = 20
-MAX_TRACKS_PER_SITUATION = 200
+MAX_PLAYLISTS = 50
+MAX_TRACKS_PER_PLAYLIST = 200
 MAX_URL_CHARS = 2000
 MAX_TITLE_CHARS = 120
 MAX_PROFILE_NAME_CHARS = 60
+MAX_PLAYLIST_NAME_CHARS = 80
+MAX_DESCRIPTION_CHARS = 1000
 
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f\s]")
@@ -39,15 +43,15 @@ class MusicInputError(ValueError):
     """A track or profile the player sent cannot be stored; the message is user-safe."""
 
 
-def check_track_url(raw: Any) -> str:
-    """Return the URL when the browser may play it, else raise ``MusicInputError``.
+def check_track_url(raw: Any, missing_message: str = "A track needs a URL.") -> str:
+    """Return the URL when the browser may play or open it, else raise ``MusicInputError``.
 
     Only ``https://`` is accepted: a TaleWeaver page served over HTTPS would block plain
     HTTP audio as mixed content anyway. ``http://localhost`` stays allowed for local setups.
     """
     url = str(raw or "").strip()
     if not url:
-        raise MusicInputError("A track needs a URL.")
+        raise MusicInputError(missing_message)
     if len(url) > MAX_URL_CHARS:
         raise MusicInputError(f"The URL is longer than {MAX_URL_CHARS} characters.")
     if _CONTROL_CHARS.search(url):
@@ -80,18 +84,29 @@ def clean_text(raw: Any, limit: int, required_message: Optional[str] = None) -> 
     return None
 
 
-def normalize_situations(raw: Any, known_track_ids: set[str]) -> dict[str, list[str]]:
-    """Keep known situations and known track ids, in order, without duplicates."""
+def check_link_url(raw: Any) -> Optional[str]:
+    """An optional page link (a playlist's artist profile, ...): empty becomes None."""
+    if not str(raw or "").strip():
+        return None
+    return check_track_url(raw)
+
+
+def normalize_situations(raw: Any, known_playlist_ids: set[str]) -> dict[str, str]:
+    """Keep known situations that name a known playlist: ``{situation: playlist id}``."""
     source = raw if isinstance(raw, dict) else {}
-    result: dict[str, list[str]] = {}
+    result: dict[str, str] = {}
     for situation in SITUATIONS:
-        ids = source.get(situation)
-        if not isinstance(ids, list):
-            continue
-        kept = list(dict.fromkeys(str(i) for i in ids if str(i) in known_track_ids))
-        if kept:
-            result[situation] = kept[:MAX_TRACKS_PER_SITUATION]
+        playlist_id = source.get(situation)
+        if isinstance(playlist_id, str) and playlist_id in known_playlist_ids:
+            result[situation] = playlist_id
     return result
+
+
+def normalize_track_ids(raw: Any, known_track_ids: set[str]) -> list[str]:
+    """Known track ids in order, without duplicates, at most ``MAX_TRACKS_PER_PLAYLIST``."""
+    ids = raw if isinstance(raw, list) else []
+    kept = dict.fromkeys(str(i) for i in ids if str(i) in known_track_ids)
+    return list(kept)[:MAX_TRACKS_PER_PLAYLIST]
 
 
 def normalize_mode(raw: Any) -> str:

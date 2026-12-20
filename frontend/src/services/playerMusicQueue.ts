@@ -8,25 +8,27 @@ import type { ActiveMusic, MusicSituation, MusicTrack } from '@/types/playerMusi
 /** Load errors in a row after which the player's music gives way to the adventure's again. */
 export const MAX_CONSECUTIVE_ERRORS = 3
 
+/** The situation whose playlist plays now. */
+export interface PlaylistChoice {
+  situation: MusicSituation
+  tracks: MusicTrack[]
+  shuffle: boolean
+}
+
 /**
  * The tracks to play now, or null when the adventure's audio (or its silence) stays.
  * A script track and a deliberate script silence always win (tw.audio).
  */
-export function playlistFor(
-  active: ActiveMusic | null,
-  base: AudioSnapshot | null,
-  inCombat: boolean,
-): { situation: MusicSituation; tracks: MusicTrack[] } | null {
-  const profile = active?.profile
-  if (!profile || active.mode === 'adventure') return null
+export function playlistFor(active: ActiveMusic | null, base: AudioSnapshot | null, inCombat: boolean): PlaylistChoice | null {
+  if (!active?.source || active.mode === 'adventure') return null
   if (base?.now?.source === 'script' || base?.silenced) return null
-  const combat = profile.situations.combat ?? []
+  const combat = active.situations.combat
   // An own combat playlist plays in fights in both modes; it replaces the ducked scene track.
-  if (inCombat && combat.length) return { situation: 'combat', tracks: combat }
-  const explore = profile.situations.explore ?? []
-  if (!explore.length) return null
+  if (inCombat && combat?.tracks.length) return { situation: 'combat', tracks: combat.tracks, shuffle: combat.shuffle }
+  const explore = active.situations.explore
+  if (!explore?.tracks.length) return null
   if (active.mode === 'fill' && base?.now) return null
-  return { situation: 'explore', tracks: explore }
+  return { situation: 'explore', tracks: explore.tracks, shuffle: explore.shuffle }
 }
 
 /** A shuffled copy of `ids` that does not start with `avoid` (when it can). */
