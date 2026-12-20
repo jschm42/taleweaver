@@ -410,10 +410,10 @@ export class TalewyrdFighterCard extends Container {
   }
 
   private drawDieBadge(): void {
-    const val = this.data.attackDieBonus
-    const show = val !== null
+    const { attackDieBonus: val, blocking } = this.data
+    const show = blocking || val !== null
     this.dieBadgeBg.visible = show
-    this.dieBadgeText.visible = show
+    this.dieBadgeText.visible = show && !blocking
     if (!show) return
     const k = this.textScale
     const x = this.cardWidth / 2 - 14 * k
@@ -421,8 +421,20 @@ export class TalewyrdFighterCard extends Container {
     this.dieBadgeBg
       .clear()
       .circle(x, y, 13 * k)
-      .fill({ color: COLORS.gold })
+      .fill({ color: blocking ? COLORS.mana : COLORS.gold })
       .stroke({ width: 2, color: COLORS.ink })
+    if (blocking) {
+      const s = 7 * k
+      this.dieBadgeBg
+        .moveTo(x, y - s)
+        .lineTo(x + s * 0.85, y - s * 0.6)
+        .quadraticCurveTo(x + s * 0.85, y + s * 0.6, x, y + s * 1.1)
+        .quadraticCurveTo(x - s * 0.85, y + s * 0.6, x - s * 0.85, y - s * 0.6)
+        .closePath()
+        .fill({ color: COLORS.white })
+        .stroke({ width: 2, color: COLORS.ink })
+      return
+    }
     this.dieBadgeText.text = `+${val}`
     this.dieBadgeText.position.set(x, y)
   }

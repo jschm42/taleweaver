@@ -54,6 +54,8 @@ class FighterInstance(BaseModel):
     tough_used_round: int = 0
     echo_used: bool = False
     sacrifice_round: int = 0
+    # Does not attack this turn; the next attack on it is weaker.
+    blocking: bool = False
 
 
 class SealInstance(BaseModel):
@@ -108,6 +110,8 @@ class DuelAction(BaseModel):
         "sacrifice_dice",
         "trade_die_ember",
         "reroll_die",
+        "block",
+        "stop_block",
         "end_turn",
         "concede",
     ]

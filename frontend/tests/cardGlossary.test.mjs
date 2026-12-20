@@ -26,6 +26,7 @@ test('describeKeyword explains standard and valued keywords case-insensitively',
   assert.equal(describeKeyword('SWIFT').label, 'Swift')
   assert.match(describeKeyword('WARDEN').description, /adjacent empty paths/i)
   assert.match(describeKeyword('TWIN').description, /pair/i)
+  assert.match(describeKeyword('SLUGGISH').description, /die/i)
 })
 
 test('describeKeyword provides a safe fallback for unknown tags', () => {

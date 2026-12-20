@@ -26,6 +26,7 @@ _KEYWORD_LABELS: dict[Keyword, str] = {
     Keyword.ECHO: "Echo",
     Keyword.SPARK: "Spark",
     Keyword.TWIN: "Twin",
+    Keyword.SLUGGISH: "Sluggish",
 }
 
 _VALUED_KEYWORDS = {Keyword.TOUGH, Keyword.SPARK}
@@ -63,6 +64,8 @@ _KEYWORD_COSTS: dict[Keyword, float] = {
     Keyword.ECHO: 2.0,
     Keyword.SPARK: 1.2,
     Keyword.TWIN: 1.5,
+    # A drawback: it makes room for other values.
+    Keyword.SLUGGISH: -1.5,
 }
 
 _EFFECT_UNIT_COST: dict[EffectType, float] = {

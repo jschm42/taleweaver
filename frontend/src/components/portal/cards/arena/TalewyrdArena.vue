@@ -103,6 +103,7 @@ function toFighterData(
     keywords: f.keywords,
     attackDieBonus: dieVal === null ? null : attackDieBonus(dieVal, f.keywords),
     canAttack: canAtk,
+    blocking: Boolean(f.blocking),
     isDieTarget: (Boolean(props.selectedDie) && canAtk) || isTarget(side, f.path),
   }
 }

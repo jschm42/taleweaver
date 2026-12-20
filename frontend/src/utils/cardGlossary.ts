@@ -36,6 +36,10 @@ const KEYWORD_DESCRIPTIONS: Record<string, { label: string; description: string 
     label: 'Lucky',
     description: 'An attack die on this fighter adds 1 more damage.',
   },
+  SLUGGISH: {
+    label: 'Sluggish',
+    description: 'Only attacks with an attack die, while other fighters attack every turn.',
+  },
   ECHO: {
     label: 'Echo',
     description: 'Returns to your hand the first time this fighter falls.',

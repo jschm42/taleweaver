@@ -11,7 +11,7 @@ import type {
 } from '@/types/cards'
 import { useConfirm } from '@/composables/useDialogs'
 import { useDuelMove } from '@/composables/useDuelMove'
-import { canAttackOnPath, dieAbilityOffers, hasMovesLeft, sacrificeOffers, type DieAbilityOffer, type SacrificeOffer } from '@/utils/duelActions'
+import { canAttackOnPath, dieAbilityOffers, hasMovesLeft, sacrificeOffers, stanceAction, type DieAbilityOffer, type SacrificeOffer } from '@/utils/duelActions'
 import { attackDieBonus, diceFromLog } from '@/utils/duelDice'
 import { playableCards } from '@/utils/duelMoves'
 import DuelChronicle from './DuelChronicle.vue'
@@ -107,12 +107,20 @@ const dieCanAttack = computed(() =>
   ),
 )
 
+const blockHint = computed(() =>
+  props.duel.legal_actions.some((action) => action.kind === 'block')
+    ? ' Fighters attack at turn end; click one to block instead.'
+    : '',
+)
+
 const hint = computed(() => {
   if (isFinished.value) return ''
   if (selectedDie.value && !dieCanAttack.value) return 'No fighter can attack with this die now.'
   if (selectedDie.value) return `Or click a glowing fighter to attack: +${selectedDieDamage.value} damage.`
   if (locked.value) return isMyTurn.value ? '' : 'Your opponent is playing.'
-  return nothingLeft.value ? 'Nothing left to play. End your turn.' : 'Choose a card or a die.'
+  return nothingLeft.value
+    ? `Nothing left to play. End your turn.${blockHint.value}`
+    : `Choose a card or a die.${blockHint.value}`
 })
 
 const visibleLogs = computed(() => match.value.log.slice(0, revealedCount.value))
@@ -188,7 +196,11 @@ function onArenaPathClick(side: DuelSide, pathIdx: number): void {
     if (selectedDie.value.is_star) action.star_value = starChoice.value
     emit('action', action)
     clearSelection()
+    return
   }
+  if (selectedDie.value || pendingMove.value) return
+  const stance = stanceAction(props.duel.legal_actions, pathIdx)
+  if (stance) emit('action', stance)
 }
 
 function onArenaHover(fighter: TalewyrdFighterData | null, event: MouseEvent | null): void {
@@ -335,7 +347,7 @@ async function concede(): Promise<void> {
       </div>
 
       <!-- Always there, so the board keeps its size: what to do next, or the choices for a die -->
-      <div class="tw-duel-bar relative flex min-h-[42px] shrink-0 items-center gap-1.5 overflow-x-auto whitespace-nowrap px-3 py-1.5 text-xs">
+      <div class="tw-duel-bar relative flex min-h-[46px] shrink-0 items-center gap-1.5 overflow-x-auto whitespace-nowrap px-3 py-1.5 text-xs">
         <DuelMoveBar
           v-if="pendingMove && moveStep"
           :move="pendingMove"
@@ -382,7 +394,8 @@ async function concede(): Promise<void> {
           <span class="pl-1">{{ hint }}</span>
         </template>
         <template v-else>
-          <span v-if="hint" class="pr-1">{{ hint }}</span>
+          <!-- With the block hint it may take two lines on narrow boards. -->
+          <span v-if="hint" class="pr-1 leading-tight" :class="{ 'min-w-60 whitespace-normal': blockHint }">{{ hint }}</span>
           <DuelSacrificeBar
             :offers="sacrificeOfferList"
             :locked="locked"

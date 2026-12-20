@@ -15,13 +15,24 @@ writeFileSync(
   }).outputText,
 )
 after(() => unlinkSync(file))
-const { dieAbilityOffers, hasMovesLeft, sacrificeOffers } = await import(file.href)
+const { dieAbilityOffers, hasMovesLeft, sacrificeOffers, stanceAction } = await import(file.href)
 
 const kinds = (...names) => names.map((kind) => ({ kind }))
 
 test('rerolls and trades alone do not keep a turn going', () => {
   assert.equal(hasMovesLeft([]), false)
   assert.equal(hasMovesLeft(kinds('end_turn', 'concede', 'reroll_die', 'trade_die_ember')), false)
+})
+
+test('a fighter that could still block does not keep a turn going', () => {
+  assert.equal(hasMovesLeft(kinds('end_turn', 'block', 'stop_block')), false)
+})
+
+test('the stance action of a path is what the server offers there', () => {
+  const actions = [{ kind: 'assign_die_attack', path: 0 }, { kind: 'block', path: 0 }, { kind: 'stop_block', path: 2 }]
+  assert.equal(stanceAction(actions, 0).kind, 'block')
+  assert.equal(stanceAction(actions, 1), null)
+  assert.equal(stanceAction(actions, 2).kind, 'stop_block')
 })
 
 test('a playable card, an attack, an ability or a sacrifice does', () => {

@@ -192,6 +192,8 @@ export interface FighterInstance {
   attack_die_index: number | null
   tough_used_round: number
   echo_used: boolean
+  /** Does not attack; the next attack on it is weaker. */
+  blocking?: boolean
 }
 
 export interface SealInstance {
@@ -247,6 +249,8 @@ export interface DuelAction {
     | 'sacrifice_dice'
     | 'trade_die_ember'
     | 'reroll_die'
+    | 'block'
+    | 'stop_block'
     | 'end_turn'
     | 'concede'
   hand_index?: number | null

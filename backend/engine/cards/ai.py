@@ -6,18 +6,24 @@ import random
 
 from backend.engine.cards.dice_actions import attack_die_bonus
 from backend.engine.cards.models import (
+    BLOCK_REDUCTION,
     AiSkill,
     AiStyle,
     DuelSide,
     Keyword,
     TurnPhase,
     has_keyword,
+    keyword_value,
 )
 from backend.engine.cards.runner import DuelRunner, find_warden_path
+from backend.engine.cards.stance import will_attack
 from backend.engine.cards.state import DuelAction, FighterInstance, MatchState
 
 MAX_ACTIONS_PER_TURN = 25
 _BEAM_WIDTH = 5
+_LIKELY_DIE_BONUS = 2
+# The opponent may go elsewhere or remove the fighter by other means.
+_BLOCK_TRUST = 0.7
 
 _STYLE_WEIGHTS: dict[AiStyle, dict[str, float]] = {
     AiStyle.AGGRESSIVE: {
@@ -77,7 +83,7 @@ def _attack_value(
     state: MatchState, side: DuelSide, fighter: FighterInstance, weights: dict[str, float]
 ) -> float:
     """What the planned attack of ``fighter`` will be worth when the turn ends."""
-    if fighter.attack_die_index is None:
+    if state.active_side is not side or not will_attack(fighter, state.round_number):
         return 0.0
     bonus = attack_die_bonus(fighter, state.players[side].rolled_dice)
     damage = max(0, fighter.might + fighter.might_bonus + bonus)
@@ -100,6 +106,24 @@ def _attack_value(
     return value
 
 
+def _block_value(
+    state: MatchState, side: DuelSide, fighter: FighterInstance, weights: dict[str, float]
+) -> float:
+    """What a block saves when the opposite fighter strikes back, most of all a fighter's life."""
+    rival = state.players[side.other()].paths[fighter.path]
+    if not fighter.blocking or rival is None:
+        return 0.0
+    threat = rival.might + rival.might_bonus
+    if not has_keyword(rival.keywords, Keyword.SLUGGISH):
+        threat += _LIKELY_DIE_BONUS
+    threat = max(0, threat - keyword_value(fighter.keywords, Keyword.TOUGH))
+    value = min(BLOCK_REDUCTION, threat) * weights["my_endurance"]
+    if threat - BLOCK_REDUCTION < fighter.endurance <= threat:
+        might = fighter.might + fighter.might_bonus
+        value += might * weights["my_might"] + _fighter_bonus(fighter.keywords)
+    return value * _BLOCK_TRUST
+
+
 def score_state(state: MatchState, side: DuelSide, style: AiStyle) -> float:
     """Evaluate ``state`` from ``side``'s perspective using weighted heuristics."""
     if state.phase is TurnPhase.FINISHED:
@@ -120,6 +144,7 @@ def score_state(state: MatchState, side: DuelSide, style: AiStyle) -> float:
     opp_kw = sum(_fighter_bonus(f.keywords) for f in opp.paths if f)
 
     attacks = sum(_attack_value(state, side, f, w) for f in me.paths if f)
+    blocks = sum(_block_value(state, side, f, w) for f in me.paths if f)
     unassigned = sum(1 for d in me.rolled_dice if d.assigned_to is None)
     return (
         me.vitality * w["my_vit"]
@@ -128,6 +153,7 @@ def score_state(state: MatchState, side: DuelSide, style: AiStyle) -> float:
         + my_end * w["my_endurance"]
         + my_kw
         + attacks
+        + blocks
         - opp_might * w["opp_might"]
         - opp_end * w["opp_endurance"]
         - opp_kw
@@ -177,7 +203,8 @@ def choose_action(
     """Choose the next legal action for the active side."""
     engine = runner or DuelRunner()
     side = state.active_side
-    actions = engine.legal_actions(state)
+    # Taking a block back is for players who change their mind.
+    actions = [a for a in engine.legal_actions(state) if a.kind != "stop_block"]
     if not actions:
         return DuelAction(kind="end_turn")
     if len(actions) == 1:

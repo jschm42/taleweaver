@@ -10,6 +10,7 @@ import type { RolledDieSummary } from './types'
 const GHOST_HOLD_MS = 350
 /** Rolls tumble over this path, the middle of the rolling side's half. */
 const MIDDLE_PATH = 1
+const NUM_PATHS = 3
 
 /** A fighter card that speaks; without one the opponent does. */
 export interface FighterSpeaker extends DuelSpeaker {
@@ -41,6 +42,8 @@ export class TalewyrdEventPlayer {
       assign: (e) => this.onAssign(e),
       ability: (e) => this.onAbility(e),
       sacrifice: (e) => this.onSacrifice(e),
+      block: (e) => this.onStance(e, true),
+      stop_block: (e) => this.onStance(e, false),
       spark: (e) => this.onSpark(e),
       intercept: (e) => this.onIntercept(e),
       attack: (e) => this.onAttack(e),
@@ -76,6 +79,7 @@ export class TalewyrdEventPlayer {
 
   private async onTurnStart(e: DuelLogEntry): Promise<void> {
     const s = this.side(e.meta.side)
+    for (let path = 0; path < NUM_PATHS; path += 1) this.setBlocking(s, path, false)
     this.sounds.play(s === 'player' ? 'player_turn' : 'round_start')
     const text = s === 'player' ? 'YOUR TURN' : 'OPPONENT TURN'
     const color = s === 'player' ? COLORS.player : COLORS.enemy
@@ -137,6 +141,7 @@ export class TalewyrdEventPlayer {
         keywords: Array.isArray(e.meta.keywords) ? e.meta.keywords.map(String) : [],
         attackDieBonus: null,
         canAttack: false,
+        blocking: false,
         isDieTarget: false,
       })
       void this.renderer.effects.burst(
@@ -197,6 +202,25 @@ export class TalewyrdEventPlayer {
     await Promise.all([
       this.renderer.effects.burst(pt, COLORS.hp, 14, 60),
       this.renderer.effects.floatText(pt, `-${count} ${count === 1 ? 'DIE' : 'DICE'}`, COLORS.hp, 20),
+    ])
+  }
+
+  private setBlocking(side: DuelSide, path: number, blocking: boolean): void {
+    const card = this.renderer.fighterCard(side, path)
+    if (card && card.data.blocking !== blocking) card.setData({ ...card.data, blocking })
+  }
+
+  private async onStance(e: DuelLogEntry, blocking: boolean): Promise<void> {
+    const side = this.side(e.meta.side)
+    const path = Number(e.meta.path)
+    this.setBlocking(side, path, blocking)
+    if (!blocking) return
+    const pt = this.renderer.slotCenter(side, path)
+    const { w, h } = this.renderer.cardSize()
+    this.sounds.play('buff')
+    await Promise.all([
+      this.renderer.effects.aura(pt, w, h, COLORS.mana),
+      this.renderer.effects.floatText(pt, 'BLOCK', COLORS.mana, 24),
     ])
   }
 
@@ -277,6 +301,11 @@ export class TalewyrdEventPlayer {
       this.renderer.effects.burst(pt, COLORS.hp, heavy ? 22 : 12, heavy ? 85 : 55),
       this.renderer.effects.floatText(pt, `-${amount}`, COLORS.hp, heavy ? 34 : 28),
     ]
+    const parried = Number(e.meta.blocked || 0)
+    if (parried > 0) {
+      this.setBlocking(tSide, path, false)
+      jobs.push(this.renderer.effects.floatText({ x: pt.x, y: pt.y - 50 }, `BLOCK -${parried}`, COLORS.mana, 20))
+    }
     const blocked = Number(e.meta.tough_blocked || 0)
     if (blocked > 0) {
       jobs.push(this.renderer.effects.floatText({ x: pt.x, y: pt.y - 26 }, `TOUGH -${blocked}`, COLORS.mana, 18))

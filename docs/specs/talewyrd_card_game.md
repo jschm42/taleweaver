@@ -30,7 +30,7 @@ Two players each bring a deck; the dice are chosen per duel and are the same for
 
 ### Who goes first
 
-A random draw decides. Striking first is an advantage, so the side that goes second starts with extra cards in hand (2 in a quick match, 1 in a standard one, `SECOND_SIDE_CARDS`) and gets 1 extra Ember in its first turn. When the opponent goes first, the board plays its whole first turn after the intro (`utils/duelOpening.ts`).
+A random draw decides. Striking first is an advantage, so the side that goes second starts with extra cards in hand (2, `SECOND_SIDE_CARDS`) and gets 2 extra Ember in its first turn (`SECOND_SIDE_EMBER`). When the opponent goes first, the board plays its whole first turn after the intro (`utils/duelOpening.ts`).
 
 ### Turn sequence
 
@@ -38,10 +38,14 @@ A random draw decides. Striking first is an advantage, so the side that goes sec
 2. **Refill Ember.**
 3. **Roll:** roll every die in the bag. Once per turn one die may be rerolled for 1 Ember.
 4. **Play and assign:** play cards and assign dice. A die can (a) serve a fighter as its attack die, (b) fire an ability with a die condition (e.g. "on 5 or more"), (c) be given up for a sacrifice ability, (d) pay the dice price of a card or (e) be traded for 1 Ember. Using a die costs no Ember; its price is that it is gone for everything else.
-5. **Attack:** every fighter with an attack die attacks its path. Damage = Might + half the die value, rounded up (a 6 adds 3). Abilities still look at the full roll. If a fighter stands opposite, it takes the hit; if the path is empty, the opponent's Vitality does.
+5. **Attack:** every ready fighter that does not block attacks its path, with or without a die. Damage = Might; an attack die adds half its value, rounded up (a 6 adds 3). A fighter is ready from the round after it was played (*Swift*: at once). Abilities still look at the full roll. If a fighter stands opposite, it takes the hit; if the path is empty, the opponent's Vitality does.
 6. **End of turn:** seals count down, unused dice expire.
 
-Fighters without an attack die do not attack but still hold their path. Every die is a real choice: attack, fire an ability, sacrifice it, pay for a card or save Ember.
+Every die is a real choice: strengthen an attack, fire an ability, sacrifice it, pay for a card or save Ember. *Sluggish* fighters do not attack without a die.
+
+### Blocking
+
+Instead of attacking, a ready fighter without an attack die may block (`engine/cards/stance.py`). The next attack that hits it before its side's next turn deals 2 less damage (`BLOCK_REDUCTION`); that attack uses the block up. Effects (tricks, abilities, sacrifices) pass it. A *Warden* also blocks what it intercepts, and *Tough X* is taken off as well. The player can take a block back until the turn ends. The simulation preferred 2 to 3: with 3 the AI blocked so often that duels became about one round longer and Bastion won two thirds of them.
 
 ### Choosing targets
 
@@ -64,6 +68,7 @@ Some fighters have an ability that costs **1 to 3 dice** instead of Ember (`trig
 | Breakthrough | Excess damage hits Vitality |
 | Tough X | The first hit each round is reduced by X |
 | Lucky | The attack die adds 1 more damage |
+| Sluggish | Attacks only with a die; a drawback that makes room for higher values |
 | Echo | Returns to the hand the first time it falls |
 | Spark X | Deals X damage to a target when played |
 | Twin | Works twice when two dice show the same value |
@@ -222,7 +227,7 @@ A match works like combat: it has its own state in the session, its own dialog o
 
 | Task | Who decides | When |
 | --- | --- | --- |
-| Play cards, assign dice, pick targets | Deterministic AI (`engine/cards/ai.py`): scores every legal move with a heuristic (damage, path control, card value) | Every opponent turn |
+| Play cards, assign dice, pick targets | Deterministic AI (`engine/cards/ai.py`): scores every legal move with a heuristic (damage, path control, card value, what a block would save) | Every opponent turn |
 | Skill | Novice (random good moves), Adept (best heuristic), Master (looks two moves ahead) | Fixed per opponent |
 | Play style | Cautious, aggressive, playful; shifts the heuristic weights | Fixed per opponent |
 | Opening line, reaction to strong moves, win and loss lines | Small model, one line in character from the full character bio (`role`, `teaser`, `character`, `description`, `backstory`, `goal`, `tags`) with canonical lowercase `[audio tags]` for TTS; fallback lines include tags too | Start, key moments (at most every 2 turns), end |
@@ -271,18 +276,17 @@ Effort S/M/L. K1 to K3 stay outside adventures and are experimental; K4 to K6 br
 
 Suggested order. Each step is simulated against all starter decks before the next one starts.
 
-1. **Attack without a die, and block (M).** A ready fighter attacks with its Might alone; an attack die adds its bonus as today. Instead of attacking, a fighter may block: the next hit until your next turn is reduced by 3. Cards may still demand a die to attack (keyword, e.g. *Sluggish*). First simulation (quick decks, 144 games per variant): match length stays at about 6 rounds, win rates move by 1 to 4 points. Open: the AI has to plan blocks, and dice that nobody needs any more for an attack make dice prices cheaper.
-2. **Growing keywords (S to M).** *Thorns X* (the attacker takes X damage), *Wall X* (takes X less damage from each hit) and *Might X*, each raised by sacrificed dice, 1 per die. Wall has to be told apart from *Tough X* (first hit only) and from blocking.
-3. **Discard pile cards (S).** Strength from the number of cards in the own or the opponent's discard pile. The pile already exists in the match state (`discard`); it needs a view on the board and an amount source in the effect blocks.
-4. **Reactions (M).** Triggers when a fighter is healed or damaged, e.g. to grow stronger. Needs a limit per round, so that two cards cannot feed each other forever.
-5. **Enchantments (L).** Three slots per side beside the paths, lasting or permanent. Dice are laid on them and their faces and number decide the effect (three sixes destroy an enemy fighter, two fives deal 3 damage to all enemy fighters). Seals are the starting point: they already stay in play and would move into these slots. Comes with cards that destroy enchantments.
+1. **Growing keywords (S to M).** *Thorns X* (the attacker takes X damage), *Wall X* (takes X less damage from each hit) and *Might X*, each raised by sacrificed dice, 1 per die. Wall has to be told apart from *Tough X* (first hit only) and from blocking.
+2. **Discard pile cards (S).** Strength from the number of cards in the own or the opponent's discard pile. The pile already exists in the match state (`discard`); it needs a view on the board and an amount source in the effect blocks.
+3. **Reactions (M).** Triggers when a fighter is healed or damaged, e.g. to grow stronger. Needs a limit per round, so that two cards cannot feed each other forever.
+4. **Enchantments (L).** Three slots per side beside the paths, lasting or permanent. Dice are laid on them and their faces and number decide the effect (three sixes destroy an enemy fighter, two fives deal 3 damage to all enemy fighters). Seals are the starting point: they already stay in play and would move into these slots. Comes with cards that destroy enchantments.
 
 Later, after K6: player-vs-player matches with library decks.
 
 ## 9. Decisions (Dec 2026)
 
 - Opponent deck in the portal: chosen per duel; a character can store a favourite deck that is preselected.
-- In the portal the player picks both their own character and their opponent from "My characters", and the PixiJS arena renders generous frameless corner portraits, both on the left (opponent above, player below). Each portrait tile carries its side's status (name, Vitality, Ember, hand, deck, seals) at the lower edge, so the fighter cards use the full height beside them; `arena/boardLayout.ts` computes the sizes and, on narrow boards, moves portrait and status into strips above and below the cards. Below the board, a slim line says what to do next and offers the uses of a chosen die and the sacrifices. While a move needs more than one choice, the line leads through it (`composables/useDuelMove.ts`, `utils/duelMoves.ts`): pay dice, click a glowing path, click a glowing fighter; a card with a dice price and nothing to aim at asks for *Pay and play*; under it lie the hand and the large End Turn button with Concede. End Turn shines when no card, attack, ability or sacrifice is left. The chronicle on the right collapses to a narrow rail (remembered in the browser).
+- In the portal the player picks both their own character and their opponent from "My characters", and the PixiJS arena renders generous frameless corner portraits, both on the left (opponent above, player below). Each portrait tile carries its side's status (name, Vitality, Ember, hand, deck, seals) at the lower edge, so the fighter cards use the full height beside them; `arena/boardLayout.ts` computes the sizes and, on narrow boards, moves portrait and status into strips above and below the cards. Below the board, a slim line says what to do next and offers the uses of a chosen die and the sacrifices. While a move needs more than one choice, the line leads through it (`composables/useDuelMove.ts`, `utils/duelMoves.ts`): pay dice, click a glowing path, click a glowing fighter; a card with a dice price and nothing to aim at asks for *Pay and play*; under it lie the hand and the large End Turn button with Concede. Clicking an own fighter while no card or die is chosen makes it block, a second click takes that back; a blocking fighter wears a shield. End Turn shines when no card, attack, ability or sacrifice is left. The chronicle on the right collapses to a narrow rail (remembered in the browser).
 - Cards collected in an adventure stay in the session.
 - Library decks are off in adventures unless the author allows them.
 - Stakes are gold, items or favours; NPCs never win the player's cards.

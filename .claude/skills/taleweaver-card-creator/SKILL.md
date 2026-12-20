@@ -66,7 +66,7 @@ Unknown keys are errors, so typos do not disappear.
 | `cost` | 0 to 7 Ember. |
 | `dice_price` | Optional rolled dice on top: `{"count": 1-3}`, with `die_min` (2 to 12) or `die_exact` (1 to 12) for certain faces, e.g. `{"count": 2, "die_exact": 6}`. |
 | `might`, `endurance` | Fighters only, endurance at least 1. |
-| `keywords` | Fighters only: `SWIFT`, `WARDEN`, `BREAKTHROUGH`, `TOUGH:N`, `LUCKY`, `ECHO`, `SPARK:N`, `TWIN`. |
+| `keywords` | Fighters only: `SWIFT`, `WARDEN`, `BREAKTHROUGH`, `TOUGH:N`, `LUCKY`, `ECHO`, `SPARK:N`, `TWIN`, `SLUGGISH`. |
 | `abilities` | At most 5 building blocks, see below. One or two read best. |
 | `rarity` | `COMMON`, `UNCOMMON`, `RARE`, `LEGENDARY`. |
 | `image_prompt` | English, scene only, for a vertical 2:3 picture. |
@@ -114,7 +114,11 @@ there. `check` reports every block that can never have an effect.
   of its kind.
 - **One idea per card.** A name, one hook, values that fit. Give a set a shared mechanic (two or three
   cards that feed each other), not one of everything.
-- **Dice are a second currency.** Each die attacks (half the roll is added), fires an ability, pays for a
+- **Might counts every turn.** A ready fighter attacks without a die, so each point of Might is damage per
+  round; high Might on cheap cards decides duels. `SLUGGISH` (attacks only with a die) is the drawback
+  for big bodies and gives budget back. Fighters may block instead of attacking (the next attack deals 2
+  less), which favours high Endurance and `WARDEN`.
+- **Dice are a second currency.** Each die strengthens an attack (half the roll is added), fires an ability, pays for a
   sacrifice or becomes 1 Ember, and does only one of these. Sacrifices compete with attacks, so their
   effect must be worth the attacks the player gives up.
 - **Dice price:** for cards that should feel strong. The default bag has three dice: two certain faces come up in

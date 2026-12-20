@@ -95,7 +95,7 @@ const duration = computed({
         <UiRange v-model="form.cost" :max="7" :disabled="disabled" />
       </UiField>
       <template v-if="form.kind === 'FIGHTER'">
-        <UiField label="Might" info="Base damage. The value of the attack die is added to it.">
+        <UiField label="Might" info="Damage of its attack each turn. An attack die adds half its value.">
           <UiRange v-model="form.might" :max="20" :disabled="disabled" />
         </UiField>
         <UiField label="Endurance" info="Damage the fighter can take before it falls.">

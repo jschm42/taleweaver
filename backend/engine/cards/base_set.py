@@ -360,8 +360,9 @@ _RAW_CARDS: list[CardDefinition] = [
         "Ashfall Titan",
         CardKind.FIGHTER,
         5,
-        might=4,
+        might=5,
         endurance=7,
+        keywords=["SLUGGISH"],
         abilities=[
             _ab(Trigger.ON_SACRIFICE, EffectType.DAMAGE, TargetType.ENEMY_VITALITY, 5, dice=3)
         ],
@@ -373,9 +374,9 @@ _RAW_CARDS: list[CardDefinition] = [
         "Fate Devourer",
         CardKind.FIGHTER,
         6,
-        might=5,
+        might=6,
         endurance=8,
-        keywords=["BREAKTHROUGH"],
+        keywords=["BREAKTHROUGH", "SLUGGISH"],
         abilities=[
             _ab(Trigger.ON_SACRIFICE, EffectType.DAMAGE, TargetType.ALL_ENEMY_FIGHTERS, 4, dice=3)
         ],

@@ -44,6 +44,12 @@ from backend.engine.cards.models import (
     has_keyword,
     keyword_value,
 )
+from backend.engine.cards.stance import (
+    STANCE_ACTION_HANDLERS,
+    end_blocks,
+    legal_stance_actions,
+    will_attack,
+)
 from backend.engine.cards.state import (
     DuelAction,
     FighterInstance,
@@ -70,6 +76,7 @@ def _start_turn(state: MatchState, side: DuelSide) -> None:
         pstate.ember += SECOND_SIDE_EMBER
     pstate.reroll_used = False
     pstate.extra_rerolls = 0
+    end_blocks(state, side)
     append_log(
         state,
         "turn_start",
@@ -119,15 +126,18 @@ def _resolve_attacks(state: MatchState, side: DuelSide) -> None:
     pstate = state.players[side]
     for path in range(NUM_PATHS):
         fighter = pstate.paths[path]
-        if fighter is None or fighter.attack_die_index is None:
+        if fighter is None or not will_attack(fighter, state.round_number):
             continue
-        die = pstate.rolled_dice[fighter.attack_die_index]
+        planned = fighter.attack_die_index
+        die = pstate.rolled_dice[planned] if planned is not None else None
         trigger_abilities(state, side, Trigger.ON_ATTACK, source_fighter=fighter, die=die)
         die_val = attack_die_bonus(fighter, pstate.rolled_dice)
         damage = max(0, fighter.might + fighter.might_bonus + die_val)
         fighter.attack_die_index = None
         if state.phase is TurnPhase.FINISHED:
             return
+        if damage == 0 and die is None:
+            continue
         _execute_fighter_attack(state, side, enemy, path, fighter, damage, die_val)
 
 
@@ -158,7 +168,7 @@ def _execute_fighter_attack(
             side,
             meta={**base_meta, "target_path": path, "to_vitality": False},
         )
-        damage_fighter(state, enemy, path, damage, breakthrough=breakthrough)
+        damage_fighter(state, enemy, path, damage, breakthrough=breakthrough, is_attack=True)
         return
     warden_path = find_warden_path(state, enemy, path)
     if warden_path is not None:
@@ -185,7 +195,7 @@ def _execute_fighter_attack(
                 "intercepted": True,
             },
         )
-        damage_fighter(state, enemy, warden_path, damage, breakthrough=breakthrough)
+        damage_fighter(state, enemy, warden_path, damage, breakthrough=breakthrough, is_attack=True)
         return
     state.players[enemy].vitality -= damage
     append_log(
@@ -308,6 +318,7 @@ class DuelRunner:
         actions: list[DuelAction] = [DuelAction(kind="end_turn")]
         actions.extend(_legal_play_actions(state, side))
         actions.extend(legal_dice_actions(state, side))
+        actions.extend(legal_stance_actions(state, side))
         return actions
 
 
@@ -548,6 +559,7 @@ def _do_concede(state: MatchState, _action: DuelAction) -> None:
 _ACTION_HANDLERS = {
     "play_card": _do_play_card,
     **DICE_ACTION_HANDLERS,
+    **STANCE_ACTION_HANDLERS,
     "end_turn": _do_end_turn,
     "concede": _do_concede,
 }

@@ -36,6 +36,7 @@ export const KEYWORD_KEYS = [
   'ECHO',
   'SPARK',
   'TWIN',
+  'SLUGGISH',
 ] as const
 
 export const VALUED_KEYWORDS = new Set<string>(['TOUGH', 'SPARK'])
@@ -85,6 +86,7 @@ const KEYWORD_LABELS: Record<string, string> = {
   ECHO: 'Echo',
   SPARK: 'Spark',
   TWIN: 'Twin',
+  SLUGGISH: 'Sluggish',
 }
 
 const TRIGGER_LABELS: Record<string, string> = Object.fromEntries(
@@ -113,6 +115,7 @@ const KEYWORD_COSTS: Record<string, number> = {
   ECHO: 2.0,
   SPARK: 1.2,
   TWIN: 1.5,
+  SLUGGISH: -1.5,
 }
 
 const EFFECT_UNIT_COST: Record<string, number> = {

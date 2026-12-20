@@ -29,6 +29,7 @@ export interface TalewyrdFighterData {
   /** Damage the planned attack die adds. */
   attackDieBonus: number | null
   canAttack: boolean
+  blocking: boolean
   isDieTarget: boolean
 }
 

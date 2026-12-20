@@ -16,9 +16,16 @@ export function canAttackOnPath(actions: DuelAction[], path: number): boolean {
   return actions.some((action) => action.kind === 'assign_die_attack' && action.path === path)
 }
 
-/** False when only rerolls, trades and the end of the turn remain: then the turn is played out. */
+/** Puts the fighter on `path` into a block, or takes it out again; null when it cannot now. */
+export function stanceAction(actions: DuelAction[], path: number): DuelAction | null {
+  return (
+    actions.find((action) => (action.kind === 'block' || action.kind === 'stop_block') && action.path === path) ?? null
+  )
+}
+
+/** False when only blocks, rerolls, trades and the end of the turn remain: then the turn is played out. */
 export function hasMovesLeft(actions: DuelAction[]): boolean {
-  const idle: DuelAction['kind'][] = ['end_turn', 'concede', 'reroll_die', 'trade_die_ember']
+  const idle: DuelAction['kind'][] = ['end_turn', 'concede', 'reroll_die', 'trade_die_ember', 'block', 'stop_block']
   return actions.some((action) => !idle.includes(action.kind))
 }
 

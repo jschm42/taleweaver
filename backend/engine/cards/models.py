@@ -13,7 +13,7 @@ MAX_EMBER = 7
 HAND_LIMIT = 7
 NUM_PATHS = 3
 # The side that goes second gets this in its first turn, because striking first is an advantage.
-SECOND_SIDE_EMBER = 1
+SECOND_SIDE_EMBER = 2
 MIN_DICE_BAG = 3
 MAX_DICE_BAG = 5
 MAX_SACRIFICE_DICE = 3
@@ -46,6 +46,7 @@ class Keyword(StrEnum):
     ECHO = "ECHO"
     SPARK = "SPARK"
     TWIN = "TWIN"
+    SLUGGISH = "SLUGGISH"
 
 
 class Trigger(StrEnum):
@@ -120,9 +121,12 @@ VARIANT_RULES: dict[RulesVariant, tuple[int, int]] = {
 }
 # Extra opening cards of the side that goes second; the first strike weighs more in short duels.
 SECOND_SIDE_CARDS: dict[RulesVariant, int] = {
-    RulesVariant.STANDARD: 1,
+    RulesVariant.STANDARD: 2,
     RulesVariant.QUICK: 2,
 }
+
+# How much a blocking fighter takes off the next attack that hits it.
+BLOCK_REDUCTION = 2
 
 DieFace = int | Literal["STAR"]
 DieSides = Literal[4, 6, 8, 10, 12]

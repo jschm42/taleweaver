@@ -98,7 +98,7 @@ class CardDraftSchema(BaseModel):
     keywords: list[str] = Field(
         default_factory=list,
         description=(
-            "0-4 tags from SWIFT, WARDEN, BREAKTHROUGH, TOUGH:N, LUCKY, ECHO, SPARK:N, TWIN."
+            "0-4 tags from SWIFT, WARDEN, BREAKTHROUGH, TOUGH:N, LUCKY, ECHO, SPARK:N, TWIN, SLUGGISH."
         ),
     )
     abilities: list[CardAbilityDraftSchema] = Field(
@@ -125,7 +125,10 @@ CARD_SYSTEM_PROMPT = (
     "TRICK (one-off effect, might=0, endurance=0), SEAL (persists for duration turns or "
     "permanent null, might=0, endurance=0).\n"
     "Allowed rarities: COMMON, UNCOMMON, RARE, LEGENDARY.\n"
-    "Allowed keywords (max 4): SWIFT, WARDEN, BREAKTHROUGH, TOUGH:N, LUCKY, ECHO, SPARK:N, TWIN.\n"
+    "Allowed keywords (max 4): SWIFT, WARDEN, BREAKTHROUGH, TOUGH:N, LUCKY, ECHO, SPARK:N, TWIN, "
+    "SLUGGISH.\n"
+    "Fighters attack every turn with their might; a die adds to it. SLUGGISH is a drawback for big "
+    "fighters: they only attack with a die.\n"
     "Allowed ability triggers: ON_PLAY, ON_DIE_ASSIGNED, ON_ATTACK, ON_FALL, "
     "ON_TURN_START, ON_TURN_END, ON_STAR_ROLLED, ON_SACRIFICE.\n"
     "ON_SACRIFICE is for fighters only: once per round the owner gives up dice_cost rolled dice "

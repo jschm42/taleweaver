@@ -64,7 +64,11 @@ def is_fighter_ready(fighter: FighterInstance, round_number: int) -> bool:
 
 
 def can_fighter_attack_now(fighter: FighterInstance, round_number: int) -> bool:
-    return fighter.attack_die_index is None and is_fighter_ready(fighter, round_number)
+    return (
+        fighter.attack_die_index is None
+        and not fighter.blocking
+        and is_fighter_ready(fighter, round_number)
+    )
 
 
 def _require_unassigned_die(state: MatchState, die_index: Optional[int]) -> tuple[int, RolledDie]:

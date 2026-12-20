@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Optional
 
 from backend.engine.cards.models import (
+    BLOCK_REDUCTION,
     EMPTY_DECK_PENALTY,
     HAND_LIMIT,
     MAX_EMBER,
@@ -198,18 +199,22 @@ def damage_fighter(
     raw_amount: int,
     *,
     breakthrough: bool = False,
+    is_attack: bool = False,
 ) -> int:
     """Apply damage to a fighter on ``path``; returns excess damage dealt to Vitality."""
     fighter = state.players[defender_side].paths[path]
     if fighter is None or raw_amount <= 0:
         return 0
-    amount = raw_amount
+    blocked = min(BLOCK_REDUCTION, raw_amount) if is_attack and fighter.blocking else 0
+    if blocked:
+        fighter.blocking = False
+    amount = raw_amount - blocked
     tough = keyword_value(fighter.keywords, Keyword.TOUGH)
     if tough > 0 and fighter.tough_used_round != state.round_number:
         fighter.tough_used_round = state.round_number
         amount = max(0, amount - tough)
     before = fighter.endurance
-    tough_blocked = raw_amount - amount
+    tough_blocked = raw_amount - blocked - amount
     fighter.endurance -= amount
     append_log(
         state,
@@ -222,6 +227,7 @@ def damage_fighter(
             "fighter_uid": fighter.uid,
             "amount": amount,
             "tough_blocked": tough_blocked,
+            "blocked": blocked,
             "to_vitality": False,
             "endurance_after": max(0, fighter.endurance),
         },
