@@ -63,6 +63,8 @@ class FighterInstance(BaseModel):
     tough_used_round: int = 0
     echo_used: bool = False
     sacrifice_round: int = 0
+    # The round in which the fighter last reacted, per trigger.
+    reaction_rounds: dict[str, int] = Field(default_factory=dict)
     # Does not attack this turn; the next attack on it is weaker.
     blocking: bool = False
 

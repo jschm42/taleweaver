@@ -106,6 +106,16 @@ const TRIGGER_META: Record<string, { label: string; short: string; timing: strin
     short: 'On fall',
     timing: 'Triggers when this fighter is defeated and leaves the path.',
   },
+  ON_DAMAGED: {
+    label: 'When damaged (once per round)',
+    short: 'On damage',
+    timing: 'Triggers the first time in a round that this fighter takes damage and survives it.',
+  },
+  ON_HEALED: {
+    label: 'When healed (once per round)',
+    short: 'On heal',
+    timing: 'Triggers the first time in a round that this fighter regains lost Endurance.',
+  },
   ON_TURN_START: {
     label: 'At turn start',
     short: 'Turn start',

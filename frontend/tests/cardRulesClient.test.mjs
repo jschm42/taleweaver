@@ -119,3 +119,13 @@ test('a discard pile scales the rules text and the budget like the backend', () 
   const base = evaluateCardBudget(trick(null))
   assert.equal(evaluateCardBudget(scaled).used, 2 * base.used)
 })
+
+test('reactions name their limit in the rules text and weigh on the budget', () => {
+  const veteran = (trigger) => ({
+    kind: 'FIGHTER', cost: 3, might: 2, endurance: 5, duration: null, rarity: 'UNCOMMON', keywords: [],
+    abilities: [{ trigger, effect: 'MIGHT_MOD', target: 'SELF', amount: 1 }],
+  })
+  assert.equal(renderCardRulesText(veteran('ON_DAMAGED')), 'When damaged (once per round): give this fighter +1 Might.')
+  assert.equal(evaluateCardBudget(veteran('ON_DAMAGED')).used, 9.6)
+  assert.equal(evaluateCardBudget(veteran('ON_HEALED')).used, 9.15)
+})

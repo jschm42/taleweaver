@@ -5,10 +5,10 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Optional
 
+from backend.engine.cards.dice_conditions import die_matches_ability
 from backend.engine.cards.dice_errors import RuleViolationError
 from backend.engine.cards.effects import (
     append_log,
-    die_matches_ability,
     execute_ability,
     next_rng,
     trigger_abilities,

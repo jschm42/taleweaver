@@ -67,6 +67,10 @@ A sacrifice ability that takes **1 die** and gives only its own fighter Thorns, 
 
 The amount of damage, healing, card draw, Ember or a Might bonus can depend on a discard pile (`per_discard: {"pile": "OWN", "cards": 2}`, `engine/cards/discard_scaling.py`): it counts once for every full set of `cards` (1 to 5) cards in the own or the opponent's (`ENEMY`) pile, rules text "... for every 2 cards in your discard pile". The pile is read when the effect fires and the result stays as it is, so a fighter does not grow with the pile afterwards. Played tricks, fallen fighters and expired seals go to the pile; a trick lands there only after its own effect and does not count itself. With too few cards nothing happens. The point budget assumes a pile of 4 cards. Such an ability never counts as growth. Base cards (`base_set_discard.py`): Grave Tender and Ossuary Giant (Might from the own pile), Carrion Crow (damage from the opponent's pile) and the trick Last Rites.
 
+### Reactions
+
+Fighters can react with an ability when they are **damaged** (`ON_DAMAGED`) or **healed** (`ON_HEALED`), `engine/cards/reactions.py`. Any source counts: attacks, tricks, thorns, effects of other fighters. The damage must get through (Tough may stop it) and the fighter must survive it; a fighter that falls only has its `ON_FALL` ability. Healing counts only when the fighter really regains lost Endurance. Each of the two triggers fires at most **once per round** and fighter, so two fighters cannot keep each other going; the rules text says so ("When damaged (once per round): ..."). The reaction comes directly after the damage or healing, before the thorns of an attack. Base cards (`base_set_reactions.py`): Scarred Veteran (Might), Hearth Tortoise (own Vitality), Hornet Hermit (damage to all enemy fighters), Choir Novice (card draw), Sunlit Abbess (Might for all allies) and the healing trick Camp Broth.
+
 ### Keywords (starter set)
 
 | Keyword | Effect |
@@ -120,7 +124,7 @@ The amount of damage, healing, card draw, Ember or a Might bonus can depend on a
 }
 ```
 
-- **Effects are fixed building blocks:** `trigger` (played, die assigned, attack, falls, turn start, turn end, star rolled, dice sacrificed), `effect` (damage, heal, draw, Ember, reroll, die +/-, Might +/-, grant keyword, return to hand), `target`, `amount`, optional die condition (`die_min`, `die_exact`, `pair`), `dice_cost` for sacrifices, `per_discard` for amounts that count a discard pile. `dice_price` (`{"count": 2, "die_exact": 6}`) belongs to the card, not to a block. No free Python, so cards stay safe, checkable, scorable by the AI and easy to generate. Per-card scripts (sandboxed like `tw`) come in K6 at the earliest.
+- **Effects are fixed building blocks:** `trigger` (played, die assigned, attack, falls, damaged, healed, turn start, turn end, star rolled, dice sacrificed), `effect` (damage, heal, draw, Ember, reroll, die +/-, Might +/-, grant keyword, return to hand), `target`, `amount`, optional die condition (`die_min`, `die_exact`, `pair`), `dice_cost` for sacrifices, `per_discard` for amounts that count a discard pile. `dice_price` (`{"count": 2, "die_exact": 6}`) belongs to the card, not to a block. No free Python, so cards stay safe, checkable, scorable by the AI and easy to generate. Per-card scripts (sandboxed like `tw`) come in K6 at the earliest.
 - **Rules text** is built from the blocks and translated; authors only write name and flavor freely.
 - **Card sets:** definitions live in sets. A server base set ("Talewyrd Core") gives a starting pool and starter decks; players have their own cards in "My cards" (optionally grouped into sets); adventures get their own sets later (`AdventureTemplate.card_sets`, JSON like `cutscenes`).
 
@@ -275,7 +279,7 @@ Project rules that apply (`.claude/rules/`): paths only through `backend.utils.p
 
 Effort S/M/L. K1 to K3 stay outside adventures and are experimental; K4 to K6 bring the game into adventures, only once the portal duel works well.
 
-1. **K1 Rules core (L):** `engine/cards/` with state, turn sequence, effect blocks, deck check, balancing budget, `DuelRunner` and a deterministic AI with three skill levels; a base set (66 cards by now) and a few starter decks. Tests and a simulator (AI vs AI, win rates per deck); no UI yet.
+1. **K1 Rules core (L):** `engine/cards/` with state, turn sequence, effect blocks, deck check, balancing budget, `DuelRunner` and a deterministic AI with three skill levels; a base set (72 cards by now) and a few starter decks. Tests and a simulator (AI vs AI, win rates per deck); no UI yet.
 2. **K2 Portal duel (L):** "My cards" with grid, filters and details, "My decks" in a simple form (build by hand from the base set, check, save), `card_duels` and `/api/duels`, the duel page with deck and opponent choice from "My characters", `CardDuelBoard.vue`, opponent lines, statistics, experimental badge and server switch.
 3. **K3 Generate and design decks (L):** own cards in "My cards" (duplicate, edit, generate single cards, `.cardz` import and export), deck generation with the small model, card art in a chosen style as a background job, `.deckz` export and import.
 4. **K4 Matches in adventures (L):** item types `CARD` / `CARD_PACK` / `DIE`, card binder, `card_player` block, `/card_challenge`, `CardMatchManager` around the `DuelRunner`, in-game dialog with the same board, result card, stakes, checkpoints.
@@ -286,8 +290,7 @@ Effort S/M/L. K1 to K3 stay outside adventures and are experimental; K4 to K6 br
 
 Suggested order. Each step is simulated against all starter decks before the next one starts.
 
-1. **Reactions (M).** Triggers when a fighter is healed or damaged, e.g. to grow stronger. Needs a limit per round, so that two cards cannot feed each other forever.
-2. **Enchantments (L).** Three slots per side beside the paths, lasting or permanent. Dice are laid on them and their faces and number decide the effect (three sixes destroy an enemy fighter, two fives deal 3 damage to all enemy fighters). Seals are the starting point: they already stay in play and would move into these slots. Comes with cards that destroy enchantments.
+1. **Enchantments (L).** Three slots per side beside the paths, lasting or permanent. Dice are laid on them and their faces and number decide the effect (three sixes destroy an enemy fighter, two fives deal 3 damage to all enemy fighters). Seals are the starting point: they already stay in play and would move into these slots. Comes with cards that destroy enchantments.
 
 Later, after K6: player-vs-player matches with library decks.
 

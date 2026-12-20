@@ -6,6 +6,7 @@ import random
 from collections.abc import Callable
 from typing import Optional
 
+from backend.engine.cards.dice_conditions import die_matches_ability, has_pair
 from backend.engine.cards.discard_scaling import scaled_amount
 from backend.engine.cards.growth import add_keyword, reduce_hit
 from backend.engine.cards.models import (
@@ -22,6 +23,7 @@ from backend.engine.cards.models import (
     TurnPhase,
     has_keyword,
 )
+from backend.engine.cards.reactions import take_reaction
 from backend.engine.cards.rules_text import format_keyword
 from backend.engine.cards.state import (
     DuelLogEntry,
@@ -92,37 +94,6 @@ def check_victory(state: MatchState) -> bool:
         )
         return True
     return False
-
-
-def has_pair(dice: list[RolledDie]) -> bool:
-    """Return True when two rolled dice resolve to the same numeric value."""
-    values: set[int] = set()
-    for die in dice:
-        val = die.resolved_value if die.resolved_value is not None else die.raw_value
-        if not isinstance(val, int):
-            continue
-        if val in values:
-            return True
-        values.add(val)
-    return False
-
-
-def die_matches_ability(
-    ability: AbilityBlock,
-    die: Optional[RolledDie],
-    all_dice: list[RolledDie],
-) -> bool:
-    """Check whether an ability's die and pair conditions are satisfied."""
-    if ability.pair and not has_pair(all_dice):
-        return False
-    if ability.die_min is None and ability.die_exact is None:
-        return True
-    if die is None:
-        return False
-    val = die.effective_value()
-    if ability.die_exact is not None and val != ability.die_exact:
-        return False
-    return ability.die_min is None or val >= ability.die_min
 
 
 def draw_cards(state: MatchState, side: DuelSide, count: int) -> None:
@@ -236,6 +207,8 @@ def damage_fighter(
     excess = max(0, amount - before) if breakthrough else 0
     if fighter.endurance <= 0:
         _handle_fighter_fall(state, defender_side, fighter)
+    elif take_reaction(state, fighter, Trigger.ON_DAMAGED, amount):
+        trigger_abilities(state, defender_side, Trigger.ON_DAMAGED, source_fighter=fighter)
     if excess > 0:
         state.players[defender_side].vitality -= excess
         append_log(
@@ -391,21 +364,27 @@ def _apply_heal(
         )
         return
     for t_side, fighter in _fighter_targets(state, caster, ability, source_fighter, target_path):
-        fighter.endurance = min(fighter.max_endurance, fighter.endurance + amount)
+        healed = min(amount, fighter.max_endurance - fighter.endurance)
+        # A reaction to the healing of another fighter may have taken this one off its path.
+        if healed <= 0 or state.players[t_side].paths[fighter.path] is not fighter:
+            continue
+        fighter.endurance += healed
         append_log(
             state,
             "heal",
-            f"{fighter.name} heals {amount}.",
+            f"{fighter.name} heals {healed}.",
             t_side,
             meta={
                 "target_side": t_side.value,
                 "target_path": fighter.path,
                 "fighter_uid": fighter.uid,
                 "to_vitality": False,
-                "amount": amount,
+                "amount": healed,
                 "endurance_after": fighter.endurance,
             },
         )
+        if take_reaction(state, fighter, Trigger.ON_HEALED, healed):
+            trigger_abilities(state, t_side, Trigger.ON_HEALED, source_fighter=fighter)
 
 
 def _apply_draw(

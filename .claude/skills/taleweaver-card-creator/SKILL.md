@@ -94,6 +94,7 @@ amount counts once for every set of `cards` cards in that discard pile when the 
 | `ON_TURN_START`, `ON_TURN_END`, `ON_STAR_ROLLED` | fighter, seal | Stars need a star die in the duel (the default set has one). |
 | `ON_DIE_ASSIGNED` | fighter | Costs the player the die, no Ember. Add `die_min` or `die_exact`. |
 | `ON_ATTACK`, `ON_FALL` | fighter | |
+| `ON_DAMAGED`, `ON_HEALED` | fighter | Reactions, once per round each. Only when it survives the damage, or really regains lost endurance. |
 | `ON_SACRIFICE` | fighter | `dice_cost` 1 to 3, no die condition, no `DIE_MOD`. 1 die = useful, 2 = strong, 3 = game-changing. Once per round, except for growth, see below. |
 
 | Effect | Targets with an effect |
@@ -124,6 +125,10 @@ there. `check` reports every block that can never have an effect.
   `THORNS:N` / `WALL:N` takes any number of dice per round and keeps the bonus. Use an amount of 1 and
   leave the fighter a little weak at the start. `WALL` (every hit deals N less, at least 1 gets through)
   is worth much more than `TOUGH` (first hit of a round only); more than 2 on the card is too much.
+- **Reactions:** a fighter with `ON_DAMAGED` needs high `endurance` to live through the hits, and its
+  opponent may simply ignore it; `WARDEN` or a cheap way to hurt it yourself helps. `ON_HEALED` is dead
+  without healing, and `EMBER` from a reaction is mostly lost, because damage comes in the opponent's turn
+  and Ember starts anew with yours. Put at least three healing cards for fighters in a deck with `ON_HEALED`.
 - **Discard pile:** use amount 1 with `per_discard`, and 1 to 3 cards per step. A pile holds about 4 cards
   in the middle of a duel, up to 10 late; early on the effect does nothing, so the card needs a body or a
   low price. Pair it with cheap tricks and fighters that fall soon. A trick does not count itself.

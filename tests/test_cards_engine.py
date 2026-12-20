@@ -11,8 +11,9 @@ from backend.engine.cards.banter import (
     generate_opponent_line,
 )
 from backend.engine.cards.base_set import BASE_SET_CARDS, STARTER_DECKS
+from backend.engine.cards.dice_conditions import has_pair
 from backend.engine.cards.dice_sets import DICE_PRESETS
-from backend.engine.cards.effects import damage_fighter, draw_cards, has_pair
+from backend.engine.cards.effects import damage_fighter, draw_cards
 from backend.engine.cards.models import (
     AbilityBlock,
     AiSkill,
@@ -51,9 +52,9 @@ def _quick_match(seed: int = 123):
     return runner, state
 
 
-def test_base_set_has_66_cards_and_all_starters_are_valid():
+def test_base_set_has_72_cards_and_all_starters_are_valid():
     # Arrange & Act
-    assert len(BASE_SET_CARDS) == 66
+    assert len(BASE_SET_CARDS) == 72
     for card in BASE_SET_CARDS.values():
         assert card.rules_text == render_rules_text(card)
         budget = evaluate_card_budget(card)

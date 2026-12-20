@@ -29,9 +29,10 @@ const abilities = defineModel<AbilityBlock[]>('abilities', { default: () => [] }
 
 const props = withDefaults(defineProps<{ kind: CardKind; disabled?: boolean }>(), { disabled: false })
 
-// Only a fighter can take sacrificed dice.
+// Only a fighter can take sacrificed dice, be damaged or be healed.
+const FIGHTER_TRIGGERS = new Set(['ON_SACRIFICE', 'ON_DAMAGED', 'ON_HEALED'])
 const triggerOptions = computed(() =>
-  TRIGGER_OPTIONS.filter((o) => o.value !== 'ON_SACRIFICE' || props.kind === 'FIGHTER'),
+  TRIGGER_OPTIONS.filter((o) => !FIGHTER_TRIGGERS.has(String(o.value)) || props.kind === 'FIGHTER'),
 )
 
 const DICE_COST_OPTIONS = Array.from({ length: MAX_SACRIFICE_DICE }, (_, idx) => ({
