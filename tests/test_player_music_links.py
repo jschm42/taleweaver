@@ -204,7 +204,10 @@ async def test_resync_keeps_ids_and_removes_what_the_file_dropped(suno_site, tmp
 
 
 def test_the_shipped_promoted_file_is_valid():
-    entries = promoted.load_promoted_file()
+    with open(promoted.PROMOTED_FILE, encoding="utf-8") as handle:
+        raw = json.load(handle)
 
-    assert entries, "promoted_playlists.json should hold at least one playlist"
+    assert isinstance(raw, dict) and isinstance(raw.get("playlists"), list)
+    entries = promoted.load_promoted_file()
+    assert len(entries) == len(raw["playlists"])
     assert all(entry.get("tracks") for entry in entries)
