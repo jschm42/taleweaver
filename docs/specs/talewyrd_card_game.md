@@ -37,11 +37,19 @@ A random draw decides. Striking first is an advantage, so the side that goes sec
 1. **Draw:** draw one card (hand limit 7).
 2. **Refill Ember.**
 3. **Roll:** roll every die in the bag. Once per turn one die may be rerolled for 1 Ember.
-4. **Play and assign:** play cards and assign dice. A die can (a) serve a fighter as its attack die for **1 Ember**, (b) fire an ability with a die condition (e.g. "on 5 or more") for **1 Ember**, (c) be given up for a sacrifice ability or (d) be traded for 1 Ember.
+4. **Play and assign:** play cards and assign dice. A die can (a) serve a fighter as its attack die, (b) fire an ability with a die condition (e.g. "on 5 or more"), (c) be given up for a sacrifice ability, (d) pay the dice price of a card or (e) be traded for 1 Ember. Using a die costs no Ember; its price is that it is gone for everything else.
 5. **Attack:** every fighter with an attack die attacks its path. Damage = Might + half the die value, rounded up (a 6 adds 3). Abilities still look at the full roll. If a fighter stands opposite, it takes the hit; if the path is empty, the opponent's Vitality does.
 6. **End of turn:** seals count down, unused dice expire.
 
-Fighters without an attack die do not attack but still hold their path. Every die is a real choice: attack, fire an ability, sacrifice it or save Ember.
+Fighters without an attack die do not attack but still hold their path. Every die is a real choice: attack, fire an ability, sacrifice it, pay for a card or save Ember.
+
+### Choosing targets
+
+An effect on "an enemy fighter" or "an allied fighter" hits the fighter the player chooses; a fighter that is just being played counts as an ally. This holds for effects when a card is played, die abilities, sacrifices and seals. The server lists one legal move per possible target (`target_side`, `target_path`, `engine/cards/targeting.py`). Effects that fire without a move of the player (attack, fall, start of turn) take the fighter on the opposite path, or the first one when that path is empty.
+
+### Dice price
+
+Strong cards may cost rolled dice on top of their Ember (`dice_price`): `count` 1 to 3 dice, of any faces, of at least `die_min`, or of exactly `die_exact` (e.g. two sixes or three ones). A star counts as whatever the price asks for. The dice are spent like any others, so they are missing for attacks. The price is the first sentence of the rules text and adds points to the card's budget: 2 per die, up to about 4 for a rare face. The server names every die that could pay (`dice_options`) and picks the weakest (`dice`); the player may choose others.
 
 ### Sacrificing dice
 
@@ -77,6 +85,7 @@ Some fighters have an ability that costs **1 to 3 dice** instead of Ember (`trig
   "name": "Ember Fox",
   "kind": "FIGHTER",
   "cost": 2,
+  "dice_price": null,
   "might": 1,
   "endurance": 3,
   "keywords": ["SWIFT"],
@@ -96,7 +105,7 @@ Some fighters have an ability that costs **1 to 3 dice** instead of Ember (`trig
 }
 ```
 
-- **Effects are fixed building blocks:** `trigger` (played, die assigned, attack, falls, turn start, turn end, star rolled, dice sacrificed), `effect` (damage, heal, draw, Ember, reroll, die +/-, Might +/-, grant keyword, return to hand), `target`, `amount`, optional die condition (`die_min`, `die_exact`, `pair`), `dice_cost` for sacrifices. No free Python, so cards stay safe, checkable, scorable by the AI and easy to generate. Per-card scripts (sandboxed like `tw`) come in K6 at the earliest.
+- **Effects are fixed building blocks:** `trigger` (played, die assigned, attack, falls, turn start, turn end, star rolled, dice sacrificed), `effect` (damage, heal, draw, Ember, reroll, die +/-, Might +/-, grant keyword, return to hand), `target`, `amount`, optional die condition (`die_min`, `die_exact`, `pair`), `dice_cost` for sacrifices. `dice_price` (`{"count": 2, "die_exact": 6}`) belongs to the card, not to a block. No free Python, so cards stay safe, checkable, scorable by the AI and easy to generate. Per-card scripts (sandboxed like `tw`) come in K6 at the earliest.
 - **Rules text** is built from the blocks and translated; authors only write name and flavor freely.
 - **Card sets:** definitions live in sets. A server base set ("Talewyrd Core") gives a starting pool and starter decks; players have their own cards in "My cards" (optionally grouped into sets); adventures get their own sets later (`AdventureTemplate.card_sets`, JSON like `cutscenes`).
 
@@ -143,7 +152,7 @@ Next to "My decks" there is a card manager for **every card** the player can use
 - One image per card definition, aspect 2:3 like the catalog preview images (`media/catalog_tile_image.py`). The style comes from the server's image style catalog, chosen per deck or set, with an override per card.
 - The image is **illustration only**. Frame, name, values, rules text and rarity are drawn by the frontend in HTML/CSS on top, so texts stay translatable and readable and image models never have to render lettering.
 - Generated as a background job for a whole deck (`/api/decks/{deck_id}/generate-images`) or for missing artwork on the current filter selection in "My cards" (`/api/cards/generate-images`), using the simple or advanced image model, with redraw and upload per card. Stored under `data/decks/<user_id>/` with UUID file names; every path goes through `backend.utils.path_security`.
-- **Opponent's dice (implemented):** small dice in the opponent's status panel show its roll; spent dice are dimmed and carry the icon of their use (attack, ability, Ember, sacrifice). It follows the revealed log events (`utils/duelDice.ts`, `DuelOpponentDice.vue`), because the opponent's whole turn is over when the server answers, and keeps the last roll until the next one. Ability buttons, like attacks and sacrifices, are only active when the server lists them as legal (`utils/duelActions.ts`); a star then takes the value the ability needs. Every log event that spends a die carries its `die_index` (a sacrifice its `die_indices`).
+- **Dice of both sides (implemented):** the dice of each side lie right of its portrait, in the same size (`DuelDiceTray.vue`); rolls tumble over the middle of that side's half. Spent dice are dimmed and carry the icon of their use (attack, ability, Ember, sacrifice or dice price). The display follows the revealed log events (`utils/duelDice.ts`), because the opponent's whole turn is over when the server answers, and keeps the last roll until the next one. Ability buttons, like attacks and sacrifices, are only active when the server lists them as legal (`utils/duelActions.ts`); a star then takes the value the ability needs. Every log event that spends a die carries its `die_index` (a sacrifice or a dice price its `die_indices`).
 - **Deck cover (implemented):** every deck fills its 2:3 tile in "My decks" with its cover, which also appears on the deck choice of the lobby. The deck editor offers three sources: *Automatic* (the first card of the deck with artwork), *Card from the deck* (any illustrated card in it), or *Own image*. Own images are generated from a prompt (written or improved by the small model; empty = the deck's name, description and cards) in the deck's image style, or uploaded (PNG, JPEG or WEBP, at most 8 MB, cropped to 2:3 around the center). They are drafts until the deck is saved (`/api/decks/cover/{suggest-prompt,draft,upload}`, `deck_cover_api.py`, `engine/cards/deck_cover.py`); saving another choice deletes the previous own image. If the chosen card leaves the deck or has no artwork, the cover falls back to *Automatic*.
 - Optional card back per deck and an image per die item.
 
@@ -173,7 +182,7 @@ A standalone duel in the portal, without an adventure or session. It uses the sa
 
 ### Arena style
 
-The player picks one of the designs of the game view (`SKINS` in `skins/skinRegistry.ts`, default Classic) in the lobby; the choice is remembered in the browser (`useDuelPreferences.arenaStyle`). It changes the floor, the cards, fonts and colors of the board, the bars, the hand and the chronicle. `skins/duelArena.css` describes each design with `--duel-*` tokens; `arena/arenaStyle.ts` reads the same tokens for the PixiJS board, so a new design needs its block there and nothing else. The card dialogs keep their neutral look.
+The player picks one of the designs of the game view (`SKINS` in `skins/skinRegistry.ts`, default Classic) in the lobby; the choice is remembered in the browser (`useDuelPreferences.arenaStyle`). It changes the floor, the cards, fonts and colors of the board, the bars, the hand and the chronicle. `skins/duelArena.css` describes each design with `--duel-*` tokens; `arena/arenaStyle.ts` reads the same tokens for the PixiJS board, so a new design needs its block there and nothing else. In every design the opponent's upper half is tinted red and the player's lower half blue. The card dialogs keep their neutral look.
 
 ### Technical notes
 
@@ -251,19 +260,29 @@ Project rules that apply (`.claude/rules/`): paths only through `backend.utils.p
 
 Effort S/M/L. K1 to K3 stay outside adventures and are experimental; K4 to K6 bring the game into adventures, only once the portal duel works well.
 
-1. **K1 Rules core (L):** `engine/cards/` with state, turn sequence, effect blocks, deck check, balancing budget, `DuelRunner` and a deterministic AI with three skill levels; a base set of about 40 cards and a few starter decks. Tests and a simulator (AI vs AI, win rates per deck); no UI yet.
+1. **K1 Rules core (L):** `engine/cards/` with state, turn sequence, effect blocks, deck check, balancing budget, `DuelRunner` and a deterministic AI with three skill levels; a base set (58 cards by now) and a few starter decks. Tests and a simulator (AI vs AI, win rates per deck); no UI yet.
 2. **K2 Portal duel (L):** "My cards" with grid, filters and details, "My decks" in a simple form (build by hand from the base set, check, save), `card_duels` and `/api/duels`, the duel page with deck and opponent choice from "My characters", `CardDuelBoard.vue`, opponent lines, statistics, experimental badge and server switch.
 3. **K3 Generate and design decks (L):** own cards in "My cards" (duplicate, edit, generate single cards, `.cardz` import and export), deck generation with the small model, card art in a chosen style as a background job, `.deckz` export and import.
 4. **K4 Matches in adventures (L):** item types `CARD` / `CARD_PACK` / `DIE`, card binder, `card_player` block, `/card_challenge`, `CardMatchManager` around the `DuelRunner`, in-game dialog with the same board, result card, stakes, checkpoints.
 5. **K5 Author tools (M):** editor page "Card game" (sets, cards, NPC decks, adventure switch), `tw.cards`, triggers, quest and award conditions, manifest and `.adz`, validator, library decks in adventures.
 6. **K6 Extensions (M):** World-Builder and blueprint (`[CardSet]`, `[Deck]`), Play-Agent as card player, per-card scripts, counter cards, tournaments, companion spectator banter.
 
+### Planned: rules expansion (ideas, not built)
+
+Suggested order. Each step is simulated against all starter decks before the next one starts.
+
+1. **Attack without a die, and block (M).** A ready fighter attacks with its Might alone; an attack die adds its bonus as today. Instead of attacking, a fighter may block: the next hit until your next turn is reduced by 3. Cards may still demand a die to attack (keyword, e.g. *Sluggish*). First simulation (quick decks, 144 games per variant): match length stays at about 6 rounds, win rates move by 1 to 4 points. Open: the AI has to plan blocks, and dice that nobody needs any more for an attack make dice prices cheaper.
+2. **Growing keywords (S to M).** *Thorns X* (the attacker takes X damage), *Wall X* (takes X less damage from each hit) and *Might X*, each raised by sacrificed dice, 1 per die. Wall has to be told apart from *Tough X* (first hit only) and from blocking.
+3. **Discard pile cards (S).** Strength from the number of cards in the own or the opponent's discard pile. The pile already exists in the match state (`discard`); it needs a view on the board and an amount source in the effect blocks.
+4. **Reactions (M).** Triggers when a fighter is healed or damaged, e.g. to grow stronger. Needs a limit per round, so that two cards cannot feed each other forever.
+5. **Enchantments (L).** Three slots per side beside the paths, lasting or permanent. Dice are laid on them and their faces and number decide the effect (three sixes destroy an enemy fighter, two fives deal 3 damage to all enemy fighters). Seals are the starting point: they already stay in play and would move into these slots. Comes with cards that destroy enchantments.
+
 Later, after K6: player-vs-player matches with library decks.
 
 ## 9. Decisions (Dec 2026)
 
 - Opponent deck in the portal: chosen per duel; a character can store a favourite deck that is preselected.
-- In the portal the player picks both their own character and their opponent from "My characters", and the PixiJS arena renders generous frameless corner portraits (player bottom-left, opponent top-right). Each portrait tile carries its side's status (name, Vitality, Ember, hand, deck, seals) at the lower edge, so the fighter cards use the full height between them; `arena/boardLayout.ts` computes the sizes and, on narrow boards, moves portrait and status into strips above and below the cards. The chronicle on the right collapses to a narrow rail (remembered in the browser).
+- In the portal the player picks both their own character and their opponent from "My characters", and the PixiJS arena renders generous frameless corner portraits, both on the left (opponent above, player below). Each portrait tile carries its side's status (name, Vitality, Ember, hand, deck, seals) at the lower edge, so the fighter cards use the full height beside them; `arena/boardLayout.ts` computes the sizes and, on narrow boards, moves portrait and status into strips above and below the cards. Below the board, a slim line says what to do next and offers the uses of a chosen die and the sacrifices. While a move needs more than one choice, the line leads through it (`composables/useDuelMove.ts`, `utils/duelMoves.ts`): pay dice, click a glowing path, click a glowing fighter; a card with a dice price and nothing to aim at asks for *Pay and play*; under it lie the hand and the large End Turn button with Concede. End Turn shines when no card, attack, ability or sacrifice is left. The chronicle on the right collapses to a narrow rail (remembered in the browser).
 - Cards collected in an adventure stay in the session.
 - Library decks are off in adventures unless the author allows them.
 - Stakes are gold, items or favours; NPCs never win the player's cards.

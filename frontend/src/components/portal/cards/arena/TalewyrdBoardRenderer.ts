@@ -44,7 +44,6 @@ export class TalewyrdBoardRenderer {
   private readonly preventContextMenu = (e: MouseEvent): void => {
     e.preventDefault()
   }
-  private readonly backdrop = new Graphics()
   private readonly portraitLayer = new Container()
   private readonly slotLayer = new Container()
   private readonly heroLayer = new Container()
@@ -85,6 +84,9 @@ export class TalewyrdBoardRenderer {
       resizeTo: host,
       backgroundAlpha: 0,
       antialias: true,
+      // With Pixi's clean-up of unused GPU data, the tab crashed (Chrome, Edge) about a minute after the
+      // window was resized. A duel is short, and destroy() frees everything.
+      gcActive: false,
       autoDensity: true,
       resolution: Math.min(2, window.devicePixelRatio || 1),
       eventFeatures: {
@@ -104,7 +106,6 @@ export class TalewyrdBoardRenderer {
     this.resizeObserver.observe(host)
 
     // Decorative layers skip hit testing so clicks always reach cards & pedestals.
-    this.backdrop.eventMode = 'none'
     this.portraitLayer.eventMode = 'none'
     this.portraitLayer.interactiveChildren = false
     this.heroLayer.eventMode = 'none'
@@ -118,7 +119,6 @@ export class TalewyrdBoardRenderer {
     this.diceOverlay = new TalewyrdDiceOverlay(this.tween)
 
     this.stage.addChild(
-      this.backdrop,
       this.portraitLayer,
       this.slotLayer,
       this.heroLayer,
@@ -159,6 +159,12 @@ export class TalewyrdBoardRenderer {
     return { x: columns[path], y: rows[side] }
   }
 
+  /** Where a side's dice lie; spent ones fly off from here. */
+  diceCenter(side: DuelSide): Point {
+    const { x, y } = this.layout().dice[side]
+    return { x, y }
+  }
+
   heroCenter(side: DuelSide): Point {
     const { x, y } = this.layout().crest[side]
     return { x, y }
@@ -168,7 +174,7 @@ export class TalewyrdBoardRenderer {
     const { w: pw, h: ph } = this.layout().portrait
     if (side === 'opponent') {
       return {
-        x: Math.max(150, this.width - pw - 96),
+        x: pw + 96,
         y: Math.max(76, Math.min(130, ph * 0.45)),
       }
     }
@@ -192,7 +198,7 @@ export class TalewyrdBoardRenderer {
     if (!this.ready) return
     const { portrait: pSz, crest } = this.layout()
     if (!this.opponentPortrait) {
-      this.opponentPortrait = new TalewyrdCornerPortrait('top-right', pSz.w, pSz.h, COLORS.enemy)
+      this.opponentPortrait = new TalewyrdCornerPortrait('top-left', pSz.w, pSz.h, COLORS.enemy)
       this.portraitLayer.addChild(this.opponentPortrait)
     }
     this.opponentPortrait.setPortrait(snapshot.opponentHero.portraitUrl)
@@ -353,8 +359,8 @@ export class TalewyrdBoardRenderer {
     card.cursor = 'pointer'
     card.on('pointertap', (e: FederatedPointerEvent) => {
       if (e.button !== 0) return
-      if (card.data.side === 'player') {
-        this.onPathClick?.('player', card.data.path)
+      if (card.data.side === 'player' || card.data.isDieTarget) {
+        this.onPathClick?.(card.data.side, card.data.path)
         return
       }
       this.onInspect?.(card.data)
@@ -385,11 +391,10 @@ export class TalewyrdBoardRenderer {
     if (!this.ready || !this.snapshot) return
     this.onLayout?.(this.layout())
     const { card: { w, h }, portrait: pSz, crest } = this.layout()
-    this.drawBackdrop(w, h)
 
     if (this.opponentPortrait) {
       this.opponentPortrait.resize(pSz.w, pSz.h)
-      this.opponentPortrait.position.set(this.width - pSz.w, 0)
+      this.opponentPortrait.position.set(0, 0)
     }
     if (this.playerPortrait) {
       this.playerPortrait.resize(pSz.w, pSz.h)
@@ -412,7 +417,8 @@ export class TalewyrdBoardRenderer {
         const pt = side === 'opponent' ? topSlot : botSlot
         const isEmpty =
           (side === 'player' ? this.snapshot.playerPaths[path] : this.snapshot.opponentPaths[path]) === null
-        const highlight = side === 'player' && isEmpty && this.snapshot.summonHighlight
+        const highlight =
+          isEmpty && this.snapshot.targets.some((target) => target.side === side && target.path === path)
         const strokeColor = highlight ? COLORS.player : side === 'player' ? COLORS.player : COLORS.enemy
         g?.clear()
           .roundRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8, 14)
@@ -435,22 +441,5 @@ export class TalewyrdBoardRenderer {
         }
       }
     }
-  }
-
-  private drawBackdrop(cardW: number, cardH: number): void {
-    const w = this.width
-    const { rows } = this.layout()
-    const middle = (rows.opponent + rows.player) / 2
-    this.backdrop.clear()
-    for (let path = 0; path < NUM_PATHS; path += 1) {
-      const opp = this.slotCenter('opponent', path)
-      const ply = this.slotCenter('player', path)
-      this.backdrop.ellipse(opp.x, opp.y, cardW * 0.72, cardH * 0.56).fill({ color: COLORS.enemy, alpha: 0.05 })
-      this.backdrop.ellipse(ply.x, ply.y, cardW * 0.72, cardH * 0.56).fill({ color: COLORS.player, alpha: 0.05 })
-    }
-    this.backdrop
-      .moveTo(24, middle)
-      .lineTo(w - 24, middle)
-      .stroke({ width: 1, color: COLORS.gold, alpha: 0.2 })
   }
 }

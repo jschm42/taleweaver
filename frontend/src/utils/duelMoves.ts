@@ -1,0 +1,100 @@
+/** A move the player completes step by step: pay dice, choose a path, choose a target. */
+import type { DuelAction, DuelSide } from '@/types/cards'
+
+export interface BoardPlace {
+  side: DuelSide
+  path: number
+}
+
+export interface PendingMove {
+  /** The card in hand this move plays, to mark it there. */
+  handIndex: number | null
+  /** What the move is about, e.g. the card's name. */
+  label: string
+  /** The effect in words, for moves that are not a card in hand. */
+  text: string
+  /** Every legal action that this move can become; they differ in path and target. */
+  candidates: DuelAction[]
+  diceCount: number
+  diceOptions: number[]
+  picked: number[]
+  path: number | null
+}
+
+export type MoveStep = 'dice' | 'path' | 'target' | 'confirm'
+
+function onChosenPath(move: PendingMove): DuelAction[] {
+  if (move.path === null) return move.candidates
+  return move.candidates.filter((action) => action.path === move.path)
+}
+
+function needsPath(move: PendingMove): boolean {
+  return move.path === null && move.candidates.some((action) => action.path != null)
+}
+
+export function moveStep(move: PendingMove): MoveStep {
+  if (move.picked.length < move.diceCount) return 'dice'
+  if (needsPath(move)) return 'path'
+  return onChosenPath(move).some((action) => action.target_path != null) ? 'target' : 'confirm'
+}
+
+/** The places on the board that answer the current step. */
+export function movePlaces(move: PendingMove): BoardPlace[] {
+  const step = moveStep(move)
+  if (step === 'path') {
+    const paths = new Set(move.candidates.flatMap((action) => (action.path == null ? [] : [action.path])))
+    return [...paths].map((path) => ({ side: 'player', path }))
+  }
+  if (step !== 'target') return []
+  return onChosenPath(move).flatMap((action) =>
+    action.target_path != null && action.target_side ? [{ side: action.target_side, path: action.target_path }] : [],
+  )
+}
+
+/** Adds or removes a die; with all dice chosen, a new one replaces the first. */
+export function toggleMoveDie(move: PendingMove, die: number): PendingMove {
+  if (!move.diceOptions.includes(die)) return move
+  if (move.picked.includes(die)) return { ...move, picked: move.picked.filter((index) => index !== die) }
+  const kept = move.picked.length < move.diceCount ? move.picked : move.picked.slice(1)
+  return { ...move, picked: [...kept, die] }
+}
+
+/** The action for the server once every choice is made. */
+export function moveAction(move: PendingMove, target?: BoardPlace): DuelAction | null {
+  const action = onChosenPath(move).find(
+    (item) => !target || (item.target_side === target.side && item.target_path === target.path),
+  )
+  if (!action || move.picked.length < move.diceCount) return null
+  const { dice_options: _options, ...sent } = action
+  return move.diceCount > 0 ? { ...sent, dice: [...move.picked] } : sent
+}
+
+/** True when nothing is left to choose, so the move is played at once. */
+export function isImmediate(move: PendingMove): boolean {
+  return move.diceCount === 0 && !needsPath(move) && onChosenPath(move).length === 1
+}
+
+/** The move that plays a card from the hand; its cheapest dice are chosen beforehand. */
+export function cardMove(actions: DuelAction[], handIndex: number, name: string): PendingMove | null {
+  const candidates = actions.filter((action) => action.kind === 'play_card' && action.hand_index === handIndex)
+  if (candidates.length === 0) return null
+  const picked = candidates[0].dice ?? []
+  return {
+    handIndex,
+    label: name,
+    text: '',
+    candidates,
+    diceCount: picked.length,
+    diceOptions: candidates[0].dice_options ?? [],
+    picked: [...picked],
+    path: null,
+  }
+}
+
+/** The hand positions of the cards that can be played now. */
+export function playableCards(actions: DuelAction[]): number[] {
+  const indexes = actions.flatMap((action) =>
+    action.kind === 'play_card' && action.hand_index != null ? [action.hand_index] : [],
+  )
+  return [...new Set(indexes)]
+}

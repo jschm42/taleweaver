@@ -64,6 +64,7 @@ Unknown keys are errors, so typos do not disappear.
 | `name`, `flavor`, `set_id` | Free text. Flavor is one sentence. |
 | `kind` | `FIGHTER`, `TRICK` (one-off), `SEAL` (stays for `duration` turns; without it permanent). |
 | `cost` | 0 to 7 Ember. |
+| `dice_price` | Optional rolled dice on top: `{"count": 1-3}`, with `die_min` (2 to 12) or `die_exact` (1 to 12) for certain faces, e.g. `{"count": 2, "die_exact": 6}`. |
 | `might`, `endurance` | Fighters only, endurance at least 1. |
 | `keywords` | Fighters only: `SWIFT`, `WARDEN`, `BREAKTHROUGH`, `TOUGH:N`, `LUCKY`, `ECHO`, `SPARK:N`, `TWIN`. |
 | `abilities` | At most 5 building blocks, see below. One or two read best. |
@@ -89,7 +90,7 @@ Decks carry **no dice**; those are chosen per duel and are the same for both sid
 | --- | --- | --- |
 | `ON_PLAY` | all | The only trigger of a trick. |
 | `ON_TURN_START`, `ON_TURN_END`, `ON_STAR_ROLLED` | fighter, seal | Stars need a star die in the duel (the default set has one). |
-| `ON_DIE_ASSIGNED` | fighter | Costs the player the die and 1 Ember. Add `die_min` or `die_exact`. |
+| `ON_DIE_ASSIGNED` | fighter | Costs the player the die, no Ember. Add `die_min` or `die_exact`. |
 | `ON_ATTACK`, `ON_FALL` | fighter | |
 | `ON_SACRIFICE` | fighter | `dice_cost` 1 to 3, no die condition, no `DIE_MOD`. 1 die = useful, 2 = strong, 3 = game-changing. |
 
@@ -108,13 +109,17 @@ there. `check` reports every block that can never have an effect.
 
 ## Design advice
 
-- **Cost:** the budget is `3 + 3 × cost` (+1 for legendaries), but only fighters come close to it. Base
+- **Cost:** the budget is `3 + 3 × cost` (+1 for legendaries, +2 to 4 per die of a `dice_price`, more for rare faces), but only fighters come close to it. Base
   tricks use at most about half, seals about a quarter. `check` compares each card with the base cards
   of its kind.
 - **One idea per card.** A name, one hook, values that fit. Give a set a shared mechanic (two or three
   cards that feed each other), not one of everything.
-- **Every die use costs 1 Ember**, and only half the roll is added to attacks. A deck that wants to
-  attack with three dice needs cheap cards.
+- **Dice are a second currency.** Each die attacks (half the roll is added), fires an ability, pays for a
+  sacrifice or becomes 1 Ember, and does only one of these. Sacrifices compete with attacks, so their
+  effect must be worth the attacks the player gives up.
+- **Dice price:** for cards that should feel strong. The default bag has three dice: two certain faces come up in
+  about one turn of ten, three in about one of a hundred. Put one or two such cards in a deck at most.
+  One die of any face is always payable and already worth an attack.
 - **Deck shape:** about 60 to 70 % fighters, because an empty path lets every hit through. Most cards
   cost 1 to 3; in `quick` at most two cost 5 or more. Include a way to remove a fighter.
 - **Original content only.** No names, texts, terms or pictures from other card games, and no real

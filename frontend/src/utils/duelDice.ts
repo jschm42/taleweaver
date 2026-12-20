@@ -35,6 +35,12 @@ export function attackDieBonus(value: number, keywords: string[]): number {
   return Math.ceil(value / 2) + (keywords.includes('LUCKY') ? 1 : 0)
 }
 
+/** The dice given up together, as a sacrifice or as the price of a card. */
+function paidDice(entry: DuelLogEntry): number[] {
+  if (entry.kind !== 'sacrifice' && entry.kind !== 'play') return []
+  return (entry.meta.die_indices as number[] | undefined) ?? []
+}
+
 /** The use an event records for a die, or null when it spends none. */
 function dieUse(entry: DuelLogEntry): DieUse | null {
   if (entry.kind === 'assign') return 'attack'
@@ -47,8 +53,8 @@ function replaceAt(dice: LoggedDie[], index: number, die: LoggedDie): LoggedDie[
 }
 
 function applyEntry(dice: LoggedDie[], entry: DuelLogEntry): LoggedDie[] {
-  if (entry.kind === 'sacrifice') {
-    const spent = (entry.meta.die_indices as number[] | undefined) ?? []
+  const spent = paidDice(entry)
+  if (spent.length > 0) {
     return dice.map((die, index) => (spent.includes(index) ? { ...die, use: 'sacrifice' } : die))
   }
   const index = entry.meta.die_index

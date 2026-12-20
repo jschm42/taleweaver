@@ -2,44 +2,14 @@
 import { Skull } from 'lucide-vue-next'
 import type { SacrificeOffer } from '@/utils/duelActions'
 
-/** The sacrifice abilities on the board, and the confirmation while dice are being chosen. */
-defineProps<{
-  offers: SacrificeOffer[]
-  active: SacrificeOffer | null
-  pickedCount: number
-  locked: boolean
-}>()
+/** The sacrifice abilities the player can pay for now. */
+defineProps<{ offers: SacrificeOffer[]; locked: boolean }>()
 
-const emit = defineEmits<{
-  start: [offer: SacrificeOffer]
-  confirm: []
-  cancel: []
-}>()
+const emit = defineEmits<{ start: [offer: SacrificeOffer] }>()
 </script>
 
 <template>
-  <div v-if="active" class="basis-full flex flex-wrap items-center gap-2 text-xs" role="status">
-    <span>
-      <strong>{{ active.fighterName }}</strong> – {{ active.text }}
-      Choose {{ active.diceCost === 1 ? 'a die' : 'dice' }} below ({{ pickedCount }} of {{ active.diceCost }}).
-    </span>
-    <button
-      type="button"
-      class="rounded-md bg-rose-600 px-2.5 py-1 font-semibold text-white hover:bg-rose-500 disabled:opacity-40"
-      :disabled="locked || pickedCount !== active.diceCost"
-      @click="emit('confirm')"
-    >
-      Sacrifice
-    </button>
-    <button
-      type="button"
-      class="tw-duel-button px-2.5 py-1 font-semibold"
-      @click="emit('cancel')"
-    >
-      Cancel
-    </button>
-  </div>
-  <div v-else-if="offers.length > 0" class="basis-full flex flex-wrap items-center gap-1.5">
+  <div v-if="offers.length > 0" class="flex items-center gap-1.5">
     <button
       v-for="offer in offers"
       :key="offer.key"

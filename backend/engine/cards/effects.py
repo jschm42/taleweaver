@@ -249,11 +249,14 @@ def damage_fighter(
 
 
 def _fighter_at_or_first(
-    state: MatchState, side: DuelSide, target_path: Optional[int]
+    state: MatchState, side: DuelSide, *preferred: Optional[int]
 ) -> Optional[FighterInstance]:
-    if target_path is not None and state.players[side].paths[target_path]:
-        return state.players[side].paths[target_path]
-    return next((f for f in state.players[side].paths if f), None)
+    """The fighter on the first occupied of the ``preferred`` paths, else the leftmost one."""
+    paths = state.players[side].paths
+    for path in preferred:
+        if path is not None and paths[path]:
+            return paths[path]
+    return next((f for f in paths if f), None)
 
 
 def _pick_fighter_target(
@@ -273,7 +276,9 @@ def _pick_fighter_target(
     elif target is TargetType.ALLY_FIGHTER:
         result = (caster, _fighter_at_or_first(state, caster, target_path))
     elif target is TargetType.ENEMY_FIGHTER:
-        result = (enemy, _fighter_at_or_first(state, enemy, target_path))
+        # Effects nobody aims, such as those of an attack, prefer the fighter opposite.
+        opposite = source_fighter.path if source_fighter else None
+        result = (enemy, _fighter_at_or_first(state, enemy, target_path, opposite))
     elif target is TargetType.RANDOM_ENEMY_FIGHTER:
         alive = [f for f in state.players[enemy].paths if f]
         result = (enemy, next_rng(state).choice(alive) if alive else None)

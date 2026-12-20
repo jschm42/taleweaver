@@ -32,7 +32,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from backend.core.content_rating import AGE_RATINGS
 from backend.engine.cards.base_set import BASE_SET_CARDS, STARTER_DECKS
 from backend.engine.cards.card_lint import card_findings
-from backend.engine.cards.models import AiStyle, CardDefinition, CardKind, DeckDefinition, DuelSide
+from backend.engine.cards.models import (
+    MAX_SACRIFICE_DICE,
+    AiStyle,
+    CardDefinition,
+    CardKind,
+    DeckDefinition,
+    DuelSide,
+)
 from backend.engine.cards.packages.reader import read_package
 from backend.engine.cards.packages.schema import SUFFIXES, PackageError
 from backend.engine.cards.packages.source import (
@@ -121,6 +128,11 @@ def _check_card(card: CardDefinition, report: CheckReport) -> None:
         report.warnings.append(
             f"{card.id}: {word} for its cost than every base {card.kind.value.lower()} "
             f"({share:.0%} of its budget, base cards use {low:.0%} to {high:.0%})"
+        )
+    price = card.dice_price
+    if price and price.die_exact and (price.count == MAX_SACRIFICE_DICE or price.die_exact > 6):
+        report.warnings.append(
+            f"{card.id}: its dice price is hardly ever rolled with the usual three six-sided dice"
         )
     if not card.image_prompt:
         report.warnings.append(f"{card.id}: no image_prompt for the artwork")

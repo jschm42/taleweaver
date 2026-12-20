@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Bookmark, Flame, Shield, Sparkles, Swords, Wand2 } from 'lucide-vue-next'
+import { Bookmark, Dices, Flame, Shield, Sparkles, Swords, Wand2 } from 'lucide-vue-next'
 import type { CardDefinition } from '@/types/cards'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
+import { renderDicePrice, shortDicePrice } from '@/utils/cardRulesClient'
 import UiBadge, { type BadgeTone } from '@/components/ui/UiBadge.vue'
 
 const props = withDefaults(
@@ -120,6 +121,14 @@ function formatKeyword(raw: string): string {
         <span>{{ kindLabel }}</span>
       </div>
       <UiBadge v-if="updateAvailable" tone="info" class="ml-auto">Update</UiBadge>
+      <span
+        v-if="card.dice_price"
+        class="ml-auto inline-flex items-center gap-0.5 rounded-md border border-wb-line bg-wb-canvas/85 text-wb-strong px-2 py-0.5 wb-label shrink-0"
+        :aria-label="`Costs ${renderDicePrice(card.dice_price)}`"
+      >
+        <Dices class="w-3.5 h-3.5" aria-hidden="true" />
+        {{ shortDicePrice(card.dice_price) }}
+      </span>
       <span
         class="inline-flex items-center gap-0.5 rounded-md border border-wb-line bg-wb-canvas/85 text-wb-accent px-2 py-0.5 wb-label shrink-0"
         aria-label="Ember cost"

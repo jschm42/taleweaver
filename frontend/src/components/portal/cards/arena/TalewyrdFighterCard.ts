@@ -363,7 +363,10 @@ export class TalewyrdFighterCard extends Container {
     this.placeholder.position.set(0, -hh + innerH * 0.36)
     this.fitArt()
 
-    this.nameText.text = this.data.name.length > 15 ? `${this.data.name.slice(0, 14)}…` : this.data.name
+    const { name } = this.data
+    this.nameText.text = name.length > 24 ? `${name.slice(0, 23)}…` : name
+    this.nameText.scale.set(1)
+    this.nameText.scale.set(Math.min(1, (w - 16) / Math.max(1, this.nameText.width)))
     this.nameText.position.set(0, hh - 64 * k)
 
     this.keywordText.text = this.data.keywords.slice(0, 2).map(formatShortKeyword).join(' · ')

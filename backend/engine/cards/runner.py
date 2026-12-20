@@ -7,11 +7,12 @@ from typing import Optional
 
 from backend.engine.cards.dice_actions import (
     DICE_ACTION_HANDLERS,
-    RuleViolationError,
     attack_die_bonus,
     legal_dice_actions,
     roll_one,
 )
+from backend.engine.cards.dice_errors import RuleViolationError
+from backend.engine.cards.dice_price import dice_for_price, pay_dice_price
 from backend.engine.cards.dice_sets import build_dice_bag
 from backend.engine.cards.effects import (
     allocate_uid,
@@ -30,6 +31,7 @@ from backend.engine.cards.models import (
     SECOND_SIDE_CARDS,
     SECOND_SIDE_EMBER,
     VARIANT_RULES,
+    AbilityBlock,
     CardDefinition,
     CardKind,
     DeckDefinition,
@@ -49,6 +51,7 @@ from backend.engine.cards.state import (
     PlayerMatchState,
     SealInstance,
 )
+from backend.engine.cards.targeting import aimed_moves
 
 __all__ = ["DuelRunner", "RuleViolationError", "find_warden_path"]
 
@@ -308,19 +311,35 @@ class DuelRunner:
         return actions
 
 
+def _on_play_abilities(card: CardDefinition) -> list[AbilityBlock]:
+    return [ab for ab in card.abilities if ab.trigger is Trigger.ON_PLAY]
+
+
 def _legal_play_actions(state: MatchState, side: DuelSide) -> list[DuelAction]:
     pstate = state.players[side]
     actions: list[DuelAction] = []
-    empty_paths = [i for i, slot in enumerate(pstate.paths) if slot is None]
+    empty_paths: list[Optional[int]] = [i for i, slot in enumerate(pstate.paths) if slot is None]
     for hand_idx, card_id in enumerate(pstate.hand):
         card = state.card_catalog.get(card_id)
         if card is None or card.cost > pstate.ember:
             continue
-        if card.kind is CardKind.FIGHTER:
-            for path in empty_paths:
-                actions.append(DuelAction(kind="play_card", hand_index=hand_idx, path=path))
+        options = dice_for_price(card.dice_price, pstate.rolled_dice) if card.dice_price else []
+        if options is None:
             continue
-        actions.append(DuelAction(kind="play_card", hand_index=hand_idx))
+        paths = empty_paths if card.kind is CardKind.FIGHTER else [None]
+        aimed = card.abilities if card.kind is CardKind.SEAL else _on_play_abilities(card)
+        moves = [
+            DuelAction(
+                kind="play_card",
+                hand_index=hand_idx,
+                path=path,
+                dice=options[: card.dice_price.count] if card.dice_price else [],
+                dice_options=options,
+            )
+            for path in paths
+        ]
+        for move in moves:
+            actions.extend(aimed_moves(state, side, move, aimed))
     return actions
 
 
@@ -335,8 +354,9 @@ def _do_play_card(state: MatchState, action: DuelAction) -> None:
         raise RuleViolationError("Card definition not found.")
     if card.cost > pstate.ember:
         raise RuleViolationError(f"Not enough Ember to play '{card.name}'.")
+    paid = pay_dice_price(pstate, card, action.dice)
     if card.kind is CardKind.FIGHTER:
-        _play_fighter(state, side, action, card)
+        _play_fighter(state, side, action, card, paid)
         return
     pstate.hand.pop(action.hand_index)
     pstate.ember -= card.cost
@@ -361,6 +381,7 @@ def _do_play_card(state: MatchState, action: DuelAction) -> None:
                 "card_name": card.name,
                 "uid": seal.uid,
                 "remaining_turns": seal.remaining_turns,
+                **paid,
             },
         )
         for ab in card.abilities:
@@ -377,6 +398,7 @@ def _do_play_card(state: MatchState, action: DuelAction) -> None:
             "card_id": card.id,
             "card_kind": "TRICK",
             "card_name": card.name,
+            **paid,
         },
     )
     for ab in card.abilities:
@@ -386,7 +408,11 @@ def _do_play_card(state: MatchState, action: DuelAction) -> None:
 
 
 def _play_fighter(
-    state: MatchState, side: DuelSide, action: DuelAction, card: CardDefinition
+    state: MatchState,
+    side: DuelSide,
+    action: DuelAction,
+    card: CardDefinition,
+    paid: dict[str, object],
 ) -> None:
     pstate = state.players[side]
     if action.path is None or not (0 <= action.path < NUM_PATHS):
@@ -424,6 +450,7 @@ def _play_fighter(
             "might": fighter.might,
             "endurance": fighter.endurance,
             "keywords": list(fighter.keywords),
+            **paid,
         },
     )
     _apply_spark(state, side, action.path, action.target_path, fighter)

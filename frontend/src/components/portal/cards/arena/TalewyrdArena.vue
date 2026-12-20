@@ -11,16 +11,17 @@ import { remarkSpeaker, speakDuelLine, type DuelSpeaker } from '@/utils/duelSpee
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import type { DuelLogEntry, DuelSide, DuelView, FighterInstance, RolledDie } from '@/types/cards'
 import { applyArenaStyle } from './arenaStyle'
-import { DICE_ROW_H, type BoardLayout } from './boardLayout'
+import { boardLayout, type BoardLayout, type CenteredBox } from './boardLayout'
 import { TalewyrdBoardRenderer } from './TalewyrdBoardRenderer'
 import { TalewyrdEventPlayer, type FighterSpeaker } from './TalewyrdEventPlayer'
-import type { TalewyrdBoardSnapshot, TalewyrdFighterData } from './types'
+import type { BoardTarget, TalewyrdBoardSnapshot, TalewyrdFighterData } from './types'
 
 const EVENT_TIMEOUT_MS = 9000
 
 const props = defineProps<{
   duel: DuelView
-  summonHighlight: boolean
+  /** Glowing paths and fighters while the player chooses where a move goes. */
+  targets: BoardTarget[]
   selectedDie: RolledDie | null
   fast?: boolean
   autoTts?: boolean
@@ -39,7 +40,7 @@ const emit = defineEmits<{
 const host = ref<HTMLElement | null>(null)
 const failed = ref(false)
 const bubble = ref<{ name: string; tags: string[]; line: string; x: number; y: number } | null>(null)
-const opponentDiceStyle = ref<Record<string, string>>({ top: '8px', right: '8px' })
+const diceBoxes = ref<BoardLayout['dice'] | null>(null)
 const sounds = new CombatSounds()
 
 let renderer: TalewyrdBoardRenderer | null = null
@@ -49,15 +50,16 @@ let seenCount = 0
 let playing = false
 const queue: DuelLogEntry[] = []
 
-/** Keeps the dice on the last row of the opponent's status panel. */
-function placeOpponentDice({ crest }: BoardLayout): void {
-  const { x, y, w, h } = crest.opponent
-  opponentDiceStyle.value = {
-    left: `${x - w / 2 + 12}px`,
-    top: `${y + h / 2 - DICE_ROW_H - 1}px`,
-    width: `${w - 24}px`,
-    height: `${DICE_ROW_H}px`,
-  }
+function placeDice({ dice }: BoardLayout): void {
+  diceBoxes.value = dice
+}
+
+function boxStyle({ x, y, w, h }: CenteredBox): Record<string, string> {
+  return { left: `${x - w / 2}px`, top: `${y - h / 2}px`, width: `${w}px`, height: `${h}px` }
+}
+
+function isTarget(side: DuelSide, path: number): boolean {
+  return props.targets.some((target) => target.side === side && target.path === path)
 }
 
 function canFighterAttack(f: FighterInstance | null): boolean {
@@ -101,7 +103,7 @@ function toFighterData(
     keywords: f.keywords,
     attackDieBonus: dieVal === null ? null : attackDieBonus(dieVal, f.keywords),
     canAttack: canAtk,
-    isDieTarget: side === 'player' && Boolean(props.selectedDie) && canAtk,
+    isDieTarget: (Boolean(props.selectedDie) && canAtk) || isTarget(side, f.path),
   }
 }
 
@@ -137,7 +139,7 @@ function buildSnapshot(): TalewyrdBoardSnapshot {
     },
     playerPaths: m.you.paths.map((f) => toFighterData(f, 'player', m.you.rolled_dice)),
     opponentPaths: m.opponent.paths.map((f) => toFighterData(f, 'opponent', m.opponent.rolled_dice)),
-    summonHighlight: props.summonHighlight,
+    targets: props.targets,
     attackDieHighlight: Boolean(props.selectedDie),
   }
 }
@@ -257,7 +259,7 @@ watch(() => props.duel.match.log.length, onLogChange)
 watch(
   () => [
     props.duel.id,
-    props.summonHighlight,
+    props.targets,
     props.selectedDie,
     props.duel.match.you.ember,
     props.duel.match.you.paths,
@@ -277,13 +279,15 @@ onMounted(async () => {
   renderer = new TalewyrdBoardRenderer()
   renderer.onPathClick = (side, path) => emit('pathClick', side, path)
   renderer.onHover = (fighter, event) => emit('hover', fighter, event)
-  renderer.onLayout = placeOpponentDice
+  renderer.onLayout = placeDice
   renderer.onInspect = (fighter) => emit('inspect', fighter)
   try {
     if (!host.value || !(await renderer.init(host.value, font))) return
   } catch (err) {
     console.warn('PixiJS Talewyrd arena unavailable', err)
     failed.value = true
+    // The dice are still needed to play without the animated board.
+    if (host.value) placeDice(boardLayout(host.value.clientWidth, host.value.clientHeight))
     onLogChange()
     return
   }
@@ -325,9 +329,14 @@ onBeforeUnmount(() => {
 <template>
   <div class="relative w-full h-full min-h-[360px]">
     <div ref="host" class="absolute inset-0" aria-label="Talewyrd PixiJS Arena" role="img" />
-    <div class="absolute pointer-events-none" :style="opponentDiceStyle">
-      <slot name="opponent-dice" />
-    </div>
+    <template v-if="diceBoxes">
+      <div class="absolute pointer-events-none" :style="boxStyle(diceBoxes.opponent)">
+        <slot name="opponent-dice" :width="diceBoxes.opponent.w" :height="diceBoxes.opponent.h" />
+      </div>
+      <div class="absolute z-[1] pointer-events-none" :style="boxStyle(diceBoxes.player)">
+        <slot name="player-dice" :width="diceBoxes.player.w" :height="diceBoxes.player.h" />
+      </div>
+    </template>
     <Transition name="tw-combat-bubble">
       <div
         v-if="bubble"

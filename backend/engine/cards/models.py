@@ -17,8 +17,6 @@ SECOND_SIDE_EMBER = 1
 MIN_DICE_BAG = 3
 MAX_DICE_BAG = 5
 MAX_SACRIFICE_DICE = 3
-# Ember for a die that attacks or fires an ability; sacrifices are paid with the dice alone.
-DIE_USE_EMBER = 1
 OPENING_HAND_SIZE = 3
 EMPTY_DECK_PENALTY = 2
 MAX_COPIES_PER_CARD = 2
@@ -193,6 +191,20 @@ class AbilityBlock(BaseModel):
         return self
 
 
+class DicePrice(BaseModel):
+    """Rolled dice a card costs on top of its Ember, any faces or only certain ones."""
+
+    count: int = Field(ge=1, le=MAX_SACRIFICE_DICE)
+    die_min: Optional[int] = Field(default=None, ge=2, le=12)
+    die_exact: Optional[int] = Field(default=None, ge=1, le=12)
+
+    @model_validator(mode="after")
+    def _one_condition(self) -> DicePrice:
+        if self.die_exact is not None:
+            self.die_min = None
+        return self
+
+
 class CardDefinition(BaseModel):
     """Static definition of a Talewyrd card."""
 
@@ -201,6 +213,7 @@ class CardDefinition(BaseModel):
     name: str
     kind: CardKind
     cost: int = Field(ge=0, le=MAX_EMBER)
+    dice_price: Optional[DicePrice] = None
     might: int = Field(default=0, ge=0, le=20)
     endurance: int = Field(default=0, ge=0, le=30)
     duration: Optional[int] = Field(default=None, ge=1, le=10)

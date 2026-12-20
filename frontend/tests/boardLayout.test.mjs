@@ -23,13 +23,27 @@ for (const [w, h] of [[902, 373], [1222, 473], [390, 561], [1900, 900]]) {
   test(`cards and hero status keep apart at ${w}x${h}`, () => {
     const l = boardLayout(w, h)
     const cards = ['opponent', 'player'].flatMap((side) => l.columns.map((x) => ({ x, y: l.rows[side], ...l.card })))
-    const boxes = [...cards, l.crest.opponent, l.crest.player]
+    const boxes = [...cards, l.crest.opponent, l.crest.player, l.dice.opponent, l.dice.player]
     for (const [i, box] of boxes.entries()) {
       assert.ok(inside(box, w, h), `box ${i} leaves the board`)
       for (const other of boxes.slice(i + 1)) assert.ok(!overlaps(box, other), `box ${i} is covered`)
     }
   })
 }
+
+test('both heroes stand on the left, the opponent above the player', () => {
+  for (const [w, h] of [[902, 420], [390, 561], [1900, 900]]) {
+    const { crest, portrait, columns, card } = boardLayout(w, h)
+    assert.ok(crest.opponent.y < crest.player.y)
+    assert.ok(crest.opponent.x < w * 0.7 && crest.player.x === crest.opponent.x)
+    if (w < 800) continue
+    const { dice } = boardLayout(w, h)
+    assert.ok(dice.opponent.x > portrait.w && dice.player.x > portrait.w, 'dice stand right of the portraits')
+    assert.deepEqual([dice.opponent.w, dice.opponent.h], [dice.player.w, dice.player.h])
+    assert.ok(portrait.h * 2 <= h, 'the portraits overlap')
+    assert.ok(columns[0] - card.w / 2 >= portrait.w, 'a card covers the portraits')
+  }
+})
 
 test('cards grow with the board', () => {
   assert.ok(boardLayout(902, 373).card.h >= 160)

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { CSSProperties } from 'vue'
 import type { CardDefinition } from '@/types/cards'
 import { describeAbility, describeKeyword } from '@/utils/cardGlossary'
+import { renderDicePrice } from '@/utils/cardRulesClient'
 import { innerRarityFrame, RARITY_HAND_BORDER } from '@/utils/duelCardFrame'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import type { TalewyrdFighterData } from './arena/types'
@@ -40,7 +41,8 @@ const statsLine = computed(() => {
   if (fighter) {
     return `Might ${fighter.might + fighter.mightBonus} · Endurance ${fighter.endurance}/${fighter.maxEndurance}`
   }
-  const cost = `${card.cost} Ember`
+  const dice = card.dice_price ? ` + ${renderDicePrice(card.dice_price)}` : ''
+  const cost = `${card.cost} Ember${dice}`
   if (card.kind === 'FIGHTER') return `${cost} · Might ${card.might} · Endurance ${card.endurance}`
   if (card.kind === 'SEAL') {
     return `${cost} · ${card.duration ? `Lasts ${card.duration} turns` : 'Permanent'}`

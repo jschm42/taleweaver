@@ -32,6 +32,12 @@ export interface TalewyrdFighterData {
   isDieTarget: boolean
 }
 
+/** A place on the board the player can choose for the current move. */
+export interface BoardTarget {
+  side: DuelSide
+  path: number
+}
+
 export interface TalewyrdBoardSnapshot {
   variant: RulesVariant
   roundNumber: number
@@ -42,7 +48,7 @@ export interface TalewyrdBoardSnapshot {
   opponentHero: TalewyrdHeroData
   playerPaths: (TalewyrdFighterData | null)[]
   opponentPaths: (TalewyrdFighterData | null)[]
-  summonHighlight: boolean
+  targets: BoardTarget[]
   attackDieHighlight: boolean
 }
 

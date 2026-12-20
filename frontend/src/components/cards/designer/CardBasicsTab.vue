@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { CardKind, CardRarity } from '@/types/cards'
 import type { CardFormState } from '@/utils/cardDesignerForm'
-import { CARD_KIND_OPTIONS, CARD_RARITY_OPTIONS } from '@/utils/cardRulesClient'
+import { CARD_KIND_OPTIONS, CARD_RARITY_OPTIONS, MAX_SACRIFICE_DICE } from '@/utils/cardRulesClient'
 import UiField from '@/components/ui/UiField.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiRange from '@/components/ui/UiRange.vue'
@@ -21,6 +21,41 @@ const KIND_HINT: Record<CardKind, string> = {
   FIGHTER: 'Stays on a path, attacks and holds it.',
   TRICK: 'One effect on your turn, then it is discarded.',
   SEAL: 'Stays in play and changes a fighter, a path or your side.',
+}
+
+type PriceCondition = 'any' | 'min' | 'exact'
+const PRICE_CONDITIONS: { value: PriceCondition; label: string }[] = [
+  { value: 'any', label: 'Any' },
+  { value: 'min', label: 'At least' },
+  { value: 'exact', label: 'Exactly' },
+]
+
+const priceCount = computed({
+  get: () => form.value.dice_price?.count ?? 0,
+  set: (count: number) => {
+    form.value.dice_price = count > 0 ? { ...form.value.dice_price, count } : null
+  },
+})
+
+const priceFace = computed({
+  get: () => form.value.dice_price?.die_exact ?? form.value.dice_price?.die_min ?? 6,
+  set: (face: number) => setPrice(priceCondition.value, face),
+})
+
+const priceCondition = computed({
+  get: (): PriceCondition => {
+    if (form.value.dice_price?.die_exact != null) return 'exact'
+    return form.value.dice_price?.die_min != null ? 'min' : 'any'
+  },
+  set: (condition: PriceCondition) => setPrice(condition, priceFace.value),
+})
+
+function setPrice(condition: PriceCondition, face: number): void {
+  form.value.dice_price = {
+    count: priceCount.value || 1,
+    die_min: condition === 'min' ? Math.max(2, face) : null,
+    die_exact: condition === 'exact' ? face : null,
+  }
 }
 
 const permanent = computed({
@@ -71,6 +106,24 @@ const duration = computed({
         <UiToggle v-model="permanent" label="Permanent" :disabled="disabled" />
         <UiField v-if="!permanent" label="Duration in turns">
           <UiRange v-model="duration" :min="1" :max="10" :disabled="disabled" />
+        </UiField>
+      </template>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+      <UiField
+        label="Dice price"
+        info="Rolled dice the player has to spend to play the card, on top of the Ember. Higher faces or an exact face are harder to get, so the card may be stronger."
+      >
+        <UiRange v-model="priceCount" :max="MAX_SACRIFICE_DICE" :disabled="disabled" />
+      </UiField>
+      <template v-if="form.dice_price">
+        <div class="space-y-1.5">
+          <div class="wb-label">Faces</div>
+          <UiSegmented v-model="priceCondition" :options="PRICE_CONDITIONS" label="Faces of the dice" :disabled="disabled" />
+        </div>
+        <UiField v-if="priceCondition !== 'any'" label="Face" hint="Most dice have six sides.">
+          <UiRange v-model="priceFace" :min="priceCondition === 'min' ? 2 : 1" :max="12" :disabled="disabled" />
         </UiField>
       </template>
     </div>

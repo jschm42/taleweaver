@@ -122,8 +122,10 @@ def _hash(value: Any) -> str:
 
 def card_hash(card: CardDefinition, image_digest: Optional[str]) -> str:
     content = card.model_dump(mode="json", exclude=_HASH_EXCLUDE)
+    # Younger than the first stored hashes: unset they must not change them.
+    if content.get("dice_price") is None:
+        content.pop("dice_price", None)
     for ability in content["abilities"]:
-        # Younger than the first stored hashes: unset it must not change them.
         if ability.get("dice_cost") is None:
             ability.pop("dice_cost", None)
     return _hash([content, image_digest])

@@ -4,6 +4,7 @@ import type {
   CardKind,
   CardRarity,
   CardWritePayload,
+  DicePrice,
 } from '@/types/cards'
 
 /** Editable state of the single-card designer. */
@@ -13,6 +14,7 @@ export interface CardFormState {
   name: string
   kind: CardKind
   cost: number
+  dice_price: DicePrice | null
   might: number
   endurance: number
   duration: number | null
@@ -45,6 +47,7 @@ export function emptyCardForm(credits: CardCreditDefaults = {}): CardFormState {
     name: '',
     kind: 'FIGHTER',
     cost: 2,
+    dice_price: null,
     might: 2,
     endurance: 3,
     duration: null,
@@ -70,6 +73,7 @@ export function draftFields(def: CardDefinition): Partial<CardFormState> {
     name: def.name,
     kind: def.kind,
     cost: def.cost,
+    dice_price: def.dice_price ? { ...def.dice_price } : null,
     might: isFighter ? def.might : 0,
     endurance: isFighter ? Math.max(1, def.endurance) : 0,
     duration: def.kind === 'SEAL' ? (def.duration ?? null) : null,
@@ -110,6 +114,7 @@ export function formToPayload(form: CardFormState): CardWritePayload {
     name: form.name.trim(),
     kind: form.kind,
     cost: clamp(form.cost, 0, 7),
+    dice_price: form.dice_price,
     might: isFighter ? clamp(form.might, 0, 20) : 0,
     endurance: isFighter ? clamp(form.endurance, 1, 30) : 0,
     duration: permanent ? null : clamp(form.duration, 1, 10),

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
-import { Flame, Flag, Info, RotateCcw, Trophy } from 'lucide-vue-next'
+import { computed, defineAsyncComponent, ref } from 'vue'
+import { RotateCcw, Trophy } from 'lucide-vue-next'
 import type {
   CardDefinition,
   DuelAction,
@@ -10,27 +10,24 @@ import type {
   RolledDie,
 } from '@/types/cards'
 import { useConfirm } from '@/composables/useDialogs'
-import { useDuelSacrifice } from '@/composables/useDuelSacrifice'
-import { innerRarityFrame, RARITY_HAND_BORDER } from '@/utils/duelCardFrame'
-import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
-import { canAttackOnPath, dieAbilityOffers, type SacrificeOffer } from '@/utils/duelActions'
+import { useDuelMove } from '@/composables/useDuelMove'
+import { canAttackOnPath, dieAbilityOffers, hasMovesLeft, sacrificeOffers, type DieAbilityOffer, type SacrificeOffer } from '@/utils/duelActions'
 import { attackDieBonus, diceFromLog } from '@/utils/duelDice'
+import { playableCards } from '@/utils/duelMoves'
 import DuelChronicle from './DuelChronicle.vue'
 import DuelCardDetailModal from './DuelCardDetailModal.vue'
 import DuelCardHoverPreview from './DuelCardHoverPreview.vue'
-import DuelDieFace from './DuelDieFace.vue'
-import DuelOpponentDice from './DuelOpponentDice.vue'
+import DuelDiceTray from './DuelDiceTray.vue'
+import DuelHand from './DuelHand.vue'
+import DuelMoveBar from './DuelMoveBar.vue'
 import DuelSacrificeBar from './DuelSacrificeBar.vue'
+import DuelTurnControls from './DuelTurnControls.vue'
 import type { TalewyrdFighterData } from './arena/types'
 
 const TalewyrdArena = defineAsyncComponent(() => import('./arena/TalewyrdArena.vue'))
 
-const DIE_USE_EMBER = 1
 const LOW_VITALITY_RATIO = 0.25
 const CHRONICLE_STORAGE_KEY = 'tw_card_duel_chronicle_collapsed'
-
-const HOVER_PREVIEW_WIDTH = 232
-const HOVER_PREVIEW_GAP = 10
 
 const props = defineProps<{
   duel: DuelView
@@ -53,17 +50,15 @@ const confirm = useConfirm()
 
 const arenaPlaying = ref(false)
 const revealedCount = ref(0)
-const selectedHandIndex = ref<number | null>(null)
 const selectedDieIndex = ref<number | null>(null)
 const starChoice = ref<number>(6)
 const chronicleCollapsed = ref(readChronicleCollapsed())
 const hoverInfo = ref<{ fighter: TalewyrdFighterData; x: number; y: number } | null>(null)
-const handHover = ref<{ card: CardDefinition; left: number; bottom: number } | null>(null)
 const inspected = ref<{ card: CardDefinition; fighter: FighterInstance | null } | null>(null)
 
 const match = computed(() => props.duel.match)
-const sacrifice = useDuelSacrifice(() => props.duel)
-const { offers: sacrificeOfferList, active: activeSacrifice, picked: sacrificedDice } = sacrifice
+const move = useDuelMove(() => props.duel, (action) => emit('action', action))
+const { pending: pendingMove, step: moveStep, places: movePlaces } = move
 const isFinished = computed(() => match.value.phase === 'finished')
 const outcomeShown = computed(() => isFinished.value && !arenaPlaying.value)
 const isMyTurn = computed(() => !isFinished.value && match.value.active_side === 'player')
@@ -75,10 +70,8 @@ const lowHealth = computed(() => {
   return match.value.you.vitality > 0 && match.value.you.vitality / max <= LOW_VITALITY_RATIO
 })
 
-const selectedHandCard = computed<CardDefinition | null>(() => {
-  if (selectedHandIndex.value === null) return null
-  return match.value.you.hand[selectedHandIndex.value] ?? null
-})
+const playable = computed(() => playableCards(props.duel.legal_actions))
+const sacrificeOfferList = computed(() => (isMyTurn.value ? sacrificeOffers(props.duel) : []))
 
 /** What the selected die adds to an attack, before the fighter's own bonuses. */
 const selectedDieDamage = computed(() => {
@@ -106,11 +99,26 @@ const starValueOptions = computed(() => {
   return Array.from({ length: sides }, (_, idx) => idx + 1)
 })
 
-const canPayDie = computed(() => match.value.you.ember >= DIE_USE_EMBER)
+const nothingLeft = computed(() => !locked.value && !hasMovesLeft(props.duel.legal_actions))
+
+const dieCanAttack = computed(() =>
+  props.duel.legal_actions.some(
+    (action) => action.kind === 'assign_die_attack' && action.die_index === selectedDieIndex.value,
+  ),
+)
+
+const hint = computed(() => {
+  if (isFinished.value) return ''
+  if (selectedDie.value && !dieCanAttack.value) return 'No fighter can attack with this die now.'
+  if (selectedDie.value) return `Or click a glowing fighter to attack: +${selectedDieDamage.value} damage.`
+  if (locked.value) return isMyTurn.value ? '' : 'Your opponent is playing.'
+  return nothingLeft.value ? 'Nothing left to play. End your turn.' : 'Choose a card or a die.'
+})
 
 const visibleLogs = computed(() => match.value.log.slice(0, revealedCount.value))
 // From the revealed events, so the dice change in step with the animations.
 const opponentDice = computed(() => diceFromLog(visibleLogs.value, 'opponent'))
+const ownDice = computed(() => diceFromLog(visibleLogs.value, 'player'))
 
 const abilityOffers = computed(() =>
   selectedDieIndex.value === null ? [] : dieAbilityOffers(props.duel, selectedDieIndex.value),
@@ -118,14 +126,6 @@ const abilityOffers = computed(() =>
 
 const hoverCardDef = computed(() =>
   hoverInfo.value ? match.value.card_catalog[hoverInfo.value.fighter.cardId] ?? null : null,
-)
-
-// A played card leaves the hand without a pointerleave event.
-watch(
-  () => match.value.you.hand,
-  () => {
-    handHover.value = null
-  },
 )
 
 function readChronicleCollapsed(): boolean {
@@ -150,35 +150,25 @@ function onPlaying(val: boolean): void {
   emit('playing', val)
 }
 
-function cardArtUrl(raw: string | null | undefined): string | null {
-  return raw && hasRenderableImagePath(raw) ? getImageUrl(raw) : null
-}
-
 function clearSelection(): void {
-  sacrifice.cancel()
-  selectedHandIndex.value = null
+  move.cancel()
   selectedDieIndex.value = null
 }
 
 function selectHandCard(idx: number, card: CardDefinition): void {
-  if (locked.value || card.cost > match.value.you.ember) return
+  if (locked.value) return
   selectedDieIndex.value = null
-  sacrifice.cancel()
-  if (card.kind !== 'FIGHTER') {
-    emit('action', { kind: 'play_card', hand_index: idx })
-    clearSelection()
-    return
-  }
-  selectedHandIndex.value = selectedHandIndex.value === idx ? null : idx
+  move.playCard(idx, card)
 }
 
-function selectDie(idx: number, die: RolledDie): void {
-  if (locked.value || die.assigned_to) return
-  if (activeSacrifice.value) {
-    sacrifice.toggleDie(idx)
+function selectDie(idx: number): void {
+  const die = match.value.you.rolled_dice[idx]
+  if (locked.value || !die || die.assigned_to) return
+  if (pendingMove.value && pendingMove.value.diceCount > 0) {
+    move.toggleDie(idx)
     return
   }
-  selectedHandIndex.value = null
+  move.cancel()
   if (selectedDieIndex.value === idx) {
     selectedDieIndex.value = null
     return
@@ -188,13 +178,7 @@ function selectDie(idx: number, die: RolledDie): void {
 }
 
 function onArenaPathClick(side: DuelSide, pathIdx: number): void {
-  if (side !== 'player' || locked.value) return
-  const slot = match.value.you.paths[pathIdx]
-  if (selectedHandCard.value?.kind === 'FIGHTER' && selectedHandIndex.value !== null && !slot) {
-    emit('action', { kind: 'play_card', hand_index: selectedHandIndex.value, path: pathIdx })
-    clearSelection()
-    return
-  }
+  if (locked.value || move.choosePlace(side, pathIdx) || side !== 'player') return
   if (selectedDie.value && selectedDieIndex.value !== null && canAttackOnPath(props.duel.legal_actions, pathIdx)) {
     const action: DuelAction = {
       kind: 'assign_die_attack',
@@ -215,23 +199,6 @@ function onArenaHover(fighter: TalewyrdFighterData | null, event: MouseEvent | n
   hoverInfo.value = { fighter, x: event.clientX + 14, y: event.clientY - 12 }
 }
 
-function onHandEnter(card: CardDefinition, event: PointerEvent): void {
-  if (event.pointerType === 'touch') return
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  const centered = rect.left + rect.width / 2 - HOVER_PREVIEW_WIDTH / 2
-  const maxLeft = window.innerWidth - HOVER_PREVIEW_WIDTH - HOVER_PREVIEW_GAP
-  handHover.value = {
-    card,
-    left: Math.max(HOVER_PREVIEW_GAP, Math.min(centered, maxLeft)),
-    bottom: window.innerHeight - rect.top + HOVER_PREVIEW_GAP,
-  }
-}
-
-function inspectHandCard(card: CardDefinition): void {
-  handHover.value = null
-  inspected.value = { card, fighter: null }
-}
-
 function inspectFighter(fighterData: TalewyrdFighterData): void {
   const card = match.value.card_catalog[fighterData.cardId]
   if (!card) return
@@ -241,22 +208,15 @@ function inspectFighter(fighterData: TalewyrdFighterData): void {
   hoverInfo.value = null
 }
 
-function triggerAbility(action: DuelAction | null): void {
-  if (!action || locked.value) return
-  emit('action', action)
-  clearSelection()
+function triggerAbility(offer: DieAbilityOffer): void {
+  if (locked.value) return
+  selectedDieIndex.value = null
+  move.useAbility(offer)
 }
 
 function startSacrifice(offer: SacrificeOffer): void {
-  clearSelection()
-  sacrifice.start(offer)
-}
-
-function confirmSacrifice(): void {
-  const action = sacrifice.action()
-  if (!action || locked.value) return
-  emit('action', action)
-  clearSelection()
+  selectedDieIndex.value = null
+  move.sacrifice(offer)
 }
 
 function tradeDieForEmber(): void {
@@ -310,7 +270,7 @@ async function concede(): Promise<void> {
       <div class="relative flex-1 min-h-[340px]">
         <TalewyrdArena
           :duel="duel"
-          :summon-highlight="selectedHandCard?.kind === 'FIGHTER'"
+          :targets="movePlaces"
           :selected-die="selectedDie"
           :fast="fast"
           :auto-tts="autoTts"
@@ -322,28 +282,21 @@ async function concede(): Promise<void> {
           @hover="onArenaHover"
           @inspect="inspectFighter"
         >
-          <template #opponent-dice>
-            <DuelOpponentDice :name="duel.opponent_name" :dice="opponentDice" />
+          <template #opponent-dice="box">
+            <DuelDiceTray v-bind="box" :label="`Dice of ${duel.opponent_name}`" :dice="opponentDice" />
+          </template>
+          <template #player-dice="box">
+            <DuelDiceTray
+              v-bind="box"
+              label="Your dice"
+              :dice="ownDice"
+              :selectable="!locked"
+              :selected-index="selectedDieIndex"
+              :sacrificed="pendingMove?.picked"
+              @select="selectDie"
+            />
           </template>
         </TalewyrdArena>
-
-        <!-- Helper hint -->
-        <p
-          v-if="selectedHandCard?.kind === 'FIGHTER'"
-          class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 tw-duel-hint w-max max-w-full px-3 py-1 text-center text-xs font-semibold pointer-events-none"
-        >
-          Click a glowing empty path slot on your side to summon {{ selectedHandCard.name }}.
-        </p>
-        <p
-          v-else-if="selectedDie"
-          class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 tw-duel-hint w-max max-w-full px-3 py-1 text-center text-xs font-semibold pointer-events-none"
-        >
-          {{
-            canPayDie
-              ? `Click a glowing fighter to attack with this die (+${selectedDieDamage} damage) for 1 Ember, or choose an action below.`
-              : 'Using a die costs 1 Ember. Trade a die for Ember first.'
-          }}
-        </p>
 
         <!-- Post-match overlay -->
         <Transition name="tw-combat-outcome">
@@ -381,167 +334,81 @@ async function concede(): Promise<void> {
         </Transition>
       </div>
 
-      <!-- Docked dice bar & controls -->
-      <div class="tw-duel-bar relative shrink-0 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-        <DuelSacrificeBar
-          :offers="isMyTurn ? sacrificeOfferList : []"
-          :active="activeSacrifice"
-          :picked-count="sacrificedDice.length"
+      <!-- Always there, so the board keeps its size: what to do next, or the choices for a die -->
+      <div class="tw-duel-bar relative flex min-h-[42px] shrink-0 items-center gap-1.5 overflow-x-auto whitespace-nowrap px-3 py-1.5 text-xs">
+        <DuelMoveBar
+          v-if="pendingMove && moveStep"
+          :move="pendingMove"
+          :step="moveStep"
           :locked="locked"
-          @start="startSacrifice"
-          @confirm="confirmSacrifice"
-          @cancel="sacrifice.cancel()"
+          @confirm="move.confirm()"
+          @cancel="move.cancel()"
         />
-        <div class="flex flex-wrap items-center gap-1.5">
-          <button
-            v-for="(die, idx) in match.you.rolled_dice"
-            :key="`${die.die_id}-${idx}`"
-            type="button"
-            class="tw-duel-die p-1 transition-all flex items-center gap-1"
-            :class="[
-              die.assigned_to ? 'opacity-30 cursor-default' : 'cursor-pointer',
-              sacrificedDice.includes(idx)
-                ? 'is-sacrificed scale-105'
-                : selectedDieIndex === idx
-                  ? 'is-selected scale-105'
-                  : '',
-            ]"
-            :disabled="Boolean(die.assigned_to) || locked"
-            @click="selectDie(idx, die)"
+        <template v-else-if="selectedDie">
+          <select
+            v-if="selectedDie.is_star"
+            v-model.number="starChoice"
+            aria-label="Choose Star die value"
+            class="tw-duel-field px-2 py-1 text-xs"
           >
-            <DuelDieFace :die="die" />
-          </button>
-
-          <template v-if="selectedDie">
-            <select
-              v-if="selectedDie.is_star"
-              v-model.number="starChoice"
-              aria-label="Choose Star die value"
-              class="tw-duel-field px-2 py-1 text-xs"
-            >
-              <option v-for="v in starValueOptions" :key="v" :value="v">Star = {{ v }}</option>
-            </select>
-            <button
-              type="button"
-              class="tw-duel-button tw-duel-tone-gold px-2 py-1 text-xs font-semibold"
-              @click="tradeDieForEmber"
-            >
-              +1 Ember
-            </button>
-            <button
-              type="button"
-              class="inline-flex items-center gap-1 tw-duel-button tw-duel-tone-info px-2 py-1 text-xs font-semibold"
-              :disabled="!canReroll"
-              @click="rerollDie"
-            >
-              <RotateCcw class="w-3.5 h-3.5" /> Reroll (1)
-            </button>
-            <button
-              v-for="item in abilityOffers"
-              :key="item.key"
-              type="button"
-              class="tw-duel-button tw-duel-tone-magic px-2 py-1 text-xs font-semibold"
-              :title="item.text"
-              :disabled="!item.action || locked"
-              @click="triggerAbility(item.action)"
-            >
-              {{ item.label }} (1)
-            </button>
-          </template>
-        </div>
-
-        <div class="flex items-center gap-2">
+            <option v-for="v in starValueOptions" :key="v" :value="v">Star = {{ v }}</option>
+          </select>
           <button
             type="button"
-            class="inline-flex items-center gap-1 tw-duel-button tw-duel-tone-danger px-2.5 py-1.5 text-xs font-semibold"
-            :disabled="isFinished || busy"
-            @click="concede"
+            class="tw-duel-button tw-duel-tone-gold px-2 py-1 text-xs font-semibold"
+            @click="tradeDieForEmber"
           >
-            <Flag class="w-3.5 h-3.5" /> Concede
+            +1 Ember
           </button>
           <button
             type="button"
-            class="tw-duel-button tw-duel-button--primary px-3.5 py-1.5 text-xs font-bold"
-            :disabled="locked"
-            @click="endTurn"
+            class="inline-flex items-center gap-1 tw-duel-button tw-duel-tone-info px-2 py-1 text-xs font-semibold"
+            :disabled="!canReroll"
+            @click="rerollDie"
           >
-            End Turn
+            <RotateCcw class="w-3.5 h-3.5" /> Reroll (1)
           </button>
-        </div>
+          <button
+            v-for="item in abilityOffers"
+            :key="item.key"
+            type="button"
+            class="tw-duel-button tw-duel-tone-magic px-2 py-1 text-xs font-semibold"
+            :title="item.text"
+            :disabled="item.actions.length === 0 || locked"
+            @click="triggerAbility(item)"
+          >
+            {{ item.label }} (1)
+          </button>
+          <span class="pl-1">{{ hint }}</span>
+        </template>
+        <template v-else>
+          <span v-if="hint" class="pr-1">{{ hint }}</span>
+          <DuelSacrificeBar
+            :offers="sacrificeOfferList"
+            :locked="locked"
+            @start="startSacrifice"
+          />
+        </template>
       </div>
 
-      <!-- Docked player hand (combat ability hand style) -->
-      <div
-        class="tw-duel-bar relative shrink-0 px-3 py-2 flex gap-2 overflow-x-auto"
-        @scroll.passive="handHover = null"
-      >
-        <div
-          v-for="(card, idx) in match.you.hand"
-          :key="`${card.id}-${idx}`"
-          class="w-[120px] sm:w-[132px] aspect-[2/3] shrink-0 tw-duel-hand-card relative overflow-hidden transition-all"
-          :class="[
-            selectedHandIndex === idx
-              ? 'border-2 border-emerald-400 -translate-y-1 ring-2 ring-emerald-400/60'
-              : !locked && card.cost <= match.you.ember
-                ? `${RARITY_HAND_BORDER[card.rarity]} hover:-translate-y-1`
-                : `${RARITY_HAND_BORDER[card.rarity]} is-unplayable`,
-          ]"
-          @pointerenter="onHandEnter(card, $event)"
-          @pointerleave="handHover = null"
-          @contextmenu.prevent="inspectHandCard(card)"
-        >
-          <button
-            type="button"
-            class="absolute inset-0 w-full h-full text-left disabled:cursor-not-allowed cursor-pointer"
-            :disabled="locked || card.cost > match.you.ember"
-            :aria-label="`Play ${card.name} (${card.cost} Ember)`"
-            @click="selectHandCard(idx, card)"
-          >
-            <img
-              v-if="cardArtUrl(card.image_url)"
-              :src="cardArtUrl(card.image_url)!"
-              :alt="card.name"
-              class="absolute inset-0 w-full h-full object-cover object-top"
-            />
-            <span
-              v-if="innerRarityFrame(card.rarity)"
-              class="pointer-events-none absolute inset-1 rounded-lg border"
-              :class="innerRarityFrame(card.rarity)"
-              aria-hidden="true"
-            />
-            <div class="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent px-2 pb-2 pt-12">
-              <span class="text-xs font-bold text-white leading-tight truncate">{{ card.name }}</span>
-              <p class="text-[10px] text-slate-300 leading-snug line-clamp-2">
-                {{ card.rules_text }}
-              </p>
-              <div class="flex items-center justify-between text-[11px] pt-1 mt-0.5 border-t border-white/15">
-                <span class="text-slate-400 text-[10px]">
-                  {{ card.kind === 'SEAL' ? (card.duration ? `${card.duration}t` : 'Perm.') : '' }}
-                </span>
-                <span v-if="card.kind === 'FIGHTER'" class="font-bold text-slate-100">
-                  {{ card.might }} / {{ card.endurance }}
-                </span>
-              </div>
-            </div>
-          </button>
-          <div class="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between gap-1 bg-gradient-to-b from-slate-950/85 via-slate-950/40 to-transparent px-2 pt-1.5 pb-4">
-            <div class="pointer-events-auto flex items-center gap-1 min-w-0">
-              <span class="text-[10px] font-semibold uppercase text-slate-200">{{ card.kind }}</span>
-              <button
-                type="button"
-                class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-slate-950/75 text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
-                aria-label="Inspect card details"
-                title="Inspect card details"
-                @click.stop="inspectHandCard(card)"
-              >
-                <Info class="w-3 h-3" />
-              </button>
-            </div>
-            <span class="inline-flex items-center gap-0.5 rounded bg-slate-950/85 border border-amber-300/35 px-1.5 py-0.5 text-[11px] font-bold text-amber-300 shrink-0">
-              <Flame class="w-3 h-3" />{{ card.cost }}
-            </span>
-          </div>
-        </div>
+      <!-- Hand and turn controls -->
+      <div class="tw-duel-bar relative flex shrink-0 gap-3 px-3 py-2">
+        <DuelHand
+          :hand="match.you.hand"
+          :playable="playable"
+          :locked="locked"
+          :selected-index="pendingMove?.handIndex ?? null"
+          @select="selectHandCard"
+          @inspect="inspected = { card: $event, fighter: null }"
+        />
+        <DuelTurnControls
+          :my-turn="isMyTurn"
+          :locked="locked"
+          :can-concede="!isFinished && !busy"
+          :nothing-left="nothingLeft"
+          @end-turn="endTurn"
+          @concede="concede"
+        />
       </div>
     </div>
 
@@ -555,18 +422,12 @@ async function concede(): Promise<void> {
       @remark="emit('remark', $event)"
     />
 
-    <!-- Floating card previews: arena fighters follow the cursor, hand cards open above the hand -->
+    <!-- Floating card preview: arena fighters follow the cursor -->
     <DuelCardHoverPreview
       v-if="hoverInfo && hoverCardDef"
       :card="hoverCardDef"
       :fighter="hoverInfo.fighter"
       :position="{ left: `${hoverInfo.x}px`, top: `${hoverInfo.y}px` }"
-    />
-    <DuelCardHoverPreview
-      v-else-if="handHover"
-      :card="handHover.card"
-      :fighter="null"
-      :position="{ left: `${handHover.left}px`, bottom: `${handHover.bottom}px` }"
     />
 
     <DuelCardDetailModal

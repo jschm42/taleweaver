@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { Bookmark, Flame, Shield, Sparkles, Swords, Wand2, X } from 'lucide-vue-next'
 import type { CardDefinition, FighterInstance } from '@/types/cards'
 import { describeAbility, describeKeyword } from '@/utils/cardGlossary'
+import { renderDicePrice } from '@/utils/cardRulesClient'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import CardAbilityBadge from '@/components/cards/CardAbilityBadge.vue'
 
@@ -196,7 +197,7 @@ onBeforeUnmount(() => {
                 </span>
                 <span class="inline-flex items-center gap-1 rounded-md border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 font-semibold text-amber-200">
                   <Flame class="w-3.5 h-3.5" />
-                  {{ card.cost }} Ember
+                  {{ card.cost }} Ember<template v-if="card.dice_price"> + {{ renderDicePrice(card.dice_price) }}</template>
                 </span>
               </div>
             </div>

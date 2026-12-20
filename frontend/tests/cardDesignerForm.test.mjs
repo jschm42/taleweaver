@@ -43,7 +43,7 @@ test('the payload only keeps values that fit the card kind', () => {
 
 test('a card survives the round trip and an AI draft leaves the credits alone', () => {
   const def = {
-    id: 'WISP', set_id: 'HARBOR', name: 'Wisp', kind: 'SEAL', cost: 1, might: 0, endurance: 0,
+    id: 'WISP', set_id: 'HARBOR', name: 'Wisp', kind: 'SEAL', cost: 1, dice_price: { count: 2, die_min: null, die_exact: 6 }, might: 0, endurance: 0,
     duration: null, keywords: ['LUCKY'], abilities: [], flavor: 'Gone.', rarity: 'RARE',
     author: 'jane', copyright: null, license: 'MIT', license_url: null, version: '2.0',
     image_style: null, image_prompt: 'mist',

@@ -115,10 +115,13 @@ class DuelAction(BaseModel):
     path: Optional[int] = None
     die_index: Optional[int] = None
     star_value: Optional[int] = None
-    target_path: Optional[int] = None
+    target_path: Optional[int] = Field(default=None, ge=0, lt=NUM_PATHS)
     fighter_uid: Optional[str] = None
     ability_index: Optional[int] = None
     dice: list[int] = Field(default_factory=list, max_length=MAX_DICE_BAG)
+    # Only set in the list of legal moves: the side of ``target_path`` and every die that could pay.
+    target_side: Optional[DuelSide] = None
+    dice_options: list[int] = Field(default_factory=list, max_length=MAX_DICE_BAG)
 
 
 class FighterLines(BaseModel):

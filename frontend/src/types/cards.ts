@@ -28,12 +28,20 @@ export interface AbilityBlock {
   dice_cost?: number | null
 }
 
+/** Rolled dice a card costs on top of its Ember; without a condition any faces will do. */
+export interface DicePrice {
+  count: number
+  die_min?: number | null
+  die_exact?: number | null
+}
+
 export interface CardDefinition {
   id: string
   set_id: string
   name: string
   kind: CardKind
   cost: number
+  dice_price?: DicePrice | null
   might: number
   endurance: number
   duration?: number | null
@@ -241,14 +249,19 @@ export interface DuelAction {
     | 'reroll_die'
     | 'end_turn'
     | 'concede'
-  hand_index?: number
-  path?: number
-  die_index?: number
-  star_value?: number
-  target_path?: number
-  fighter_uid?: string
-  ability_index?: number
+  hand_index?: number | null
+  path?: number | null
+  die_index?: number | null
+  star_value?: number | null
+  /** The fighter an effect is aimed at. */
+  target_path?: number | null
+  target_side?: DuelSide | null
+  fighter_uid?: string | null
+  ability_index?: number | null
+  /** The dice paid for a card or sacrificed for an ability. */
   dice?: number[]
+  /** Only in the server's list of legal moves: every die that could pay for the card. */
+  dice_options?: number[]
 }
 
 export interface DuelSummary {
@@ -385,6 +398,7 @@ export interface CardWritePayload {
   name: string
   kind: CardKind
   cost: number
+  dice_price?: DicePrice | null
   might: number
   endurance: number
   duration?: number | null

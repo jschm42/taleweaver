@@ -65,3 +65,8 @@ test('an attack die adds half its roll, rounded up, and Lucky one more', () => {
   assert.deepEqual([1, 2, 5, 6].map((value) => attackDieBonus(value, [])), [1, 1, 3, 3])
   assert.equal(attackDieBonus(6, ['LUCKY']), 4)
 })
+
+test('dice paid for a card are spent', () => {
+  const log = [roll('player', 1, 1, 6), event('play', 'player', { die_indices: [0, 1] }), event('play', 'player')]
+  assert.deepEqual(diceFromLog(log, 'player').dice.map((die) => die.use), ['sacrifice', 'sacrifice', null])
+})

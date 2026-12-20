@@ -23,7 +23,7 @@ const budget = computed(() =>
           <span class="wb-label">Point budget</span>
           <UiInfoPopover
             title="Card point budget"
-            text="Budget = 3 + 3 × Ember cost (+1 for Legendary). Over-budget cards are still allowed for custom play, but flagged as strong."
+            text="Budget = 3 + 3 × Ember cost (+1 for Legendary), plus 2 to 4 points for each die the card costs: the rarer its faces, the more. Over-budget cards are still allowed for custom play, but flagged as strong."
           />
         </div>
         <UiBadge :tone="budget.over_budget ? 'warn' : 'accent'">{{ budget.used }} / {{ budget.budget }}</UiBadge>

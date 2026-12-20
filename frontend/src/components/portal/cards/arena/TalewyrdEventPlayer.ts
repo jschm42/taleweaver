@@ -8,6 +8,8 @@ import type { TalewyrdBoardRenderer } from './TalewyrdBoardRenderer'
 import type { RolledDieSummary } from './types'
 
 const GHOST_HOLD_MS = 350
+/** Rolls tumble over this path, the middle of the rolling side's half. */
+const MIDDLE_PATH = 1
 
 /** A fighter card that speaks; without one the opponent does. */
 export interface FighterSpeaker extends DuelSpeaker {
@@ -86,13 +88,13 @@ export class TalewyrdEventPlayer {
     if (!dice.length) return
     this.sounds.play('dice_roll')
     await this.renderer.diceOverlay.playRoll(
-      this.renderer.center(),
+      this.renderer.slotCenter(s, MIDDLE_PATH),
       dice,
       s === 'player' ? COLORS.player : COLORS.enemy,
     )
     if (dice.some((d) => d.is_star)) {
       this.sounds.play('buff')
-      await this.renderer.effects.floatText(this.renderer.center(), '★ STAR!', COLORS.gold, 30)
+      await this.renderer.effects.floatText(this.renderer.slotCenter(s, MIDDLE_PATH), '★ STAR!', COLORS.gold, 30)
     }
   }
 
@@ -105,7 +107,7 @@ export class TalewyrdEventPlayer {
     }
     this.sounds.play('dice_roll')
     await this.renderer.diceOverlay.playRoll(
-      this.renderer.center(),
+      this.renderer.slotCenter(s, MIDDLE_PATH),
       [die],
       s === 'player' ? COLORS.player : COLORS.enemy,
     )
@@ -115,6 +117,7 @@ export class TalewyrdEventPlayer {
     const s = this.side(e.meta.side)
     const kind = String(e.meta.card_kind || '')
     const name = String(e.meta.card_name || 'Card')
+    if (Array.isArray(e.meta.die_indices)) await this.payDice(s, e.meta.die_indices.length)
     if (kind === 'FIGHTER' && typeof e.meta.path === 'number') {
       const cardId = String(e.meta.card_id || '')
       const meta = cardId ? this.resolveCardMeta(cardId) : { imageUrl: null, rarity: 'COMMON' as CardRarity }
@@ -168,7 +171,7 @@ export class TalewyrdEventPlayer {
     const card = this.renderer.fighterCard(s, path)
     this.sounds.play('ability')
     const to = this.renderer.slotCenter(s, path)
-    await this.renderer.diceOverlay.flyDieToken(this.renderer.heroCenter(s), to, value, isStar)
+    await this.renderer.diceOverlay.flyDieToken(this.renderer.diceCenter(s), to, value, isStar)
     if (card) {
       card.setData({ ...card.data, attackDieBonus: attackDieBonus(value, card.data.keywords) })
       await this.renderer.tween.to(card.scale, { x: 1.09, y: 1.09 }, 110, easeOutBack)
@@ -184,6 +187,16 @@ export class TalewyrdEventPlayer {
     await Promise.all([
       this.renderer.impact.ring(pt, COLORS.attribute, 70),
       this.renderer.effects.burst(pt, COLORS.attribute, 12, 55),
+    ])
+  }
+
+  /** The dice a card costs burn up beside the portrait. */
+  private async payDice(side: DuelSide, count: number): Promise<void> {
+    const pt = this.renderer.diceCenter(side)
+    this.sounds.play('cast_magic')
+    await Promise.all([
+      this.renderer.effects.burst(pt, COLORS.hp, 14, 60),
+      this.renderer.effects.floatText(pt, `-${count} ${count === 1 ? 'DIE' : 'DICE'}`, COLORS.hp, 20),
     ])
   }
 

@@ -9,7 +9,7 @@ defineProps<{ die: { sides: number; raw_value: number | 'STAR'; is_star: boolean
 <template>
   <span
     v-if="die.is_star"
-    class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-amber-400/20 border border-amber-300/60 text-amber-200"
+    class="tw-duel-star inline-flex items-center justify-center w-9 h-9 rounded-md bg-amber-400/20 border border-amber-300/60 text-amber-200"
     role="img"
     :aria-label="`Star joker die d${die.sides}`"
   >

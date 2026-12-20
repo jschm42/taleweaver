@@ -374,6 +374,7 @@ def test_cards_without_a_sacrifice_keep_their_stored_hash():
     """Installed cards would otherwise all count as changed by the player."""
     card = BASE_SET_CARDS["DICE_PEDDLER"]
     dump = card.model_dump(mode="json", exclude=_HASH_EXCLUDE)
+    del dump["dice_price"]
     for ability in dump["abilities"]:
         del ability["dice_cost"]
     assert card_hash(card, None) == _hash([dump, None])

@@ -1,9 +1,11 @@
-"""Talewyrd Core base card set (48 original cards), re-exported with its starter decks."""
+"""Talewyrd Core base card set (58 original cards), re-exported with its starter decks."""
 
 from __future__ import annotations
 
+from backend.engine.cards.base_card_builders import ability as _ab
+from backend.engine.cards.base_card_builders import base_card as _card
+from backend.engine.cards.base_set_dice import DICE_CARDS
 from backend.engine.cards.models import (
-    AbilityBlock,
     CardDefinition,
     CardKind,
     EffectType,
@@ -11,71 +13,12 @@ from backend.engine.cards.models import (
     TargetType,
     Trigger,
 )
-from backend.engine.cards.rules_text import render_rules_text
 from backend.engine.cards.starter_decks import (
     STARTER_DECKS,
     random_fitting_starter,
 )
 
 __all__ = ["BASE_SET_CARDS", "STARTER_DECKS", "random_fitting_starter"]
-
-
-def _ab(
-    trigger: Trigger,
-    effect: EffectType,
-    target: TargetType,
-    amount: int = 0,
-    *,
-    keyword: str | None = None,
-    die_min: int | None = None,
-    die_exact: int | None = None,
-    pair: bool = False,
-    dice: int | None = None,
-) -> AbilityBlock:
-    return AbilityBlock(
-        trigger=trigger,
-        effect=effect,
-        target=target,
-        amount=amount,
-        keyword=keyword,
-        die_min=die_min,
-        die_exact=die_exact,
-        pair=pair,
-        dice_cost=dice,
-    )
-
-
-def _card(
-    card_id: str,
-    name: str,
-    kind: CardKind,
-    cost: int,
-    *,
-    might: int = 0,
-    endurance: int = 0,
-    duration: int | None = None,
-    keywords: list[str] | None = None,
-    abilities: list[AbilityBlock] | None = None,
-    rarity: Rarity = Rarity.COMMON,
-    flavor: str = "",
-) -> CardDefinition:
-    card = CardDefinition(
-        id=card_id,
-        set_id="CORE",
-        name=name,
-        kind=kind,
-        cost=cost,
-        might=might,
-        endurance=endurance,
-        duration=duration,
-        keywords=list(keywords or []),
-        abilities=list(abilities or []),
-        rarity=rarity,
-        origin="base",
-        flavor=flavor,
-    )
-    card.rules_text = render_rules_text(card)
-    return card
 
 
 _RAW_CARDS: list[CardDefinition] = [
@@ -593,4 +536,4 @@ _RAW_CARDS: list[CardDefinition] = [
     ),
 ]
 
-BASE_SET_CARDS: dict[str, CardDefinition] = {card.id: card for card in _RAW_CARDS}
+BASE_SET_CARDS: dict[str, CardDefinition] = {card.id: card for card in [*_RAW_CARDS, *DICE_CARDS]}

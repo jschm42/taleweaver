@@ -16,6 +16,7 @@ from backend.engine.cards.models import (
     AbilityBlock,
     CardDefinition,
     CardKind,
+    DicePrice,
     EffectType,
     Rarity,
     TargetType,
@@ -36,6 +37,7 @@ class CardContent(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     kind: CardKind
     cost: int = Field(ge=0, le=MAX_EMBER)
+    dice_price: Optional[DicePrice] = None
     might: int = Field(default=0, ge=0, le=20)
     endurance: int = Field(default=0, ge=0, le=30)
     duration: Optional[int] = Field(default=None, ge=1, le=10)
@@ -117,6 +119,7 @@ def card_from_content(
         name=name,
         kind=content.kind,
         cost=content.cost,
+        dice_price=content.dice_price,
         might=content.might if is_fighter else 0,
         endurance=content.endurance if is_fighter else 0,
         duration=content.duration if content.kind is CardKind.SEAL else None,

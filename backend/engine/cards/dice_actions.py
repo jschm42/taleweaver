@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Optional
 
+from backend.engine.cards.dice_errors import RuleViolationError
 from backend.engine.cards.effects import (
     append_log,
     die_matches_ability,
@@ -13,7 +14,6 @@ from backend.engine.cards.effects import (
     trigger_abilities,
 )
 from backend.engine.cards.models import (
-    DIE_USE_EMBER,
     NUM_PATHS,
     AbilityBlock,
     DieDefinition,
@@ -23,10 +23,7 @@ from backend.engine.cards.models import (
     has_keyword,
 )
 from backend.engine.cards.state import DuelAction, FighterInstance, MatchState, RolledDie
-
-
-class RuleViolationError(ValueError):
-    """Raised when an attempted action breaks Talewyrd game rules."""
+from backend.engine.cards.targeting import aimed_moves
 
 
 def roll_one(state: MatchState, die: DieDefinition) -> RolledDie:
@@ -80,13 +77,6 @@ def _require_unassigned_die(state: MatchState, die_index: Optional[int]) -> tupl
     return die_index, die
 
 
-def _pay_die_use(state: MatchState) -> None:
-    pstate = state.players[state.active_side]
-    if pstate.ember < DIE_USE_EMBER:
-        raise RuleViolationError(f"Using a die costs {DIE_USE_EMBER} Ember.")
-    pstate.ember -= DIE_USE_EMBER
-
-
 def _do_assign_die_attack(state: MatchState, action: DuelAction) -> None:
     side = state.active_side
     pstate = state.players[side]
@@ -98,7 +88,6 @@ def _do_assign_die_attack(state: MatchState, action: DuelAction) -> None:
         raise RuleViolationError("No fighter stands on that path.")
     if not can_fighter_attack_now(fighter, state.round_number):
         raise RuleViolationError(f"{fighter.name} cannot take an attack die right now.")
-    _pay_die_use(state)
     val = resolve_star(die, action.star_value)
     die.assigned_to = f"attack:{fighter.uid}"
     fighter.attack_die_index = die_idx
@@ -141,7 +130,6 @@ def _do_assign_die_ability(state: MatchState, action: DuelAction) -> None:
     val = resolve_star(die, action.star_value)
     if not die_matches_ability(ability, die, pstate.rolled_dice):
         raise RuleViolationError(f"Die value ({val}) does not meet the ability condition.")
-    _pay_die_use(state)
     die.assigned_to = f"ability:{fighter.uid}:{action.ability_index}"
     append_log(
         state,
@@ -301,15 +289,14 @@ def _legal_ability_die_actions(state: MatchState, side: DuelSide, die_idx: int) 
             value = _value_for_ability(ability, pstate.rolled_dice, die_idx)
             if value is None:
                 continue
-            actions.append(
-                DuelAction(
-                    kind="assign_die_ability",
-                    die_index=die_idx,
-                    fighter_uid=fighter.uid,
-                    ability_index=ab_idx,
-                    star_value=value if is_star else None,
-                )
+            move = DuelAction(
+                kind="assign_die_ability",
+                die_index=die_idx,
+                fighter_uid=fighter.uid,
+                ability_index=ab_idx,
+                star_value=value if is_star else None,
             )
+            actions.extend(aimed_moves(state, side, move, [ability]))
     return actions
 
 
@@ -331,7 +318,7 @@ def _legal_attack_actions(
 def _legal_sacrifice_actions(
     state: MatchState, side: DuelSide, weakest_first: list[int]
 ) -> list[DuelAction]:
-    """One action per ability, paid with the weakest dice: the faces make no difference."""
+    """The moves of every ability, paid with the weakest dice: the faces make no difference."""
     actions: list[DuelAction] = []
     for fighter in state.players[side].paths:
         if fighter is None or fighter.sacrifice_round == state.round_number:
@@ -342,14 +329,13 @@ def _legal_sacrifice_actions(
         for ab_idx, ab in enumerate(card.abilities):
             if ab.trigger is not Trigger.ON_SACRIFICE or (ab.dice_cost or 1) > len(weakest_first):
                 continue
-            actions.append(
-                DuelAction(
-                    kind="sacrifice_dice",
-                    fighter_uid=fighter.uid,
-                    ability_index=ab_idx,
-                    dice=weakest_first[: ab.dice_cost or 1],
-                )
+            move = DuelAction(
+                kind="sacrifice_dice",
+                fighter_uid=fighter.uid,
+                ability_index=ab_idx,
+                dice=weakest_first[: ab.dice_cost or 1],
             )
+            actions.extend(aimed_moves(state, side, move, [ab]))
     return actions
 
 
@@ -366,8 +352,6 @@ def legal_dice_actions(state: MatchState, side: DuelSide) -> list[DuelAction]:
         actions.append(DuelAction(kind="trade_die_ember", die_index=die_idx))
         if can_reroll:
             actions.append(DuelAction(kind="reroll_die", die_index=die_idx))
-        if pstate.ember < DIE_USE_EMBER:
-            continue
         actions.extend(_legal_attack_actions(state, side, die_idx, star_val))
         actions.extend(_legal_ability_die_actions(state, side, die_idx))
     return actions

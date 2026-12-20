@@ -9,7 +9,7 @@ import {
 } from 'pixi.js'
 import { ARENA_FONT } from '@/components/game/combat/arena/palette'
 
-export type PortraitCorner = 'bottom-left' | 'top-right'
+export type PortraitCorner = 'bottom-left' | 'top-left'
 
 const MASK_SIZE = 128
 
@@ -25,10 +25,7 @@ function createFeatheredCornerTexture(corner: PortraitCorner): Texture {
   ctx.fillRect(0, 0, MASK_SIZE, MASK_SIZE)
   ctx.globalCompositeOperation = 'destination-in'
 
-  const hGrad =
-    corner === 'bottom-left'
-      ? ctx.createLinearGradient(MASK_SIZE * 0.62, 0, MASK_SIZE, 0)
-      : ctx.createLinearGradient(MASK_SIZE * 0.38, 0, 0, 0)
+  const hGrad = ctx.createLinearGradient(MASK_SIZE * 0.62, 0, MASK_SIZE, 0)
   hGrad.addColorStop(0, 'rgba(255,255,255,1)')
   hGrad.addColorStop(0.65, 'rgba(255,255,255,0.48)')
   hGrad.addColorStop(1, 'rgba(255,255,255,0)')
@@ -156,9 +153,8 @@ export class TalewyrdCornerPortrait extends Container {
     this.maskSprite.position.set(0, 0)
     this.maskSprite.width = this.boxWidth
     this.maskSprite.height = this.boxHeight
-    const gx = this.corner === 'bottom-left' ? this.boxWidth * 0.36 : this.boxWidth * 0.64
     const gy = this.corner === 'bottom-left' ? this.boxHeight * 0.62 : this.boxHeight * 0.38
-    this.fallbackGlyph.position.set(gx, gy)
+    this.fallbackGlyph.position.set(this.boxWidth * 0.36, gy)
     this.fitPortrait()
   }
 }

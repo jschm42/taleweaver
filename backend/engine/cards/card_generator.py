@@ -15,6 +15,7 @@ from backend.engine.cards.models import (
     AbilityBlock,
     CardDefinition,
     CardKind,
+    DicePrice,
     EffectType,
     Rarity,
     TargetType,
@@ -65,12 +66,30 @@ class CardAbilityDraftSchema(BaseModel):
     model_config = {"extra": "forbid"}
 
 
+class DicePriceDraftSchema(BaseModel):
+    """Rolled dice the card costs, as the small model writes them."""
+
+    count: int = Field(..., description="Number of dice (1-3).")
+    die_min: Optional[int] = Field(
+        default=None, description="Every die must show at least this value (2-6), or null."
+    )
+    die_exact: Optional[int] = Field(
+        default=None, description="Every die must show exactly this value (1-6), or null."
+    )
+
+    model_config = {"extra": "forbid"}
+
+
 class CardDraftSchema(BaseModel):
     """Structured single-card draft returned by the LLM before persistence."""
 
     name: str = Field(..., description="Short evocative card name (2-30 chars).")
     kind: CardKind = Field(..., description="FIGHTER, TRICK, or SEAL.")
     cost: int = Field(..., description="Ember cost between 0 and 7.")
+    dice_price: Optional[DicePriceDraftSchema] = Field(
+        default=None,
+        description="Dice given up to play the card, on top of the Ember; null for most cards.",
+    )
     might: int = Field(default=0, description="Fighter attack (0-20). Always 0 for TRICK/SEAL.")
     endurance: int = Field(default=0, description="Fighter health (1-30). Always 0 for TRICK/SEAL.")
     duration: Optional[int] = Field(
@@ -112,12 +131,15 @@ CARD_SYSTEM_PROMPT = (
     "ON_SACRIFICE is for fighters only: once per round the owner gives up dice_cost rolled dice "
     "(1-3) for the effect. The faces do not matter, so set no die condition and never use DIE_MOD. "
     "Make it as strong as its price: 1 die = useful, 2 dice = strong, 3 dice = game-changing.\n"
-    "Every die that attacks or fires an ON_DIE_ASSIGNED ability also costs its owner 1 Ember.\n"
+    "dice_price is an optional special of strong cards of any kind: to play the card its owner "
+    "also gives up count rolled dice (1-3), any faces or only certain ones (die_exact, e.g. two "
+    "sixes, or die_min). The rarer the dice, the stronger the card may be.\n"
     "Allowed ability effects: DAMAGE, HEAL, DRAW, EMBER, REROLL, DIE_MOD, MIGHT_MOD, "
     "GRANT_KEYWORD, RETURN_TO_HAND.\n"
     "Allowed targets: SELF, SELF_VITALITY, ENEMY_VITALITY, OPPOSITE_FIGHTER, ENEMY_FIGHTER, "
     "ALLY_FIGHTER, ALL_ENEMY_FIGHTERS, ALL_ALLY_FIGHTERS, RANDOM_ENEMY_FIGHTER, ASSIGNED_DIE.\n"
-    "Balance point budget: budget = 3 + 3 * cost + (1 if LEGENDARY else 0). "
+    "Balance point budget: budget = 3 + 3 * cost + (1 if LEGENDARY else 0), "
+    "plus 2 per die of dice_price, about 4 per die when it must show one exact value. "
     "Ember cost must be 0..7. Keep total power close to or under the budget.\n"
     "Write image_prompt in English describing only the focal scene/subject for vertical 2:3 "
     "fantasy art, with NO text, NO borders, NO frames, and NO numbers."
@@ -261,6 +283,16 @@ def _sanitize_abilities(
     return blocks
 
 
+def _sanitize_dice_price(raw: Optional[DicePriceDraftSchema]) -> Optional[DicePrice]:
+    if raw is None or raw.count < 1:
+        return None
+    return DicePrice(
+        count=min(raw.count, MAX_SACRIFICE_DICE),
+        die_min=_clamp(raw.die_min, 2, 6) if raw.die_min and raw.die_min > 1 else None,
+        die_exact=_clamp(raw.die_exact, 1, 6) if raw.die_exact else None,
+    )
+
+
 def normalize_card_draft(draft: CardDraftSchema, *, set_id: str = "OWN") -> CardDefinition:
     """Clamp and normalize an LLM card draft into a valid Talewyrd CardDefinition."""
     name = (draft.name or "").strip()[:80] or "Unnamed Card"
@@ -277,6 +309,7 @@ def normalize_card_draft(draft: CardDraftSchema, *, set_id: str = "OWN") -> Card
         name=name,
         kind=draft.kind,
         cost=cost,
+        dice_price=_sanitize_dice_price(draft.dice_price),
         might=might,
         endurance=endurance,
         duration=duration,

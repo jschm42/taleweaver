@@ -8,6 +8,7 @@ from backend.engine.cards.models import (
     AbilityBlock,
     CardDefinition,
     CardKind,
+    DicePrice,
     EffectType,
     Keyword,
     Rarity,
@@ -93,6 +94,10 @@ _TRIGGER_MULT: dict[Trigger, float] = {
     Trigger.ON_STAR_ROLLED: 0.75,
 }
 
+# Budget points per die of a dice price, and the most that a rare face adds to it.
+_DIE_POINTS = 2.0
+_RARE_FACE_POINTS = 2.5
+
 # The dice are most of the price, so the effect weighs less on the card's budget.
 _SACRIFICE_MULT = {1: 0.75, 2: 0.5, 3: 0.35}
 
@@ -150,9 +155,19 @@ def render_ability_text(ability: AbilityBlock) -> str:
     return f"{trigger}: {effect}."
 
 
+def render_dice_price(price: DicePrice) -> str:
+    """The dice a card costs in words, e.g. ``2 dice showing 6``."""
+    text = f"{price.count} {'die' if price.count == 1 else 'dice'}"
+    if price.die_exact is not None:
+        return f"{text} showing {price.die_exact}"
+    return f"{text} of {price.die_min} or more" if price.die_min is not None else text
+
+
 def render_rules_text(card: CardDefinition) -> str:
     """Build a card's rules text deterministically from its keywords and abilities."""
     sentences: list[str] = []
+    if card.dice_price is not None:
+        sentences.append(f"Costs {render_dice_price(card.dice_price)}.")
     if card.kind is CardKind.SEAL:
         if card.duration is None:
             sentences.append("Permanent seal.")
@@ -199,9 +214,21 @@ def _ability_cost(ability: AbilityBlock) -> float:
     return cost
 
 
+def _dice_price_points(price: DicePrice) -> float:
+    """What the dice add to the budget: the rarer the faces on a d6, the more."""
+    chance = 1.0
+    if price.die_exact is not None:
+        chance = 1 / 6
+    elif price.die_min is not None:
+        chance = max(1, 7 - price.die_min) / 6
+    return price.count * (_DIE_POINTS + _RARE_FACE_POINTS * (1 - chance))
+
+
 def evaluate_card_budget(card: CardDefinition) -> CardBudgetReport:
-    """Evaluate a card's stat and ability power against its Ember cost budget."""
+    """Evaluate a card's stat and ability power against the budget its Ember and dice allow."""
     budget = 3.0 + card.cost * 3.0 + (1.0 if card.rarity is Rarity.LEGENDARY else 0.0)
+    if card.dice_price is not None:
+        budget += _dice_price_points(card.dice_price)
     used = 0.0
     if card.kind is CardKind.FIGHTER:
         used += card.might * 1.4 + card.endurance * 1.0

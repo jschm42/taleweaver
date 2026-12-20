@@ -6,6 +6,7 @@ import type {
   CardDefinition,
   CardKind,
   CardRarity,
+  DicePrice,
 } from '@/types/cards'
 
 export interface SelectOptionItem {
@@ -213,10 +214,24 @@ function formatEffect(ability: AbilityBlock): string {
   }
 }
 
+/** The dice a card costs in words, e.g. "2 dice showing 6". */
+export function renderDicePrice(price: DicePrice): string {
+  const text = `${price.count} ${price.count === 1 ? 'die' : 'dice'}`
+  if (price.die_exact != null) return `${text} showing ${price.die_exact}`
+  return price.die_min != null ? `${text} of ${price.die_min} or more` : text
+}
+
+/** The dice price for a small badge: "2", "2×6" or "2×5+". */
+export function shortDicePrice(price: DicePrice): string {
+  if (price.die_exact != null) return `${price.count}×${price.die_exact}`
+  return price.die_min != null ? `${price.count}×${price.die_min}+` : String(price.count)
+}
+
 export function renderCardRulesText(
-  card: Pick<CardDefinition, 'kind' | 'duration' | 'keywords' | 'abilities'>,
+  card: Pick<CardDefinition, 'kind' | 'dice_price' | 'duration' | 'keywords' | 'abilities'>,
 ): string {
   const sentences: string[] = []
+  if (card.dice_price) sentences.push(`Costs ${renderDicePrice(card.dice_price)}.`)
   if (card.kind === 'SEAL') {
     if (card.duration == null) {
       sentences.push('Permanent seal.')
@@ -264,9 +279,18 @@ function abilityCost(ab: AbilityBlock): number {
   return cost
 }
 
+/** What the dice add to the budget: the rarer the faces on a d6, the more. */
+function dicePricePoints(price: DicePrice): number {
+  let chance = 1
+  if (price.die_exact != null) chance = 1 / 6
+  else if (price.die_min != null) chance = Math.max(1, 7 - price.die_min) / 6
+  return price.count * (2.0 + 2.5 * (1 - chance))
+}
+
 export function evaluateCardBudget(card: {
   kind: CardKind
   cost: number
+  dice_price?: DicePrice | null
   might: number
   endurance: number
   duration?: number | null
@@ -274,7 +298,8 @@ export function evaluateCardBudget(card: {
   abilities: AbilityBlock[]
   rarity: CardRarity
 }): CardBudgetReport {
-  const budget = 3.0 + card.cost * 3.0 + (card.rarity === 'LEGENDARY' ? 1.0 : 0.0)
+  const dicePoints = card.dice_price ? dicePricePoints(card.dice_price) : 0
+  const budget = 3.0 + card.cost * 3.0 + (card.rarity === 'LEGENDARY' ? 1.0 : 0.0) + dicePoints
   let used = card.kind === 'FIGHTER' ? card.might * 1.4 + card.endurance * 1.0 : 0.0
   for (const raw of card.keywords) {
     const { key, value } = parseKeywordTag(raw)

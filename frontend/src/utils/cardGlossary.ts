@@ -61,7 +61,7 @@ const TRIGGER_META: Record<string, { label: string; short: string; timing: strin
   ON_DIE_ASSIGNED: {
     label: 'When a die is assigned',
     short: 'Die assigned',
-    timing: 'Triggers when you assign one of your rolled dice to this ability for 1 Ember.',
+    timing: 'Triggers when you assign one of your rolled dice to this ability.',
   },
   ON_ATTACK: {
     label: 'When attacking',

@@ -10,7 +10,7 @@ const js = ts.transpileModule(source, {
 const tempFile = new URL('./__temp_cardRulesClient.mjs', import.meta.url)
 writeFileSync(tempFile, js)
 after(() => { try { unlinkSync(tempFile) } catch { /* best-effort cleanup */ } })
-const { renderCardRulesText, evaluateCardBudget } = await import(tempFile.href)
+const { renderCardRulesText, evaluateCardBudget, shortDicePrice } = await import(tempFile.href)
 
 test('renderCardRulesText matches backend formatting for fighters, tricks, and seals', () => {
   const fighterText = renderCardRulesText({
@@ -78,4 +78,18 @@ test('evaluateCardBudget mirrors backend point formula and flags over-budget car
   assert.equal(legend.budget, 7)
   assert.equal(legend.used, 7.92)
   assert.equal(legend.over_budget, true)
+})
+
+test('a dice price is named first and raises the budget', () => {
+  const text = (dice_price) => renderCardRulesText({ kind: 'TRICK', dice_price, keywords: [], abilities: [] })
+  assert.equal(text({ count: 2, die_exact: 6 }), 'Costs 2 dice showing 6.')
+  assert.equal(text({ count: 1, die_min: 4 }), 'Costs 1 die of 4 or more.')
+  assert.equal(text({ count: 3 }), 'Costs 3 dice.')
+  assert.deepEqual(
+    [{ count: 2 }, { count: 2, die_exact: 6 }, { count: 2, die_min: 5 }].map(shortDicePrice),
+    ['2', '2×6', '2×5+'],
+  )
+  const card = { kind: 'FIGHTER', cost: 1, might: 1, endurance: 1, keywords: [], abilities: [], rarity: 'COMMON' }
+  assert.equal(evaluateCardBudget({ ...card, dice_price: { count: 2 } }).budget, 10)
+  assert.equal(evaluateCardBudget({ ...card, dice_price: { count: 1, die_exact: 6 } }).budget, 10.08)
 })

@@ -51,9 +51,9 @@ def _quick_match(seed: int = 123):
     return runner, state
 
 
-def test_base_set_has_48_cards_and_all_starters_are_valid():
+def test_base_set_has_58_cards_and_all_starters_are_valid():
     # Arrange & Act
-    assert len(BASE_SET_CARDS) == 48
+    assert len(BASE_SET_CARDS) == 58
     for card in BASE_SET_CARDS.values():
         assert card.rules_text == render_rules_text(card)
         budget = evaluate_card_budget(card)
@@ -212,7 +212,7 @@ def test_star_joker_die_reroll_trade_ember_and_twin():
         state, DuelAction(kind="assign_die_attack", die_index=0, path=0, star_value=6)
     )
     state = runner.apply_action(state, DuelAction(kind="trade_die_ember", die_index=1))
-    assert state.players[DuelSide.PLAYER].ember == 3
+    assert state.players[DuelSide.PLAYER].ember == 4
     state = runner.apply_action(state, DuelAction(kind="reroll_die", die_index=2))
     assert state.players[DuelSide.PLAYER].reroll_used is True
 
@@ -470,26 +470,29 @@ def _sacrifice(*dice: int) -> DuelAction:
     return DuelAction(kind="sacrifice_dice", fighter_uid="own", ability_index=0, dice=list(dice))
 
 
-def test_a_die_costs_ember_to_attack_or_fire_an_ability():
+@pytest.mark.parametrize(
+    ("card_id", "action"),
+    [
+        ("CHIMNEY_ROGUE", DuelAction(kind="assign_die_attack", die_index=0, path=0)),
+        (
+            "DICE_PEDDLER",
+            DuelAction(kind="assign_die_ability", die_index=0, fighter_uid="own", ability_index=0),
+        ),
+    ],
+)
+def test_a_die_attacks_or_fires_an_ability_without_ember(card_id, action):
     # Arrange
-    runner, state, player = _board_with("CHIMNEY_ROGUE")
-    attack = DuelAction(kind="assign_die_attack", die_index=0, path=0)
-
-    # Act & Assert: without Ember neither legal nor possible
+    runner, state, player = _board_with(card_id)
     player.ember = 0
-    assert "assign_die_attack" not in {a.kind for a in runner.legal_actions(state)}
-    with pytest.raises(RuleViolationError, match="costs 1 Ember"):
-        runner.apply_action(state, attack)
 
-    # Trading another die pays for it
-    traded = runner.apply_action(state, DuelAction(kind="trade_die_ember", die_index=1))
-    after = runner.apply_action(traded, attack)
+    # Act
+    offered = {a.kind for a in runner.legal_actions(state)}
+    after = runner.apply_action(state, action)
+
+    # Assert
+    assert action.kind in offered
+    assert after.players[DuelSide.PLAYER].rolled_dice[0].assigned_to is not None
     assert after.players[DuelSide.PLAYER].ember == 0
-
-    runner, state, player = _board_with("DICE_PEDDLER")
-    player.ember = 1
-    ability = DuelAction(kind="assign_die_ability", die_index=0, fighter_uid="own", ability_index=0)
-    assert runner.apply_action(state, ability).players[DuelSide.PLAYER].ember == 0
 
 
 def test_sacrificed_dice_fire_the_ability_without_ember():
