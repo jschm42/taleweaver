@@ -74,6 +74,7 @@ watch(() => route.fullPath, () => editor.clearHover())
     @close="editor.closeEditEntityModal"
     @save="editor.saveEntityText"
     @combat-saved="editor.onSpecialAttacksSaved"
+    @subforms-saved="editor.fetchDebugInfo"
   />
 
   <ItemTypeSelectorModal

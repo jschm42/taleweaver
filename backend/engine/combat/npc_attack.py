@@ -113,6 +113,11 @@ def _int_or_none(value: Any) -> Optional[int]:
         return None
 
 
+def _positive_int_or_none(value: Any) -> Optional[int]:
+    parsed = _int_or_none(value)
+    return parsed if parsed is not None and parsed > 0 else None
+
+
 def npc_stat_columns(npc: dict[str, Any]) -> dict[str, Optional[int]]:
     """Entity columns for a manifest NPC.
 
@@ -121,8 +126,8 @@ def npc_stat_columns(npc: dict[str, Any]) -> dict[str, Optional[int]]:
     """
     columns: dict[str, Optional[int]] = {}
     for key, column in NPC_STAT_COLUMNS.items():
-        value = _int_or_none(npc.get(key))
-        columns[column] = value if value is not None else _int_or_none(npc.get(column))
+        value = _positive_int_or_none(npc.get(key))
+        columns[column] = value if value is not None else _positive_int_or_none(npc.get(column))
     armor_class = _int_or_none(npc.get("armor_class"))
     columns[AC_COLUMN] = (
         armor_class_column(armor_class)

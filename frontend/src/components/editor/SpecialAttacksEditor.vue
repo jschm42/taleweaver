@@ -30,6 +30,7 @@ import {
 } from '@/utils/editor_utils'
 
 const MAX_ATTACKS = 8
+const LEGACY_SPECIAL_ID_PATTERN = /^[A-Z0-9_-]{1,128}$/
 // Fields accepted by the backend schema (extra fields are rejected there).
 const SCHEMA_KEYS: Array<keyof SpecialAttack> = [
   'id', 'name', 'description', 'action_type', 'category', 'cost_type', 'cost', 'mana_cost',
@@ -96,7 +97,7 @@ const PRESETS: Record<string, Omit<SpecialAttack, 'id'>> = {
   },
 }
 
-function toDraft(attack: SpecialAttack): SpecialAttackDraft {
+function toDraft(attack: SpecialAttack, originalId = ''): SpecialAttackDraft {
   const n = normalizeSpecialAttack(attack)
   return {
     ...attack,
@@ -113,6 +114,7 @@ function toDraft(attack: SpecialAttack): SpecialAttackDraft {
     on_success_script: attack.on_success_script ?? '',
     on_failure_script: attack.on_failure_script ?? '',
     _key: ++keyCounter,
+    _originalId: originalId,
   }
 }
 
@@ -123,7 +125,7 @@ const loaded = ref('')
 watch(() => `${props.targetId}:${JSON.stringify(props.attacks ?? [])}`, () => {
   // Draft mode: the parent echoes what this editor sent; keep the open drafts then.
   if (props.draftMode && JSON.stringify(props.attacks ?? []) === loaded.value) return
-  drafts.value = (props.attacks ?? []).map(toDraft)
+  drafts.value = (props.attacks ?? []).map((attack) => toDraft(attack, String(attack.id ?? '').trim().toUpperCase()))
   expanded.value = null
   loaded.value = serializedDrafts()
 }, { immediate: true })
@@ -156,17 +158,24 @@ function removeAttack(key: number): void {
   drafts.value = drafts.value.filter((d) => d._key !== key)
 }
 
+function isAllowedAttackId(draft: SpecialAttackDraft): boolean {
+  const upperId = draft.id.trim().toUpperCase()
+  if (isValidEditorId(upperId, MAX_EDITOR_ID_LENGTH)) return true
+  return Boolean(draft._originalId) && upperId === draft._originalId && LEGACY_SPECIAL_ID_PATTERN.test(upperId)
+}
+
 const problems = computed(() => {
   const issues: string[] = []
   const ids = new Set<string>()
   for (const d of drafts.value) {
+    const upperId = d.id.trim().toUpperCase()
     if (!d.name.trim()) issues.push('Every attack needs a name.')
-    if (!isValidEditorId(d.id.toUpperCase(), MAX_EDITOR_ID_LENGTH)) {
+    if (!isAllowedAttackId(d)) {
       issues.push(`"${d.name}": ID must use A-Z, 0-9, and _ only (max ${MAX_EDITOR_ID_LENGTH} chars).`)
     }
-    if (ids.has(d.id.toUpperCase())) issues.push(`Duplicate ID ${d.id}.`)
-    ids.add(d.id.toUpperCase())
-    if (d.effects.some((e) => !AMOUNT_PATTERN.test(e.amount.replace(/\s/g, '')))) {
+    if (ids.has(upperId)) issues.push(`Duplicate ID ${d.id}.`)
+    ids.add(upperId)
+    if (d.effects.some((e) => !AMOUNT_PATTERN.test(String(e.amount ?? '').replace(/\s/g, '')))) {
       issues.push(`"${d.name}": amounts must look like -2d6, +5 or -3.`)
     }
   }
@@ -179,7 +188,7 @@ function serialize(d: SpecialAttackDraft): SpecialAttack {
     const value = d[key]
     if (value !== undefined && value !== null && value !== '') out[key] = value
   }
-  const cost = Math.max(0, Number(d.cost) || 0)
+  const cost = Math.max(0, Math.trunc(Number(d.cost) || 0))
   // Area settings only exist on protagonist area attacks; drop leftovers otherwise.
   const isArea = props.targetType === 'protagonist' && !!d.target_scope && d.target_scope !== 'SINGLE'
   if (!isArea) {
@@ -194,9 +203,9 @@ function serialize(d: SpecialAttackDraft): SpecialAttack {
     description: d.description ?? '',
     cost,
     mana_cost: d.cost_type === 'mana' ? cost : 0,
-    difficulty: d.difficulty ? Number(d.difficulty) : null,
+    difficulty: d.difficulty ? Math.trunc(Number(d.difficulty)) : null,
     is_locked: props.targetType === 'protagonist' && !!d.is_locked,
-    effects: d.effects.map((e) => ({ ...e, amount: e.amount.replace(/\s/g, '') })),
+    effects: d.effects.map((e) => ({ ...e, amount: String(e.amount ?? '').replace(/\s/g, '') })),
   }
 }
 
