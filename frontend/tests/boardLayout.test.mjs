@@ -23,7 +23,7 @@ for (const [w, h] of [[902, 373], [1222, 473], [390, 561], [1900, 900]]) {
   test(`cards and hero status keep apart at ${w}x${h}`, () => {
     const l = boardLayout(w, h)
     const cards = ['opponent', 'player'].flatMap((side) => l.columns.map((x) => ({ x, y: l.rows[side], ...l.card })))
-    const boxes = [...cards, l.crest.opponent, l.crest.player, l.dice.opponent, l.dice.player]
+    const boxes = [...cards, l.crest.opponent, l.crest.player, l.dice.opponent, l.dice.player, l.seals.opponent, l.seals.player]
     for (const [i, box] of boxes.entries()) {
       assert.ok(inside(box, w, h), `box ${i} leaves the board`)
       for (const other of boxes.slice(i + 1)) assert.ok(!overlaps(box, other), `box ${i} is covered`)
@@ -42,6 +42,18 @@ test('both heroes stand on the left, the opponent above the player', () => {
     assert.deepEqual([dice.opponent.w, dice.opponent.h], [dice.player.w, dice.player.h])
     assert.ok(portrait.h * 2 <= h, 'the portraits overlap')
     assert.ok(columns[0] - card.w / 2 >= portrait.w, 'a card covers the portraits')
+  }
+})
+
+test('the seal slots lie on their own portrait and leave its upper edge to the pile', () => {
+  for (const [w, h] of [[902, 373], [1222, 473], [390, 561], [1900, 900]]) {
+    const { seals, portrait } = boardLayout(w, h)
+    for (const [side, top] of [['opponent', 0], ['player', h - portrait.h]]) {
+      const box = seals[side]
+      assert.ok(box.y - box.h / 2 >= top + 36 && box.y + box.h / 2 <= top + portrait.h, `${side} at ${w}x${h}`)
+      assert.ok(box.x + box.w / 2 <= portrait.w)
+      assert.ok(box.w / 3 >= 28 && box.h >= 28, `slots of ${side} are too small at ${w}x${h}`)
+    }
   }
 })
 

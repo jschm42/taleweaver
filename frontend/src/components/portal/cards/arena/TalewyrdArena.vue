@@ -41,6 +41,7 @@ const host = ref<HTMLElement | null>(null)
 const failed = ref(false)
 const bubble = ref<{ name: string; tags: string[]; line: string; x: number; y: number } | null>(null)
 const diceBoxes = ref<BoardLayout['dice'] | null>(null)
+const sealBoxes = ref<BoardLayout['seals'] | null>(null)
 const piles = ref<ReturnType<typeof pileCorners> | null>(null)
 const sounds = new CombatSounds()
 
@@ -53,6 +54,7 @@ const queue: DuelLogEntry[] = []
 
 function placeWidgets(layout: BoardLayout): void {
   diceBoxes.value = layout.dice
+  sealBoxes.value = layout.seals
   piles.value = pileCorners(layout, host.value?.clientHeight ?? 0)
 }
 
@@ -127,7 +129,6 @@ function buildSnapshot(): TalewyrdBoardSnapshot {
       ember: m.you.ember,
       deckCount: m.you.deck_count,
       handCount: m.you.hand_count,
-      seals: m.you.seals,
     },
     opponentHero: {
       side: 'opponent',
@@ -138,7 +139,6 @@ function buildSnapshot(): TalewyrdBoardSnapshot {
       ember: m.opponent.ember,
       deckCount: m.opponent.deck_count,
       handCount: m.opponent.hand_count,
-      seals: m.opponent.seals,
     },
     playerPaths: m.you.paths.map((f) => toFighterData(f, 'player', m.you.rolled_dice)),
     opponentPaths: m.opponent.paths.map((f) => toFighterData(f, 'opponent', m.opponent.rolled_dice)),
@@ -153,7 +153,6 @@ function untouchedBoard(board: TalewyrdBoardSnapshot): TalewyrdBoardSnapshot {
     ...hero,
     vitality: hero.maxVitality,
     ember: 0,
-    seals: [],
   })
   return {
     ...board,
@@ -339,6 +338,10 @@ onBeforeUnmount(() => {
       <div class="absolute z-[1] pointer-events-none" :style="boxStyle(diceBoxes.player)">
         <slot name="player-dice" :width="diceBoxes.player.w" :height="diceBoxes.player.h" />
       </div>
+    </template>
+    <template v-if="sealBoxes">
+      <div class="absolute z-[1] pointer-events-none" :style="boxStyle(sealBoxes.opponent)"><slot name="opponent-seals" /></div>
+      <div class="absolute z-[1] pointer-events-none" :style="boxStyle(sealBoxes.player)"><slot name="player-seals" /></div>
     </template>
     <template v-if="piles">
       <div class="absolute z-[1]" :style="{ left: `${piles.opponent.x}px`, top: `${piles.opponent.y}px` }">

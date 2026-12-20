@@ -60,6 +60,12 @@ function playLabel(card: CardDefinition): string {
   return `Play ${card.name} (${card.cost} Ember${dice})`
 }
 
+function select(index: number, card: CardDefinition): void {
+  // The preview would cover the board, where the next choice may wait.
+  hover.value = null
+  emit('select', index, card)
+}
+
 function inspect(card: CardDefinition): void {
   hover.value = null
   emit('inspect', card)
@@ -88,7 +94,7 @@ function inspect(card: CardDefinition): void {
         class="absolute inset-0 w-full h-full text-left disabled:cursor-not-allowed cursor-pointer"
         :disabled="locked || !playable.includes(idx)"
         :aria-label="playLabel(card)"
-        @click="emit('select', idx, card)"
+        @click="select(idx, card)"
       >
         <img
           v-if="cardArtUrl(card.image_url)"

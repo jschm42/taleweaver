@@ -17,6 +17,7 @@ from backend.engine.cards.models import (
     keyword_value,
 )
 from backend.engine.cards.runner import DuelRunner, find_warden_path
+from backend.engine.cards.seals import lasting_seals
 from backend.engine.cards.stance import will_attack
 from backend.engine.cards.state import DuelAction, FighterInstance, MatchState
 
@@ -178,7 +179,7 @@ def score_state(state: MatchState, side: DuelSide, style: AiStyle) -> float:
         - opp_end * w["opp_endurance"]
         - opp_kw
         + len(me.hand) * w["hand"]
-        + len(me.seals) * w["seals"]
+        + lasting_seals(state, side) * w["seals"]
         + (me.ember * w["ember"] if state.active_side is side else 0.0)
         + (unassigned * 0.5 if state.active_side is side else 0.0)
     )
@@ -214,6 +215,16 @@ def _master_score(
     return best
 
 
+def _is_worth_weighing(state: MatchState, action: DuelAction) -> bool:
+    """Leaves out taking a block back, and replacing a seal that would still be there next turn."""
+    if action.kind == "stop_block":
+        return False
+    if action.replace_uid is None:
+        return True
+    seals = state.players[state.active_side].seals
+    return any(seal.uid == action.replace_uid and seal.remaining_turns == 1 for seal in seals)
+
+
 def choose_action(
     state: MatchState,
     skill: AiSkill = AiSkill.ADEPT,
@@ -223,8 +234,7 @@ def choose_action(
     """Choose the next legal action for the active side."""
     engine = runner or DuelRunner()
     side = state.active_side
-    # Taking a block back is for players who change their mind.
-    actions = [a for a in engine.legal_actions(state) if a.kind != "stop_block"]
+    actions = [a for a in engine.legal_actions(state) if _is_worth_weighing(state, a)]
     if not actions:
         return DuelAction(kind="end_turn")
     if len(actions) == 1:

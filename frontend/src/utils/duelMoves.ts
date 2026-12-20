@@ -1,4 +1,4 @@
-/** A move the player completes step by step: pay dice, choose a path, choose a target. */
+/** A move the player completes step by step: pay dice, choose a path or the seal to replace, choose a target. */
 import type { AbilityBlock, DuelAction, DuelSide } from '@/types/cards'
 
 export interface BoardPlace {
@@ -15,29 +15,42 @@ export interface PendingMove {
   text: string
   /** The ability that is used; null for a card in hand. */
   ability: AbilityBlock | null
-  /** Every legal action that this move can become; they differ in path and target. */
+  /** Every legal action that this move can become; they differ in path, replaced seal and target. */
   candidates: DuelAction[]
   diceCount: number
   diceOptions: number[]
   picked: number[]
   path: number | null
+  /** The seal that makes room for the new one. */
+  replaceUid: string | null
 }
 
-export type MoveStep = 'dice' | 'path' | 'target' | 'confirm'
+export type MoveStep = 'dice' | 'path' | 'seal' | 'target' | 'confirm'
 
-function onChosenPath(move: PendingMove): DuelAction[] {
-  if (move.path === null) return move.candidates
-  return move.candidates.filter((action) => action.path === move.path)
+/** The legal actions that are left after the choices made so far. */
+function remaining(move: PendingMove): DuelAction[] {
+  return move.candidates.filter(
+    (action) =>
+      (move.path === null || action.path === move.path) &&
+      (move.replaceUid === null || action.replace_uid === move.replaceUid),
+  )
 }
 
 function needsPath(move: PendingMove): boolean {
   return move.path === null && move.candidates.some((action) => action.path != null)
 }
 
+/** The seals that can make room, as long as none is chosen. */
+export function replaceableSeals(move: PendingMove): string[] {
+  if (move.replaceUid !== null) return []
+  return [...new Set(move.candidates.flatMap((action) => (action.replace_uid ? [action.replace_uid] : [])))]
+}
+
 export function moveStep(move: PendingMove): MoveStep {
   if (move.picked.length < move.diceCount) return 'dice'
   if (needsPath(move)) return 'path'
-  return onChosenPath(move).some((action) => action.target_path != null) ? 'target' : 'confirm'
+  if (replaceableSeals(move).length > 0) return 'seal'
+  return remaining(move).some((action) => action.target_path != null) ? 'target' : 'confirm'
 }
 
 /** The places on the board that answer the current step. */
@@ -48,7 +61,7 @@ export function movePlaces(move: PendingMove): BoardPlace[] {
     return [...paths].map((path) => ({ side: 'player', path }))
   }
   if (step !== 'target') return []
-  return onChosenPath(move).flatMap((action) =>
+  return remaining(move).flatMap((action) =>
     action.target_path != null && action.target_side ? [{ side: action.target_side, path: action.target_path }] : [],
   )
 }
@@ -63,7 +76,7 @@ export function toggleMoveDie(move: PendingMove, die: number): PendingMove {
 
 /** The action for the server once every choice is made. */
 export function moveAction(move: PendingMove, target?: BoardPlace): DuelAction | null {
-  const action = onChosenPath(move).find(
+  const action = remaining(move).find(
     (item) => !target || (item.target_side === target.side && item.target_path === target.path),
   )
   if (!action || move.picked.length < move.diceCount) return null
@@ -73,7 +86,7 @@ export function moveAction(move: PendingMove, target?: BoardPlace): DuelAction |
 
 /** True when nothing is left to choose, so the move is played at once. */
 export function isImmediate(move: PendingMove): boolean {
-  return move.diceCount === 0 && !needsPath(move) && onChosenPath(move).length === 1
+  return move.diceCount === 0 && !needsPath(move) && replaceableSeals(move).length === 0 && remaining(move).length === 1
 }
 
 /** The move that plays a card from the hand; its cheapest dice are chosen beforehand. */
@@ -91,6 +104,7 @@ export function cardMove(actions: DuelAction[], handIndex: number, name: string)
     diceOptions: candidates[0].dice_options ?? [],
     picked: [...picked],
     path: null,
+    replaceUid: null,
   }
 }
 

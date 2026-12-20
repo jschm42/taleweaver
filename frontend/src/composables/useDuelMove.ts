@@ -7,6 +7,7 @@ import {
   moveAction,
   movePlaces,
   moveStep,
+  replaceableSeals,
   toggleMoveDie,
   type BoardPlace,
   type MoveStep,
@@ -18,12 +19,16 @@ export interface DuelMove {
   step: ComputedRef<MoveStep | null>
   /** The paths and fighters that glow. */
   places: ComputedRef<BoardPlace[]>
+  /** The own seals that glow because the new one can take their slot. */
+  seals: ComputedRef<string[]>
   playCard: (handIndex: number, card: CardDefinition) => void
   useAbility: (offer: DieAbilityOffer) => void
   sacrifice: (offer: SacrificeOffer) => void
   toggleDie: (index: number) => void
   /** Answers the current step with a place on the board; false when it is no answer. */
   choosePlace: (side: DuelSide, path: number) => boolean
+  /** Chooses the seal that makes room; false when none is asked for. */
+  chooseSeal: (uid: string) => boolean
   confirm: () => void
   cancel: () => void
 }
@@ -33,6 +38,7 @@ export function useDuelMove(duel: () => DuelView, submit: (action: DuelAction) =
   const pending = ref<PendingMove | null>(null)
   const step = computed(() => (pending.value ? moveStep(pending.value) : null))
   const places = computed(() => (pending.value ? movePlaces(pending.value) : []))
+  const seals = computed(() => (pending.value && step.value === 'seal' ? replaceableSeals(pending.value) : []))
 
   function cancel(): void {
     pending.value = null
@@ -43,6 +49,12 @@ export function useDuelMove(duel: () => DuelView, submit: (action: DuelAction) =
     if (!action) return
     cancel()
     submit(action)
+  }
+
+  /** Goes on after a choice on the board; the last one completes the move. */
+  function advance(move: PendingMove): void {
+    if (moveStep(move) === 'confirm') finish(move)
+    else pending.value = move
   }
 
   function start(move: PendingMove): void {
@@ -71,6 +83,7 @@ export function useDuelMove(duel: () => DuelView, submit: (action: DuelAction) =
       diceOptions: [],
       picked: [],
       path: null,
+      replaceUid: null,
     })
   }
 
@@ -87,6 +100,7 @@ export function useDuelMove(duel: () => DuelView, submit: (action: DuelAction) =
       // Nothing to choose when every remaining die is needed.
       picked: unused.length === offer.diceCost ? unused : [],
       path: null,
+      replaceUid: null,
     })
   }
 
@@ -101,9 +115,13 @@ export function useDuelMove(duel: () => DuelView, submit: (action: DuelAction) =
       finish(move, { side, path })
       return true
     }
-    const placed = { ...move, path }
-    if (moveStep(placed) === 'confirm') finish(placed)
-    else pending.value = placed
+    advance({ ...move, path })
+    return true
+  }
+
+  function chooseSeal(uid: string): boolean {
+    if (!pending.value || !seals.value.includes(uid)) return false
+    advance({ ...pending.value, replaceUid: uid })
     return true
   }
 
@@ -114,5 +132,7 @@ export function useDuelMove(duel: () => DuelView, submit: (action: DuelAction) =
   // Any move, and the end of the turn, changes what is possible.
   watch(() => duel().match.log.length, cancel)
 
-  return { pending, step, places, playCard, useAbility, sacrifice, toggleDie, choosePlace, confirm, cancel }
+  return {
+    pending, step, places, seals, playCard, useAbility, sacrifice, toggleDie, choosePlace, chooseSeal, confirm, cancel,
+  }
 }

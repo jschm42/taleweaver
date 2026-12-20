@@ -8,7 +8,7 @@ const BAR_REDRAW_EPS = 0.005
 const PAD_X = 12
 const BAR_H = 15
 
-/** Hero status on the portrait tile: name, animated Vitality with ghost drain, Ember, cards, and Seals. */
+/** Hero status on the portrait tile: name, animated Vitality with ghost drain, Ember and cards. */
 export class TalewyrdHeroCrest extends Container {
   data: TalewyrdHeroData
   crestWidth: number
@@ -22,7 +22,6 @@ export class TalewyrdHeroCrest extends Container {
   private readonly nameText: Text
   private readonly vitText: Text
   private readonly metaText: Text
-  private readonly sealsText: Text
   private bgGradient: FillGradient | null = null
 
   constructor(data: TalewyrdHeroData, width: number, height: number) {
@@ -50,14 +49,8 @@ export class TalewyrdHeroCrest extends Container {
       style: { fontFamily: ARENA_FONT, fontSize: 11, fill: COLORS.goldSoft, padding: 2 },
     })
 
-    this.sealsText = new Text({
-      text: '',
-      style: { fontFamily: ARENA_FONT, fontSize: 10, fill: COLORS.attribute, padding: 2 },
-    })
-    this.sealsText.anchor.set(1, 0)
-
     this.flash.alpha = 0
-    this.addChild(this.bg, this.bars, this.nameText, this.vitText, this.metaText, this.sealsText, this.flash)
+    this.addChild(this.bg, this.bars, this.nameText, this.vitText, this.metaText, this.flash)
     this.setData(data, true)
   }
 
@@ -136,11 +129,6 @@ export class TalewyrdHeroCrest extends Container {
       .stroke({ width: 1.5, color: accent, alpha: 0.68 })
 
     const leftX = -hw + PAD_X
-    const rightX = hw - PAD_X
-    this.sealsText.text = this.data.seals
-      .map((s) => `${s.name}${s.remaining_turns ? ` (${s.remaining_turns}t)` : ''}`)
-      .join(' · ')
-    this.sealsText.position.set(rightX, -hh - 15)
 
     this.fitText(this.nameText, this.data.name, w - 2 * PAD_X)
     this.nameText.position.set(leftX, -hh + 6)

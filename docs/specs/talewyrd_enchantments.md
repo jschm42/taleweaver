@@ -1,6 +1,6 @@
 # Talewyrd: enchantments (concept)
 
-Status: **decided, not built.** Rules of the game: [talewyrd_card_game.md](talewyrd_card_game.md). The decisions are in section 8.
+Status: **stage S1 (slots) built, S2 and S3 open.** Rules of the game: [talewyrd_card_game.md](talewyrd_card_game.md). The decisions are in section 8.
 
 ## 1. Idea
 
@@ -15,7 +15,7 @@ This gives a fourth long-term plan next to fighters, growth and discard piles: g
 
 Seals already stay in play, last some turns or forever, and go to the discard pile afterwards. Enchantments are therefore **not a new card kind**: seals move into the slots, and some of them can take dice. One kind means one rule to learn, and existing decks, packages and own cards keep working.
 
-Seals need the help. They are small text at the edge of the portrait today, the base seals use between a tenth and half of their point budget, and the four standard starter decks hold five of them together.
+Seals need the help. The base seals use between a tenth and half of their point budget, and the four standard starter decks hold five of them together.
 
 ## 3. Rules
 
@@ -79,7 +79,7 @@ The slots lie **on the portrait tile**, so the fighter cards keep their size.
 ```
 
 - A slot shows the card picture, the turns left and one socket per die: an empty socket carries the wanted face (`6`, `4+`), a filled one the die. Seals without charge show picture and turns only. Empty slots are faint outlines.
-- Wide: about 72 x 64 px per slot, in a row above the status. Narrow: about 32 x 32 px with a number such as `2/3` instead of sockets. The small text line for seals goes away, which gives narrow boards a little more height.
+- Wide: about 72 x 64 px per slot, in a row above the status. Narrow: about 32 x 32 px with a number such as `2/3` instead of sockets. There is no text line for seals, which gives narrow boards a little more height.
 - Laying a die works like an attack: click a die, every slot and fighter that can take it glows, click the slot. With two fitting charges the bar below the board asks which one. The last die asks for the target the same way as a trick does.
 - Hover shows the card with its charge ("Charged: 2 of 3 sixes"), a click on the opponent's seal shows its details. Firing gets an effect line from the slot to its target.
 - The opponent's charge is always visible. A complete charge must never come as a surprise.
@@ -87,19 +87,19 @@ The slots lie **on the portrait tile**, so the fighter cards keep their size.
 ## 6. Engine
 
 - **Ability block:** trigger `ON_CHARGED` with `charge: {"count": 3, "die_exact": 6}`, the same shape as `dice_price`. Only seals may have it; checks for own, generated and imported cards as for `ON_SACRIFICE`.
-- **State:** `SealInstance.charges` (ability index to laid values). `MAX_SEALS = 3`. Running duels with more seals keep them, but cannot add one before they are below three.
+- **State:** `SealInstance.charges` (ability index to laid values). `MAX_SEALS = 3`. Running duels with more seals keep them; every further seal replaces one.
 - **Moves:** `charge_seal` (die, seal, ability, target with the last die); `play_card` gets `replace_uid` when the slots are full. Both are listed in `legal_actions`, as every move.
 - **Targets:** `BREAK_SEAL` aims at a seal, not at a path, so `targeting.py` and `useDuelMove.ts` need a second kind of target.
 - **AI:** it looks one move ahead and would never lay a first die, because nothing happens yet. The score needs a value for a started charge: worth of the effect times the share of dice laid, less when the seal runs out soon. The same value tells it which enemy seal to break.
 - **Budget:** a charge weighs on the point budget by its expected number of firings in a duel, taken from the table above.
-- **Where it goes:** own modules (`seals.py`, `charging.py`, `base_set_seals.py`); `effects.py` and `runner.py` are near their size limit, so the seal code moves out of them first.
+- **Where it goes:** own modules (`seals.py`, `charging.py`, `base_set_seals.py`); `effects.py` and `runner.py` are near their size limit, so the seal code moved out of `runner.py` in S1.
 - **Also affected:** rules text (Python and its TypeScript mirror), glossary, card editor, AI card generator, package hashes (unset fields stay out), card linter, card creator skill, specs.
 
 ## 7. Stages
 
 Each stage can be played and is simulated against all starter decks (aim: 42 to 58 %) before the next one starts.
 
-1. **S1 Slots (M).** Three slots with the existing seals on the board, replacing when full. No new effects.
+1. **S1 Slots (M), built.** Three slots with the existing seals on the board, replacing when full. No new effects.
 2. **S2 Breaking (S).** `DESTROY`, `BREAK_SEAL`, choosing a seal as the target, Wax Thief and Unmake. Comes before charging, so that there is an answer from the first day.
 3. **S3 Charging (L).** Laying dice, AI, card editor and generator, the four charge seals, new starter decks.
 

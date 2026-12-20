@@ -152,15 +152,17 @@ export class TalewyrdEventPlayer {
       )
       return
     }
-    const pt = this.renderer.heroCenter(s)
     if (kind === 'SEAL') {
+      const { x, y, w, h } = this.renderer.sealRow(s)
+      const pt = { x, y }
       this.sounds.play('buff')
       await Promise.all([
-        this.renderer.effects.aura(pt, 280, 60, COLORS.attribute),
+        this.renderer.effects.aura(pt, w, h, COLORS.attribute),
         this.renderer.effects.floatText(pt, name, COLORS.attribute, 24),
       ])
       return
     }
+    const pt = this.renderer.heroCenter(s)
     this.sounds.play('cast_magic')
     await Promise.all([
       this.renderer.effects.burst(pt, COLORS.gold, 16, 70),

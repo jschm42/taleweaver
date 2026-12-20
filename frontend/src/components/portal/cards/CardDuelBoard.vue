@@ -11,9 +11,11 @@ import type {
 } from '@/types/cards'
 import { useConfirm } from '@/composables/useDialogs'
 import { useDuelMove } from '@/composables/useDuelMove'
+import { useDuelPreview } from '@/composables/useDuelPreview'
 import { canAttackOnPath, dieAbilityOffers, hasMovesLeft, sacrificeOffers, stanceAction, type DieAbilityOffer, type SacrificeOffer } from '@/utils/duelActions'
 import { attackDieBonus, diceFromLog } from '@/utils/duelDice'
 import { playableCards } from '@/utils/duelMoves'
+import { sealsFromLog, type LoggedSeal } from '@/utils/duelSeals'
 import CardRulesText from '@/components/cards/CardRulesText.vue'
 import DuelChronicle from './DuelChronicle.vue'
 import DuelCardDetailModal from './DuelCardDetailModal.vue'
@@ -24,6 +26,7 @@ import DuelDiscardModal from './DuelDiscardModal.vue'
 import DuelHand from './DuelHand.vue'
 import DuelMoveBar from './DuelMoveBar.vue'
 import DuelSacrificeBar from './DuelSacrificeBar.vue'
+import DuelSealSlots from './DuelSealSlots.vue'
 import DuelTurnControls from './DuelTurnControls.vue'
 import type { TalewyrdFighterData } from './arena/types'
 
@@ -56,7 +59,7 @@ const revealedCount = ref(0)
 const selectedDieIndex = ref<number | null>(null)
 const starChoice = ref<number>(6)
 const chronicleCollapsed = ref(readChronicleCollapsed())
-const hoverInfo = ref<{ fighter: TalewyrdFighterData; x: number; y: number } | null>(null)
+const { preview: hoverInfo, previewFighter, previewSeal } = useDuelPreview()
 const inspected = ref<{ card: CardDefinition; fighter: FighterInstance | null } | null>(null)
 
 const shownPile = ref<DuelSide | null>(null)
@@ -65,10 +68,10 @@ const match = computed(() => props.duel.match)
 const pileSizes = computed(() => ({ own: match.value.you.discard_count, enemy: match.value.opponent.discard_count }))
 const hoverPiles = computed(() => {
   const { own, enemy } = pileSizes.value
-  return hoverInfo.value?.fighter.side === 'opponent' ? { own: enemy, enemy: own } : { own, enemy }
+  return hoverInfo.value?.side === 'opponent' ? { own: enemy, enemy: own } : { own, enemy }
 })
 const move = useDuelMove(() => props.duel, (action) => emit('action', action))
-const { pending: pendingMove, step: moveStep, places: movePlaces } = move
+const { pending: pendingMove, step: moveStep, places: movePlaces, seals: moveSeals } = move
 const isFinished = computed(() => match.value.phase === 'finished')
 const outcomeShown = computed(() => isFinished.value && !arenaPlaying.value)
 const isMyTurn = computed(() => !isFinished.value && match.value.active_side === 'player')
@@ -136,6 +139,8 @@ const hint = computed(() => {
 const visibleLogs = computed(() => match.value.log.slice(0, revealedCount.value))
 // From the revealed events, so the dice change in step with the animations.
 const opponentDice = computed(() => diceFromLog(visibleLogs.value, 'opponent'))
+const ownSeals = computed(() => sealsFromLog(visibleLogs.value, 'player'))
+const opponentSeals = computed(() => sealsFromLog(visibleLogs.value, 'opponent'))
 const ownDice = computed(() => diceFromLog(visibleLogs.value, 'player'))
 
 const abilityOffers = computed(() =>
@@ -143,7 +148,7 @@ const abilityOffers = computed(() =>
 )
 
 const hoverCardDef = computed(() =>
-  hoverInfo.value ? match.value.card_catalog[hoverInfo.value.fighter.cardId] ?? null : null,
+  hoverInfo.value ? match.value.card_catalog[hoverInfo.value.cardId] ?? null : null,
 )
 
 function readChronicleCollapsed(): boolean {
@@ -213,12 +218,12 @@ function onArenaPathClick(side: DuelSide, pathIdx: number): void {
   if (stance) emit('action', stance)
 }
 
-function onArenaHover(fighter: TalewyrdFighterData | null, event: MouseEvent | null): void {
-  if (!fighter || !event) {
-    hoverInfo.value = null
-    return
-  }
-  hoverInfo.value = { fighter, x: event.clientX + 14, y: event.clientY - 12 }
+/** Makes the seal give way to the new one, or shows its card. */
+function selectSeal(seal: LoggedSeal): void {
+  hoverInfo.value = null
+  if (!locked.value && move.chooseSeal(seal.uid)) return
+  const card = match.value.card_catalog[seal.cardId]
+  if (card) inspected.value = { card, fighter: null }
 }
 
 function inspectFighter(fighterData: TalewyrdFighterData): void {
@@ -301,7 +306,7 @@ async function concede(): Promise<void> {
           @path-click="onArenaPathClick"
           @revealed="revealedCount = $event"
           @playing="onPlaying"
-          @hover="onArenaHover"
+          @hover="previewFighter"
           @inspect="inspectFighter"
         >
           <template #opponent-pile>
@@ -309,6 +314,25 @@ async function concede(): Promise<void> {
           </template>
           <template #player-pile>
             <DuelDiscardButton label="Your discard pile" :count="pileSizes.own" @open="shownPile = 'player'" />
+          </template>
+          <template #opponent-seals>
+            <DuelSealSlots
+              :label="`Seals of ${duel.opponent_name}`"
+              :seals="opponentSeals"
+              :catalog="match.card_catalog"
+              @select="selectSeal"
+              @hover="(seal, event) => previewSeal('opponent', seal, event)"
+            />
+          </template>
+          <template #player-seals>
+            <DuelSealSlots
+              label="Your seals"
+              :seals="ownSeals"
+              :catalog="match.card_catalog"
+              :choosable="moveSeals"
+              @select="selectSeal"
+              @hover="(seal, event) => previewSeal('player', seal, event)"
+            />
           </template>
           <template #opponent-dice="box">
             <DuelDiceTray v-bind="box" :label="`Dice of ${duel.opponent_name}`" :dice="opponentDice" />
@@ -452,11 +476,12 @@ async function concede(): Promise<void> {
       @remark="emit('remark', $event)"
     />
 
-    <!-- Floating card preview: arena fighters follow the cursor -->
+    <!-- Floating card preview: arena fighters and seals follow the cursor -->
     <DuelCardHoverPreview
       v-if="hoverInfo && hoverCardDef"
       :card="hoverCardDef"
       :fighter="hoverInfo.fighter"
+      :seal-note="hoverInfo.sealNote"
       :piles="hoverPiles"
       :position="{ left: `${hoverInfo.x}px`, top: `${hoverInfo.y}px` }"
     />

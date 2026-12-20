@@ -11,7 +11,7 @@ import { ImpactEffects } from '@/components/game/combat/arena/impactFx'
 import { ARENA_FONT, COLORS } from '@/components/game/combat/arena/palette'
 import { easeOutBack, Tweener } from '@/components/game/combat/arena/tween'
 import type { DuelSide } from '@/types/cards'
-import { boardLayout, type BoardLayout, type Size } from './boardLayout'
+import { boardLayout, type BoardLayout, type CenteredBox, type Size } from './boardLayout'
 import { TalewyrdCornerPortrait } from './TalewyrdCornerPortrait'
 import { TalewyrdDiceOverlay } from './TalewyrdDiceOverlay'
 import { TalewyrdFighterCard } from './TalewyrdFighterCard'
@@ -163,6 +163,10 @@ export class TalewyrdBoardRenderer {
   diceCenter(side: DuelSide): Point {
     const { x, y } = this.layout().dice[side]
     return { x, y }
+  }
+
+  sealRow(side: DuelSide): CenteredBox {
+    return this.layout().seals[side]
   }
 
   heroCenter(side: DuelSide): Point {

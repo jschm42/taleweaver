@@ -11,7 +11,7 @@ writeFileSync(
   }).outputText,
 )
 after(() => unlinkSync(file))
-const { cardMove, isImmediate, moveAction, movePlaces, moveStep, playableCards, toggleMoveDie } = await import(file.href)
+const { cardMove, isImmediate, moveAction, movePlaces, moveStep, playableCards, replaceableSeals, toggleMoveDie } = await import(file.href)
 
 const play = (fields = {}) => ({ kind: 'play_card', hand_index: 0, path: null, target_path: null, ...fields })
 
@@ -51,6 +51,25 @@ test('a fighter asks for its path first, then for the target', () => {
   assert.equal(moveStep(placed), 'target')
   const action = moveAction(placed, { side: 'player', path: 0 })
   assert.deepEqual([action.path, action.target_path], [1, 0])
+})
+
+test('with all slots taken a seal asks which one it replaces, then for its target', () => {
+  const move = cardMove(
+    ['s1', 's2'].flatMap((uid) => [0, 2].map((path) => play({ replace_uid: uid, target_side: 'player', target_path: path }))),
+    0,
+    'Seal',
+  )
+  assert.equal(isImmediate(move), false)
+  assert.equal(moveStep(move), 'seal')
+  assert.deepEqual(movePlaces(move), [])
+  assert.deepEqual(replaceableSeals(move), ['s1', 's2'])
+  const placed = { ...move, replaceUid: 's2' }
+  assert.equal(moveStep(placed), 'target')
+  const action = moveAction(placed, { side: 'player', path: 2 })
+  assert.deepEqual([action.replace_uid, action.target_path], ['s2', 2])
+  const plain = cardMove([play({ replace_uid: 's1' })], 0, 'Seal')
+  assert.equal(isImmediate(plain), false)
+  assert.equal(moveStep({ ...plain, replaceUid: 's1' }), 'confirm')
 })
 
 test('a dice price starts with the cheapest dice and takes others instead', () => {

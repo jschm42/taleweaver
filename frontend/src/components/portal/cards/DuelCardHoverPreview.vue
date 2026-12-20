@@ -11,13 +11,15 @@ import { innerRarityFrame, RARITY_HAND_BORDER } from '@/utils/duelCardFrame'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import type { TalewyrdFighterData } from './arena/types'
 
-/** Floating card preview: a fighter in the arena, or a hand card when `fighter` is null. */
+/** Floating card preview: a fighter in the arena, or a hand card or seal when `fighter` is null. */
 const props = defineProps<{
   card: CardDefinition
   fighter: TalewyrdFighterData | null
   position: CSSProperties
   /** Both discard piles as the card's owner sees them, for abilities that count them. */
   piles: PileSizes
+  /** How long a seal in play still lasts. */
+  sealNote?: string
 }>()
 
 const artUrl = computed(() => {
@@ -42,6 +44,7 @@ const statsLine = computed(() => {
     return `Might ${fighter.might + fighter.mightBonus} · Endurance ${fighter.endurance}/${fighter.maxEndurance}`
   }
   if (card.kind === 'FIGHTER') return ` · Might ${card.might} · Endurance ${card.endurance}`
+  if (card.kind === 'SEAL' && props.sealNote) return ` · ${props.sealNote}`
   if (card.kind === 'SEAL') {
     return ` · ${card.duration ? `Lasts ${card.duration} turns` : 'Permanent'}`
   }
@@ -93,7 +96,7 @@ const statsLine = computed(() => {
         </p>
         <p v-if="scaledNow" class="text-[11px] font-semibold text-amber-200">Now: {{ scaledNow }}.</p>
         <p class="text-[10px] text-slate-400 pt-1 border-t border-white/10">
-          {{ fighter ? 'Click enemy or right-click any card for details' : 'Right-click for details' }}
+          {{ sealNote ? 'Click for details' : fighter ? 'Click enemy or right-click any card for details' : 'Right-click for details' }}
         </p>
       </div>
     </div>

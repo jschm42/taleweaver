@@ -271,6 +271,8 @@ export interface DuelAction {
   target_side?: DuelSide | null
   fighter_uid?: string | null
   ability_index?: number | null
+  /** The own seal that makes room for a new one when all three slots are taken. */
+  replace_uid?: string | null
   /** The dice paid for a card or sacrificed for an ability. */
   dice?: number[]
   /** Only in the server's list of legal moves: every die that could pay for the card. */

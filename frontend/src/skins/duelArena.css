@@ -290,6 +290,40 @@
   outline: none;
 }
 
+/* Seal slots lie on the portrait picture as well. */
+.tw-duel-seal,
+.tw-duel-seal-empty {
+  border-radius: min(var(--duel-radius), 8px);
+}
+
+.tw-duel-seal {
+  border: 1px solid color-mix(in srgb, var(--duel-gold) 70%, transparent);
+  background: var(--duel-panel);
+  color: var(--duel-gold);
+}
+
+.tw-duel-seal:hover,
+.tw-duel-seal:focus-visible {
+  border-color: var(--duel-gold);
+  outline: 1px solid var(--duel-gold);
+}
+
+.tw-duel-seal.is-choosable {
+  border-color: var(--duel-gold);
+  box-shadow: 0 0 0 2px var(--duel-gold), 0 0 14px 2px var(--duel-gold);
+}
+
+.tw-duel-seal-empty {
+  border: 1px dashed rgb(255 255 255 / 0.35);
+  background: rgb(2 6 23 / 0.2);
+}
+
+.tw-duel-seal-turns {
+  border-top-left-radius: 5px;
+  background: rgb(2 6 23 / 0.85);
+  color: #f8fafc;
+}
+
 .tw-duel-label {
   color: var(--tw-panel-muted);
   font-family: var(--tw-font-label);

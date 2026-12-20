@@ -62,7 +62,7 @@ Unknown keys are errors, so typos do not disappear.
 | --- | --- |
 | `id` | `[A-Z0-9_]`, not the id of a base card. |
 | `name`, `flavor`, `set_id` | Free text. Flavor is one sentence. |
-| `kind` | `FIGHTER`, `TRICK` (one-off), `SEAL` (stays for `duration` turns; without it permanent). |
+| `kind` | `FIGHTER`, `TRICK` (one-off), `SEAL` (stays for `duration` turns; without it permanent). Each side has three seal slots; a fourth seal replaces one, so few permanent seals per deck. |
 | `cost` | 0 to 7 Ember. |
 | `dice_price` | Optional rolled dice on top: `{"count": 1-3}`, with `die_min` (2 to 12) or `die_exact` (1 to 12) for certain faces, e.g. `{"count": 2, "die_exact": 6}`. |
 | `might`, `endurance` | Fighters only, endurance at least 1. |

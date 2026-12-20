@@ -21,6 +21,8 @@ export interface BoardLayout {
   crest: { opponent: CenteredBox; player: CenteredBox }
   /** Space for each side's dice: a column right of its portrait (a row on narrow boards). */
   dice: { opponent: CenteredBox; player: CenteredBox }
+  /** The row of seal slots on each portrait, above the status (on the picture's foot on narrow boards). */
+  seals: { opponent: CenteredBox; player: CenteredBox }
 }
 
 /** Upper left corner of each portrait, where the discard piles are shown. */
@@ -42,10 +44,11 @@ const DICE_COLUMN_W = 56
 const DICE_ROW_H = 40
 const MIN_TILE_W = 168
 const MAX_TILE_W = 280
-/** Room above a status for its seals. */
-const SEALS_H = 16
+const MAX_SEAL_H = 64
+/** Upper edge of a portrait that stays free for the discard pile. */
+const PILE_H = 32
 /** Height of the hero strips above and below the cards on narrow boards. */
-const STRIP_H = SEALS_H + CREST_H + DICE_ROW_H + EDGE
+const STRIP_H = CREST_H + DICE_ROW_H + EDGE
 
 const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value))
 
@@ -64,6 +67,9 @@ function besideLayout(width: number, height: number, cardH: number): BoardLayout
   const middle = (tileW + COL_GAP + DICE_COLUMN_W + width) / 2
   const portrait = { w: tileW, h: Math.round(Math.min((height - ROW_GAP) / 2, tileW * 1.35)) }
   const crestW = tileW - 2 * EDGE
+  const sealW = crestW / 3
+  const sealH = Math.round(Math.min(MAX_SEAL_H, sealW, portrait.h - CREST_H - PILE_H - 3 * EDGE))
+  const aboveCrest = CREST_H + EDGE + 4 + sealH / 2
   const dice = { x: diceX, w: DICE_COLUMN_W, h: portrait.h - 2 * EDGE }
   return {
     card,
@@ -78,6 +84,10 @@ function besideLayout(width: number, height: number, cardH: number): BoardLayout
       opponent: { ...dice, y: portrait.h / 2 },
       player: { ...dice, y: height - portrait.h / 2 },
     },
+    seals: {
+      opponent: { x: tileW / 2, y: portrait.h - aboveCrest, w: crestW, h: sealH },
+      player: { x: tileW / 2, y: height - aboveCrest, w: crestW, h: sealH },
+    },
   }
 }
 
@@ -89,23 +99,29 @@ function stackedLayout(width: number, height: number, cardH: number): BoardLayou
   const middle = height / 2
   const crestW = Math.min(300, width - portrait.w - EDGE)
   const crestX = portrait.w - EDGE + crestW / 2
+  // The status covers the right edge of the portrait.
+  const seals = { x: (portrait.w - EDGE) / 2, w: portrait.w - 2 * EDGE, h: Math.round((portrait.w - 2 * EDGE) / 3) }
   return {
     card,
     columns: [-1, 0, 1].map((i) => width / 2 + i * (card.w + gap)),
     rows: { opponent: middle - (cardH + ROW_GAP) / 2, player: middle + (cardH + ROW_GAP) / 2 },
     portrait,
     crest: {
-      opponent: { x: crestX, y: SEALS_H + CREST_H / 2, w: crestW, h: CREST_H },
+      opponent: { x: crestX, y: EDGE / 2 + CREST_H / 2, w: crestW, h: CREST_H },
       player: { x: crestX, y: height - EDGE / 2 - CREST_H / 2, w: crestW, h: CREST_H },
     },
     dice: {
-      opponent: { x: crestX, y: SEALS_H + CREST_H + EDGE / 2 + DICE_ROW_H / 2, w: crestW, h: DICE_ROW_H },
+      opponent: { x: crestX, y: EDGE / 2 + CREST_H + DICE_ROW_H / 2, w: crestW, h: DICE_ROW_H },
       player: {
         x: crestX,
-        y: height - EDGE / 2 - CREST_H - SEALS_H - DICE_ROW_H / 2,
+        y: height - EDGE / 2 - CREST_H - DICE_ROW_H / 2,
         w: crestW,
         h: DICE_ROW_H,
       },
+    },
+    seals: {
+      opponent: { ...seals, y: STRIP_H - EDGE / 2 - seals.h / 2 },
+      player: { ...seals, y: height - EDGE / 2 - seals.h / 2 },
     },
   }
 }

@@ -12,6 +12,7 @@ from backend.core.content_credits import LICENSE_URL_PATTERN
 MAX_EMBER = 7
 HAND_LIMIT = 7
 NUM_PATHS = 3
+MAX_SEALS = 3
 # The side that goes second gets this in its first turn, because striking first is an advantage.
 SECOND_SIDE_EMBER = 2
 MIN_DICE_BAG = 3

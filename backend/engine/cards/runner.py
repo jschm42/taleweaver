@@ -44,6 +44,7 @@ from backend.engine.cards.models import (
     has_keyword,
     keyword_value,
 )
+from backend.engine.cards.seals import play_seal, slot_moves, tick_seals
 from backend.engine.cards.stance import (
     STANCE_ACTION_HANDLERS,
     end_blocks,
@@ -55,7 +56,6 @@ from backend.engine.cards.state import (
     FighterInstance,
     MatchState,
     PlayerMatchState,
-    SealInstance,
 )
 from backend.engine.cards.targeting import aimed_moves
 
@@ -226,28 +226,6 @@ def _execute_fighter_attack(
     check_victory(state)
 
 
-def _tick_seals(state: MatchState, side: DuelSide) -> None:
-    remaining: list[SealInstance] = []
-    pstate = state.players[side]
-    for seal in pstate.seals:
-        if seal.remaining_turns is None:
-            remaining.append(seal)
-            continue
-        seal.remaining_turns -= 1
-        if seal.remaining_turns > 0:
-            remaining.append(seal)
-        else:
-            pstate.discard.append(seal.card_id)
-            append_log(
-                state,
-                "seal_expire",
-                f"{seal.name} fades away.",
-                side,
-                meta={"side": side.value, "uid": seal.uid, "name": seal.name},
-            )
-    pstate.seals = remaining
-
-
 class DuelRunner:
     """Stateless rules engine that creates matches, lists legal moves, and applies actions."""
 
@@ -362,6 +340,8 @@ def _legal_play_actions(state: MatchState, side: DuelSide) -> list[DuelAction]:
             )
             for path in paths
         ]
+        if card.kind is CardKind.SEAL:
+            moves = slot_moves(pstate, moves[0])
         for move in moves:
             actions.extend(aimed_moves(state, side, move, aimed))
     return actions
@@ -385,32 +365,7 @@ def _do_play_card(state: MatchState, action: DuelAction) -> None:
     pstate.hand.pop(action.hand_index)
     pstate.ember -= card.cost
     if card.kind is CardKind.SEAL:
-        seal = SealInstance(
-            uid=allocate_uid(state, "s"),
-            card_id=card.id,
-            name=card.name,
-            remaining_turns=card.duration,
-            target_path=action.target_path,
-        )
-        pstate.seals.append(seal)
-        append_log(
-            state,
-            "play",
-            f"{side.value.capitalize()} plays seal {card.name}.",
-            side,
-            meta={
-                "side": side.value,
-                "card_id": card.id,
-                "card_kind": "SEAL",
-                "card_name": card.name,
-                "uid": seal.uid,
-                "remaining_turns": seal.remaining_turns,
-                **paid,
-            },
-        )
-        for ab in card.abilities:
-            if ab.trigger is Trigger.ON_PLAY:
-                execute_ability(state, side, ab, target_path=action.target_path)
+        play_seal(state, side, action, card, paid)
         return
     append_log(
         state,
@@ -541,7 +496,7 @@ def _do_end_turn(state: MatchState, _action: DuelAction) -> None:
     if state.phase is TurnPhase.FINISHED:
         return
     trigger_abilities(state, side, Trigger.ON_TURN_END)
-    _tick_seals(state, side)
+    tick_seals(state, side)
     pstate = state.players[side]
     pstate.rolled_dice = []
     pstate.ember = 0
