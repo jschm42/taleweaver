@@ -1165,7 +1165,7 @@ onUnmounted(() => {
               'bg-emerald-500/20 text-emerald-500'
             ]"
           >
-            {{ (msg as any).is_debug ? 'Debug' : msg.role === 'user' ? 'You' : msg.role === 'assistant' ? 'Game Master' : msg.role === 'thought' ? 'Agent Thoughts' : 'System' }}
+            {{ (msg as any).is_debug ? 'Debug' : msg.role === 'user' ? 'You' : msg.role === 'assistant' ? 'AI Game Master' : msg.role === 'thought' ? 'Agent Thoughts' : 'System' }}
           </span>
           <span class="text-xs text-slate-600 font-mono opacity-0 group-hover:opacity-100 transition-opacity">
             {{ formatTime(msg.timestamp) }}

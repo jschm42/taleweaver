@@ -26,7 +26,7 @@ const router = createRouter({
     {
       path: '/game/:id',
       name: 'game',
-      component: () => import('@/views/GameView.vue'),
+      component: () => import('@/views/GameEntryView.vue'),
       // Pass the route params as props to the component easily
       props: true, 
     },

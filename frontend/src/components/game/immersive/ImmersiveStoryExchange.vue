@@ -225,7 +225,7 @@ function getEntityForHover(nameOrEntity: any) {
           </button>
 
           <div>
-            <span class="tw-narration-label">Game Master</span>
+            <span class="tw-narration-label">AI Game Master</span>
             <span v-drop-cap class="tw-narration-text" v-html="dlg.isRaw ? renderPlainHtml(dlg.text) : renderFormattedHtml(dlg.text)"></span>
           </div>
         </div>
