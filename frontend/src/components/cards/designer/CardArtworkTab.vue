@@ -92,7 +92,7 @@ async function draw(): Promise<void> {
     <div class="space-y-2">
       <UiField
         label="Image prompt"
-        hint="Describe only the scene. Leave empty to use the card's name, keywords and flavor text."
+        hint="Describe only the scene. Leave empty to use the card's name and flavor text."
         :count="form.image_prompt.length"
         :max-length="MAX_PROMPT"
       >

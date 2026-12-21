@@ -8,6 +8,8 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from backend.engine.cards.art import card_motif
+from backend.engine.cards.art_prompts import ART_PROMPT_RULES, clip_art_prompt
 from backend.engine.cards.card_content import sacrifice_problem
 from backend.engine.cards.models import (
     HIGHEST_FACE,
@@ -27,7 +29,7 @@ from backend.engine.cards.models import (
     Trigger,
     parse_keyword,
 )
-from backend.engine.cards.rules_text import format_keyword, render_rules_text
+from backend.engine.cards.rules_text import render_rules_text
 from backend.engine.world.section_context import clip
 
 logger = logging.getLogger(__name__)
@@ -129,8 +131,8 @@ class CardDraftSchema(BaseModel):
     image_prompt: str = Field(
         default="",
         description=(
-            "English illustration-only prompt for vertical 2:3 fantasy art. "
-            "No text, borders, numbers, or card frames."
+            "English prompt for vertical 2:3 fantasy art: one motif, plain background, "
+            "one light mood, 12 to 25 words."
         ),
     )
 
@@ -183,8 +185,8 @@ CARD_SYSTEM_PROMPT = (
     "A typical FIGHTER uses about 70 percent of its budget, a TRICK about half, a SEAL about a third; "
     "stay near that. Endurance is easily too high: about 2 to 3 at cost 1, 3 to 4 at cost 2 or 3 "
     "and 4 to 6 at cost 4 or 5, less with TOUGH, WALL or WARDEN.\n"
-    "Write image_prompt in English describing only the focal scene/subject for vertical 2:3 "
-    "fantasy art, with NO text, NO borders, NO frames, and NO numbers."
+    f"Write image_prompt in English for a low-cost image model that gets confused by detail: "
+    f"{ART_PROMPT_RULES}."
 )
 
 CARD_IDEA_SYSTEM_PROMPT = (
@@ -243,12 +245,8 @@ def build_card_idea_prompt(
 
 def card_art_description(card: CardDefinition) -> str:
     """What the image prompt helper needs to know about a card."""
-    lines = [f"A {card.kind.value.lower()} card of a fantasy card game."]
-    if card.flavor:
-        lines.append(f"Flavor text: {card.flavor}")
-    if card.keywords:
-        lines.append(f"Themes: {', '.join(format_keyword(k) for k in card.keywords)}")
-    return "\n".join(lines)
+    motif = card_motif(card.kind)
+    return f"{motif}. Flavor text: {card.flavor}" if card.flavor else motif
 
 
 def clean_card_idea(text: str) -> str:
@@ -368,7 +366,7 @@ def normalize_card_draft(draft: CardDraftSchema, *, set_id: str = "OWN") -> Card
         rarity=draft.rarity,
         origin="generated",
         version="1.0",
-        image_prompt=(draft.image_prompt or "").strip()[:1500] or None,
+        image_prompt=clip_art_prompt(draft.image_prompt) or None,
     )
     card.rules_text = render_rules_text(card)
     return card

@@ -73,7 +73,7 @@ def test_card_art_prompt_and_path_containment(tmp_path):
     card = next(iter(BASE_SET_CARDS.values()))
     prompt = card_art_prompt(card)
     assert card.name in prompt
-    assert "no text" in prompt.lower()
+    assert "no card frame" in prompt
 
     folder = deck_art_dir("user-abc")
     own_file = os.path.join(folder, "old.png")

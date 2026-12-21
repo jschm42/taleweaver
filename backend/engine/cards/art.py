@@ -10,8 +10,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
-from backend.engine.cards.models import CardDefinition
-from backend.engine.cards.rules_text import format_keyword
+from backend.engine.cards.models import CardDefinition, CardKind
 from backend.utils.image_drafts import drafts_folder, thumb_of
 from backend.utils.image_files import local_image_file
 from backend.utils.path_security import safe_data_path, sanitize_path_component
@@ -19,9 +18,15 @@ from backend.utils.path_security import safe_data_path, sanitize_path_component
 MAX_PROMPT_CHARS = 1500
 MAX_REMEMBERED_JOBS = 100
 ART_FORMAT_RULES = (
-    "Vertical 2:3 fantasy illustration, rich lighting, dramatic focal subject, "
-    "illustration only, no borders, no card frame, no text, no numbers, no letters."
+    "Vertical 2:3 fantasy illustration, one large clear subject, simple background, "
+    "no border, no card frame."
 )
+# What a card without an own prompt shows; a kind like "seal" would be drawn as the animal.
+_KIND_MOTIFS = {
+    CardKind.FIGHTER: "a single fantasy fighter or creature",
+    CardKind.TRICK: "a single burst of magic",
+    CardKind.SEAL: "a single glowing magic sigil",
+}
 
 
 def _now_iso() -> str:
@@ -57,18 +62,19 @@ def remove_card_art(user_id: str, url: Optional[str]) -> None:
             os.remove(file)
 
 
+def card_motif(kind: CardKind) -> str:
+    """What a card of ``kind`` shows, in words an image model understands."""
+    return _KIND_MOTIFS[kind]
+
+
 def card_art_prompt(card: CardDefinition) -> str:
-    """Build an illustration-only 2:3 fantasy card artwork prompt."""
+    """The 2:3 artwork prompt of a card; the media engine adds that there is no text in it."""
     if card.image_prompt and card.image_prompt.strip():
         subject = card.image_prompt.strip()[: MAX_PROMPT_CHARS - len(ART_FORMAT_RULES) - 2]
         return f"{subject.rstrip('.')}. {ART_FORMAT_RULES}"
-    kind_label = card.kind.value.lower()
-    parts = [f"Fantasy tabletop card illustration of {card.name}, a {kind_label}"]
+    parts = [f"{card.name}, {card_motif(card.kind)}"]
     if card.flavor.strip():
-        parts.append(card.flavor.strip())
-    if card.keywords:
-        kw_list = ", ".join(format_keyword(k) for k in card.keywords)
-        parts.append(f"Visual themes: {kw_list}")
+        parts.append(card.flavor.strip().rstrip("."))
     parts.append(ART_FORMAT_RULES)
     return ". ".join(parts)[:MAX_PROMPT_CHARS]
 

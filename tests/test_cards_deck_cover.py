@@ -71,7 +71,7 @@ def test_cover_falls_back_to_first_illustrated_card():
 def test_cover_prompt_keeps_the_format_rules_for_long_prompts():
     prompt = deck_cover_prompt("x" * 5000)
     assert len(prompt) <= 1500
-    assert "Vertical 2:3" in prompt and prompt.endswith("no letters.")
+    assert "Vertical 2:3" in prompt and prompt.endswith("no card frame.")
 
 
 async def test_uploaded_cover_is_cropped_and_replaced(client: AsyncClient):

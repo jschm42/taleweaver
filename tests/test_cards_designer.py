@@ -311,15 +311,11 @@ async def test_art_prompt_is_written_from_the_card_or_improved(client: AsyncClie
     await _enable_talewyrd()
     headers = await _auth_headers("tw_art_prompt")
     fake_llm = MagicMock()
-    fake_llm.aexecute_simple_task = AsyncMock(return_value='"A wisp of salt."')
+    fake_llm.aexecute_simple_task = AsyncMock(side_effect=['"A wisp of salt."', "A glowing wisp."])
     route = "/api/cards/art/suggest-prompt"
 
     with (
         patch("backend.api.routes.cards_art_draft_api.small_llm", return_value=(fake_llm, "m")),
-        patch(
-            "backend.api.routes.cards_art_draft_api.enhance_image_prompt",
-            new=AsyncMock(return_value="A glowing wisp."),
-        ) as enhance,
     ):
         # Act
         written = await client.post(
@@ -330,9 +326,10 @@ async def test_art_prompt_is_written_from_the_card_or_improved(client: AsyncClie
 
     # Assert
     assert written.json()["prompt"] == "A wisp of salt."
-    assert "Gone by dawn." in fake_llm.aexecute_simple_task.await_args.kwargs["user_prompt"]
+    asked = [call.kwargs["user_prompt"] for call in fake_llm.aexecute_simple_task.await_args_list]
+    assert "Gone by dawn." in asked[0]
     assert improved.json()["prompt"] == "A glowing wisp."
-    enhance.assert_awaited_once()
+    assert len(asked) == 2 and "Current prompt: a wisp\n" in asked[1]
     assert empty.status_code == 400
 
 
