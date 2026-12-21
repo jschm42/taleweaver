@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from pydantic import BaseModel, Field
 
 from backend.engine.cards.models import (
@@ -13,6 +15,7 @@ from backend.engine.cards.models import (
     DeckDefinition,
     Rarity,
 )
+from backend.engine.cards.power import PowerRating
 from backend.engine.cards.rules_text import evaluate_card_budget
 
 
@@ -25,9 +28,20 @@ class DeckValidationResult(BaseModel):
     total_cards: int = 0
     expected_cards: int = 30
     legendary_count: int = 0
+    # The average power of its cards, see ``deck_power``.
+    power: int = 0
     cost_curve: dict[int, int] = Field(default_factory=dict)
     kind_counts: dict[str, int] = Field(default_factory=dict)
     rarity_counts: dict[str, int] = Field(default_factory=dict)
+
+
+def deck_power(deck: DeckDefinition, catalog: Mapping[str, CardDefinition]) -> int:
+    """The average power of the deck's cards, so quick and standard decks compare alike."""
+    known = [(catalog[e.card_id], e.count) for e in deck.cards if e.card_id in catalog]
+    total = sum(count for _, count in known)
+    if not total:
+        return 0
+    return round(sum(evaluate_card_budget(card).power * count for card, count in known) / total)
 
 
 def validate_deck(
@@ -64,9 +78,9 @@ def validate_deck(
         kind_counts[card.kind.value] = kind_counts.get(card.kind.value, 0) + count
         rarity_counts[card.rarity.value] = rarity_counts.get(card.rarity.value, 0) + count
         budget = evaluate_card_budget(card)
-        if budget.over_budget:
+        if budget.rating is PowerRating.OVERPOWERED:
             warnings.append(
-                f"'{card.name}' is over its point budget ({budget.used} / {budget.budget})."
+                f"'{card.name}' is overpowered for its price (power {budget.power}, 100 is typical)."
             )
 
     if total_cards != expected_cards:
@@ -87,6 +101,7 @@ def validate_deck(
         total_cards=total_cards,
         expected_cards=expected_cards,
         legendary_count=legendary_count,
+        power=deck_power(deck, catalog),
         cost_curve=cost_curve,
         kind_counts=kind_counts,
         rarity_counts=rarity_counts,

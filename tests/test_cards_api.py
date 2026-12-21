@@ -112,7 +112,7 @@ async def test_cards_decks_duels_lifecycle_and_owner_isolation(
                 "skill": "adept",
                 "style": "cautious",
                 "variant": "quick",
-                "dice": ["HEAVY_D8", "STD_D6", "STD_D6"],
+                "dice": ["WEIGHTED_D6", "STD_D6", "STD_D6"],
                 "fighter_remarks": True,
             },
             headers=user_headers,
@@ -122,7 +122,8 @@ async def test_cards_decks_duels_lifecycle_and_owner_isolation(
     # No language model is set up here: the duel starts and says so.
     assert duel["fighter_remarks_failed"] is True
     for side in ("you", "opponent"):
-        assert [die["sides"] for die in duel["match"][side]["dice_bag"]] == [8, 6, 6]
+        bag = duel["match"][side]["dice_bag"]
+        assert [die["name"] for die in bag] == ["Weighted d6", "Standard d6", "Standard d6"]
     duel_id = duel["id"]
     assert duel["latest_banter"] == "Ready to roll?"
     assert duel["match"]["opponent"]["hand"] == []
@@ -276,3 +277,34 @@ async def test_duel_player_character_persistence_and_ownership(client: AsyncClie
     listed = (await client.get("/api/duels", headers=user_headers)).json()
     assert listed["active_duels"][0]["player_name"] == "Rowan Flint"
     assert listed["active_duels"][0]["player_portrait"] == "/data/characters/rowan.png"
+
+
+@pytest.mark.asyncio
+async def test_a_balanced_match_refuses_uneven_decks(client: AsyncClient):
+    # Arrange
+    await _set_talewyrd_enabled(True)
+    headers = await _auth_headers("tw_balanced_player")
+    rival = await client.post("/api/characters", json={"sheet": {"name": "Mira"}}, headers=headers)
+    body = {
+        "player_deck_id": "STARTER_EMBER_STD",
+        "opponent_character_id": rival.json()["id"],
+        "opponent_deck_mode": "starter",
+        "opponent_deck_id": "STARTER_BASTION_STD",
+        "variant": "standard",
+    }
+
+    # Act
+    with patch(
+        "backend.api.routes.duels_api.generate_opponent_line", new=AsyncMock(return_value="Hi")
+    ):
+        refused = await client.post(
+            "/api/duels", json={**body, "match_format": "balanced"}, headers=headers
+        )
+        played = await client.post("/api/duels", json=body, headers=headers)
+
+    # Assert
+    assert refused.status_code == 400
+    assert "too uneven" in refused.json()["detail"]
+    assert played.status_code == 201
+    formats = (await client.get("/api/duels", headers=headers)).json()["match_formats"]
+    assert [entry["max_power_gap"] for entry in formats] == [None, 10]

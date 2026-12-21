@@ -95,7 +95,7 @@ const duration = computed({
         <UiRange v-model="form.cost" :max="7" :disabled="disabled" />
       </UiField>
       <template v-if="form.kind === 'FIGHTER'">
-        <UiField label="Might" info="Damage of its attack each turn. An attack die adds half its value.">
+        <UiField label="Might" info="Damage of its attack each turn. An attack die adds 1, or 2 when it shows 5 or more.">
           <UiRange v-model="form.might" :max="20" :disabled="disabled" />
         </UiField>
         <UiField label="Endurance" info="Damage the fighter can take before it falls.">
@@ -122,8 +122,8 @@ const duration = computed({
           <div class="wb-label">Faces</div>
           <UiSegmented v-model="priceCondition" :options="PRICE_CONDITIONS" label="Faces of the dice" :disabled="disabled" />
         </div>
-        <UiField v-if="priceCondition !== 'any'" label="Face" hint="Most dice have six sides.">
-          <UiRange v-model="priceFace" :min="priceCondition === 'min' ? 2 : 1" :max="12" :disabled="disabled" />
+        <UiField v-if="priceCondition !== 'any'" label="Face">
+          <UiRange v-model="priceFace" :min="priceCondition === 'min' ? 2 : 1" :max="6" :disabled="disabled" />
         </UiField>
       </template>
     </div>

@@ -39,7 +39,7 @@ export interface ImportCard extends ImportChoice {
   definition: CardDefinition
   /** A small data URL; images are only stored after confirming. */
   thumbnail: string | null
-  over_budget: boolean
+  overpowered: boolean
 }
 
 export interface ImportDeck extends ImportChoice {

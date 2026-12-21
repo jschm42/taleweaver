@@ -21,6 +21,7 @@ import UiSaveBar from '@/components/ui/UiSaveBar.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiTextarea from '@/components/ui/UiTextarea.vue'
 import CardTile from '@/components/cards/CardTile.vue'
+import PowerBadge from '@/components/cards/PowerBadge.vue'
 import DeckArtPanel from '@/components/cards/DeckArtPanel.vue'
 import DeckCoverPanel from '@/components/cards/DeckCoverPanel.vue'
 import DeckCurveCharts from '@/components/cards/DeckCurveCharts.vue'
@@ -194,6 +195,7 @@ async function save(): Promise<void> {
           <UiBadge :tone="liveValidation.valid ? 'accent' : 'warn'">
             {{ liveValidation.total_cards }} / {{ liveValidation.expected_cards }} cards
           </UiBadge>
+          <PowerBadge v-if="liveValidation.total_cards > 0" :power="liveValidation.power" verbose />
           <span v-if="isDirty" class="wb-hint">Save to export</span>
           <UiButton
             variant="ghost"

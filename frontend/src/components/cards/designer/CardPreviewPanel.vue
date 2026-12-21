@@ -4,10 +4,10 @@ import type { CardDefinition } from '@/types/cards'
 import { evaluateCardBudget } from '@/utils/cardRulesClient'
 import CardRulesText from '@/components/cards/CardRulesText.vue'
 import CardTile from '@/components/cards/CardTile.vue'
-import UiBadge from '@/components/ui/UiBadge.vue'
+import PowerBadge from '@/components/cards/PowerBadge.vue'
 import UiInfoPopover from '@/components/ui/UiInfoPopover.vue'
 
-/** Live card with its point budget and generated rules text; visible on every designer tab. */
+/** Live card with its power and generated rules text; visible on every designer tab. */
 const props = defineProps<{ card: CardDefinition }>()
 
 const budget = computed(() =>
@@ -21,14 +21,15 @@ const budget = computed(() =>
     <div class="rounded-xl border border-wb-line bg-wb-canvas p-3 space-y-2">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-1.5">
-          <span class="wb-label">Point budget</span>
+          <span class="wb-label">Power</span>
           <UiInfoPopover
-            title="Card point budget"
-            text="Budget = 3 + 3 × Ember cost (+1 for Legendary), plus 2 to 4 points for each die the card costs: the rarer its faces, the more. Over-budget cards are still allowed for custom play, but flagged as strong."
+            title="Card power"
+            text="100 is the typical card of its kind for the same price; below 70 is underpowered, above 130 strong, above 150 overpowered. Might, Endurance, keywords and abilities give points. They are measured against 3 + 3 × Ember cost (+1 for Legendary), plus 2 to 4 for each die the card costs. Overpowered cards are still allowed, but flagged."
           />
         </div>
-        <UiBadge :tone="budget.over_budget ? 'warn' : 'accent'">{{ budget.used }} / {{ budget.budget }}</UiBadge>
+        <PowerBadge :power="budget.power" verbose />
       </div>
+      <p class="wb-hint">{{ budget.used }} of {{ budget.budget }} points for its price</p>
       <p class="wb-hint"><CardRulesText v-if="card.rules_text" :card="card" />
         <template v-else>No keywords or abilities yet.</template>
       </p>

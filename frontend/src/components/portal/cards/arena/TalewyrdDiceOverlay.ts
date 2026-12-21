@@ -1,49 +1,14 @@
 import { Container, Graphics, Text } from 'pixi.js'
 import type { Point } from '@/components/game/combat/arena/effects'
 import { ARENA_FONT, COLORS } from '@/components/game/combat/arena/palette'
-import { easeOutBack, easeOutCubic, type Tweener } from '@/components/game/combat/arena/tween'
-import type { RolledDieSummary } from './types'
+import { easeOutCubic, type Tweener } from '@/components/game/combat/arena/tween'
 
-/** Animates tumbling dice rolls, Star joker bursts, and die-to-fighter assignment tokens. */
+/** Animates the die that flies to a fighter. Rolls tumble in the dice tray (DuelDiceTray.vue). */
 export class TalewyrdDiceOverlay extends Container {
   constructor(private readonly tween: Tweener) {
     super()
     this.eventMode = 'none'
     this.interactiveChildren = false
-  }
-
-  async playRoll(center: Point, dice: RolledDieSummary[], color: number): Promise<void> {
-    if (!dice.length) return
-    const gap = 58
-    const startX = center.x - ((dice.length - 1) * gap) / 2
-    const tokens = dice.map((die, idx) => {
-      const box = this.createDieToken(
-        die.is_star ? '★' : String(die.raw_value),
-        die.sides,
-        die.is_star ? COLORS.gold : color,
-      )
-      box.position.set(startX + idx * gap, center.y - 36)
-      box.scale.set(0.35)
-      box.rotation = (idx % 2 === 0 ? -1 : 1) * 0.9
-      box.alpha = 0
-      this.addChild(box)
-      return { box, tx: startX + idx * gap }
-    })
-
-    await Promise.all(
-      tokens.map(async ({ box, tx }, idx) => {
-        await this.tween.wait(idx * 55)
-        await Promise.all([
-          this.tween.to(box, { x: tx, y: center.y, rotation: 0, alpha: 1 }, 340, easeOutBack),
-          this.tween.to(box.scale, { x: 1, y: 1 }, 340, easeOutBack),
-        ])
-      }),
-    )
-    await this.tween.wait(420)
-    await Promise.all(
-      tokens.map(({ box }) => this.tween.to(box, { alpha: 0, y: center.y + 18 }, 220, easeOutCubic)),
-    )
-    tokens.forEach(({ box }) => box.destroy({ children: true }))
   }
 
   async flyDieToken(from: Point, to: Point, value: number, isStar: boolean): Promise<void> {

@@ -139,13 +139,13 @@ returns a plan, and only the confirmed plan is written.
 | Known `origin_id`, other content, not edited locally | Updated; an older release is offered, but not preselected. |
 | Known `origin_id`, edited locally | The player chooses: keep mine (default), or add the new one as a copy. |
 
-4. **Preview:** the player sees cards, warnings (over budget, invalid deck, changed ids) and the
+4. **Preview:** the player sees cards, warnings (overpowered cards, invalid deck, changed ids) and the
    license before confirming.
 5. **Write:** one database transaction. Images are stored as new files below `data/decks/<user_id>/`.
 
 "Edited locally" compares a content hash stored at install time with the current definition.
 
-An over-budget card or an invalid deck is a warning, as it is for the player's own cards. An invalid
+An overpowered card or an invalid deck is a warning, as it is for the player's own cards. An invalid
 deck stays invalid for duels until the player fixes it.
 
 ### Export

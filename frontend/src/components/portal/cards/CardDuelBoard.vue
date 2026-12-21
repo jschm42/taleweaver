@@ -13,6 +13,7 @@ import { useAbilityPanel } from '@/composables/useAbilityPanel'
 import { useConfirm } from '@/composables/useDialogs'
 import { useDuelMove } from '@/composables/useDuelMove'
 import { useDuelPreview } from '@/composables/useDuelPreview'
+import { arenaFloor } from '@/utils/arenaFloor'
 import { canAttackOnPath, hasMovesLeft, stanceAction, type FighterAbility } from '@/utils/duelActions'
 import { attackDieBonus, diceFromLog } from '@/utils/duelDice'
 import { playableCards } from '@/utils/duelMoves'
@@ -65,6 +66,7 @@ const inspected = ref<{ card: CardDefinition; fighter: FighterInstance | null } 
 const shownPile = ref<DuelSide | null>(null)
 
 const match = computed(() => props.duel.match)
+const floor = computed(() => arenaFloor(props.duel.arena?.image_url))
 const pileSizes = computed(() => ({ own: match.value.you.discard_count, enemy: match.value.opponent.discard_count }))
 const hoverPiles = computed(() => {
   const { own, enemy } = pileSizes.value
@@ -304,7 +306,7 @@ async function concede(): Promise<void> {
         'is-low-health': lowHealth,
       }"
     >
-      <div class="tw-duel-floor" aria-hidden="true" />
+      <div v-bind="floor" aria-hidden="true" />
       <div class="tw-combat-vignette absolute inset-0 pointer-events-none" aria-hidden="true" />
 
       <!-- PixiJS arena -->

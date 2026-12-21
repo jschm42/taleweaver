@@ -73,10 +73,10 @@ def _act(runner: DuelRunner, state: MatchState, kind: str, **fields) -> MatchSta
     ("fields", "with_die", "damage"),
     [
         ({}, False, 3),
-        ({}, True, 6),
+        ({}, True, 5),
         ({"might": 0}, False, 0),
         ({"keywords": ["SLUGGISH"]}, False, 0),
-        ({"keywords": ["SLUGGISH"]}, True, 6),
+        ({"keywords": ["SLUGGISH"]}, True, 5),
         ({"played_on_round": 3}, False, 0),
         ({"played_on_round": 3, "keywords": ["SWIFT"]}, False, 3),
     ],

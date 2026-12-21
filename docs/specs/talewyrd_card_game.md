@@ -16,8 +16,8 @@ Two players each bring a deck; the dice are chosen per duel and are the same for
 ### Resources
 
 - **Ember:** at the start of your turn you get Ember equal to the round number, at most 7. Ember pays for cards and expires at the end of the turn.
-- **Dice bag:** 3 to 5 dice, chosen for the duel in the lobby. Both sides roll the same bag, so the dice favor nobody; decks carry no dice. Ready-made sets: Classic (2 d6 + star d6, the default, so cards that react to stars work), Plain (3 d6), Heavy (d6, weighted d6, d8) and Fate (swift d4, d6, star d6, fate d10); single dice can be added and removed (`engine/cards/dice_sets.py`, `DuelDicePicker.vue`, `dice` in `POST /api/duels`). Each die is rolled once per turn and then assigned to one task.
-- **Dice variants:** d4, d6, d8, d10 and d12, also with altered faces (e.g. a d6 with `2,3,4,5,6,6`). Some dice have a **star face (joker)**: when rolled, the player picks any value from 1 to the die's maximum while assigning it. A star therefore meets every die condition and can complete a twin. Cards may also react to stars (trigger "star rolled").
+- **Dice bag:** 3 to 5 dice, chosen for the duel in the lobby. Both sides roll the same bag, so the dice favor nobody; decks carry no dice. Ready-made sets: Classic (2 d6 + star d6, the default, so cards that react to stars work) and Plain (3 d6); single dice can be added and removed (`engine/cards/dice_sets.py`, `DuelDicePicker.vue`, `dice` in `POST /api/duels`). Each die is rolled once per turn and then assigned to one task.
+- **Dice variants:** all dice are six-sided, because the die conditions of the cards are made for faces 1 to 6: the standard d6, the weighted d6 (`2,3,4,5,6,6`) and the star d6. The star d6 has a **star face (joker)**: when rolled, the player picks any value from 1 to 6 while assigning it. A star therefore meets every die condition and can complete a twin. Cards may also react to stars (trigger "star rolled").
 
 ### Card kinds
 
@@ -38,7 +38,7 @@ A random draw decides. Striking first is an advantage, so the side that goes sec
 2. **Refill Ember.**
 3. **Roll:** roll every die in the bag. Once per turn one die may be rerolled for 1 Ember.
 4. **Play and assign:** play cards and assign dice. A die can (a) serve a fighter as its attack die, (b) fire an ability with a die condition (e.g. "on 5 or more"), (c) be given up for a sacrifice ability, (d) pay the dice price of a card or (e) be traded for 1 Ember. Using a die costs no Ember; its price is that it is gone for everything else.
-5. **Attack:** every ready fighter that does not block attacks its path, with or without a die. Damage = Might; an attack die adds half its value, rounded up (a 6 adds 3). A fighter is ready from the round after it was played (*Swift*: at once). Abilities still look at the full roll. If a fighter stands opposite, it takes the hit; if the path is empty, the opponent's Vitality does.
+5. **Attack:** every ready fighter that does not block attacks its path, with or without a die. Damage = Might; an attack die adds 1, or 2 when it shows 5 or more (`HIGH_ATTACK_ROLL`). A fighter is ready from the round after it was played (*Swift*: at once). Abilities still look at the full roll. If a fighter stands opposite, it takes the hit; if the path is empty, the opponent's Vitality does.
 6. **End of turn:** seals count down, unused dice expire.
 
 Every die is a real choice: strengthen an attack, fire an ability, sacrifice it, pay for a card or save Ember. *Sluggish* fighters do not attack without a die.
@@ -104,6 +104,14 @@ Fighters can react with an ability when they are **damaged** (`ON_DAMAGED`) or *
 - **Quick match:** 15 cards, Vitality 12. For short matches; the default against NPCs.
 - **Empty deck:** a player who cannot draw loses 2 Vitality per missing card.
 
+### Power of cards and decks
+
+- **Card power** (`engine/cards/power.py`) says how strong a card is for its price; **100** is the typical card of its kind. What the card can do is divided by what its price allows; [Card Power](card_power.md) has the full formula, every point value and worked examples. Below 70 a card is *underpowered*, above 130 *strong*, above 150 *overpowered*. Overpowered cards stay playable, but the deck check and the import name them.
+- **Deck power** is the average power of the deck's cards, so quick and standard decks compare alike.
+- The formula looks at each card alone. It knows nothing of combinations or a poor cost curve, so it is a guide and no win rate.
+- **Match formats** (`engine/cards/match_formats.py`, `match_format` in `POST /api/duels`): *Open* lets any two decks meet; in *Balanced* the deck powers may lie at most 10 apart. The lobby says why two decks do not fit, the server refuses them with 400, and a random opponent draws only from starter decks that fit.
+- The frontend mirrors the formula for live previews (`utils/cardRulesClient.ts`, `utils/cardPower.ts`). The number is shown on every card tile and in the card details, the designer, the table view (sortable), the deck editor, "My decks" and the lobby (`PowerBadge.vue`).
+
 ## 2. Cards, dice and item types
 
 ### Card definition
@@ -145,7 +153,7 @@ Fighters can react with an ability when they are **damaged** (`ON_DAMAGED`) or *
 | --- | --- | --- |
 | `CARD` | One card | `card_id` (points to the definition), optional `foil` (looks only) |
 | `CARD_PACK` | A pack that turns into cards when opened | `set_id`, `count`, `rarity_weights`, optional fixed `card_ids` |
-| `DIE` | A die for the dice bag | `sides` (4, 6, 8, 10, 12), `faces` (values, e.g. `[2,3,4,5,6,6]`, star faces allowed) |
+| `DIE` | A die for the dice bag | `sides` (6), `faces` (values, e.g. `[2,3,4,5,6,6]`, star faces allowed) |
 
 - Card and dice items are ordinary world items: they lie in scenes, containers and NPC inventories, drop as loot (`turn/combat/loot.py`) and move through the `ItemMover`.
 - The inventory groups card items in a **card binder** (one row per definition with a count), so 40 cards do not flood it. Opening a `CARD_PACK` turns it into `CARD` items (like `tw.objects.clone()`); the random draw from the set is stored in the session.
@@ -161,7 +169,7 @@ Next to "My decks" there is a card manager for **every card** the player can use
 - **Grid and details:** card tiles in three sizes or a sortable table; a click opens the card large with all values, effects and the decks that use it.
 - **Filters:** text search (name, rules text), kind, Ember cost, rarity, keyword, die condition, set, image style, origin (base set, own, generated, imported), usage (in a deck, unused). Filters and view are kept in the browser.
 - **Duplicate:** turns any card, base set cards included, into an own copy with a new id that can then be changed freely (values, effects, art).
-- **Generate and design a single card:** open the single-card designer dialog from **My cards** ("New card", "Edit", or "Duplicate") with a live preview, rules text and point budget next to five tabs: *Basics* (name, kind, rarity, values, flavor), *Abilities* (keywords, effect blocks), *Artwork*, *Credits* (author, version, copyright, license, set, id) and *AI draft* (the small model drafts name, stats, blocks and an illustration prompt from a description, kind, cost range and rarity; idea helper as for decks). Closing with unsaved changes asks first.
+- **Generate and design a single card:** open the single-card designer dialog from **My cards** ("New card", "Edit", or "Duplicate") with a live preview, rules text and power next to five tabs: *Basics* (name, kind, rarity, values, flavor), *Abilities* (keywords, effect blocks), *Artwork*, *Credits* (author, version, copyright, license, set, id) and *AI draft* (the small model drafts name, stats, blocks and an illustration prompt from a description, kind, cost range and rarity; idea helper as for decks). Closing with unsaved changes asks first.
 - **Artwork generator:** the *Artwork* tab writes an image prompt from the card or improves the given one (small model), and draws 2:3 images in a chosen style with the simple or advanced image model, also for a card that is not saved yet. Every image is a **draft** (`data/decks/<user_id>/drafts/`, `POST /api/cards/art/{suggest-prompt,draft,discard}`, `cards_art_draft_api.py`); the author picks one, and only saving the card (`art_draft_url`) keeps it and replaces the old artwork. Other drafts are deleted, left-over ones after a day.
 - **Default credits:** new cards and copies of base set cards start with the copyright notice and license from the player's profile (`User.game_settings["content_credits"]`, `backend/core/content_credits.py`). Newly generated adventures use the same defaults.
 - **Edit and delete:** saving a card that sits in decks shows "used in N decks" and re-checks those decks. Deleting asks first and removes the card from every deck.
@@ -174,7 +182,7 @@ Next to "My decks" there is a card manager for **every card** the player can use
 
 - New table `user_card_decks` (deck JSON, owner, style, card ids with counts; the cards themselves live in "My cards"), routes under `/api/decks` with an owner check like `user_character_access.py`.
 - **Manual:** drag cards from the base set and own sets into a deck, live deck rule check, cost curve (cards per Ember cost) and kind distribution as small charts.
-- **Own cards (K3):** created in "My cards" with a form for kind, cost, values and effect blocks; a point budget per cost (balancing formula) warns about overpowered cards.
+- **Own cards (K3):** created in "My cards" with a form for kind, cost, values and effect blocks; the power value (see "Power of cards and decks") marks overpowered cards.
 - **Generate (K3):** the player gives theme, style, deck size and play style (e.g. "aggressive, many cheap fighters"). The small model writes names, concept and blocks (structured output like `characters/sheet_generator.py`); the engine checks rules and budget and fixes values deterministically. Idea helper like `CharacterGenerator.vue`.
 
 ### Card art (K3)
@@ -182,7 +190,7 @@ Next to "My decks" there is a card manager for **every card** the player can use
 - One image per card definition, aspect 2:3 like the catalog preview images (`media/catalog_tile_image.py`). The style comes from the server's image style catalog, chosen per deck or set, with an override per card.
 - The image is **illustration only**. Frame, name, values, rules text and rarity are drawn by the frontend in HTML/CSS on top, so texts stay translatable and readable and image models never have to render lettering.
 - Generated as a background job for a whole deck (`/api/decks/{deck_id}/generate-images`) or for missing artwork on the current filter selection in "My cards" (`/api/cards/generate-images`), using the simple or advanced image model, with redraw and upload per card. Stored under `data/decks/<user_id>/` with UUID file names; every path goes through `backend.utils.path_security`.
-- **Dice of both sides (implemented):** the dice of each side lie right of its portrait, in the same size (`DuelDiceTray.vue`); rolls tumble over the middle of that side's half. Spent dice are dimmed and carry the icon of their use (attack, ability, Ember, sacrifice or dice price). The display follows the revealed log events (`utils/duelDice.ts`), because the opponent's whole turn is over when the server answers, and keeps the last roll until the next one. Abilities, like attacks and sacrifices, can only be used when the server lists them as legal (`utils/duelActions.ts`); a star then takes the value the ability needs. Every log event that spends a die carries its `die_index` (a sacrifice or a dice price its `die_indices`).
+- **Dice of both sides (implemented):** the dice of each side lie right of its portrait, in the same size (`DuelDiceTray.vue`); rolls and rerolls tumble right there, in the tray, and nowhere else on the board (a reroll moves only its own die). Spent dice are dimmed and carry the icon of their use (attack, ability, Ember, sacrifice or dice price). The display follows the revealed log events (`utils/duelDice.ts`), because the opponent's whole turn is over when the server answers, and keeps the last roll until the next one. Abilities, like attacks and sacrifices, can only be used when the server lists them as legal (`utils/duelActions.ts`); a star then takes the value the ability needs. Every log event that spends a die carries its `die_index` (a sacrifice or a dice price its `die_indices`).
 - **Deck cover (implemented):** every deck fills its 2:3 tile in "My decks" with its cover, which also appears on the deck choice of the lobby. The deck editor offers three sources: *Automatic* (the first card of the deck with artwork), *Card from the deck* (any illustrated card in it), or *Own image*. Own images are generated from a prompt (written or improved by the small model; empty = the deck's name, description and cards) in the deck's image style, or uploaded (PNG, JPEG or WEBP, at most 8 MB, cropped to 2:3 around the center). They are drafts until the deck is saved (`/api/decks/cover/{suggest-prompt,draft,upload}`, `deck_cover_api.py`, `engine/cards/deck_cover.py`); saving another choice deletes the previous own image. If the chosen card leaves the deck or has no artwork, the cover falls back to *Automatic*.
 - Optional card back per deck and an image per die item.
 
@@ -208,11 +216,21 @@ A standalone duel in the portal, without an adventure or session. It uses the sa
 2. Pick **your deck** from "My decks" (at first starter decks from the base set and hand-built decks).
 3. Pick the **opponent** from "My characters" (`UserCharacter`). The character's portrait, name and profile texts give the opponent a face and a personality for its lines. The player picks an own character the same way. Both sides are large portrait tiles; a click on the portrait or the deck opens a picture picker.
 4. Pick the **opponent's deck**: one of your decks, a starter deck, "random fitting deck" or the character's saved favourite deck (preselected when there is one). Also pick skill (Novice, Adept, Master) and play style.
-5. Pick the variant (quick or standard), the **arena style**, the dice for both players and the remark and speech options, then play. The duel fills the whole window; leaving it returns to the lobby. After the match: result, rematch (same characters, decks, skill and play style), back.
+5. Pick the variant (quick or standard), the **format** (open or balanced), the **arena** (one of your own or a plain design), the dice for both players and the remark and speech options, then play. The duel fills the whole window; leaving it returns to the lobby. After the match: result, rematch (same characters, decks, arena, skill and play style), back.
 
-### Arena style
+### Arenas
 
-The player picks one of the designs of the game view (`SKINS` in `skins/skinRegistry.ts`, default Classic) in the lobby; the choice is remembered in the browser (`useDuelPreferences.arenaStyle`). It changes the floor, the cards, fonts and colors of the board, the bars, the hand and the chronicle. `skins/duelArena.css` describes each design with `--duel-*` tokens; `arena/arenaStyle.ts` reads the same tokens for the PixiJS board, so a new design needs its block there and nothing else. In every design the opponent's upper half is tinted red and the player's lower half blue. The card dialogs keep their neutral look.
+An arena is the place of a duel. Players create, edit and delete their own in the lobby (at most 50) and choose one for the next duel; the choice is remembered in the browser (`useDuelPreferences.arenaId`). An arena holds:
+
+- **Design:** one of the designs below.
+- **Background image** (optional, 16:9): generated from a prompt that the small model suggests or improves (empty = the arena's name and design), in a chosen image style with the simple or advanced image model, or uploaded (PNG, JPEG or WEBP, at most 8 MB, cropped to 16:9 around the center). Images are drafts until the arena is saved, like card artwork. The background replaces the floor of the design; the red and blue halves are tinted lighter over it.
+- **Music** (optional): a single track or a playlist of "My music" ([Player Music](player_music.md)); an audio file can be uploaded right there and lands in "My music". A single track loops, a playlist goes on in its order or shuffled. Mute, volume and the profile's *Music* switch apply. Music that was deleted leaves the arena silent.
+
+Data: `user_card_arenas` (`models/user_card_arena.py`, logic `engine/cards/arenas.py`), routes `/api/cards/arenas` (`cards_arenas_api.py`: list, create, update, delete, `image/{suggest-prompt,draft,upload}`; drafts are discarded with `/api/cards/art/discard`). `POST /api/duels` takes `arena_id`, stored in `card_duels.arena_id`; every duel answer carries the resolved `arena`, so a resumed duel and a rematch keep it and see later changes to it. Deleting an arena leaves its running duels in the plain design. Frontend: `lobby/DuelArenaPicker.vue`, `components/cards/arenas/`, `useDuelArenas.ts`, `useArenaMusic.ts` (playback over `useGameAudio`), `utils/arenaFloor.ts`.
+
+### Arena designs
+
+Without an own arena, the player picks one of the plain designs in the lobby: the designs of the game view (`SKINS` in `skins/skinRegistry.ts`, default Classic), remembered in the browser (`useDuelPreferences.arenaStyle`). A design changes the floor, the cards, fonts and colors of the board, the bars, the hand and the chronicle. `skins/duelArena.css` describes each design with `--duel-*` tokens; `arena/arenaStyle.ts` reads the same tokens for the PixiJS board, so a new design needs its block there and nothing else. In every design the opponent's upper half is tinted red and the player's lower half blue. The card dialogs keep their neutral look.
 
 ### Technical notes
 
@@ -314,7 +332,7 @@ Later, after K6: player-vs-player matches with library decks.
 - Stakes are gold, items or favours; NPCs never win the player's cards.
 - Effects are fixed building blocks first; per-card scripts in K6 at the earliest.
 - No counter cards at the start; K6 at the earliest.
-- Dice variants d4 to d12 with altered faces plus a star (joker) face.
+- Six-sided dice only (standard, weighted, star joker). The first version also had d4, d8, d10 and d12; they were removed because the cards only ask for faces 1 to 6. Duels saved with such dice stay playable.
 - Player-vs-player matches are a later stage after K6.
 - Name: Talewyrd.
 - K1 to K3 are a side project outside the roadmap and marked experimental.

@@ -10,7 +10,7 @@ import pytest
 
 from backend.engine.cards.base_set import BASE_SET_CARDS
 from backend.engine.cards.card_lint import card_findings, dead_ability_reason
-from backend.engine.cards.models import AbilityBlock, CardKind
+from backend.engine.cards.models import AbilityBlock, CardKind, DicePrice
 from backend.engine.cards.packages.reader import read_package
 from backend.engine.cards.packages.schema import PackageError
 from backend.engine.cards.packages.source import parse_source
@@ -37,6 +37,13 @@ def test_skill_example_has_no_findings(raw):
     assert report.warnings == []
 
 
+def test_a_dice_price_above_six_is_reported():
+    card = next(card for card in BASE_SET_CARDS.values() if card.dice_price is not None)
+    price = DicePrice(count=1, die_exact=7)
+    findings = card_findings(card.model_copy(update={"dice_price": price}))
+    assert any("never be paid" in finding for finding in findings)
+
+
 def test_no_base_card_has_a_dead_ability():
     assert {card.id: card_findings(card) for card in BASE_SET_CARDS.values()} == {
         card_id: [] for card_id in BASE_SET_CARDS
@@ -51,6 +58,7 @@ def test_no_base_card_has_a_dead_ability():
         ("TRICK", {"trigger": "ON_PLAY", "effect": "DAMAGE", "target": "OPPOSITE_FIGHTER"}),
         ("FIGHTER", {"trigger": "ON_PLAY", "effect": "HEAL", "target": "ENEMY_VITALITY"}),
         ("FIGHTER", {"trigger": "ON_PLAY", "effect": "DRAW", "target": "SELF", "die_min": 4}),
+        ("FIGHTER", {"trigger": "ON_ATTACK", "effect": "DRAW", "target": "SELF", "die_min": 7}),
     ],
 )
 def test_dead_abilities_are_found(kind, block):

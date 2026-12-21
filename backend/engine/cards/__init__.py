@@ -4,7 +4,6 @@ from backend.engine.cards.ai import choose_action, run_opponent_turn, score_stat
 from backend.engine.cards.base_set import (
     BASE_SET_CARDS,
     STARTER_DECKS,
-    random_fitting_starter,
 )
 from backend.engine.cards.models import (
     AiSkill,
@@ -55,7 +54,6 @@ __all__ = [
     "choose_action",
     "evaluate_card_budget",
     "public_match_view",
-    "random_fitting_starter",
     "render_rules_text",
     "run_opponent_turn",
     "score_state",

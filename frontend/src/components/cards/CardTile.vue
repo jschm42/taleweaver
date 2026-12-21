@@ -3,9 +3,11 @@ import { computed } from 'vue'
 import { Bookmark, Flame, Shield, Sparkles, Swords, Wand2 } from 'lucide-vue-next'
 import type { CardDefinition } from '@/types/cards'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
+import { evaluateCardBudget } from '@/utils/cardRulesClient'
 import { priceNeed } from '@/utils/diceNeed'
 import CardDice from '@/components/cards/CardDice.vue'
 import CardRulesText from '@/components/cards/CardRulesText.vue'
+import PowerBadge from '@/components/cards/PowerBadge.vue'
 import UiBadge, { type BadgeTone } from '@/components/ui/UiBadge.vue'
 
 const props = withDefaults(
@@ -45,6 +47,12 @@ const innerFrameClass = computed(() => {
   if (props.card.rarity === 'RARE') return 'border-wb-ai/30'
   return ''
 })
+
+const rarityLabel = computed(
+  () => props.card.rarity.charAt(0) + props.card.rarity.slice(1).toLowerCase(),
+)
+
+const power = computed(() => evaluateCardBudget(props.card).power)
 
 const artUrl = computed(() => {
   const raw = props.card.image_url
@@ -163,10 +171,13 @@ function formatKeyword(raw: string): string {
         <CardRulesText :card="card" />
       </p>
 
-      <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-wb-line">
-        <UiBadge :tone="RARITY_TONE[card.rarity] || 'neutral'">
-          {{ card.rarity.charAt(0) + card.rarity.slice(1).toLowerCase() }}
-        </UiBadge>
+      <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-1.5 border-t border-wb-line">
+        <div class="flex flex-wrap items-center gap-1">
+          <!-- Small tiles have no room for the badge; their border shows the rarity. -->
+          <span v-if="size === 'sm'" class="sr-only">{{ rarityLabel }}</span>
+          <UiBadge v-else :tone="RARITY_TONE[card.rarity] || 'neutral'">{{ rarityLabel }}</UiBadge>
+          <PowerBadge :power="power" />
+        </div>
         <div v-if="card.kind === 'FIGHTER'" class="flex items-center gap-2 wb-label text-wb-strong">
           <span class="inline-flex items-center gap-0.5" aria-label="Might">
             <Swords class="w-3.5 h-3.5 text-wb-warn" />

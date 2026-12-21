@@ -8,6 +8,7 @@ import type {
   CardRarity,
   DicePrice,
 } from '@/types/cards'
+import { cardPower, powerRating } from '@/utils/cardPower'
 import { growthText, isGrowth } from '@/utils/cardGlossary'
 import { scalingText, typicalFactor } from '@/utils/discardScaling'
 
@@ -362,10 +363,12 @@ export function evaluateCardBudget(card: {
   used += abilityPoints * sealMult
   const usedR = round2(used)
   const budgetR = round2(budget)
+  const power = cardPower(card.kind, usedR, budgetR)
   return {
     used: usedR,
     budget: budgetR,
-    over_budget: usedR > budgetR,
     margin: round2(budgetR - usedR),
+    power,
+    rating: powerRating(power),
   }
 }

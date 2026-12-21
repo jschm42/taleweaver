@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from backend.engine.cards.card_content import sacrifice_problem
 from backend.engine.cards.models import (
+    HIGHEST_FACE,
     MAX_DISCARD_STEP,
     MAX_EMBER,
     MAX_SACRIFICE_DICE,
@@ -61,11 +62,11 @@ class CardAbilityDraftSchema(BaseModel):
     )
     die_min: Optional[int] = Field(
         default=None,
-        description="Optional minimum die value (1-12) required for this ability.",
+        description="Optional minimum die value (1-6) required for this ability.",
     )
     die_exact: Optional[int] = Field(
         default=None,
-        description="Optional exact die value (1-12) required for this ability.",
+        description="Optional exact die value (1-6) required for this ability.",
     )
     pair: bool = Field(
         default=False,
@@ -175,7 +176,10 @@ CARD_SYSTEM_PROMPT = (
     "ENEMY_SEAL.\n"
     "Balance point budget: budget = 3 + 3 * cost + (1 if LEGENDARY else 0), "
     "plus 2 per die of dice_price, about 4 per die when it must show one exact value. "
-    "Ember cost must be 0..7. Keep total power close to or under the budget.\n"
+    "Ember cost must be 0..7. The points are might * 1.4 + endurance plus keywords and abilities. "
+    "A typical FIGHTER uses about 70 percent of its budget, a TRICK about half, a SEAL about a third; "
+    "stay near that. Endurance is easily too high: about 2 to 3 at cost 1, 3 to 4 at cost 2 or 3 "
+    "and 4 to 6 at cost 4 or 5, less with TOUGH, WALL or WARDEN.\n"
     "Write image_prompt in English describing only the focal scene/subject for vertical 2:3 "
     "fantasy art, with NO text, NO borders, NO frames, and NO numbers."
 )
@@ -303,8 +307,8 @@ def _sanitize_abilities(
             if not sanitized:
                 continue
             keyword = sanitized[0]
-        die_min = _clamp(item.die_min, 1, 12) if item.die_min is not None else None
-        die_exact = _clamp(item.die_exact, 1, 12) if item.die_exact is not None else None
+        die_min = _clamp(item.die_min, 1, HIGHEST_FACE) if item.die_min is not None else None
+        die_exact = _clamp(item.die_exact, 1, HIGHEST_FACE) if item.die_exact is not None else None
         block = AbilityBlock(
             trigger=item.trigger,
             effect=item.effect,
@@ -330,8 +334,8 @@ def _sanitize_dice_price(raw: Optional[DicePriceDraftSchema]) -> Optional[DicePr
         return None
     return DicePrice(
         count=min(raw.count, MAX_SACRIFICE_DICE),
-        die_min=_clamp(raw.die_min, 2, 6) if raw.die_min and raw.die_min > 1 else None,
-        die_exact=_clamp(raw.die_exact, 1, 6) if raw.die_exact else None,
+        die_min=_clamp(raw.die_min, 2, HIGHEST_FACE) if raw.die_min and raw.die_min > 1 else None,
+        die_exact=_clamp(raw.die_exact, 1, HIGHEST_FACE) if raw.die_exact else None,
     )
 
 

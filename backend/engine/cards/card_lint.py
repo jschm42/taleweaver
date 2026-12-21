@@ -5,9 +5,11 @@ from __future__ import annotations
 from typing import Optional
 
 from backend.engine.cards.models import (
+    HIGHEST_FACE,
     AbilityBlock,
     CardDefinition,
     CardKind,
+    DicePrice,
     EffectType,
     TargetType,
     Trigger,
@@ -45,6 +47,10 @@ _TARGETS: dict[EffectType, set[TargetType]] = {
 }
 
 
+def _asks_too_much(condition: AbilityBlock | DicePrice) -> bool:
+    return max(condition.die_min or 0, condition.die_exact or 0) > HIGHEST_FACE
+
+
 def dead_ability_reason(kind: CardKind, ability: AbilityBlock) -> Optional[str]:
     """Why the ability never has an effect on a card of this kind; None when it works."""
     if ability.trigger not in _TRIGGERS[kind]:
@@ -57,16 +63,20 @@ def dead_ability_reason(kind: CardKind, ability: AbilityBlock) -> Optional[str]:
     has_value_condition = ability.die_min is not None or ability.die_exact is not None
     if has_value_condition and ability.trigger not in _DIE_TRIGGERS:
         return f"{ability.trigger.value} has no die that could meet the condition"
+    if _asks_too_much(ability):
+        return f"the dice show {HIGHEST_FACE} at most"
     return None
 
 
 def card_findings(card: CardDefinition) -> list[str]:
-    """Everything on the card that looks meaningful but has no effect."""
+    """Everything on the card that looks meaningful but never works."""
     findings = []
     for ability in card.abilities:
         reason = dead_ability_reason(card.kind, ability)
         if reason:
             findings.append(f"'{render_ability_text(ability)}' has no effect: {reason}.")
+    if card.dice_price is not None and _asks_too_much(card.dice_price):
+        findings.append(f"Its dice price can never be paid: the dice show {HIGHEST_FACE} at most.")
     if card.keywords and card.kind is not CardKind.FIGHTER:
         findings.append("Keywords only work on fighters.")
     return findings

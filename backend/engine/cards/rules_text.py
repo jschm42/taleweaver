@@ -20,6 +20,7 @@ from backend.engine.cards.models import (
     Trigger,
     parse_keyword,
 )
+from backend.engine.cards.power import PowerRating, card_power, power_rating
 
 _KEYWORD_LABELS: dict[Keyword, str] = {
     Keyword.SWIFT: "Swift",
@@ -218,8 +219,10 @@ class CardBudgetReport(BaseModel):
 
     used: float
     budget: float
-    over_budget: bool
     margin: float
+    # 100 = the typical card of its kind for the same price.
+    power: int
+    rating: PowerRating
 
 
 def _granted_keyword_cost(ability: AbilityBlock) -> float:
@@ -284,9 +287,11 @@ def evaluate_card_budget(card: CardDefinition) -> CardBudgetReport:
     used_r = round(used, 2)
     budget_r = round(budget, 2)
     margin = round(budget_r - used_r, 2)
+    power = card_power(card.kind, used_r, budget_r)
     return CardBudgetReport(
         used=used_r,
         budget=budget_r,
-        over_budget=used_r > budget_r,
         margin=margin,
+        power=power,
+        rating=power_rating(power),
     )

@@ -79,7 +79,13 @@ def _subject_card(payload: CardArtSubject) -> CardDefinition:
 
 
 async def write_art_prompt(
-    user: User, *, prompt: str, name: str, description: str, target_type: str
+    user: User,
+    *,
+    prompt: str,
+    name: str,
+    description: str,
+    target_type: str,
+    format_note: str = "vertical 2:3 fantasy illustration",
 ) -> str:
     """Improves ``prompt``, or writes one from the description when it is empty (small model)."""
     try:
@@ -90,9 +96,7 @@ async def write_art_prompt(
             text = await llm.aexecute_simple_task(
                 system_prompt=prompts.IMAGE_PROMPT_SUGGESTION_SYSTEM_PROMPT,
                 user_prompt=prompts.IMAGE_PROMPT_SUGGESTION_USER_PROMPT_TEMPLATE.format(
-                    target_type=(
-                        f"{target_type.upper()} (vertical 2:3 fantasy illustration, English prompt)"
-                    ),
+                    target_type=f"{target_type.upper()} ({format_note}, English prompt)",
                     name=name,
                     description=description,
                 ),
@@ -107,9 +111,14 @@ async def write_art_prompt(
 
 
 async def draw_art_draft(
-    user: User, prompt: str, *, style: Optional[str], quality: Literal["simple", "advanced"]
+    user: User,
+    prompt: str,
+    *,
+    style: Optional[str],
+    quality: Literal["simple", "advanced"],
+    entity_type: Literal["COVER", "SCENE"] = "COVER",
 ) -> str:
-    """Draws a 2:3 draft into the user's drafts folder; returns its URL."""
+    """Draws a draft (2:3 cover or 16:9 scene) into the user's drafts folder; returns its URL."""
     ensure_t2i_ready(user, quality)
     style_name = (style or "").strip()
     folder = card_art_draft_dir(user.id)
@@ -126,6 +135,7 @@ async def draw_art_draft(
             ),
             quality=quality,
             target_dir=folder,
+            entity_type=entity_type,
         )
     except TimeoutError as exc:
         raise HTTPException(status_code=504, detail="Drawing the artwork timed out.") from exc

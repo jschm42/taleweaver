@@ -3,24 +3,30 @@ import { computed, ref } from 'vue'
 import { Play } from 'lucide-vue-next'
 import DuelDicePicker from '@/components/portal/cards/DuelDicePicker.vue'
 import DuelSpeechOptions from '@/components/portal/cards/DuelSpeechOptions.vue'
+import type { DuelArenas } from '@/composables/useDuelArenas'
 import type { DuelLobby } from '@/composables/useDuelLobby'
 import type { DuelPreferences } from '@/composables/useDuelPreferences'
-import type { AiSkill, AiStyle, RulesVariant, UserDeckRecord } from '@/types/cards'
+import type { AiSkill, AiStyle, MatchFormat, RulesVariant, UserDeckRecord } from '@/types/cards'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
-import DuelArenaStylePicker from './DuelArenaStylePicker.vue'
+import DuelArenaPicker from './DuelArenaPicker.vue'
 import DuelChoice from './DuelChoice.vue'
 import DuelContestantTile from './DuelContestantTile.vue'
 import DuelPickerModal, { type DuelPickerItem } from './DuelPickerModal.vue'
 
 /** Everything the player decides before a duel: who, with which deck, how and where. */
-const props = defineProps<{ lobby: DuelLobby; preferences: DuelPreferences; busy: boolean }>()
+const props = defineProps<{
+  lobby: DuelLobby
+  arenas: DuelArenas
+  preferences: DuelPreferences
+  busy: boolean
+}>()
 const emit = defineEmits<{ start: [] }>()
 
 type Picker = 'playerCharacter' | 'playerDeck' | 'opponentCharacter' | 'opponentDeck'
 
-const { setup, characters, decks, player, opponent, playerDeck, opponentDeck, record, ready, duels } =
+const { setup, characters, decks, player, opponent, playerDeck, opponentDeck, record, formatProblem, ready, duels } =
   props.lobby
-const { autoTts, fighterRemarks, fighterTts, dice, arenaStyle } = props.preferences
+const { autoTts, fighterRemarks, fighterTts, dice } = props.preferences
 
 const VARIANTS: { value: RulesVariant; label: string; hint: string }[] = [
   { value: 'quick', label: 'Quick', hint: '15 cards, 12 Vitality' },
@@ -42,6 +48,10 @@ const PICKER_TITLES: Record<Picker, string> = {
   opponentCharacter: 'Choose your opponent',
   opponentDeck: "Choose your opponent's deck",
 }
+
+const formats = computed<{ value: MatchFormat['id']; label: string; hint: string }[]>(() =>
+  (duels.value?.match_formats ?? []).map(({ id, name, hint }) => ({ value: id, label: name, hint })),
+)
 
 const picker = ref<Picker>('playerCharacter')
 const pickerOpen = ref(false)
@@ -74,7 +84,7 @@ const deckItems = computed<DuelPickerItem[]>(() =>
     title: deck.name,
     subtitle: deck.description,
     image: getImageUrl(deck.cover.image_url),
-    badge: deckBadge(deck),
+    badge: [deckBadge(deck), `Power ${deck.validation.power}`].filter(Boolean).join(' · '),
   })),
 )
 const pickerItems = computed<DuelPickerItem[]>(() => {
@@ -151,14 +161,15 @@ const speechSummary = computed(() => {
       Make this the favourite deck of {{ opponent?.sheet.name || 'your opponent' }}
     </label>
 
-    <section class="grid gap-5 rounded-3xl border border-white/10 bg-slate-900/70 p-5 lg:grid-cols-3" aria-label="Rules">
+    <section class="grid gap-5 rounded-3xl border border-white/10 bg-slate-900/70 p-5 md:grid-cols-2 xl:grid-cols-4" aria-label="Rules">
       <DuelChoice v-model="setup.variant" label="Match" :options="VARIANTS" />
+      <DuelChoice v-model="setup.matchFormat" label="Format" :options="formats" />
       <DuelChoice v-model="setup.skill" label="Opponent skill" :options="SKILLS" />
       <DuelChoice v-model="setup.style" label="Opponent play style" :options="STYLES" />
     </section>
 
-    <section class="rounded-3xl border border-white/10 bg-slate-900/70 p-5">
-      <DuelArenaStylePicker v-model="arenaStyle" />
+    <section class="rounded-3xl border border-white/10 bg-slate-900/70 p-5" aria-label="Arena">
+      <DuelArenaPicker :state="arenas" :preferences="preferences" />
     </section>
 
     <details class="rounded-3xl border border-white/10 bg-slate-900/70 p-5">
@@ -188,7 +199,8 @@ const speechSummary = computed(() => {
     <div
       class="sticky -bottom-2 z-20 sm:-bottom-4 lg:-bottom-8 flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-slate-950 p-3 pl-5 shadow-2xl"
     >
-      <p class="min-w-0 truncate text-sm text-slate-300">
+      <p v-if="formatProblem" class="min-w-0 text-sm text-amber-200" role="status">{{ formatProblem }}</p>
+      <p v-else class="min-w-0 truncate text-sm text-slate-300">
         {{ player?.sheet.name || 'You' }} vs {{ opponent?.sheet.name || 'opponent' }}
       </p>
       <button

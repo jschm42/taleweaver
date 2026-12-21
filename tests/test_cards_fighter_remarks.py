@@ -183,11 +183,12 @@ async def test_a_failed_call_leaves_the_duel_without_remarks():
 
 
 def test_both_sides_roll_the_dice_of_the_duel():
-    state = _match(dice=build_dice_bag(["TITAN_D12", "STD_D6", "STD_D6", "STAR_D6"]))
+    state = _match(dice=build_dice_bag(["WEIGHTED_D6", "STD_D6", "STD_D6", "STAR_D6"]))
 
     bags = [[die.model_dump() for die in side.dice_bag] for side in state.players.values()]
     assert bags[0] == bags[1]
-    assert [die["sides"] for die in bags[0]] == [12, 6, 6, 6]
+    assert bags[0][0]["name"] == "Weighted d6"
+    assert [die["sides"] for die in bags[0]] == [6, 6, 6, 6]
     assert len({die["id"] for die in bags[0]}) == 4
     assert all(build_dice_bag(dice_set.dice) for dice_set in DICE_SETS)
     with pytest.raises(ValueError, match="3 to 5"):

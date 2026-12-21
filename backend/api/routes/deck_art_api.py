@@ -122,14 +122,15 @@ async def draw_art(
     style_instruction: Optional[str],
     quality: Literal["simple", "advanced"],
     target_dir: str,
+    entity_type: Literal["COVER", "SCENE"] = "COVER",
 ) -> Optional[str]:
-    """Draw one 2:3 image into ``target_dir``; returns its URL, stores nothing."""
+    """Draw one image (2:3 cover or 16:9 scene) into ``target_dir``; returns its URL, stores nothing."""
     return await asyncio.wait_for(
         MediaEngine.generate_entity_image(
             prompt=prompt,
             adventure_id=scope_id,
             entity_id=uuid.uuid4().hex,
-            entity_type="COVER",
+            entity_type=entity_type,
             user_config={"t2i_settings": user.t2i_settings},
             api_keys=user.encrypted_api_keys,
             style_instruction=style_instruction,

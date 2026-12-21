@@ -83,7 +83,7 @@ def _card_line(card: CardDefinition) -> str:
     budget = evaluate_card_budget(card)
     return (
         f"{card.id:<24} {card.kind.value:<8} {card.cost} {stats:<6} {card.rarity.value:<10}"
-        f"{budget.used:>5.1f}/{budget.budget:<5.1f} {card.name}: {card.rules_text or '-'}"
+        f"{budget.used:>5.1f}/{budget.budget:<5.1f} {budget.power:>4} {card.name}: {card.rules_text or '-'}"
     )
 
 
@@ -101,7 +101,9 @@ def _run_catalog(args: argparse.Namespace) -> int:
     ]
     for card in sorted(found, key=lambda card: (card.kind.value, card.cost, card.name)):
         print(_card_line(card))
-    print(f"{len(found)} base card(s). Columns: id, kind, cost, might/endurance, rarity, budget.")
+    print(
+        f"{len(found)} base card(s). Columns: id, kind, cost, might/endurance, rarity, points, power."
+    )
     return 0
 
 
@@ -130,7 +132,7 @@ def _check_card(card: CardDefinition, report: CheckReport) -> None:
             f"({share:.0%} of its budget, base cards use {low:.0%} to {high:.0%})"
         )
     price = card.dice_price
-    if price and price.die_exact and (price.count == MAX_SACRIFICE_DICE or price.die_exact > 6):
+    if price and price.die_exact and price.count == MAX_SACRIFICE_DICE:
         report.warnings.append(
             f"{card.id}: its dice price is hardly ever rolled with the usual three six-sided dice"
         )

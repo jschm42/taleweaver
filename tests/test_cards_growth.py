@@ -175,8 +175,8 @@ def test_growth_has_its_own_rules_text_and_budget():
     golem = BASE_SET_CARDS["MORTAR_GOLEM"]
     assert golem.rules_text == "Wall 1. Each sacrificed die: +1 Wall."
     assert BASE_SET_CARDS["PIP_EATER"].rules_text == "Each sacrificed die: +1 Might."
-    # 1 might, 4 endurance, Wall 1 and its growth at 1.2 times the keyword.
-    assert evaluate_card_budget(golem).used == 1.4 + 4 + 2.5 + 3.0
+    # 1 might, 3 endurance, Wall 1 and its growth at 1.2 times the keyword.
+    assert evaluate_card_budget(golem).used == 1.4 + 3 + 2.5 + 3.0
 
 
 def test_own_and_generated_cards_keep_the_numbers():

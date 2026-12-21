@@ -27,7 +27,7 @@ DISCARD_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         3,
         might=1,
-        endurance=5,
+        endurance=4,
         abilities=[
             _ab(Trigger.ON_PLAY, EffectType.MIGHT_MOD, TargetType.SELF, 1, per_discard=_per(2))
         ],
@@ -59,7 +59,7 @@ DISCARD_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         5,
         might=1,
-        endurance=7,
+        endurance=5,
         keywords=["BREAKTHROUGH"],
         abilities=[
             _ab(Trigger.ON_PLAY, EffectType.MIGHT_MOD, TargetType.SELF, 1, per_discard=_per(1))

@@ -64,7 +64,7 @@ Unknown keys are errors, so typos do not disappear.
 | `name`, `flavor`, `set_id` | Free text. Flavor is one sentence. |
 | `kind` | `FIGHTER`, `TRICK` (one-off), `SEAL` (stays for `duration` turns; without it permanent). Each side has three seal slots; a fourth seal replaces one, so few permanent seals per deck. |
 | `cost` | 0 to 7 Ember. |
-| `dice_price` | Optional rolled dice on top: `{"count": 1-3}`, with `die_min` (2 to 12) or `die_exact` (1 to 12) for certain faces, e.g. `{"count": 2, "die_exact": 6}`. |
+| `dice_price` | Optional rolled dice on top: `{"count": 1-3}`, with `die_min` (2 to 6) or `die_exact` (1 to 6) for certain faces, e.g. `{"count": 2, "die_exact": 6}`. |
 | `might`, `endurance` | Fighters only, endurance at least 1. |
 | `keywords` | Fighters only: `SWIFT`, `WARDEN`, `BREAKTHROUGH`, `TOUGH:N`, `LUCKY`, `ECHO`, `SPARK:N`, `TWIN`, `SLUGGISH`, `THORNS:N`, `WALL:N`. |
 | `abilities` | At most 5 building blocks, see below. One or two read best. |
@@ -114,9 +114,13 @@ there. `check` reports every block that can never have an effect.
 
 ## Design advice
 
-- **Cost:** the budget is `3 + 3 × cost` (+1 for legendaries, +2 to 4 per die of a `dice_price`, more for rare faces), but only fighters come close to it. Base
-  tricks use at most about half, seals about a quarter. `check` compares each card with the base cards
-  of its kind.
+- **Cost and power:** the budget is `3 + 3 × cost` (+1 for legendaries, +2 to 4 per die of a `dice_price`, more for
+  rare faces). Power 100 is the typical card: a fighter that uses 71 % of its budget, a trick 47 %, a seal 35 %.
+  Aim for 80 to 120; above 150 a card counts as overpowered. `catalog` lists the power of the base cards, and
+  `check` compares each card with the base cards of its kind. A deck's power is the average of its cards;
+  *Balanced* matches allow a gap of 10.
+- **Endurance is easily too high.** Base fighters have about 2 to 3 at cost 1, 3 to 4 at cost 2 or 3 and 4 to 6 at
+  cost 4 or 5, less with `TOUGH`, `WALL` or `WARDEN`. More makes duels stall behind walls.
 - **One idea per card.** A name, one hook, values that fit. Give a set a shared mechanic (two or three
   cards that feed each other), not one of everything.
 - **Might counts every turn.** A ready fighter attacks without a die, so each point of Might is damage per
@@ -134,7 +138,7 @@ there. `check` reports every block that can never have an effect.
 - **Discard pile:** use amount 1 with `per_discard`, and 1 to 3 cards per step. A pile holds about 4 cards
   in the middle of a duel, up to 10 late; early on the effect does nothing, so the card needs a body or a
   low price. Pair it with cheap tricks and fighters that fall soon. A trick does not count itself.
-- **Dice are a second currency.** Each die strengthens an attack (half the roll is added), fires an ability, pays for a
+- **Dice are a second currency.** Each die strengthens an attack (+1 damage, +2 with 5 or more), fires an ability, pays for a
   sacrifice or becomes 1 Ember, and does only one of these. Sacrifices compete with attacks, so their
   effect must be worth the attacks the player gives up.
 - **Dice price:** for cards that should feel strong. The default bag has three dice: two certain faces come up in

@@ -17,6 +17,7 @@ from .session_checkpoint import SessionCheckpoint
 from .session_state import SessionState
 from .user import User
 from .user_card import UserCard
+from .user_card_arena import UserCardArena
 from .user_card_deck import UserCardDeck
 from .user_character import UserCharacter
 from .user_music import UserMusicPlaylist, UserMusicProfile, UserMusicTrack
@@ -44,6 +45,7 @@ __all__ = [
     "SessionState",
     "User",
     "UserCard",
+    "UserCardArena",
     "UserCardDeck",
     "UserCharacter",
     "UserMusicPlaylist",

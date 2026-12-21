@@ -21,7 +21,7 @@ const TONES: Record<ImportChoice['status'], BadgeTone> = {
 
 const info = computed(() => props.plan.package)
 const nothingNew = computed(() => !changesCollection(props.plan, decisions.value))
-const overBudget = computed(() => props.plan.cards.filter((card) => card.over_budget))
+const overpowered = computed(() => props.plan.cards.filter((card) => card.overpowered))
 
 function decideCard(id: string, action: ImportAction): void {
   decisions.value = { ...decisions.value, cards: { ...decisions.value.cards, [id]: action } }
@@ -65,8 +65,8 @@ function decideCard(id: string, action: ImportAction): void {
 
     <UiNotice v-if="nothingNew" tone="info">With these choices your collection stays as it is.</UiNotice>
     <UiNotice v-for="warning in plan.warnings" :key="warning" tone="info">{{ warning }}</UiNotice>
-    <UiNotice v-if="overBudget.length > 0" tone="warn">
-      Stronger than their cost allows: {{ overBudget.map((card) => card.definition.name).join(', ') }}.
+    <UiNotice v-if="overpowered.length > 0" tone="warn">
+      Overpowered for their price: {{ overpowered.map((card) => card.definition.name).join(', ') }}.
     </UiNotice>
     <UiNotice v-if="plan.deck && !plan.deck.validation.valid" tone="warn">
       The deck cannot be played yet: {{ plan.deck.validation.errors.join(' ') }}

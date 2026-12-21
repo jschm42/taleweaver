@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, unlinkSync } from 'node:fs'
 import ts from 'typescript'
 
-const UTILS = ['discardScaling', 'cardGlossary', 'cardRulesClient', 'diceNeed', 'cardRulesSegments']
+const UTILS = ['discardScaling', 'cardPower', 'cardGlossary', 'cardRulesClient', 'diceNeed', 'cardRulesSegments']
 const tempUrl = (util) => new URL(`./__temp_segments_${util}.mjs`, import.meta.url)
 for (const util of UTILS) {
   const source = readFileSync(new URL(`../src/utils/${util}.ts`, import.meta.url), 'utf8')

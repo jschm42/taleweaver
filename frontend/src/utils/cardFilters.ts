@@ -79,6 +79,7 @@ function compareCards(a: CardCatalogItem, b: CardCatalogItem, sortKey: CardSortK
   const db = b.definition
   if (sortKey === 'name') return da.name.localeCompare(db.name)
   if (sortKey === 'kind') return da.kind.localeCompare(db.kind) || da.cost - db.cost
+  if (sortKey === 'power') return b.budget.power - a.budget.power || da.name.localeCompare(db.name)
   if (sortKey === 'might') return db.might - da.might || da.name.localeCompare(db.name)
   if (sortKey === 'endurance') return db.endurance - da.endurance || da.name.localeCompare(db.name)
   if (sortKey === 'rarity') {

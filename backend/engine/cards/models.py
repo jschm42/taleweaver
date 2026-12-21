@@ -159,7 +159,10 @@ SECOND_SIDE_CARDS: dict[RulesVariant, int] = {
 BLOCK_REDUCTION = 2
 
 DieFace = int | Literal["STAR"]
+# New duels use six-sided dice only; saved duels may still hold the others.
 DieSides = Literal[4, 6, 8, 10, 12]
+# The highest face a die condition can ask for and still be met.
+HIGHEST_FACE = 6
 
 
 def _default_d6_faces() -> list[DieFace]:

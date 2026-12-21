@@ -45,6 +45,13 @@ class CardDuel(Base, TimestampMixin):
     opponent_deck_name: Mapped[str] = mapped_column(String(120), nullable=False)
     opponent_skill: Mapped[str] = mapped_column(String(20), nullable=False, default="adept")
     opponent_style: Mapped[str] = mapped_column(String(20), nullable=False, default="aggressive")
+    # None = a plain design, which the client keeps as a browser preference.
+    arena_id: Mapped[Optional[str]] = mapped_column(
+        String(36),
+        ForeignKey("user_card_arenas.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     state_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     turns_played: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -66,15 +66,15 @@ def deck_cover_prompt(subject: str) -> str:
     return f"{subject.strip()[:room].rstrip('.')}. {ART_FORMAT_RULES}"
 
 
-def store_cover_upload(folder: str, data: bytes) -> str:
-    """Crops an uploaded image to 2:3 around its center and writes it into ``folder``."""
+def store_cover_upload(folder: str, data: bytes, size: tuple[int, int] = COVER_SIZE) -> str:
+    """Crops an uploaded image to ``size``'s aspect around its center, writes it into ``folder``."""
     if not data or len(data) > MAX_COVER_BYTES:
-        raise CoverError("The cover must be an image of at most 8 MB.")
+        raise CoverError("The file must be an image of at most 8 MB.")
     try:
         with Image.open(io.BytesIO(data), formats=_UPLOAD_FORMATS) as source:
             if source.width * source.height > MAX_COVER_PIXELS:
                 raise CoverError("The image is too large. Use at most 50 megapixels.")
-            cover = _fit_cover(source)
+            cover = _fit_cover(source, size)
     except CoverError:
         raise
     except Exception as exc:
@@ -84,9 +84,9 @@ def store_cover_upload(folder: str, data: bytes) -> str:
     return local_path_to_data_url(path)
 
 
-def _fit_cover(source: Image.Image) -> Image.Image:
+def _fit_cover(source: Image.Image, target: tuple[int, int]) -> Image.Image:
     upright = ImageOps.exif_transpose(source).convert("RGB")
     # Small images keep their resolution: only the crop is needed, not an upscale.
-    scale = min(1.0, upright.width / COVER_SIZE[0], upright.height / COVER_SIZE[1])
-    size = (max(2, round(COVER_SIZE[0] * scale)), max(3, round(COVER_SIZE[1] * scale)))
+    scale = min(1.0, upright.width / target[0], upright.height / target[1])
+    size = (max(2, round(target[0] * scale)), max(2, round(target[1] * scale)))
     return ImageOps.fit(upright, size, method=Image.Resampling.LANCZOS)

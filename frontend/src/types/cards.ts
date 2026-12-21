@@ -1,4 +1,5 @@
 /** Type definitions for the Talewyrd card and dice game (K1–K2). */
+import type { DuelArena } from '@/types/cardArenas'
 
 export type CardKind = 'FIGHTER' | 'TRICK' | 'SEAL'
 export type CardRarity = 'COMMON' | 'UNCOMMON' | 'RARE' | 'LEGENDARY'
@@ -68,11 +69,15 @@ export interface CardDefinition {
   image_prompt?: string | null
 }
 
+export type PowerRating = 'WEAK' | 'FAIR' | 'STRONG' | 'OVERPOWERED'
+
 export interface CardBudgetReport {
   used: number
   budget: number
-  over_budget: boolean
   margin: number
+  /** 100 = the typical card of its kind for the same price. */
+  power: number
+  rating: PowerRating
 }
 
 export interface CardUsageRef {
@@ -108,6 +113,8 @@ export interface DeckValidationResult {
   total_cards: number
   expected_cards: number
   legendary_count: number
+  /** The average power of its cards. */
+  power: number
   cost_curve: Record<string, number>
   kind_counts: Record<string, number>
   rarity_counts: Record<string, number>
@@ -304,6 +311,8 @@ export interface DuelSummary {
 
 export interface DuelView extends DuelSummary {
   opponent_voice?: string | null
+  /** The own arena it is played in; null = a plain design. */
+  arena: DuelArena | null
   match: PublicMatchView
   legal_actions: DuelAction[]
   latest_banter: string | null
@@ -331,12 +340,21 @@ export interface DiceSet {
   dice: string[]
 }
 
+/** How far the power of both decks may lie apart; null = as far as it likes. */
+export interface MatchFormat {
+  id: 'open' | 'balanced'
+  name: string
+  hint: string
+  max_power_gap: number | null
+}
+
 export interface DuelListResponse {
   active_duels: DuelSummary[]
   recent_duels: DuelSummary[]
   stats: DuelStats
   dice_presets: DieDefinition[]
   dice_sets: DiceSet[]
+  match_formats: MatchFormat[]
 }
 
 export interface CreateDuelPayload {
@@ -349,9 +367,13 @@ export interface CreateDuelPayload {
   skill: AiSkill
   style: AiStyle
   variant: RulesVariant
+  /** Without one any two decks may meet. */
+  match_format?: MatchFormat['id']
   /** Preset ids of the dice both sides roll. */
   dice: string[]
   fighter_remarks: boolean
+  /** An own arena; null = a plain design. */
+  arena_id?: string | null
 }
 
 export interface CardFilterState {
@@ -367,7 +389,7 @@ export interface CardFilterState {
   usage: 'all' | 'in_deck' | 'unused'
 }
 
-export type CardSortKey = 'cost' | 'name' | 'might' | 'endurance' | 'rarity' | 'kind'
+export type CardSortKey = 'cost' | 'power' | 'name' | 'might' | 'endurance' | 'rarity' | 'kind'
 
 export type DeckArtQuality = 'simple' | 'advanced'
 

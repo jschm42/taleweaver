@@ -30,6 +30,7 @@ from backend.engine.cards.models import (
     Trigger,
     TurnPhase,
 )
+from backend.engine.cards.power import PowerRating
 from backend.engine.cards.rules_text import (
     evaluate_card_budget,
     render_ability_text,
@@ -58,7 +59,7 @@ def test_base_set_has_75_cards_and_all_starters_are_valid():
     for card in BASE_SET_CARDS.values():
         assert card.rules_text == render_rules_text(card)
         budget = evaluate_card_budget(card)
-        assert not budget.over_budget, f"{card.id} over budget: {budget}"
+        assert budget.rating is not PowerRating.OVERPOWERED, f"{card.id}: {budget}"
 
     for deck in STARTER_DECKS.values():
         result = validate_deck(deck, BASE_SET_CARDS)
@@ -148,13 +149,13 @@ def test_keywords_swift_warden_breakthrough_tough_lucky_echo_spark():
     state = runner.apply_action(state, DuelAction(kind="play_card", hand_index=0, path=0))
     assert state.players[DuelSide.OPPONENT].vitality == o_vit_before - 2
 
-    # Assign 6 die (half of 6 plus Lucky: 3+3+1 = 7 damage) to Swift fighter on path 0
+    # Assign 6 die (a high roll plus Lucky: 3+2+1 = 6 damage) to Swift fighter on path 0
     state = runner.apply_action(state, DuelAction(kind="assign_die_attack", die_index=0, path=0))
     state = runner.apply_action(state, DuelAction(kind="end_turn"))
 
-    # Assert: Warden on path 1 intercepted, Tough reduced 7->6, killed 3HP Warden, Breakthrough dealt 3
+    # Assert: Warden on path 1 intercepted, Tough reduced 6->5, killed 3HP Warden, Breakthrough dealt 2
     assert state.players[DuelSide.OPPONENT].paths[1] is None
-    assert state.players[DuelSide.OPPONENT].vitality == o_vit_before - 2 - 3
+    assert state.players[DuelSide.OPPONENT].vitality == o_vit_before - 2 - 2
 
     # Echo returns once on fall
     echo_fighter = FighterInstance(
@@ -221,11 +222,11 @@ def test_star_joker_die_reroll_trade_ember_and_twin():
     with pytest.raises(RuleViolationError):
         runner.apply_action(state, DuelAction(kind="reroll_die", die_index=2))
 
-    # End turn -> Twin doubles Pair Juggler's 1 ON_ATTACK damage to 2, plus 2+3 attack = 7
+    # End turn -> Twin doubles Pair Juggler's 1 ON_ATTACK damage to 2, plus 2+2 attack = 6
     state.players[DuelSide.OPPONENT].paths = [None, None, None]
     state.players[DuelSide.PLAYER].rolled_dice[2].resolved_value = 4
     state = runner.apply_action(state, DuelAction(kind="end_turn"))
-    assert state.players[DuelSide.OPPONENT].vitality == o_vit - 7
+    assert state.players[DuelSide.OPPONENT].vitality == o_vit - 6
 
 
 def test_star_rolled_trigger_and_empty_deck_fatigue_and_seal_expiry():
@@ -351,7 +352,7 @@ def test_structured_event_meta_for_animations():
     attack_ev = next(e for e in by_kind if e.kind == "attack")
     assert attack_ev.meta["attacker_path"] == 0
     assert attack_ev.meta["target_path"] == 0
-    assert attack_ev.meta["amount"] == 5
+    assert attack_ev.meta["amount"] == 4
 
     fall_ev = next(e for e in by_kind if e.kind == "fall")
     assert fall_ev.meta["fighter_uid"] == "of1"

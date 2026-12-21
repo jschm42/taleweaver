@@ -16,6 +16,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiSpinner from '@/components/ui/UiSpinner.vue'
 import DeckTile from '@/components/cards/DeckTile.vue'
+import PowerBadge from '@/components/cards/PowerBadge.vue'
 import DeckEditor from '@/components/cards/DeckEditor.vue'
 import ExperimentalNotice from '@/components/cards/ExperimentalNotice.vue'
 import CardLibraryModal from '@/components/cards/library/CardLibraryModal.vue'
@@ -288,6 +289,7 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
                 <UiBadge :tone="deck.validation.valid ? 'accent' : 'warn'">
                   {{ deck.validation.valid ? 'Valid' : 'Incomplete' }}
                 </UiBadge>
+                <PowerBadge v-if="deck.validation.total_cards > 0" :power="deck.validation.power" />
               </template>
               <p v-if="deck.description" class="wb-hint line-clamp-2">{{ deck.description }}</p>
               <p class="wb-hint">
@@ -310,6 +312,7 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
             >
               <template #badges>
                 <UiBadge tone="info">{{ starter.variant }}</UiBadge>
+                <PowerBadge :power="starter.validation.power" />
               </template>
               <p class="wb-hint line-clamp-3">{{ starter.description }}</p>
               <p class="wb-hint">{{ starter.stats.wins }}W / {{ starter.stats.losses }}L</p>

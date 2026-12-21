@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-vue-next'
 import CardDuelBoard from '@/components/portal/cards/CardDuelBoard.vue'
+import { useArenaMusic } from '@/composables/useArenaMusic'
 import type { DuelPreferences } from '@/composables/useDuelPreferences'
 import { useToast } from '@/composables/useToast'
 import { audioService } from '@/services/audioService'
@@ -20,7 +21,7 @@ import { audioDuck, audioMuted } from '@/store/audioPreferences'
 import { configState } from '@/store/config'
 import type { DuelAction, DuelView } from '@/types/cards'
 
-/** A running duel over the whole window, in the arena style the player chose in the lobby. */
+/** A running duel over the whole window, in its own arena or the plain design of the lobby. */
 const DUEL_AUDIO_DUCK = 0.55
 
 const duel = defineModel<DuelView>('duel', { required: true })
@@ -33,7 +34,9 @@ const emit = defineEmits<{ rematch: []; leave: [] }>()
 
 const toast = useToast()
 const { fast, autoTts, fighterTts, arenaStyle } = props.preferences
-provideDialogSkin({ activeSkin: computed(() => arenaStyle.value), skinStyle: computed(() => ({})) })
+const skin = computed(() => duel.value.arena?.style ?? arenaStyle.value)
+provideDialogSkin({ activeSkin: skin, skinStyle: computed(() => ({})) })
+useArenaMusic(() => duel.value.arena)
 
 const sending = ref(false)
 const arenaPlaying = ref(false)
@@ -119,7 +122,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div
       class="tw-skin tw-combat tw-duel fixed inset-0 z-[180] flex flex-col overflow-hidden"
-      :data-skin="arenaStyle"
+      :data-skin="skin"
       role="dialog"
       aria-modal="true"
       aria-label="Talewyrd duel"
@@ -140,7 +143,7 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="tw-dialog-icon-button tw-combat-toggle h-7 w-7"
-          :aria-label="audioMuted ? 'Unmute sound effects' : 'Mute sound effects'"
+          :aria-label="audioMuted ? 'Unmute music and sound effects' : 'Mute music and sound effects'"
           @click="toggleAudioMute"
         >
           <VolumeX v-if="audioMuted" class="h-3.5 w-3.5" />

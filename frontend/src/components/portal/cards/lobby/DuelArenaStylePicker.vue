@@ -4,17 +4,18 @@ import { Check } from 'lucide-vue-next'
 import { SKINS, findSkin, type SkinId } from '@/skins/skinRegistry'
 
 /** The designs of the game view, shown as small pictures of the arena they give. */
-const model = defineModel<SkinId>({ required: true })
-const chosen = computed(() => findSkin(model.value))
+const model = defineModel<SkinId | null>({ required: true })
+defineProps<{ label: string }>()
+const chosen = computed(() => (model.value ? findSkin(model.value) : null))
 </script>
 
 <template>
   <div class="space-y-3">
     <div class="flex flex-wrap items-baseline gap-x-3">
-      <h4 class="text-sm font-semibold text-slate-200">Arena style</h4>
-      <p class="text-xs text-slate-400">{{ chosen.label }}: {{ chosen.description }}</p>
+      <h4 class="text-sm font-semibold text-slate-200">{{ label }}</h4>
+      <p v-if="chosen" class="text-xs text-slate-400">{{ chosen.label }}: {{ chosen.description }}</p>
     </div>
-    <div role="group" aria-label="Arena style" class="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+    <div role="group" :aria-label="label" class="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
       <button
         v-for="skin in SKINS"
         :key="skin.id"

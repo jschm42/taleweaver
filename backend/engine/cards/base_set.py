@@ -17,12 +17,9 @@ from backend.engine.cards.models import (
     TargetType,
     Trigger,
 )
-from backend.engine.cards.starter_decks import (
-    STARTER_DECKS,
-    random_fitting_starter,
-)
+from backend.engine.cards.starter_decks import STARTER_DECKS
 
-__all__ = ["BASE_SET_CARDS", "STARTER_DECKS", "random_fitting_starter"]
+__all__ = ["BASE_SET_CARDS", "STARTER_DECKS"]
 
 
 _RAW_CARDS: list[CardDefinition] = [
@@ -43,7 +40,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         1,
         might=1,
-        endurance=3,
+        endurance=2,
         flavor="First through the soot, last to complain.",
     ),
     _card(
@@ -52,7 +49,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         1,
         might=0,
-        endurance=3,
+        endurance=2,
         abilities=[_ab(Trigger.ON_PLAY, EffectType.EMBER, TargetType.SELF, 1)],
         flavor="It hoards loose coals in its hat.",
     ),
@@ -62,7 +59,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         1,
         might=0,
-        endurance=4,
+        endurance=3,
         keywords=["TOUGH:1"],
         flavor="Stubborn as a cobblestone.",
     ),
@@ -72,7 +69,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         2,
         might=2,
-        endurance=3,
+        endurance=2,
         keywords=["SWIFT"],
         flavor="Its bark leaves glowing prints on the floor.",
     ),
@@ -82,7 +79,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         2,
         might=1,
-        endurance=3,
+        endurance=2,
         keywords=["LUCKY"],
         flavor="Somehow every roof tile tilts in her favor.",
     ),
@@ -92,7 +89,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         2,
         might=1,
-        endurance=4,
+        endurance=3,
         keywords=["WARDEN"],
         flavor="One shoulder covers two alleys.",
     ),
@@ -122,7 +119,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         2,
         might=1,
-        endurance=3,
+        endurance=2,
         abilities=[_ab(Trigger.ON_DIE_ASSIGNED, EffectType.DRAW, TargetType.SELF, 1, die_min=5)],
         rarity=Rarity.UNCOMMON,
         flavor="High rollers drink for free.",
@@ -133,7 +130,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         3,
         might=3,
-        endurance=3,
+        endurance=2,
         keywords=["BREAKTHROUGH"],
         flavor="If the shield breaks, the wall goes next.",
     ),
@@ -143,7 +140,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         3,
         might=1,
-        endurance=6,
+        endurance=4,
         keywords=["WARDEN", "TOUGH:1"],
         rarity=Rarity.UNCOMMON,
         flavor="Roots lock beneath the lane stones.",
@@ -154,7 +151,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         3,
         might=2,
-        endurance=3,
+        endurance=2,
         keywords=["SWIFT"],
         abilities=[
             _ab(Trigger.ON_DIE_ASSIGNED, EffectType.DAMAGE, TargetType.ENEMY_FIGHTER, 2, die_min=5)
@@ -168,7 +165,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         3,
         might=2,
-        endurance=3,
+        endurance=2,
         keywords=["TWIN"],
         abilities=[_ab(Trigger.ON_ATTACK, EffectType.DAMAGE, TargetType.ENEMY_VITALITY, 1)],
         rarity=Rarity.UNCOMMON,
@@ -180,7 +177,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         3,
         might=1,
-        endurance=5,
+        endurance=4,
         abilities=[_ab(Trigger.ON_TURN_START, EffectType.HEAL, TargetType.SELF_VITALITY, 1)],
         flavor="A steady chime keeps the line upright.",
     ),
@@ -190,7 +187,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         3,
         might=1,
-        endurance=4,
+        endurance=3,
         abilities=[_ab(Trigger.ON_STAR_ROLLED, EffectType.DRAW, TargetType.SELF, 1)],
         rarity=Rarity.UNCOMMON,
         flavor="She maps constellations in bone and brass.",
@@ -201,7 +198,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         4,
         might=2,
-        endurance=6,
+        endurance=4,
         keywords=["WARDEN", "TOUGH:1"],
         rarity=Rarity.RARE,
         flavor="Winter waits politely behind his visor.",
@@ -212,7 +209,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         4,
         might=4,
-        endurance=4,
+        endurance=3,
         keywords=["BREAKTHROUGH"],
         rarity=Rarity.RARE,
         flavor="Heat makes him careless, not slower.",
@@ -223,7 +220,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         4,
         might=2,
-        endurance=4,
+        endurance=3,
         keywords=["ECHO"],
         abilities=[_ab(Trigger.ON_FALL, EffectType.DRAW, TargetType.SELF, 1)],
         rarity=Rarity.RARE,
@@ -235,7 +232,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         5,
         might=3,
-        endurance=7,
+        endurance=5,
         keywords=["TOUGH:2"],
         flavor="Wound up once a century.",
     ),
@@ -245,7 +242,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         5,
         might=4,
-        endurance=6,
+        endurance=4,
         keywords=["SWIFT", "BREAKTHROUGH"],
         rarity=Rarity.LEGENDARY,
         flavor="The die lands where he points.",
@@ -256,7 +253,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         6,
         might=3,
-        endurance=9,
+        endurance=7,
         keywords=["WARDEN", "TOUGH:2"],
         abilities=[_ab(Trigger.ON_TURN_START, EffectType.HEAL, TargetType.SELF_VITALITY, 2)],
         rarity=Rarity.LEGENDARY,
@@ -268,7 +265,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         4,
         might=2,
-        endurance=5,
+        endurance=4,
         keywords=["LUCKY"],
         abilities=[_ab(Trigger.ON_STAR_ROLLED, EffectType.EMBER, TargetType.SELF, 2)],
         rarity=Rarity.LEGENDARY,
@@ -280,7 +277,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         5,
         might=3,
-        endurance=5,
+        endurance=4,
         keywords=["ECHO", "SPARK:2"],
         abilities=[_ab(Trigger.ON_FALL, EffectType.DAMAGE, TargetType.ENEMY_VITALITY, 2)],
         rarity=Rarity.LEGENDARY,
@@ -293,7 +290,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         1,
         might=1,
-        endurance=3,
+        endurance=2,
         abilities=[
             _ab(Trigger.ON_SACRIFICE, EffectType.DAMAGE, TargetType.OPPOSITE_FIGHTER, 2, dice=1)
         ],
@@ -305,7 +302,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         2,
         might=1,
-        endurance=5,
+        endurance=4,
         abilities=[_ab(Trigger.ON_SACRIFICE, EffectType.HEAL, TargetType.SELF_VITALITY, 2, dice=1)],
         flavor="Bad luck, she says, still waters the garden.",
     ),
@@ -315,7 +312,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         2,
         might=2,
-        endurance=4,
+        endurance=3,
         abilities=[_ab(Trigger.ON_SACRIFICE, EffectType.DRAW, TargetType.SELF, 1, dice=1)],
         rarity=Rarity.UNCOMMON,
         flavor="He never keeps a roll, only what it buys.",
@@ -326,7 +323,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         3,
         might=3,
-        endurance=5,
+        endurance=4,
         abilities=[
             _ab(Trigger.ON_SACRIFICE, EffectType.DAMAGE, TargetType.OPPOSITE_FIGHTER, 4, dice=2)
         ],
@@ -339,7 +336,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         3,
         might=2,
-        endurance=5,
+        endurance=4,
         abilities=[
             _ab(Trigger.ON_SACRIFICE, EffectType.MIGHT_MOD, TargetType.ALL_ALLY_FIGHTERS, 1, dice=2)
         ],
@@ -352,7 +349,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         4,
         might=3,
-        endurance=6,
+        endurance=4,
         abilities=[
             _ab(Trigger.ON_SACRIFICE, EffectType.DAMAGE, TargetType.ALL_ENEMY_FIGHTERS, 3, dice=3)
         ],
@@ -365,7 +362,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         5,
         might=5,
-        endurance=7,
+        endurance=5,
         keywords=["SLUGGISH"],
         abilities=[
             _ab(Trigger.ON_SACRIFICE, EffectType.DAMAGE, TargetType.ENEMY_VITALITY, 5, dice=3)
@@ -379,7 +376,7 @@ _RAW_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         6,
         might=6,
-        endurance=8,
+        endurance=6,
         keywords=["BREAKTHROUGH", "SLUGGISH"],
         abilities=[
             _ab(Trigger.ON_SACRIFICE, EffectType.DAMAGE, TargetType.ALL_ENEMY_FIGHTERS, 4, dice=3)

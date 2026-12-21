@@ -18,6 +18,7 @@ from backend.engine.cards.models import (
     DuelSide,
     RulesVariant,
 )
+from backend.engine.cards.power import PowerRating
 from backend.engine.cards.rules_text import evaluate_card_budget
 from backend.engine.cards.runner import DuelRunner
 from backend.engine.cards.state import DuelAction, FighterInstance, MatchState, SealInstance
@@ -173,7 +174,7 @@ def test_breaking_always_aims_at_a_seal_and_the_text_says_so():
 def test_the_base_cards_work_and_fit_their_budget(card_id):
     card = BASE_SET_CARDS[card_id]
     assert card_findings(card) == []
-    assert not evaluate_card_budget(card).over_budget
+    assert evaluate_card_budget(card).rating is not PowerRating.OVERPOWERED
 
 
 def test_destroying_all_fighters_at_once_is_reported_as_dead():

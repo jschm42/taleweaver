@@ -19,6 +19,32 @@ export interface LoggedDice {
   turnOver: boolean
 }
 
+/** Dice that tumble in their tray right now. */
+export interface DiceRoll {
+  indices: number[]
+  /** Playback speed of the board; 1 is normal. */
+  speed: number
+}
+
+export const DIE_TUMBLE_MS = 560
+/** Each further die starts this much later. */
+export const DIE_STAGGER_MS = 70
+
+/** How long `count` dice tumble at normal speed. */
+export function rollTime(count: number): number {
+  return DIE_TUMBLE_MS + DIE_STAGGER_MS * Math.max(0, count - 1)
+}
+
+/** The CSS timing of one die, or null while it lies still. */
+export function tumbleTiming(roll: DiceRoll | null, index: number): Record<string, string> | null {
+  const order = roll ? roll.indices.indexOf(index) : -1
+  if (!roll || order < 0) return null
+  return {
+    '--duel-roll-time': `${Math.round(DIE_TUMBLE_MS / roll.speed)}ms`,
+    '--duel-roll-delay': `${Math.round((order * DIE_STAGGER_MS) / roll.speed)}ms`,
+  }
+}
+
 function dieFrom(raw: Record<string, unknown>, value: unknown): LoggedDie {
   const isStar = Boolean(raw.is_star)
   return {
@@ -30,9 +56,12 @@ function dieFrom(raw: Record<string, unknown>, value: unknown): LoggedDie {
   }
 }
 
-/** Damage an attack die adds: half the roll, rounded up; Lucky adds one more. */
+/** From this value on an attack die adds 2 damage instead of 1 (as in dice_actions.py). */
+const HIGH_ATTACK_ROLL = 5
+
+/** Damage an attack die adds: 1, or 2 for a high roll; Lucky adds one more. */
 export function attackDieBonus(value: number, keywords: string[]): number {
-  return Math.ceil(value / 2) + (keywords.includes('LUCKY') ? 1 : 0)
+  return (value >= HIGH_ATTACK_ROLL ? 2 : 1) + (keywords.includes('LUCKY') ? 1 : 0)
 }
 
 /** The dice given up together, as a sacrifice or as the price of a card. */

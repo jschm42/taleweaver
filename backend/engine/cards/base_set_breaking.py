@@ -21,7 +21,7 @@ BREAKING_CARDS: list[CardDefinition] = [
         CardKind.FIGHTER,
         2,
         might=2,
-        endurance=3,
+        endurance=2,
         abilities=[_ab(Trigger.ON_PLAY, EffectType.BREAK_SEAL, TargetType.ENEMY_SEAL, 1)],
         flavor="Her pockets are full of other people's promises.",
     ),

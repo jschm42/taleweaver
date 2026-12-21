@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Layers, LayoutGrid, UserRound } from 'lucide-vue-next'
 import TalewyrdDuelScreen from '@/components/portal/cards/TalewyrdDuelScreen.vue'
+import { useDuelArenas } from '@/composables/useDuelArenas'
 import { rematchPayload, useDuelLobby } from '@/composables/useDuelLobby'
 import { useDuelPreferences } from '@/composables/useDuelPreferences'
 import { useToast } from '@/composables/useToast'
@@ -25,6 +26,7 @@ const router = useRouter()
 const toast = useToast()
 const lobby = useDuelLobby()
 const preferences = useDuelPreferences()
+const arenas = useDuelArenas(preferences)
 const { loading, loaded, duels, characters } = lobby
 
 const tab = ref<LobbyTab>('setup')
@@ -47,7 +49,7 @@ function keepKnownDice(): void {
 }
 
 async function loadLobby(): Promise<void> {
-  await lobby.load()
+  await Promise.all([lobby.load(), arenas.load()])
   keepKnownDice()
   lobby.preselectDeck(props.deckId)
 }
@@ -68,7 +70,10 @@ async function openDuel(request: () => Promise<DuelView>, failure: string): Prom
 }
 
 function startDuel(): Promise<void> {
-  const payload = lobby.payload(preferences.dice.value, preferences.fighterRemarks.value)
+  const payload = {
+    ...lobby.payload(preferences.dice.value, preferences.fighterRemarks.value),
+    arena_id: arenas.chosen.value?.id ?? null,
+  }
   return openDuel(() => cardsService.createDuel(payload), 'Could not start the duel.')
 }
 
@@ -183,7 +188,14 @@ watch(() => props.deckId, lobby.preselectDeck)
       </button>
     </div>
 
-    <DuelSetupTab v-else :lobby="lobby" :preferences="preferences" :busy="busy" @start="startDuel" />
+    <DuelSetupTab
+      v-else
+      :lobby="lobby"
+      :arenas="arenas"
+      :preferences="preferences"
+      :busy="busy"
+      @start="startDuel"
+    />
 
     <TalewyrdDuelScreen
       v-if="activeDuel"

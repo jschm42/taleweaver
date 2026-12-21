@@ -12,7 +12,7 @@ writeFileSync(
   }).outputText,
 )
 after(() => unlinkSync(file))
-const { attackDieBonus, diceFromLog } = await import(file.href)
+const { attackDieBonus, diceFromLog, rollTime, tumbleTiming } = await import(file.href)
 
 const event = (kind, side, meta = {}) => ({ round_number: 1, side, kind, text: '', meta: { side, ...meta } })
 const d6 = (value) => ({ sides: 6, raw_value: value, is_star: value === 'STAR' })
@@ -61,9 +61,20 @@ test('sacrificed dice are spent together', () => {
   assert.deepEqual(dice.map((die) => die.use), ['sacrifice', null, 'sacrifice'])
 })
 
-test('an attack die adds half its roll, rounded up, and Lucky one more', () => {
-  assert.deepEqual([1, 2, 5, 6].map((value) => attackDieBonus(value, [])), [1, 1, 3, 3])
-  assert.equal(attackDieBonus(6, ['LUCKY']), 4)
+test('an attack die adds 1, from a 5 on 2, and Lucky one more', () => {
+  assert.deepEqual([1, 4, 5, 6].map((value) => attackDieBonus(value, [])), [1, 1, 2, 2])
+  assert.equal(attackDieBonus(6, ['LUCKY']), 3)
+})
+
+test('only the rolled dice tumble, one after the other, within the time of the roll', () => {
+  const ms = (timing, name) => Number.parseInt(timing[name], 10)
+  const last = tumbleTiming({ indices: [0, 1, 2], speed: 1 }, 2)
+  assert.equal(ms(last, '--duel-roll-time') + ms(last, '--duel-roll-delay'), rollTime(3))
+  const reroll = { indices: [2], speed: 2 }
+  assert.equal(tumbleTiming(reroll, 0), null)
+  assert.equal(ms(tumbleTiming(reroll, 2), '--duel-roll-delay'), 0)
+  assert.equal(ms(tumbleTiming(reroll, 2), '--duel-roll-time') * 2, rollTime(1))
+  assert.equal(tumbleTiming(null, 0), null)
 })
 
 test('dice paid for a card are spent', () => {

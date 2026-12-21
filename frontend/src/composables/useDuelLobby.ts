@@ -9,6 +9,8 @@ import type {
   DuelListResponse,
   DuelSummary,
   DuelStatsBucket,
+  DuelView,
+  MatchFormat,
   RulesVariant,
   UserDeckRecord,
 } from '@/types/cards'
@@ -18,6 +20,7 @@ export type OpponentDeckMode = CreateDuelPayload['opponent_deck_mode']
 
 export interface DuelSetup {
   variant: RulesVariant
+  matchFormat: MatchFormat['id']
   playerCharacterId: string
   playerDeckId: string
   opponentCharacterId: string
@@ -43,6 +46,8 @@ export interface DuelLobby {
   /** Null when the opponent draws a random starter deck. */
   opponentDeck: ComputedRef<UserDeckRecord | null>
   record: ComputedRef<DuelStatsBucket | null>
+  /** Why the decks may not meet in the chosen format; empty when they may. */
+  formatProblem: ComputedRef<string>
   ready: ComputedRef<boolean>
   load: () => Promise<void>
   preselectDeck: (deckId: string | undefined) => void
@@ -50,9 +55,9 @@ export interface DuelLobby {
   payload: (dice: string[], fighterRemarks: boolean) => CreateDuelPayload
 }
 
-/** The same duel again: both characters, decks and the opponent's skill and style stay. */
+/** The same duel again: both characters, decks, the arena and the opponent's skill and style stay. */
 export function rematchPayload(
-  duel: DuelSummary,
+  duel: DuelSummary & Pick<DuelView, 'arena'>,
   dice: string[],
   fighterRemarks: boolean,
 ): CreateDuelPayload {
@@ -67,6 +72,7 @@ export function rematchPayload(
     variant: duel.variant,
     dice,
     fighter_remarks: fighterRemarks,
+    arena_id: duel.arena?.id ?? null,
   }
 }
 
@@ -81,6 +87,7 @@ export function useDuelLobby(): DuelLobby {
   const characters = ref<LibraryCharacter[]>([])
   const setup = reactive<DuelSetup>({
     variant: 'quick',
+    matchFormat: 'open',
     playerCharacterId: '',
     playerDeckId: '',
     opponentCharacterId: '',
@@ -108,7 +115,21 @@ export function useDuelLobby(): DuelLobby {
     setup.opponentDeckMode === 'random' ? null : deck(setup.opponentDeckId),
   )
   const record = computed(() => duels.value?.stats.by_opponent[setup.opponentCharacterId] ?? null)
-  const ready = computed(() => Boolean(player.value && opponent.value && playerDeck.value))
+  const formatProblem = computed(() => {
+    const maxGap = duels.value?.match_formats.find((entry) => entry.id === setup.matchFormat)?.max_power_gap
+    if (maxGap == null || !playerDeck.value) return ''
+    const power = playerDeck.value.validation.power
+    const fits = (rival: UserDeckRecord): boolean => Math.abs(rival.validation.power - power) <= maxGap
+    if (!opponentDeck.value) {
+      const anyFits = starterDecks.value.some((entry) => entry.variant === setup.variant && fits(entry))
+      return anyFits ? '' : `No starter deck is within ${maxGap} of your deck's power of ${power}.`
+    }
+    if (fits(opponentDeck.value)) return ''
+    return `Power ${power} against ${opponentDeck.value.validation.power}: at most ${maxGap} apart in this format.`
+  })
+  const ready = computed(() =>
+    Boolean(player.value && opponent.value && playerDeck.value && !formatProblem.value),
+  )
 
   function chooseOpponentDeck(deckId: string | null): void {
     const chosen = deckId ? deck(deckId) : null
@@ -180,6 +201,7 @@ export function useDuelLobby(): DuelLobby {
       skill: setup.skill,
       style: setup.style,
       variant: setup.variant,
+      match_format: setup.matchFormat,
       dice,
       fighter_remarks: fighterRemarks,
     }
@@ -197,6 +219,7 @@ export function useDuelLobby(): DuelLobby {
     playerDeck,
     opponentDeck,
     record,
+    formatProblem,
     ready,
     load,
     preselectDeck,

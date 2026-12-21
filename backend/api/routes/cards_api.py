@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes import (
+    cards_arenas_api,
     cards_art_draft_api,
     cards_designer_api,
     cards_library_api,
@@ -47,6 +48,7 @@ router = APIRouter(
     dependencies=[Depends(require_talewyrd_enabled)],
 )
 # Fixed paths first, before /cards/{card_id}/...
+router.include_router(cards_arenas_api.router)
 router.include_router(cards_transfer_api.router)
 router.include_router(cards_library_api.router)
 router.include_router(cards_designer_api.router)

@@ -20,6 +20,7 @@ from backend.engine.cards.packages.plan import (
     deck_entries,
 )
 from backend.engine.cards.packages.schema import PackageError
+from backend.engine.cards.power import PowerRating
 from backend.engine.cards.rules_text import evaluate_card_budget
 from backend.engine.cards.validation import validate_deck
 
@@ -59,7 +60,7 @@ def _card(item: PlannedCard) -> dict[str, Any]:
         "card_id": card.id,
         "definition": card.model_dump(mode="json"),
         "thumbnail": _thumbnail(item.loaded.image, f"Card {card.id}"),
-        "over_budget": evaluate_card_budget(card).over_budget,
+        "overpowered": evaluate_card_budget(card).rating is PowerRating.OVERPOWERED,
     }
 
 
@@ -114,7 +115,7 @@ def needs_answer(preview: dict[str, Any]) -> bool:
     ]
     return bool(preview["warnings"]) or any(
         len(item["options"]) > 1
-        or item.get("over_budget", False)
+        or item.get("overpowered", False)
         or not item.get("validation", {"valid": True})["valid"]
         for item in changing
     )

@@ -14,8 +14,10 @@ export interface DuelPreferences {
   fighterTts: Ref<boolean>
   /** Preset ids of the dice both sides roll; empty = the server's default set. */
   dice: Ref<string[]>
-  /** Design of the duel arena. */
+  /** Design of a duel without an own arena. */
   arenaStyle: Ref<SkinId>
+  /** The own arena new duels are played in; empty = the plain design `arenaStyle`. */
+  arenaId: Ref<string>
 }
 
 function read(key: string): string | null {
@@ -61,6 +63,8 @@ export function useDuelPreferences(): DuelPreferences {
   const storedStyle = read('arena_style')
   const arenaStyle = ref<SkinId>(isSkinId(storedStyle) ? storedStyle : 'classic')
   watch(arenaStyle, (id) => write('arena_style', id))
+  const arenaId = ref(read('arena_id') ?? '')
+  watch(arenaId, (id) => write('arena_id', id))
   return {
     fast: storedSwitch('fast'),
     autoTts,
@@ -68,5 +72,6 @@ export function useDuelPreferences(): DuelPreferences {
     fighterTts: storedSwitch('fighter_tts', true),
     dice,
     arenaStyle,
+    arenaId,
   }
 }

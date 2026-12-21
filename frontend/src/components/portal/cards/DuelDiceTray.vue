@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, h, type Component } from 'vue'
 import { Flame, Sparkles, Swords } from 'lucide-vue-next'
-import type { DieUse, LoggedDice, LoggedDie } from '@/utils/duelDice'
+import { tumbleTiming, type DiceRoll, type DieUse, type LoggedDice, type LoggedDie } from '@/utils/duelDice'
 import MiniDie from '@/components/game/immersive/dice/MiniDie.vue'
 import DuelDieFace from './DuelDieFace.vue'
 
@@ -25,8 +25,10 @@ const props = withDefaults(
     sacrificed?: number[]
     /** The dice that can pay for the current move; null while none are asked for. */
     choosable?: number[] | null
+    /** The dice that tumble right now. */
+    rolling?: DiceRoll | null
   }>(),
-  { selectable: false, selectedIndex: null, sacrificed: () => [], choosable: null },
+  { selectable: false, selectedIndex: null, sacrificed: () => [], choosable: null, rolling: null },
 )
 
 const emit = defineEmits<{ select: [index: number] }>()
@@ -69,6 +71,7 @@ function stateClass(die: LoggedDie, index: number): Record<string, boolean> {
   const asked = props.choosable !== null
   const fits = Boolean(props.choosable?.includes(index))
   return {
+    'is-rolling': tumbleTiming(props.rolling, index) !== null,
     'is-spent': Boolean(die.use) || props.dice.turnOver,
     'is-sacrificed': props.sacrificed.includes(index),
     'is-selected': props.selectedIndex === index,
@@ -93,6 +96,7 @@ function stateClass(die: LoggedDie, index: number): Record<string, boolean> {
       :type="canSelect(die) ? 'button' : undefined"
       class="tw-duel-die relative flex items-center justify-center transition-colors"
       :class="stateClass(die, index)"
+      :style="tumbleTiming(rolling, index) ?? undefined"
       :aria-pressed="canSelect(die) ? selectedIndex === index || sacrificed.includes(index) : undefined"
       @click="canSelect(die) && emit('select', index)"
     >

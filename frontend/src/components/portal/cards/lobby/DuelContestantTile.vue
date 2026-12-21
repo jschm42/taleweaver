@@ -95,7 +95,7 @@ watch(
           <component :is="deck ? Layers : Shuffle" class="h-5 w-5" aria-hidden="true" />
         </span>
         <span class="min-w-0 flex-1">
-          <span class="block text-xs text-slate-400">Deck</span>
+          <span class="block text-xs text-slate-400">Deck<template v-if="deck">, power {{ deck.validation.power }}</template></span>
           <span class="block truncate text-sm font-bold text-white">{{ deck?.name ?? 'Random starter deck' }}</span>
         </span>
         <span class="shrink-0 text-xs font-semibold text-amber-200">Change</span>

@@ -595,4 +595,5 @@ sources = [
     "backend/api/routes/deck_art_api.py",
     "backend/api/routes/deck_cover_api.py",
     "backend/api/routes/duels_api.py",
+    "backend/api/routes/duel_decks.py",
 ]

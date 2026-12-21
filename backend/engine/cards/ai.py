@@ -24,7 +24,7 @@ from backend.engine.cards.state import DuelAction, FighterInstance, MatchState
 
 MAX_ACTIONS_PER_TURN = 25
 _BEAM_WIDTH = 5
-_LIKELY_DIE_BONUS = 2
+_LIKELY_DIE_BONUS = 1
 # The opponent may go elsewhere or remove the fighter by other means.
 _BLOCK_TRUST = 0.7
 

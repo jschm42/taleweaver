@@ -226,6 +226,17 @@
   );
 }
 
+/* An own background (utils/arenaFloor.ts) covers the floor, so the halves are tinted lighter. */
+.tw-duel-floor.has-image {
+  --duel-red: 0.32;
+
+  background: var(--duel-image) center / cover no-repeat, var(--duel-floor);
+}
+
+.tw-duel-floor.has-image::before {
+  opacity: 0.75;
+}
+
 /* Darkens the edges, so the board's texts keep their contrast on every floor. */
 .tw-duel-floor::after {
   content: '';
@@ -432,6 +443,25 @@ button.tw-duel-die:hover {
 .tw-duel-tray .tw-duel-die.is-choosable:not(.is-sacrificed) {
   border-color: var(--duel-gold);
   box-shadow: 0 0 10px 2px var(--duel-gold);
+}
+
+/* A rolled die tumbles in its own place; the timing comes from the board's speed. */
+.tw-duel-tray .is-rolling > :is(.tw-die, .tw-duel-star) {
+  animation: tw-duel-die-tumble var(--duel-roll-time) var(--duel-roll-delay) cubic-bezier(0.25, 0.7, 0.4, 1) both;
+}
+
+@keyframes tw-duel-die-tumble {
+  0% { opacity: 0; transform: translateY(-45%) rotate(-400deg) scale(0.4); }
+  25% { opacity: 1; }
+  65% { transform: translateY(0) rotate(-40deg) scale(1.2); }
+  85% { transform: rotate(8deg) scale(0.95); }
+  100% { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-duel-tray .is-rolling > :is(.tw-die, .tw-duel-star) {
+    animation: none;
+  }
 }
 
 .tw-duel-tray .tw-duel-die.is-unfit {

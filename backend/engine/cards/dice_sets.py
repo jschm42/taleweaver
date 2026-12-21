@@ -14,16 +14,11 @@ from backend.engine.cards.models import (
     standard_die,
 )
 
+# Six-sided only: the die conditions of the cards are made for faces 1 to 6.
 DICE_PRESETS: Final[list[DieDefinition]] = [
     standard_die(6, "STD_D6"),
     DieDefinition(id="WEIGHTED_D6", name="Weighted d6", sides=6, faces=[2, 3, 4, 5, 6, 6]),
     DieDefinition(id="STAR_D6", name="Star d6", sides=6, faces=[1, 2, 3, 4, 5, "STAR"]),
-    DieDefinition(id="SWIFT_D4", name="Swift d4", sides=4, faces=[1, 2, 3, "STAR"]),
-    standard_die(8, "HEAVY_D8"),
-    DieDefinition(
-        id="FATE_D10", name="Fate d10", sides=10, faces=[1, 2, 3, 4, 5, 6, 7, 8, 9, "STAR"]
-    ),
-    standard_die(12, "TITAN_D12"),
 ]
 _PRESETS_BY_ID: Final = {die.id: die for die in DICE_PRESETS}
 
@@ -40,8 +35,6 @@ DICE_SETS: Final[list[DiceSet]] = [
     # First = default. It holds a star, so cards that react to stars work in every duel.
     DiceSet(id="CLASSIC", name="Classic", dice=["STD_D6", "STD_D6", "STAR_D6"]),
     DiceSet(id="PLAIN", name="Plain", dice=["STD_D6", "STD_D6", "STD_D6"]),
-    DiceSet(id="HEAVY", name="Heavy", dice=["STD_D6", "WEIGHTED_D6", "HEAVY_D8"]),
-    DiceSet(id="FATE", name="Fate", dice=["SWIFT_D4", "STD_D6", "STAR_D6", "FATE_D10"]),
 ]
 DEFAULT_DICE: Final[tuple[str, ...]] = tuple(DICE_SETS[0].dice)
 

@@ -24,6 +24,7 @@ import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSpinner from '@/components/ui/UiSpinner.vue'
 import CardTile from '@/components/cards/CardTile.vue'
+import PowerBadge from '@/components/cards/PowerBadge.vue'
 import CardFilterBar from '@/components/cards/CardFilterBar.vue'
 import CardDetailModal from '@/components/cards/CardDetailModal.vue'
 import CardDesignerModal from '@/components/cards/CardDesignerModal.vue'
@@ -396,6 +397,9 @@ watch(
                 <th class="px-3 py-2.5">
                   <UiButton variant="ghost" size="sm" :icon="ArrowUpDown" @click="toggleSort('rarity')">Rarity</UiButton>
                 </th>
+                <th class="px-3 py-2.5">
+                  <UiButton variant="ghost" size="sm" :icon="ArrowUpDown" @click="toggleSort('power')">Power</UiButton>
+                </th>
                 <th class="px-3 py-2.5">Decks</th>
               </tr>
             </thead>
@@ -415,6 +419,7 @@ watch(
                 <td class="px-3 py-2.5 wb-hint text-wb-text">{{ item.definition.kind === 'FIGHTER' ? item.definition.might : '-' }}</td>
                 <td class="px-3 py-2.5 wb-hint text-wb-text">{{ item.definition.kind === 'FIGHTER' ? item.definition.endurance : '-' }}</td>
                 <td class="px-3 py-2.5"><UiBadge tone="neutral">{{ item.definition.rarity }}</UiBadge></td>
+                <td class="px-3 py-2.5"><PowerBadge :power="item.budget.power" /></td>
                 <td class="px-3 py-2.5 wb-hint text-wb-muted">{{ item.used_in_decks.length }}</td>
               </tr>
             </tbody>

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import random
-
 from backend.engine.cards.models import (
     DeckDefinition,
     DeckEntry,
@@ -218,10 +216,3 @@ STARTER_DECKS: dict[str, DeckDefinition] = {
         ),
     ),
 }
-
-
-def random_fitting_starter(variant: RulesVariant, seed: int) -> DeckDefinition:
-    """Return a deterministic starter deck matching ``variant``."""
-    matching = [d for d in STARTER_DECKS.values() if d.variant is variant]
-    rng = random.Random(seed)
-    return rng.choice(matching).model_copy(deep=True)

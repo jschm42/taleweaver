@@ -54,12 +54,6 @@ export interface TalewyrdBoardSnapshot {
   attackDieHighlight: boolean
 }
 
-export interface RolledDieSummary {
-  sides: number
-  raw_value: number | 'STAR'
-  is_star: boolean
-}
-
 export function formatShortKeyword(raw: string): string {
   const [name, value] = raw.split(':', 2)
   const word = name.charAt(0).toUpperCase() + name.slice(1).toLowerCase()

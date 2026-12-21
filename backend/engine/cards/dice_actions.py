@@ -25,6 +25,9 @@ from backend.engine.cards.models import (
 from backend.engine.cards.state import DuelAction, FighterInstance, MatchState, RolledDie
 from backend.engine.cards.targeting import aimed_moves
 
+# From this value on an attack die adds 2 damage instead of 1 (mirrored in duelDice.ts).
+HIGH_ATTACK_ROLL = 5
+
 
 def roll_one(state: MatchState, die: DieDefinition) -> RolledDie:
     face = next_rng(state).choice(die.faces)
@@ -51,10 +54,11 @@ def resolve_star(die: RolledDie, star_value: Optional[int]) -> int:
 
 
 def attack_die_bonus(fighter: FighterInstance, dice: list[RolledDie]) -> int:
-    """Damage the planned attack die adds: half the roll, rounded up; Lucky adds one more."""
+    """Damage the planned attack die adds: 1, or 2 for a high roll; Lucky adds one more."""
     if fighter.attack_die_index is None:
         return 0
-    bonus = (dice[fighter.attack_die_index].effective_value() + 1) // 2
+    is_high = dice[fighter.attack_die_index].effective_value() >= HIGH_ATTACK_ROLL
+    bonus = 2 if is_high else 1
     return bonus + 1 if has_keyword(fighter.keywords, Keyword.LUCKY) else bonus
 
 

@@ -5,11 +5,9 @@ import type { CardRarity, DuelLogEntry, DuelSide } from '@/types/cards'
 import { attackDieBonus } from '@/utils/duelDice'
 import { remarkSpeaker, type DuelSpeaker } from '@/utils/duelSpeech'
 import type { TalewyrdBoardRenderer } from './TalewyrdBoardRenderer'
-import { formatShortKeyword, type RolledDieSummary } from './types'
+import { formatShortKeyword } from './types'
 
 const GHOST_HOLD_MS = 350
-/** Rolls tumble over this path, the middle of the rolling side's half. */
-const MIDDLE_PATH = 1
 const NUM_PATHS = 3
 
 /** A fighter card that speaks; without one the opponent does. */
@@ -34,6 +32,8 @@ export class TalewyrdEventPlayer {
     private readonly playBanterSfx: () => boolean = () => true,
     /** Shows a card the opponent played until it has been read. */
     private readonly revealTrick: (cardId: string) => Promise<void> = async () => {},
+    /** Tumbles these dice of a side in its tray. */
+    private readonly rollDice: (side: DuelSide, indices: number[]) => Promise<void> = async () => {},
   ) {
     this.handlers = {
       start: () => this.onStart(),
@@ -91,34 +91,22 @@ export class TalewyrdEventPlayer {
   }
 
   private async onRoll(e: DuelLogEntry): Promise<void> {
-    const s = this.side(e.meta.side)
-    const dice = (e.meta.dice as RolledDieSummary[] | undefined) ?? []
+    const dice = (e.meta.dice as { is_star: boolean }[] | undefined) ?? []
     if (!dice.length) return
-    this.sounds.play('dice_roll')
-    await this.renderer.diceOverlay.playRoll(
-      this.renderer.slotCenter(s, MIDDLE_PATH),
-      dice,
-      s === 'player' ? COLORS.player : COLORS.enemy,
-    )
-    if (dice.some((d) => d.is_star)) {
-      this.sounds.play('buff')
-      await this.renderer.effects.floatText(this.renderer.slotCenter(s, MIDDLE_PATH), '★ STAR!', COLORS.gold, 30)
-    }
+    await this.tumble(this.side(e.meta.side), dice.map((_, index) => index), dice.some((die) => die.is_star))
   }
 
   private async onReroll(e: DuelLogEntry): Promise<void> {
-    const s = this.side(e.meta.side)
-    const die: RolledDieSummary = {
-      sides: Number(e.meta.sides || 6),
-      raw_value: (e.meta.value as number | 'STAR') ?? 1,
-      is_star: Boolean(e.meta.is_star),
-    }
+    await this.tumble(this.side(e.meta.side), [Number(e.meta.die_index)], Boolean(e.meta.is_star))
+  }
+
+  /** The dice roll where they lie, beside the portrait of their side. */
+  private async tumble(side: DuelSide, indices: number[], hasStar: boolean): Promise<void> {
     this.sounds.play('dice_roll')
-    await this.renderer.diceOverlay.playRoll(
-      this.renderer.slotCenter(s, MIDDLE_PATH),
-      [die],
-      s === 'player' ? COLORS.player : COLORS.enemy,
-    )
+    await this.rollDice(side, indices)
+    if (!hasStar) return
+    this.sounds.play('buff')
+    await this.renderer.effects.floatText(this.renderer.diceCenter(side), '★ STAR!', COLORS.gold, 20)
   }
 
   private async onPlay(e: DuelLogEntry): Promise<void> {

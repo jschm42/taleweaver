@@ -333,24 +333,24 @@ function optionalNumber(raw: string | number | null): number | null {
               @update:model-value="(val) => patchAbility(idx, { dice_cost: Number(val ?? 1) })"
             />
           </UiField>
-          <UiField v-if="ab.trigger !== 'ON_SACRIFICE'" label="Die min (1-12)">
+          <UiField v-if="ab.trigger !== 'ON_SACRIFICE'" label="Die min (1-6)">
             <UiInput
               :model-value="ab.die_min ?? null"
               type="number"
               min="1"
-              max="12"
+              max="6"
               placeholder="Optional"
               size="sm"
               :disabled="disabled"
               @update:model-value="(val) => patchAbility(idx, { die_min: optionalNumber(val) })"
             />
           </UiField>
-          <UiField v-if="ab.trigger !== 'ON_SACRIFICE'" label="Die exact (1-12)">
+          <UiField v-if="ab.trigger !== 'ON_SACRIFICE'" label="Die exact (1-6)">
             <UiInput
               :model-value="ab.die_exact ?? null"
               type="number"
               min="1"
-              max="12"
+              max="6"
               placeholder="Optional"
               size="sm"
               :disabled="disabled"

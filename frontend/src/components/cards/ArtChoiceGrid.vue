@@ -10,13 +10,13 @@ export interface ArtChoice {
   removable?: boolean
 }
 
-/** 2:3 images to pick one from; drafts can be deleted. */
-defineProps<{ choices: ArtChoice[]; selected: string | null; disabled?: boolean }>()
+/** Images (2:3, or 16:9 when `wide`) to pick one from; drafts can be deleted. */
+defineProps<{ choices: ArtChoice[]; selected: string | null; disabled?: boolean; wide?: boolean }>()
 const emit = defineEmits<{ select: [id: string]; remove: [id: string] }>()
 </script>
 
 <template>
-  <ul class="grid grid-cols-3 sm:grid-cols-5 gap-3">
+  <ul class="grid gap-3" :class="wide ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-3 sm:grid-cols-5'">
     <li v-for="choice in choices" :key="choice.id" class="space-y-1">
       <button
         type="button"
@@ -27,7 +27,13 @@ const emit = defineEmits<{ select: [id: string]; remove: [id: string] }>()
         :disabled="disabled"
         @click="emit('select', choice.id)"
       >
-        <img :src="getImageUrl(choice.url)" alt="" loading="lazy" class="aspect-[2/3] w-full object-cover" />
+        <img
+          :src="getImageUrl(choice.url)"
+          alt=""
+          loading="lazy"
+          class="w-full object-cover"
+          :class="wide ? 'aspect-video' : 'aspect-[2/3]'"
+        />
       </button>
       <div class="flex h-8 items-center justify-between gap-1">
         <span class="wb-hint truncate">{{ choice.label }}</span>

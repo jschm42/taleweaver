@@ -22,7 +22,7 @@ const deck = (id, variant, extra = {}) => ({
   name: id,
   variant,
   is_starter: false,
-  validation: { valid: true },
+  validation: { valid: true, power: 100 },
   ...extra,
 })
 const server = {}
@@ -38,7 +38,13 @@ const { rematchPayload, useDuelLobby } = await import(file.href)
 
 beforeEach(() => {
   server.errors = []
-  server.duels = { stats: { by_opponent: { rival: { name: 'Rival', wins: 2, losses: 1 } } } }
+  server.duels = {
+    match_formats: [
+      { id: 'open', max_power_gap: null },
+      { id: 'balanced', max_power_gap: 10 },
+    ],
+    stats: { by_opponent: { rival: { name: 'Rival', wins: 2, losses: 1 } } },
+  }
   server.decks = [deck('mine', 'quick'), deck('broken', 'quick', { validation: { valid: false } }), deck('big', 'standard')]
   server.starters = [
     deck('starter-q', 'quick', { is_starter: true }),
@@ -85,6 +91,23 @@ test('a chosen deck names its kind and can become the favourite', async () => {
   assert.equal(lobby.payload([], false).save_favorite_deck, false)
 })
 
+test('a balanced match needs decks of similar power', async () => {
+  server.decks.push(deck('monster', 'quick', { validation: { valid: true, power: 140 } }))
+  const lobby = useDuelLobby()
+  await lobby.load()
+  lobby.chooseOpponentDeck('monster')
+  assert.ok(lobby.ready.value)
+  lobby.setup.matchFormat = 'balanced'
+  assert.match(lobby.formatProblem.value, /100 against 140/)
+  assert.equal(lobby.ready.value, false)
+  lobby.chooseOpponentDeck('starter-q')
+  assert.ok(lobby.ready.value)
+  assert.equal(lobby.payload([], false).match_format, 'balanced')
+  lobby.setup.playerDeckId = 'monster'
+  lobby.chooseOpponentDeck(null)
+  assert.match(lobby.formatProblem.value, /No starter deck/)
+})
+
 test('changing the match swaps decks that no longer fit', async () => {
   const lobby = useDuelLobby()
   await lobby.load()
@@ -115,8 +138,9 @@ test('a rematch repeats the duel, whatever the lobby shows', () => {
     opponent_deck_id: 'starter-s',
     opponent_skill: 'master',
     opponent_style: 'playful',
+    arena: { id: 'harbor' },
   }
-  const payload = rematchPayload(played, ['d6', 'd6', 'd8'], true)
+  const payload = rematchPayload(played, ['d6', 'd6', 'star'], true)
   assert.equal(payload.player_character_id, 'fan')
   assert.equal(payload.opponent_character_id, 'hero')
   assert.equal(payload.opponent_deck_mode, 'deck')
@@ -124,6 +148,8 @@ test('a rematch repeats the duel, whatever the lobby shows', () => {
   assert.equal(payload.variant, 'standard')
   assert.equal(payload.skill, 'master')
   assert.equal(payload.fighter_remarks, true)
+  assert.equal(payload.arena_id, 'harbor')
+  assert.equal(rematchPayload({ ...played, arena: null }, [], true).arena_id, null)
 })
 
 test('without characters no duel can start, and a failed load is reported', async () => {

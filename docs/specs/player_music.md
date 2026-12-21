@@ -146,6 +146,9 @@ toast names the playlist and its situation counts as having none: a fight falls 
 when the active music is changed. Mute, volume and the profile's *Music* switch (`store/musicPolicy.ts`)
 apply as for all background music.
 
+Talewyrd duels do not use the active music: a duel plays the track or playlist of its arena
+([Talewyrd, Arenas](talewyrd_card_game.md#arenas)).
+
 ## 5. Frontend
 
 * "My music" (`/music`, `views/MusicLibraryView.vue`, `components/music/`), opened from the portal

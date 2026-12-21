@@ -9,11 +9,12 @@ const transpile = (util, name) => {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   }).outputText
   const file = new URL(`./${name}`, import.meta.url)
-  writeFileSync(file, js.replace('@/utils/cardGlossary', './__temp_rulesGlossary.mjs').replace('@/utils/discardScaling', './__temp_rulesScaling.mjs'))
+  writeFileSync(file, js.replace('@/utils/cardGlossary', './__temp_rulesGlossary.mjs').replace('@/utils/discardScaling', './__temp_rulesScaling.mjs').replace('@/utils/cardPower', './__temp_rulesPower.mjs'))
   after(() => { try { unlinkSync(file) } catch { /* best-effort cleanup */ } })
   return file
 }
 transpile('discardScaling', '__temp_rulesScaling.mjs')
+transpile('cardPower', '__temp_rulesPower.mjs')
 transpile('cardGlossary', '__temp_rulesGlossary.mjs')
 const tempFile = transpile('cardRulesClient', '__temp_cardRulesClient.mjs')
 const { renderCardRulesText, targetOptions, evaluateCardBudget } = await import(tempFile.href)
@@ -56,7 +57,7 @@ test('renderCardRulesText matches backend formatting for fighters, tricks, and s
   assert.equal(sealText, 'Lasts 3 turns. When played: grant Spark 1 to an allied fighter.')
 })
 
-test('evaluateCardBudget mirrors backend point formula and flags over-budget cards', () => {
+test('evaluateCardBudget mirrors the points and power of the backend', () => {
   const normal = evaluateCardBudget({
     kind: 'FIGHTER',
     cost: 2,
@@ -68,7 +69,8 @@ test('evaluateCardBudget mirrors backend point formula and flags over-budget car
   })
   assert.equal(normal.budget, 9)
   assert.equal(normal.used, 7.3)
-  assert.equal(normal.over_budget, false)
+  assert.equal(normal.power, 114)
+  assert.equal(normal.rating, 'FAIR')
 
   const legend = evaluateCardBudget({
     kind: 'TRICK',
@@ -83,7 +85,7 @@ test('evaluateCardBudget mirrors backend point formula and flags over-budget car
   })
   assert.equal(legend.budget, 7)
   assert.equal(legend.used, 7.92)
-  assert.equal(legend.over_budget, true)
+  assert.equal(legend.rating, 'OVERPOWERED')
 })
 
 test('a dice price is named first and raises the budget', () => {

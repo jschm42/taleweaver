@@ -15,6 +15,7 @@ import UiSection from '@/components/ui/UiSection.vue'
 import CardAbilityBadge from '@/components/cards/CardAbilityBadge.vue'
 import CardAbilityTag from '@/components/cards/CardAbilityTag.vue'
 import CardTile from '@/components/cards/CardTile.vue'
+import PowerBadge from '@/components/cards/PowerBadge.vue'
 import LibraryUpdateNotice from '@/components/cards/library/LibraryUpdateNotice.vue'
 
 const props = defineProps<{
@@ -135,9 +136,7 @@ async function deleteCurrentCard(): Promise<void> {
               Author: {{ item.definition.author }}
             </UiBadge>
             <UiBadge v-if="item.readonly" tone="info">Read-only base card</UiBadge>
-            <UiBadge :tone="item.budget.over_budget ? 'warn' : 'accent'">
-              Budget: {{ item.budget.used }} / {{ item.budget.budget }}
-            </UiBadge>
+            <PowerBadge :power="item.budget.power" verbose />
           </div>
           <p v-if="item.definition.copyright" class="wb-hint text-wb-muted mt-2">
             {{ item.definition.copyright }}

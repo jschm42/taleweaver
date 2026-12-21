@@ -4,7 +4,7 @@ import { CombatSounds } from '@/components/game/combat/combatSounds'
 import { useTrickReveal } from '@/composables/useTrickReveal'
 import { audioService } from '@/services/audioService'
 import { configState } from '@/store/config'
-import { attackDieBonus } from '@/utils/duelDice'
+import { attackDieBonus, rollTime, type DiceRoll } from '@/utils/duelDice'
 import { openingEvents } from '@/utils/duelOpening'
 import { canAttackOnPath } from '@/utils/duelActions'
 import { parseBanterDisplay } from '@/utils/banterDisplay'
@@ -19,6 +19,8 @@ import { TalewyrdEventPlayer, type FighterSpeaker } from './TalewyrdEventPlayer'
 import type { BoardTarget, TalewyrdBoardSnapshot, TalewyrdFighterData } from './types'
 
 const EVENT_TIMEOUT_MS = 9000
+/** The last rolled die rests this long before the duel goes on. */
+const ROLL_REST_MS = 300
 
 const props = defineProps<{
   duel: DuelView
@@ -46,6 +48,7 @@ const failed = ref(false)
 const bubble = ref<{ name: string; tags: string[]; line: string; x: number; y: number } | null>(null)
 const diceBoxes = ref<BoardLayout['dice'] | null>(null)
 const sealBoxes = ref<BoardLayout['seals'] | null>(null)
+const rolling = ref<Record<DuelSide, DiceRoll | null>>({ player: null, opponent: null })
 const piles = ref<ReturnType<typeof pileCorners> | null>(null)
 const sounds = new CombatSounds()
 const { card: trick, reveal, dismiss: dismissTrick } = useTrickReveal(() => Boolean(props.fast))
@@ -204,6 +207,19 @@ async function revealTrick(cardId: string): Promise<void> {
   if (card) await reveal(card)
 }
 
+/** Tumbles dice in the tray of their side, in step with the board's speed. */
+async function rollDice(side: DuelSide, indices: number[]): Promise<void> {
+  if (!renderer) return
+  const { tween } = renderer
+  if (!props.reducedMotion) rolling.value[side] = { indices, speed: tween.speed }
+  try {
+    await tween.wait(rollTime(indices.length))
+  } finally {
+    rolling.value[side] = null
+  }
+  await tween.wait(ROLL_REST_MS)
+}
+
 function applySpeed(): void {
   if (!renderer?.tween) return
   renderer.tween.speed = props.reducedMotion ? 6 : props.fast ? 3 : 1
@@ -312,6 +328,7 @@ onMounted(async () => {
     resolveCardMeta,
     () => !(props.autoTts && configState.isTtsEnabled),
     revealTrick,
+    rollDice,
   )
   ready = true
   applySpeed()
@@ -346,10 +363,10 @@ onBeforeUnmount(() => {
     <div ref="host" class="absolute inset-0" aria-label="Talewyrd PixiJS Arena" role="img" />
     <template v-if="diceBoxes">
       <div class="absolute pointer-events-none" :style="boxStyle(diceBoxes.opponent)">
-        <slot name="opponent-dice" :width="diceBoxes.opponent.w" :height="diceBoxes.opponent.h" />
+        <slot name="opponent-dice" :width="diceBoxes.opponent.w" :height="diceBoxes.opponent.h" :rolling="rolling.opponent" />
       </div>
       <div class="absolute z-[1] pointer-events-none" :style="boxStyle(diceBoxes.player)">
-        <slot name="player-dice" :width="diceBoxes.player.w" :height="diceBoxes.player.h" />
+        <slot name="player-dice" :width="diceBoxes.player.w" :height="diceBoxes.player.h" :rolling="rolling.player" />
       </div>
     </template>
     <template v-if="sealBoxes">
