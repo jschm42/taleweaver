@@ -374,6 +374,7 @@ tests = [
     "test_portability.py",
     "test_export_start_scene.py",
     "test_asset_naming.py",
+    "test_ai_provenance.py",
     "test_duplicate_media_reuse.py",
     "test_session_*.py",
     "test_player_sessions.py",

@@ -20,6 +20,7 @@ from PIL import Image
 from backend.core import prompts
 from backend.core.api_keys import resolve_api_key
 from backend.core.config import settings
+from backend.engine.media.ai_provenance import thumbnail_save_kwargs
 from backend.engine.media.asset_naming import (
     DEFAULT_IMAGE_FORMAT,
     asset_filename,
@@ -394,9 +395,10 @@ class MediaEngine:
             # Use to_thread for blocking PIL operations
             def _resize():
                 with Image.open(safe_filepath) as img:
+                    mark = thumbnail_save_kwargs(img)
                     img.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
                     img_to_save = img.convert("RGB") if img.mode in ("RGBA", "P") else img
-                    img_to_save.save(thumb_path, optimize=True, quality=80)
+                    img_to_save.save(thumb_path, optimize=True, quality=80, **mark)
                 return thumb_path
 
             return await asyncio.to_thread(_resize)

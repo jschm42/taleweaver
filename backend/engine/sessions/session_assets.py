@@ -134,10 +134,13 @@ def _render_thumbnail(image_path: str, thumb_path: str) -> None:
     try:
         from PIL import Image
 
+        from backend.engine.media.ai_provenance import thumbnail_save_kwargs
+
         with Image.open(image_path) as img:
+            mark = thumbnail_save_kwargs(img)
             img.thumbnail(_THUMBNAIL_SIZE, Image.Resampling.LANCZOS)
             output = img.convert("RGB") if img.mode in ("RGBA", "P") else img
-            output.save(thumb_path, optimize=True, quality=80)
+            output.save(thumb_path, optimize=True, quality=80, **mark)
     except Exception as exc:
         logger.warning("Could not generate thumbnail for session asset %s: %s", image_path, exc)
 
