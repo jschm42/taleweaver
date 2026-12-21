@@ -74,6 +74,22 @@ def test_npc_stat_columns_prefer_absolute_values_over_stored_columns():
     assert exported["stat_modifier_armor_class"] == 3
 
 
+def test_npc_stat_columns_ignore_non_positive_attribute_values_but_keep_zero_ac_offset():
+    # Act
+    cols = npc_stat_columns(
+        {
+            "stat_modifier_strength": 0,
+            "stat_modifier_dexterity": -2,
+            "stat_modifier_armor_class": 0,
+        }
+    )
+
+    # Assert
+    assert cols["stat_modifier_strength"] is None
+    assert cols["stat_modifier_dexterity"] is None
+    assert cols["stat_modifier_armor_class"] == 0
+
+
 def test_blueprint_main_attack_converter_reads_all_parts():
     # Act
     attack = main_attack(
@@ -337,3 +353,79 @@ def test_attack_event_carries_the_weapon_category_for_the_arena():
     assert ranged["category"] == "RANGED"
     assert default["category"] == "MELEE"
     assert junk["category"] == "MELEE"
+
+
+@pytest.mark.asyncio
+async def test_full_npc_combat_save_sequence_persists_all_fields(auth_client, setup_test_db):
+    # Arrange
+    template_id = await _seed_template()
+    legacy_id = "PSYCHOLOGICAL_DECONSTRUCTION"
+
+    # Act
+    profile_resp = await auth_client.put(
+        f"/api/adventures/{template_id}/editor/npc-profile",
+        json={
+            "npc_id": "TROLL",
+            "strength": 16,
+            "armor_class": 14,
+            "main_attack": LONGSWORD,
+        },
+    )
+    combat_resp = await auth_client.put(
+        f"/api/adventures/{template_id}/editor/npc-combat",
+        json={
+            "npc_id": "TROLL",
+            "attack_mode": "ATTACK_ON_SIGHT",
+            "special_chance": 60,
+            "combat_group": "BRUTES",
+            "assist_mode": "GROUP",
+        },
+    )
+    special_resp = await auth_client.put(
+        f"/api/adventures/{template_id}/editor/special-actions",
+        json={
+            "target_type": "npc",
+            "target_id": "TROLL",
+            "special_actions": [
+                {
+                    "id": legacy_id,
+                    "name": "Mind Break",
+                    "description": "Shakes resolve.",
+                    "action_type": "UTILITY",
+                    "category": "SOCIAL",
+                    "cost_type": "stamina",
+                    "cost": 10,
+                    "effects": [{"target": "target", "stat": "charisma", "amount": "-2"}],
+                }
+            ],
+        },
+    )
+    entity_resp = await auth_client.patch(
+        f"/api/adventures/{template_id}/editor/entity",
+        json={
+            "target_type": "npc",
+            "target_id": "TROLL",
+            "name": "Troll Chief",
+            "description": "Big and mean.",
+            "hp": 80,
+            "is_killable": True,
+        },
+    )
+    assets_resp = await auth_client.get(f"/api/adventures/{template_id}/editor/assets")
+
+    # Assert
+    assert profile_resp.status_code == 200
+    assert combat_resp.status_code == 200
+    assert special_resp.status_code == 200
+    assert entity_resp.status_code == 200
+    assert assets_resp.status_code == 200
+    npc = next(n for n in assets_resp.json()["npcs"] if n["id"] == "TROLL")
+    meta = npc["metadata_json"]
+    assert npc["name"] == "Troll Chief"
+    assert npc["stat_modifier_strength"] == 16
+    assert npc["stat_modifier_armor_class"] == 4
+    assert meta["main_attack"]["name"] == "Longsword"
+    assert meta["attack_mode"] == "ATTACK_ON_SIGHT"
+    assert meta["combat_group"] == "BRUTES"
+    assert meta["assist_mode"] == "GROUP"
+    assert meta["special_actions"][0]["id"] == legacy_id

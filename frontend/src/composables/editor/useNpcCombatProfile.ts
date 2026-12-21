@@ -53,7 +53,10 @@ export function emptyAttack(): WeaponConfig {
 }
 
 function statValue(value: number | null | undefined): number {
-  return typeof value === 'number' ? value : 10
+  if (typeof value === 'number' && Number.isInteger(value) && value >= STAT_RANGE.min && value <= STAT_RANGE.max) {
+    return value
+  }
+  return 10
 }
 
 function inRange(value: number, range: { min: number; max: number }): boolean {
@@ -78,11 +81,11 @@ export function useNpcCombatProfile(
     return {
       name: attackName.value.trim(),
       category: a.category,
-      damage_dice: a.damage_dice.replace(/\s/g, '').toLowerCase(),
+      damage_dice: String(a.damage_dice ?? '').replace(/\s/g, '').toLowerCase(),
       hit_stat: a.hit_stat ?? DEFAULT_WEAPON_HIT_STAT,
       cost_type: a.cost_type,
-      cost: Math.max(0, Number(a.cost_value) || 0),
-      effects: a.effects.map((e) => ({ ...e, amount: e.amount.replace(/\s/g, '') })),
+      cost: Math.min(999, Math.max(0, Math.trunc(Number(a.cost_value) || 0))),
+      effects: a.effects.map((e) => ({ ...e, amount: String(e.amount ?? '').replace(/\s/g, '') })),
     }
   }
 
@@ -98,7 +101,8 @@ export function useNpcCombatProfile(
       wisdom: statValue(source.stat_modifier_wisdom),
       charisma: statValue(source.stat_modifier_charisma),
     }
-    armorClass.value = BASE_AC + (source.stat_modifier_armor_class ?? 0)
+    const rawAc = BASE_AC + (source.stat_modifier_armor_class ?? 0)
+    armorClass.value = Math.min(AC_RANGE.max, Math.max(AC_RANGE.min, rawAc))
     const stored = source.metadata_json?.main_attack
     hasAttack.value = !!stored
     attackName.value = stored?.name ?? ''
@@ -140,8 +144,8 @@ export function useNpcCombatProfile(
     if (!inRange(Number(armorClass.value), AC_RANGE)) issues.push(`AC must be from ${AC_RANGE.min} to ${AC_RANGE.max}.`)
     if (!hasAttack.value) return issues
     if (!attackName.value.trim()) issues.push('The main attack needs a name.')
-    if (!DICE_PATTERN.test(attack.value.damage_dice.replace(/\s/g, ''))) issues.push('Damage must look like 1d8 or 2d6+1.')
-    if (attack.value.effects.some((e) => !AMOUNT_PATTERN.test(e.amount.replace(/\s/g, '')))) {
+    if (!DICE_PATTERN.test(String(attack.value.damage_dice ?? '').replace(/\s/g, ''))) issues.push('Damage must look like 1d8 or 2d6+1.')
+    if (attack.value.effects.some((e) => !AMOUNT_PATTERN.test(String(e.amount ?? '').replace(/\s/g, '')))) {
       issues.push('Effect amounts must look like -1d4, +2 or -3.')
     }
     return issues

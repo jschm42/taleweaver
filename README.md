@@ -202,7 +202,13 @@ Deploy frontend and backend in a unified container with persistent data storage:
 ```bash
 git clone https://github.com/jschm42/taleweaver.git
 cd taleweaver
-bash scripts/docker-setup.sh      # Windows: scripts\docker-setup.bat
+bash scripts/docker-setup.sh      # Windows PowerShell: .\scripts\docker-setup.ps1 (or scripts\docker-setup.bat)
+```
+
+To pull updates and rebuild the container later:
+
+```bash
+bash scripts/docker-update.sh     # Windows PowerShell: .\scripts\docker-update.ps1
 ```
 
 Persistent data (`taleweaver.db`, logs, custom assets, and downloaded adventures) is stored in `DOCKER_DATA_DIR` (default `./data-docker`).

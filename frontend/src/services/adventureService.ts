@@ -160,6 +160,7 @@ export const adventureService = {
   async fetchAdventure(adventureId: string): Promise<Adventure> {
     const res = await fetch(`${API_BASE}/adventures/${adventureId}`, {
       headers: authHeaders(false),
+      cache: 'no-store',
     })
     if (!res.ok) throw new Error('Failed to load adventure configuration.')
     return res.json()
@@ -168,6 +169,7 @@ export const adventureService = {
   async fetchDebugInfo(adventureId: string): Promise<DebugPayload> {
     const res = await fetch(`${API_BASE}/adventures/${adventureId}/editor/assets`, {
       headers: authHeaders(false),
+      cache: 'no-store',
     })
     if (!res.ok) {
       throw new Error('Failed to load world assets/debug data.')

@@ -121,6 +121,7 @@ export type EntityFormEmits = {
   (e: 'update:tab', tab: string): void
   (e: 'save', data: any): void
   (e: 'combat-saved'): void
+  (e: 'subforms-saved'): void
 }
 
 export function useEntityForm(props: EntityFormProps, emit: EntityFormEmits) {
