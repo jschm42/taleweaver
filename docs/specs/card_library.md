@@ -276,7 +276,8 @@ remembered per browser:
 ```
 
 - Packages and the decks in *My decks* are 2:3 tiles (`DeckTile.vue`): the cover fills the tile, and a
-  dark fade carries title, details and buttons, like on a card.
+  dark fade carries title, details and buttons, like on a card. A top and a side face, the edge of the lid and
+  a thumb notch hint at a deck box.
 - The search covers titles, teasers, authors and card names. *Kind* and *Rarity* find packages with at
   least one card that matches both.
 - **Details** show every card, credits, license and size, and for decks the cost curve and kind
