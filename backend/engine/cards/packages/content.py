@@ -7,6 +7,7 @@ import io
 import json
 import os
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Any, Optional
 
 from PIL import Image
@@ -22,6 +23,7 @@ from backend.engine.cards.packages.schema import (
     PackageManifest,
 )
 from backend.utils.image_files import local_image_file
+from backend.utils.path_security import data_url_to_local_path
 
 _EXT_BY_FORMAT = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp"}
 # Not part of what the author made: names on this server, and text the engine renders.
@@ -108,6 +110,16 @@ def stored_image(url: Optional[str], label: str) -> Optional[PackageImage]:
 
 def file_digest(url: Optional[str]) -> Optional[str]:
     """The digest of a stored image, comparable with ``PackageImage.digest``."""
+    path = data_url_to_local_path(url or "")
+    if not path or not os.path.isfile(path):
+        return None
+    stat = os.stat(path)
+    return _digest_of(str(url), stat.st_mtime_ns, stat.st_size)
+
+
+@lru_cache(maxsize=4096)
+def _digest_of(url: str, _modified: int, _size: int) -> Optional[str]:
+    """Collections are listed often; a file is only read again when it changed."""
     path = local_image_file(url)
     if not path:
         return None
@@ -123,13 +135,20 @@ def _hash(value: Any) -> str:
 def card_hash(card: CardDefinition, image_digest: Optional[str]) -> str:
     content = card.model_dump(mode="json", exclude=_HASH_EXCLUDE)
     # Younger than the first stored hashes: unset they must not change them.
-    if content.get("dice_price") is None:
-        content.pop("dice_price", None)
+    for key in ("dice_price", "based_on"):
+        if content.get(key) is None:
+            content.pop(key, None)
     for ability in content["abilities"]:
         for key in ("dice_cost", "per_discard"):
             if ability.get(key) is None:
                 ability.pop(key, None)
     return _hash([content, image_digest])
+
+
+def release_hash(package: LoadedPackage, deck_content: str) -> str:
+    """Everything a deck release contains: its own content, its cards and what it says."""
+    info = package.info.model_dump(mode="json", exclude={"origin_id", "release", "cover"})
+    return _hash([deck_content, sorted(item.content_hash for item in package.cards), info])
 
 
 def deck_hash(

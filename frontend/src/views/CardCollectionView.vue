@@ -456,11 +456,12 @@ watch(
         :item="editingItem"
         :style-options="styleOptions"
         @saved="onCardSaved"
+        @copy="duplicateAndEdit"
       />
 
       <CardLibraryModal v-model:open="libraryOpen" initial-tab="cards" :target="libraryTarget" @installed="loadAll" />
       <PackageImportModal v-model:open="importOpen" @imported="onImported" />
-      <PackageExportModal v-model:open="exportOpen" :cards="exportCards" />
+      <PackageExportModal v-model:open="exportOpen" :cards="exportCards" @exported="refreshCards" />
 
       <CardArtBatchModal
         v-model:open="artModalOpen"

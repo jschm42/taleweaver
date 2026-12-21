@@ -15,6 +15,7 @@ from backend.engine.cards.models import (
     MAX_EMBER,
     VALUED_KEYWORDS,
     AbilityBlock,
+    BasedOn,
     CardDefinition,
     CardKind,
     DicePrice,
@@ -51,6 +52,7 @@ class CardContent(BaseModel):
     version: str = Field(default="1.0", max_length=32)
     image_style: Optional[str] = Field(default=None, max_length=200)
     image_prompt: Optional[str] = Field(default=None, max_length=1500)
+    based_on: Optional[BasedOn] = None
 
 
 def normalize_keywords(raw_keywords: list[str]) -> list[str]:
@@ -135,6 +137,7 @@ def card_from_content(
         image_style=_text(content.image_style),
         image_url=image_url,
         image_prompt=_text(content.image_prompt),
+        based_on=content.based_on,
     )
     card.rules_text = render_rules_text(card)
     return card

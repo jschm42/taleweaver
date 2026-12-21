@@ -41,7 +41,7 @@ the game: [talewyrd_card_game.md](../../../docs/specs/talewyrd_card_game.md), se
    poetry run python scripts/card_workshop.py pack <source.json> --output <folder>
    ```
    The first run adds an `origin_id` to every entry of the source. Keep them: they make a later
-   version update installed cards that nobody changed, instead of adding copies. Raise `package.release` for an update.
+   version update installed cards instead of adding copies. Raise `package.release` for an update, and `version` of every changed card.
 8. **Deliver** in the way the user wants:
    - The user imports the file in **My decks** / **My cards** → Import.
    - `install` on a server, see below.
@@ -78,7 +78,7 @@ Unknown keys are errors, so typos do not disappear.
 used by the simulation), `image_style`, `cover` (picture) or `cover_card` (own card of the deck), and
 `cards` as `{"CARD_ID": count}` with own and base cards.
 
-Deck rules: 15 cards for `quick`, 30 for `standard`, at most 2 copies of a card, at most 1 legendary.
+Deck rules: 15 cards for `quick`, 30 for `standard`, at most 2 copies of a card (cards with the same rules count as one), at most 1 legendary.
 Decks carry **no dice**; those are chosen per duel and are the same for both sides.
 
 ### Ability blocks
@@ -170,7 +170,7 @@ poetry run python scripts/card_workshop.py install <file.deckz> --confirm --art 
 ```
 
 `--art` uses the server's image model and may cost money per picture: say how many pictures it will be
-before you start it. Never replace it with another image generator. Say also that drawn
-pictures count as a local change: a later version of the package then keeps the installed cards (or adds
-copies) instead of updating them. For cards that will get updates, export the deck from the app, unzip
-it and name its pictures as `image` in the source, so they are part of the package.
+before you start it. Never replace it with another image generator. Say also that pictures drawn after
+the install are personal: only that player sees them, updates keep working, and an export leaves them out.
+Pictures that belong to the package must be named as `image` in the source before packing. The player
+can also make an own copy of the cards in the app, which exports its pictures.

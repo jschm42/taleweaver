@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { AlertCircle, CheckCircle2, Download, Minus, Plus, Trash2 } from 'lucide-vue-next'
+import { AlertCircle, CheckCircle2, Copy, Download, Trash2 } from 'lucide-vue-next'
 import type {
   CardCatalogItem,
   DeckValidationResult,
@@ -9,23 +9,27 @@ import type {
 } from '@/types/cards'
 import { cardsService } from '@/services/cardsService'
 import { cloneValue, useDraft } from '@/composables/useDraft'
+import { useDeckCardEditor } from '@/composables/useDeckCardEditor'
 import { useToast } from '@/composables/useToast'
+import { sourceText } from '@/utils/cardProvenance'
 import { coverChoice, validCoverChoice } from '@/utils/deckCover'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiField from '@/components/ui/UiField.vue'
-import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
+import UiNotice from '@/components/ui/UiNotice.vue'
 import UiSaveBar from '@/components/ui/UiSaveBar.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiTextarea from '@/components/ui/UiTextarea.vue'
+import CardDesignerModal from '@/components/cards/CardDesignerModal.vue'
 import CardTile from '@/components/cards/CardTile.vue'
 import PowerBadge from '@/components/cards/PowerBadge.vue'
 import DeckArtPanel from '@/components/cards/DeckArtPanel.vue'
 import DeckCoverPanel from '@/components/cards/DeckCoverPanel.vue'
 import DeckCurveCharts from '@/components/cards/DeckCurveCharts.vue'
 import DeckDeleteModal from '@/components/cards/DeckDeleteModal.vue'
+import DeckListRow from '@/components/cards/DeckListRow.vue'
 
 const props = defineProps<{
   deck: UserDeckRecord
@@ -35,12 +39,17 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'saved', deck: UserDeckRecord): void
+  (e: 'copied', deck: UserDeckRecord): void
   (e: 'deleted', deckId: string): void
   (e: 'cardsUpdated'): void
   (e: 'export'): void
 }>()
 
 const deleteOpen = ref(false)
+const isCopying = ref(false)
+/** An installed original; its artwork style is only used for personal pictures and not saved. */
+const locked = computed(() => Boolean(props.deck.locked))
+const personalStyle = ref<string | null>(props.deck.image_style || null)
 const toast = useToast()
 
 const { draft, isDirty, changedCount, isSaving, reset, commit } = useDraft(() => ({
@@ -126,6 +135,7 @@ function copyCount(cardId: string): number {
 }
 
 function addCard(cardId: string): void {
+  if (locked.value) return
   const existing = draft.value.cards.find((e) => e.card_id === cardId)
   if (existing) {
     if (existing.count >= 2) {
@@ -148,6 +158,22 @@ function removeCard(cardId: string): void {
   }
 }
 
+const cardEditor = useDeckCardEditor((fromId, copy) => {
+  const entry = draft.value.cards.find((e) => e.card_id === fromId)
+  if (entry) entry.card_id = copy.id
+  emit('cardsUpdated')
+})
+
+function setArtStyle(style: string | null): void {
+  if (locked.value) personalStyle.value = style
+  else draft.value.image_style = style
+}
+
+function onCardEdited(): void {
+  emit('cardsUpdated')
+  scheduleValidation()
+}
+
 function onDragStart(event: DragEvent, cardId: string): void {
   event.dataTransfer?.setData('text/plain', cardId)
   isDraggingCard.value = true
@@ -161,6 +187,17 @@ function onDropCard(event: DragEvent): void {
   isDraggingCard.value = false
   const cardId = event.dataTransfer?.getData('text/plain')
   if (cardId) addCard(cardId)
+}
+
+async function copyDeck(): Promise<void> {
+  isCopying.value = true
+  try {
+    emit('copied', await cardsService.duplicateDeck(props.deck.id))
+  } catch (err: unknown) {
+    toast.error(err instanceof Error ? err.message : 'Failed to copy the deck.')
+  } finally {
+    isCopying.value = false
+  }
 }
 
 async function save(): Promise<void> {
@@ -189,9 +226,21 @@ async function save(): Promise<void> {
 
 <template>
   <div class="space-y-6">
+    <UiNotice v-if="locked" tone="info" title="This deck is an original">
+      It stays as its author released it. To change it, make a copy.
+      <template #action>
+        <UiButton variant="secondary" size="sm" :icon="Copy" :loading="isCopying" @click="copyDeck">
+          Make an own copy
+        </UiButton>
+      </template>
+    </UiNotice>
+
     <UiCard :title="draft.name || 'Untitled deck'">
       <template #actions>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <UiBadge v-if="locked" tone="info">Original</UiBadge>
+          <UiBadge v-if="deck.credits?.based_on">Based on {{ sourceText(deck.credits.based_on) }}</UiBadge>
+          <UiBadge v-if="deck.release">v{{ deck.release }}</UiBadge>
           <UiBadge :tone="liveValidation.valid ? 'accent' : 'warn'">
             {{ liveValidation.total_cards }} / {{ liveValidation.expected_cards }} cards
           </UiBadge>
@@ -212,18 +261,24 @@ async function save(): Promise<void> {
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <UiField label="Deck name">
-          <UiInput v-model="draft.name" placeholder="e.g. Ember Aggro" />
+          <UiInput v-model="draft.name" :disabled="locked" placeholder="e.g. Ember Aggro" />
         </UiField>
         <UiField label="Rules variant">
-          <UiSelect v-model="draft.variant" :options="VARIANT_OPTIONS" />
+          <UiSelect v-model="draft.variant" :disabled="locked" :options="VARIANT_OPTIONS" />
         </UiField>
         <UiField label="Description" class="md:col-span-2">
-          <UiTextarea v-model="draft.description" :rows="2" placeholder="Optional notes about the deck strategy." />
+          <UiTextarea
+            v-model="draft.description"
+            :rows="2"
+            :disabled="locked"
+            placeholder="Optional notes about the deck strategy."
+          />
         </UiField>
       </div>
     </UiCard>
 
     <DeckCoverPanel
+      v-if="!locked"
       v-model:cover="draft.cover"
       :saved="deck.cover"
       :name="draft.name"
@@ -234,18 +289,19 @@ async function save(): Promise<void> {
     />
 
     <DeckArtPanel
-      v-model:image-style="draft.image_style"
+      :image-style="locked ? personalStyle : draft.image_style"
       :deck-id="deck.id"
       :cards="draft.cards"
       :catalog="cards"
       :style-options="styleOptions"
+      @update:image-style="setArtStyle"
       @cards-updated="emit('cardsUpdated')"
     />
 
     <DeckCurveCharts :validation="liveValidation" />
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <UiCard title="Card pool" class="lg:col-span-7">
+      <UiCard v-if="!locked" title="Card pool" class="lg:col-span-7">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
           <UiInput v-model="poolSearch" placeholder="Search cards..." class="sm:col-span-2" />
           <UiSelect v-model="poolKind" :options="KIND_OPTIONS" />
@@ -271,7 +327,7 @@ async function save(): Promise<void> {
         </div>
       </UiCard>
 
-      <div class="lg:col-span-5 space-y-4">
+      <div :class="locked ? 'lg:col-span-12' : 'lg:col-span-5'" class="space-y-4">
         <UiCard title="Deck list">
           <div
             class="rounded-md border border-dashed p-2 min-h-[220px] max-h-[380px] overflow-y-auto space-y-1.5 transition-colors"
@@ -282,34 +338,18 @@ async function save(): Promise<void> {
             <div v-if="deckEntries.length === 0" class="wb-hint text-wb-muted text-center py-10">
               Click or drag cards from the pool to build your deck.
             </div>
-            <div
+            <DeckListRow
               v-for="entry in deckEntries"
               :key="entry.card_id"
-              class="flex items-center justify-between gap-2 rounded-md border border-wb-line bg-wb-surface px-2.5 py-1.5"
-            >
-              <div class="flex items-center gap-2.5 min-w-0">
-                <img
-                  v-if="entry.item?.definition.image_url"
-                  :src="entry.item.definition.image_url"
-                  :alt="entry.item.definition.name"
-                  class="w-8 h-11 rounded-md object-cover border border-wb-line shrink-0"
-                />
-                <div class="min-w-0">
-                  <div class="wb-label text-wb-text truncate">
-                    {{ entry.item?.definition.name || entry.card_id }}
-                  </div>
-                  <div class="wb-hint text-wb-muted">
-                    {{ entry.item?.definition.cost ?? '?' }} Ember &middot;
-                    {{ entry.item?.definition.kind.toLowerCase() || 'card' }}
-                  </div>
-                </div>
-              </div>
-              <div class="flex items-center gap-1 shrink-0">
-                <UiIconButton :icon="Minus" label="Remove copy" size="sm" @click="removeCard(entry.card_id)" />
-                <span class="wb-label text-wb-text w-5 text-center">{{ entry.count }}</span>
-                <UiIconButton :icon="Plus" label="Add copy" size="sm" @click="addCard(entry.card_id)" />
-              </div>
-            </div>
+              :card-id="entry.card_id"
+              :count="entry.count"
+              :item="entry.item"
+              :locked="locked"
+              :busy="cardEditor.copying.value"
+              @edit="cardEditor.edit"
+              @add="addCard(entry.card_id)"
+              @remove="removeCard(entry.card_id)"
+            />
           </div>
 
           <div class="mt-3 space-y-1.5">
@@ -334,6 +374,7 @@ async function save(): Promise<void> {
     </div>
 
     <UiSaveBar
+      v-if="!locked"
       :dirty="isDirty"
       :count="changedCount"
       :saving="isSaving"
@@ -341,6 +382,14 @@ async function save(): Promise<void> {
       @discard="reset"
     />
 
+    <CardDesignerModal
+      v-model:open="cardEditor.open.value"
+      :item="cardEditor.item.value"
+      :copyable="!locked"
+      :style-options="styleOptions"
+      @saved="onCardEdited"
+      @copy="cardEditor.editCopy"
+    />
     <DeckDeleteModal v-model:open="deleteOpen" :deck="deck" @deleted="emit('deleted', $event)" />
   </div>
 </template>

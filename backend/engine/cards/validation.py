@@ -18,6 +18,17 @@ from backend.engine.cards.models import (
 from backend.engine.cards.power import PowerRating
 from backend.engine.cards.rules_text import evaluate_card_budget
 
+_RULES = {
+    "kind",
+    "cost",
+    "dice_price",
+    "might",
+    "endurance",
+    "duration",
+    "keywords",
+    "abilities",
+}
+
 
 class DeckValidationResult(BaseModel):
     """Outcome of validating a deck against Talewyrd deck-building rules."""
@@ -42,6 +53,27 @@ def deck_power(deck: DeckDefinition, catalog: Mapping[str, CardDefinition]) -> i
     if not total:
         return 0
     return round(sum(evaluate_card_budget(card).power * count for card, count in known) / total)
+
+
+def _shared_limit_errors(
+    counts: Mapping[str, int], catalog: Mapping[str, CardDefinition]
+) -> list[str]:
+    """A copy that plays exactly like its original counts as more of the original."""
+    alike: dict[str, list[tuple[CardDefinition, int]]] = {}
+    for card_id, count in counts.items():
+        if card := catalog.get(card_id):
+            alike.setdefault(card.model_dump_json(include=_RULES), []).append((card, count))
+    errors: list[str] = []
+    for group in alike.values():
+        copies = [count for card, count in group if card.based_on]
+        others = [count for card, count in group if not card.based_on]
+        total = sum(copies) + max(others, default=0)
+        if copies and len(group) > 1 and total > MAX_COPIES_PER_CARD:
+            names = " and ".join(f"'{card.name}'" for card, _ in group)
+            errors.append(
+                f"{names} play alike and share the limit of {MAX_COPIES_PER_CARD} copies."
+            )
+    return errors
 
 
 def validate_deck(
@@ -83,6 +115,7 @@ def validate_deck(
                 f"'{card.name}' is overpowered for its price (power {budget.power}, 100 is typical)."
             )
 
+    errors.extend(_shared_limit_errors(counts_by_id, catalog))
     if total_cards != expected_cards:
         errors.append(
             f"Deck must contain exactly {expected_cards} cards for {deck.variant.value} mode "

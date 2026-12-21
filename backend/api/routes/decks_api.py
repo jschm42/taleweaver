@@ -22,7 +22,7 @@ from backend.api.routes.cards_import_flow import own_collection
 from backend.api.routes.deck_cover_api import DeckCoverChoice, apply_deck_cover, drop_cover_file
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
-from backend.engine.cards.art import remove_card_art
+from backend.engine.cards.art import copy_card_art, remove_card_art
 from backend.engine.cards.base_set import STARTER_DECKS
 from backend.engine.cards.deck_cover import deck_cover
 from backend.engine.cards.models import (
@@ -32,6 +32,8 @@ from backend.engine.cards.models import (
     RulesVariant,
 )
 from backend.engine.cards.packages.cleanup import unused_cards
+from backend.engine.cards.packages.plan import is_locked_deck
+from backend.engine.cards.packages.provenance import deck_source, detach_deck
 from backend.engine.cards.validation import validate_deck
 from backend.models.card_duel import CardDuel
 from backend.models.user import User
@@ -113,7 +115,8 @@ def _serialize_deck(
         "cards": [e.model_dump() for e in deck_def.cards],
         "is_starter": False,
         "credits": row.credits,
-        "release": row.source_release,
+        "release": row.source_release or row.released_version,
+        "locked": is_locked_deck(row, catalog),
         "validation": validation.model_dump(),
         "stats": stats_map.get(row.id, {"wins": 0, "losses": 0}),
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
@@ -253,7 +256,13 @@ async def update_deck(
 ) -> dict[str, Any]:
     row = await owned_deck(db, deck_id, current_user)
     catalog = await build_user_card_catalog(db, current_user)
+    if is_locked_deck(row, catalog):
+        raise HTTPException(
+            status_code=403, detail="This deck is an original. Make a copy to change it."
+        )
     _ensure_known_cards(payload.cards, catalog)
+    if row.source_hash:
+        detach_deck(row, current_user.username)
     row.name = payload.name.strip()
     row.description = (payload.description or "").strip()
     row.variant = payload.variant.value
@@ -268,6 +277,38 @@ async def update_deck(
     await db.refresh(row)
     stats_map = await _deck_duel_stats(db, current_user)
     return _serialize_deck(row, catalog, stats_map)
+
+
+@router.post("/{deck_id}/duplicate", status_code=201)
+async def duplicate_deck(
+    deck_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """An own deck to change freely; a copy of an installed deck names its source."""
+    source = await owned_deck(db, deck_id, current_user)
+    catalog = await build_user_card_catalog(db, current_user)
+    credits = {
+        **(source.credits or {}),
+        "author": current_user.username,
+        "based_on": deck_source(source),
+    }
+    row = UserCardDeck(
+        id=str(uuid6.uuid7()),
+        user_id=current_user.id,
+        name=f"{source.name} (Copy)"[:120],
+        description=source.description,
+        variant=source.variant,
+        image_style=source.image_style,
+        cards=[dict(entry) for entry in source.cards or []],
+        cover_card_id=source.cover_card_id,
+        cover_image_url=copy_card_art(current_user.id, source.cover_image_url),
+        credits=credits if source.credits or source.source_hash else None,
+    )
+    db.add(row)
+    await db.commit()
+    await db.refresh(row)
+    return _serialize_deck(row, catalog, {})
 
 
 async def _unused_cards(db: AsyncSession, row: UserCardDeck, user: User) -> list[UserCard]:

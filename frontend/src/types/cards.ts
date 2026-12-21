@@ -43,6 +43,14 @@ export interface DicePrice {
   die_exact?: number | null
 }
 
+/** The work a copy was made from; core cards have the origin `CORE:<id>`. */
+export interface BasedOn {
+  name: string
+  author?: string | null
+  version?: string | null
+  origin_id: string
+}
+
 export interface CardDefinition {
   id: string
   set_id: string
@@ -64,6 +72,7 @@ export interface CardDefinition {
   license?: string | null
   license_url?: string | null
   version?: string
+  based_on?: BasedOn | null
   image_style?: string | null
   image_url?: string | null
   image_prompt?: string | null
@@ -85,12 +94,23 @@ export interface CardUsageRef {
   name: string
 }
 
+/** `modified`: installed and changed before originals became read-only. */
+export type CardState = 'core' | 'own' | 'original' | 'modified'
+
 export interface CardCatalogItem {
   id: string
   definition: CardDefinition
   budget: CardBudgetReport
   used_in_decks: CardUsageRef[]
+  /** A core card: neither deleted nor exported. */
   readonly: boolean
+  state: CardState
+  /** Only a copy can be changed. */
+  locked: boolean
+  /** The artwork may be set, on a locked card as a personal picture. */
+  art_editable: boolean
+  /** The version of the last export; a changed card needs a higher one. */
+  released_version: string | null
 }
 
 export interface CardCatalogResponse {
@@ -159,8 +179,16 @@ export interface UserDeckRecord {
   is_starter: boolean
   cover: DeckCover
   /** Credits and version of an imported deck. */
-  credits?: { author: string; copyright: string; license: string; license_url: string } | null
+  credits?: {
+    author: string
+    copyright: string
+    license: string
+    license_url: string
+    based_on?: BasedOn | null
+  } | null
   release?: string | null
+  /** An installed original: only a copy can be changed. */
+  locked?: boolean
   validation: DeckValidationResult
   stats: DeckStats
   updated_at: string | null
@@ -461,6 +489,9 @@ export interface CardWritePayload {
   /** A generated artwork draft to keep as the card's image. */
   art_draft_url?: string | null
 }
+
+/** The player's own picture for an original without artwork. */
+export type PersonalArtworkPayload = Pick<CardWritePayload, 'image_prompt' | 'image_style' | 'art_draft_url'>
 
 export interface CardIdeaPayload {
   prompt: string

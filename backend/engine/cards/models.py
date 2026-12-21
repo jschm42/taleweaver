@@ -268,6 +268,16 @@ class DicePrice(BaseModel):
         return self
 
 
+class BasedOn(BaseModel):
+    """The work a copy was made from; stays with the copy when it is shared."""
+
+    name: str = Field(max_length=120)
+    author: Optional[str] = Field(default=None, max_length=120)
+    version: str = Field(default="1.0", max_length=32)
+    # ``origin_id`` of the package entry, or ``CORE:<card id>``.
+    origin_id: str = Field(max_length=80)
+
+
 class CardDefinition(BaseModel):
     """Static definition of a Talewyrd card."""
 
@@ -294,6 +304,7 @@ class CardDefinition(BaseModel):
     image_style: Optional[str] = None
     image_url: Optional[str] = None
     image_prompt: Optional[str] = None
+    based_on: Optional[BasedOn] = None
 
     @field_validator("keywords")
     @classmethod

@@ -23,7 +23,12 @@ from backend.core.database import get_db
 from backend.engine.cards.packages.content import LoadedPackage
 from backend.engine.cards.packages.export import cards_package, deck_package
 from backend.engine.cards.packages.pending import drop_pending, keep_pending, load_pending
-from backend.engine.cards.packages.plan import Action, build_plan
+from backend.engine.cards.packages.plan import (
+    Action,
+    build_plan,
+    is_locked_deck,
+    local_deck_hash,
+)
 from backend.engine.cards.packages.preview import plan_preview
 from backend.engine.cards.packages.reader import read_package
 from backend.engine.cards.packages.schema import (
@@ -32,6 +37,7 @@ from backend.engine.cards.packages.schema import (
     SUFFIXES,
     PackageError,
     PackageMeta,
+    ReleaseConflictError,
 )
 from backend.engine.cards.packages.writer import write_package
 from backend.models.user import User
@@ -45,6 +51,8 @@ _FILENAME_UNSAFE = re.compile(r"[^\w-]+")
 
 class ExportDeckPayload(BaseModel):
     package: PackageMeta = Field(default_factory=PackageMeta)
+    # Give works that changed since their last release the next version instead of refusing.
+    raise_versions: bool = False
 
 
 class ExportCardsPayload(ExportDeckPayload):
@@ -59,6 +67,10 @@ class ImportDecisions(BaseModel):
 
 
 def _bad_request(exc: PackageError) -> HTTPException:
+    if isinstance(exc, ReleaseConflictError):
+        return HTTPException(
+            status_code=409, detail={"message": str(exc), "changed_since_release": exc.names}
+        )
     return HTTPException(status_code=400, detail=str(exc))
 
 
@@ -81,7 +93,14 @@ async def export_cards(
 ) -> Response:
     own = await own_collection(db, current_user)
     try:
-        package = cards_package(payload.card_ids, own.catalog, own.cards, payload.package)
+        package = cards_package(
+            payload.card_ids,
+            own.catalog,
+            own.cards,
+            payload.package,
+            username=current_user.username,
+            raise_versions=payload.raise_versions,
+        )
         return await _download(db, package)
     except PackageError as exc:
         raise _bad_request(exc) from exc
@@ -97,7 +116,17 @@ async def export_deck(
     deck = await owned_deck(db, deck_id, current_user)
     own = await own_collection(db, current_user)
     try:
-        return await _download(db, deck_package(deck, own.catalog, own.cards, payload.package))
+        package = deck_package(
+            deck,
+            own.catalog,
+            own.cards,
+            payload.package,
+            deck_content=local_deck_hash(deck, own.catalog),
+            username=current_user.username,
+            raise_versions=payload.raise_versions,
+            is_original=is_locked_deck(deck, own.catalog),
+        )
+        return await _download(db, package)
     except PackageError as exc:
         raise _bad_request(exc) from exc
 

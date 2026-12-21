@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import secrets
+import shutil
+import uuid
 from collections import OrderedDict
 from datetime import UTC, datetime
 from typing import Literal, Optional
@@ -13,7 +15,12 @@ from pydantic import BaseModel, Field
 from backend.engine.cards.models import CardDefinition, CardKind
 from backend.utils.image_drafts import drafts_folder, thumb_of
 from backend.utils.image_files import local_image_file
-from backend.utils.path_security import safe_data_path, sanitize_path_component
+from backend.utils.path_security import (
+    assert_within_data_dir,
+    local_path_to_data_url,
+    safe_data_path,
+    sanitize_path_component,
+)
 
 MAX_PROMPT_CHARS = 1500
 MAX_REMEMBERED_JOBS = 100
@@ -60,6 +67,19 @@ def remove_card_art(user_id: str, url: Optional[str]) -> None:
     for file in (real_path, thumb_of(real_path)):
         if os.path.isfile(file):
             os.remove(file)
+
+
+def copy_card_art(user_id: str, url: Optional[str]) -> Optional[str]:
+    """A second file of the same picture, so a copy keeps it when the original goes."""
+    path = local_image_file(url)
+    if not path:
+        return None
+    ext = os.path.splitext(path)[1].lower()
+    target = assert_within_data_dir(os.path.join(deck_art_dir(user_id), f"{uuid.uuid4().hex}{ext}"))
+    for source, copy in ((path, target), (thumb_of(path), thumb_of(target))):
+        if os.path.isfile(source):
+            shutil.copyfile(source, copy)
+    return local_path_to_data_url(target)
 
 
 def card_motif(kind: CardKind) -> str:

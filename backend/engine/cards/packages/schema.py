@@ -9,10 +9,10 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from backend.core.content_credits import LICENSE_URL_PATTERN
 from backend.engine.cards.deck_cover import CoverSource
-from backend.engine.cards.models import RulesVariant
+from backend.engine.cards.models import BasedOn, RulesVariant
 
 FORMAT_NAME = "TalewyrdPackage"
-FORMAT_VERSION = "1.1.0"
+FORMAT_VERSION = "1.2.0"
 MANIFEST_NAME = "talewyrd.json"
 SUFFIXES: dict[str, str] = {"cards": ".cardz", "deck": ".deckz"}
 
@@ -31,6 +31,17 @@ AssetPath = Annotated[str, StringConstraints(pattern=r"^assets/[A-Za-z0-9][A-Za-
 
 class PackageError(ValueError):
     """The package cannot be read or written; the message is shown to the player."""
+
+
+class ReleaseConflictError(PackageError):
+    """Works that changed since the version they carry was shared; ``names`` says which."""
+
+    def __init__(self, names: list[str]) -> None:
+        self.names = names
+        super().__init__(
+            f"Changed since the last release: {', '.join(names)}. "
+            "A changed work needs a higher version."
+        )
 
 
 class PackageMeta(BaseModel):
@@ -53,6 +64,8 @@ class PackageMeta(BaseModel):
 class PackageInfo(PackageMeta):
     origin_id: UUID
     cover: Optional[AssetPath] = None
+    # Of a deck; a card carries it in its definition.
+    based_on: Optional[BasedOn] = None
 
 
 class PackageCard(BaseModel):

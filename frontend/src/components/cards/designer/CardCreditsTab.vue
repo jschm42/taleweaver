@@ -7,14 +7,17 @@ import UiInput from '@/components/ui/UiInput.vue'
 /** Author, copyright and license, plus the card's ID and set. */
 const form = defineModel<CardFormState>('form', { required: true })
 
-defineProps<{ isEdit: boolean; disabled: boolean }>()
+defineProps<{ isEdit: boolean; releasedVersion: string | null; disabled: boolean }>()
 </script>
 
 <template>
   <div class="space-y-5">
     <p class="wb-hint">New cards start with the copyright and license from your profile.</p>
     <CreditsFields v-model="form" :disabled="disabled">
-      <UiField label="Version">
+      <UiField
+        label="Version"
+        :hint="releasedVersion ? `Version ${releasedVersion} is exported. A changed card needs a higher one.` : undefined"
+      >
         <UiInput v-model="form.version" maxlength="32" :disabled="disabled" placeholder="1.0" />
       </UiField>
     </CreditsFields>

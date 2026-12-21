@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +14,7 @@ from backend.api.routes import (
     cards_art_draft_api,
     cards_designer_api,
     cards_library_api,
+    cards_originals_api,
     cards_transfer_api,
 )
 from backend.api.routes.cards_access import (
@@ -21,8 +23,8 @@ from backend.api.routes.cards_access import (
     deck_usage_map,
     owned_deck,
     require_talewyrd_enabled,
-    user_deck_rows,
 )
+from backend.api.routes.cards_import_flow import own_collection
 from backend.api.routes.deck_art_api import (
     COLLECTION_JOB_KEY,
     deck_art_jobs,
@@ -38,6 +40,7 @@ from backend.engine.cards.models import (
     Rarity,
     RulesVariant,
 )
+from backend.engine.cards.packages.plan import is_locked_deck
 from backend.engine.cards.validation import validate_deck
 from backend.models.user import User
 from backend.models.user_card_deck import UserCardDeck
@@ -52,6 +55,7 @@ router.include_router(cards_arenas_api.router)
 router.include_router(cards_transfer_api.router)
 router.include_router(cards_library_api.router)
 router.include_router(cards_designer_api.router)
+router.include_router(cards_originals_api.router)
 router.include_router(cards_art_draft_api.router)
 
 
@@ -83,10 +87,17 @@ async def list_cards(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    catalog = await build_user_card_catalog(db, current_user)
-    decks = await user_deck_rows(db, current_user)
-    usage = deck_usage_map(decks)
-    items = [card_item_payload(card, usage.get(cid, [])) for cid, card in catalog.items()]
+    own = await own_collection(db, current_user)
+    catalog = own.catalog
+    usage = deck_usage_map(own.decks)
+
+    def serialized() -> list[dict[str, Any]]:
+        return [
+            card_item_payload(card, usage.get(cid, []), row=own.cards.get(cid))
+            for cid, card in catalog.items()
+        ]
+
+    items = await run_in_threadpool(serialized)
     sets = sorted({card.set_id for card in catalog.values()})
     origins = sorted({card.origin for card in catalog.values()})
     keywords = sorted({kw.split(":", 1)[0] for card in catalog.values() for kw in card.keywords})
@@ -176,13 +187,12 @@ async def get_card(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    catalog = await build_user_card_catalog(db, current_user)
-    card = catalog.get(card_id)
+    own = await own_collection(db, current_user)
+    card = own.catalog.get(card_id)
     if card is None:
         raise HTTPException(status_code=404, detail="Card not found.")
-    decks = await user_deck_rows(db, current_user)
-    usage = deck_usage_map(decks)
-    return card_item_payload(card, usage.get(card_id, []))
+    usage = deck_usage_map(own.decks)
+    return card_item_payload(card, usage.get(card_id, []), row=own.cards.get(card_id))
 
 
 @router.post("/{card_id}/add-to-decks")
@@ -200,6 +210,16 @@ async def add_card_to_decks(
     results: list[dict[str, Any]] = []
     for deck_id in dict.fromkeys(payload.deck_ids):
         deck = await owned_deck(db, deck_id, current_user)
+        if is_locked_deck(deck, catalog):
+            results.append(
+                {
+                    "deck_id": deck.id,
+                    "deck_name": deck.name,
+                    "added": False,
+                    "reason": "This deck is an original. Make a copy to change it.",
+                }
+            )
+            continue
         entries = list(deck.cards or [])
         existing = next((e for e in entries if e.get("card_id") == card_id), None)
         if existing is not None:

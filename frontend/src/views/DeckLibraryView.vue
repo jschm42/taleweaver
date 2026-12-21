@@ -167,6 +167,12 @@ function onSaved(updated: UserDeckRecord): void {
   decks.value = [updated, ...decks.value.filter((d) => d.id !== updated.id)]
 }
 
+async function onCopied(copy: UserDeckRecord): Promise<void> {
+  decks.value = [copy, ...decks.value]
+  toast.success(`Created your own copy "${copy.name}".`)
+  open(copy.id)
+}
+
 function onDeleted(id: string): void {
   decks.value = decks.value.filter((d) => d.id !== id)
   open(OVERVIEW)
@@ -249,6 +255,7 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
           :cards="cards"
           :style-options="styleOptions"
           @saved="onSaved"
+          @copied="onCopied"
           @deleted="onDeleted"
           @cards-updated="refreshCards"
           @export="exportOpen = true"
@@ -331,6 +338,7 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
         v-model:open="exportOpen"
         :cards="currentCards"
         :deck="currentDeck"
+        @exported="loadAll"
       />
     </div>
   </WorkbenchShell>

@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 from PIL import Image
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from backend.core.config import settings
 from backend.engine.cards.art import deck_art_dir
@@ -58,6 +58,14 @@ async def _give_art(user_id: str, card_id: str, data: bytes) -> None:
             .where(UserCard.user_id == user_id, UserCard.card_id == card_id)
             .values(image_url=f"/data/decks/{user_id}/{name}")
         )
+        await db.commit()
+
+
+async def edit_installed_card(user_id: str, **changes: Any) -> None:
+    """As it was possible before installed cards became read-only."""
+    async with TestSessionLocal() as db:
+        row = (await db.scalars(select(UserCard).where(UserCard.user_id == user_id))).one()
+        row.definition = {**row.definition, **changes}
         await db.commit()
 
 
@@ -231,8 +239,7 @@ async def test_update_and_conflict(client: AsyncClient):
     assert (plan["cards"][0]["status"], plan["cards"][0]["default"]) == ("update", "keep")
 
     # After a local edit the player's card is never overwritten
-    edit = {**card, "flavor": "My own words."}
-    await client.put("/api/cards/HARBOR_LANTERN", json=edit, headers=friend)
+    await edit_installed_card(friend_id, flavor="My own words.")
     plan = await _preview(client, friend, data, "a.cardz")
     assert (plan["cards"][0]["status"], plan["cards"][0]["default"]) == ("conflict", "keep")
     url = f"/api/cards/import/{plan['import_id']}"
@@ -243,6 +250,7 @@ async def test_update_and_conflict(client: AsyncClient):
     copy = (await client.get("/api/cards/HARBOR_LANTERN_2", headers=friend)).json()
     assert mine["definition"]["flavor"] == "My own words."
     assert copy["definition"]["cost"] == 2
+    assert copy["definition"]["based_on"]["name"] == "Harbor Lantern"
 
 
 async def test_export_identity_and_limits(client: AsyncClient):

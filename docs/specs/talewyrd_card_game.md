@@ -109,7 +109,7 @@ Fighters can react with an ability when they are **damaged** (`ON_DAMAGED`) or *
 
 ### Deck rules and variants
 
-- **Standard deck:** 30 cards, at most 2 copies of a card, at most 1 legendary. Vitality 20.
+- **Standard deck:** 30 cards, at most 2 copies of a card (own copies with the same rules count as the same card), at most 1 legendary. Vitality 20.
 - **Quick match:** 15 cards, Vitality 12. For short matches; the default against NPCs.
 - **Empty deck:** a player who cannot draw loses 2 Vitality per missing card.
 
@@ -177,7 +177,9 @@ Next to "My decks" there is a card manager for **every card** the player can use
 
 - **Grid and details:** card tiles in three sizes or a sortable table; a click opens the card large with all values, effects and the decks that use it.
 - **Filters:** text search (name, rules text), kind, Ember cost, rarity, keyword, die condition, set, image style, origin (base set, own, generated, imported), usage (in a deck, unused). Filters and view are kept in the browser.
-- **Duplicate:** turns any card, base set cards included, into an own copy with a new id that can then be changed freely (values, effects, art).
+- **Duplicate:** turns any card, base set cards included, into an own copy with a new id that can then be changed freely (values, effects, art). The copy keeps the artwork and names its source ("Based on Harbor Lantern v1.2 by Jane").
+- **Originals:** core and installed cards and installed decks are read-only; "Make an own copy" is the way to a variant. An original without artwork may get a personal picture ("Change picture", `PUT /api/cards/{card_id}/artwork`) that only this player sees and that is never exported. Badges tell *Core card*, *Original*, *Based on …*, *Modified* and *Released* apart (`utils/cardProvenance.ts`). Rules for copies, artwork and exported versions: [card_library.md](card_library.md), "Originals and copies".
+- **Edit from a deck:** the pencil in the deck list of the deck editor opens the same designer. For an original with artwork, or with "Make an own copy", it asks first and puts the copy into the deck in place of the original (`composables/useDeckCardEditor.ts`); the deck itself is saved as usual. An installed deck shows its cards read-only.
 - **Generate and design a single card:** open the single-card designer dialog from **My cards** ("New card", "Edit", or "Duplicate") with a live preview, rules text and power next to five tabs: *Basics* (name, kind, rarity, values, flavor), *Abilities* (keywords, effect blocks), *Artwork*, *Credits* (author, version, copyright, license, set, id) and *AI draft* (the small model drafts name, stats, blocks and an illustration prompt from a description, kind, cost range and rarity; idea helper as for decks). Closing with unsaved changes asks first.
 - **Artwork generator:** the *Artwork* tab writes an image prompt from the card or simplifies the given one (small model; one motif, a plain background, one light mood, at most 30 words, because low-cost image models lose track of long prompts, `engine/cards/art_prompts.py`; deck covers, arena backgrounds and the AI card draft follow the same rules), and draws 2:3 images in a chosen style with the simple or advanced image model, also for a card that is not saved yet. Every image is a **draft** (`data/decks/<user_id>/drafts/`, `POST /api/cards/art/{suggest-prompt,draft,discard}`, `cards_art_draft_api.py`); the author picks one, and only saving the card (`art_draft_url`) keeps it and replaces the old artwork. Other drafts are deleted, left-over ones after a day.
 - **Default credits:** new cards and copies of base set cards start with the copyright notice and license from the player's profile (`User.game_settings["content_credits"]`, `backend/core/content_credits.py`). Newly generated adventures use the same defaults.

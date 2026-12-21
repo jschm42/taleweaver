@@ -1,6 +1,7 @@
-"""Single-card designer, AI generator, duplicate, and delete endpoints for Talewyrd.
+"""Single-card designer, AI generator, and delete endpoints for Talewyrd.
 
-Artwork drafts of the designer: ``cards_art_draft_api.py``.
+Artwork drafts of the designer: ``cards_art_draft_api.py``; copies and originals:
+``cards_originals_api.py``.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from typing import Any, Optional
 
 import uuid6
 from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,10 +25,13 @@ from backend.api.routes.cards_access import (
     user_deck_rows,
 )
 from backend.core.auth import get_current_user
-from backend.core.content_credits import resolve_content_credits
 from backend.core.database import get_db
 from backend.core.llm_router import GameMasterLLM
-from backend.engine.cards.art import card_art_draft_dir, deck_art_dir, remove_card_art
+from backend.engine.cards.art import (
+    card_art_draft_dir,
+    deck_art_dir,
+    remove_card_art,
+)
 from backend.engine.cards.base_set import BASE_SET_CARDS
 from backend.engine.cards.card_content import CardContent, CardContentError, card_from_content
 from backend.engine.cards.card_generator import (
@@ -47,7 +52,8 @@ from backend.engine.cards.models import (
     CardKind,
     Rarity,
 )
-from backend.engine.cards.rules_text import evaluate_card_budget, render_rules_text
+from backend.engine.cards.packages.provenance import CardState, card_status, detach_card
+from backend.engine.cards.rules_text import evaluate_card_budget
 from backend.models.user import User
 from backend.models.user_card import UserCard
 from backend.utils.image_drafts import adopt_image_draft
@@ -104,14 +110,14 @@ def _written_card(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-async def _owned_card_row(db: AsyncSession, card_id: str, user: User) -> Optional[UserCard]:
+async def owned_card_row(db: AsyncSession, card_id: str, user: User) -> Optional[UserCard]:
     res = await db.execute(
         select(UserCard).where(UserCard.user_id == user.id, UserCard.card_id == card_id)
     )
     return res.scalars().first()
 
 
-def _adopt_art_draft(user: User, draft_url: Optional[str]) -> Optional[str]:
+def adopt_art_draft(user: User, draft_url: Optional[str]) -> Optional[str]:
     """Move the chosen artwork draft into the user's card art; None when none was chosen."""
     if not draft_url:
         return None
@@ -124,7 +130,7 @@ def _adopt_art_draft(user: User, draft_url: Optional[str]) -> Optional[str]:
     return url
 
 
-async def _usage_for(db: AsyncSession, user: User, card_id: str) -> list[dict[str, str]]:
+async def card_usage(db: AsyncSession, user: User, card_id: str) -> list[dict[str, str]]:
     decks = await user_deck_rows(db, user)
     return deck_usage_map(decks).get(card_id, [])
 
@@ -206,8 +212,8 @@ async def create_custom_card(
     else:
         card_id = slugify_card_id(payload.name, set(catalog.keys()))
 
-    card = _written_card(payload, card_id)
-    card.image_url = _adopt_art_draft(current_user, payload.art_draft_url)
+    card = _written_card(payload.model_copy(update={"based_on": None}), card_id)
+    card.image_url = adopt_art_draft(current_user, payload.art_draft_url)
     row = UserCard(
         id=str(uuid6.uuid7()),
         user_id=current_user.id,
@@ -220,7 +226,7 @@ async def create_custom_card(
     )
     db.add(row)
     await db.commit()
-    return card_item_payload(card, [])
+    return card_item_payload(card, [], row=row)
 
 
 @router.put("/{card_id}")
@@ -235,23 +241,26 @@ async def update_card(
             status_code=403,
             detail="Base set cards are read-only. Duplicate the card to edit a copy.",
         )
-    row = await _owned_card_row(db, card_id, current_user)
-    if row is None:
+    row = await owned_card_row(db, card_id, current_user)
+    stored = (await build_user_card_catalog(db, current_user)).get(card_id)
+    if row is None or stored is None:
         raise HTTPException(status_code=404, detail="Card not found.")
-    if (row.origin or "own") == "base":
+    status = await run_in_threadpool(card_status, row, stored)
+    if status.locked:
         raise HTTPException(
-            status_code=403,
-            detail="Base set cards are read-only. Duplicate the card to edit a copy.",
+            status_code=403, detail="Installed originals are read-only. Make a copy to edit it."
         )
+    if status.state is CardState.MODIFIED:
+        stored = detach_card(row, stored, payload.author)
 
     card = _written_card(
-        payload,
+        payload.model_copy(update={"based_on": stored.based_on}),
         card_id,
         origin=row.origin or "own",
         image_url=row.image_url,
     )
     old_image_url = row.image_url
-    new_image_url = _adopt_art_draft(current_user, payload.art_draft_url)
+    new_image_url = adopt_art_draft(current_user, payload.art_draft_url)
     if new_image_url:
         card.image_url = new_image_url
         row.image_url = new_image_url
@@ -261,52 +270,7 @@ async def update_card(
     await db.commit()
     if new_image_url and old_image_url:
         remove_card_art(current_user.id, old_image_url)
-    return card_item_payload(card, await _usage_for(db, current_user, card.id))
-
-
-@router.post("/{card_id}/duplicate", status_code=201)
-async def duplicate_card(
-    card_id: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> dict[str, Any]:
-    catalog = await build_user_card_catalog(db, current_user)
-    source = catalog.get(card_id)
-    if source is None:
-        raise HTTPException(status_code=404, detail="Card not found.")
-
-    new_id = slugify_card_id(source.name, set(catalog.keys()))
-    dup = source.model_copy(
-        deep=True,
-        update={
-            "id": new_id,
-            "name": f"{source.name} (Copy)"[:80],
-            "set_id": "OWN" if source.origin == "base" else source.set_id,
-            "origin": "own",
-            "author": current_user.username,
-            "version": "1.0",
-            "image_url": None,
-        },
-    )
-    if source.origin == "base":
-        credits = resolve_content_credits(current_user.game_settings)
-        dup.copyright = credits.copyright or None
-        dup.license = credits.license or None
-        dup.license_url = credits.license_url or None
-    dup.rules_text = render_rules_text(dup)
-    row = UserCard(
-        id=str(uuid6.uuid7()),
-        user_id=current_user.id,
-        card_id=dup.id,
-        set_label=dup.set_id,
-        definition=dup.model_dump(exclude={"image_url"}),
-        origin="own",
-        image_style=dup.image_style,
-        image_url=None,
-    )
-    db.add(row)
-    await db.commit()
-    return card_item_payload(dup, [])
+    return card_item_payload(card, await card_usage(db, current_user, card.id), row=row)
 
 
 @router.delete("/{card_id}", status_code=204)
@@ -317,7 +281,7 @@ async def delete_card(
 ) -> Response:
     if card_id in BASE_SET_CARDS:
         raise HTTPException(status_code=403, detail="Base set cards cannot be deleted.")
-    row = await _owned_card_row(db, card_id, current_user)
+    row = await owned_card_row(db, card_id, current_user)
     if row is None:
         raise HTTPException(status_code=404, detail="Card not found.")
     if (row.origin or "own") == "base":

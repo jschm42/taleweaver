@@ -19,6 +19,7 @@ from backend.engine.cards.models import (
     DeckEntry,
     RulesVariant,
 )
+from backend.engine.cards.packages.provenance import OWN_PROMPT_KEY, card_status
 from backend.engine.cards.rules_text import evaluate_card_budget
 from backend.engine.cards.state import MatchState
 from backend.models.card_duel import CardDuel
@@ -61,6 +62,13 @@ async def owned_duel(db: AsyncSession, duel_id: str, user: User) -> CardDuel:
     return duel
 
 
+def _apply_own_prompt(card: CardDefinition, row: UserCard) -> None:
+    """The prompt of the player's own picture for an original."""
+    prompt = (row.definition or {}).get(OWN_PROMPT_KEY)
+    if isinstance(prompt, str) and prompt.strip():
+        card.image_prompt = prompt.strip()
+
+
 async def build_user_card_catalog(db: AsyncSession, user: User) -> dict[str, CardDefinition]:
     """Merge the read-only Talewyrd Core base set with the user's own cards."""
     catalog: dict[str, CardDefinition] = {
@@ -72,9 +80,7 @@ async def build_user_card_catalog(db: AsyncSession, user: User) -> dict[str, Car
             base_card = BASE_SET_CARDS[row.card_id].model_copy(deep=True)
             base_card.image_url = row.image_url
             base_card.image_style = row.image_style
-            raw_prompt = (row.definition or {}).get("image_prompt")
-            if isinstance(raw_prompt, str) and raw_prompt.strip():
-                base_card.image_prompt = raw_prompt.strip()
+            _apply_own_prompt(base_card, row)
             catalog[base_card.id] = base_card
             continue
         try:
@@ -91,6 +97,7 @@ async def build_user_card_catalog(db: AsyncSession, user: User) -> dict[str, Car
         except Exception as exc:
             logger.warning("Skipping invalid user card '%s': %s", row.card_id, exc)
             continue
+        _apply_own_prompt(card, row)
         catalog[card.id] = card
     return catalog
 
@@ -117,14 +124,22 @@ def deck_usage_map(decks: list[UserCardDeck]) -> dict[str, list[dict[str, str]]]
     return usage
 
 
-def card_item_payload(card: CardDefinition, used_in: list[dict[str, str]]) -> dict[str, Any]:
-    """Serialize one card catalog entry for API responses."""
+def card_item_payload(
+    card: CardDefinition, used_in: list[dict[str, str]], *, row: Optional[UserCard] = None
+) -> dict[str, Any]:
+    """Serialize one card catalog entry; ``row`` is the player's row of an own or installed card."""
+    status = card_status(row, card)
     return {
         "id": card.id,
         "definition": card.model_dump(),
         "budget": evaluate_card_budget(card).model_dump(),
         "used_in_decks": used_in,
+        # Core cards cannot be deleted or exported; locked ones only be changed in a copy.
         "readonly": card.origin == "base",
+        "state": status.state.value,
+        "locked": status.locked,
+        "art_editable": status.art_editable,
+        "released_version": row.released_version if row else None,
     }
 
 

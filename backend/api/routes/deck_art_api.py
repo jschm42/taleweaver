@@ -30,6 +30,7 @@ from backend.engine.cards.art import (
 )
 from backend.engine.cards.base_set import BASE_SET_CARDS
 from backend.engine.cards.models import CardDefinition
+from backend.engine.cards.packages.provenance import card_status
 from backend.engine.media.media_engine import MediaEngine
 from backend.models.user import User
 from backend.models.user_card import UserCard
@@ -205,6 +206,15 @@ async def _run_job_body(
             resolve_style_instruction([style], user.image_styles_catalog) if style else None
         )
         target_dir = deck_art_dir(user.id)
+        rows = await db.execute(
+            select(UserCard).where(UserCard.user_id == user.id, UserCard.card_id.in_(card_ids))
+        )
+        # The artwork of an installed original stays; only originals without any get a picture.
+        original_art = {
+            row.card_id
+            for row in rows.scalars()
+            if row.card_id in catalog and not card_status(row, catalog[row.card_id]).art_editable
+        }
 
         for card_id in card_ids:
             if deck_art_jobs.is_cancelled(job.job_id):
@@ -224,7 +234,7 @@ async def _run_job_body(
                 continue
             job.current_card_id = card.id
             job.current_card_name = card.name
-            if not overwrite_existing and card.image_url:
+            if card.image_url and (not overwrite_existing or card.id in original_art):
                 job.skipped += 1
                 job.results.append(
                     CardArtItemResult(
@@ -319,7 +329,7 @@ async def start_deck_image_generation(
     ensure_t2i_ready(current_user, payload.quality)
     raw_style = payload.image_style if payload.image_style is not None else deck.image_style
     style = (raw_style or "").strip() or None
-    if payload.image_style is not None and deck.image_style != style:
+    if payload.image_style is not None and deck.image_style != style and not deck.source_hash:
         deck.image_style = style
         await db.commit()
 

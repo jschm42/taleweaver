@@ -13,6 +13,7 @@ import httpx
 import pytest
 from httpx import AsyncClient
 from PIL import Image
+from sqlalchemy import select, update
 
 from backend.api.routes import card_library_settings_api as settings_routes
 from backend.core.config import settings
@@ -27,6 +28,8 @@ from backend.engine.cards.packages.schema import (
     PackageInfo,
 )
 from backend.engine.cards.packages.writer import write_package
+from backend.models.user_card import UserCard
+from backend.models.user_card_deck import UserCardDeck
 from backend.services.card_library import catalog, source_access
 from backend.services.card_library.catalog import (
     CardLibraryService,
@@ -38,6 +41,7 @@ from scripts import build_card_library as script
 from scripts.library_build_support import LibraryBuildError
 from tests.conftest import TestSessionLocal
 from tests.server_settings_helpers import seed_server_settings
+from tests.test_cards_packages import edit_installed_card
 
 BASE = "https://cards.example.org/repo"
 ADMIN = "/api/settings/card-library"
@@ -449,13 +453,15 @@ async def test_updates_mark_decks_and_cards_of_packs(
     newer = _package("cards", origin_id=pack_id, title="Lanterns", release="2.0.0")
     newer.cards[0] = replace(newer.cards[0], origin_id=other)
     _publish(repository, tmp_path, newer, "cards")
-    renamed = {"name": "My smugglers", "variant": "quick", "cards": []}
     before = await _updates(browser)
-    saved = await browser.put(f"/api/decks/{deck_id}", json=renamed)
+    async with TestSessionLocal() as db:  # changed before installed decks became read-only
+        await db.execute(
+            update(UserCardDeck).where(UserCardDeck.id == deck_id).values(name="My smugglers")
+        )
+        await db.commit()
     after = await _updates(browser)
 
     # Assert: the card of the deck is not listed on its own
-    assert saved.status_code == 200, saved.text
     (deck,) = before["decks"]
     assert (deck["id"], deck["package_id"], deck["source_id"]) == (deck_id, DECK_ID, "official")
     assert (deck["installed_version"], deck["version"], deck["edited"]) == ("1.0.0", "1.1.0", False)
@@ -509,9 +515,9 @@ async def test_deleting_a_deck_can_remove_its_unused_cards(browser: AsyncClient)
 async def test_a_changed_card_is_never_an_unused_card(browser: AsyncClient):
     # Arrange
     deck_id = await _confirmed_deck(browser)
-    changed = {"name": "My Lantern", "kind": "FIGHTER", "cost": 2, "might": 3, "endurance": 1}
-    saved = await browser.put("/api/cards/HARBOR_LANTERN", json=changed)
-    assert saved.status_code == 200, saved.text
+    async with TestSessionLocal() as db:
+        user_id = await db.scalar(select(UserCard.user_id))
+    await edit_installed_card(user_id, might=3)
 
     # Act & Assert
     result = await browser.get(f"/api/decks/{deck_id}/unused-cards")

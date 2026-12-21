@@ -3,8 +3,9 @@ import { computed, ref, watch } from 'vue'
 import { Download } from 'lucide-vue-next'
 import type { CardCatalogItem, UserDeckRecord } from '@/types/cards'
 import type { PackageMeta } from '@/types/cardPackages'
-import { cardPackageService } from '@/services/cardPackageService'
+import { cardPackageService, ChangedSinceReleaseError } from '@/services/cardPackageService'
 import { authState } from '@/store/auth'
+import { useConfirm } from '@/composables/useDialogs'
 import { useToast } from '@/composables/useToast'
 import { restrictedCards } from '@/utils/cardPackages'
 import { AGE_RATING_OPTIONS } from '@/utils/contentRating'
@@ -31,6 +32,9 @@ const props = withDefaults(
   { deck: null },
 )
 
+const emit = defineEmits<{ exported: [] }>()
+
+const confirm = useConfirm()
 const toast = useToast()
 const meta = ref<PackageMeta>(startMeta())
 const selected = ref<string[]>([])
@@ -79,12 +83,34 @@ function toggle(id: string, checked: boolean): void {
   selected.value = checked ? [...selected.value, id] : selected.value.filter((item) => item !== id)
 }
 
+function send(raiseVersions: boolean): Promise<void> {
+  if (props.deck) return cardPackageService.exportDeck(props.deck.id, meta.value, raiseVersions)
+  return cardPackageService.exportCards(chosen.value.map((item) => item.id), meta.value, raiseVersions)
+}
+
+/** An exported version stays as it is, so changed works go out with a new one. */
+async function sendWithNewVersions(): Promise<boolean> {
+  try {
+    await send(false)
+    return true
+  } catch (err: unknown) {
+    if (!(err instanceof ChangedSinceReleaseError)) throw err
+    const ok = await confirm({
+      title: 'Raise the versions?',
+      message: `Changed since the last export: ${err.names.join(', ')}. They need a higher version, so that nobody mistakes them for the exported ones.`,
+      confirmLabel: 'Raise and export',
+    })
+    if (ok) await send(true)
+    return ok
+  }
+}
+
 async function run(): Promise<void> {
   exporting.value = true
   try {
-    if (props.deck) await cardPackageService.exportDeck(props.deck.id, meta.value)
-    else await cardPackageService.exportCards(chosen.value.map((item) => item.id), meta.value)
+    if (!(await sendWithNewVersions())) return
     toast.success('Export finished.')
+    emit('exported')
     open.value = false
   } catch (err: unknown) {
     toast.error(err instanceof Error && err.message ? err.message : 'Export failed.')

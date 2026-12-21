@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.engine.cards.art import deck_art_dir, remove_card_art
-from backend.engine.cards.models import CardDefinition
+from backend.engine.cards.models import BasedOn, CardDefinition
 from backend.engine.cards.packages.content import PackageImage
 from backend.engine.cards.packages.plan import (
     Action,
@@ -22,9 +22,10 @@ from backend.engine.cards.packages.plan import (
     PlannedDeck,
     Status,
     deck_entries,
-    is_older,
     local_deck_hash,
 )
+from backend.engine.cards.packages.provenance import has_personal_art
+from backend.engine.cards.packages.releases import is_older
 from backend.engine.cards.packages.schema import PackageInfo
 from backend.models.user_card import UserCard
 from backend.models.user_card_deck import UserCardDeck
@@ -96,7 +97,8 @@ async def carry_out(
     catalog = dict(collection.catalog)
     try:
         for item in plan.cards:
-            card = _write_card(db, files, plan.package.info, item, actions[item.loaded.card.id])
+            action = actions[item.loaded.card.id]
+            card = _write_card(db, files, plan.package.info, item, action, catalog)
             if card:
                 catalog[card.id] = card
         if plan.deck:
@@ -131,7 +133,12 @@ def _confirm_release(item: PlannedCard | PlannedDeck, info: PackageInfo) -> None
 
 
 def _write_card(
-    db: AsyncSession, files: _Files, info: PackageInfo, item: PlannedCard, action: Action
+    db: AsyncSession,
+    files: _Files,
+    info: PackageInfo,
+    item: PlannedCard,
+    action: Action,
+    catalog: dict[str, CardDefinition],
 ) -> Optional[CardDefinition]:
     """Adds or updates one card; None when the player's card stays as it is."""
     if action is Action.KEEP:
@@ -141,7 +148,8 @@ def _write_card(
     if action is Action.UPDATE and item.existing:
         row = item.existing
         origin = row.origin
-        url = files.replace(row.image_url, item.loaded.image)
+        keeps_art = item.loaded.image is None and has_personal_art(row, catalog[row.card_id])
+        url = row.image_url if keeps_art else files.replace(row.image_url, item.loaded.image)
     else:
         row = UserCard(id=str(uuid6.uuid7()), user_id=files.user_id, card_id=item.new_id)
         db.add(row)
@@ -149,6 +157,13 @@ def _write_card(
     card = item.loaded.card.model_copy(
         deep=True, update={"id": row.card_id, "origin": origin, "image_url": url}
     )
+    if action is Action.COPY:
+        card.based_on = BasedOn(
+            name=card.name,
+            author=card.author,
+            version=card.version,
+            origin_id=item.loaded.origin_id,
+        )
     row.set_label = card.set_id
     row.definition = card.model_dump(mode="json", exclude={"image_url"})
     row.origin = origin
@@ -163,7 +178,8 @@ def _write_card(
 
 
 def _credits(info: PackageInfo) -> dict[str, Any]:
-    return info.model_dump(include={"author", "copyright", "license", "license_url"})
+    fields = {"author", "copyright", "license", "license_url", "based_on"}
+    return info.model_dump(include=fields, exclude_none=True)
 
 
 def _write_deck(

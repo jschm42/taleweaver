@@ -14,11 +14,12 @@ from backend.engine.cards.models import (
 from backend.engine.cards.packages.content import (
     LoadedCard,
     LoadedPackage,
-    card_hash,
     deck_hash,
     file_digest,
 )
 from backend.engine.cards.packages.export import exported_cover
+from backend.engine.cards.packages.provenance import CardState, card_status, current_card_hash
+from backend.engine.cards.packages.releases import is_older
 from backend.engine.cards.packages.schema import PackageDeck, PackageError
 from backend.models.user_card import UserCard
 from backend.models.user_card_deck import UserCardDeck
@@ -117,21 +118,6 @@ class ImportPlan:
         }
 
 
-def _release_key(release: Optional[str]) -> Optional[tuple[int, ...]]:
-    parts = (release or "").split(".")
-    if not all(part.isascii() and part.isdigit() and len(part) <= 9 for part in parts):
-        return None
-    numbers = [int(part) for part in parts]
-    while numbers and numbers[-1] == 0:
-        numbers.pop()
-    return tuple(numbers)
-
-
-def is_older(incoming: str, current: Optional[str]) -> bool:
-    new, old = _release_key(incoming), _release_key(current)
-    return new is not None and old is not None and new < old
-
-
 def _compare(
     incoming_hash: str, current_hash: str, source_hash: Optional[str], *, older: bool
 ) -> tuple[Status, Action]:
@@ -177,11 +163,16 @@ def local_deck_hash(row: UserCardDeck, catalog: dict[str, CardDefinition]) -> st
 def is_card_edited(row: UserCard, catalog: dict[str, CardDefinition]) -> bool:
     """Whether the player changed an installed card; their own cards count as edited."""
     card = catalog.get(row.card_id)
-    return card is None or row.source_hash != card_hash(card, file_digest(card.image_url))
+    return card is None or card_status(row, card).state is not CardState.ORIGINAL
 
 
 def is_deck_edited(row: UserCardDeck, catalog: dict[str, CardDefinition]) -> bool:
     return row.source_hash != local_deck_hash(row, catalog)
+
+
+def is_locked_deck(row: UserCardDeck, catalog: dict[str, CardDefinition]) -> bool:
+    """An installed deck the player did not change; changes go into a copy."""
+    return bool(row.source_hash) and not is_deck_edited(row, catalog)
 
 
 def _incoming_deck_hash(package: LoadedPackage, deck: PackageDeck, ids: dict[str, str]) -> str:
@@ -225,7 +216,7 @@ def _plan_card(
         return PlannedCard(status=Status.NEW, default=Action.ADD, loaded=item)
     status, default = _compare(
         item.content_hash,
-        card_hash(current, file_digest(current.image_url)),
+        current_card_hash(row, current),
         row.source_hash,
         older=is_older(item.card.version, current.version)
         or is_older(package.info.release, row.source_release),

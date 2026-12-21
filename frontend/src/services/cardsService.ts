@@ -21,6 +21,7 @@ import type {
   DeckArtJobStatus,
   GenerateCardsImagesPayload,
   GenerateDeckImagesPayload,
+  PersonalArtworkPayload,
   UserDeckRecord,
 } from '@/types/cards'
 
@@ -62,6 +63,13 @@ export const cardsService = {
   },
   updateCard(cardId: string, payload: CardWritePayload): Promise<CardCatalogItem> {
     return cardsRequest(`/cards/${encodeURIComponent(cardId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+  /** Core and installed cards without artwork may show a picture of the player's own. */
+  setPersonalArtwork(cardId: string, payload: PersonalArtworkPayload): Promise<CardCatalogItem> {
+    return cardsRequest(`/cards/${encodeURIComponent(cardId)}/artwork`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     })
@@ -129,6 +137,9 @@ export const cardsService = {
   },
   cloneStarter(starterId: string): Promise<UserDeckRecord> {
     return cardsRequest(`/decks/from-starter/${encodeURIComponent(starterId)}`, { method: 'POST' })
+  },
+  duplicateDeck(deckId: string): Promise<UserDeckRecord> {
+    return cardsRequest(`/decks/${encodeURIComponent(deckId)}/duplicate`, { method: 'POST' })
   },
   updateDeck(deckId: string, payload: DeckWritePayload): Promise<UserDeckRecord> {
     return cardsRequest(`/decks/${encodeURIComponent(deckId)}`, {

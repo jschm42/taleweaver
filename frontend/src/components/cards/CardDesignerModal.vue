@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import type { CardCatalogItem, CardDefinition } from '@/types/cards'
+import type { CardCatalogItem, CardDefinition, CardWritePayload } from '@/types/cards'
 import { authState } from '@/store/auth'
 import { cardsService } from '@/services/cardsService'
 import { useCardArtDrafts } from '@/composables/useCardArtDrafts'
@@ -21,6 +21,7 @@ import CardArtworkTab from '@/components/cards/designer/CardArtworkTab.vue'
 import CardBasicsTab from '@/components/cards/designer/CardBasicsTab.vue'
 import CardCreditsTab from '@/components/cards/designer/CardCreditsTab.vue'
 import CardPreviewPanel from '@/components/cards/designer/CardPreviewPanel.vue'
+import OriginalCardNotice from '@/components/cards/designer/OriginalCardNotice.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiTabs from '@/components/ui/UiTabs.vue'
@@ -30,11 +31,16 @@ type DesignerTab = 'basics' | 'abilities' | 'artwork' | 'credits' | 'ai'
 const open = defineModel<boolean>('open', { default: false })
 
 const props = withDefaults(
-  defineProps<{ item?: CardCatalogItem | null; styleOptions?: string[] }>(),
-  { item: null, styleOptions: () => [] },
+  defineProps<{
+    item?: CardCatalogItem | null
+    styleOptions?: string[]
+    /** Offers a copy for originals. */
+    copyable?: boolean
+  }>(),
+  { item: null, styleOptions: () => [], copyable: true },
 )
 
-const emit = defineEmits<{ saved: [item: CardCatalogItem] }>()
+const emit = defineEmits<{ saved: [item: CardCatalogItem]; copy: [item: CardCatalogItem] }>()
 
 const toast = useToast()
 const confirm = useConfirm()
@@ -48,6 +54,8 @@ const saving = ref(false)
 const nameError = ref<string | null>(null)
 
 const isEdit = computed(() => Boolean(props.item))
+/** Core and installed cards are originals: here they only take a personal picture. */
+const locked = computed(() => Boolean(props.item?.locked))
 const busy = computed(() => saving.value || aiBusy.value || art.drawing.value)
 const dirty = computed(() => art.drafts.value.length > 0 || JSON.stringify(form) !== baseline.value)
 const usedInDecks = computed(() => props.item?.used_in_decks.length ?? 0)
@@ -59,6 +67,11 @@ const tabs = computed<{ id: DesignerTab; label: string; count?: number }[]>(() =
   { id: 'credits', label: 'Credits' },
   { id: 'ai', label: 'AI draft' },
 ])
+
+const dialogTitle = computed(() => {
+  if (locked.value) return 'Change picture'
+  return isEdit.value ? 'Edit card' : 'Design custom card'
+})
 
 const previewCard = computed<CardDefinition>(() => {
   const payload = formToPayload(form)
@@ -81,14 +94,15 @@ watch(
     Object.assign(form, props.item ? cardToForm(props.item.definition) : emptyCardForm(credits))
     baseline.value = JSON.stringify(form)
     art.reset(props.item?.definition.image_url || null)
-    tab.value = 'basics'
+    tab.value = locked.value ? 'artwork' : 'basics'
     nameError.value = null
   },
   { immediate: true },
 )
 
-async function requestClose(): Promise<void> {
-  if (busy.value) return
+/** Closes the dialog, asking first when changes would be lost; false when it stays open. */
+async function requestClose(): Promise<boolean> {
+  if (busy.value) return false
   if (dirty.value) {
     const ok = await confirm({
       title: 'Discard changes?',
@@ -96,10 +110,16 @@ async function requestClose(): Promise<void> {
       confirmLabel: 'Discard',
       danger: true,
     })
-    if (!ok) return
+    if (!ok) return false
   }
   art.reset(null)
   open.value = false
+  return true
+}
+
+async function copyInstead(): Promise<void> {
+  const item = props.item
+  if (item && (await requestClose())) emit('copy', item)
 }
 
 async function applyAiDraft(draft: CardDefinition): Promise<void> {
@@ -129,14 +149,19 @@ function validate(): boolean {
   return true
 }
 
+function store(payload: CardWritePayload): Promise<CardCatalogItem> {
+  if (!props.item) return cardsService.createCard(payload)
+  if (!locked.value) return cardsService.updateCard(props.item.id, payload)
+  const { image_prompt, image_style, art_draft_url } = payload
+  return cardsService.setPersonalArtwork(props.item.id, { image_prompt, image_style, art_draft_url })
+}
+
 async function save(): Promise<void> {
   if (busy.value || !validate()) return
   saving.value = true
   try {
     const payload = { ...formToPayload(form), art_draft_url: art.selected.value }
-    const saved = props.item
-      ? await cardsService.updateCard(props.item.id, payload)
-      : await cardsService.createCard(payload)
+    const saved = await store(payload)
     art.settle(saved.definition.image_url || null)
     toast.success(isEdit.value ? 'Card updated.' : 'Custom card created.')
     emit('saved', saved)
@@ -152,7 +177,7 @@ async function save(): Promise<void> {
 <template>
   <UiModal
     :open="open"
-    :title="isEdit ? 'Edit card' : 'Design custom card'"
+    :title="dialogTitle"
     size="xl"
     :persistent="busy"
     @update:open="requestClose"
@@ -161,7 +186,8 @@ async function save(): Promise<void> {
       <CardPreviewPanel :card="previewCard" class="self-start md:sticky md:top-0" />
 
       <div class="min-w-0 space-y-5 md:min-h-[39rem]">
-        <UiTabs v-model="tab" :tabs="tabs" label="Card sections" />
+        <OriginalCardNotice v-if="item && locked" :item="item" :copyable="copyable" :disabled="busy" @copy="copyInstead" />
+        <UiTabs v-if="!locked" v-model="tab" :tabs="tabs" label="Card sections" />
         <CardBasicsTab
           v-if="tab === 'basics'"
           :form="form"
@@ -183,6 +209,7 @@ async function save(): Promise<void> {
           v-if="tab === 'credits'"
           :form="form"
           :is-edit="isEdit"
+          :released-version="item?.released_version ?? null"
           :disabled="busy"
           role="tabpanel"
           aria-label="Credits"

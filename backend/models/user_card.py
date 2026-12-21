@@ -32,3 +32,6 @@ class UserCard(Base, TimestampMixin):
     # Package release and content hash of the last import; a different hash = edited since then.
     source_release: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     source_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    # The player's own last exported version and its content hash: other content needs a new one.
+    released_version: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    released_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)

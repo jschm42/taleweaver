@@ -33,7 +33,7 @@ decides what the package holds, and it must match the file suffix.
 ```json
 {
   "format": "TalewyrdPackage",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "kind": "cards",
   "package": {
     "origin_id": "6f0c2b1e-0d0f-4a57-9c39-0f5a3c1d7e21",
@@ -61,6 +61,11 @@ decides what the package holds, and it must match the file suffix.
 
 `definition` is a complete `CardDefinition` without `image_url` and `origin`. Each card keeps its
 own author, copyright and license; the package fields describe the collection.
+
+A copy of another work names it in `based_on` (format 1.2.0), in the card's `definition` or, for a
+deck, in `package`: `{"name": "Harbor Lantern", "author": "Jane", "version": "1.2", "origin_id": "b1a6..."}`.
+Copies of core cards have the origin `CORE:<card id>`. The field is a note by the exporting server, not
+a proof: files are not signed.
 
 ### `.deckz`
 
@@ -118,8 +123,42 @@ ignores it. How packs are earned and opened is decided in that stage.
 
 A card's `id` (`HARBOR_LANTERN`) is only unique within one player's collection, so it cannot
 identify a card across servers. Cards and decks therefore get an `origin_id` (UUID), as adventures
-have. It is created on the first export and kept on re-export. Duplicating a card gives the copy no
-`origin_id`, so it becomes a new work.
+have. It is created on the first export and kept on re-export. Duplicating a card or deck gives the copy
+no `origin_id`, so it becomes a new work.
+
+### Originals and copies
+
+An installed card or deck is an **original**: its content has the hash stored at install time
+(`source_hash`; `engine/cards/packages/provenance.py`). Core cards are originals too.
+
+- **Read-only.** Originals cannot be edited, only copied, updated by a newer release or deleted. A copy
+  is an own work with its own identity. It keeps the artwork and names its source in `based_on`; players
+  cannot remove that note, and copies of a copy pass it on.
+- **Passed on unchanged.** Exporting an original writes the author's identity, version and credits, whatever
+  the export dialog says.
+- **Changed before the lock existed.** Such cards and decks show as *Modified* and stay editable. Their next
+  edit or export turns them into an own work that is based on the original.
+- **Deck limit.** Cards with the same rules as another card in the deck share its limit of 2 copies, so a
+  copy does not allow four of the same card.
+
+### Artwork
+
+| Card | Its picture |
+| --- | --- |
+| Own or generated, not exported yet | Free to add or change at any time. |
+| Own, already exported | Free to change; the next export needs a new version. |
+| Original without artwork (core cards too) | The player may add a **personal picture**. Only they see it, it does not count as a change, and it is never exported. |
+| Original with artwork | Only in a copy. |
+
+An update of an original that still has no artwork keeps the personal picture.
+
+### Released versions
+
+An export stores the version and the content hash of every own card and deck (`released_version`,
+`released_hash`). The same content can be exported again under the same version. Once it was changed,
+artwork included, it needs a higher version: the export answers 409 with
+`{"message", "changed_since_release": [names]}`, the dialog asks, and `raise_versions: true` raises the last
+number of each version (`packages/releases.py`: `1.0` -> `1.1`, `beta` -> `beta.1`).
 
 ## 2. Import
 
@@ -137,13 +176,14 @@ returns a plan, and only the confirmed plan is written.
 | Unknown `origin_id`, `id` already used | Added with a new `id` (`HARBOR_LANTERN_2`); the deck's references follow. |
 | Known `origin_id`, same content | Skipped, the existing card is reused. |
 | Known `origin_id`, other content, not edited locally | Updated; an older release is offered, but not preselected. |
-| Known `origin_id`, edited locally | The player chooses: keep mine (default), or add the new one as a copy. |
+| Known `origin_id`, edited locally (own exported works, or changed before originals became read-only) | The player chooses: keep mine (default), or add the new one as a copy. |
 
 4. **Preview:** the player sees cards, warnings (overpowered cards, invalid deck, changed ids) and the
    license before confirming.
 5. **Write:** one database transaction. Images are stored as new files below `data/decks/<user_id>/`.
 
-"Edited locally" compares a content hash stored at install time with the current definition.
+"Edited locally" compares a content hash stored at install time with the current definition; a personal
+picture does not count. "Add as a copy" names the package as the copy's source.
 
 An overpowered card or an invalid deck is a warning, as it is for the player's own cards. An invalid
 deck stays invalid for duels until the player fixes it.
@@ -315,13 +355,16 @@ both libraries use it. Copying it would mean fixing every security problem twice
 | UI | `components/cards/library/`, state in `useCardLibrary.ts`; `useLibrarySources.ts` serves both libraries |
 
 New columns: `origin_id`, `source_release` and `source_hash` on `user_cards` and `user_card_decks`.
-Decks also get `credits` (author, copyright, license), so a re-export keeps them. Cards imported from
+Both also have `released_version` and `released_hash` for own exported works.
+Decks also get `credits` (author, copyright, license, `based_on`), so a re-export keeps them. Cards imported from
 a file have the origin `imported`, cards installed from a source `library`.
 
 | Endpoint | Purpose |
 | --- | --- |
 | `POST /api/cards/export` | `{card_ids, package}` as `.cardz`; `package` holds title, description, release and credits. |
-| `POST /api/decks/{id}/export` | `{package}`: one deck as `.deckz`. |
+| `POST /api/decks/{id}/export` | `{package}`: one deck as `.deckz`. Both exports take `raise_versions` and answer 409 for works changed since their release. |
+| `POST /api/cards/{id}/duplicate`, `POST /api/decks/{id}/duplicate` | An own copy that names its source. |
+| `PUT /api/cards/{id}/artwork` | `{image_prompt, image_style, art_draft_url}`: the personal picture of an original without artwork; 403 when it has one, 409 for own cards. |
 | `POST /api/cards/import/preview` | Upload; returns the plan and a short-lived import id. Writes nothing to the collection. |
 | `POST /api/cards/import/{import_id}` | Carries out the plan with the player's decisions. |
 | `GET /api/cards/library/sources` | Available sources and the default. |

@@ -7,6 +7,7 @@ import { cardsService } from '@/services/cardsService'
 import { useConfirm } from '@/composables/useDialogs'
 import { useToast } from '@/composables/useToast'
 import { describeKeyword } from '@/utils/cardGlossary'
+import { provenanceBadges } from '@/utils/cardProvenance'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
@@ -40,6 +41,7 @@ const selectedDeckIds = ref<string[]>([])
 const isAdding = ref(false)
 const isDeleting = ref(false)
 
+const openDecks = computed(() => props.decks.filter((deck) => !deck.locked))
 const keywordInfos = computed(() =>
   (props.item?.definition.keywords ?? []).map((kw) => describeKeyword(kw)),
 )
@@ -135,9 +137,14 @@ async function deleteCurrentCard(): Promise<void> {
             <UiBadge v-if="item.definition.author" tone="neutral">
               Author: {{ item.definition.author }}
             </UiBadge>
-            <UiBadge v-if="item.readonly" tone="info">Read-only base card</UiBadge>
+            <UiBadge v-for="badge in provenanceBadges(item)" :key="badge.label" :tone="badge.tone">
+              {{ badge.label }}
+            </UiBadge>
             <PowerBadge :power="item.budget.power" verbose />
           </div>
+          <p v-if="item.locked" class="wb-hint text-wb-muted mt-2">
+            Originals cannot be changed. To make your own version, create a copy.
+          </p>
           <p v-if="item.definition.copyright" class="wb-hint text-wb-muted mt-2">
             {{ item.definition.copyright }}
           </p>
@@ -186,13 +193,13 @@ async function deleteCurrentCard(): Promise<void> {
         </UiSection>
 
         <UiSection title="Add to decks">
-          <div v-if="decks.length === 0" class="wb-hint text-wb-muted">
+          <div v-if="openDecks.length === 0" class="wb-hint text-wb-muted">
             Create a deck in &ldquo;My decks&rdquo; first to add cards directly.
           </div>
           <div v-else class="space-y-2">
             <div class="max-h-40 overflow-y-auto space-y-1.5 pr-1">
               <UiCheckbox
-                v-for="deck in decks"
+                v-for="deck in openDecks"
                 :key="deck.id"
                 :model-value="selectedDeckIds.includes(deck.id)"
                 :label="`${deck.name} (${deck.validation.total_cards}/${deck.validation.expected_cards})`"
@@ -245,16 +252,16 @@ async function deleteCurrentCard(): Promise<void> {
             :disabled="isDeleting"
             @click="emit('duplicate', item)"
           >
-            Duplicate
+            {{ item.locked ? 'Make an own copy' : 'Duplicate' }}
           </UiButton>
           <UiButton
-            v-if="!item.readonly"
+            v-if="!item.locked || item.art_editable"
             size="sm"
             :icon="Pencil"
             :disabled="isDeleting"
             @click="emit('edit', item)"
           >
-            Edit
+            {{ item.locked ? 'Change picture' : 'Edit' }}
           </UiButton>
         </div>
       </div>
