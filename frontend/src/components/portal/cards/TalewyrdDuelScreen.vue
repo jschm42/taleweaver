@@ -6,10 +6,9 @@ import {
   MessageSquareQuote,
   Minimize2,
   Sparkles,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-vue-next'
+import CombatAudioToggles from '@/components/game/combat/CombatAudioToggles.vue'
 import CardDuelBoard from '@/components/portal/cards/CardDuelBoard.vue'
 import { useArenaMusic } from '@/composables/useArenaMusic'
 import type { DuelPreferences } from '@/composables/useDuelPreferences'
@@ -17,7 +16,7 @@ import { useToast } from '@/composables/useToast'
 import { audioService } from '@/services/audioService'
 import { cardsService } from '@/services/cardsService'
 import { provideDialogSkin } from '@/skins/dialogSkin'
-import { audioDuck, audioMuted } from '@/store/audioPreferences'
+import { audioDuck } from '@/store/audioPreferences'
 import { configState } from '@/store/config'
 import type { DuelAction, DuelView } from '@/types/cards'
 
@@ -55,11 +54,6 @@ const turnLabel = computed(() => {
   if (arenaPlaying.value || busy.value) return 'resolving'
   return duel.value.match.active_side === 'player' ? 'your move' : 'opponent'
 })
-
-function toggleAudioMute(): void {
-  audioMuted.value = !audioMuted.value
-  if (!audioMuted.value) audioService.unlock()
-}
 
 async function toggleBrowserFullscreen(): Promise<void> {
   try {
@@ -145,15 +139,7 @@ onBeforeUnmount(() => {
           {{ turnLabel }}
         </span>
         <div class="flex-1" />
-        <button
-          type="button"
-          class="tw-dialog-icon-button tw-combat-toggle h-7 w-7"
-          :aria-label="audioMuted ? 'Unmute music and sound effects' : 'Mute music and sound effects'"
-          @click="toggleAudioMute"
-        >
-          <VolumeX v-if="audioMuted" class="h-3.5 w-3.5" />
-          <Volume2 v-else class="h-3.5 w-3.5" />
-        </button>
+        <CombatAudioToggles />
         <button
           type="button"
           class="tw-dialog-icon-button tw-combat-toggle gap-1 px-2.5 py-1 text-xs font-bold"

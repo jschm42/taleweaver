@@ -1,7 +1,7 @@
 /**
  * Whether background music may play at all: the login theme, in-game audio tracks (scene,
  * script and cut-scene audio) and the library hover previews. Speech and combat sound effects
- * are not music and stay under their own settings.
+ * are not music and have their own switches (store/audioPreferences).
  *
  * Off when the player switched music off in the profile (`music_enabled`) or when the instance
  * runs with reduced effects (utils/reducedEffects). The profile value is mirrored to
