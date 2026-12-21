@@ -149,7 +149,7 @@ const TRIGGER_META: Record<string, { label: string; short: string; timing: strin
     label: 'Sacrifice dice',
     short: 'Sacrifice',
     timing:
-      'Give up any of your unused dice, whatever they show. Costs no Ember; once per round, from the round after the fighter was played (Swift: at once).',
+      'Give up any of your unused dice, whatever they show. Costs no Ember; once per round, also in the turn the fighter is played.',
   },
 }
 

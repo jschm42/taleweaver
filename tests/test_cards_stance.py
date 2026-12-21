@@ -140,12 +140,19 @@ def test_a_warden_blocks_for_the_empty_path_beside_it():
     assert state.players[ME].paths[1].endurance == 9 - (3 - BLOCK_REDUCTION)
 
 
-def test_fighters_that_are_not_ready_or_hold_a_die_cannot_block():
-    runner, fresh = _board(_fighter("mine", played_on_round=3))
-    assert _stances(runner, fresh) == []
-    with pytest.raises(RuleViolationError):
-        _act(runner, fresh, "block", path=0)
+def test_a_fighter_may_block_in_the_round_it_was_played():
+    runner, state = _board(_fighter("mine", played_on_round=3), _fighter("rival"))
+    assert _stances(runner, state) == [("block", 0)]
+    assert "assign_die_attack" not in {action.kind for action in runner.legal_actions(state)}
 
+    state = _act(runner, _act(runner, state, "block", path=0), "end_turn")
+    state.players[RIVAL].rolled_dice = []
+    state = _act(runner, state, "end_turn")
+    assert state.players[RIVAL].paths[0].endurance == 9 - 3  # only the strike back
+    assert state.players[ME].paths[0].endurance == 9 - (3 - BLOCK_REDUCTION)
+
+
+def test_fighters_that_hold_a_die_cannot_block():
     runner, armed = _board(_fighter("mine"))
     armed = _act(runner, armed, "assign_die_attack", path=0, die_index=0)
     assert _stances(runner, armed) == []

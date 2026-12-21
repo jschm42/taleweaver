@@ -519,7 +519,7 @@ def test_sacrificed_dice_fire_the_ability_without_ember():
     assert event.meta["die_indices"] == [0, 1, 2]
 
 
-def test_a_sacrifice_needs_the_right_dice_and_a_ready_fighter():
+def test_a_sacrifice_needs_the_right_dice_but_no_waiting():
     # Arrange
     runner, state, _ = _board_with("PYRE_HERALD")
 
@@ -531,11 +531,10 @@ def test_a_sacrifice_needs_the_right_dice_and_a_ready_fighter():
     with pytest.raises(RuleViolationError, match="already been used"):
         runner.apply_action(spent, _sacrifice(0, 1))
 
-    # Not in the round it was played, unless it is Swift
+    # Also in the round it was played, although it cannot attack yet
     runner, state, _ = _board_with("PYRE_HERALD", played_on_round=2)
-    with pytest.raises(RuleViolationError, match="first round"):
-        runner.apply_action(state, _sacrifice(0, 1))
-    runner, state, _ = _board_with("PYRE_HERALD", played_on_round=2, keywords=["SWIFT"])
+    offered = {action.kind for action in runner.legal_actions(state)}
+    assert "sacrifice_dice" in offered and "assign_die_attack" not in offered
     assert runner.apply_action(state, _sacrifice(0, 1))
 
 

@@ -22,12 +22,9 @@ def will_attack(fighter: FighterInstance, round_number: int) -> bool:
     return not has_keyword(fighter.keywords, Keyword.SLUGGISH)
 
 
-def _can_block(fighter: FighterInstance, round_number: int) -> bool:
-    return (
-        not fighter.blocking
-        and fighter.attack_die_index is None
-        and is_fighter_ready(fighter, round_number)
-    )
+def _can_block(fighter: FighterInstance) -> bool:
+    """Any fighter without an attack die may block, also in the round it was played."""
+    return not fighter.blocking and fighter.attack_die_index is None
 
 
 def legal_stance_actions(state: MatchState, side: DuelSide) -> list[DuelAction]:
@@ -37,7 +34,7 @@ def legal_stance_actions(state: MatchState, side: DuelSide) -> list[DuelAction]:
             continue
         if fighter.blocking:
             actions.append(DuelAction(kind="stop_block", path=fighter.path))
-        elif _can_block(fighter, state.round_number):
+        elif _can_block(fighter):
             actions.append(DuelAction(kind="block", path=fighter.path))
     return actions
 
@@ -62,7 +59,7 @@ def _set_stance(state: MatchState, fighter: FighterInstance, *, blocking: bool) 
     append_log(
         state,
         "block" if blocking else "stop_block",
-        f"{fighter.name} {'blocks instead of attacking' if blocking else 'stops blocking'}.",
+        f"{fighter.name} {'blocks' if blocking else 'stops blocking'}.",
         state.active_side,
         meta={
             "side": state.active_side.value,
@@ -74,7 +71,7 @@ def _set_stance(state: MatchState, fighter: FighterInstance, *, blocking: bool) 
 
 def _do_block(state: MatchState, action: DuelAction) -> None:
     fighter = _fighter_on(state, action)
-    if not _can_block(fighter, state.round_number):
+    if not _can_block(fighter):
         raise RuleViolationError(f"{fighter.name} cannot block right now.")
     _set_stance(state, fighter, blocking=True)
 

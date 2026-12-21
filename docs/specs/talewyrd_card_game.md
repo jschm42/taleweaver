@@ -38,7 +38,7 @@ Both sides roll a d6 for it (`engine/cards/roll_off.py`); the higher roll goes f
 2. **Refill Ember.**
 3. **Roll:** roll every die in the bag. Once per turn one die may be rerolled for 1 Ember.
 4. **Play and assign:** play cards and assign dice. A die can (a) serve a fighter as its attack die, (b) fire an ability with a die condition (e.g. "on 5 or more"), (c) be given up for a sacrifice ability, (d) pay the dice price of a card or (e) be traded for 1 Ember, once per turn (`MAX_EMBER_TRADES`). Using a die costs no Ember; its price is that it is gone for everything else.
-5. **Attack:** every ready fighter that does not block attacks its path, with or without a die. Damage = Might; an attack die adds 1, or 2 when it shows 5 or more (`HIGH_ATTACK_ROLL`). A fighter is ready from the round after it was played (*Swift*: at once). Abilities still look at the full roll. If a fighter stands opposite, it takes the hit and strikes back (see "Strike back"); if the path is empty, the opponent's Vitality does.
+5. **Attack:** every ready fighter that does not block attacks its path, with or without a die. Damage = Might; an attack die adds 1, or 2 when it shows 5 or more (`HIGH_ATTACK_ROLL`). A fighter is ready from the round after it was played (*Swift*: at once). Only the attack waits: blocking and abilities, sacrifices included, work in the round a fighter is played. Abilities still look at the full roll. If a fighter stands opposite, it takes the hit and strikes back (see "Strike back"); if the path is empty, the opponent's Vitality does.
 6. **End of turn:** seals count down, unused dice expire.
 
 Every die is a real choice: strengthen an attack, fire an ability, sacrifice it, pay for a card or save Ember. *Sluggish* fighters do not attack without a die.
@@ -51,7 +51,7 @@ Fighters that meet hurt each other at the same moment (`engine/cards/attacks.py`
 
 ### Blocking
 
-Instead of attacking, a ready fighter without an attack die may block (`engine/cards/stance.py`). The next attack that hits it before its side's next turn deals 2 less damage (`BLOCK_REDUCTION`); that attack uses the block up. Effects (tricks, abilities, sacrifices) pass it. A *Warden* also blocks what it intercepts, and *Tough X* and *Wall X* are taken off as well (in this order: block, Tough, Wall). The player can take a block back until the turn ends. The simulation preferred 2 to 3: with 3 the AI blocked so often that duels became about one round longer and Bastion won two thirds of them.
+Instead of attacking, a fighter without an attack die may block, also in the round it was played (`engine/cards/stance.py`). The next attack that hits it before its side's next turn deals 2 less damage (`BLOCK_REDUCTION`); that attack uses the block up. Effects (tricks, abilities, sacrifices) pass it. A *Warden* also blocks what it intercepts, and *Tough X* and *Wall X* are taken off as well (in this order: block, Tough, Wall). The player can take a block back until the turn ends. The simulation preferred 2 to 3: with 3 the AI blocked so often that duels became about one round longer and Bastion won two thirds of them.
 
 ### Seal slots
 
@@ -74,7 +74,7 @@ Strong cards may cost rolled dice on top of their Ember (`dice_price`): `count` 
 
 ### Sacrificing dice
 
-Some fighters have an ability that costs **1 to 3 dice** instead of Ember (`trigger: ON_SACRIFICE`, `dice_cost`). Any unused dice will do, whatever they show, so bad rolls keep a use. Each fighter takes at most one sacrifice per round, from the round after it was played (*Swift*: at once); *Twin* does not double it. The dice are gone for attacks and trades. Rough scale: 1 die = useful, 2 dice = strong, 3 dice = game-changing. Only fighters can have such an ability, and its effect cannot change a die.
+Some fighters have an ability that costs **1 to 3 dice** instead of Ember (`trigger: ON_SACRIFICE`, `dice_cost`). Any unused dice will do, whatever they show, so bad rolls keep a use. Each fighter takes at most one sacrifice per round, also in the round it was played; *Twin* does not double it. The dice are gone for attacks and trades. Rough scale: 1 die = useful, 2 dice = strong, 3 dice = game-changing. Only fighters can have such an ability, and its effect cannot change a die.
 
 ### Growing fighters
 

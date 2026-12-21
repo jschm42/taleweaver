@@ -128,7 +128,7 @@ onBeforeUnmount(() => {
             @click="emit('stance', stance)"
           >
             <component :is="stance.kind === 'block' ? Shield : Swords" class="h-4 w-4" aria-hidden="true" />
-            {{ stance.kind === 'block' ? 'Block instead of attacking' : 'Attack instead of blocking' }}
+            {{ stance.kind === 'block' ? 'Block' : 'Stop blocking' }}
           </button>
           <button
             type="button"

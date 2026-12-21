@@ -72,7 +72,7 @@ def attack_die_bonus(fighter: FighterInstance, dice: list[RolledDie]) -> int:
 
 
 def is_fighter_ready(fighter: FighterInstance, round_number: int) -> bool:
-    """Fighters act from the round after they were played, Swift ones at once."""
+    """Fighters attack from the round after they were played, Swift ones at once."""
     return fighter.played_on_round < round_number or has_keyword(fighter.keywords, Keyword.SWIFT)
 
 
@@ -196,8 +196,6 @@ def _do_sacrifice_dice(state: MatchState, action: DuelAction) -> None:
     grows = is_growth(ability)
     if not grows and fighter.sacrifice_round == state.round_number:
         raise RuleViolationError(f"{fighter.name} has already taken a sacrifice this round.")
-    if not is_fighter_ready(fighter, state.round_number):
-        raise RuleViolationError(f"{fighter.name} cannot take a sacrifice in its first round.")
     cost = ability.dice_cost or 1
     if len(action.dice) != cost or len(set(action.dice)) != cost:
         raise RuleViolationError(f"This ability needs {cost} different dice.")
@@ -363,7 +361,7 @@ def _legal_sacrifice_actions(
     actions: list[DuelAction] = []
     for fighter in state.players[side].paths:
         card = state.card_catalog.get(fighter.card_id) if fighter else None
-        if fighter is None or card is None or not is_fighter_ready(fighter, state.round_number):
+        if fighter is None or card is None:
             continue
         for ab_idx, ab in enumerate(card.abilities):
             if ab.trigger is not Trigger.ON_SACRIFICE or (ab.dice_cost or 1) > len(weakest_first):

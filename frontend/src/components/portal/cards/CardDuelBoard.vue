@@ -136,7 +136,7 @@ const dieCanAttack = computed(() =>
 const fighterHint = computed(() => {
   const ability = abilityFighters.value.length > 0 ? ' Click a shining fighter to use its ability.' : ''
   const canBlock = props.duel.legal_actions.some((action) => action.kind === 'block')
-  return ability + (canBlock ? ' Fighters attack at turn end; click one to block instead.' : '')
+  return ability + (canBlock ? ' Ready fighters attack at turn end; click a fighter to let it block.' : '')
 })
 
 const hint = computed(() => {

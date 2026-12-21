@@ -125,8 +125,8 @@ there. `check` reports every block that can never have an effect.
   cards that feed each other), not one of everything.
 - **Might counts every turn.** A ready fighter attacks without a die, so each point of Might is damage per
   round; high Might on cheap cards decides duels. `SLUGGISH` (attacks only with a die) is the drawback
-  for big bodies and gives budget back. Fighters may block instead of attacking (the next attack deals 2
-  less), which favours high Endurance and `WARDEN`.
+  for big bodies and gives budget back. Fighters may block instead of attacking, also in the round they
+  are played (the next attack deals 2 less), which favours high Endurance and `WARDEN`.
 - **Fighters that meet hurt each other.** The attacked fighter strikes back with its Might at the same
   moment, so both may fall. High Might with low Endurance trades itself away. `RANGED` attacks without
   the strike back; `SOARING` passes over fighters and hits Vitality unless a fighter with `SOARING` or
