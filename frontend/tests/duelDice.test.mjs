@@ -81,3 +81,12 @@ test('dice paid for a card are spent', () => {
   const log = [roll('player', 1, 1, 6), event('play', 'player', { die_indices: [0, 1] }), event('play', 'player')]
   assert.deepEqual(diceFromLog(log, 'player').dice.map((die) => die.use), ['sacrifice', 'sacrifice', null])
 })
+
+test('the roll-off shows one die per side until the first turn starts', () => {
+  const throwOf = (player, opponent) => ({ kind: 'roll_off', side: null, round_number: 1, text: '', meta: { sides: 6, player, opponent } })
+  const log = [throwOf(3, 3), throwOf(2, 5)]
+  assert.deepEqual(diceFromLog(log, 'player').dice.map((die) => die.raw_value), [2])
+  assert.deepEqual(diceFromLog(log, 'opponent').dice.map((die) => die.raw_value), [5])
+  const begun = [...log, { kind: 'turn_start', side: 'player', round_number: 1, text: '', meta: { side: 'player' } }]
+  assert.deepEqual(diceFromLog(begun, 'opponent').dice, [])
+})

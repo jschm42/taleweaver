@@ -96,13 +96,20 @@ function applyEntry(dice: LoggedDie[], entry: DuelLogEntry): LoggedDie[] {
   return replaceAt(dice, index, { ...die, use, star_value: starValue })
 }
 
+/** The die `side` threw for the first turn; it is put away when the first turn starts. */
+function rollOffDie(log: DuelLogEntry[], side: DuelSide): LoggedDie[] {
+  const entry = log.filter((item) => item.kind === 'roll_off').at(-1)
+  if (!entry || log.some((item) => item.kind === 'turn_start')) return []
+  return [dieFrom(entry.meta, entry.meta[side])]
+}
+
 /**
  * The latest roll of `side` with every reroll and use since then. The match state cannot show
  * this for the opponent: the whole turn is over when the server answers.
  */
 export function diceFromLog(log: DuelLogEntry[], side: DuelSide): LoggedDice {
   const start = log.map((entry) => entry.kind === 'roll' && entry.meta.side === side).lastIndexOf(true)
-  if (start < 0) return { dice: [], turnOver: false }
+  if (start < 0) return { dice: rollOffDie(log, side), turnOver: false }
   const rolled = (log[start].meta.dice as Record<string, unknown>[] | undefined) ?? []
   const later = log.slice(start + 1)
   return {

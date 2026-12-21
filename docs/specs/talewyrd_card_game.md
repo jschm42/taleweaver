@@ -30,7 +30,7 @@ Two players each bring a deck; the dice are chosen per duel and are the same for
 
 ### Who goes first
 
-A random draw decides. Striking first is an advantage, so the side that goes second starts with extra cards in hand (2, `SECOND_SIDE_CARDS`) and gets 2 extra Ember in its first turn (`SECOND_SIDE_EMBER`). When the opponent goes first, the board plays its whole first turn after the intro (`utils/duelOpening.ts`).
+Both sides roll a d6 for it (`engine/cards/roll_off.py`); the higher roll goes first, a tie is rolled again. The board shows the throws in the dice trays of both sides before the first turn (log event `roll_off`). Striking first is an advantage, so the side that goes second starts with extra cards in hand (2, `SECOND_SIDE_CARDS`) and gets 2 extra Ember in its first turn (`SECOND_SIDE_EMBER`). When the opponent goes first, the board plays its whole first turn after the roll-off (`utils/duelOpening.ts`).
 
 ### Turn sequence
 

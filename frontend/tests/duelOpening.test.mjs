@@ -34,3 +34,9 @@ test('nothing is replayed once the player has moved', () => {
   const log = [entry('start'), ...turn('opponent'), ...turn('player'), entry('play', 'player')]
   assert.deepEqual(kinds(log), [])
 })
+
+test('the roll for the first turn is played, whoever wins it', () => {
+  const log = [entry('roll_off'), entry('roll_off'), entry('start'), ...turn('player'), entry('banter', 'opponent')]
+  assert.deepEqual(kinds(log), ['roll_off', 'roll_off', 'start', 'turn_start', 'roll', 'banter'])
+  assert.deepEqual(kinds([...log, entry('play', 'player')]), [])
+})

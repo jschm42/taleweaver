@@ -156,7 +156,7 @@ function buildSnapshot(): TalewyrdBoardSnapshot {
   }
 }
 
-/** The board before the first turn, to play the opponent's opening turn on it. */
+/** The board before the first turn, to play the opening on it. */
 function untouchedBoard(board: TalewyrdBoardSnapshot): TalewyrdBoardSnapshot {
   const fresh = (hero: TalewyrdBoardSnapshot['playerHero']): TalewyrdBoardSnapshot['playerHero'] => ({
     ...hero,
@@ -340,9 +340,9 @@ onMounted(async () => {
   const logs = props.duel.match.log
   seenCount = logs.length
   const opening = openingEvents(logs)
-  const opponentBegan = opening.some((entry) => entry.kind === 'turn_start')
-  renderer.sync(opponentBegan ? untouchedBoard(buildSnapshot()) : buildSnapshot(), true)
-  emit('revealed', seenCount - (opponentBegan ? opening.length : 0))
+  const hasTurns = opening.some((entry) => entry.kind === 'turn_start')
+  renderer.sync(hasTurns ? untouchedBoard(buildSnapshot()) : buildSnapshot(), true)
+  emit('revealed', seenCount - (hasTurns ? opening.length : 0))
   if (opening.length > 0) {
     playing = true
     emit('playing', true)

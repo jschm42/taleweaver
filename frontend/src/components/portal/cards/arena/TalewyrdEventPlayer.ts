@@ -36,8 +36,9 @@ export class TalewyrdEventPlayer {
     private readonly rollDice: (side: DuelSide, indices: number[]) => Promise<void> = async () => {},
   ) {
     this.handlers = {
-      start: () => this.onStart(),
+      start: (e) => this.onStart(e),
       turn_start: (e) => this.onTurnStart(e),
+      roll_off: (e) => this.onRollOff(e),
       roll: (e) => this.onRoll(e),
       reroll: (e) => this.onReroll(e),
       play: (e) => this.onPlay(e),
@@ -76,9 +77,23 @@ export class TalewyrdEventPlayer {
     return raw === 'opponent' ? 'opponent' : 'player'
   }
 
-  private async onStart(): Promise<void> {
+  private async onStart(e: DuelLogEntry): Promise<void> {
     this.sounds.play('fight_start')
-    await this.renderer.effects.banner(this.renderer.center(), 'DUEL!', COLORS.gold, 380, 56, this.renderer.width)
+    const text = this.side(e.meta.first_side) === 'player' ? 'YOU GO FIRST!' : 'OPPONENT GOES FIRST!'
+    await this.renderer.effects.banner(this.renderer.center(), text, COLORS.gold, 700, 44, this.renderer.width)
+  }
+
+  /** Both sides throw one die for the first turn, at the same time. */
+  private async onRollOff(e: DuelLogEntry): Promise<void> {
+    const { effects, width } = this.renderer
+    const isTie = e.meta.player === e.meta.opponent
+    // At once with the banner: the dice would show their result while they wait for it.
+    await Promise.all([
+      this.tumble('player', [0], false),
+      this.tumble('opponent', [0], false),
+      effects.banner(this.renderer.center(), 'ROLL FOR THE FIRST TURN', COLORS.gold, 800, 36, width),
+    ])
+    if (isTie) await effects.banner(this.renderer.center(), 'TIE! ROLL AGAIN', COLORS.gold, 500, 36, width)
   }
 
   private async onTurnStart(e: DuelLogEntry): Promise<void> {

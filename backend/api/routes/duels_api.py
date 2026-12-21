@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import secrets
 from datetime import UTC, datetime
 from typing import Any, Optional
 
@@ -49,6 +48,7 @@ from backend.engine.cards.models import (
     DuelSide,
     TurnPhase,
 )
+from backend.engine.cards.roll_off import roll_off
 from backend.engine.cards.runner import DuelRunner, RuleViolationError
 from backend.engine.cards.state import DuelAction, MatchState, public_match_view
 from backend.models.card_duel import CardDuel
@@ -108,10 +108,6 @@ async def _duel_response(
         ],
         "latest_banter": _latest_banter(state),
     }
-
-
-def _draw_first_side() -> DuelSide:
-    return secrets.choice((DuelSide.PLAYER, DuelSide.OPPONENT))
 
 
 def _sync_duel_status(duel: CardDuel, state: MatchState) -> None:
@@ -215,7 +211,7 @@ async def create_duel(
         catalog,
         variant=payload.variant,
         dice=dice,
-        first_side=_draw_first_side(),
+        throws=roll_off(),
     )
     sheet = dict(character.sheet or {})
     speakers = deck_fighters([player_deck, opponent_deck], catalog)

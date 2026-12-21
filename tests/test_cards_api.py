@@ -9,7 +9,7 @@ from httpx import AsyncClient
 
 from backend.core.auth import create_access_token
 from backend.engine.cards.match_formats import MatchFormat
-from backend.engine.cards.models import DuelSide
+from backend.engine.cards.roll_off import Throw
 from backend.models.server_settings import SERVER_SETTINGS_ID, ServerSettings
 from backend.models.user import User
 from backend.models.user_character import UserCharacter
@@ -100,7 +100,7 @@ async def test_cards_decks_duels_lifecycle_and_owner_isolation(
             "backend.api.routes.duels_api.generate_opponent_line",
             new=AsyncMock(return_value="Ready to roll?"),
         ),
-        patch("backend.api.routes.duels_api._draw_first_side", return_value=DuelSide.OPPONENT),
+        patch("backend.api.routes.duels_api.roll_off", return_value=[Throw(3, 3), Throw(2, 5)]),
     ):
         duel_resp = await client.post(
             "/api/duels",
@@ -130,6 +130,7 @@ async def test_cards_decks_duels_lifecycle_and_owner_isolation(
     duel_id = duel["id"]
     assert duel["latest_banter"] == "Ready to roll?"
     assert duel["match"]["opponent"]["hand"] == []
+    assert [e["kind"] for e in duel["match"]["log"][:3]] == ["roll_off", "roll_off", "start"]
     # The opponent went first: its turn is over and the player, going second, holds 3 + 2 + 1 cards.
     assert duel["match"]["active_side"] == "player"
     assert duel["match"]["round_number"] == 1

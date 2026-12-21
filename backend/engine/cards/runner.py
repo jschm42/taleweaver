@@ -40,6 +40,7 @@ from backend.engine.cards.models import (
     TurnPhase,
     keyword_value,
 )
+from backend.engine.cards.roll_off import Throw, log_roll_off, roll_off_winner
 from backend.engine.cards.seals import play_seal, slot_moves, tick_seals
 from backend.engine.cards.stance import (
     STANCE_ACTION_HANDLERS,
@@ -120,8 +121,14 @@ class DuelRunner:
         seed: Optional[int] = None,
         dice: Optional[list[DieDefinition]] = None,
         first_side: DuelSide = DuelSide.PLAYER,
+        throws: Optional[list[Throw]] = None,
     ) -> MatchState:
-        """Create a match with opening hands and turn 1; both sides roll the same ``dice``."""
+        """Create a match with opening hands and turn 1; both sides roll the same ``dice``.
+
+        The ``throws`` of a roll-off decide who goes first; without them it is ``first_side``.
+        """
+        if throws:
+            first_side = roll_off_winner(throws)
         match_seed = seed if seed is not None else secrets.randbits(31)
         bag = dice or build_dice_bag()
         _, starting_vitality = VARIANT_RULES[variant]
@@ -157,6 +164,7 @@ class DuelRunner:
         rng.shuffle(state.players[DuelSide.OPPONENT].deck)
         draw_cards(state, DuelSide.PLAYER, OPENING_HAND_SIZE)
         draw_cards(state, DuelSide.OPPONENT, OPENING_HAND_SIZE)
+        log_roll_off(state, throws or [])
         second_side = first_side.other()
         extra_cards = SECOND_SIDE_CARDS[variant]
         draw_cards(state, second_side, extra_cards)
