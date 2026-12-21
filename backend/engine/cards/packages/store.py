@@ -145,6 +145,7 @@ def _write_card(
         _confirm_release(item, info)
         return None
     origin = item.loaded.card.origin
+    keeps_art = False
     if action is Action.UPDATE and item.existing:
         row = item.existing
         origin = row.origin
@@ -155,7 +156,8 @@ def _write_card(
         db.add(row)
         url = files.store(item.loaded.image)
     card = item.loaded.card.model_copy(
-        deep=True, update={"id": row.card_id, "origin": origin, "image_url": url}
+        deep=True,
+        update={"id": row.card_id, "origin": origin, "image_url": url, "personal_art": keeps_art},
     )
     if action is Action.COPY:
         card.based_on = BasedOn(

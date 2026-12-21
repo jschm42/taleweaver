@@ -150,7 +150,9 @@ An installed card or deck is an **original**: its content has the hash stored at
 | Original without artwork (core cards too) | The player may add a **personal picture**. Only they see it, it does not count as a change, and it is never exported. |
 | Original with artwork | Only in a copy. |
 
-An update of an original that still has no artwork keeps the personal picture.
+An update of an original that still has no artwork keeps the personal picture. An exported deck shows no
+personal picture on its cover either, with one exception: the picture of a core card that the player picked
+as the cover of their own deck.
 
 ### Released versions
 

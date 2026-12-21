@@ -133,6 +133,49 @@ async def test_a_personal_picture_never_changes_or_leaves_with_the_original(clie
     assert again["cards"] == _manifest(data)["cards"]
 
 
+@pytest.mark.parametrize("picked", [False, True])
+async def test_a_personal_picture_is_no_deck_cover_in_an_export(client: AsyncClient, picked: bool):
+    # Arrange: an own deck of an original and a core card, both with personal pictures
+    _, friend_id, friend = await _installed(client, art=False)
+    for card_id in (CARD, CORE):
+        payload = {"art_draft_url": _draft(friend_id)}
+        res = await client.put(f"/api/cards/{card_id}/artwork", json=payload, headers=friend)
+        assert res.status_code == 200, res.text
+    cover = {"source": "card", "card_id": CARD} if picked else {"source": "auto"}
+    deck_id = await _deck(client, friend, [CARD, CORE], cover=cover)
+
+    # Act
+    data = await _export(client, friend, f"/api/decks/{deck_id}/export")
+
+    # Assert: the player sees a cover, the file has no picture at all
+    deck = (await client.get(f"/api/decks/{deck_id}", headers=friend)).json()
+    assert deck["cover"]["image_url"]
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        assert archive.namelist() == ["talewyrd.json"]
+
+
+async def test_a_personal_picture_keeps_an_installed_deck_original(client: AsyncClient):
+    # Arrange: the author picked a card without artwork as the cover
+    await _configure_server()
+    _, author = await _auth_headers("prov-cover-a")
+    card_id = await _card(client, author, "Harbor Lantern", author="Jane")
+    cover = {"source": "card", "card_id": card_id}
+    deck_id = await _deck(client, author, [card_id], cover=cover)
+    data = await _export(client, author, f"/api/decks/{deck_id}/export")
+    friend_id, friend = await _auth_headers("prov-cover-b")
+    await _confirm(client, friend, await _preview(client, friend, data, "x.deckz"))
+
+    # Act
+    payload = {"art_draft_url": _draft(friend_id)}
+    res = await client.put(f"/api/cards/{CARD}/artwork", json=payload, headers=friend)
+
+    # Assert
+    assert res.status_code == 200, res.text
+    (deck,) = (await client.get("/api/decks", headers=friend)).json()["decks"]
+    assert deck["locked"] is True
+    assert (await _preview(client, friend, data, "x.deckz"))["deck"]["status"] == "same"
+
+
 async def test_core_cards_take_only_a_picture(client: AsyncClient):
     await _configure_server()
     user_id, headers = await _auth_headers("prov-core")

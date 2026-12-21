@@ -19,7 +19,7 @@ from backend.engine.cards.models import (
     DeckEntry,
     RulesVariant,
 )
-from backend.engine.cards.packages.provenance import OWN_PROMPT_KEY, card_status
+from backend.engine.cards.packages.provenance import OWN_PROMPT_KEY, card_status, has_personal_art
 from backend.engine.cards.rules_text import evaluate_card_budget
 from backend.engine.cards.state import MatchState
 from backend.models.card_duel import CardDuel
@@ -79,6 +79,7 @@ async def build_user_card_catalog(db: AsyncSession, user: User) -> dict[str, Car
         if row.card_id in BASE_SET_CARDS and (row.origin or "own") == "base":
             base_card = BASE_SET_CARDS[row.card_id].model_copy(deep=True)
             base_card.image_url = row.image_url
+            base_card.personal_art = bool(row.image_url)
             base_card.image_style = row.image_style
             _apply_own_prompt(base_card, row)
             catalog[base_card.id] = base_card
@@ -98,6 +99,7 @@ async def build_user_card_catalog(db: AsyncSession, user: User) -> dict[str, Car
             logger.warning("Skipping invalid user card '%s': %s", row.card_id, exc)
             continue
         _apply_own_prompt(card, row)
+        card.personal_art = has_personal_art(row, card)
         catalog[card.id] = card
     return catalog
 

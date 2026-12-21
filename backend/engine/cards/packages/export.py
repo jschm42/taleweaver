@@ -142,9 +142,18 @@ def exported_cover(
 ) -> tuple[CoverSource, Optional[str], Optional[str]]:
     """Cover source, card id and image URL as a package carries them.
 
-    The artwork of a base card exists only on this server, so it travels as the deck's own image.
+    Personal pictures stay with the player. Only the picture of a base card they picked as the
+    cover goes along, as the deck's own image.
     """
     entries = [DeckEntry.model_validate(entry) for entry in row.cards or []]
+    picked = row.cover_card_id if row.cover_card_id in BASE_SET_CARDS else None
+    catalog = {
+        entry.card_id: card.model_copy(update={"image_url": None})
+        if card.personal_art and card.id != picked
+        else card
+        for entry in entries
+        if (card := catalog.get(entry.card_id))
+    }
     cover = deck_cover(entries, catalog, card_id=row.cover_card_id, image_url=row.cover_image_url)
     source: CoverSource = cover["source"]
     if source == "card" and cover["card_id"] in BASE_SET_CARDS:

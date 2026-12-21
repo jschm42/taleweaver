@@ -305,6 +305,8 @@ class CardDefinition(BaseModel):
     image_url: Optional[str] = None
     image_prompt: Optional[str] = None
     based_on: Optional[BasedOn] = None
+    # ``image_url`` is the player's own picture of an original; never stored or exported.
+    personal_art: bool = Field(default=False, exclude=True)
 
     @field_validator("keywords")
     @classmethod
