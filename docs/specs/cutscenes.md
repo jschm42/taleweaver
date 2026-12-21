@@ -47,7 +47,7 @@ cut-scene that is already waiting is not queued again.
 **Sources.**
 
 - A session starts: `session_starter._build_session_state` queues the adventure's
-  `intro_cutscene_id` first, then the first chapter's `start_cutscene_id`, then the cut-scenes
+  `intro_cutscene_id` first, then the `start_cutscene_id` of the chapter the session opens with, then the cut-scenes
   the init scripts queued.
 - A chapter starts: `sequence_progress._advance_and_trigger`
   (linear advance) and the script/activation start path queue `start_cutscene_id` **first**,

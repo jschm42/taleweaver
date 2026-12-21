@@ -11,6 +11,7 @@ from sqlalchemy import and_, func, or_, select
 from backend.engine.interaction.scene_scripts import run_global_scene_scripts
 from backend.engine.interaction.trigger_service import TriggerService
 from backend.engine.sessions.audio_snapshot import build_audio_snapshot
+from backend.engine.turn.out_of_turn_progress import advance_sequences
 from backend.models.world_entity import WorldScene
 
 
@@ -57,6 +58,10 @@ async def stream_debug_arrival(manager: Any, scene_id: str) -> AsyncGenerator[st
             yield _sse(message)
     for message in await run_global_scene_scripts(manager, "on_enter_scene", scene.id):
         yield _sse(message)
+    # No turn follows: a chapter that this scene activates starts here, with its start hooks.
+    for message in await advance_sequences(manager, await manager._build_script_context()):
+        yield _sse(message)
+    await manager.db.commit()
 
 
 def _sse(message: Any) -> str:

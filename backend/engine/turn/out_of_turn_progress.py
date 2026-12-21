@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any, Optional
 from backend.engine.rules.hard_rule_evaluator import HardRuleEvaluator
 from backend.engine.rules.rule_engine import GameEvent
 from backend.engine.scripting.context import ScriptMessage
+from backend.engine.sessions.active_sequence import is_sequence_completed, ordered_sequences
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.campaign_continuation import (
     campaign_continues,
@@ -24,7 +25,11 @@ from backend.engine.turn.quest_completion import (
     hard_rule_quest_ids,
     mark_quests_completed,
 )
-from backend.engine.turn.sequence_hooks import run_sequence_transition_hooks
+from backend.engine.turn.sequence_hooks import (
+    completed_since,
+    open_sequence_id,
+    run_sequence_transition_hooks,
+)
 from backend.engine.turn.turn_state_applier import TurnStateApplier
 
 if TYPE_CHECKING:
@@ -62,8 +67,9 @@ async def _quests_and_awards(manager: GameTurnManager, script_context: Any) -> l
     return messages
 
 
-async def _advance_sequences(manager: GameTurnManager, script_context: Any) -> list[Any]:
-    old_seq_id = manager.state.active_sequence_id
+async def advance_sequences(manager: GameTurnManager, script_context: Any) -> list[Any]:
+    """Completes or activates chapters and runs their hooks; the messages are already stored."""
+    open_seq_id = open_sequence_id(manager.state)
     messages: list[Any] = AdventureLogic.evaluate_sequence_progress(
         adventure=manager.adventure,
         state=manager.state,
@@ -79,7 +85,7 @@ async def _advance_sequences(manager: GameTurnManager, script_context: Any) -> l
             manager,
             manager._save_chat_message,
             manager.adventure,
-            old_seq_id,
+            completed_since(manager.state, open_seq_id),
             manager.state.active_sequence_id,
         )
     )
@@ -106,21 +112,16 @@ def last_sequence_ends_adventure(adventure: Any, state: Any) -> bool:
     With a ``completed_guard_expression`` only that guard (or ``tw.game.win``) ends the
     adventure: finishing the last chapter then just leaves the player in the world.
     """
-    from backend.engine.sessions.sequence_progress import (
-        _is_sequence_completed_in_state,
-        _ordered_sequences,
-    )
-
     win_guard = getattr(state, "completed_guard_expression", None) or getattr(
         adventure, "completed_guard_expression", None
     )
     if isinstance(win_guard, str) and win_guard.strip():
         return False
-    sequences = _ordered_sequences(adventure)
+    sequences = ordered_sequences(adventure)
     if not sequences:
         return False
     return state.active_sequence_id is None and all(
-        _is_sequence_completed_in_state(state, s.get("id")) for s in sequences
+        is_sequence_completed(state, s.get("id")) for s in sequences
     )
 
 
@@ -133,7 +134,7 @@ async def apply_out_of_turn_progress(manager: GameTurnManager) -> tuple[list[Any
         return [], None
     context = await manager._build_script_context()
     messages = await _quests_and_awards(manager, context)
-    messages.extend(await _advance_sequences(manager, context))
+    messages.extend(await advance_sequences(manager, context))
     ending = _ending(manager, await manager._build_script_context())
     if ending is not None:
         status, note = ending

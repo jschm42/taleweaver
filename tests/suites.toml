@@ -108,6 +108,7 @@ tests = [
     "test_win_loss_guards.py",
     "test_last_sequence_ending.py",
     "test_sequence_*.py",
+    "test_chapter_activation.py",
     "test_key_item_mention.py",
     "test_language_independent_ids.py",
     "test_note_coercion.py",

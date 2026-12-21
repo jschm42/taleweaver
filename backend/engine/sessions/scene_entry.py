@@ -5,7 +5,8 @@ teleports, ``/debug goto``) calls :func:`enter_scene` right after, before ``on_e
 
 * the following companion comes along (``party.follow.bring_companion_along``),
 * a scene marked as revival point becomes the session's respawn point,
-* a fast travel point with the unlock mode ``visit`` is unlocked (``rules/fast_travel.py``).
+* a fast travel point with the unlock mode ``visit`` is unlocked (``rules/fast_travel.py``),
+* the entry is noted for chapters with this ``activation_scene_id`` (``active_sequence.py``).
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from backend.engine.party.follow import bring_companion_along
 from backend.engine.rules.fast_travel import unlock_on_visit
 from backend.engine.rules.respawn import read_respawn, respawn_settings, store_respawn
+from backend.engine.sessions.active_sequence import note_scene_entry
 from backend.models.session_state import SessionState
 from backend.models.world_entity import WorldScene
 
@@ -36,6 +38,7 @@ async def enter_scene(
         db, state, from_scene_id, world_exit=world_exit, adventure=adventure
     )
     if from_scene_id != state.current_scene_id:
+        note_scene_entry(state, state.current_scene_id)
         current = await _current_scene(db, state)
         messages.extend(await note_respawn_point(db, state, adventure, current))
         messages.extend(note_fast_travel_point(state, current))

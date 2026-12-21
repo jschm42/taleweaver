@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from backend.engine.sessions.active_sequence import active_sequence
 from backend.models.world_entity import WorldEntity, WorldExit
 
 # Session override key -> WorldEntity attribute it replaces for this turn.
@@ -88,13 +89,8 @@ def orient_exits(db_exits: list[WorldExit], current_scene_id: str) -> list[World
 
 
 def find_active_sequence(adventure: Any, state: Any) -> dict | None:
-    sequences = getattr(adventure, "sequences", None) or []
-    ordered = sorted(sequences, key=lambda seq: seq.get("order", 1))
-    for index, seq in enumerate(ordered):
-        is_first_default = not state.active_sequence_id and index == 0
-        if seq.get("id") == state.active_sequence_id or is_first_default:
-            return seq
-    return None
+    """The active chapter, or None (dynamic progression between chapters, or cleared)."""
+    return active_sequence(adventure, state)
 
 
 def _sequence_end_condition(seq: dict) -> str:

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any, Optional
 
+from backend.engine.sessions.active_sequence import shown_sequence
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.models.session_state import SessionState
 
@@ -30,13 +32,7 @@ def active_sequence_title(template: Any, state: Optional[SessionState]) -> Optio
     sequences = _session_sequences(template, state)
     if not sequences:
         return None
-    active_id = state.active_sequence_id
     mode = getattr(template, "sequence_progression_mode", "linear")
-    if not active_id and mode == "dynamic":
-        return None
-    active = next((s for s in sequences if s.get("id") == active_id), None)
-    if not active:
-        if mode == "dynamic":
-            return None
-        active = sequences[0]
-    return active.get("title") or active.get("id")
+    source = SimpleNamespace(sequences=sequences, sequence_progression_mode=mode)
+    active = shown_sequence(source, state)
+    return (active.get("title") or active.get("id")) if active else None

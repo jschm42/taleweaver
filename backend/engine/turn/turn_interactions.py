@@ -46,6 +46,8 @@ from backend.engine.sessions.session_checkpoint_service import REASON_MANUAL_SAV
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.turn.sequence_hooks import (
     build_sequence_intro,
+    completed_since,
+    open_sequence_id,
     run_sequence_transition_hooks,
 )
 from backend.engine.debug_commands.debug_arrival import stream_debug_arrival
@@ -1558,6 +1560,7 @@ class TurnInteractionsManager:
             except Exception as exc:
                 logger.warning("Could not build script context for sequence evaluation: %s", exc)
         old_seq_id = self.state.active_sequence_id
+        open_seq_id = open_sequence_id(self.state)
         seq_messages = AdventureLogic.evaluate_sequence_progress(
             adventure=adv,
             state=self.state,
@@ -1570,7 +1573,11 @@ class TurnInteractionsManager:
                 yield f"event: system\ndata: {json.dumps({'role': 'system', 'content': seq_msg})}\n\n"
             new_seq_id = self.state.active_sequence_id
             hook_msgs = await run_sequence_transition_hooks(
-                self.manager, self._save_chat_message, adv, old_seq_id, new_seq_id
+                self.manager,
+                self._save_chat_message,
+                adv,
+                completed_since(self.state, open_seq_id),
+                new_seq_id,
             )
             for hm in hook_msgs:
                 role = getattr(hm, "role", "system")

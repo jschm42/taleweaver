@@ -20,10 +20,15 @@ def _step_title(seq: dict[str, Any], index: int, is_active: bool) -> str:
 
 
 def current_chapter(
-    sequences: Optional[list[dict[str, Any]]], active_sequence_id: Optional[str] = None
+    sequences: Optional[list[dict[str, Any]]],
+    active_sequence_id: Optional[str] = None,
+    default_first: bool = True,
 ) -> int:
-    """1-based position of the active sequence (the first one when none is active yet)."""
+    """1-based position of the active sequence. Without one: the first, or 0 when
+    ``default_first`` is off (dynamic progression between chapters)."""
     ordered = _ordered_sequences(sequences)
+    if not active_sequence_id and not default_first:
+        return 0
     current_id = active_sequence_id or (ordered[0].get("id") if ordered else None)
     for index, seq in enumerate(ordered):
         if seq.get("id") == current_id:
@@ -32,11 +37,14 @@ def current_chapter(
 
 
 def sequence_walkthrough_steps(
-    sequences: Optional[list[dict[str, Any]]], active_sequence_id: Optional[str] = None
+    sequences: Optional[list[dict[str, Any]]],
+    active_sequence_id: Optional[str] = None,
+    default_first: bool = True,
 ) -> list[dict[str, Any]]:
     """One step per sequence that has a walkthrough, in story order."""
     ordered = _ordered_sequences(sequences)
-    current_id = active_sequence_id or (ordered[0].get("id") if ordered else None)
+    first_id = ordered[0].get("id") if ordered and default_first else None
+    current_id = active_sequence_id or first_id
     steps: list[dict[str, Any]] = []
     for index, seq in enumerate(ordered):
         content = str(seq.get("walkthrough") or "").strip()

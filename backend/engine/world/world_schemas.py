@@ -695,7 +695,7 @@ class SequenceSchema(WorldBaseSchema):
     )
     activation_scene_id: Optional[str] = Field(
         default="",
-        description="Optional scene ID that activates this sequence upon entry (only if not already completed).",
+        description="Dynamic mode only: scene ID that activates this sequence upon entry (if not already completed), replacing the active one. Use the start scene for the opening sequence; without it or a starting script the sequence never starts.",
     )
     guard_expression: Optional[str] = Field(
         default="",

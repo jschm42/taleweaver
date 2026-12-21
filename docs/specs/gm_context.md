@@ -22,7 +22,7 @@ never reaches it either.
 | Adventure | ADVENTURE PREMISE: world, era, tone, starting situation and goal, stakes, characters known from the start; no twists | `AdventureTemplate.premise` |
 | Adventure | ADVENTURE RULES, GAME OVER condition, content rules, narrator persona | unchanged |
 | Finished chapters | STORY SO FAR: `- <title>: <on_end_sequence_text>` (200 chars) of the chapters before the active one; linear progression only (dynamic progression has no order) | `sequences` |
-| Active chapter | CURRENT CHAPTER: title, `description` (player-facing), CHAPTER GM BRIEF (secret); walkthrough, goal, soft rules, sequence scripts as before | `sequences[].gm_brief` (new) |
+| Active chapter | CURRENT CHAPTER: title, `description` (player-facing), CHAPTER GM BRIEF (secret); walkthrough, goal, soft rules, sequence scripts as before. Nothing while no chapter is active (dynamic progression between chapters, or after `tw.sequences.clear()`) | `sequences[].gm_brief` (new) |
 | Quests, awards | adventure-wide entries plus those of the active chapter; in linear progression also those of earlier chapters | `quests[].sequence_id`, `awards[].sequence_id` (new) |
 | Region | `Region:` line (unchanged); SOFT UNLOCK RULES of the current region (was: adventure-wide); chat-mode scene list of the region plus the current scene's exit targets | `WorldScene.section_id` |
 | Scene | location, present NPCs, objects, exits, hidden entities, memories, relations | unchanged |

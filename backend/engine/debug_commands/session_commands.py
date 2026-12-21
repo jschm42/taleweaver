@@ -12,6 +12,7 @@ from backend.engine.rules.sequence_walkthrough import (
     format_walkthrough_steps,
     sequence_walkthrough_steps,
 )
+from backend.engine.sessions.active_sequence import defaults_to_first
 
 _LOG_ON_MESSAGE = (
     "[DEBUG_LOG_ON] Technical logging enabled. You will now see GameEvent outcomes in chat."
@@ -91,7 +92,9 @@ async def quest_finished(ctx: DebugContext) -> str:
 
 async def walkthrough(ctx: DebugContext) -> str:
     steps = sequence_walkthrough_steps(
-        getattr(ctx.adventure, "sequences", None), ctx.state.active_sequence_id
+        getattr(ctx.adventure, "sequences", None),
+        ctx.state.active_sequence_id,
+        defaults_to_first(ctx.adventure, ctx.state),
     )
     if not steps:
         return "DEBUG: No walkthrough available for this adventure."

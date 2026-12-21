@@ -23,6 +23,11 @@ from backend.engine.manifest_apply.visuals import publish_status, t2i_config
 from backend.engine.media.image_prompt_context import clean_appearance
 from backend.engine.rules.sequence_walkthrough import apply_legacy_walkthrough
 from backend.engine.rules.status_effects import normalize_status_effects
+from backend.engine.sessions.active_sequence import (
+    activate_sequence,
+    defaults_to_first,
+    ordered_sequences,
+)
 from backend.engine.world.sections import ensure_sections, manifest_sections
 from backend.models.adventure_template import AdventureTemplate
 
@@ -249,13 +254,12 @@ async def _sync_sessions(ctx: ApplyContext, adventure: AdventureTemplate, quests
     res = await ctx.db.execute(
         select(SessionState).where(SessionState.template_id == ctx.template_id)
     )
-    sequences = sorted(getattr(adventure, "sequences", None) or [], key=lambda s: s.get("order", 1))
+    sequences = ordered_sequences(adventure)
     for state in res.scalars().all():
         if not state.quests:
             state.quests = quests
-        if not state.active_sequence_id and sequences:
-            state.active_sequence_id = sequences[0].get("id")
-            state.active_sequence_order = sequences[0].get("order", 1)
+        if not state.active_sequence_id and sequences and defaults_to_first(adventure, state):
+            activate_sequence(state, sequences[0].get("id"), sequences[0].get("order", 1))
         for key in _SESSION_SYNC_FIELDS:
             setattr(state, key, getattr(adventure, key))
 

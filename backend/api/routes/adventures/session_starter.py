@@ -51,7 +51,9 @@ from backend.engine.scripting.dialog import store_pending_dialog
 from backend.engine.scripting.gm_directions import store_gm_directions
 from backend.engine.scripting.narration_skip import store_skip_narration
 from backend.engine.scripting.scene_helpers import runner_for_manifest
+from backend.engine.sessions.active_sequence import CLEARED_VAR, opening_sequence
 from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.sessions.opening_chapter import has_start_hooks, run_opening_hooks
 from backend.engine.sessions.session_assets import (
     copy_data_asset_to_session,
     ensure_session_dir,
@@ -211,19 +213,17 @@ def _run_init_scripts(
     first_scene_id: str,
     template_entities: list[WorldEntity],
     entity_states: dict[str, Any],
-) -> list[str]:
-    """Runs init_script / on_init triggers once; returns narrative messages for the chat."""
+) -> tuple[list[str], Optional[dict[str, Any]]]:
+    """Runs init_script / on_init triggers and the opening chapter's start hooks once.
+
+    Returns the narrative messages for the chat and the chapter the session starts in: the
+    opening chapter, or the one the init scripts started or cleared (None).
+    """
     scripts, init_script = _init_scripts(adventure)
     has_on_init = any(isinstance(s, dict) and s.get("trigger") == "on_init" for s in scripts)
-    sequences = getattr(adventure, "sequences", None) or []
-    first_seq = sequences[0] if sequences and isinstance(sequences[0], dict) else None
-    first_seq_script = (
-        str(first_seq.get("on_start_sequence_script") or "").strip() if first_seq else ""
-    )
-    first_seq_text = str(first_seq.get("on_start_sequence_text") or "").strip() if first_seq else ""
-
-    if not init_script and not has_on_init and not first_seq_script and not first_seq_text:
-        return []
+    opening = opening_sequence(adventure, first_scene_id)
+    if not init_script and not has_on_init and not has_start_hooks(opening):
+        return [], opening
 
     init_context = GameContext(
         avatar_data=script_avatar_data(avatar),
@@ -242,7 +242,7 @@ def _run_init_scripts(
         conversations=entity_states.get(CONVERSATIONS_STATE_KEY),
         story_flags={},
         is_debug_enabled=bool(settings.TALEWEAVER_DEBUG_ENABLED),
-        active_sequence_id=str(first_seq.get("id") or "") if first_seq else None,
+        active_sequence_id=str(opening.get("id") or "") if opening else None,
         sequences=getattr(adventure, "sequences", None),
         sequence_progression_mode=getattr(adventure, "sequence_progression_mode", "linear"),
     )
@@ -252,18 +252,13 @@ def _run_init_scripts(
         init_script or "",
         sequences=getattr(adventure, "sequences", None),
     )
-    changes = runner.run_init_script(init_context)
-
-    if first_seq_script:
-        scope = {"tw": init_context, "game": init_context}
-        runner.execute_code(
-            first_seq_script,
-            scope,
-            script_id=f"on_start_sequence_{first_seq.get('id') or '1'}",
-        )
-        changes = init_context.changeset
+    runner.run_init_script(init_context)
+    opening, start_texts = run_opening_hooks(runner, init_context)
+    changes = init_context.changeset
 
     entity_states["__script_vars__"] = {**changes.var_updates, "__init_script_executed__": True}
+    if opening is None and (changes.sequence_cleared or changes.sequence_completed):
+        entity_states["__script_vars__"][CLEARED_VAR] = True
     if getattr(changes, "story_flag_updates", None):
         entity_states["__switch_story_flags__"] = dict(changes.story_flag_updates)
     _persist_init_entity_updates(entity_states, changes)
@@ -284,9 +279,7 @@ def _run_init_scripts(
     _apply_avatar_changes(avatar, changes)
     ordered = getattr(changes, "ordered_messages", None)
     messages = [str(message) for message in (ordered if ordered else changes.narrative_messages)]
-    if first_seq_text:
-        messages.append(first_seq_text)
-    return messages
+    return messages + start_texts, opening
 
 
 def _memory_settings(user: User, adventure: AdventureTemplate) -> tuple[int, bool]:
@@ -307,17 +300,16 @@ def _build_session_state(
     avatar: Avatar,
     first_scene_id: str,
     entity_states: dict[str, Any],
+    opening: Optional[dict[str, Any]],
 ) -> SessionState:
     memory_turns, compression = _memory_settings(user, adventure)
-    sequences = getattr(adventure, "sequences", None) or []
-    first_seq = sequences[0] if sequences and isinstance(sequences[0], dict) else None
-    active_seq_id = str(first_seq.get("id") or "") if first_seq else None
-    active_seq_order = int(first_seq.get("order") or 1) if first_seq else 1
+    active_seq_id = str(opening.get("id") or "") if opening else None
+    active_seq_order = int(opening.get("order") or 1) if opening else 0
     # The player's profile defaults decide which voices this session reads aloud.
     entity_states[TTS_AUTO_SPEAK_KEY] = resolve_tts_preferences(user.game_settings)
-    # The adventure's intro, then the first chapter's cut-scene, then those the init scripts
+    # The adventure's intro, then the opening chapter's cut-scene, then those the init scripts
     # queued (each `front` insert goes before the previous ones).
-    queue_chapter_cutscene(entity_states, first_seq, front=True)
+    queue_chapter_cutscene(entity_states, opening, front=True)
     queue_cutscene(entity_states, getattr(adventure, "intro_cutscene_id", None), front=True)
 
     return SessionState(
@@ -499,11 +491,15 @@ async def start_session(
     # A session that starts at a fast travel point has it unlocked from the start.
     start_scenes = await _template_rows(db, WorldScene, template_id)
     unlock_on_visit(entity_states, next((s for s in start_scenes if s.id == first_scene_id), None))
-    script_messages = _run_init_scripts(
+    script_messages, opening = _run_init_scripts(
         adventure, avatar, first_scene_id, template_entities, entity_states
     )
 
-    db.add(_build_session_state(adventure, session_id, user, avatar, first_scene_id, entity_states))
+    db.add(
+        _build_session_state(
+            adventure, session_id, user, avatar, first_scene_id, entity_states, opening
+        )
+    )
     await _add_opening_messages(db, session_id, adventure, script_messages, avatar)
     await _clone_template_world(
         db,

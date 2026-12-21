@@ -13,6 +13,7 @@ from typing import Any
 
 from backend.core.script_validator import check_scripts_and_guards
 from backend.core.world_validation import (
+    chapters,
     combat_groups,
     companions,
     content_rating,
@@ -50,6 +51,7 @@ CHECKS: tuple[Check, ...] = (
     sections.check_section_coverage,
     travel.check_script_unlocked_points,
     travel.check_region_travel,
+    chapters.check_dynamic_chapter_starts,
     progression.check_key_progression,
     entities.check_item_references,
     entities.check_container_inventory,

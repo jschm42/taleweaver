@@ -138,6 +138,7 @@ def _adventure_extras(adventure: AdventureTemplate, _data: dict[str, Any]) -> di
         "scripts": list(getattr(adventure, "scripts", []) or []),
         "init_script": getattr(adventure, "init_script", None),
         "dynamic_generation": getattr(adventure, "dynamic_generation", None),
+        "sequence_progression_mode": getattr(adventure, "sequence_progression_mode", "linear"),
     }
 
 
