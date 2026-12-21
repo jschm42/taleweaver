@@ -76,6 +76,7 @@ Specific project rules are located in `.claude/rules/` and triggered contextuall
 * [gameplay-guardrails.md](.claude/rules/gameplay-guardrails.md) (`trigger: model_decision`) — No language-keyword gating, server-side visibility authority, fail-safe behavior, and state-based Pass 1.5 enforcement.
 * [gm-context.md](.claude/rules/gm-context.md) (`trigger: model_decision`) — What the Game Master may know: premise, active chapter with its GM brief, region and scene; never the story text (`original_prompt`), the whole plot or later chapters.
 * [security.md](.claude/rules/security.md) (`trigger: model_decision`) — Path traversal prevention (CWE-22) and secure filesystem handling.
+* [ai-image-provenance.md](.claude/rules/ai-image-provenance.md) (`trigger: model_decision`) — Mandatory IPTC XMP `trainedAlgorithmicMedia` provenance metadata for newly added AI-generated raster images (frontend, default adventures, and backend media paths).
 
 ---
 
