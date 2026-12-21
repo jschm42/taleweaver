@@ -18,7 +18,6 @@ from backend.engine.music.library import (
     track_card,
     visible_tracks,
 )
-from backend.engine.music.link_providers import provider_catalog
 from backend.engine.music.playlists import (
     list_visible_playlists,
     playlist_card,
@@ -45,7 +44,6 @@ async def library_payload(
         "profiles": [profile_card(p, known_playlists) for p in await list_profiles(db, user_id)],
         "preferences": read_music_preferences(game_settings),
         "uploads": upload_limits(),
-        "providers": provider_catalog(),
     }
 
 

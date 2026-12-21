@@ -6,18 +6,16 @@ export type MusicSituation = 'explore' | 'combat'
 /** adventure: only the adventure's music; fill: own music where the adventure has none; own: own music first. */
 export type MusicMode = 'adventure' | 'fill' | 'own'
 
-/** url: a direct audio file or stream; upload: a file on this server; any other value: a provider id such as "suno". */
-export type MusicTrackKind = 'url' | 'upload' | string
+/** url: a direct audio file or stream; upload: a file on this server. */
+export type MusicTrackKind = 'url' | 'upload'
 
 export interface MusicTrack {
   id: string
   kind: MusicTrackKind
   title: string
   artist: string | null
-  /** What the browser plays (an upload's signed link, a provider's audio file). */
+  /** What the browser plays (for an upload a signed link). */
   url: string
-  /** A provider's song page, shown and linked (e.g. https://suno.com/song/...). */
-  source_url: string | null
   file_size: number | null
   /** Shipped with TaleWeaver as part of a promoted playlist: never editable. */
   promoted: boolean
@@ -72,7 +70,6 @@ export interface MusicLibrary {
   profiles: MusicProfile[]
   preferences: MusicPreferences
   uploads: MusicUploadLimits
-  providers: { id: string; label: string }[]
 }
 
 /** The short lists the profile page and the in-game settings choose from. */
@@ -116,8 +113,6 @@ export const MUSIC_SITUATIONS: { id: MusicSituation; label: string; hint: string
 export const PLAYER_MUSIC_CHANGED_EVENT = 'tw:player-music-changed'
 
 /** A short label for where a track comes from. */
-export function trackSourceLabel(track: Pick<MusicTrack, 'kind'>, providers: { id: string; label: string }[] = []): string {
-  if (track.kind === 'upload') return 'Upload'
-  if (track.kind === 'url') return 'Stream'
-  return providers.find((p) => p.id === track.kind)?.label ?? (track.kind === 'suno' ? 'Suno' : track.kind)
+export function trackSourceLabel(track: Pick<MusicTrack, 'kind'>): string {
+  return track.kind === 'upload' ? 'Upload' : 'Stream'
 }

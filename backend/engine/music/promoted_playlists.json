@@ -1,14 +1,4 @@
 {
   "playlists": [
-    {
-      "key": "taleweaver-background",
-      "name": "TaleWeaver Background Songs",
-      "description": "Background songs made for TaleWeaver adventures.",
-      "link_url": null,
-      "shuffle": true,
-      "tracks": [
-        { "url": "https://suno.com/s/uG67x8X6F90XUff1" }
-      ]
-    }
   ]
 }

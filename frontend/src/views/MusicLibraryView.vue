@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * "My music": the player's own tracks (stream links, Suno songs, uploads), playlists (own and
+ * "My music": the player's own tracks (stream links, uploads), playlists (own and
  * featured), the profiles that map game situations to playlists, and how they mix with an
  * adventure's music.
  * Routes: /music (tracks), /music/playback, /music/<playlist or profile id>.

@@ -29,13 +29,11 @@ class UserMusicTrack(Base, TimestampMixin):
         String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
     )
     # "url": a direct audio file or stream the browser plays itself (the server never fetches
-    # it); "upload": a file the player uploaded (``file_name``); a link provider id such as
-    # "suno": a song page (``source_url``) whose audio file (``url``) the server looked up once.
+    # it); "upload": a file the player uploaded (``file_name``).
     kind: Mapped[str] = mapped_column(String(16), nullable=False, default="url")
     title: Mapped[str] = mapped_column(String(120), nullable=False)
     artist: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     url: Mapped[Optional[str]] = mapped_column(String(2000), nullable=True)
-    source_url: Mapped[Optional[str]] = mapped_column(String(2000), nullable=True)
     file_name: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     file_size: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     promoted_key: Mapped[Optional[str]] = mapped_column(String(160), nullable=True, index=True)
@@ -53,7 +51,7 @@ class UserMusicPlaylist(Base, TimestampMixin):
     )
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    # A page about the playlist, e.g. the artist's Suno profile.
+    # A page about the playlist, e.g. the artist's website.
     link_url: Mapped[Optional[str]] = mapped_column(String(2000), nullable=True)
     # Ordered track ids.
     track_ids: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)

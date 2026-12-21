@@ -3,15 +3,14 @@
 Every player sees them in "My music" and can choose them, but nobody can change or delete
 them. At server start (``main.lifespan``) the file is imported into the database: playlists
 and tracks without ``user_id`` and with a ``promoted_key``. Rows the file no longer names are
-removed. Song page links (e.g. Suno share links) are looked up once; a track whose look-up
-failed is left out until the next start tries again.
+removed. A track whose ``url`` is not a playable audio link is left out.
 
 File format (docs/specs/player_music.md)::
 
     {"playlists": [{"key": "fantasy", "name": "...", "description": "...",
-                    "link_url": "https://suno.com/@artist", "shuffle": true,
+                    "link_url": "https://artist.example.org", "shuffle": true,
                     "tracks": [{"title": "...", "artist": "...",
-                                "url": "https://suno.com/s/..."}]}]}
+                                "url": "https://.../a.mp3"}]}]}
 """
 
 from __future__ import annotations
@@ -33,7 +32,6 @@ from backend.engine.music.catalog import (
     check_track_url,
     clean_text,
 )
-from backend.engine.music.link_providers import provider_for
 from backend.engine.music.playlists import clean_description
 from backend.models.user_music import UserMusicPlaylist, UserMusicTrack
 
@@ -68,23 +66,6 @@ def _track_key(playlist_key: str, url: str) -> str:
     return f"{playlist_key}/{hashlib.sha256(url.encode()).hexdigest()[:24]}"
 
 
-async def _resolve_track(track: UserMusicTrack, entry: dict[str, Any]) -> None:
-    """Fill the playable URL of a new or not yet resolved promoted track."""
-    url = str(entry.get("url") or "").strip()
-    audio_url = str(entry.get("audio_url") or "").strip()
-    provider = provider_for(url)
-    if provider is None:
-        track.kind, track.url, track.source_url = "url", check_track_url(url), None
-        return
-    track.kind = provider.id
-    if audio_url:
-        track.url, track.source_url = check_track_url(audio_url), url
-        return
-    resolved = await provider.resolve(url)
-    track.url, track.source_url = resolved.audio_url, resolved.source_url
-    track.title = track.title or (resolved.title or "")
-
-
 async def _sync_track(
     db: AsyncSession, existing: dict[str, UserMusicTrack], playlist_key: str, entry: Any
 ) -> Optional[UserMusicTrack]:
@@ -92,22 +73,21 @@ async def _sync_track(
     url = str(entry.get("url") or "").strip() if isinstance(entry, dict) else ""
     if not url:
         return None
+    try:
+        url = check_track_url(url)
+    except MusicInputError as error:
+        logger.warning("Promoted track %s skipped: %s", url, error)
+        return None
     key = _track_key(playlist_key, url)
     track = existing.get(key)
     if track is None:
-        track = UserMusicTrack(user_id=None, promoted_key=key, title="")
+        track = UserMusicTrack(user_id=None, promoted_key=key, kind="url", url=url)
         db.add(track)
         existing[key] = track
-    track.title = clean_text(entry.get("title"), MAX_TITLE_CHARS) or track.title
+    track.title = clean_text(entry.get("title"), MAX_TITLE_CHARS) or "Untitled"
     track.artist = clean_text(entry.get("artist"), MAX_TITLE_CHARS)
-    if not track.url:
-        try:
-            await _resolve_track(track, entry)
-        except MusicInputError as error:
-            logger.warning("Promoted track %s not playable yet: %s", url, error)
-    track.title = track.title or "Untitled"
     await db.flush()
-    return track if track.url else None
+    return track
 
 
 async def _sync_playlist(

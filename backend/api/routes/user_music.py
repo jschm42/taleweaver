@@ -1,8 +1,7 @@
 """The player's own music (docs/specs/player_music.md): tracks, profiles and preferences.
 
 Every endpoint works on the current user's rows only; another user's id answers 404. The
-server stores stream URLs but never requests them: the browser plays them directly. Song page
-links of known providers (Suno) are looked up once on their fixed host when a track is saved.
+server stores stream URLs but never requests them: the browser plays them directly.
 Playlists: ``user_music_playlists.py``; uploaded files: ``user_music_files.py``.
 """
 
@@ -127,7 +126,7 @@ async def update_track(
 ) -> dict[str, Any]:
     track = await _track_or_404(db, current_user, track_id)
     try:
-        await apply_track_fields(track, body.model_dump())
+        apply_track_fields(track, body.model_dump())
     except MusicInputError as error:
         raise bad_input(error) from error
     await db.commit()
