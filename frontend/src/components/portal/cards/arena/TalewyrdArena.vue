@@ -226,7 +226,7 @@ function applySpeed(): void {
   renderer.calm = Boolean(props.reducedMotion)
 }
 
-async function withTimeout(task: Promise<void>): Promise<void> {
+async function withTimeout(task: Promise<unknown>): Promise<void> {
   let timer = 0
   const timedOut = await Promise.race([
     task.then(() => false),
@@ -238,19 +238,24 @@ async function withTimeout(task: Promise<void>): Promise<void> {
   if (timedOut) renderer?.tween.finishAll()
 }
 
+/** Fighters that meet hurt each other at the same moment, so both hits play together. */
+function isStruckBack(entries: DuelLogEntry[]): boolean {
+  return entries[0]?.kind === 'damage' && entries[1]?.kind === 'damage' && Boolean(entries[1].meta.strike_back)
+}
+
 async function drainQueue(): Promise<void> {
   if (playing || !player || !renderer) return
   playing = true
   emit('playing', true)
   while (queue.length > 0 && player) {
-    const entry = queue[0]
-    emit('revealed', seenCount - queue.length + 1)
+    const entries = queue.slice(0, isStruckBack(queue) ? 2 : 1)
+    emit('revealed', seenCount - queue.length + entries.length)
     try {
-      if (!document.hidden) await withTimeout(player.play(entry))
+      if (!document.hidden) await withTimeout(Promise.all(entries.map((entry) => player?.play(entry))))
     } catch (err) {
       console.warn('Talewyrd animation failed', err)
     }
-    queue.shift()
+    queue.splice(0, entries.length)
   }
   playing = false
   renderer?.sync(buildSnapshot(), true)

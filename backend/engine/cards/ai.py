@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import random
 
+from backend.engine.cards.attacks import find_target_path, strike_back_damage
 from backend.engine.cards.dice_actions import attack_die_bonus
 from backend.engine.cards.growth import reduce_hit
 from backend.engine.cards.models import (
@@ -16,7 +17,7 @@ from backend.engine.cards.models import (
     has_keyword,
     keyword_value,
 )
-from backend.engine.cards.runner import DuelRunner, find_warden_path
+from backend.engine.cards.runner import DuelRunner
 from backend.engine.cards.seal_breaking import seal_threat
 from backend.engine.cards.seals import lasting_seals
 from backend.engine.cards.stance import will_attack
@@ -79,6 +80,12 @@ def _fighter_bonus(keywords: list[str]) -> float:
         bonus += 1.0
     if has_keyword(keywords, Keyword.TWIN):
         bonus += 0.9
+    if has_keyword(keywords, Keyword.RANGED):
+        bonus += 1.2
+    if has_keyword(keywords, Keyword.SOARING):
+        bonus += 1.8
+    if has_keyword(keywords, Keyword.SKYWATCH):
+        bonus += 0.4
     bonus += 0.8 * keyword_value(keywords, Keyword.THORNS)
     bonus += 1.8 * keyword_value(keywords, Keyword.WALL)
     return bonus
@@ -105,14 +112,14 @@ def _attack_value(
     bonus = attack_die_bonus(fighter, state.players[side].rolled_dice)
     damage = max(0, fighter.might + fighter.might_bonus + bonus)
     enemy = side.other()
-    target = state.players[enemy].paths[fighter.path]
-    if target is None:
-        warden_path = find_warden_path(state, enemy, fighter.path)
-        target = state.players[enemy].paths[warden_path] if warden_path is not None else None
+    path = find_target_path(state, enemy, fighter)
+    target = state.players[enemy].paths[path] if path is not None else None
     if target is None:
         return damage * weights["opp_vit"]
-    thorns = keyword_value(target.keywords, Keyword.THORNS)
-    cost = _hit_cost(fighter, thorns, weights) if thorns else 0.0
+    answer = strike_back_damage(fighter, target)
+    hurt = reduce_hit(fighter, answer, state.round_number, is_attack=False).amount
+    hurt += keyword_value(target.keywords, Keyword.THORNS)
+    cost = _hit_cost(fighter, hurt, weights) if hurt else 0.0
     damage = reduce_hit(target, damage, state.round_number, is_attack=True).amount
     if damage < target.endurance:
         return damage * weights["opp_endurance"] - cost
@@ -129,9 +136,11 @@ def _attack_value(
 def _block_value(
     state: MatchState, side: DuelSide, fighter: FighterInstance, weights: dict[str, float]
 ) -> float:
-    """What a block saves when the opposite fighter strikes back, most of all a fighter's life."""
+    """What a block saves when the opposite fighter attacks, most of all a fighter's life."""
     rival = state.players[side.other()].paths[fighter.path]
     if not fighter.blocking or rival is None:
+        return 0.0
+    if find_target_path(state, side, rival) != fighter.path:
         return 0.0
     threat = rival.might + rival.might_bonus
     if not has_keyword(rival.keywords, Keyword.SLUGGISH):

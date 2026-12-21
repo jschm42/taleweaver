@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Optional
 
 from backend.engine.cards.dice_conditions import die_matches_ability, has_pair
@@ -106,6 +107,102 @@ def _handle_fighter_fall(state: MatchState, side: DuelSide, fighter: FighterInst
     pstate.discard.append(fighter.card_id)
 
 
+@dataclass(frozen=True)
+class LandedHit:
+    """Damage a fighter has taken, before it falls or reacts to it."""
+
+    side: DuelSide
+    fighter: FighterInstance
+    amount: int
+    fatal: bool
+    # What a Breakthrough hit has left for the Vitality behind the fighter.
+    excess: int
+
+
+def _damage_cause(thorns: bool, struck_back_by: Optional[str]) -> str:
+    if struck_back_by is not None:
+        return f" as {struck_back_by} strikes back"
+    return " from thorns" if thorns else ""
+
+
+def land_hit(
+    state: MatchState,
+    defender_side: DuelSide,
+    path: int,
+    raw_amount: int,
+    *,
+    breakthrough: bool = False,
+    is_attack: bool = False,
+    thorns: bool = False,
+    struck_back_by: Optional[str] = None,
+) -> Optional[LandedHit]:
+    """Take the damage off the fighter on ``path``; ``settle_hit`` plays out what follows."""
+    fighter = state.players[defender_side].paths[path]
+    if fighter is None or raw_amount <= 0:
+        return None
+    hit = reduce_hit(fighter, raw_amount, state.round_number, is_attack=is_attack)
+    if hit.blocked:
+        fighter.blocking = False
+    if has_keyword(fighter.keywords, Keyword.TOUGH):
+        fighter.tough_used_round = state.round_number
+    before = fighter.endurance
+    fighter.endurance -= hit.amount
+    append_log(
+        state,
+        "damage",
+        f"{fighter.name} takes {hit.amount} damage{_damage_cause(thorns, struck_back_by)}.",
+        defender_side,
+        meta={
+            "target_side": defender_side.value,
+            "target_path": path,
+            "fighter_uid": fighter.uid,
+            "amount": hit.amount,
+            "tough_blocked": hit.tough,
+            "wall_blocked": hit.wall,
+            "blocked": hit.blocked,
+            "thorns": thorns,
+            "strike_back": struck_back_by is not None,
+            "to_vitality": False,
+            "endurance_after": max(0, fighter.endurance),
+        },
+    )
+    return LandedHit(
+        side=defender_side,
+        fighter=fighter,
+        amount=hit.amount,
+        fatal=fighter.endurance <= 0,
+        excess=max(0, hit.amount - before) if breakthrough else 0,
+    )
+
+
+def settle_hit(state: MatchState, hit: LandedHit) -> None:
+    """The fighter falls or reacts, then a Breakthrough reaches the Vitality behind it."""
+    fighter, side = hit.fighter, hit.side
+    # What the other side of a fight did in between may have taken the fighter off its path.
+    if state.players[side].paths[fighter.path] is fighter:
+        if hit.fatal:
+            _handle_fighter_fall(state, side, fighter)
+        elif take_reaction(state, fighter, Trigger.ON_DAMAGED, hit.amount):
+            trigger_abilities(state, side, Trigger.ON_DAMAGED, source_fighter=fighter)
+    if hit.excess <= 0:
+        return
+    state.players[side].vitality -= hit.excess
+    append_log(
+        state,
+        "damage",
+        f"Breakthrough deals {hit.excess} excess damage to {side.value} Vitality.",
+        side,
+        meta={
+            "target_side": side.value,
+            "to_vitality": True,
+            "amount": hit.excess,
+            "breakthrough": True,
+            "vitality_after": state.players[side].vitality,
+        },
+    )
+    check_victory(state)
+
+
 def damage_fighter(
     state: MatchState,
     defender_side: DuelSide,
@@ -115,59 +212,19 @@ def damage_fighter(
     breakthrough: bool = False,
     is_attack: bool = False,
     thorns: bool = False,
-) -> int:
-    """Apply damage to a fighter on ``path``; returns excess damage dealt to Vitality."""
-    fighter = state.players[defender_side].paths[path]
-    if fighter is None or raw_amount <= 0:
-        return 0
-    hit = reduce_hit(fighter, raw_amount, state.round_number, is_attack=is_attack)
-    amount = hit.amount
-    if hit.blocked:
-        fighter.blocking = False
-    if has_keyword(fighter.keywords, Keyword.TOUGH):
-        fighter.tough_used_round = state.round_number
-    before = fighter.endurance
-    fighter.endurance -= amount
-    append_log(
+) -> None:
+    """Apply damage to the fighter on ``path`` with everything that follows from it."""
+    hit = land_hit(
         state,
-        "damage",
-        f"{fighter.name} takes {amount} damage{' from thorns' if thorns else ''}.",
         defender_side,
-        meta={
-            "target_side": defender_side.value,
-            "target_path": path,
-            "fighter_uid": fighter.uid,
-            "amount": amount,
-            "tough_blocked": hit.tough,
-            "wall_blocked": hit.wall,
-            "blocked": hit.blocked,
-            "thorns": thorns,
-            "to_vitality": False,
-            "endurance_after": max(0, fighter.endurance),
-        },
+        path,
+        raw_amount,
+        breakthrough=breakthrough,
+        is_attack=is_attack,
+        thorns=thorns,
     )
-    excess = max(0, amount - before) if breakthrough else 0
-    if fighter.endurance <= 0:
-        _handle_fighter_fall(state, defender_side, fighter)
-    elif take_reaction(state, fighter, Trigger.ON_DAMAGED, amount):
-        trigger_abilities(state, defender_side, Trigger.ON_DAMAGED, source_fighter=fighter)
-    if excess > 0:
-        state.players[defender_side].vitality -= excess
-        append_log(
-            state,
-            "damage",
-            f"Breakthrough deals {excess} excess damage to {defender_side.value} Vitality.",
-            defender_side,
-            meta={
-                "target_side": defender_side.value,
-                "to_vitality": True,
-                "amount": excess,
-                "breakthrough": True,
-                "vitality_after": state.players[defender_side].vitality,
-            },
-        )
-        check_victory(state)
-    return excess
+    if hit is not None:
+        settle_hit(state, hit)
 
 
 def _apply_damage(

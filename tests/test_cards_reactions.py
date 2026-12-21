@@ -107,7 +107,8 @@ def test_an_attack_wakes_the_hornets():
 
     state = DuelRunner().apply_action(state, DuelAction(kind="end_turn"))
 
-    assert [f.endurance for f in state.players[ME].paths if f] == [4, 4]
+    # The hermit strikes back at its attacker before it stings everybody.
+    assert [f.endurance for f in state.players[ME].paths if f] == [3, 4]
     assert state.players[RIVAL].paths[0].endurance == 3
 
 

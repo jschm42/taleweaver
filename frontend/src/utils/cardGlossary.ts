@@ -63,6 +63,18 @@ const KEYWORD_DESCRIPTIONS: Record<string, { label: string; description: string 
     label: 'Wall',
     description: 'Every hit deals N less damage, but at least 1 gets through.',
   },
+  RANGED: {
+    label: 'Ranged',
+    description: 'Attacks without being struck back. Thorns still hurt it.',
+  },
+  SOARING: {
+    label: 'Soaring',
+    description: 'Attacks over enemy fighters straight at Vitality. Only Soaring or Skywatch fighters stop it.',
+  },
+  SKYWATCH: {
+    label: 'Skywatch',
+    description: 'Stops attacks of Soaring fighters.',
+  },
 }
 
 /** What a keyword with a number does, once the number is known. */

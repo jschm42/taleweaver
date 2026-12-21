@@ -8,6 +8,7 @@ import pytest
 from httpx import AsyncClient
 
 from backend.core.auth import create_access_token
+from backend.engine.cards.match_formats import MatchFormat
 from backend.engine.cards.models import DuelSide
 from backend.models.server_settings import SERVER_SETTINGS_ID, ServerSettings
 from backend.models.user import User
@@ -70,10 +71,10 @@ async def test_cards_decks_duels_lifecycle_and_owner_isolation(
     user_headers = await _auth_headers("tw_owner_player")
     other_headers = await _auth_headers("tw_other_player")
 
-    # 1. Cards list contains the 75 base cards
+    # 1. Cards list contains the 82 base cards
     cards_resp = await client.get("/api/cards", headers=user_headers)
     assert cards_resp.status_code == 200
-    assert len(cards_resp.json()["cards"]) == 75
+    assert len(cards_resp.json()["cards"]) == 82
 
     # 2. Clone starter deck & validate
     clone_resp = await client.post(
@@ -293,9 +294,12 @@ async def test_a_balanced_match_refuses_uneven_decks(client: AsyncClient):
         "variant": "standard",
     }
 
-    # Act
-    with patch(
-        "backend.api.routes.duels_api.generate_opponent_line", new=AsyncMock(return_value="Hi")
+    # Act: the starter decks lie close together, so the limit is lowered here.
+    with (
+        patch(
+            "backend.api.routes.duels_api.generate_opponent_line", new=AsyncMock(return_value="Hi")
+        ),
+        patch.dict("backend.engine.cards.match_formats._MAX_GAP", {MatchFormat.BALANCED: 1}),
     ):
         refused = await client.post(
             "/api/duels", json={**body, "match_format": "balanced"}, headers=headers

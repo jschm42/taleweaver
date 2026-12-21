@@ -273,6 +273,9 @@ export class TalewyrdEventPlayer {
       void this.renderer.tween.to(attacker, { x: attacker.home.x, y: attacker.home.y }, 240, easeOutBack)
     }
     if (e.meta.to_vitality) {
+      if (e.meta.soaring) {
+        void this.renderer.effects.floatText(this.renderer.slotCenter(tSide, aPath), 'SOARING!', COLORS.gold, 24)
+      }
       await this.applyVitalityDelta(tSide, -Number(e.meta.amount || 0))
     }
   }

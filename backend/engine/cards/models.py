@@ -50,6 +50,9 @@ class Keyword(StrEnum):
     SLUGGISH = "SLUGGISH"
     THORNS = "THORNS"
     WALL = "WALL"
+    RANGED = "RANGED"
+    SOARING = "SOARING"
+    SKYWATCH = "SKYWATCH"
 
 
 # These carry a number, e.g. ``TOUGH:2``.

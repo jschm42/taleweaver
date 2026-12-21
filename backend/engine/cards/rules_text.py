@@ -34,6 +34,9 @@ _KEYWORD_LABELS: dict[Keyword, str] = {
     Keyword.SLUGGISH: "Sluggish",
     Keyword.THORNS: "Thorns",
     Keyword.WALL: "Wall",
+    Keyword.RANGED: "Ranged",
+    Keyword.SOARING: "Soaring",
+    Keyword.SKYWATCH: "Skywatch",
 }
 
 _TRIGGER_LABELS: dict[Trigger, str] = {
@@ -76,6 +79,9 @@ _KEYWORD_COSTS: dict[Keyword, float] = {
     Keyword.SLUGGISH: -1.5,
     Keyword.THORNS: 1.2,
     Keyword.WALL: 2.5,
+    Keyword.RANGED: 1.5,
+    Keyword.SOARING: 2.5,
+    Keyword.SKYWATCH: 0.7,
 }
 
 _EFFECT_UNIT_COST: dict[EffectType, float] = {

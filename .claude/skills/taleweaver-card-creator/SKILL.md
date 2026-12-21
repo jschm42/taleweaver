@@ -66,7 +66,7 @@ Unknown keys are errors, so typos do not disappear.
 | `cost` | 0 to 7 Ember. |
 | `dice_price` | Optional rolled dice on top: `{"count": 1-3}`, with `die_min` (2 to 6) or `die_exact` (1 to 6) for certain faces, e.g. `{"count": 2, "die_exact": 6}`. |
 | `might`, `endurance` | Fighters only, endurance at least 1. |
-| `keywords` | Fighters only: `SWIFT`, `WARDEN`, `BREAKTHROUGH`, `TOUGH:N`, `LUCKY`, `ECHO`, `SPARK:N`, `TWIN`, `SLUGGISH`, `THORNS:N`, `WALL:N`. |
+| `keywords` | Fighters only: `SWIFT`, `WARDEN`, `BREAKTHROUGH`, `TOUGH:N`, `LUCKY`, `ECHO`, `SPARK:N`, `TWIN`, `SLUGGISH`, `THORNS:N`, `WALL:N`, `RANGED`, `SOARING`, `SKYWATCH`. |
 | `abilities` | At most 5 building blocks, see below. One or two read best. |
 | `rarity` | `COMMON`, `UNCOMMON`, `RARE`, `LEGENDARY`. |
 | `image_prompt` | English, scene only, for a vertical 2:3 picture. |
@@ -127,6 +127,10 @@ there. `check` reports every block that can never have an effect.
   round; high Might on cheap cards decides duels. `SLUGGISH` (attacks only with a die) is the drawback
   for big bodies and gives budget back. Fighters may block instead of attacking (the next attack deals 2
   less), which favours high Endurance and `WARDEN`.
+- **Fighters that meet hurt each other.** The attacked fighter strikes back with its Might at the same
+  moment, so both may fall. High Might with low Endurance trades itself away. `RANGED` attacks without
+  the strike back; `SOARING` passes over fighters and hits Vitality unless a fighter with `SOARING` or
+  `SKYWATCH` stops it, so keep its Might low and give a set an answer to it.
 - **Growth:** `ON_SACRIFICE` with `dice_cost` 1, target `SELF` and `MIGHT_MOD` or `GRANT_KEYWORD`
   `THORNS:N` / `WALL:N` takes any number of dice per round and keeps the bonus. Use an amount of 1 and
   leave the fighter a little weak at the start. `WALL` (every hit deals N less, at least 1 gets through)

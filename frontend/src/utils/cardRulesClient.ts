@@ -42,6 +42,9 @@ export const KEYWORD_KEYS = [
   'SLUGGISH',
   'THORNS',
   'WALL',
+  'RANGED',
+  'SOARING',
+  'SKYWATCH',
 ] as const
 
 export const VALUED_KEYWORDS = new Set<string>(['TOUGH', 'SPARK', 'THORNS', 'WALL'])
@@ -107,6 +110,9 @@ const KEYWORD_LABELS: Record<string, string> = {
   SLUGGISH: 'Sluggish',
   THORNS: 'Thorns',
   WALL: 'Wall',
+  RANGED: 'Ranged',
+  SOARING: 'Soaring',
+  SKYWATCH: 'Skywatch',
 }
 
 const TRIGGER_LABELS: Record<string, string> = Object.fromEntries(
@@ -139,6 +145,9 @@ const KEYWORD_COSTS: Record<string, number> = {
   SLUGGISH: -1.5,
   THORNS: 1.2,
   WALL: 2.5,
+  RANGED: 1.5,
+  SOARING: 2.5,
+  SKYWATCH: 0.7,
 }
 
 const EFFECT_UNIT_COST: Record<string, number> = {

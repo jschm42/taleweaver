@@ -38,10 +38,16 @@ A random draw decides. Striking first is an advantage, so the side that goes sec
 2. **Refill Ember.**
 3. **Roll:** roll every die in the bag. Once per turn one die may be rerolled for 1 Ember.
 4. **Play and assign:** play cards and assign dice. A die can (a) serve a fighter as its attack die, (b) fire an ability with a die condition (e.g. "on 5 or more"), (c) be given up for a sacrifice ability, (d) pay the dice price of a card or (e) be traded for 1 Ember. Using a die costs no Ember; its price is that it is gone for everything else.
-5. **Attack:** every ready fighter that does not block attacks its path, with or without a die. Damage = Might; an attack die adds 1, or 2 when it shows 5 or more (`HIGH_ATTACK_ROLL`). A fighter is ready from the round after it was played (*Swift*: at once). Abilities still look at the full roll. If a fighter stands opposite, it takes the hit; if the path is empty, the opponent's Vitality does.
+5. **Attack:** every ready fighter that does not block attacks its path, with or without a die. Damage = Might; an attack die adds 1, or 2 when it shows 5 or more (`HIGH_ATTACK_ROLL`). A fighter is ready from the round after it was played (*Swift*: at once). Abilities still look at the full roll. If a fighter stands opposite, it takes the hit and strikes back (see "Strike back"); if the path is empty, the opponent's Vitality does.
 6. **End of turn:** seals count down, unused dice expire.
 
 Every die is a real choice: strengthen an attack, fire an ability, sacrifice it, pay for a card or save Ember. *Sluggish* fighters do not attack without a die.
+
+### Strike back
+
+Fighters that meet hurt each other at the same moment (`engine/cards/attacks.py`): the attacker deals its attack damage, the attacked fighter deals its Might. Both take their damage first and fall afterwards, so both may be destroyed, and a fighter that falls still strikes back. Dice only help the attacker. A blocking fighter and a Warden that intercepts strike back as well; Tough and Wall of the attacker soften the hit. Thorns come on top, after the strike back. Since ready fighters attack on their own, blocking is also the way to hold a fighter back from an attack it would not survive; the AI does the same. The board plays both hits together.
+
+*Ranged* fighters attack without being struck back. *Soaring* fighters pass over the fighter opposite and hit Vitality; only a fighter with Soaring or *Skywatch* stops them, opposite or as a Warden beside the path. Base cards (`base_set_evasion.py`): Hedge Slinger and Quarry Archer (Ranged), Paper Kestrel and Bell Heron (Soaring), Belfry Watcher and Rooftop Netter (Skywatch) and the trick Borrowed Wings (Soaring for an ally).
 
 ### Blocking
 
@@ -97,6 +103,9 @@ Fighters can react with an ability when they are **damaged** (`ON_DAMAGED`) or *
 | Echo | Returns to the hand the first time it falls |
 | Spark X | Deals X damage to a target when played |
 | Twin | Works twice when two dice show the same value |
+| Ranged | Attacks without being struck back; Thorns still hurt it |
+| Soaring | Attacks over fighters straight at Vitality; only Soaring or Skywatch stops it |
+| Skywatch | Stops Soaring fighters |
 
 ### Deck rules and variants
 
@@ -308,7 +317,7 @@ Project rules that apply (`.claude/rules/`): paths only through `backend.utils.p
 
 Effort S/M/L. K1 to K3 stay outside adventures and are experimental; K4 to K6 bring the game into adventures, only once the portal duel works well.
 
-1. **K1 Rules core (L):** `engine/cards/` with state, turn sequence, effect blocks, deck check, balancing budget, `DuelRunner` and a deterministic AI with three skill levels; a base set (75 cards by now) and a few starter decks. Tests and a simulator (AI vs AI, win rates per deck); no UI yet.
+1. **K1 Rules core (L):** `engine/cards/` with state, turn sequence, effect blocks, deck check, balancing budget, `DuelRunner` and a deterministic AI with three skill levels; a base set (82 cards by now) and a few starter decks. Tests and a simulator (AI vs AI, win rates per deck); no UI yet.
 2. **K2 Portal duel (L):** "My cards" with grid, filters and details, "My decks" in a simple form (build by hand from the base set, check, save), `card_duels` and `/api/duels`, the duel page with deck and opponent choice from "My characters", `CardDuelBoard.vue`, opponent lines, statistics, experimental badge and server switch.
 3. **K3 Generate and design decks (L):** own cards in "My cards" (duplicate, edit, generate single cards, `.cardz` import and export), deck generation with the small model, card art in a chosen style as a background job, `.deckz` export and import.
 4. **K4 Matches in adventures (L):** item types `CARD` / `CARD_PACK` / `DIE`, card binder, `card_player` block, `/card_challenge`, `CardMatchManager` around the `DuelRunner`, in-game dialog with the same board, result card, stakes, checkpoints.

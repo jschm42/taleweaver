@@ -5,9 +5,9 @@ from __future__ import annotations
 import secrets
 from typing import Optional
 
+from backend.engine.cards.attacks import resolve_attacks
 from backend.engine.cards.dice_actions import (
     DICE_ACTION_HANDLERS,
-    attack_die_bonus,
     legal_dice_actions,
     roll_one,
 )
@@ -38,7 +38,6 @@ from backend.engine.cards.models import (
     RulesVariant,
     Trigger,
     TurnPhase,
-    has_keyword,
     keyword_value,
 )
 from backend.engine.cards.seals import play_seal, slot_moves, tick_seals
@@ -46,7 +45,6 @@ from backend.engine.cards.stance import (
     STANCE_ACTION_HANDLERS,
     end_blocks,
     legal_stance_actions,
-    will_attack,
 )
 from backend.engine.cards.state import (
     DuelAction,
@@ -56,7 +54,7 @@ from backend.engine.cards.state import (
 )
 from backend.engine.cards.targeting import aimed_moves
 
-__all__ = ["DuelRunner", "RuleViolationError", "find_warden_path"]
+__all__ = ["DuelRunner", "RuleViolationError"]
 
 
 def _expand_deck(deck: DeckDefinition) -> list[str]:
@@ -106,120 +104,6 @@ def _start_turn(state: MatchState, side: DuelSide) -> None:
     trigger_abilities(state, side, Trigger.ON_TURN_START)
     for star in star_dice:
         trigger_abilities(state, side, Trigger.ON_STAR_ROLLED, die=star)
-    check_victory(state)
-
-
-def find_warden_path(state: MatchState, defender: DuelSide, path: int) -> Optional[int]:
-    for neighbor in (path - 1, path + 1):
-        if 0 <= neighbor < NUM_PATHS:
-            candidate = state.players[defender].paths[neighbor]
-            if candidate is not None and has_keyword(candidate.keywords, Keyword.WARDEN):
-                return neighbor
-    return None
-
-
-def _resolve_attacks(state: MatchState, side: DuelSide) -> None:
-    enemy = side.other()
-    pstate = state.players[side]
-    for path in range(NUM_PATHS):
-        fighter = pstate.paths[path]
-        if fighter is None or not will_attack(fighter, state.round_number):
-            continue
-        planned = fighter.attack_die_index
-        die = pstate.rolled_dice[planned] if planned is not None else None
-        trigger_abilities(state, side, Trigger.ON_ATTACK, source_fighter=fighter, die=die)
-        die_val = attack_die_bonus(fighter, pstate.rolled_dice)
-        damage = max(0, fighter.might + fighter.might_bonus + die_val)
-        fighter.attack_die_index = None
-        if state.phase is TurnPhase.FINISHED:
-            return
-        if damage == 0 and die is None:
-            continue
-        _execute_fighter_attack(state, side, enemy, path, fighter, damage, die_val)
-
-
-def _strike_fighter(
-    state: MatchState, side: DuelSide, attacker: FighterInstance, path: int, damage: int
-) -> None:
-    """The hit of an attack, and what the thorns of its target give back."""
-    enemy = side.other()
-    target = state.players[enemy].paths[path]
-    thorns = keyword_value(target.keywords, Keyword.THORNS) if target else 0
-    breakthrough = has_keyword(attacker.keywords, Keyword.BREAKTHROUGH)
-    damage_fighter(state, enemy, path, damage, breakthrough=breakthrough, is_attack=True)
-    still_there = state.players[side].paths[attacker.path] is attacker
-    if thorns and still_there and state.phase is not TurnPhase.FINISHED:
-        damage_fighter(state, side, attacker.path, thorns, thorns=True)
-
-
-def _execute_fighter_attack(
-    state: MatchState,
-    side: DuelSide,
-    enemy: DuelSide,
-    path: int,
-    fighter: FighterInstance,
-    damage: int,
-    die_val: int,
-) -> None:
-    base_meta: dict[str, object] = {
-        "attacker_side": side.value,
-        "attacker_path": path,
-        "attacker_uid": fighter.uid,
-        "attacker_name": fighter.name,
-        "target_side": enemy.value,
-        "amount": damage,
-        "die_value": die_val,
-    }
-    if state.players[enemy].paths[path] is not None:
-        append_log(
-            state,
-            "attack",
-            f"{fighter.name} attacks path {path + 1} for {damage}.",
-            side,
-            meta={**base_meta, "target_path": path, "to_vitality": False},
-        )
-        _strike_fighter(state, side, fighter, path, damage)
-        return
-    warden_path = find_warden_path(state, enemy, path)
-    if warden_path is not None:
-        append_log(
-            state,
-            "intercept",
-            f"Warden intercepts on path {warden_path + 1}!",
-            enemy,
-            meta={
-                "warden_side": enemy.value,
-                "warden_path": warden_path,
-                "attacked_path": path,
-            },
-        )
-        append_log(
-            state,
-            "attack",
-            f"{fighter.name} strikes the intercepting Warden for {damage}.",
-            side,
-            meta={
-                **base_meta,
-                "target_path": warden_path,
-                "to_vitality": False,
-                "intercepted": True,
-            },
-        )
-        _strike_fighter(state, side, fighter, warden_path, damage)
-        return
-    state.players[enemy].vitality -= damage
-    append_log(
-        state,
-        "attack",
-        f"{fighter.name} strikes {enemy.value} Vitality for {damage}.",
-        side,
-        meta={
-            **base_meta,
-            "target_path": None,
-            "to_vitality": True,
-            "vitality_after": state.players[enemy].vitality,
-        },
-    )
     check_victory(state)
 
 
@@ -496,7 +380,7 @@ def _apply_spark(
 
 def _do_end_turn(state: MatchState, _action: DuelAction) -> None:
     side = state.active_side
-    _resolve_attacks(state, side)
+    resolve_attacks(state, side)
     if state.phase is TurnPhase.FINISHED:
         return
     trigger_abilities(state, side, Trigger.ON_TURN_END)

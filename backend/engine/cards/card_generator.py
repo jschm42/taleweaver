@@ -117,7 +117,7 @@ class CardDraftSchema(BaseModel):
         default_factory=list,
         description=(
             "0-4 tags from SWIFT, WARDEN, BREAKTHROUGH, TOUGH:N, LUCKY, ECHO, SPARK:N, TWIN, "
-            "SLUGGISH, THORNS:N, WALL:N."
+            "SLUGGISH, THORNS:N, WALL:N, RANGED, SOARING, SKYWATCH."
         ),
     )
     abilities: list[CardAbilityDraftSchema] = Field(
@@ -145,7 +145,10 @@ CARD_SYSTEM_PROMPT = (
     "permanent null, might=0, endurance=0).\n"
     "Allowed rarities: COMMON, UNCOMMON, RARE, LEGENDARY.\n"
     "Allowed keywords (max 4): SWIFT, WARDEN, BREAKTHROUGH, TOUGH:N, LUCKY, ECHO, SPARK:N, TWIN, "
-    "SLUGGISH, THORNS:N, WALL:N.\n"
+    "SLUGGISH, THORNS:N, WALL:N, RANGED, SOARING, SKYWATCH.\n"
+    "An attacked fighter strikes back with its might at the same moment, so both may fall. RANGED "
+    "attacks without that strike back. SOARING flies over the fighter opposite and hits Vitality; "
+    "only a fighter with SOARING or SKYWATCH stops it.\n"
     "Fighters attack every turn with their might; a die adds to it. SLUGGISH is a drawback for big "
     "fighters: they only attack with a die.\n"
     "THORNS:N deals N damage to every fighter that attacks this one. WALL:N takes N off every hit, "

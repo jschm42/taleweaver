@@ -71,7 +71,8 @@ Each Might is worth 1.4 points, each Endurance 1 point.
 | Breakthrough | 1.0 | Thorns | 1.2 per level |
 | Tough | 1.5 per level | Wall | 2.5 per level |
 | Lucky | 1.5 | Sluggish | −1.5 |
-| Echo | 2.0 | | |
+| Echo | 2.0 | Ranged | 1.5 |
+| Soaring | 2.5 | Skywatch | 0.7 |
 
 Sluggish is a drawback, so it gives points back.
 
