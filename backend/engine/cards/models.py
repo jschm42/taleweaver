@@ -10,11 +10,13 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from backend.core.content_credits import LICENSE_URL_PATTERN
 
 MAX_EMBER = 7
+# How many dice a side may trade for 1 Ember each per turn.
+MAX_EMBER_TRADES = 1
 HAND_LIMIT = 7
 NUM_PATHS = 3
 MAX_SEALS = 3
 # The side that goes second gets this in its first turn, because striking first is an advantage.
-SECOND_SIDE_EMBER = 2
+SECOND_SIDE_EMBER = 1
 MIN_DICE_BAG = 3
 MAX_DICE_BAG = 5
 MAX_SACRIFICE_DICE = 3

@@ -14,6 +14,7 @@ from backend.engine.cards.effects import (
 from backend.engine.cards.growth import is_growth
 from backend.engine.cards.match_log import append_log, next_rng
 from backend.engine.cards.models import (
+    MAX_EMBER_TRADES,
     NUM_PATHS,
     AbilityBlock,
     DieDefinition,
@@ -22,11 +23,19 @@ from backend.engine.cards.models import (
     Trigger,
     has_keyword,
 )
-from backend.engine.cards.state import DuelAction, FighterInstance, MatchState, RolledDie
+from backend.engine.cards.state import (
+    DuelAction,
+    FighterInstance,
+    MatchState,
+    PlayerMatchState,
+    RolledDie,
+)
 from backend.engine.cards.targeting import aimed_moves
 
 # From this value on an attack die adds 2 damage instead of 1 (mirrored in duelDice.ts).
 HIGH_ATTACK_ROLL = 5
+# What a die traded for Ember is assigned to.
+_TRADED = "ember"
 
 
 def roll_one(state: MatchState, die: DieDefinition) -> RolledDie:
@@ -221,11 +230,18 @@ def _do_sacrifice_dice(state: MatchState, action: DuelAction) -> None:
     )
 
 
+def _can_trade_for_ember(pstate: PlayerMatchState) -> bool:
+    traded = sum(die.assigned_to == _TRADED for die in pstate.rolled_dice)
+    return traded < MAX_EMBER_TRADES
+
+
 def _do_trade_die_ember(state: MatchState, action: DuelAction) -> None:
     side = state.active_side
     pstate = state.players[side]
     die_idx, die = _require_unassigned_die(state, action.die_index)
-    die.assigned_to = "ember"
+    if not _can_trade_for_ember(pstate):
+        raise RuleViolationError("You have already traded a die for Ember this turn.")
+    die.assigned_to = _TRADED
     pstate.ember += 1
     append_log(
         state,
@@ -371,10 +387,12 @@ def legal_dice_actions(state: MatchState, side: DuelSide) -> list[DuelAction]:
     unused.sort(key=lambda index: _die_strength(pstate.rolled_dice[index]))
     actions = _legal_sacrifice_actions(state, side, unused)
     can_reroll = (not pstate.reroll_used or pstate.extra_rerolls > 0) and pstate.ember >= 1
+    can_trade = _can_trade_for_ember(pstate)
     for die_idx in unused:
         die = pstate.rolled_dice[die_idx]
         star_val = die.sides if die.is_star else None
-        actions.append(DuelAction(kind="trade_die_ember", die_index=die_idx))
+        if can_trade:
+            actions.append(DuelAction(kind="trade_die_ember", die_index=die_idx))
         if can_reroll:
             actions.append(DuelAction(kind="reroll_die", die_index=die_idx))
         actions.extend(_legal_attack_actions(state, side, die_idx, star_val))

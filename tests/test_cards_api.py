@@ -135,7 +135,7 @@ async def test_cards_decks_duels_lifecycle_and_owner_isolation(
     assert duel["match"]["active_side"] == "player"
     assert duel["match"]["round_number"] == 1
     assert len(duel["match"]["you"]["hand"]) == 6
-    assert duel["match"]["you"]["ember"] == 3
+    assert duel["match"]["you"]["ember"] == 2
 
     # Character stores favorite_deck_id
     char_get = await client.get(f"/api/characters/{char_id}", headers=user_headers)

@@ -30,14 +30,14 @@ Two players each bring a deck; the dice are chosen per duel and are the same for
 
 ### Who goes first
 
-Both sides roll a d6 for it (`engine/cards/roll_off.py`); the higher roll goes first, a tie is rolled again. The board shows the throws in the dice trays of both sides before the first turn (log event `roll_off`). Striking first is an advantage, so the side that goes second starts with extra cards in hand (2, `SECOND_SIDE_CARDS`) and gets 2 extra Ember in its first turn (`SECOND_SIDE_EMBER`). When the opponent goes first, the board plays its whole first turn after the roll-off (`utils/duelOpening.ts`).
+Both sides roll a d6 for it (`engine/cards/roll_off.py`); the higher roll goes first, a tie is rolled again. The board shows the throws in the dice trays of both sides before the first turn (log event `roll_off`). Striking first is an advantage, so the side that goes second starts with extra cards in hand (2, `SECOND_SIDE_CARDS`) and gets 1 extra Ember in its first turn (`SECOND_SIDE_EMBER`). When the opponent goes first, the board plays its whole first turn after the roll-off (`utils/duelOpening.ts`).
 
 ### Turn sequence
 
 1. **Draw:** draw one card (hand limit 7).
 2. **Refill Ember.**
 3. **Roll:** roll every die in the bag. Once per turn one die may be rerolled for 1 Ember.
-4. **Play and assign:** play cards and assign dice. A die can (a) serve a fighter as its attack die, (b) fire an ability with a die condition (e.g. "on 5 or more"), (c) be given up for a sacrifice ability, (d) pay the dice price of a card or (e) be traded for 1 Ember. Using a die costs no Ember; its price is that it is gone for everything else.
+4. **Play and assign:** play cards and assign dice. A die can (a) serve a fighter as its attack die, (b) fire an ability with a die condition (e.g. "on 5 or more"), (c) be given up for a sacrifice ability, (d) pay the dice price of a card or (e) be traded for 1 Ember, once per turn (`MAX_EMBER_TRADES`). Using a die costs no Ember; its price is that it is gone for everything else.
 5. **Attack:** every ready fighter that does not block attacks its path, with or without a die. Damage = Might; an attack die adds 1, or 2 when it shows 5 or more (`HIGH_ATTACK_ROLL`). A fighter is ready from the round after it was played (*Swift*: at once). Abilities still look at the full roll. If a fighter stands opposite, it takes the hit and strikes back (see "Strike back"); if the path is empty, the opponent's Vitality does.
 6. **End of turn:** seals count down, unused dice expire.
 

@@ -143,7 +143,7 @@ there. `check` reports every block that can never have an effect.
   in the middle of a duel, up to 10 late; early on the effect does nothing, so the card needs a body or a
   low price. Pair it with cheap tricks and fighters that fall soon. A trick does not count itself.
 - **Dice are a second currency.** Each die strengthens an attack (+1 damage, +2 with 5 or more), fires an ability, pays for a
-  sacrifice or becomes 1 Ember, and does only one of these. Sacrifices compete with attacks, so their
+  sacrifice or becomes 1 Ember (one die per turn), and does only one of these. Sacrifices compete with attacks, so their
   effect must be worth the attacks the player gives up.
 - **Dice price:** for cards that should feel strong. The default bag has three dice: two certain faces come up in
   about one turn of ten, three in about one of a hundred. Put one or two such cards in a deck at most.

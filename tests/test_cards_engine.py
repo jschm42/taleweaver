@@ -215,6 +215,12 @@ def test_star_joker_die_reroll_trade_ember_and_twin():
     )
     state = runner.apply_action(state, DuelAction(kind="trade_die_ember", die_index=1))
     assert state.players[DuelSide.PLAYER].ember == 4
+
+    # Only one die per turn becomes Ember
+    kinds = {action.kind for action in runner.legal_actions(state)}
+    assert "reroll_die" in kinds and "trade_die_ember" not in kinds
+    with pytest.raises(RuleViolationError, match="already traded"):
+        runner.apply_action(state, DuelAction(kind="trade_die_ember", die_index=2))
     state = runner.apply_action(state, DuelAction(kind="reroll_die", die_index=2))
     assert state.players[DuelSide.PLAYER].reroll_used is True
 

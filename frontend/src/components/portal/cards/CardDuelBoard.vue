@@ -116,6 +116,10 @@ const canReroll = computed(
     (!match.value.you.reroll_used || match.value.you.extra_rerolls > 0),
 )
 
+const canTrade = computed(
+  () => !locked.value && props.duel.legal_actions.some((action) => action.kind === 'trade_die_ember'),
+)
+
 const starValueOptions = computed(() => {
   const sides = selectedDie.value?.sides || 6
   return Array.from({ length: sides }, (_, idx) => idx + 1)
@@ -266,7 +270,7 @@ function inspectPanelFighter(): void {
 }
 
 function tradeDieForEmber(): void {
-  if (selectedDieIndex.value === null || locked.value) return
+  if (selectedDieIndex.value === null || !canTrade.value) return
   emit('action', { kind: 'trade_die_ember', die_index: selectedDieIndex.value })
   clearSelection()
 }
@@ -432,9 +436,10 @@ async function concede(): Promise<void> {
           <button
             type="button"
             class="tw-duel-button tw-duel-tone-gold px-2 py-1 text-xs font-semibold"
+            :disabled="!canTrade"
             @click="tradeDieForEmber"
           >
-            +1 Ember
+            {{ canTrade ? '+1 Ember' : '+1 Ember (used this turn)' }}
           </button>
           <button
             type="button"
