@@ -13,6 +13,7 @@ from backend.engine.rules.game_clock import get_elapsed_ticks
 from backend.engine.rules.quest_items import mark_scene_quest_items
 from backend.engine.rules.status_effect_presenter import enrich_status_effects_for_ui
 from backend.engine.rules.status_effect_runtime import get_status_catalog
+from backend.engine.sessions.active_sequence import progression_mode, shown_sequence
 from backend.engine.sessions.asset_url_healing import (
     heal_template_avatar_profile_image,
     resolve_existing_data_asset_url,
@@ -416,26 +417,10 @@ class AdventureLogic:
     @staticmethod
     def resolve_active_sequence(adventure: Any, state: SessionState) -> dict[str, Any] | None:
         """Resolves the current active sequence dictionary from an adventure template and session state."""
-        if not adventure or not getattr(adventure, "sequences", None):
+        sequence = shown_sequence(adventure, state)
+        if sequence is None:
             return None
-        sequences = adventure.sequences
-        if not isinstance(sequences, list) or len(sequences) == 0:
-            return None
-        mode = getattr(adventure, "sequence_progression_mode", "linear")
-        active_seq_id = getattr(state, "active_sequence_id", None)
-        if active_seq_id:
-            for s in sequences:
-                if isinstance(s, dict) and s.get("id") == active_seq_id:
-                    res = dict(s)
-                    res["progression_mode"] = mode
-                    return res
-        if mode == "dynamic":
-            return None
-        if isinstance(sequences[0], dict):
-            res = dict(sequences[0])
-            res["progression_mode"] = mode
-            return res
-        return None
+        return {**sequence, "progression_mode": progression_mode(adventure)}
 
     @staticmethod
     def evaluate_sequence_progress(
@@ -447,6 +432,7 @@ class AdventureLogic:
         updated_entities: Optional[list[Any]] = None,
         force_complete: bool = False,
         script_context: Optional[Any] = None,
+        activate_scenes: bool = True,
     ) -> list[str]:
         """Completes the active sequence when its hard rules (or force_complete) are met."""
         return evaluate_sequence_progress(
@@ -458,6 +444,7 @@ class AdventureLogic:
             updated_entities=updated_entities,
             force_complete=force_complete,
             script_context=script_context,
+            activate_scenes=activate_scenes,
         )
 
     @staticmethod

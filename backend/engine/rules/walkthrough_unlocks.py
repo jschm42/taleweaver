@@ -17,6 +17,7 @@ from backend.engine.rules.sequence_walkthrough import (
     format_walkthrough_steps,
     sequence_walkthrough_steps,
 )
+from backend.engine.sessions.active_sequence import defaults_to_first
 
 WALKTHROUGH_REVEAL_COST = 150
 REVEALED_KEY = "__walkthrough_revealed__"
@@ -52,9 +53,11 @@ def walkthrough_status(adventure: Any, state: Any, free: bool = False) -> dict[s
     ``free`` (debug mode) treats every reached chapter as unlocked.
     """
     sequences = getattr(adventure, "sequences", None)
-    chapter = current_chapter(sequences, state.active_sequence_id)
-    steps = sequence_walkthrough_steps(sequences, state.active_sequence_id)
-    reached = [step for step in steps if step["chapter"] <= chapter]
+    default_first = defaults_to_first(adventure, state)
+    chapter = current_chapter(sequences, state.active_sequence_id, default_first)
+    steps = sequence_walkthrough_steps(sequences, state.active_sequence_id, default_first)
+    unlocked = revealed_sequence_ids(state)
+    reached = [s for s in steps if s["chapter"] <= chapter or s.get("sequence_id") in unlocked]
     current = current_step(reached)
     visible = [step for step in reached if _is_revealed(state, step, free)]
     return {

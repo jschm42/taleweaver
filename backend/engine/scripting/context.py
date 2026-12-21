@@ -42,6 +42,7 @@ from backend.engine.scripting.status_proxies import NPCStatusMixin, PlayerStatus
 from backend.engine.scripting.switch_proxy import SwitchesProxy, SwitchProxy
 from backend.engine.scripting.time_proxy import TimeProxy, default_clock_view
 from backend.engine.scripting.travel_proxy import FastTravelMixin
+from backend.engine.sessions.active_sequence import CLEARED_VAR
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +126,8 @@ class ScriptChangeset:
     sequence_start_id: Optional[str] = None
     sequence_end_id: Optional[str] = None
     sequence_advance: bool = True
+    # tw.sequences.clear(): no active sequence, without completing the current one.
+    sequence_cleared: bool = False
     completed_sequence_ids: list[str] = field(default_factory=list)
 
     var_updates: dict[str, Any] = field(default_factory=dict)
@@ -204,6 +207,7 @@ class ScriptChangeset:
             or self.sequence_completed
             or self.sequence_start_id is not None
             or self.sequence_end_id is not None
+            or self.sequence_cleared
             or self.var_updates
             or self.story_flag_updates
             or self.game_completed
@@ -1623,7 +1627,9 @@ class SequencesProxy:
                     seq_key = k[len("__seq_completed_") : -2]
                     if self._vars_proxy.get(k):
                         self._completed_ids.add(seq_key.strip().upper())
-        if not self._active_sequence_id and self._sequences and self._progression_mode == "linear":
+        cleared = bool(self._vars_proxy and self._vars_proxy.get(CLEARED_VAR, False))
+        is_linear = self._progression_mode == "linear"
+        if not self._active_sequence_id and self._sequences and is_linear and not cleared:
             self._active_sequence_id = self._sequences[0].get("id")
 
     @property
@@ -1632,10 +1638,13 @@ class SequencesProxy:
         return self._progression_mode
 
     def clear(self) -> None:
-        """Clears the currently active sequence without advancing."""
+        """Leaves no sequence active: nothing is completed, no XP, no end script or text.
+
+        A sequence this script already ended stays ended.
+        """
         self._changeset.sequence_start_id = None
-        self._changeset.sequence_completed = False
         self._changeset.sequence_advance = False
+        self._changeset.sequence_cleared = True
         self._active_sequence_id = None
 
     @property
@@ -1738,6 +1747,9 @@ class SequencesProxy:
         should_advance = (self._progression_mode == "linear") if advance is None else bool(advance)
         clean_id = str(sequence_id).strip() if sequence_id else None
         ended_id = clean_id or self.get_active_id()
+        if not ended_id and self._changeset.sequence_cleared:
+            return
+        self._changeset.sequence_cleared = False
         if ended_id:
             norm_ended = str(ended_id).strip().upper()
             self._completed_ids.add(norm_ended)

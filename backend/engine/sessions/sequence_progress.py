@@ -2,16 +2,24 @@
 
 from __future__ import annotations
 
-import logging
 from typing import Any, Optional
 
-from sqlalchemy.orm.attributes import flag_modified
-
 from backend.engine.cutscenes.queue import queue_chapter_cutscene
+from backend.engine.sessions.active_sequence import (
+    activate_sequence,
+    active_sequence,
+    deactivate_sequence,
+    flag,
+    is_sequence_completed,
+    note_scene_entry,
+    ordered_sequences,
+    progression_mode,
+    record_sequence_completed,
+    sequence_for_scene,
+    take_scene_entry,
+)
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
-
-logger = logging.getLogger(__name__)
 
 
 def _queue_intro(state: SessionState, sequence: Any) -> None:
@@ -19,38 +27,12 @@ def _queue_intro(state: SessionState, sequence: Any) -> None:
     entity_states = dict(state.entity_states or {})
     if queue_chapter_cutscene(entity_states, sequence, front=True):
         state.entity_states = entity_states
-        _flag(state, "entity_states")
+        flag(state, "entity_states")
 
 
-def _flag(obj: Any, *attributes: str) -> None:
-    """flag_modified for ORM rows; plain test doubles have no instance state."""
-    for attribute in attributes:
-        try:
-            flag_modified(obj, attribute)
-        except Exception:
-            logger.debug("Could not flag %s as modified on %r", attribute, type(obj).__name__)
-
-
-def _ordered_sequences(adventure: Any) -> list[dict[str, Any]]:
-    raw = getattr(adventure, "sequences", None) if adventure else None
-    if not isinstance(raw, list):
-        return []
-    return sorted((s for s in raw if isinstance(s, dict)), key=lambda s: s.get("order", 1))
-
-
-def _active_index(
-    sequences: list[dict[str, Any]],
-    active_seq_id: Optional[str],
-    progression_mode: str = "linear",
-) -> int:
-    clean = str(active_seq_id or "").strip()
-    if not clean:
-        return 0 if (progression_mode == "linear" and sequences) else -1
-    norm = clean.upper()
-    for index, seq in enumerate(sequences):
-        if str(seq.get("id") or "").strip().upper() == norm:
-            return index
-    return -1
+def _active_index(adventure: Any, sequences: list[dict[str, Any]], state: SessionState) -> int:
+    active = active_sequence(adventure, state)
+    return next((i for i, seq in enumerate(sequences) if seq is active), -1)
 
 
 def _sequence_completed(
@@ -74,103 +56,43 @@ def _award_completion(seq: dict[str, Any], index: int, avatar: Avatar) -> str:
     if xp_reward <= 0:
         return f"Sequence completed: {title}"
     avatar.exp = (getattr(avatar, "exp", 0) or 0) + xp_reward
-    _flag(avatar, "exp")
+    flag(avatar, "exp")
     return f"Sequence completed: {title} (+{xp_reward} XP)"
 
 
-def _progression_mode(adventure: Any) -> str:
-    """Returns 'linear' or 'dynamic'."""
-    mode = getattr(adventure, "sequence_progression_mode", None)
-    if not mode and isinstance(adventure, dict):
-        mode = adventure.get("sequence_progression_mode") or adventure.get("sequence_progression")
-    if not mode:
-        manifest = getattr(adventure, "original_manifest", None)
-        if isinstance(manifest, dict):
-            mode = manifest.get("sequence_progression_mode") or manifest.get("sequence_progression")
-    cleaned = str(mode or "linear").strip().lower()
-    return cleaned if cleaned in {"linear", "dynamic"} else "linear"
+def _activate(state: SessionState, sequence: dict[str, Any], order: Any) -> list[str]:
+    activate_sequence(state, sequence.get("id"), order)
+    _queue_intro(state, sequence)
+    return [f"New Sequence unlocked: {sequence.get('title') or sequence.get('id')}"]
 
 
-def _is_sequence_completed_in_state(state: SessionState, sequence_id: str) -> bool:
-    clean = str(sequence_id or "").strip().upper()
-    if not clean:
-        return False
-    ent_states = getattr(state, "entity_states", None) or {}
-    script_vars = ent_states.get("__script_vars__", {}) if isinstance(ent_states, dict) else {}
-    return bool(script_vars.get(f"__seq_completed_{clean}__", False))
-
-
-def _record_sequence_completed(state: SessionState, seq: dict[str, Any]) -> None:
-    seq_id = str(seq.get("id") or "").strip().upper()
-    if not seq_id:
-        return
-    if state.entity_states is None:
-        state.entity_states = {}
-    ent_states = dict(state.entity_states)
-    script_vars = dict(ent_states.get("__script_vars__", {}))
-    script_vars[f"__seq_completed_{seq_id}__"] = True
-    ent_states["__script_vars__"] = script_vars
-    state.entity_states = ent_states
-    _flag(state, "entity_states")
-
-
-def _advance(
-    sequences: list[dict[str, Any]],
-    index: int,
-    state: SessionState,
-    progression_mode: str = "linear",
-    target_scene_id: Optional[str] = None,
-) -> list[str]:
-    if progression_mode == "dynamic":
-        target = (
-            str(target_scene_id or getattr(state, "current_scene_id", "") or "").strip().upper()
-        )
-        if target:
-            for s in sequences:
-                act_scene = str(s.get("activation_scene_id") or "").strip().upper()
-                if act_scene and act_scene == target:
-                    s_id = str(s.get("id") or "")
-                    if not _is_sequence_completed_in_state(state, s_id):
-                        state.active_sequence_id = s.get("id")
-                        state.active_sequence_order = s.get("order", 1)
-                        _flag(state, "active_sequence_id", "active_sequence_order")
-                        return [f"New Sequence unlocked: {s.get('title') or s.get('id')}"]
-        state.active_sequence_id = None
-        state.active_sequence_order = 0
-        _flag(state, "active_sequence_id", "active_sequence_order")
-        return []
-
+def _advance(sequences: list[dict[str, Any]], index: int, state: SessionState) -> list[str]:
+    """Linear progression: starts the chapter after ``index``, if there is one."""
     next_index = index + 1
-    if next_index < len(sequences):
-        next_seq = sequences[next_index]
-        state.active_sequence_id = next_seq.get("id")
-        state.active_sequence_order = next_seq.get("order", next_index + 1)
-        _flag(state, "active_sequence_id", "active_sequence_order")
-        return [f"New Sequence unlocked: {next_seq.get('title') or next_seq.get('id')}"]
-    state.active_sequence_id = None
-    state.active_sequence_order = 0
-    _flag(state, "active_sequence_id", "active_sequence_order")
-    return []
-
-
-def _try_activate_scene_sequence(
-    sequences: list[dict[str, Any]],
-    state: SessionState,
-    target_scene_id: Optional[str],
-) -> list[str]:
-    target = str(target_scene_id or getattr(state, "current_scene_id", "") or "").strip().upper()
-    if not target:
+    if next_index >= len(sequences):
+        deactivate_sequence(state)
         return []
-    for s in sequences:
-        act_scene = str(s.get("activation_scene_id") or "").strip().upper()
-        if act_scene and act_scene == target:
-            s_id = str(s.get("id") or "")
-            if not _is_sequence_completed_in_state(state, s_id):
-                state.active_sequence_id = s.get("id")
-                state.active_sequence_order = s.get("order", 1)
-                _flag(state, "active_sequence_id", "active_sequence_order")
-                return [f"New Sequence unlocked: {s.get('title') or s.get('id')}"]
-    return []
+    next_seq = sequences[next_index]
+    return _activate(state, next_seq, next_seq.get("order", next_index + 1))
+
+
+def _activate_for_scene(
+    sequences: list[dict[str, Any]], state: SessionState, scene_id: Any
+) -> list[str]:
+    """Dynamic progression: starts the chapter that entering ``scene_id`` activates.
+
+    It replaces a chapter that is still active; that one is not completed and can start again.
+    """
+    sequence = sequence_for_scene(sequences, scene_id, state)
+    return _activate(state, sequence, sequence.get("order", 1)) if sequence else []
+
+
+def _entered_scene(state: SessionState, new_scene_id: Optional[str]) -> str:
+    """The scene entered since the last check: recorded on entry, or a move not applied yet."""
+    entered = take_scene_entry(state)
+    if not entered and new_scene_id and new_scene_id != getattr(state, "current_scene_id", None):
+        return new_scene_id
+    return entered
 
 
 def evaluate_sequence_progress(
@@ -182,52 +104,52 @@ def evaluate_sequence_progress(
     updated_entities: Optional[list[Any]] = None,
     force_complete: bool = False,
     script_context: Optional[Any] = None,
+    activate_scenes: bool = True,
 ) -> list[str]:
     """Evaluates whether current active sequence hard rules (or forced completion) are met.
 
     If conditions are met, awards XP to the avatar, advances state.active_sequence_id,
-    and returns descriptive system messages.
+    and returns descriptive system messages. In dynamic progression, entering an
+    ``activation_scene_id`` starts that sequence, also while another one is active.
+
+    ``activate_scenes=False`` leaves the activation to the next check, for callers that cannot
+    run the start hooks of the new sequence.
     """
     # The final sequence stays active after it completed; evaluating it again would repeat its
     # completion message and XP on every snapshot load.
     if getattr(state, "is_completed", False) is True:
         return []
-    sequences = _ordered_sequences(adventure)
-    prog_mode = _progression_mode(adventure)
-    active_id = getattr(state, "active_sequence_id", None)
-    index = _active_index(sequences, active_id, progression_mode=prog_mode)
+    sequences = ordered_sequences(adventure)
+    dynamic = progression_mode(adventure) == "dynamic"
+    index = _active_index(adventure, sequences, state)
+    messages: list[str] = []
 
-    if index < 0:
-        if prog_mode == "dynamic":
-            return _try_activate_scene_sequence(sequences, state, new_scene_id)
-        return []
+    if (
+        index >= 0
+        and not is_sequence_completed(state, sequences[index].get("id"))
+        and _sequence_completed(
+            sequences[index],
+            avatar,
+            state,
+            force_complete,
+            new_inventory_items=new_inventory_items,
+            new_scene_id=new_scene_id,
+            updated_entities=updated_entities,
+            script_context=script_context,
+        )
+    ):
+        record_sequence_completed(state, sequences[index].get("id"))
+        messages.append(_award_completion(sequences[index], index, avatar))
+        if not dynamic:
+            return [*messages, *_advance(sequences, index, state)]
+        deactivate_sequence(state)
+        # A chapter that waits in the scene where this one ended starts right away.
+        note_scene_entry(state, new_scene_id or getattr(state, "current_scene_id", ""))
 
-    current = sequences[index]
-    if _is_sequence_completed_in_state(state, current.get("id")):
-        return []
-    completed = _sequence_completed(
-        current,
-        avatar,
-        state,
-        force_complete,
-        new_inventory_items=new_inventory_items,
-        new_scene_id=new_scene_id,
-        updated_entities=updated_entities,
-        script_context=script_context,
-    )
-    if not completed:
-        return []
-
-    _record_sequence_completed(state, current)
-    award_msg = _award_completion(current, index, avatar)
-    adv_msgs = _advance(
-        sequences,
-        index,
-        state,
-        progression_mode=prog_mode,
-        target_scene_id=new_scene_id,
-    )
-    return [award_msg, *adv_msgs]
+    if dynamic and activate_scenes:
+        entered = _entered_scene(state, new_scene_id)
+        messages.extend(_activate_for_scene(sequences, state, entered))
+    return messages
 
 
 async def _execute_script_or_text(
@@ -250,22 +172,17 @@ async def _execute_script_or_text(
 
 
 def _resolve_sequence_index(
+    adventure: Any,
     sequences: list[dict[str, Any]],
     target_id: Optional[str],
-    current_active_id: Optional[str],
-    progression_mode: str = "linear",
+    state: SessionState,
 ) -> int:
     if target_id:
         norm = target_id.strip().upper()
         for i, s in enumerate(sequences):
             if str(s.get("id", "")).strip().upper() == norm:
                 return i
-    if not current_active_id and progression_mode == "dynamic":
-        return -1
-    for i, s in enumerate(sequences):
-        if s.get("id") == current_active_id or (not current_active_id and i == 0):
-            return i
-    return -1
+    return _active_index(adventure, sequences, state)
 
 
 async def _advance_and_trigger(
@@ -277,16 +194,12 @@ async def _advance_and_trigger(
 ) -> list[str]:
     next_index = index + 1
     if next_index >= len(sequences):
-        state.active_sequence_id = None
-        state.active_sequence_order = 0
-        _flag(state, "active_sequence_id", "active_sequence_order")
+        deactivate_sequence(state)
         return []
 
     next_seq = sequences[next_index]
     seq_id = next_seq.get("id")
-    state.active_sequence_id = seq_id
-    state.active_sequence_order = next_seq.get("order", next_index + 1)
-    _flag(state, "active_sequence_id", "active_sequence_order")
+    activate_sequence(state, seq_id, next_seq.get("order", next_index + 1))
     _queue_intro(state, next_seq)
 
     title = next_seq.get("title") or seq_id
@@ -308,37 +221,25 @@ async def _advance_and_trigger(
 
 
 async def _handle_sequence_completion(
+    adventure: Any,
     sequences: list[dict[str, Any]],
     state: SessionState,
     avatar: Optional[Avatar],
     changeset: Any,
     script_executor: Optional[Any],
     message_saver: Optional[Any],
-    progression_mode: str = "linear",
 ) -> list[str]:
     target_end_id = getattr(changeset, "sequence_end_id", None)
-    idx = _resolve_sequence_index(
-        sequences,
-        target_end_id,
-        getattr(state, "active_sequence_id", None),
-        progression_mode=progression_mode,
-    )
+    idx = _resolve_sequence_index(adventure, sequences, target_end_id, state)
     if idx < 0:
         return []
 
     completed_seq = sequences[idx]
     messages: list[str] = []
     seq_id = str(completed_seq.get("id") or f"seq_{idx}")
+    active_before = getattr(state, "active_sequence_id", None)
 
-    norm_id = seq_id.strip().upper()
-    if state.entity_states is None:
-        state.entity_states = {}
-    ent_states = dict(state.entity_states)
-    script_vars = dict(ent_states.get("__script_vars__", {}))
-    script_vars[f"__seq_completed_{norm_id}__"] = True
-    ent_states["__script_vars__"] = script_vars
-    state.entity_states = ent_states
-    _flag(state, "entity_states")
+    record_sequence_completed(state, seq_id)
 
     hook_msgs = await _execute_script_or_text(
         completed_seq.get("on_end_sequence_script"),
@@ -356,11 +257,15 @@ async def _handle_sequence_completion(
             await message_saver("system", comp_msg)
         messages.append(comp_msg)
 
-    advance = getattr(changeset, "sequence_advance", True) and (progression_mode != "dynamic")
-    if not advance:
-        state.active_sequence_id = None
-        state.active_sequence_order = 0
-        _flag(state, "active_sequence_id", "active_sequence_order")
+    if progression_mode(adventure) == "dynamic":
+        if getattr(state, "active_sequence_id", None) != active_before:
+            return messages  # the end script started another chapter
+        deactivate_sequence(state)
+        # A chapter that waits in the scene where this one ended starts with the next check.
+        note_scene_entry(state, getattr(state, "current_scene_id", ""))
+        return messages
+    if not getattr(changeset, "sequence_advance", True):
+        deactivate_sequence(state, cleared=True)
         return messages
 
     adv_msgs = await _advance_and_trigger(sequences, idx, state, script_executor, message_saver)
@@ -382,9 +287,7 @@ async def _handle_sequence_start(
     )
     new_id = matched.get("id", target_id) if matched else target_id
     order = matched.get("order", 1) if matched else 1
-    state.active_sequence_id = new_id
-    state.active_sequence_order = order
-    _flag(state, "active_sequence_id", "active_sequence_order")
+    activate_sequence(state, new_id, order)
     _queue_intro(state, matched)
 
     title = (matched.get("title") or new_id) if matched else new_id
@@ -416,30 +319,33 @@ async def apply_sequence_changeset(
     script_executor: Optional[Any] = None,
     message_saver: Optional[Any] = None,
 ) -> list[str]:
-    """Applies sequence progression or sequence starts from a script changeset."""
+    """Applies the sequence calls of a script changeset: end, then clear, then start."""
     has_completion = bool(
         getattr(changeset, "sequence_completed", False)
         or getattr(changeset, "sequence_end_id", None)
     )
     has_start = bool(getattr(changeset, "sequence_start_id", None))
-    if not has_completion and not has_start:
+    has_clear = getattr(changeset, "sequence_cleared", False) is True
+    if not has_completion and not has_start and not has_clear:
         return []
 
-    sequences = _ordered_sequences(adventure)
-    prog_mode = _progression_mode(adventure)
+    sequences = ordered_sequences(adventure)
     messages: list[str] = []
 
     if has_completion:
         end_msgs = await _handle_sequence_completion(
+            adventure,
             sequences,
             state,
             avatar,
             changeset,
             script_executor,
             message_saver,
-            progression_mode=prog_mode,
         )
         messages.extend(end_msgs)
+
+    if has_clear:
+        deactivate_sequence(state, cleared=True)
 
     if has_start:
         start_id = str(changeset.sequence_start_id)

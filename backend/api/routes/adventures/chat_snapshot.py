@@ -142,7 +142,11 @@ async def apply_pending_sequence_progress(
     if not (adventure and avatar):
         return False
     seq_messages = AdventureLogic.evaluate_sequence_progress(
-        adventure=adventure, state=state, avatar=avatar
+        adventure=adventure,
+        state=state,
+        avatar=avatar,
+        # Start hooks need a turn: a chapter whose activation scene was entered waits for it.
+        activate_scenes=False,
     )
     if not seq_messages:
         return False

@@ -28,7 +28,11 @@ from backend.engine.turn.quest_completion import (
     hard_rule_quest_ids,
     mark_quests_completed,
 )
-from backend.engine.turn.sequence_hooks import run_sequence_transition_hooks
+from backend.engine.turn.sequence_hooks import (
+    completed_since,
+    open_sequence_id,
+    run_sequence_transition_hooks,
+)
 from backend.engine.interaction.map_engine import MapEngine, load_map_exits
 from backend.engine.sessions.scene_entry import enter_scene
 from backend.engine.turn.npc_memory_flow import apply_npc_memories
@@ -1053,7 +1057,7 @@ class TurnStateApplier:
         system_messages.extend(announce_completed_quests(self, newly_completed_quests))
 
         # Sequence Completion Logic
-        old_seq_id = self.state.active_sequence_id
+        open_seq_id = open_sequence_id(self.state)
         seq_messages = AdventureLogic.evaluate_sequence_progress(
             adventure=self.adventure,
             state=self.state,
@@ -1064,7 +1068,8 @@ class TurnStateApplier:
             force_complete=bool(event.sequence_completed),
             script_context=script_context,
         )
-        event.sequence_completed = bool(seq_messages)
+        # Entering an activation scene also returns messages, without completing a chapter.
+        event.sequence_completed = completed_since(self.state, open_seq_id) is not None
         if seq_messages:
             state_dirty = True
             for seq_msg in seq_messages:
@@ -1075,7 +1080,7 @@ class TurnStateApplier:
                     self.manager,
                     self._save_chat_message,
                     self.adventure,
-                    old_seq_id,
+                    completed_since(self.state, open_seq_id),
                     self.state.active_sequence_id,
                 )
             )

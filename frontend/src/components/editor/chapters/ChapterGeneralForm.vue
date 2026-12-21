@@ -110,7 +110,7 @@ function toReward(value: string | number | null): number {
       <h3 class="wb-subheading">Activation and party</h3>
       <UiField
         label="Activation scene"
-        :hint="mode === 'dynamic' ? 'Activates the chapter when the protagonist enters this scene.' : 'Only used in dynamic mode.'"
+        :hint="mode === 'dynamic' ? 'Entering this scene starts the chapter (until it is completed), also while another chapter is active. Choose the start scene to begin the game with it.' : 'Only used in dynamic mode.'"
       >
         <UiSelect v-model="chapter.activation_scene_id" :options="sceneOptions" />
       </UiField>

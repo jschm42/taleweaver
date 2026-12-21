@@ -137,7 +137,11 @@ def build_sequence_progress(
     is_completed: Optional[bool],
     active_sequence_id: Optional[str],
     session_status: str,
+    dynamic: bool = False,
+    script_vars: Any = None,
 ) -> list[SequenceProgress]:
+    """Chapters with their state. Linear: everything before the active one is done; ``dynamic``:
+    chapters have no order, the session's script variables record the completed ones."""
     sequences = sorted(
         (s for s in raw_sequences if isinstance(s, dict)), key=lambda s: s.get("order", 1)
     )
@@ -145,13 +149,23 @@ def build_sequence_progress(
         return []
 
     finished_all = bool(is_completed) or session_status == "completed"
-    active_idx = next((i for i, s in enumerate(sequences) if s.get("id") == active_sequence_id), 0)
+    fallback = -1 if dynamic else 0
+    active_idx = next(
+        (i for i, s in enumerate(sequences) if s.get("id") == active_sequence_id), fallback
+    )
+    done = script_vars if isinstance(script_vars, dict) else {}
+
+    def is_done(idx: int, seq: dict) -> bool:
+        if dynamic:
+            return bool(done.get(f"__seq_completed_{str(seq.get('id') or '').strip().upper()}__"))
+        return idx < active_idx
+
     return [
         SequenceProgress(
             id=seq.get("id"),
             title=seq.get("title") or seq.get("id") or f"Chapter {idx + 1}",
             exp_reward=int(seq.get("exp_reward") or 0),
-            completed=finished_all or idx < active_idx,
+            completed=finished_all or is_done(idx, seq),
             active=not finished_all and idx == active_idx and session_status == "active",
         )
         for idx, seq in enumerate(sequences)
@@ -161,7 +175,12 @@ def build_sequence_progress(
 def _summary(row: Any, raw_sequences: list) -> PlayerSessionSummary:
     session = row.GameSession
     sequences = build_sequence_progress(
-        raw_sequences, row.is_completed, row.active_sequence_id, session.status
+        raw_sequences,
+        row.is_completed,
+        row.active_sequence_id,
+        session.status,
+        dynamic="dynamic" in (row.progression_mode, row.legacy_progression_mode),
+        script_vars=row.script_vars,
     )
     return PlayerSessionSummary(
         game_id=session.id,
@@ -194,6 +213,13 @@ async def _page_rows(db: AsyncSession, user: User, params: SessionListQuery) -> 
             Avatar.exp.label("avatar_exp"),
             SessionState.is_completed,
             SessionState.active_sequence_id,
+            AdventureTemplate.original_manifest["sequence_progression_mode"]
+            .as_string()
+            .label("progression_mode"),
+            AdventureTemplate.original_manifest["sequence_progression"]
+            .as_string()
+            .label("legacy_progression_mode"),
+            SessionState.entity_states["__script_vars__"].label("script_vars"),
         )
         .select_from(GameSession)
         .outerjoin(SessionState, SessionState.session_id == GameSession.id),

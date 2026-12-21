@@ -855,7 +855,7 @@ Controls adventure story chapters and sequences. In TaleWeaver, **only one seque
 - `tw.sequences.complete(sequence_id: Optional[str] = None, advance: Optional[bool] = None)`: Convenience alias for `tw.sequences.end(sequence_id, advance=advance)`.
 - `tw.sequences.complete_current(advance: Optional[bool] = None)`: Convenience alias for `tw.sequences.end(None, advance=advance)`.
 - `tw.sequences.advance()`: Advances to the next sequence in linear order.
-- `tw.sequences.clear()`: Clears the active sequence without marking it completed or advancing.
+- `tw.sequences.clear()`: Leaves no sequence active, for good: nothing is marked completed, no XP is awarded and `on_end_sequence_script` / `on_end_sequence_text` do not run. The sequence can start again later (by script, or in dynamic mode when its activation scene is entered again; standing in that scene does not restart it). In linear mode the adventure then has no active chapter until a script starts one.
 
 #### Determining the Active Sequence
 - `tw.sequences.get_active() -> Optional[dict]`: Returns the dictionary definition of the currently active sequence (e.g. `{"id": "...", "title": "...", "order": 1}`), or `None` if no sequence is active.
@@ -875,7 +875,13 @@ Adventures configure `sequence_progression_mode` in their manifest or template:
 - **`"dynamic"`**: Ideal for hubs, sandboxes, QA workbenches, and open-world investigations:
   - Sequences do not auto-advance to the next array index on completion.
   - Completing a sequence clears `active_sequence_id = None` without finishing the entire adventure.
-  - Sequences are activated explicitly via `tw.sequences.start(seq_id)` or automatically via their `activation_scene_id` upon entering a designated room.
+  - **A new game starts without an active sequence**, even when sequences exist. The exception is a sequence whose `activation_scene_id` is the start scene, or one the init script starts with `tw.sequences.start(...)`.
+  - Sequences are activated explicitly via `tw.sequences.start(seq_id)` or automatically when the protagonist **enters** the scene in their `activation_scene_id`, unless they are already completed.
+  - Entering an activation scene **replaces a sequence that is still active**. The one left behind is not completed: no XP, no end script or text. It starts again, including its `on_start_sequence_script` / `_text`, when its own activation scene is entered again, so guard one-time set-up in the start script with a `tw.vars` flag.
+  - A sequence that a script starts or clears in the scene's `on_enter_scene` script wins over the activation scene. Fast travel only counts the scene where the journey ends.
+
+> [!IMPORTANT]
+> **Changed in 0.9.0-beta.** Before, dynamic mode started the first sequence in the list automatically, an activation scene did nothing while another sequence was active, and `tw.sequences.clear()` had no lasting effect. If an adventure relied on the automatic start, set the activation scene of its first sequence to the start scene. The editor validation reports sequences that nothing starts (`dynamic_chapter_never_starts`).
 
 ```python
 # Check which sequence is active

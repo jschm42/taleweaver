@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from typing import Any, Optional
 
+from backend.engine.sessions.active_sequence import is_sequence_completed
+
 SaveChatMessage = Callable[[str, str], Awaitable[Any]]
 
 
@@ -15,6 +17,17 @@ def _find_sequence(adventure: Any, seq_id: Optional[str]) -> Optional[dict[str, 
         if isinstance(seq, dict) and seq.get("id") == seq_id:
             return seq
     return None
+
+
+def open_sequence_id(state: Any) -> Optional[str]:
+    """The active sequence unless it was completed before (a replayed chapter)."""
+    active_id = state.active_sequence_id
+    return None if is_sequence_completed(state, active_id) else active_id
+
+
+def completed_since(state: Any, open_seq_id: Optional[str]) -> Optional[str]:
+    """``open_seq_id`` when the progress check completed it; None when it was only left."""
+    return open_seq_id if is_sequence_completed(state, open_seq_id) else None
 
 
 async def _run_hook(
@@ -38,15 +51,18 @@ async def run_sequence_transition_hooks(
     manager: Any,
     save_chat_message: SaveChatMessage,
     adventure: Any,
-    old_seq_id: Optional[str],
+    completed_seq_id: Optional[str],
     new_seq_id: Optional[str],
 ) -> list[Any]:
     """Runs on_end_sequence of the completed and on_start_sequence of the new sequence.
 
+    ``completed_seq_id`` comes from ``completed_since``: a chapter that was replaced by entering
+    another chapter's activation scene is not completed and gets no end hook.
+
     Returns the produced system messages (script output and texts) in order.
     """
     messages: list[Any] = []
-    completed = _find_sequence(adventure, old_seq_id)
+    completed = _find_sequence(adventure, completed_seq_id)
     if completed:
         messages.extend(await _run_hook(manager, save_chat_message, completed, "on_end_sequence"))
     started = _find_sequence(adventure, new_seq_id)

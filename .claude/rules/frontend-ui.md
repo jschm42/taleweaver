@@ -126,3 +126,10 @@ everything you **add or change**; do not restyle untouched code in the same task
     checked. Do not claim a visual result you did not look at.
 23. User-facing texts, labels and help are in English and match `docs/`; update in-app help
     and docs in the same task (`AGENTS.md`, rule 4).
+
+## What's new dialog
+
+A change to how existing adventures or settings behave gets an entry at the top of
+`frontend/src/constants/whatsNew.ts` (stable `id`, version, what changed, what to check). The
+portal opens the dialog once per user for an unread entry (`composables/useWhatsNew.ts`,
+`WhatsNewModal.vue`); it stays reachable in the sidebar.

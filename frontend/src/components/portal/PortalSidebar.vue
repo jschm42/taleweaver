@@ -16,6 +16,7 @@ const emit = defineEmits<{
   (e: 'characters'): void
   (e: 'music'): void
   (e: 'about'): void
+  (e: 'news'): void
   (e: 'close-mobile'): void
 }>()
 
@@ -128,6 +129,15 @@ function itemClass(active: boolean): string {
     </div>
 
     <div class="p-6 pt-4 border-t border-white/5 space-y-1" :class="isCollapsed ? 'lg:px-3' : 'lg:px-5'">
+      <button
+        @click="emit('news'); emit('close-mobile')"
+        class="w-full flex items-center gap-4 px-4 py-2.5 rounded-xl text-slate-500 hover:bg-white/5 hover:text-white transition-all"
+        :class="isCollapsed ? 'lg:justify-center lg:px-0' : ''"
+        :title="isCollapsed ? 'What\'s new' : undefined"
+      >
+        <i class="ra ra-horn-call w-5 text-center"></i>
+        <span class="text-xs font-bold uppercase tracking-widest" :class="isCollapsed ? 'lg:hidden' : ''">What's new</span>
+      </button>
       <button
         @click="emit('about'); emit('close-mobile')"
         class="w-full flex items-center gap-4 px-4 py-2.5 rounded-xl text-slate-500 hover:bg-white/5 hover:text-white transition-all"

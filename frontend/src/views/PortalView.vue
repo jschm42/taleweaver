@@ -33,6 +33,9 @@ import DeleteSessionModal from '@/components/portal/DeleteSessionModal.vue'
 import DeleteAllSessionsModal from '@/components/portal/DeleteAllSessionsModal.vue'
 import SessionNoteModal from '@/components/portal/SessionNoteModal.vue'
 import AboutModal from '@/components/portal/AboutModal.vue'
+import WhatsNewModal from '@/components/portal/WhatsNewModal.vue'
+import { useWhatsNew } from '@/composables/useWhatsNew'
+import { whatsNewState } from '@/store/whatsNew'
 import ImportConflictModal from '@/components/portal/ImportConflictModal.vue'
 import SetupWarningModal from '@/components/portal/SetupWarningModal.vue'
 import CloneProgressModal from '@/components/portal/CloneProgressModal.vue'
@@ -50,6 +53,7 @@ import type { AdventureTemplateSummary } from '@/types'
 const { route, router, activeSection, pushSection } = usePortalSectionRouting()
 const showAboutModal = ref(false)
 const showSetupWarningModal = ref(false)
+const { openNews, closeNews } = useWhatsNew(showSetupWarningModal)
 const hasCheckedSetup = ref(false)
 const showDeleteAllAdventuresConfirm = ref(false)
 const showDeleteAllSessionsConfirm = ref(false)
@@ -418,6 +422,7 @@ onUnmounted(() => {
       @characters="router.push({ name: 'characters' })"
       @music="router.push({ name: 'music' })"
       @about="showAboutModal = true"
+      @news="openNews"
       @close-mobile="closeMobileSidebar"
     />
 
@@ -661,6 +666,8 @@ onUnmounted(() => {
         @close="closeImportWarning"
         @confirm="performRestoreDefaults"
       />
+
+      <WhatsNewModal v-model:open="whatsNewState.isOpen" @close="closeNews" />
 
       <AboutModal
         :isOpen="showAboutModal"
