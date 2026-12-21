@@ -1,6 +1,6 @@
 /** API client for the player's Talewyrd arenas (`/api/cards/arenas`). */
 import { cardsRequest } from '@/services/cardsService'
-import type { ArenaImageDraftPayload, ArenaImageSubject, ArenaWritePayload, DuelArena } from '@/types/cardArenas'
+import type { ArenaImageDraftPayload, ArenaImageSubject, ArenaWritePayload, DefaultArena, DuelArena } from '@/types/cardArenas'
 
 const BASE = '/cards/arenas'
 
@@ -12,6 +12,12 @@ const send = (method: string, body: unknown): { method: string; body: string } =
 export const cardArenasService = {
   async list(): Promise<DuelArena[]> {
     return (await cardsRequest<{ arenas: DuelArena[] }>(BASE)).arenas
+  },
+  async listDefaults(): Promise<DefaultArena[]> {
+    return (await cardsRequest<{ arenas: DefaultArena[] }>(`${BASE}/defaults`)).arenas
+  },
+  importDefault(key: string): Promise<DuelArena> {
+    return cardsRequest(`${BASE}/defaults/${encodeURIComponent(key)}`, { method: 'POST' })
   },
   create(payload: ArenaWritePayload): Promise<DuelArena> {
     return cardsRequest(BASE, send('POST', payload))

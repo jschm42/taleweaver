@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from unittest.mock import AsyncMock, patch
 
@@ -10,6 +11,7 @@ from httpx import AsyncClient
 from PIL import Image
 
 from backend.core.config import settings
+from backend.engine.cards import arena_defaults
 from backend.engine.cards.arenas import MAX_ARENAS, arena_image_prompt
 from backend.engine.cards.art import deck_art_dir
 from backend.utils.path_security import data_url_to_local_path, local_path_to_data_url
@@ -226,3 +228,96 @@ async def test_duel_is_played_in_the_chosen_arena(client: AsyncClient):
     assert (await client.delete(f"{API}/{arena['id']}", headers=headers)).status_code == 204
     res = await client.get(url, headers=headers)
     assert res.status_code == 200 and res.json()["arena"] is None
+
+
+async def test_a_default_arena_is_imported_as_an_own_copy(client: AsyncClient):
+    # Arrange
+    await _configure_server()
+    user_id, headers = await _auth_headers("arena-default")
+
+    # Act
+    listed = (await client.get(f"{API}/defaults", headers=headers)).json()["arenas"]
+    res = await client.post(f"{API}/defaults/boneyard", headers=headers)
+
+    # Assert
+    shown = next(arena for arena in listed if arena["key"] == "boneyard")
+    assert shown["image_url"].startswith("data:image/webp;base64,")
+    assert res.status_code == 201, res.text
+    arena = res.json()
+    assert (arena["name"], arena["style"], arena["music"]) == ("Boneyard", "eldritch", None)
+    assert arena["image_prompt"] and _files(user_id) == [os.path.basename(arena["image_url"])]
+    assert (await client.get(API, headers=headers)).json()["arenas"] == [arena]
+    # Deleting the copy leaves the default arena alone.
+    await client.delete(f"{API}/{arena['id']}", headers=headers)
+    assert _files(user_id) == [] and (arena_defaults.DEFAULTS_DIR / "boneyard.webp").is_file()
+    assert (await client.post(f"{API}/defaults/unknown", headers=headers)).status_code == 404
+    with patch("backend.engine.cards.arenas.MAX_ARENAS", 0):
+        full = await client.post(f"{API}/defaults/boneyard", headers=headers)
+    assert full.status_code == 400 and _files(user_id) == []
+
+
+async def test_the_music_of_a_default_arena_lands_in_my_music(
+    client: AsyncClient, monkeypatch, tmp_path
+):
+    # Arrange: a playlist of a link and a file, and a single track
+    folder = tmp_path / "defaults"
+    folder.mkdir()
+    link = {"title": "Dirge", "artist": "Jane", "url": "https://music.example.org/dirge.mp3"}
+    fog = {"title": "Fog", "file": "fog.mp3"}
+    (folder / "fog.mp3").write_bytes(b"ID3" + b"x" * 40)
+    for key, music in {
+        "graves": {"name": "Graves", "shuffle": False, "tracks": [link, fog]},
+        "solo": {"tracks": [link]},
+    }.items():
+        (folder / f"{key}.json").write_text(json.dumps({"name": key, "music": music}))
+    monkeypatch.setattr(arena_defaults, "DEFAULTS_DIR", folder)
+    await _configure_server()
+    user_id, headers = await _auth_headers("arena-default-music")
+    uploads = tmp_path / "music_uploads" / user_id
+
+    # Act: no room for the file, then the import, then once more
+    with patch("backend.engine.music.library.quota_bytes", return_value=10):
+        full = await client.post(f"{API}/defaults/graves", headers=headers)
+    left = (await client.get("/api/music", headers=headers)).json()
+    graves = (await client.post(f"{API}/defaults/graves", headers=headers)).json()
+    again = (await client.post(f"{API}/defaults/graves", headers=headers)).json()
+    solo = (await client.post(f"{API}/defaults/solo", headers=headers)).json()
+
+    # Assert
+    assert full.status_code == 400 and "upload space" in full.json()["detail"]
+    assert left["tracks"] == [] and left["playlists"] == []
+    assert (graves["music"]["name"], graves["music"]["shuffle"]) == ("Graves", False)
+    assert [track["title"] for track in graves["music"]["tracks"]] == ["Dirge", "Fog"]
+    assert graves["music"]["tracks"][1]["url"].startswith("/api/music/files/")
+    assert again["music"]["id"] == graves["music"]["id"]
+    assert (solo["music"]["kind"], solo["music"]["name"]) == ("track", "Dirge")
+    library = (await client.get("/api/music", headers=headers)).json()
+    assert len(library["tracks"]) == 2 and len(library["playlists"]) == 1
+    assert len(list(uploads.iterdir())) == 1
+    listed = (await client.get(f"{API}/defaults", headers=headers)).json()["arenas"]
+    assert {arena["key"]: arena["music"] for arena in listed} == {
+        "graves": "Graves",
+        "solo": "Dirge",
+    }
+
+
+def test_every_shipped_arena_is_valid_and_broken_files_are_left_out(monkeypatch, tmp_path):
+    # Assert: each file of the server loads
+    files = sorted(path.stem for path in arena_defaults.DEFAULTS_DIR.glob("*.json"))
+    assert files and list(arena_defaults.load_default_arenas()) == files
+
+    # Arrange
+    monkeypatch.setattr(arena_defaults, "DEFAULTS_DIR", tmp_path)
+    for name, text in {
+        "good": '{"name": "Plain"}',
+        "path": '{"name": "A", "image": "../secret.png"}',
+        "missing": '{"name": "A", "image": "none.webp"}',
+        "design": '{"name": "A", "style": "unknown"}',
+        "no_audio": '{"name": "A", "music": {"tracks": [{"title": "T", "file": "none.mp3"}]}}',
+        "unnamed": '{"name": "A", "music": {"tracks": []}}',
+        "syntax": "{",
+    }.items():
+        (tmp_path / f"{name}.json").write_text(text, encoding="utf-8")
+
+    # Act & Assert
+    assert list(arena_defaults.load_default_arenas()) == ["good"]

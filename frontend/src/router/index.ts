@@ -103,6 +103,11 @@ const router = createRouter({
       component: () => import('@/views/DeckLibraryView.vue'),
       props: true,
     },
+    {
+      path: '/arenas',
+      name: 'arenas',
+      component: () => import('@/views/ArenaLibraryView.vue'),
+    },
     // Workbench component showcase (docs/specs/workbench_ui.md); dev server only.
     ...(import.meta.env.DEV
       ? [{ path: '/dev/ui', name: 'dev-ui', component: () => import('@/views/dev/UiShowcaseView.vue') }]

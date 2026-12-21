@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Layers, LayoutGrid, UserRound } from 'lucide-vue-next'
+import { Layers, LayoutGrid, UserRound, Swords } from 'lucide-vue-next'
 import TalewyrdDuelScreen from '@/components/portal/cards/TalewyrdDuelScreen.vue'
 import { useDuelArenas } from '@/composables/useDuelArenas'
 import { rematchPayload, useDuelLobby, type DuelAiOptions } from '@/composables/useDuelLobby'
@@ -136,6 +136,13 @@ watch(() => props.deckId, lobby.preselectDeck)
         @click="router.push({ name: 'decks' })"
       >
         <Layers class="h-4 w-4" aria-hidden="true" /> My decks
+      </button>
+      <button
+        type="button"
+        class="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-white/10"
+        @click="router.push({ name: 'arenas' })"
+      >
+        <Swords class="h-4 w-4" aria-hidden="true" /> My arenas
       </button>
     </header>
 

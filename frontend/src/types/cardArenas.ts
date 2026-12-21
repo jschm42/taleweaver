@@ -24,6 +24,17 @@ export interface DuelArena {
   music: ArenaMusic | null
 }
 
+/** An arena shipped with the server; importing it makes a copy of the player's own. */
+export interface DefaultArena {
+  key: string
+  name: string
+  style: SkinId
+  /** A small data URL. */
+  image_url: string | null
+  /** Name of its track or playlist, which is added to "My music" on import. */
+  music: string | null
+}
+
 export interface ArenaWritePayload {
   name: string
   style: SkinId

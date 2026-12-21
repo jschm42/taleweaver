@@ -4,7 +4,7 @@ import { Check, Music, Pencil, Plus, Trash2 } from 'lucide-vue-next'
 import ArenaEditorModal from '@/components/cards/arenas/ArenaEditorModal.vue'
 import type { DuelArenas } from '@/composables/useDuelArenas'
 import type { DuelPreferences } from '@/composables/useDuelPreferences'
-import { useConfirm } from '@/composables/useDialogs'
+import { useArenaDeletion } from '@/composables/useArenaDeletion'
 import type { SkinId } from '@/skins/skinRegistry'
 import type { DuelArena } from '@/types/cardArenas'
 import { arenaFloor } from '@/utils/arenaFloor'
@@ -13,7 +13,7 @@ import DuelArenaStylePicker from './DuelArenaStylePicker.vue'
 /** Where the next duel takes place: an own arena, or one of the plain designs. */
 const props = defineProps<{ state: DuelArenas; preferences: DuelPreferences }>()
 
-const confirm = useConfirm()
+const remove = useArenaDeletion(props.state)
 const { arenas, chosen } = props.state
 const { arenaId, arenaStyle } = props.preferences
 
@@ -32,16 +32,6 @@ const plainDesign = computed<SkinId | null>({
 function edit(arena: DuelArena | null): void {
   editing.value = arena
   editorOpen.value = true
-}
-
-async function remove(arena: DuelArena): Promise<void> {
-  const agreed = await confirm({
-    title: `Delete the arena "${arena.name}"?`,
-    message: 'Its background image is deleted. Running duels in it go on in a plain design. Your music stays.',
-    confirmLabel: 'Delete arena',
-    danger: true,
-  })
-  if (agreed) await props.state.remove(arena)
 }
 </script>
 

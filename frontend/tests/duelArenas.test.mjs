@@ -107,4 +107,5 @@ test('a single track loops, broken music goes silent with one message, no arena 
 test('a background is laid over the floor as a quoted url', () => {
   assert.deepEqual(arenaFloor(null), { class: 'tw-duel-floor', style: {} })
   assert.equal(arenaFloor('/data/a b.png').style['--duel-image'], 'url("http://host/data/a b.png")')
+  assert.equal(arenaFloor('data:image/webp;base64,AA==').style['--duel-image'], 'url("data:image/webp;base64,AA==")')
 })

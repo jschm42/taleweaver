@@ -32,6 +32,7 @@ export const MIGRATED = [
   // Talewyrd card & dice game (experimental K2)
   'src/views/CardCollectionView.vue',
   'src/views/DeckLibraryView.vue',
+  'src/views/ArenaLibraryView.vue',
   'src/components/cards',
   // Creation (phase 5)
   'src/views/CreateAdventureView.vue',

@@ -1,6 +1,8 @@
 """Talewyrd arenas of the player (``/api/cards/arenas``).
 
 * ``GET / POST /arenas`` and ``PUT / DELETE /arenas/{id}`` manage them.
+* ``GET /arenas/defaults`` lists the arenas shipped with the server, ``POST /arenas/defaults/{key}``
+  copies one into the player's own.
 * ``POST /arenas/image/suggest-prompt`` writes or improves the image prompt (small model).
 * ``POST /arenas/image/draft`` draws a 16:9 background as a draft.
 * ``POST /arenas/image/upload`` crops an uploaded image to 16:9 and stores it as a draft.
@@ -22,7 +24,7 @@ from backend.api.routes.cards_art_draft_api import draw_art_draft, write_art_pro
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.core.ui_theme import UI_SKINS
-from backend.engine.cards import arenas
+from backend.engine.cards import arena_defaults, arenas
 from backend.engine.cards.art import (
     MAX_PROMPT_CHARS,
     card_art_draft_dir,
@@ -30,6 +32,7 @@ from backend.engine.cards.art import (
     remove_card_art,
 )
 from backend.engine.cards.deck_cover import MAX_COVER_BYTES, CoverError, store_cover_upload
+from backend.engine.music.catalog import MusicInputError
 from backend.engine.music.library import visible_tracks
 from backend.models.user import User
 from backend.models.user_card_arena import UserCardArena
@@ -145,16 +148,45 @@ async def list_arenas(
     return {"arenas": [await arenas.arena_card(db, row, tracks) for row in rows]}
 
 
+async def _check_room(db: AsyncSession, user: User) -> None:
+    if await arenas.count_arenas(db, user.id) >= arenas.MAX_ARENAS:
+        raise HTTPException(
+            status_code=400, detail=f"You can keep at most {arenas.MAX_ARENAS} arenas."
+        )
+
+
+@router.get("/defaults")
+async def list_default_arenas(_user: User = Depends(get_current_user)) -> dict[str, Any]:
+    return {"arenas": await run_in_threadpool(arena_defaults.default_arena_cards)}
+
+
+@router.post("/defaults/{key}", status_code=201)
+async def import_default_arena(
+    key: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Copies a default arena, image and music included, into the player's own arenas."""
+    # ``key`` is only looked up, never used as a path.
+    default = arena_defaults.load_default_arenas().get(key)
+    if default is None:
+        raise HTTPException(status_code=404, detail="Default arena not found.")
+    await _check_room(db, current_user)
+    user_id = current_user.id
+    try:
+        arena = await arena_defaults.import_default_arena(db, default, user_id)
+    except MusicInputError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return await arenas.arena_card(db, arena, await visible_tracks(db, user_id))
+
+
 @router.post("", status_code=201)
 async def create_arena(
     payload: ArenaWritePayload,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    if await arenas.count_arenas(db, current_user.id) >= arenas.MAX_ARENAS:
-        raise HTTPException(
-            status_code=400, detail=f"You can keep at most {arenas.MAX_ARENAS} arenas."
-        )
+    await _check_room(db, current_user)
     return await _save(db, UserCardArena(user_id=current_user.id), payload)
 
 

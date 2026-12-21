@@ -232,11 +232,22 @@ A standalone duel in the portal, without an adventure or session. It uses the sa
 
 ### Arenas
 
-An arena is the place of a duel. Players create, edit and delete their own in the lobby (at most 50) and choose one for the next duel; the choice is remembered in the browser (`useDuelPreferences.arenaId`). An arena holds:
+An arena is the place of a duel. Players create, edit and delete their own (at most 50) under **My arenas** (`/arenas`, `ArenaLibraryView.vue`, opened from the lobby) or in the lobby, where they choose one for the next duel; the choice is remembered in the browser (`useDuelPreferences.arenaId`). An arena holds:
 
 - **Design:** one of the designs below.
 - **Background image** (optional, 16:9): generated from a prompt that the small model suggests or improves (empty = the arena's name and design), in a chosen image style with the simple or advanced image model, or uploaded (PNG, JPEG or WEBP, at most 8 MB, cropped to 16:9 around the center). Images are drafts until the arena is saved, like card artwork. The background replaces the floor of the design; the red and blue halves are tinted lighter over it.
 - **Music** (optional): a single track or a playlist of "My music" ([Player Music](player_music.md)); an audio file can be uploaded right there and lands in "My music". A single track loops, a playlist goes on in its order or shuffled. Mute, volume and the profile's *Music* switch apply. Music that was deleted leaves the arena silent.
+
+**Default arenas** come with the server: one JSON file per arena in `backend/engine/cards/default_arenas/` with its background next to it, read by `engine/cards/arena_defaults.py`. A new file is a new default arena; a broken one is logged and left out. *My arenas* shows them, and "Copy to my arenas" gives the player an own copy with its own image (`GET /api/cards/arenas/defaults`, `POST /api/cards/arenas/defaults/{key}`).
+
+```json
+{ "name": "Boneyard", "style": "eldritch", "image": "boneyard.webp", "image_prompt": "Moonlit graveyard ...",
+  "music": { "name": "Graves", "shuffle": true, "tracks": [
+    { "title": "Dirge", "artist": "Jane", "url": "https://music.example.org/dirge.mp3" },
+    { "title": "Fog", "file": "fog.mp3" }] } }
+```
+
+`style` is a design id (default `classic`); `image` (a `.webp`, `.png` or `.jpg` file name, 16:9), `image_prompt` and `music` are optional. `music` is a single track, or with a `name` a playlist (`arena_default_music.py`). A track has either a `url` or a `file` (an audio file in the same folder, copied like an upload and counted towards the player's upload space). Importing adds the music to "My music"; tracks and playlists the player already has are used again. Only ship audio you may distribute.
 
 Data: `user_card_arenas` (`models/user_card_arena.py`, logic `engine/cards/arenas.py`), routes `/api/cards/arenas` (`cards_arenas_api.py`: list, create, update, delete, `image/{suggest-prompt,draft,upload}`; drafts are discarded with `/api/cards/art/discard`). `POST /api/duels` takes `arena_id`, stored in `card_duels.arena_id`; every duel answer carries the resolved `arena`, so a resumed duel and a rematch keep it and see later changes to it. Deleting an arena leaves its running duels in the plain design. Frontend: `lobby/DuelArenaPicker.vue`, `components/cards/arenas/`, `useDuelArenas.ts`, `useArenaMusic.ts` (playback over `useGameAudio`), `utils/arenaFloor.ts`.
 

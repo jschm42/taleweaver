@@ -13,21 +13,19 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.user_music import bad_input
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.engine.music.catalog import MAX_TITLE_CHARS, MusicInputError, clean_text
-from backend.engine.music.library import ensure_track_room, track_card
+from backend.engine.music.library import ensure_track_room, ensure_upload_room, track_card
 from backend.engine.music.uploads import (
     check_audio_upload,
     file_path,
     link_is_valid,
     max_file_bytes,
     media_type,
-    quota_bytes,
     store_upload,
     uploads_enabled,
 )
@@ -37,15 +35,6 @@ from backend.models.user_music import UserMusicTrack
 router = APIRouter(prefix="/music", tags=["Music"])
 
 _READ_LIMIT_SLACK = 1024
-
-
-async def _used_bytes(db: AsyncSession, user_id: str) -> int:
-    total = await db.scalar(
-        select(func.coalesce(func.sum(UserMusicTrack.file_size), 0)).where(
-            UserMusicTrack.user_id == user_id
-        )
-    )
-    return int(total or 0)
 
 
 def _title_from(name: str) -> str:
@@ -67,8 +56,7 @@ async def upload_track(
     try:
         await ensure_track_room(db, current_user.id)
         extension = check_audio_upload(file.filename or "", data)
-        if await _used_bytes(db, current_user.id) + len(data) > quota_bytes():
-            raise MusicInputError("Your upload space is full. Delete uploaded tracks first.")
+        await ensure_upload_room(db, current_user.id, len(data))
     except MusicInputError as error:
         raise bad_input(error) from error
     track = UserMusicTrack(
