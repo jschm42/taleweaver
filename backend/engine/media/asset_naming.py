@@ -11,6 +11,7 @@ from typing import Any, Optional
 
 from PIL import Image
 
+from backend.engine.media.ai_provenance import ai_mark_save_kwargs
 from backend.utils.text_utils import slugify
 
 DEFAULT_IMAGE_FORMAT = "webp"
@@ -55,10 +56,10 @@ def encode_image(
     image_format: Optional[str],
     quality: int = DEFAULT_IMAGE_QUALITY,
 ) -> bytes:
-    """Re-encode raw provider image bytes into the configured storage format."""
+    """Re-encode raw provider image bytes into the storage format, marked as AI-generated."""
     fmt = normalize_image_format(image_format)
     pil_format = _FORMATS[fmt][1]
-    save_kwargs = _save_kwargs(fmt, quality)
+    save_kwargs = _save_kwargs(fmt, quality) | ai_mark_save_kwargs(pil_format)
     with Image.open(io.BytesIO(image_bytes)) as img:
         img_to_save = _convert_mode(img, fmt)
         buffer = io.BytesIO()

@@ -10,6 +10,7 @@ This document defines the structure, schema, and field definitions for `.adv` (J
 - **.adz**: A ZIP archive containing:
   - `adventure.adv`: The core manifest file (JSON).
   - `assets/`: A directory containing all localized image assets referenced by relative paths in the manifest (e.g., `assets/cover.png`, `assets/scene_1.webp`).
+    Images TaleWeaver generated carry an AI mark in their XMP metadata (`Iptc4xmpExt:DigitalSourceType` = `trainedAlgorithmicMedia`, `backend/engine/media/ai_provenance.py`). It stays in exports and imports; uploaded images and images generated before this was added have none. Keep it when you edit or convert the files.
 
 ---
 
