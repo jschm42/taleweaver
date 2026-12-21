@@ -8,6 +8,7 @@ and convert them back into engine models afterwards.
 """
 
 from copy import copy
+from functools import lru_cache
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, create_model
@@ -47,6 +48,21 @@ MechanicsIntent = _derive_model(
     _BACKEND_RESULT_FIELDS | _GENERATOR_TOOL_FIELDS | _DB_RESOLVED_FIELDS,
 )
 """Pass 1 schema for strict/story adventures."""
+
+_MECHANICS_EXCLUDED = _BACKEND_RESULT_FIELDS | _GENERATOR_TOOL_FIELDS | _DB_RESOLVED_FIELDS
+
+
+@lru_cache(maxsize=64)
+def mechanics_intent_for(disabled_fields: frozenset[str]) -> type[BaseModel]:
+    """The Pass 1 schema without the fields of the switched-off feature modules.
+
+    Cached per set of disabled fields, so adventures with the same switches share one
+    schema object and the request stays byte-stable between turns.
+    """
+    if not disabled_fields:
+        return MechanicsIntent
+    return _derive_model("MechanicsIntent", GameEvent, _MECHANICS_EXCLUDED | disabled_fields)
+
 
 ChatProgressionIntent = _derive_model(
     "ChatProgressionIntent",

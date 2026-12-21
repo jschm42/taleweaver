@@ -1,7 +1,8 @@
 """The player's own music (docs/specs/player_music.md): tracks, profiles and preferences.
 
 Every endpoint works on the current user's rows only; another user's id answers 404. The
-server stores track URLs but never requests them: the browser plays them directly.
+server stores stream URLs but never requests them: the browser plays them directly.
+Playlists: ``user_music_playlists.py``; uploaded files: ``user_music_files.py``.
 """
 
 from __future__ import annotations
@@ -18,19 +19,19 @@ from backend.core.database import get_db
 from backend.core.global_settings import personal_game_settings
 from backend.engine.music.catalog import MusicInputError
 from backend.engine.music.library import (
-    active_playlists,
     apply_profile_fields,
     apply_track_fields,
     create_profile,
     create_track,
     delete_track,
-    library_payload,
-    list_tracks,
     owned_profile,
     owned_track,
     profile_card,
     track_card,
+    visible_playlist_ids,
 )
+from backend.engine.music.payloads import active_music, choice_options, library_payload
+from backend.engine.music.playlists import visible_playlist
 from backend.engine.music.preferences import read_music_preferences, with_music_preferences
 from backend.models.user import User
 from backend.models.user_music import UserMusicProfile, UserMusicTrack
@@ -46,16 +47,16 @@ class TrackWrite(BaseModel):
 
 class ProfileWrite(BaseModel):
     name: str = Field(default="", max_length=500)
-    situations: dict[str, list[str]] = Field(default_factory=dict)
-    shuffle: bool = True
+    situations: dict[str, Optional[str]] = Field(default_factory=dict)
 
 
 class PreferencesWrite(BaseModel):
     mode: Literal["adventure", "fill", "own"] = "fill"
     profile_id: Optional[str] = Field(default=None, max_length=36)
+    playlist_id: Optional[str] = Field(default=None, max_length=36)
 
 
-def _bad_input(error: MusicInputError) -> HTTPException:
+def bad_input(error: MusicInputError) -> HTTPException:
     return HTTPException(status_code=400, detail=str(error))
 
 
@@ -74,8 +75,7 @@ async def _profile_or_404(db: AsyncSession, user: User, profile_id: str) -> User
 
 
 async def _profile_response(db: AsyncSession, profile: UserMusicProfile) -> dict[str, Any]:
-    known = {track.id for track in await list_tracks(db, profile.user_id)}
-    return profile_card(profile, known)
+    return profile_card(profile, await visible_playlist_ids(db, profile.user_id))
 
 
 @router.get("")
@@ -89,7 +89,18 @@ async def get_music_library(
 async def get_active_music(
     db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)
 ) -> dict[str, Any]:
-    return await active_playlists(db, current_user.id, current_user.game_settings)
+    return await active_music(db, current_user.id, current_user.game_settings)
+
+
+@router.get("/choices")
+async def get_music_choices(
+    db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)
+) -> dict[str, Any]:
+    """Preferences plus the profiles and playlists to choose from (profile page, in-game)."""
+    return {
+        "preferences": read_music_preferences(current_user.game_settings),
+        **await choice_options(db, current_user.id),
+    }
 
 
 @router.post("/tracks")
@@ -101,7 +112,7 @@ async def add_track(
     try:
         track = await create_track(db, current_user.id, body.model_dump())
     except MusicInputError as error:
-        raise _bad_input(error) from error
+        raise bad_input(error) from error
     await db.commit()
     return track_card(track)
 
@@ -117,7 +128,7 @@ async def update_track(
     try:
         apply_track_fields(track, body.model_dump())
     except MusicInputError as error:
-        raise _bad_input(error) from error
+        raise bad_input(error) from error
     await db.commit()
     return track_card(track)
 
@@ -142,7 +153,7 @@ async def add_profile(
     try:
         profile = await create_profile(db, current_user.id, body.model_dump())
     except MusicInputError as error:
-        raise _bad_input(error) from error
+        raise bad_input(error) from error
     await db.commit()
     return await _profile_response(db, profile)
 
@@ -158,7 +169,7 @@ async def update_profile(
     try:
         await apply_profile_fields(db, profile, body.model_dump())
     except MusicInputError as error:
-        raise _bad_input(error) from error
+        raise bad_input(error) from error
     await db.commit()
     return await _profile_response(db, profile)
 
@@ -173,7 +184,7 @@ async def remove_profile(
     await db.delete(profile)
     prefs = read_music_preferences(current_user.game_settings)
     if prefs["profile_id"] == profile_id:
-        _store_preferences(current_user, prefs["mode"], None)
+        store_preferences(current_user, prefs["mode"], None, None)
     await db.commit()
 
 
@@ -185,12 +196,16 @@ async def update_preferences(
 ) -> dict[str, Any]:
     if body.profile_id:
         await _profile_or_404(db, current_user, body.profile_id)
-    _store_preferences(current_user, body.mode, body.profile_id)
+    elif body.playlist_id and not await visible_playlist(db, current_user.id, body.playlist_id):
+        raise HTTPException(status_code=404, detail="Playlist not found.")
+    store_preferences(current_user, body.mode, body.profile_id, body.playlist_id)
     await db.commit()
     return read_music_preferences(current_user.game_settings)
 
 
-def _store_preferences(user: User, mode: str, profile_id: Optional[str]) -> None:
+def store_preferences(
+    user: User, mode: str, profile_id: Optional[str], playlist_id: Optional[str]
+) -> None:
     personal = personal_game_settings(user.game_settings)
-    user.game_settings = with_music_preferences(personal, mode, profile_id)
+    user.game_settings = with_music_preferences(personal, mode, profile_id, playlist_id)
     flag_modified(user, "game_settings")

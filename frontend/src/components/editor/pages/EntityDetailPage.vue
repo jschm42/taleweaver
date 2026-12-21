@@ -125,6 +125,7 @@ async function save(data: any): Promise<void> {
       @close="backToList"
       @save="save"
       @combat-saved="editor.onSpecialAttacksSaved"
+      @subforms-saved="editor.fetchDebugInfo"
     />
   </div>
 </template>

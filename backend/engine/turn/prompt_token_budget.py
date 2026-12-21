@@ -19,6 +19,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from pydantic import BaseModel
+
 from backend.core import prompts
 from backend.core.content_rules import content_rules_block
 from backend.core.llm_provider_config import compact_json_schema
@@ -360,11 +362,9 @@ def _compact(payload: object) -> str:
     return json.dumps(payload, separators=(",", ":"))
 
 
-def mechanics_schema_text() -> str:
-    """The compact MechanicsIntent JSON schema sent as Pass 1's response format."""
-    return json.dumps(
-        compact_json_schema(MechanicsIntent.model_json_schema()), separators=(",", ":")
-    )
+def mechanics_schema_text(model: type[BaseModel] = MechanicsIntent) -> str:
+    """The compact JSON schema of the Pass 1 response model (without disabled feature fields)."""
+    return json.dumps(compact_json_schema(model.model_json_schema()), separators=(",", ":"))
 
 
 def character_sheet_json(avatar: Any) -> str:
@@ -458,7 +458,9 @@ def build_prompt_budget(
     pass1_parts = mechanics_system_parts(ctx.mechanics_static_prompt, rule_enforcement_mode)
     pass1 = _system_blocks(pass1_parts, static_fields, "pass1")
     schema = PromptPart(
-        "mechanics_schema", "MechanicsIntent response schema", mechanics_schema_text()
+        "mechanics_schema",
+        "Pass 1 response schema",
+        mechanics_schema_text(getattr(ctx, "mechanics_intent_model", MechanicsIntent)),
     )
     pass1.append(_block(schema, "pass1", "schema"))
     user_parts, separators = pass1_user_parts(

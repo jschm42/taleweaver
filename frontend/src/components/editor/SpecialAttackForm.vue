@@ -25,7 +25,7 @@ import {
   SUCCESS_STATS,
 } from '@/utils/specialAttacks'
 
-export type SpecialAttackDraft = SpecialAttack & { effects: SpecialEffect[]; _key: number }
+export type SpecialAttackDraft = SpecialAttack & { effects: SpecialEffect[]; _key: number; _originalId?: string }
 
 const props = withDefaults(
   defineProps<{
@@ -147,6 +147,7 @@ function validAmount(amount: string): boolean {
         :prefix="EDITOR_ID_PREFIXES.ATTACK"
         :source-name="draft.name"
         :taken-ids="takenIds"
+        :original-id="draft._originalId || null"
         :max-length="MAX_EDITOR_ID_LENGTH"
         :compact="true"
         :required="true"

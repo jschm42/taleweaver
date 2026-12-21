@@ -82,7 +82,7 @@ The result is a responsive narrative where player choices carry genuine mechanic
 - **Milestone Chronicles:** Automatic checkpoints at story beats with full rollback rewind.
 - **Adventure Journal:** Hero, quests, map, log, hints and memories share one full-screen dialog with a page column on the left; keys open each page directly (`C` hero, `I` inventory, `Q` quests, `M` map, `J` log, `H` hints, `R` memories; with `Alt` also while typing), `Esc` closes it.
 - **Selectable Heroes & Character Library:** Adventures can offer several heroes at session start; players keep their own heroes (portraits in any image style, `.twe` import/export) under *My characters*.
-- **Your Own Music:** Under *My music*, players link their own audio files or streams (e.g. a self-hosted Navidrome) and build playlists for exploring and fights that fill the silence an adventure leaves, or replace its music ([details](docs/specs/player_music.md)).
+- **Your Own Music:** Under *My music*, players collect audio streams (e.g. a self-hosted Navidrome) and uploaded audio files, build playlists with a description and a link (such as the artist's website), and play a playlist, or a profile with one playlist for exploring and one for fights, in their adventures. It fills the silence an adventure leaves or replaces its music, and can be switched in the profile and in-game. Featured playlists shipped with TaleWeaver are available to everyone ([details](docs/specs/player_music.md)).
 - **Play-Agent (Auto-Play):** AI-driven hero mode for automated testing or guided exploration.
 - **Multi-User Server:** Self-registration with admin approval and a short onboarding wizard on the first login ([details](docs/user-registration.md)).
 
@@ -202,7 +202,13 @@ Deploy frontend and backend in a unified container with persistent data storage:
 ```bash
 git clone https://github.com/jschm42/taleweaver.git
 cd taleweaver
-bash scripts/docker-setup.sh      # Windows: scripts\docker-setup.bat
+bash scripts/docker-setup.sh      # Windows PowerShell: .\scripts\docker-setup.ps1 (or scripts\docker-setup.bat)
+```
+
+To pull updates and rebuild the container later:
+
+```bash
+bash scripts/docker-update.sh     # Windows PowerShell: .\scripts\docker-update.ps1
 ```
 
 Persistent data (`taleweaver.db`, logs, custom assets, and downloaded adventures) is stored in `DOCKER_DATA_DIR` (default `./data-docker`).
@@ -261,6 +267,7 @@ Adventures are portable and shareable:
 
 ## 📜 License & Community
 
-- **Engine Code:** [MIT License](LICENSE)
-- **Adventure Content:** [CC-BY-NC 4.0](LICENSE-CC-BY-NC-4.0)
+- **Repository License:** All original source code, documentation, and human-authored assets in this repository are licensed under the MIT License, except for adventure content. See the [`LICENSE`](LICENSE) file for the full legal text.
+- **Adventure Content:** Adventures and their content are licensed under [CC-BY-NC 4.0](LICENSE-CC-BY-NC-4.0).
+- **AI-Generated Assets:** Some image assets included in this repository were generated using third-party AI models, including Black Forest Labs' FLUX 2/3, OpenAI's GPT Image 2.5 Sunburst (`openai/gpt-image-2.5-sunburst`), and Google's Nano Banana 3 (accessed via API / OpenRouter). Under the respective providers' API terms, these outputs are generally permitted for open-source and commercial use, though purely AI-generated imagery may not be eligible for copyright protection in many jurisdictions. These assets remain subject to each provider's acceptable use policies and terms of service. Embedded provenance metadata or watermarks (such as SynthID or C2PA credentials) should not be intentionally stripped or altered to obscure their origin.
 - **Community Adventures:** Submit or browse adventures at [taleweaver-adventures](https://github.com/jschm42/taleweaver-adventures).

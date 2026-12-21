@@ -5,7 +5,7 @@
 import { computed, defineAsyncComponent, type Component, type ComputedRef } from 'vue'
 import {
   Award, BookOpen, Brain, Clapperboard, Clock, Cog, Feather, Globe2, Image, Map, MapPin, MessagesSquare, Music, Package, Palette, Scroll,
-  ScrollText, ShieldCheck, Sparkles, User, Users, Workflow, Activity,
+  Puzzle, ScrollText, ShieldCheck, Sparkles, User, Users, Workflow, Activity,
 } from 'lucide-vue-next'
 import type { WorkbenchNavGroup } from '@/components/workbench/WorkbenchNav.vue'
 import type { EditorContext } from '@/composables/editor/editorContext'
@@ -30,6 +30,7 @@ export const EDITOR_PAGES: Record<string, Component> = {
   status_effects: page(() => import('@/components/editor/pages/StatusEffectsPage.vue')),
   memory: page(() => import('@/components/editor/pages/MemoryPage.vue')),
   conversations: page(() => import('@/components/editor/pages/ConversationsPage.vue')),
+  features: page(() => import('@/components/editor/pages/FeaturesPage.vue')),
   dynamic: page(() => import('@/components/editor/pages/DynamicPage.vue')),
   visuals: page(() => import('@/components/editor/pages/VisualsPage.vue')),
   tone: page(() => import('@/components/editor/pages/TonePage.vue')),
@@ -77,6 +78,7 @@ export function useEditorNavigation(editor: EditorContext): EditorNavigation {
         { id: 'status_effects', label: 'Status effects', icon: Activity, badge: count((editor.adventure as Record<string, any> | null)?.status_effects) },
         { id: 'memory', label: 'Memory', icon: Brain },
         { id: 'conversations', label: 'NPC conversations', icon: MessagesSquare },
+        { id: 'features', label: 'Features & token budget', icon: Puzzle },
         { id: 'dynamic', label: 'Dynamic generator', icon: Sparkles },
       ],
     },

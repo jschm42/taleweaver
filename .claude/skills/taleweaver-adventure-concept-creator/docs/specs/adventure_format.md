@@ -115,6 +115,7 @@ General configuration, narrative constraints, and gameplay settings.
 | `starting_kit_extras` | `array \| null` | *Before 1.6.0 only*: extra starting items per hero tag. Read on import and folded into the characters with the tag; never written. |
 | `game_over_rules` | `object \| null` | Optional. What happens when the protagonist falls to 0 HP: `{on_zero_hp: "game_over" \| "respawn", respawn_hp_percent: 1-100}`. Default (`null` or `game_over`): the adventure ends. See [Respawn](#respawn). *(respawn since 1.4.0)* |
 | `npc_conversations` | `object \| null` | Optional. NPCs talking with each other: `{chatter: "OFF" \| "RARE" \| "NORMAL" \| "LIVELY", gossip: bool}`. `null` = chatter off, no gossip. Session state (player switch, quiet counter, heard topics, script relation changes) lives in `entity_states["__conversations__"]`. See [NPC conversations](../world-builder-syntax.md#npc-conversations). *(since 1.4.0)* |
+| `features` | `object \| null` | Optional. Feature module switches `{"<id>": "on" \| "off"}`; a missing id is `auto` (on as soon as the adventure has its content). Ids and rules: [Feature modules](feature_modules.md). Omitted when every feature is auto. |
 
 #### Respawn
 
@@ -202,7 +203,7 @@ The physical locations composing the world map.
 | `label` | `string` | Human-readable scene name displayed in the UI. |
 | `description` | `string` | Sensory, atmospheric description of the location. |
 | `image_url` | `string` | Path or URL to the background scenery image. |
-| `decorative_objects` | `array` | Up to 7 static background details (max 100 chars each). |
+| `decorative_objects` | `array` | Up to 7 static background details (max 100 chars each). The narration mentions them, the player cannot use them; usable things are `objects`. The narration names at most the first four. |
 | `audio_track_id` | `string` \| `null` | Optional `id` of the `adventure.audio_tracks` entry that plays in this scene. Scenes sharing a track keep it playing across a scene change; without one the audio fades out. |
 | `is_respawn_point` | `boolean` | Optional, default `false`. A revival point: in respawn mode a protagonist who falls to 0 HP wakes up at the last one reached (see [Respawn](#respawn)). *(since 1.4.0)* |
 | `section_id` | `string` \| `null` | `id` of the `sections` entry (region) the scene lies in. Missing, `null` or unknown: the first built region on import. A scene may not belong to a planned (`stub`) region. *(since 1.5.0)* |
@@ -257,6 +258,7 @@ Non-Player Characters inhabiting the world.
 | `inventory` | `array` | Items currently held or dropped by the NPC. |
 | `is_hidden` | `boolean` | If true, NPC is not immediately visible without inspecting/searching. |
 | `reveal_guard_expression` | `string \| null` | Optional (top level or inside `metadata_json`). Sandboxed Python condition; while the NPC is hidden in the protagonist's scene the engine checks it after every player message and reveals the NPC once it is True. Hidden NPCs are never discovered by the Game Master; without a guard only scripts reveal them. |
+| `allowed_scenes` | `array` | Hard limit for a movable NPC: the scene IDs it may be in. Empty: any scene. The engine rejects other Game Master moves. |
 | `memory_slots` | `number \| null` | Optional (top level or inside `metadata_json`). NPC memory: how many facts about the protagonist the character keeps (1-8; `null`/`0` = no memory; `true` = 4). The Game Master stores them during play in `entity_states["__npc_memory__"]` (`{npc_id: [{key, text}]}`, oldest first, part of every checkpoint); both passes see them only while the character is in the protagonist's scene. *(since 1.4.0)* |
 | `relations` | `array \| null` | Optional (top level or inside `metadata_json`). How this NPC sees other NPCs: `[{npc_id, kind, note?}]`, `kind` one of `FRIEND`, `FAMILY`, `PARTNER`, `ALLY`, `COLLEAGUE`, `SUPERIOR`, `SUBORDINATE`, `RIVAL`, `ENEMY`, note max. 80 characters. Script changes live in `entity_states["__conversations__"]["relations"]`. *(since 1.4.0)* |
 | `chatty` | `boolean \| null` | Optional. `false` keeps the NPC out of conversations NPCs start on their own; only `false` is stored. *(since 1.4.0)* |

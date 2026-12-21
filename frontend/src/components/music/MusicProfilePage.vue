@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** One music profile: its name, shuffle and one playlist per game situation. */
+/** One music profile: its name and the playlist for each game situation. */
 import { computed } from 'vue'
 import { Trash2 } from 'lucide-vue-next'
 import { MUSIC_SITUATIONS, type MusicProfile, type MusicSituation } from '@/types/playerMusic'
@@ -15,8 +15,7 @@ import UiField from '@/components/ui/UiField.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiNotice from '@/components/ui/UiNotice.vue'
 import UiSaveBar from '@/components/ui/UiSaveBar.vue'
-import UiToggle from '@/components/ui/UiToggle.vue'
-import MusicPlaylistEditor from './MusicPlaylistEditor.vue'
+import UiSelect from '@/components/ui/UiSelect.vue'
 
 const props = defineProps<{ profile: MusicProfile; library: MusicLibraryState }>()
 const emit = defineEmits<{ deleted: [] }>()
@@ -28,11 +27,18 @@ useUnsavedGuard(isDirty)
 
 const isActive = computed(() => props.library.preferences.value.profile_id === props.profile.id)
 
+const playlistOptions = computed(() =>
+  props.library.playlists.value.map((p) => ({ value: p.id, label: p.promoted ? `${p.name} (featured)` : p.name })),
+)
+
 function playlist(situation: MusicSituation) {
   return computed({
-    get: () => draft.value.situations[situation] ?? [],
-    set: (ids: string[]) => {
-      draft.value.situations = { ...draft.value.situations, [situation]: ids }
+    get: (): string => draft.value.situations[situation] ?? '',
+    set: (id: string | number | null) => {
+      const next = { ...draft.value.situations }
+      if (id) next[situation] = String(id)
+      else delete next[situation]
+      draft.value.situations = next
     },
   })
 }
@@ -45,8 +51,8 @@ async function save(): Promise<void> {
     return
   }
   try {
-    const { name, shuffle, situations } = draft.value
-    if (await commit(() => props.library.saveProfile(props.profile.id, { name, shuffle, situations }))) {
+    const { name, situations } = draft.value
+    if (await commit(() => props.library.saveProfile(props.profile.id, { name, situations }))) {
       toast.success('Profile saved.')
     }
   } catch (err) {
@@ -57,7 +63,7 @@ async function save(): Promise<void> {
 async function remove(): Promise<void> {
   const ok = await confirm({
     title: 'Delete profile?',
-    message: `"${props.profile.name}" is deleted. Its tracks stay in your library.`,
+    message: `"${props.profile.name}" is deleted. Its playlists stay.`,
     confirmLabel: 'Delete',
     danger: true,
   })
@@ -68,7 +74,7 @@ async function remove(): Promise<void> {
 </script>
 
 <template>
-  <PageHeader :title="props.profile.name" description="One playlist per game situation, played in your adventures.">
+  <PageHeader :title="props.profile.name" description="A playlist for each game situation, played in your adventures.">
     <template #actions>
       <UiButton size="sm" variant="danger" :icon="Trash2" @click="remove">Delete</UiButton>
     </template>
@@ -76,24 +82,25 @@ async function remove(): Promise<void> {
   <UiNotice v-if="!isActive" tone="info">This profile is not active. Choose it on the Playback page to hear it.</UiNotice>
   <UiCard>
     <div class="space-y-6">
-      <div class="flex flex-wrap items-end gap-6">
-        <UiField label="Name" class="w-full sm:w-72">
-          <UiInput v-model="draft.name" />
-        </UiField>
-        <UiToggle v-model="draft.shuffle" label="Shuffle" description="Random order, no track twice in a row." />
-      </div>
-      <UiNotice v-if="!props.library.tracks.value.length" tone="info">
-        Your library has no tracks yet. Add some on the Tracks page first.
+      <UiField label="Name" class="w-full sm:w-72">
+        <UiInput v-model="draft.name" />
+      </UiField>
+      <UiNotice v-if="!playlistOptions.length" tone="info">
+        You have no playlists yet. Create one in the Playlists group first.
       </UiNotice>
-      <MusicPlaylistEditor
+      <UiField
         v-for="situation in MUSIC_SITUATIONS"
         :key="situation.id"
-        v-model="playlists[situation.id].value"
         :label="situation.label"
-        :hint="situation.hint"
-        :empty="situation.empty"
-        :tracks="props.library.tracks.value"
-      />
+        :hint="playlists[situation.id].value ? situation.hint : situation.empty"
+      >
+        <UiSelect
+          v-model="playlists[situation.id].value"
+          :options="playlistOptions"
+          placeholder="None"
+          class="w-full sm:w-80"
+        />
+      </UiField>
     </div>
   </UiCard>
   <UiSaveBar :dirty="isDirty" :count="changedCount" :saving="isSaving" @save="save" @discard="reset" />

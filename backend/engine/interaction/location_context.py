@@ -241,11 +241,19 @@ def _describe_exits(exits: list, detail: str) -> str:
     return "AVAILABLE EXITS:\n" + "\n".join(exit_list) + "\n"
 
 
-def _decorative_line(current_scene) -> str:
+# Pass 2 (full detail) names at most this many background details per scene; the
+# narration needs a few atmospheric props, not the whole list (issue #184).
+NARRATION_DECOR_LIMIT = 4
+
+
+def _decorative_line(current_scene, limit: int | None = None) -> str:
     decorative_list = current_scene.decorative_objects or []
     if not isinstance(decorative_list, list):
         return ""
-    decor_items = ", ".join(str(d).strip() for d in decorative_list if str(d).strip())
+    items = [str(d).strip() for d in decorative_list if str(d).strip()]
+    if limit is not None:
+        items = items[:limit]
+    decor_items = ", ".join(items)
     if not decor_items:
         return ""
     return f"DECORATIVE BACKGROUND DETAILS (STATIC, NON-INTERACTABLE): {decor_items}\n"
@@ -269,7 +277,8 @@ def _location_header(current_scene, detail: str, region: str) -> str:
             f"DESCRIPTION: {description}\n"
         )
     region_line = f"{region}\n" if region else ""
-    return header + region_line + _decorative_line(current_scene)
+    limit = None if detail == "concise" else NARRATION_DECOR_LIMIT
+    return header + region_line + _decorative_line(current_scene, limit)
 
 
 def build_location_context(

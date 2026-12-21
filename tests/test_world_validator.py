@@ -17,6 +17,7 @@ def _empty_adventure(**overrides):
             "rules": "x" * 200,
             "plot": "Plot",
             "premise": "Premise",
+            "age_rating": 0,
             "intro_text": "Intro",
             "walkthrough": "x" * 100,
             "completed_condition": "Done",
@@ -365,3 +366,17 @@ def test_container_inventory_too_large_emits_warn():
     miss = _codes(findings, "container_inventory_too_large")
     assert len(miss) == 1
     assert miss[0].context["count"] == 15
+
+
+def test_missing_content_rating_emits_warn():
+    # Arrange / Act
+    unrated = validate_adventure(_empty_adventure(adventure_overrides={"age_rating": None}))
+    warned = validate_adventure(
+        _empty_adventure(
+            adventure_overrides={"age_rating": None, "content_warnings": ["mild_horror"]}
+        )
+    )
+
+    # Assert: 0 is a rating (the base payload), content warnings alone are enough.
+    assert [f.severity for f in _codes(unrated, "content_rating_missing")] == ["warn"]
+    assert _codes(warned, "content_rating_missing") == []

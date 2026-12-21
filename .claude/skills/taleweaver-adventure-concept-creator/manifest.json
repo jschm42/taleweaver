@@ -21,8 +21,8 @@
     },
     {
       "path": "docs/specs/adventure_format.md",
-      "sha256": "b976ac28706ea4c658a582fb6f794d6eb19ab76892c42044d7eadf97c495f5bb",
-      "size": 54875
+      "sha256": "29169f802f7111679199a67e74e2d53300be453ab08b6dd0399e733ac5896b8a",
+      "size": 55415
     },
     {
       "path": "docs/world-builder-blueprint-manual.md",
@@ -31,8 +31,8 @@
     },
     {
       "path": "docs/world-builder-syntax.md",
-      "sha256": "368cde98bef2810ede080085ea60310f93684e2cc2a41160713adbf05354ee57",
-      "size": 47383
+      "sha256": "63fed641f4bb247c6bafe53372959a30ebe7b01f1393110fa31aa4fbc7cfa456",
+      "size": 47490
     },
     {
       "path": "package.json",

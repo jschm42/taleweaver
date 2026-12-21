@@ -13,6 +13,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
@@ -63,6 +64,8 @@ from backend.api.routes import (
     tts_voices_api,
     user_characters,
     user_music,
+    user_music_files,
+    user_music_playlists,
     users_api,
     voice_map_api,
 )
@@ -135,7 +138,27 @@ async def lifespan(_app: FastAPI):
         if removed_dirs:
             logger.info("Startup cleanup removed %s stale empty session directories.", removed_dirs)
 
+    # Promoted music playlists: imported in the background.
+    promoted_task = asyncio.create_task(_sync_promoted_music())
+
     yield
+
+    promoted_task.cancel()
+
+
+async def _sync_promoted_music() -> None:
+    from backend.core.database import AsyncSessionLocal
+    from backend.engine.music.promoted import sync_promoted_playlists
+
+    try:
+        async with AsyncSessionLocal() as db:
+            count = await sync_promoted_playlists(db)
+        logger.info("Promoted music playlists imported: %s", count)
+    except IntegrityError:
+        # Another server worker imported them at the same moment.
+        logger.info("Promoted music playlists were imported by another worker.")
+    except Exception:
+        logger.exception("Importing the promoted music playlists failed.")
 
 
 app = FastAPI(
@@ -243,6 +266,8 @@ app.include_router(user_music.router, prefix="/api")
 app.include_router(cards_api.router, prefix="/api")
 app.include_router(decks_api.router, prefix="/api")
 app.include_router(duels_api.router, prefix="/api")
+app.include_router(user_music_playlists.router, prefix="/api")
+app.include_router(user_music_files.router, prefix="/api")
 app.include_router(data.router, prefix="/api")
 app.include_router(map_api.router, prefix="/api")
 app.include_router(auth_api.router, prefix="/api")
@@ -297,9 +322,20 @@ class SafeStaticFiles(StaticFiles):
         ".ini",
     )
 
+    # Folders that belong to one player and are served by their own endpoints only
+    # (uploaded music: signed links of GET /api/music/files/{track_id}).
+    _BLOCKED_PREFIXES = ("music_uploads/",)
+
+    @classmethod
+    def _is_blocked(cls, lowered: str) -> bool:
+        if any(lowered.endswith(ext) for ext in cls._BLOCKED_EXTENSIONS):
+            return True
+        normalized = os.path.normpath(lowered).replace("\\", "/").lstrip("/")
+        return any(normalized.startswith(prefix) for prefix in cls._BLOCKED_PREFIXES)
+
     async def get_response(self, path: str, scope) -> Response:
         lowered = path.lower()
-        if any(lowered.endswith(ext) for ext in self._BLOCKED_EXTENSIONS):
+        if self._is_blocked(lowered):
             raise StarletteHTTPException(status_code=403, detail="Access denied")
 
         full_path, stat_result = self.lookup_path(path)

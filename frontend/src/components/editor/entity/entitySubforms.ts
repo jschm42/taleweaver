@@ -23,10 +23,15 @@ interface Registry {
 
 const SUBFORMS: InjectionKey<Registry> = Symbol('entity-subforms')
 
+export interface SubformSaveResult {
+  problem: string | null
+  savedAny: boolean
+}
+
 export interface EntitySubforms {
   dirtyCount: ComputedRef<number>
-  /** Saves every changed part; returns an error message, or null when all succeeded. */
-  saveDirty: () => Promise<string | null>
+  /** Saves every changed part; returns the first error (if any) and whether any part was saved. */
+  saveDirty: () => Promise<SubformSaveResult>
 }
 
 export function provideEntitySubforms(): EntitySubforms {
@@ -44,20 +49,25 @@ export function provideEntitySubforms(): EntitySubforms {
 
   const dirtyCount = computed(() => parts.filter((part) => part.isDirty()).length)
 
-  async function saveDirty(): Promise<string | null> {
+  async function saveDirty(): Promise<SubformSaveResult> {
     const dirty = parts.filter((part) => part.isDirty())
     for (const part of dirty) {
       const problem = part.error()
-      if (problem) return `${part.label}: ${problem}`
+      if (problem) return { problem: `${part.label}: ${problem}`, savedAny: false }
     }
+    let savedAny = false
     for (const part of dirty) {
       try {
         await part.save()
+        savedAny = true
       } catch (err) {
-        return `${part.label}: ${err instanceof Error ? err.message : 'could not be saved.'}`
+        return {
+          problem: `${part.label}: ${err instanceof Error ? err.message : 'could not be saved.'}`,
+          savedAny,
+        }
       }
     }
-    return null
+    return { problem: null, savedAny }
   }
 
   return { dirtyCount, saveDirty }

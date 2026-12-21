@@ -5,6 +5,7 @@ import AutoSpeakChannelTable from './AutoSpeakChannelTable.vue'
 import SettingCard from './SettingCard.vue'
 import SettingToggle from './SettingToggle.vue'
 import AudioVolumeSetting from './AudioVolumeSetting.vue'
+import PlayerMusicSetting from './PlayerMusicSetting.vue'
 
 const autoSpeech = defineModel<boolean>('autoSpeech', { required: true })
 const autoSpeakSettings = defineModel<AutoSpeakSettings>('autoSpeakSettings', { required: true })
@@ -52,5 +53,6 @@ const props = defineProps<{
     </template>
 
     <AudioVolumeSetting />
+    <PlayerMusicSetting />
   </div>
 </template>

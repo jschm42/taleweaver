@@ -772,6 +772,7 @@ export interface CreateAdventurePayload {
   /** At 0 HP: `{ on_zero_hp: 'game_over' | 'respawn', respawn_hp_percent }`. */
   game_over_rules?: Record<string, unknown> | null
   npc_conversations?: Record<string, unknown> | null
+  features?: Record<string, string> | null
   pacing?: Record<string, unknown>
   original_manifest?: Record<string, unknown>
   award_generation_enabled?: boolean

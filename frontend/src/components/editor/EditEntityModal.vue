@@ -27,8 +27,9 @@ async function save(): Promise<void> {
   if (ef.isFormInvalid || busy.value) return
   savingParts.value = true
   try {
-    const problem = await subforms.saveDirty()
+    const { problem, savedAny } = await subforms.saveDirty()
     if (problem) {
+      if (savedAny) ef.emit('subforms-saved')
       toast.error(problem, 'Not saved')
       return
     }

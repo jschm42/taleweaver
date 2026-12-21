@@ -107,6 +107,8 @@ class AdventureTemplate(Base, TimestampMixin):
     # NPC conversations: {"chatter": "OFF|RARE|NORMAL|LIVELY", "gossip": bool}; None = all off
     # (see engine/conversations/settings.py).
     npc_conversations: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    # Feature module switches: {feature_id: "on" | "off"}; absent = auto (see engine/features).
+    features: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
     quests: Mapped[Optional[list[dict[str, Any]]]] = mapped_column(JSON, nullable=True)
     is_completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 

@@ -74,6 +74,8 @@ Every message, `GameTurnManager` builds the CURRENT STATE block depending on the
 | `inventory` | `Avatar` | RPG, Story | List of carried items, descriptions, and quantities. |
 | `status_effects` | `Avatar` | RPG, Story | Active conditions (e.g. `"Poisoned"`, `"Blessed"`). |
 
+Talents and special actions (inside `stats`) are compacted per pass, and empty fields are left out everywhere (`engine/rules/ability_prompt.py`). Pass 2 gets each name with a short description. Pass 1 gets names only, and full details (cost, uses, tags) in combat or when the player names the ability.
+
 ---
 
 ### 3.2 Location Context (`location_context`)

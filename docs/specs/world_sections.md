@@ -34,6 +34,7 @@ regions.
 | Merge into the template | `engine/manifest_apply/section_merge.py` |
 | Editor endpoints (generate in background, plan) | `api/routes/adventures/editing/section_generation.py` |
 | Region description / brief text (small model, Regions page **Generate**) | `api/routes/adventures/editing/section_text_routes.py`, `engine/world/section_text.py`, `components/editor/regions/RegionTextGenerate.vue` |
+| **Furnish region** (small model writes decorations for the region's scenes that have none) | `api/routes/adventures/editing/scene_furnish_routes.py`, `engine/world/scene_furnishing.py`, `components/editor/regions/RegionFurnishControl.vue` |
 | Session expansion | `engine/sessions/session_expansion.py`, `expansion_routes.py`, `frontend/src/composables/useRegionExpansion.ts` |
 | Editor UI | `components/editor/regions/RegionGenerateControls.vue`, `RegionPlanModal.vue`, `pages/RegionBuilderPage.vue` |
 | Tests | `tests/test_world_section_generation.py` |

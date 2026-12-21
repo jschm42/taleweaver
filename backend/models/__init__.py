@@ -19,7 +19,7 @@ from .user import User
 from .user_card import UserCard
 from .user_card_deck import UserCardDeck
 from .user_character import UserCharacter
-from .user_music import UserMusicProfile, UserMusicTrack
+from .user_music import UserMusicPlaylist, UserMusicProfile, UserMusicTrack
 from .validation_run import ValidationRun
 from .world_entity import WorldEntity, WorldExit, WorldScene
 from .world_map import WorldMap
@@ -46,6 +46,7 @@ __all__ = [
     "UserCard",
     "UserCardDeck",
     "UserCharacter",
+    "UserMusicPlaylist",
     "UserMusicProfile",
     "UserMusicTrack",
     "ValidationRun",
