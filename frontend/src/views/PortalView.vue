@@ -603,7 +603,7 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <PortalFooter />
+        <PortalFooter @about="showAboutModal = true" />
       </div>
     </main>
 

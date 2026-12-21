@@ -144,8 +144,7 @@ const credits = [
               </div>
 
               <p class="text-sm leading-relaxed text-slate-200">
-                In accordance with Regulation (EU) 2024/1689 (EU AI Act, Article 50), please note that
-                when using TaleWeaver you interact with an AI-powered Game Master and AI-generated content.
+                When using TaleWeaver you interact with an AI-powered Game Master and AI-generated content.
                 Depending on server configuration, this includes:
               </p>
 

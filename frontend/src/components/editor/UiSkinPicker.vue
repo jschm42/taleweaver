@@ -203,7 +203,7 @@ async function save() {
         </div>
         <div class="tw-narration relative">
           <div>
-            <span class="tw-narration-label">Game Master</span>
+            <span class="tw-narration-label">AI Game Master</span>
             <span class="tw-narration-text">The lantern sputters as you step inside. Dust drifts through a single beam of moonlight.</span>
           </div>
         </div>
