@@ -25,8 +25,8 @@ from backend.utils.path_security import (
 MAX_PROMPT_CHARS = 1500
 MAX_REMEMBERED_JOBS = 100
 ART_FORMAT_RULES = (
-    "Vertical 2:3 fantasy illustration, one large clear subject, simple background, "
-    "no border, no card frame."
+    "Vertical 2:3 fantasy illustration, one large clear subject, "
+    "uncluttered scenery behind it, no border, no card frame."
 )
 # What a card without an own prompt shows; a kind like "seal" would be drawn as the animal.
 _KIND_MOTIFS = {

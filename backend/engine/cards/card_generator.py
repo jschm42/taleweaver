@@ -131,8 +131,8 @@ class CardDraftSchema(BaseModel):
     image_prompt: str = Field(
         default="",
         description=(
-            "English prompt for vertical 2:3 fantasy art: one motif, plain background, "
-            "one light mood, 12 to 25 words."
+            "English prompt for vertical 2:3 fantasy art: one motif, a simple setting "
+            "behind it, one light mood, 18 to 32 words."
         ),
     )
 

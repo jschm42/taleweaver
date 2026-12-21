@@ -22,6 +22,14 @@ def test_long_prompts_lose_their_last_sentences(raw, short):
     assert clip_art_prompt(raw) == short
 
 
+def test_the_setting_behind_the_motif_survives_the_limit():
+    prompt = (
+        "A cloaked smuggler lifts a glowing brass lantern high above the bow of a narrow boat. "
+        "Behind them a dark harbor with one tall lighthouse in thick fog, pale green light."
+    )
+    assert clip_art_prompt(prompt) == prompt
+
+
 def test_generated_cards_get_a_short_prompt():
     draft = CardDraftSchema(
         name="Fox", kind=CardKind.TRICK, cost=1, image_prompt="A fox leaps. " + "fur " * 60
