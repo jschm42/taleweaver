@@ -25,7 +25,7 @@ const image = computed(() =>
 <template>
   <article class="deck-box group relative aspect-[2/3] w-full">
     <span class="box-top absolute inset-x-0 top-0" aria-hidden="true" />
-    <span class="box-side absolute inset-y-0 right-0" aria-hidden="true" />
+    <span class="box-side absolute bottom-0 right-0" aria-hidden="true" />
 
     <div
       class="box-front absolute bottom-0 left-0 overflow-hidden border border-wb-line-strong bg-wb-raised group-focus-within:border-wb-muted group-hover:border-wb-muted"
@@ -93,13 +93,15 @@ const image = computed(() =>
 }
 
 .box-side {
+  top: var(--depth);
   width: var(--depth);
-  clip-path: polygon(0 var(--depth), 100% 0, 100% calc(100% - var(--depth)), 0 100%);
-  /* The lid ends here too: the same edge as on the front. */
+  /* Skewed as a whole, so the edge of the lid runs back at the same angle as the box. */
+  transform: skewY(-45deg);
+  transform-origin: top left;
   background: linear-gradient(
-    rgb(var(--wb-faint) / 0.75) 3.5rem,
-    rgb(var(--wb-canvas)) 3.5rem calc(3.5rem + 2px),
-    rgb(var(--wb-faint) / 0.55) calc(3.5rem + 2px)
+    rgb(var(--wb-faint) / 0.75) 3rem,
+    rgb(var(--wb-canvas)) 3rem calc(3rem + 2px),
+    rgb(var(--wb-faint) / 0.55) calc(3rem + 2px)
   );
 }
 
