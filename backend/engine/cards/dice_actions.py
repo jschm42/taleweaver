@@ -232,7 +232,13 @@ def _do_trade_die_ember(state: MatchState, action: DuelAction) -> None:
         "ember",
         f"Trades {die.name} for +1 Ember.",
         side,
-        meta={"side": side.value, "amount": 1, "source": "die_trade", "die_index": die_idx},
+        meta={
+            "side": side.value,
+            "amount": 1,
+            "ember": pstate.ember,
+            "source": "die_trade",
+            "die_index": die_idx,
+        },
     )
 
 
@@ -255,7 +261,7 @@ def _do_reroll_die(state: MatchState, action: DuelAction) -> None:
     append_log(
         state,
         "reroll",
-        f"Rerolls {old_die.name} into {new_die.raw_value}.",
+        f"Rerolls {old_die.name} into {new_die.raw_value} for 1 Ember.",
         side,
         meta={
             "side": side.value,
@@ -263,6 +269,7 @@ def _do_reroll_die(state: MatchState, action: DuelAction) -> None:
             "sides": new_die.sides,
             "value": new_die.raw_value,
             "is_star": new_die.is_star,
+            "ember": pstate.ember,
         },
     )
     if new_die.is_star:

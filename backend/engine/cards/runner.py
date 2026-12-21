@@ -247,7 +247,12 @@ def _do_play_card(state: MatchState, action: DuelAction) -> None:
         raise RuleViolationError("Card definition not found.")
     if card.cost > pstate.ember:
         raise RuleViolationError(f"Not enough Ember to play '{card.name}'.")
-    paid = pay_dice_price(pstate, card, action.dice)
+    # Every event that changes Ember tells what is left, so the board can count along.
+    paid = {
+        **pay_dice_price(pstate, card, action.dice),
+        "cost": card.cost,
+        "ember": pstate.ember - card.cost,
+    }
     if card.kind is CardKind.FIGHTER:
         _play_fighter(state, side, action, card, paid)
         return
@@ -259,7 +264,7 @@ def _do_play_card(state: MatchState, action: DuelAction) -> None:
     append_log(
         state,
         "play",
-        f"{side.value.capitalize()} casts {card.name}.",
+        f"{side.value.capitalize()} casts {card.name} for {card.cost} Ember.",
         side,
         meta={
             "side": side.value,
@@ -308,7 +313,7 @@ def _play_fighter(
     append_log(
         state,
         "play",
-        f"{side.value.capitalize()} summons {card.name} on path {action.path + 1}.",
+        f"{side.value.capitalize()} summons {card.name} on path {action.path + 1} for {card.cost} Ember.",
         side,
         meta={
             "side": side.value,

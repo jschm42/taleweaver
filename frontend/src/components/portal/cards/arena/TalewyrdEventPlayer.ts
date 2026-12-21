@@ -69,8 +69,24 @@ export class TalewyrdEventPlayer {
   }
 
   async play(entry: DuelLogEntry): Promise<void> {
+    this.countEmber(entry)
     const handler = this.handlers[entry.kind]
     if (handler) await handler(entry)
+  }
+
+  /** Shows the Ember left after an event, and what it cost. */
+  private countEmber({ kind, meta }: DuelLogEntry): void {
+    if (typeof meta.ember !== 'number') return
+    const side = this.side(meta.side)
+    this.renderer.heroCrest(side)?.setEmber(meta.ember)
+    const cost = kind === 'reroll' ? 1 : Number(meta.cost) || 0
+    if (cost > 0) void this.floatEmber(side, -cost)
+  }
+
+  private floatEmber(side: DuelSide, change: number): Promise<void> {
+    const { x, y } = this.renderer.heroCenter(side)
+    const text = `${change > 0 ? '+' : '\u2212'}${Math.abs(change)} Ember`
+    return this.renderer.effects.floatText({ x: x + 80, y }, text, COLORS.gold, 20)
   }
 
   private side(raw: unknown): DuelSide {
@@ -425,9 +441,7 @@ export class TalewyrdEventPlayer {
   }
 
   private async onEmber(e: DuelLogEntry): Promise<void> {
-    const s = this.side(e.meta.side)
-    const pt = this.renderer.heroCenter(s)
-    await this.renderer.effects.floatText({ x: pt.x + 80, y: pt.y }, `+${e.meta.amount || 1} Ember`, COLORS.gold, 20)
+    await this.floatEmber(this.side(e.meta.side), Number(e.meta.amount) || 1)
   }
 
   private async onDraw(e: DuelLogEntry): Promise<void> {

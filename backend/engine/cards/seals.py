@@ -39,7 +39,7 @@ def play_seal(
     append_log(
         state,
         "play",
-        f"{side.value.capitalize()} plays seal {card.name}.",
+        f"{side.value.capitalize()} plays seal {card.name} for {card.cost} Ember.",
         side,
         meta={
             "side": side.value,

@@ -77,6 +77,13 @@ export class TalewyrdHeroCrest extends Container {
     this.drawBars()
   }
 
+  /** Ember changes with every event of a turn, long before the next full `setData`. */
+  setEmber(ember: number): void {
+    if (this.data.ember === ember) return
+    this.data = { ...this.data, ember }
+    this.drawMeta()
+  }
+
   resize(width: number, height: number): void {
     if (this.crestWidth === width && this.crestHeight === height) return
     this.crestWidth = width
@@ -133,11 +140,15 @@ export class TalewyrdHeroCrest extends Container {
     this.fitText(this.nameText, this.data.name, w - 2 * PAD_X)
     this.nameText.position.set(leftX, -hh + 6)
 
-    this.metaText.text = `🔥 ${this.data.ember} Ember  ·  Hand ${this.data.handCount}  ·  Deck ${this.data.deckCount}`
-    this.metaText.scale.set(Math.min(1, (w - 2 * PAD_X) / Math.max(1, this.metaText.width / this.metaText.scale.x)))
-    this.metaText.position.set(leftX, -hh + 50)
-
+    this.drawMeta()
     this.drawBars()
+  }
+
+  private drawMeta(): void {
+    const room = this.crestWidth - 2 * PAD_X
+    this.metaText.text = `🔥 ${this.data.ember} Ember  ·  Hand ${this.data.handCount}  ·  Deck ${this.data.deckCount}`
+    this.metaText.scale.set(Math.min(1, room / Math.max(1, this.metaText.width / this.metaText.scale.x)))
+    this.metaText.position.set(-this.crestWidth / 2 + PAD_X, -this.crestHeight / 2 + 50)
   }
 
   /** Shortens a text with an ellipsis until it fits. */

@@ -365,7 +365,7 @@ def _apply_ember(
         "ember",
         f"Gains {amount} Ember.",
         caster,
-        meta={"side": caster.value, "amount": amount},
+        meta={"side": caster.value, "amount": amount, "ember": pstate.ember},
     )
 
 
