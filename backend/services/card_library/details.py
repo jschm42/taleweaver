@@ -38,18 +38,29 @@ async def load_outline(entry: CardLibraryEntry, service: CardLibraryService) -> 
     for item, card in zip(outline.cards, outline.manifest.cards, strict=True):
         if card.image:
             item.card.image_url = service.url(entry.folder, card.image)
+    if outline.manifest.deck:
+        outline.core_picture_urls = {
+            card.card_id: service.url(entry.folder, card.image)
+            for card in outline.manifest.deck.cards
+            if card.base and card.image
+        }
     return outline
 
 
 def outline_view(outline: PackageOutline, catalog: dict[str, CardDefinition]) -> dict[str, Any]:
-    """``catalog`` supplies the cards of the base set with the player's artwork."""
+    """``catalog`` supplies the cards of the base set with the player's artwork.
+
+    Without one, a base card shows the picture the author gave it.
+    """
     manifest = outline.manifest
     packed = {item.card.id: item.card for item in outline.cards}
     cards = [_card(card, 1, base=False) for card in packed.values()]
     if manifest.deck:
         cards = [
             _card(
-                catalog[entry.card_id] if entry.base else packed[entry.card_id],
+                _core_card(outline, catalog[entry.card_id])
+                if entry.base
+                else packed[entry.card_id],
                 entry.count,
                 base=entry.base,
             )
@@ -60,6 +71,11 @@ def outline_view(outline: PackageOutline, catalog: dict[str, CardDefinition]) ->
         "cards": cards,
         "deck": _deck(manifest.deck, packed, catalog) if manifest.deck else None,
     }
+
+
+def _core_card(outline: PackageOutline, card: CardDefinition) -> CardDefinition:
+    url = outline.core_picture_urls.get(card.id)
+    return card if card.image_url or not url else card.model_copy(update={"image_url": url})
 
 
 def _card(card: CardDefinition, count: int, *, base: bool) -> dict[str, Any]:

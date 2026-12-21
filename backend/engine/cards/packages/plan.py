@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Optional
 
@@ -17,6 +17,7 @@ from backend.engine.cards.packages.content import (
     deck_hash,
     file_digest,
 )
+from backend.engine.cards.packages.core_pictures import takes_picture
 from backend.engine.cards.packages.export import exported_cover
 from backend.engine.cards.packages.provenance import CardState, card_status, current_card_hash
 from backend.engine.cards.packages.releases import is_older
@@ -57,6 +58,8 @@ class Collection:
     catalog: dict[str, CardDefinition]
     cards: dict[str, UserCard]
     decks: list[UserCardDeck]
+    # Rows of core cards: they only hold the player's artwork.
+    core: dict[str, UserCard] = field(default_factory=dict)
 
 
 @dataclass(kw_only=True)
@@ -96,6 +99,8 @@ class ImportPlan:
     package: LoadedPackage
     cards: list[PlannedCard]
     deck: Optional[PlannedDeck] = None
+    # Core cards that take their picture from the file.
+    core_pictures: list[str] = field(default_factory=list)
 
     def actions(self, decisions: Optional[dict[str, Action]] = None) -> dict[str, Action]:
         """The action per package card id; raises when a decision does not fit the plan."""
@@ -205,6 +210,11 @@ def build_plan(package: LoadedPackage, collection: Collection) -> ImportPlan:
     if package.deck:
         ids = plan.card_ids(plan.actions())
         plan.deck = _plan_deck(package, package.deck, collection, ids)
+        plan.core_pictures = [
+            card_id
+            for card_id in package.core_pictures
+            if takes_picture(package, card_id, collection.core.get(card_id))
+        ]
     return plan
 
 

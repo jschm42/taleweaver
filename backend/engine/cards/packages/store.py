@@ -12,8 +12,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.engine.cards.art import deck_art_dir, remove_card_art
+from backend.engine.cards.base_set import BASE_SET_CARDS
 from backend.engine.cards.models import BasedOn, CardDefinition
 from backend.engine.cards.packages.content import PackageImage
+from backend.engine.cards.packages.core_pictures import ART_SOURCE_KEY, art_source
 from backend.engine.cards.packages.plan import (
     Action,
     Collection,
@@ -37,6 +39,8 @@ class ImportResult:
     added: int = 0
     updated: int = 0
     kept: int = 0
+    # Core cards that got their picture from the file.
+    pictures: int = 0
     deck_id: Optional[str] = None
     deck_action: Optional[Action] = None
 
@@ -76,9 +80,11 @@ async def load_collection(
     """The player's own cards and decks; ``catalog`` also holds the base set."""
     cards = await db.execute(select(UserCard).where(UserCard.user_id == user_id))
     decks = await db.execute(select(UserCardDeck).where(UserCardDeck.user_id == user_id))
-    # Rows of base cards only hold the player's artwork for them.
-    own = {row.card_id: row for row in cards.scalars() if (row.origin or "own") != "base"}
-    return Collection(catalog, own, list(decks.scalars()))
+    own: dict[str, UserCard] = {}
+    core: dict[str, UserCard] = {}
+    for row in cards.scalars():
+        (core if row.origin == "base" else own)[row.card_id] = row
+    return Collection(catalog, own, list(decks.scalars()), core)
 
 
 async def carry_out(
@@ -106,6 +112,9 @@ async def carry_out(
             ids = plan.card_ids(actions)
             row = _write_deck(db, files, plan, plan.deck, result.deck_action, ids, catalog)
             result.deck_id = row.id
+        for card_id in plan.core_pictures:
+            _write_core_picture(db, files, plan, card_id, collection.core.get(card_id))
+        result.pictures = len(plan.core_pictures)
         await db.commit()
     except BaseException:
         await db.rollback()
@@ -177,6 +186,24 @@ def _write_card(
         row.source_release = info.release
         row.source_hash = item.loaded.content_hash
     return card
+
+
+def _write_core_picture(
+    db: AsyncSession, files: _Files, plan: ImportPlan, card_id: str, row: Optional[UserCard]
+) -> None:
+    """Shows the core card with the picture from the file."""
+    image = plan.package.core_pictures[card_id]
+    if row is None:
+        row = UserCard(
+            id=str(uuid6.uuid7()),
+            user_id=files.user_id,
+            card_id=card_id,
+            set_label=BASE_SET_CARDS[card_id].set_id,
+            origin="base",
+        )
+        db.add(row)
+    row.image_url = files.replace(row.image_url, image)
+    row.definition = {**(row.definition or {}), ART_SOURCE_KEY: art_source(plan.package, image)}
 
 
 def _credits(info: PackageInfo) -> dict[str, Any]:

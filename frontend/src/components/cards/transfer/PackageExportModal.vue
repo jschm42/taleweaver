@@ -125,7 +125,7 @@ async function run(): Promise<void> {
     v-model:open="open"
     :title="deck ? 'Export deck' : 'Export cards'"
     :description="deck
-      ? 'One file with the deck, its dice, cover and every card that is not in the base set.'
+      ? 'One file with the deck, its cover, your cards and your pictures of core cards. The core cards themselves are on every server already.'
       : 'One file with the chosen cards and their artwork. Base set cards are on every server already.'"
     size="lg"
     :persistent="exporting"

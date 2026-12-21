@@ -39,6 +39,7 @@ async def import_package(
         "added": result.added,
         "updated": result.updated,
         "kept": result.kept,
+        "pictures": result.pictures,
         "deck_id": result.deck_id,
         "deck_action": result.deck_action.value if result.deck_action else None,
     }

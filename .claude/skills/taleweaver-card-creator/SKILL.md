@@ -77,6 +77,8 @@ Unknown keys are errors, so typos do not disappear.
 **`decks[]`**: `name`, `description`, `variant`, `play_style` (`aggressive`, `cautious`, `playful`; only
 used by the simulation), `image_style`, `cover` (picture) or `cover_card` (own card of the deck), and
 `cards` as `{"CARD_ID": count}` with own and base cards.
+Base cards have no artwork on a fresh server. A deck exported from *My decks* carries the pictures its
+owner gave them; a file packed by the workshop does not.
 
 Deck rules: 15 cards for `quick`, 30 for `standard`, at most 2 copies of a card (cards with the same rules count as one), at most 1 legendary.
 Decks carry **no dice**; those are chosen per duel and are the same for both sides.

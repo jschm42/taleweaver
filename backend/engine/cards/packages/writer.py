@@ -36,6 +36,17 @@ class _Assets:
 def write_package(package: LoadedPackage) -> bytes:
     assets = _Assets()
     cover = assets.add("cover", package.cover) if package.cover else None
+    deck = package.deck
+    if deck:
+        pictures = {
+            card_id: assets.add(card_id.lower(), image)
+            for card_id, image in package.core_pictures.items()
+        }
+        entries = [
+            entry.model_copy(update={"image": pictures.get(entry.card_id) if entry.base else None})
+            for entry in deck.cards
+        ]
+        deck = deck.model_copy(update={"cards": entries})
     manifest = PackageManifest(
         kind=package.kind,
         package=package.info.model_copy(update={"cover": cover}),
@@ -49,7 +60,7 @@ def write_package(package: LoadedPackage) -> bytes:
             )
             for item in package.cards
         ],
-        deck=package.deck,
+        deck=deck,
     )
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:

@@ -11,7 +11,7 @@ One package format serves the browser, manual import and export:
 | Suffix | Content |
 | --- | --- |
 | `.cardz` | One or more cards. A single card is a package with one entry; a selection or a whole set uses the same file type. |
-| `.deckz` | One deck with every card it needs that is not in the base set. |
+| `.deckz` | One deck with every card it needs that is not in the base set, and its owner's pictures of the core cards in it. |
 
 The model is the [adventure library](adventure_library_format.md). This document only describes what
 is different for cards.
@@ -33,7 +33,7 @@ decides what the package holds, and it must match the file suffix.
 ```json
 {
   "format": "TalewyrdPackage",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "kind": "cards",
   "package": {
     "origin_id": "6f0c2b1e-0d0f-4a57-9c39-0f5a3c1d7e21",
@@ -77,14 +77,15 @@ The same envelope with `"kind": "deck"`, the same `cards` list, and a `deck` blo
     "variant": "quick",
     "image_style": "Dark Fantasy",
     "cards": [
-      { "card_id": "EMBER_FOX", "count": 2, "base": true },
+      { "card_id": "EMBER_FOX", "count": 2, "base": true, "image": "assets/ember_fox.webp" },
       { "card_id": "HARBOR_LANTERN", "count": 2 }
     ]
   }
 }
 ```
 
-- `base: true` refers to a base set card, which is never packed.
+- `base: true` refers to a base set card, which is never packed: every server has it. Its optional
+  `image` (format 1.3.0) is the author's picture of it, because servers have no artwork for core cards.
 - The deck's cover choice travels with it: an own cover image as `package.cover`, a chosen card as
   `deck.cover_card_id`. Without either, the cover is automatic. `package.cover` is always filled on
   export when the deck has artwork, so the browser can show it; `deck.cover_source` (`auto`, `card`,
@@ -147,12 +148,18 @@ An installed card or deck is an **original**: its content has the hash stored at
 | --- | --- |
 | Own or generated, not exported yet | Free to add or change at any time. |
 | Own, already exported | Free to change; the next export needs a new version. |
-| Original without artwork (core cards too) | The player may add a **personal picture**. Only they see it, it does not count as a change, and it is never exported. |
+| Original without artwork (core cards too) | The player may add a **personal picture**. It does not count as a change and is not exported with the card. Pictures of core cards travel with an own deck, see below. |
 | Original with artwork | Only in a copy. |
 
 An update of an original that still has no artwork keeps the personal picture. An exported deck shows no
 personal picture on its cover either, with one exception: the picture of a core card that the player picked
 as the cover of their own deck.
+
+**Pictures of core cards** go along when an own deck is exported (`packages/core_pictures.py`), so the
+deck looks the same elsewhere. They count towards the released version of the deck. On import, core
+cards without a picture take the one from the file; a picture the player made is never replaced. The
+row of the core card remembers the deck a picture came with (`art_source`): a newer release of that deck
+may replace it, passing the installed deck on includes it, and own decks leave it out.
 
 ### Released versions
 
@@ -180,7 +187,7 @@ returns a plan, and only the confirmed plan is written.
 | Known `origin_id`, other content, not edited locally | Updated; an older release is offered, but not preselected. |
 | Known `origin_id`, edited locally (own exported works, or changed before originals became read-only) | The player chooses: keep mine (default), or add the new one as a copy. |
 
-4. **Preview:** the player sees cards, warnings (overpowered cards, invalid deck, changed ids) and the
+4. **Preview:** the player sees cards, the deck's core cards (`core_cards`) and which of them take their picture from the file, warnings (overpowered cards, invalid deck, changed ids) and the
    license before confirming.
 5. **Write:** one database transaction. Images are stored as new files below `data/decks/<user_id>/`.
 
@@ -195,7 +202,7 @@ deck stays invalid for duels until the player fixes it.
 - *My cards*: one card from its detail view, or a selection of the own cards the filters show, as one
   `.cardz`.
 - *My decks*: one saved deck as `.deckz`, from the deck editor.
-- Base set cards cannot be exported on their own.
+- Base set cards cannot be exported on their own; an own deck takes your pictures of them along.
 - The dialog asks for an age rating, because libraries hide unrated packages by default.
 - The export dialog pre-fills credits from the player's profile (`content_credits`) and warns when a
   contained card has a license such as "All rights reserved" and another author.
@@ -250,7 +257,7 @@ and imports it.
 ```
 
 `cards` is a short summary, so the browser can search and filter without extra requests. The
-`origin_id` of a packed card tells it which cards a player already has; base cards have none.
+`origin_id` of a packed card tells it which cards a player already has; base cards have none, but may have an `image`.
 The index is capped at 2 MiB, like `library.json`. A broken entry is skipped, the others stay usable.
 
 Only `id`, `kind`, `slug`, `title`, `version` and `files` are required. `id` is the package's

@@ -125,6 +125,7 @@ async def export_deck(
             username=current_user.username,
             raise_versions=payload.raise_versions,
             is_original=is_locked_deck(deck, own.catalog),
+            core_rows=own.core,
         )
         return await _download(db, package)
     except PackageError as exc:

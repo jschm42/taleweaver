@@ -49,7 +49,7 @@ export function initialDecisions(plan: ImportPlan): ImportDecisions {
 export function changesCollection(plan: ImportPlan, decisions: ImportDecisions): boolean {
   const actions = plan.cards.map((card) => decisions.cards[card.card_id] ?? card.default)
   if (plan.deck) actions.push(decisions.deck ?? plan.deck.default)
-  return actions.some((action) => action !== 'keep')
+  return actions.some((action) => action !== 'keep') || plan.core_cards.some((card) => card.takes_picture)
 }
 
 function cards(count: number): string {
@@ -62,6 +62,7 @@ export function resultText(result: ImportResult): string {
   if (result.updated > 0) parts.push(`${cards(result.updated)} updated`)
   if (result.deck_action === 'update') parts.push('deck updated')
   else if (result.deck_action && result.deck_action !== 'keep') parts.push('deck added')
+  if (result.pictures > 0) parts.push(`${result.pictures} picture${result.pictures === 1 ? '' : 's'} added`)
   return parts.length > 0 ? `Import finished: ${parts.join(', ')}.` : 'Nothing was changed.'
 }
 

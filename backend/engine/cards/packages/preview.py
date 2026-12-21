@@ -8,6 +8,7 @@ from typing import Any, Optional
 
 from PIL import Image
 
+from backend.engine.cards.base_set import BASE_SET_CARDS
 from backend.engine.cards.models import DeckDefinition
 from backend.engine.cards.packages.content import PackageImage
 from backend.engine.cards.packages.plan import (
@@ -81,6 +82,25 @@ def _deck(plan: ImportPlan, planned: PlannedDeck, collection: Collection) -> dic
     }
 
 
+def _core_cards(plan: ImportPlan) -> list[dict[str, Any]]:
+    """The deck's core cards, which are not in the file, and what happens to their pictures."""
+    package = plan.package
+    entries = package.deck.cards if package.deck else []
+    return [
+        {
+            "card_id": entry.card_id,
+            "name": BASE_SET_CARDS[entry.card_id].name,
+            "count": entry.count,
+            "thumbnail": _thumbnail(
+                package.core_pictures.get(entry.card_id), f"Card {entry.card_id}"
+            ),
+            "takes_picture": entry.card_id in plan.core_pictures,
+        }
+        for entry in entries
+        if entry.base
+    ]
+
+
 def _warnings(plan: ImportPlan) -> list[str]:
     warnings = list(plan.package.warnings)
     for item in plan.cards:
@@ -101,6 +121,7 @@ def plan_preview(plan: ImportPlan, collection: Collection) -> dict[str, Any]:
         "cover": _thumbnail(package.cover, "Cover"),
         "cards": [_card(item) for item in plan.cards],
         "deck": _deck(plan, plan.deck, collection) if plan.deck else None,
+        "core_cards": _core_cards(plan),
         "warnings": _warnings(plan),
     }
 

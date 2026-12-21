@@ -12,7 +12,7 @@ from backend.engine.cards.deck_cover import CoverSource
 from backend.engine.cards.models import BasedOn, RulesVariant
 
 FORMAT_NAME = "TalewyrdPackage"
-FORMAT_VERSION = "1.2.0"
+FORMAT_VERSION = "1.3.0"
 MANIFEST_NAME = "talewyrd.json"
 SUFFIXES: dict[str, str] = {"cards": ".cardz", "deck": ".deckz"}
 
@@ -85,6 +85,8 @@ class PackageDeckEntry(BaseModel):
     count: int = Field(ge=1, le=10)
     # A card of the server's base set, which is never packed.
     base: bool = False
+    # The author's picture of a base card; packed cards have theirs in ``PackageCard``.
+    image: Optional[AssetPath] = None
 
 
 class PackageDeck(BaseModel):

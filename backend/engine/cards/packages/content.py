@@ -65,6 +65,8 @@ class LoadedPackage:
     deck: Optional[PackageDeck] = None
     cover: Optional[PackageImage] = None
     warnings: list[str] = field(default_factory=list)
+    # The author's pictures of core cards in the deck, by card id.
+    core_pictures: dict[str, PackageImage] = field(default_factory=dict)
 
     def set_origin(self, origin: str) -> None:
         """Marks the cards as ``imported`` (a file) or ``library`` (a card source)."""
@@ -79,6 +81,8 @@ class PackageOutline:
     manifest: PackageManifest
     # In the order of ``manifest.cards``.
     cards: list[LoadedCard]
+    # Where the author's pictures of core cards are shown from, by card id.
+    core_picture_urls: dict[str, str] = field(default_factory=dict)
 
 
 def checked_image(data: bytes, label: str) -> PackageImage:
@@ -148,7 +152,11 @@ def card_hash(card: CardDefinition, image_digest: Optional[str]) -> str:
 def release_hash(package: LoadedPackage, deck_content: str) -> str:
     """Everything a deck release contains: its own content, its cards and what it says."""
     info = package.info.model_dump(mode="json", exclude={"origin_id", "release", "cover"})
-    return _hash([deck_content, sorted(item.content_hash for item in package.cards), info])
+    content = [deck_content, sorted(item.content_hash for item in package.cards), info]
+    if package.core_pictures:
+        # Younger than the first stored hashes: without pictures they stay the same.
+        content.append({key: image.digest for key, image in package.core_pictures.items()})
+    return _hash(content)
 
 
 def deck_hash(

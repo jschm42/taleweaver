@@ -3,7 +3,8 @@
 An installed work is an *original* as long as its content has the hash stored at install time.
 Originals are read-only: changes go into a copy, which is a work of its own and names its source
 (``based_on``). A picture the player gave to an original that came without artwork is personal:
-it does not count as a change and never leaves the collection.
+it does not count as a change and never leaves the collection. Only pictures of core cards travel, with
+the player's own decks (``core_pictures.py``).
 """
 
 from __future__ import annotations

@@ -36,6 +36,7 @@ from backend.services.card_library.catalog import (
     download_package,
     parse_card_library,
 )
+from backend.services.card_library.details import load_outline, outline_view
 from backend.services.library_core.remote_index import LibraryError
 from scripts import build_card_library as script
 from scripts.library_build_support import LibraryBuildError
@@ -142,6 +143,31 @@ async def test_repository_round_trip(repository: Path):
     # and the download is the importable package
     assert package.kind == "deck" and package.cards[0].card.name == "Harbor Lantern"
     assert data[:2] == b"PK"
+
+
+async def test_pictures_of_core_cards_are_part_of_the_repository(tmp_path: Path):
+    # Arrange
+    root, package = tmp_path / "repo", _package()
+    package.core_pictures = {BASE_CARD: _image()}
+
+    # Act
+    assert script.main(["unpack", str(root), str(_archive(tmp_path, package, "d.deckz"))]) == 0
+    service = _service(root)
+    entry = (await service.get_library()).packages[0]
+    _, downloaded = await download_package(entry, service)
+    outline = await load_outline(entry, service)
+
+    # Assert: the browser shows the picture, unless the player has their own
+    asset = f"assets/{BASE_CARD.lower()}.png"
+    assert asset in entry.files and entry.cards[0].image == asset
+    assert downloaded.core_pictures == package.core_pictures
+    painted = BASE_SET_CARDS[BASE_CARD].model_copy(update={"image_url": "/data/mine.png"})
+    for card, url in (
+        (BASE_SET_CARDS[BASE_CARD], f"{BASE}/{entry.folder}/{asset}"),
+        (painted, "/data/mine.png"),
+    ):
+        shown = outline_view(outline, {**BASE_SET_CARDS, BASE_CARD: card})["cards"][0]
+        assert shown["definition"]["image_url"] == url
 
 
 async def test_download_refuses_a_package_that_is_not_the_listed_one(repository: Path):

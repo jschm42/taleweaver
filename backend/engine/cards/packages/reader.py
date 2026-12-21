@@ -103,6 +103,11 @@ def _read(archive: _Archive, filename: str) -> LoadedPackage:
         cover = _image(archive, manifest.package.cover, "Cover")
     if manifest.deck and manifest.deck.cover_source == "image" and cover is None:
         raise PackageError("The deck's own cover image is missing.")
+    core_pictures = {
+        entry.card_id: _image(archive, entry.image, f"Card {entry.card_id}")
+        for entry in (manifest.deck.cards if manifest.deck else [])
+        if entry.base and entry.image
+    }
     return LoadedPackage(
         kind=manifest.kind,
         info=manifest.package,
@@ -110,6 +115,7 @@ def _read(archive: _Archive, filename: str) -> LoadedPackage:
         deck=manifest.deck,
         cover=cover,
         warnings=warnings,
+        core_pictures=core_pictures,
     )
 
 

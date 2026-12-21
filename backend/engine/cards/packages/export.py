@@ -25,6 +25,7 @@ from backend.engine.cards.packages.content import (
     release_hash,
     stored_image,
 )
+from backend.engine.cards.packages.core_pictures import exported_pictures
 from backend.engine.cards.packages.provenance import (
     CardState,
     as_released,
@@ -171,8 +172,11 @@ def deck_package(
     username: str = "",
     raise_versions: bool = False,
     is_original: bool = False,
+    core_rows: Optional[dict[str, UserCard]] = None,
 ) -> LoadedPackage:
     """One deck with its cover and every card that is not in the base set.
+
+    ``core_rows`` hold the player's pictures of core cards, which go along with the deck.
 
     ``is_original``: an installed deck the player did not change keeps the release and credits
     of its author, unless one of its cards is no original any more.
@@ -210,6 +214,11 @@ def deck_package(
         cards=cards,
         deck=deck,
         cover=stored_image(cover_url, "Deck cover"),
+        core_pictures=exported_pictures(
+            [entry.card_id for entry in entries if entry.card_id in BASE_SET_CARDS],
+            core_rows or {},
+            installed_as=row.origin_id if is_original else None,
+        ),
     )
     if not is_original:
         _release_deck(row, package, release, deck_content)

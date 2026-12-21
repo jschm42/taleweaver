@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { ImageOff } from 'lucide-vue-next'
 import type { ImportAction, ImportChoice, ImportDecisions, ImportPlan } from '@/types/cardPackages'
 import { actionOptions, changesCollection, statusLabel } from '@/utils/cardPackages'
+import PackageCoreCards from '@/components/cards/transfer/PackageCoreCards.vue'
 import UiBadge, { type BadgeTone } from '@/components/ui/UiBadge.vue'
 import UiNotice from '@/components/ui/UiNotice.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
@@ -41,7 +42,7 @@ function decideCard(id: string, action: ImportAction): void {
         <h3 class="wb-heading break-words">{{ info.title }}</h3>
         <p class="wb-hint">
           <template v-if="info.author">by {{ info.author }} &middot; </template>version {{ info.release }}
-          &middot; {{ plan.cards.length }} {{ plan.cards.length === 1 ? 'card' : 'cards' }} in the file
+          &middot; {{ plan.cards.length }} {{ plan.cards.length === 1 ? 'card' : 'cards' }}<template v-if="plan.core_cards.length > 0"> and {{ plan.core_cards.length }} core {{ plan.core_cards.length === 1 ? 'card' : 'cards' }}</template>
           <template v-if="info.age_rating !== null"> &middot; from {{ info.age_rating }} years</template>
         </p>
         <p v-if="info.description" class="wb-body break-words">{{ info.description }}</p>
@@ -129,5 +130,7 @@ function decideCard(id: string, action: ImportAction): void {
         />
       </li>
     </ul>
+
+    <PackageCoreCards v-if="plan.core_cards.length > 0" :cards="plan.core_cards" />
   </div>
 </template>

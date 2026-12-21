@@ -20,6 +20,7 @@ const plan = {
     { card_id: 'B', status: 'conflict', options: ['keep', 'copy'], default: 'keep' },
   ],
   deck: { status: 'same', options: ['keep'], default: 'keep' },
+  core_cards: [{ card_id: 'C', takes_picture: false }],
 }
 
 test('only items with a choice get a decision', () => {
@@ -32,11 +33,14 @@ test('an import that keeps everything changes nothing', () => {
   assert.equal(changesCollection(plan, { ...start, cards: { B: 'copy' } }), true)
   const added = { ...plan, deck: { status: 'new', options: ['add'], default: 'add' } }
   assert.equal(changesCollection(added, start), true)
+  const pictures = { ...plan, core_cards: [{ card_id: 'C', takes_picture: true }] }
+  assert.equal(changesCollection(pictures, start), true)
 })
 
 test('the result names what happened', () => {
   const result = { added: 1, updated: 2, kept: 3, deck_id: 'd', deck_action: 'add' }
   assert.equal(resultText(result), 'Import finished: 1 card added, 2 cards updated, deck added.')
+  assert.equal(resultText({ added: 0, updated: 0, pictures: 2, deck_action: 'keep' }), 'Import finished: 2 pictures added.')
   assert.equal(resultText({ added: 0, updated: 0, kept: 4, deck_action: 'keep' }), 'Nothing was changed.')
 })
 

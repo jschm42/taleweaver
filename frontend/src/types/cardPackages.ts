@@ -48,6 +48,16 @@ export interface ImportDeck extends ImportChoice {
   validation: DeckValidationResult
 }
 
+/** A card of the base set in the deck. It is not in the file, but its picture may be. */
+export interface ImportCoreCard {
+  card_id: string
+  name: string
+  count: number
+  thumbnail: string | null
+  /** The player has no picture of this card yet and gets the one from the file. */
+  takes_picture: boolean
+}
+
 export interface ImportPlan {
   import_id: string
   kind: 'cards' | 'deck'
@@ -59,6 +69,7 @@ export interface ImportPlan {
   cover: string | null
   cards: ImportCard[]
   deck: ImportDeck | null
+  core_cards: ImportCoreCard[]
   warnings: string[]
 }
 
@@ -71,6 +82,8 @@ export interface ImportResult {
   added: number
   updated: number
   kept: number
+  /** Core cards that got their picture from the file. */
+  pictures: number
   deck_id: string | null
   deck_action: ImportAction | null
 }

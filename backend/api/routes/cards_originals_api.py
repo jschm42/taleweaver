@@ -60,7 +60,7 @@ async def set_personal_artwork(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    """Store the player's own picture of an original; it is never exported with the card."""
+    """Store the player's own picture of an original; only those of core cards travel, in own decks."""
     card, row = await _original(db, card_id, current_user)
     if row is None:
         row = UserCard(

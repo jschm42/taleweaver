@@ -147,11 +147,13 @@ async def test_a_personal_picture_is_no_deck_cover_in_an_export(client: AsyncCli
     # Act
     data = await _export(client, friend, f"/api/decks/{deck_id}/export")
 
-    # Assert: the player sees a cover, the file has no picture at all
+    # Assert: the player sees a cover; the file only has the picture of the core card
     deck = (await client.get(f"/api/decks/{deck_id}", headers=friend)).json()
     assert deck["cover"]["image_url"]
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        assert archive.namelist() == ["talewyrd.json"]
+        assert archive.namelist() == ["talewyrd.json", "assets/cinder_sprite.png"]
+    manifest = _manifest(data)
+    assert "cover" not in manifest["package"] and "image" not in manifest["cards"][0]
 
 
 async def test_a_personal_picture_keeps_an_installed_deck_original(client: AsyncClient):

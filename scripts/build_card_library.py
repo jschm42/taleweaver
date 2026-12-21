@@ -55,7 +55,12 @@ from scripts.library_build_support import (
 
 def _asset_paths(manifest: PackageManifest) -> list[str]:
     """Every image the manifest names, without duplicates."""
-    paths = [manifest.package.cover, *(card.image for card in manifest.cards)]
+    entries = manifest.deck.cards if manifest.deck else []
+    paths = [
+        manifest.package.cover,
+        *(card.image for card in manifest.cards),
+        *(entry.image for entry in entries if entry.base),
+    ]
     return list(dict.fromkeys(path for path in paths if path))
 
 
@@ -144,7 +149,7 @@ def _summaries(manifest: PackageManifest, package: LoadedPackage) -> list[dict[s
     for entry in package.deck.cards:
         if entry.base:
             card = BASE_SET_CARDS[entry.card_id]
-            result.append(_card_summary(card, entry.count))
+            result.append(_card_summary(card, entry.count, entry.image))
             continue
         item = packed[entry.card_id]
         image = images[item.origin_id]
