@@ -18,6 +18,7 @@ flowchart TD
     T --> PP["Phase P: Character progression<br/>parallel to A and 0"]
     D["Debug dialog<br/>independent"]
     F["Fallback provider<br/>independent"]
+    I["Adventure integrity<br/>independent"]
 ```
 
 ## Phase T: Token budget and feature modules
@@ -157,6 +158,16 @@ No milestone · independent, can start at any time. Effort M.
 | Issue | Feature |
 | --- | --- |
 | [#246](https://github.com/jschm42/taleweaver/issues/246) | Fallback provider per model category when a quota or rate limit is reached |
+
+## Security: adventure integrity
+
+No milestone · independent, can start at any time. One issue with stages I1 to I4 as a task list. Effort L.
+
+| Issue | Feature |
+| --- | --- |
+| [#264](https://github.com/jschm42/taleweaver/issues/264) | Hashes for library adventures, stored in `taleweaver-adventures`, so manipulated adventures are hidden and rejected on install |
+
+I1 and I2 also change the `taleweaver-adventures` repository (index hashes, `trust/registry.json`, CI checks).
 
 ## For every phase
 
