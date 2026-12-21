@@ -70,12 +70,12 @@ test('the opponent brings their favourite deck, others draw a random one', async
   await lobby.load()
   lobby.setup.opponentCharacterId = 'fan'
   await nextTick()
-  assert.equal(lobby.payload([], false).opponent_deck_mode, 'favorite')
-  assert.equal(lobby.payload([], false).opponent_deck_id, 'mine')
+  assert.equal(lobby.payload([], {}).opponent_deck_mode, 'favorite')
+  assert.equal(lobby.payload([], {}).opponent_deck_id, 'mine')
   lobby.setup.opponentCharacterId = 'rival'
   await nextTick()
-  assert.equal(lobby.payload([], false).opponent_deck_mode, 'random')
-  assert.equal(lobby.payload([], false).opponent_deck_id, null)
+  assert.equal(lobby.payload([], {}).opponent_deck_mode, 'random')
+  assert.equal(lobby.payload([], {}).opponent_deck_id, null)
 })
 
 test('a chosen deck names its kind and can become the favourite', async () => {
@@ -83,12 +83,12 @@ test('a chosen deck names its kind and can become the favourite', async () => {
   await lobby.load()
   lobby.chooseOpponentDeck('starter-q')
   lobby.setup.saveFavoriteDeck = true
-  const payload = lobby.payload(['d6'], true)
+  const payload = lobby.payload(['d6'], { fighterRemarks: true, inCharacter: false })
   assert.equal(payload.opponent_deck_mode, 'starter')
   assert.equal(payload.save_favorite_deck, true)
   assert.deepEqual(payload.dice, ['d6'])
   lobby.chooseOpponentDeck(null)
-  assert.equal(lobby.payload([], false).save_favorite_deck, false)
+  assert.equal(lobby.payload([], {}).save_favorite_deck, false)
 })
 
 test('a balanced match needs decks of similar power', async () => {
@@ -102,7 +102,7 @@ test('a balanced match needs decks of similar power', async () => {
   assert.equal(lobby.ready.value, false)
   lobby.chooseOpponentDeck('starter-q')
   assert.ok(lobby.ready.value)
-  assert.equal(lobby.payload([], false).match_format, 'balanced')
+  assert.equal(lobby.payload([], {}).match_format, 'balanced')
   lobby.setup.playerDeckId = 'monster'
   lobby.chooseOpponentDeck(null)
   assert.match(lobby.formatProblem.value, /No starter deck/)
@@ -140,7 +140,10 @@ test('a rematch repeats the duel, whatever the lobby shows', () => {
     opponent_style: 'playful',
     arena: { id: 'harbor' },
   }
-  const payload = rematchPayload(played, ['d6', 'd6', 'star'], true)
+  const payload = rematchPayload(played, ['d6', 'd6', 'star'], {
+    fighterRemarks: true,
+    inCharacter: true,
+  })
   assert.equal(payload.player_character_id, 'fan')
   assert.equal(payload.opponent_character_id, 'hero')
   assert.equal(payload.opponent_deck_mode, 'deck')
@@ -148,8 +151,9 @@ test('a rematch repeats the duel, whatever the lobby shows', () => {
   assert.equal(payload.variant, 'standard')
   assert.equal(payload.skill, 'master')
   assert.equal(payload.fighter_remarks, true)
+  assert.equal(payload.in_character, true)
   assert.equal(payload.arena_id, 'harbor')
-  assert.equal(rematchPayload({ ...played, arena: null }, [], true).arena_id, null)
+  assert.equal(rematchPayload({ ...played, arena: null }, [], {}).arena_id, null)
 })
 
 test('without characters no duel can start, and a failed load is reported', async () => {

@@ -318,6 +318,10 @@ export interface DuelView extends DuelSummary {
   latest_banter: string | null
   /** Only on a new duel: fighter remarks were wanted but could not be written. */
   fighter_remarks_failed?: boolean
+  /** The opponent's turns are picked to fit its character sheet. */
+  in_character?: boolean
+  /** Only on a new duel: playing in character was wanted, but no model could read the character. */
+  in_character_failed?: boolean
 }
 
 export interface DuelStatsBucket {
@@ -372,6 +376,8 @@ export interface CreateDuelPayload {
   /** Preset ids of the dice both sides roll. */
   dice: string[]
   fighter_remarks: boolean
+  /** The small model picks the opponent's turns to fit its character sheet. */
+  in_character: boolean
   /** An own arena; null = a plain design. */
   arena_id?: string | null
 }

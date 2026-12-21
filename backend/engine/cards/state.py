@@ -15,6 +15,7 @@ from backend.engine.cards.models import (
     RulesVariant,
     TurnPhase,
 )
+from backend.engine.cards.temperament import Temperament
 
 
 class RolledDie(BaseModel):
@@ -171,6 +172,20 @@ class MatchState(BaseModel):
     # Unsaid lines never reach the client: they would give away the opponent's deck.
     fighter_lines: dict[str, FighterLines] = Field(default_factory=dict)
     said_fighter_lines: list[str] = Field(default_factory=list)
+    # Set when the opponent plays in character (see ``character_play``).
+    temperament: Optional[Temperament] = None
+
+    def fork(self) -> MatchState:
+        """An independent copy to play on; cards and past events never change and are shared.
+
+        The AI tries out hundreds of moves per turn, so copying those as well would be slow.
+        """
+        copy = self.model_copy(update={"card_catalog": {}, "log": [], "fighter_lines": {}})
+        copy = copy.model_copy(deep=True)
+        copy.card_catalog = self.card_catalog
+        copy.log = list(self.log)
+        copy.fighter_lines = self.fighter_lines
+        return copy
 
 
 def _public_side_view(

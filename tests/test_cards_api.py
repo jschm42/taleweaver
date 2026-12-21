@@ -115,6 +115,7 @@ async def test_cards_decks_duels_lifecycle_and_owner_isolation(
                 "variant": "quick",
                 "dice": ["WEIGHTED_D6", "STD_D6", "STD_D6"],
                 "fighter_remarks": True,
+                "in_character": True,
             },
             headers=user_headers,
         )
@@ -122,6 +123,7 @@ async def test_cards_decks_duels_lifecycle_and_owner_isolation(
     duel = duel_resp.json()
     # No language model is set up here: the duel starts and says so.
     assert duel["fighter_remarks_failed"] is True
+    assert (duel["in_character"], duel["in_character_failed"]) == (False, True)
     for side in ("you", "opponent"):
         bag = duel["match"][side]["dice_bag"]
         assert [die["name"] for die in bag] == ["Weighted d6", "Standard d6", "Standard d6"]

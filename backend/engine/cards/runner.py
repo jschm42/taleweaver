@@ -173,7 +173,7 @@ class DuelRunner:
 
     def apply_action(self, state: MatchState, action: DuelAction) -> MatchState:
         """Apply one validated action to a copy of ``state`` and return the updated state."""
-        nxt = state.model_copy(deep=True)
+        nxt = state.fork()
         if nxt.phase is TurnPhase.FINISHED:
             raise RuleViolationError("The duel is already finished.")
         handler = _ACTION_HANDLERS.get(action.kind)

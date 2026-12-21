@@ -26,7 +26,7 @@ type Picker = 'playerCharacter' | 'playerDeck' | 'opponentCharacter' | 'opponent
 
 const { setup, characters, decks, player, opponent, playerDeck, opponentDeck, record, formatProblem, ready, duels } =
   props.lobby
-const { autoTts, fighterRemarks, fighterTts, dice } = props.preferences
+const { autoTts, fighterRemarks, inCharacter, fighterTts, dice } = props.preferences
 
 const VARIANTS: { value: RulesVariant; label: string; hint: string }[] = [
   { value: 'quick', label: 'Quick', hint: '15 cards, 12 Vitality' },
@@ -166,6 +166,15 @@ const speechSummary = computed(() => {
       <DuelChoice v-model="setup.matchFormat" label="Format" :options="formats" />
       <DuelChoice v-model="setup.skill" label="Opponent skill" :options="SKILLS" />
       <DuelChoice v-model="setup.style" label="Opponent play style" :options="STYLES" />
+      <label class="flex cursor-pointer items-start gap-2 text-sm text-slate-200 md:col-span-2 xl:col-span-4">
+        <input v-model="inCharacter" type="checkbox" class="mt-1 accent-amber-400" />
+        <span>
+          Opponent plays in character
+          <span class="block text-xs text-slate-400">
+            AI reads the opponent's character sheet and picks turns and remarks to match. Its turns take a few seconds longer.
+          </span>
+        </span>
+      </label>
     </section>
 
     <section class="rounded-3xl border border-white/10 bg-slate-900/70 p-5" aria-label="Arena">

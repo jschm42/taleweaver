@@ -26,9 +26,9 @@ from backend.api.routes.duel_decks import DuelDecksPayload, resolve_duel_decks
 from backend.api.routes.user_character_access import owned_character
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
-from backend.engine.cards.ai import run_opponent_turn
 from backend.engine.cards.arenas import duel_arena
 from backend.engine.cards.banter import duel_mood, generate_opponent_line
+from backend.engine.cards.character_play import play_opponent_turn, read_temperament
 from backend.engine.cards.dice_sets import (
     DEFAULT_DICE,
     DICE_PRESETS,
@@ -72,6 +72,8 @@ class CreateDuelPayload(DuelDecksPayload):
     # Preset ids of the dice both sides roll (see ``dice_sets``).
     dice: list[str] = Field(default_factory=lambda: list(DEFAULT_DICE), max_length=MAX_DICE_BAG)
     fighter_remarks: bool = False
+    # The small model picks the opponent's turns to fit its character sheet.
+    in_character: bool = False
     # An own arena; without one the client shows its plain design.
     arena_id: Optional[str] = Field(default=None, min_length=1, max_length=36)
 
@@ -94,6 +96,7 @@ async def _duel_response(
         **duel_summary(duel),
         "opponent_voice": opponent_voice,
         "arena": await duel_arena(db, duel),
+        "in_character": state.temperament is not None,
         "match": public_match_view(state, DuelSide.PLAYER),
         "legal_actions": [
             action.model_dump()
@@ -109,13 +112,6 @@ async def _duel_response(
 
 def _draw_first_side() -> DuelSide:
     return secrets.choice((DuelSide.PLAYER, DuelSide.OPPONENT))
-
-
-def _play_opponent_turn(state: MatchState, skill: AiSkill, style: AiStyle) -> MatchState:
-    """The opponent's whole turn when it is theirs, otherwise ``state`` as it is."""
-    if state.phase is TurnPhase.FINISHED or state.active_side is not DuelSide.OPPONENT:
-        return state
-    return run_opponent_turn(state, skill=skill, style=style, runner=_RUNNER)
 
 
 def _sync_duel_status(duel: CardDuel, state: MatchState) -> None:
@@ -223,7 +219,7 @@ async def create_duel(
     )
     sheet = dict(character.sheet or {})
     speakers = deck_fighters([player_deck, opponent_deck], catalog)
-    opening_line, state.fighter_lines = await asyncio.gather(
+    opening_line, state.fighter_lines, state.temperament = await asyncio.gather(
         generate_opponent_line(
             current_user,
             sheet,
@@ -233,10 +229,13 @@ async def create_duel(
             seed=state.seed,
         ),
         prepare_fighter_remarks(db, current_user, speakers if payload.fighter_remarks else []),
+        read_temperament(current_user, sheet if payload.in_character else {}),
     )
     append_log(state, "banter", opening_line, DuelSide.OPPONENT)
     logged = len(state.log)
-    state = _play_opponent_turn(state, payload.skill, payload.style)
+    state = await play_opponent_turn(
+        state, payload.skill, payload.style, current_user, sheet, player_name
+    )
     add_fighter_remarks(state, logged)
 
     # Set after the model calls, so no write lock is held while they run.
@@ -269,6 +268,7 @@ async def create_duel(
     return {
         **await _duel_response(db, duel, state, opponent_voice=sheet_voice(sheet)),
         "fighter_remarks_failed": payload.fighter_remarks and not state.fighter_lines,
+        "in_character_failed": payload.in_character and state.temperament is None,
     }
 
 
@@ -305,12 +305,19 @@ async def apply_duel_action(
     except RuleViolationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    state = _play_opponent_turn(state, AiSkill(duel.opponent_skill), AiStyle(duel.opponent_style))
+    sheet = await _load_opponent_sheet(db, duel, current_user)
+    state = await play_opponent_turn(
+        state,
+        AiSkill(duel.opponent_skill),
+        AiStyle(duel.opponent_style),
+        current_user,
+        sheet,
+        duel.player_name,
+    )
     add_fighter_remarks(state, logged)
     should_banter = state.phase is TurnPhase.FINISHED or (
         state.round_number - state.last_banter_round >= 2 and action.kind == "end_turn"
     )
-    sheet = await _load_opponent_sheet(db, duel, current_user)
     if should_banter:
         mood = duel_mood(
             state.players[DuelSide.PLAYER].vitality,

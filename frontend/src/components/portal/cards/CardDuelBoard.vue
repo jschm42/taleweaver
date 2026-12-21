@@ -39,6 +39,8 @@ const CHRONICLE_STORAGE_KEY = 'tw_card_duel_chronicle_collapsed'
 const props = defineProps<{
   duel: DuelView
   busy: boolean
+  /** The opponent weighs its turn. */
+  thinking?: boolean
   fast?: boolean
   autoTts?: boolean
   fighterTts?: boolean
@@ -135,6 +137,7 @@ const fighterHint = computed(() => {
 
 const hint = computed(() => {
   if (isFinished.value) return ''
+  if (props.thinking) return `${props.duel.opponent_name} is thinking...`
   if (selectedDie.value && !dieCanAttack.value) return `No fighter can attack with this die now.${fighterHint.value}`
   if (selectedDie.value) return `Or click a glowing fighter to attack: +${selectedDieDamage.value} damage.`
   if (locked.value) return isMyTurn.value ? '' : 'Your opponent is playing.'

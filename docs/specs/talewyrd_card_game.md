@@ -6,7 +6,7 @@ Talewyrd is TaleWeaver's own collectible card and dice game. Players build decks
 
 - **Core idea:** the card gives the base values and abilities, the die gives the variable part. Dice are also the action budget of a turn.
 - **Original game:** Talewyrd takes no names, card texts, terms, symbols or designs from existing trading card games. Resources, card kinds, keywords and the board (three paths instead of free attacks) are its own.
-- **Deterministic:** rules, effects and the AI opponent run in the engine without an LLM. The LLM only writes card ideas, opponent lines and, in adventures, the narration after a match.
+- **Deterministic:** rules, effects and the AI opponent run in the engine without an LLM. The LLM only writes card ideas, opponent lines and, in adventures, the narration after a match. As an option for a duel, it may also choose between turns the AI has worked out ("Opponent plays in character", section 6); it never makes up a move.
 - **Name:** Talewyrd = tale + wyrd (Old English for fate). An exact-name web search (Dec 2026) found no game or trademark; a proper trademark check is still open.
 
 ## 1. Rules (draft)
@@ -224,7 +224,7 @@ A standalone duel in the portal, without an adventure or session. It uses the sa
 1. Open "Talewyrd" in the portal's sidebar. It is a page of the portal (`/?section=talewyrd`) with two tabs: **New duel** sets up a duel, **My duels** lists running duels (resume, delete), the record and finished duels. `/?duel=<deckId>` opens it with that deck preselected.
 2. Pick **your deck** from "My decks" (at first starter decks from the base set and hand-built decks).
 3. Pick the **opponent** from "My characters" (`UserCharacter`). The character's portrait, name and profile texts give the opponent a face and a personality for its lines. The player picks an own character the same way. Both sides are large portrait tiles; a click on the portrait or the deck opens a picture picker.
-4. Pick the **opponent's deck**: one of your decks, a starter deck, "random fitting deck" or the character's saved favourite deck (preselected when there is one). Also pick skill (Novice, Adept, Master) and play style.
+4. Pick the **opponent's deck**: one of your decks, a starter deck, "random fitting deck" or the character's saved favourite deck (preselected when there is one). Also pick skill (Novice, Adept, Master) and play style, and whether the opponent **plays in character** (off by default, remembered in the browser).
 5. Pick the variant (quick or standard), the **format** (open or balanced), the **arena** (one of your own or a plain design), the dice for both players and the remark and speech options, then play. The duel fills the whole window; leaving it returns to the lobby. After the match: result, rematch (same characters, decks, arena, skill and play style), back.
 
 ### Arenas
@@ -282,6 +282,7 @@ A match works like combat: it has its own state in the session, its own dialog o
 | Play cards, assign dice, pick targets | Deterministic AI (`engine/cards/ai.py`): scores every legal move with a heuristic (damage, path control, card value, what a block would save) | Every opponent turn |
 | Skill | Novice (random good moves), Adept (best heuristic), Master (looks two moves ahead) | Fixed per opponent |
 | Play style | Cautious, aggressive, playful; shifts the heuristic weights | Fixed per opponent |
+| Play in character (optional, lobby switch) | Small model: one call reads the character sheet into a temperament, one call per turn chooses among up to five turns the AI worked out; see below | Before the duel and on every opponent turn with a choice |
 | Opening line, reaction to strong moves, win and loss lines | Small model, one line in character from the full character bio (`role`, `teaser`, `character`, `description`, `backstory`, `goal`, `tags`) with canonical lowercase `[audio tags]` for TTS; fallback lines include tags too | Start, key moments (at most every 2 turns), end |
 | Reply to the player's remarks | Small model, one line in character (matching the player's language when replying); optional Auto-TTS enabled at duel start speaks opponent remarks aloud via `audioService` using the character's assigned voice | When the player writes during the match |
 | Remarks of the fighter cards (optional, lobby switch) | Small model, one call for all fighters of both decks (name, flavor, abilities, image prompt): a line each for being played, attacking and falling (`engine/cards/fighter_remarks.py`). If it fails or takes longer than 45 seconds, the duel starts without them and says so | Written before the duel; a fighter speaks in about 35 % of its moments (`REMARK_CHANCE`), with at most one battle cry or last words per turn and every line once per duel |
@@ -289,7 +290,17 @@ A match works like combat: it has its own state in the session, its own dialog o
 
 Fighter remarks appear as a bubble at the card and as a `fighter_remark` event in the chronicle, each with a voice cast from the card texts. With Auto-TTS on, a second switch decides whether they are spoken too. Unsaid lines stay on the server, because they would give away the opponent's deck.
 
-The LLM never sees the player's hand and never makes moves. Reactions only get the public events (card played, damage, score).
+### Playing in character
+
+With `in_character` in `POST /api/duels` the opponent plays like the character it is (`engine/cards/character_play.py`):
+
+1. **Temperament** (`temperament.py`): before the duel, the small model rates the character sheet on four traits from -2 to 2 (boldness, loyalty to its fighters, patience, vengefulness) and sums up how it plays in one sentence. The traits shift the heuristic weights of the chosen play style by a few percent per step. The temperament is stored in the match state (no table column) and never reaches the client. If it cannot be read (no model, an error or 30 seconds without an answer), the duel starts with the plain AI and says so (`in_character_failed`).
+2. **Turn plans** (`turn_plans.py`): on its turn the AI plays the whole turn with its own weights and with four other aims (strike, protect, hunt fighters, hold back). Equal turns count once, and a turn that is much worse than the AI's own is left out; Novice may stray the furthest, Master hardly.
+3. **Choice:** the small model gets the sheet, both boards, the recent public events with the player's remarks, and the plans. It returns the number of a plan and a line, spoken before the first move and at most every second round. When only one plan is left, no call is made. After an error, an unknown number or 12 seconds the AI's own turn is played.
+
+Every plan is a turn the rules allow, so the model can make neither an illegal nor a hopeless move. With this option a duel no longer follows from its seed alone. The simulator and the balancing never use it. The answers to `POST /api/duels` and `/action` carry `in_character`; the board then shows that the opponent is thinking.
+
+The LLM never sees the player's hand. Reactions only get the public events (card played, damage, score).
 
 ## 7. Code hooks
 

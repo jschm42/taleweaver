@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { Layers, LayoutGrid, UserRound } from 'lucide-vue-next'
 import TalewyrdDuelScreen from '@/components/portal/cards/TalewyrdDuelScreen.vue'
 import { useDuelArenas } from '@/composables/useDuelArenas'
-import { rematchPayload, useDuelLobby } from '@/composables/useDuelLobby'
+import { rematchPayload, useDuelLobby, type DuelAiOptions } from '@/composables/useDuelLobby'
 import { useDuelPreferences } from '@/composables/useDuelPreferences'
 import { useToast } from '@/composables/useToast'
 import { audioService } from '@/services/audioService'
@@ -62,6 +62,9 @@ async function openDuel(request: () => Promise<DuelView>, failure: string): Prom
     if (activeDuel.value.fighter_remarks_failed) {
       toast.info('The fighter remarks could not be written. The duel starts without them.')
     }
+    if (activeDuel.value.in_character_failed) {
+      toast.info('The character could not be read. The opponent plays by its play style only.')
+    }
   } catch (err: unknown) {
     toast.error(err instanceof Error ? err.message : failure)
   } finally {
@@ -69,9 +72,16 @@ async function openDuel(request: () => Promise<DuelView>, failure: string): Prom
   }
 }
 
+function aiOptions(): DuelAiOptions {
+  return {
+    fighterRemarks: preferences.fighterRemarks.value,
+    inCharacter: preferences.inCharacter.value,
+  }
+}
+
 function startDuel(): Promise<void> {
   const payload = {
-    ...lobby.payload(preferences.dice.value, preferences.fighterRemarks.value),
+    ...lobby.payload(preferences.dice.value, aiOptions()),
     arena_id: arenas.chosen.value?.id ?? null,
   }
   return openDuel(() => cardsService.createDuel(payload), 'Could not start the duel.')
@@ -82,7 +92,7 @@ function rematch(): Promise<void> {
   const payload = rematchPayload(
     activeDuel.value,
     preferences.dice.value,
-    preferences.fighterRemarks.value,
+    aiOptions(),
   )
   return openDuel(() => cardsService.createDuel(payload), 'Could not start the rematch.')
 }

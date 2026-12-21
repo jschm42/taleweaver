@@ -52,14 +52,20 @@ export interface DuelLobby {
   load: () => Promise<void>
   preselectDeck: (deckId: string | undefined) => void
   chooseOpponentDeck: (deckId: string | null) => void
-  payload: (dice: string[], fighterRemarks: boolean) => CreateDuelPayload
+  payload: (dice: string[], options: DuelAiOptions) => CreateDuelPayload
+}
+
+/** The optional calls of the small model in a new duel. */
+export interface DuelAiOptions {
+  fighterRemarks: boolean
+  inCharacter: boolean
 }
 
 /** The same duel again: both characters, decks, the arena and the opponent's skill and style stay. */
 export function rematchPayload(
   duel: DuelSummary & Pick<DuelView, 'arena'>,
   dice: string[],
-  fighterRemarks: boolean,
+  options: DuelAiOptions,
 ): CreateDuelPayload {
   return {
     player_character_id: duel.player_character_id,
@@ -71,7 +77,8 @@ export function rematchPayload(
     style: duel.opponent_style,
     variant: duel.variant,
     dice,
-    fighter_remarks: fighterRemarks,
+    fighter_remarks: options.fighterRemarks,
+    in_character: options.inCharacter,
     arena_id: duel.arena?.id ?? null,
   }
 }
@@ -189,7 +196,7 @@ export function useDuelLobby(): DuelLobby {
     }
   }
 
-  function payload(dice: string[], fighterRemarks: boolean): CreateDuelPayload {
+  function payload(dice: string[], options: DuelAiOptions): CreateDuelPayload {
     const random = setup.opponentDeckMode === 'random'
     return {
       player_character_id: setup.playerCharacterId,
@@ -203,7 +210,8 @@ export function useDuelLobby(): DuelLobby {
       variant: setup.variant,
       match_format: setup.matchFormat,
       dice,
-      fighter_remarks: fighterRemarks,
+      fighter_remarks: options.fighterRemarks,
+      in_character: options.inCharacter,
     }
   }
 

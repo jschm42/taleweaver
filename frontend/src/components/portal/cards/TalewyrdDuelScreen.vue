@@ -40,6 +40,8 @@ useArenaMusic(() => duel.value.arena)
 
 const sending = ref(false)
 const arenaPlaying = ref(false)
+/** The opponent weighs its turn, which takes a moment when it plays in character. */
+const thinking = ref(false)
 const busy = computed(() => sending.value || props.starting)
 const prefersReducedMotion = ref(false)
 const isBrowserFullscreen = ref(false)
@@ -49,6 +51,7 @@ const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 const isPlayerTurn = computed(() => duel.value.match.active_side === 'player' && !arenaPlaying.value)
 const turnLabel = computed(() => {
   if (duel.value.match.phase === 'finished') return duel.value.status
+  if (thinking.value) return 'thinking'
   if (arenaPlaying.value || busy.value) return 'resolving'
   return duel.value.match.active_side === 'player' ? 'your move' : 'opponent'
 })
@@ -86,8 +89,10 @@ async function send(request: () => Promise<DuelView>, failure: string): Promise<
   }
 }
 
-function handleAction(action: DuelAction): Promise<void> {
-  return send(() => cardsService.sendAction(duel.value.id, action), 'Move failed.')
+async function handleAction(action: DuelAction): Promise<void> {
+  thinking.value = action.kind === 'end_turn' && Boolean(duel.value.in_character)
+  await send(() => cardsService.sendAction(duel.value.id, action), 'Move failed.')
+  thinking.value = false
 }
 
 function handleRemark(message: string): Promise<void> {
@@ -195,6 +200,7 @@ onBeforeUnmount(() => {
           :key="duel.id"
           :duel="duel"
           :busy="busy"
+          :thinking="thinking"
           :fast="fast"
           :auto-tts="autoTts"
           :fighter-tts="fighterTts"

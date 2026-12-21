@@ -10,6 +10,8 @@ export interface DuelPreferences {
   autoTts: WritableComputedRef<boolean>
   /** Whether new duels ask for AI remarks of the fighter cards. */
   fighterRemarks: Ref<boolean>
+  /** Whether the opponent of new duels plays in character. */
+  inCharacter: Ref<boolean>
   /** Auto-TTS also speaks the fighters' remarks. */
   fighterTts: Ref<boolean>
   /** Preset ids of the dice both sides roll; empty = the server's default set. */
@@ -69,6 +71,7 @@ export function useDuelPreferences(): DuelPreferences {
     fast: storedSwitch('fast'),
     autoTts,
     fighterRemarks: storedSwitch('fighter_remarks'),
+    inCharacter: storedSwitch('in_character'),
     fighterTts: storedSwitch('fighter_tts', true),
     dice,
     arenaStyle,

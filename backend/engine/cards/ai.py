@@ -22,6 +22,7 @@ from backend.engine.cards.seal_breaking import seal_threat
 from backend.engine.cards.seals import lasting_seals
 from backend.engine.cards.stance import will_attack
 from backend.engine.cards.state import DuelAction, FighterInstance, MatchState
+from backend.engine.cards.temperament import Weights
 
 MAX_ACTIONS_PER_TURN = 25
 _BEAM_WIDTH = 5
@@ -29,7 +30,7 @@ _LIKELY_DIE_BONUS = 1
 # The opponent may go elsewhere or remove the fighter by other means.
 _BLOCK_TRUST = 0.7
 
-_STYLE_WEIGHTS: dict[AiStyle, dict[str, float]] = {
+STYLE_WEIGHTS: dict[AiStyle, Weights] = {
     AiStyle.AGGRESSIVE: {
         "my_vit": 1.4,
         "opp_vit": 2.8,
@@ -91,7 +92,7 @@ def _fighter_bonus(keywords: list[str]) -> float:
     return bonus
 
 
-def _hit_cost(fighter: FighterInstance, damage: int, weights: dict[str, float]) -> float:
+def _hit_cost(fighter: FighterInstance, damage: int, weights: Weights) -> float:
     """What ``damage`` to an own fighter is worth, with the rest of the fighter when it falls."""
     if damage < fighter.endurance:
         return damage * weights["my_endurance"]
@@ -104,7 +105,7 @@ def _hit_cost(fighter: FighterInstance, damage: int, weights: dict[str, float]) 
 
 
 def _attack_value(
-    state: MatchState, side: DuelSide, fighter: FighterInstance, weights: dict[str, float]
+    state: MatchState, side: DuelSide, fighter: FighterInstance, weights: Weights
 ) -> float:
     """What the planned attack of ``fighter`` will be worth when the turn ends."""
     if state.active_side is not side or not will_attack(fighter, state.round_number):
@@ -134,7 +135,7 @@ def _attack_value(
 
 
 def _block_value(
-    state: MatchState, side: DuelSide, fighter: FighterInstance, weights: dict[str, float]
+    state: MatchState, side: DuelSide, fighter: FighterInstance, weights: Weights
 ) -> float:
     """What a block saves when the opposite fighter attacks, most of all a fighter's life."""
     rival = state.players[side.other()].paths[fighter.path]
@@ -155,7 +156,7 @@ def _block_value(
     return value * _BLOCK_TRUST
 
 
-def score_state(state: MatchState, side: DuelSide, style: AiStyle) -> float:
+def score_state(state: MatchState, side: DuelSide, weights: Weights) -> float:
     """Evaluate ``state`` from ``side``'s perspective using weighted heuristics."""
     if state.phase is TurnPhase.FINISHED:
         if state.winner is side:
@@ -163,7 +164,7 @@ def score_state(state: MatchState, side: DuelSide, style: AiStyle) -> float:
         if state.winner is side.other():
             return -10000.0
         return 0.0
-    w = _STYLE_WEIGHTS[style]
+    w = weights
     me = state.players[side]
     opp = state.players[side.other()]
 
@@ -201,10 +202,10 @@ def _score_after_action(
     state: MatchState,
     action: DuelAction,
     side: DuelSide,
-    style: AiStyle,
+    weights: Weights,
 ) -> tuple[float, MatchState]:
     nxt = runner.apply_action(state, action)
-    return score_state(nxt, side, style), nxt
+    return score_state(nxt, side, weights), nxt
 
 
 def _master_score(
@@ -212,16 +213,16 @@ def _master_score(
     state: MatchState,
     first_action: DuelAction,
     side: DuelSide,
-    style: AiStyle,
+    weights: Weights,
 ) -> float:
-    base_score, after_first = _score_after_action(runner, state, first_action, side, style)
+    base_score, after_first = _score_after_action(runner, state, first_action, side, weights)
     if after_first.phase is TurnPhase.FINISHED or after_first.active_side is not side:
         return base_score
     follow_ups = runner.legal_actions(after_first)
     candidates = [a for a in follow_ups if a.kind != "reroll_die"][: _BEAM_WIDTH * 3]
     best = base_score
     for follow in candidates:
-        s, _ = _score_after_action(runner, after_first, follow, side, style)
+        s, _ = _score_after_action(runner, after_first, follow, side, weights)
         best = max(best, s)
     return best
 
@@ -241,9 +242,11 @@ def choose_action(
     skill: AiSkill = AiSkill.ADEPT,
     style: AiStyle = AiStyle.AGGRESSIVE,
     runner: DuelRunner | None = None,
+    weights: Weights | None = None,
 ) -> DuelAction:
-    """Choose the next legal action for the active side."""
+    """Choose the next legal action for the active side; ``weights`` replace those of ``style``."""
     engine = runner or DuelRunner()
+    values = weights or STYLE_WEIGHTS[style]
     side = state.active_side
     actions = [a for a in engine.legal_actions(state) if _is_worth_weighing(state, a)]
     if not actions:
@@ -253,7 +256,7 @@ def choose_action(
 
     scored: list[tuple[float, DuelAction, MatchState]] = []
     for action in actions:
-        s, nxt = _score_after_action(engine, state, action, side, style)
+        s, nxt = _score_after_action(engine, state, action, side, values)
         scored.append((s, action, nxt))
     scored.sort(key=lambda item: item[0], reverse=True)
 
@@ -267,7 +270,7 @@ def choose_action(
         best_action = shortlist[0][1]
         best_val = -1e9
         for _, action, _ in shortlist:
-            val = _master_score(engine, state, action, side, style)
+            val = _master_score(engine, state, action, side, values)
             if val > best_val:
                 best_val = val
                 best_action = action
@@ -281,6 +284,7 @@ def run_opponent_turn(
     skill: AiSkill = AiSkill.ADEPT,
     style: AiStyle = AiStyle.AGGRESSIVE,
     runner: DuelRunner | None = None,
+    weights: Weights | None = None,
 ) -> MatchState:
     """Play out the active side's entire turn until control passes or match finishes."""
     engine = runner or DuelRunner()
@@ -289,7 +293,7 @@ def run_opponent_turn(
     for _ in range(MAX_ACTIONS_PER_TURN):
         if current.phase is TurnPhase.FINISHED or current.active_side is not acting_side:
             return current
-        action = choose_action(current, skill=skill, style=style, runner=engine)
+        action = choose_action(current, skill=skill, style=style, runner=engine, weights=weights)
         current = engine.apply_action(current, action)
     if current.phase is not TurnPhase.FINISHED and current.active_side is acting_side:
         current = engine.apply_action(current, DuelAction(kind="end_turn"))
