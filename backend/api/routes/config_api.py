@@ -427,7 +427,7 @@ def _normalize_game_settings(game_settings: Optional[dict]) -> dict:
     if "whisper_model" not in normalized:
         normalized["whisper_model"] = "tiny"
     if "talewyrd_enabled" not in normalized:
-        normalized["talewyrd_enabled"] = False
+        normalized["talewyrd_enabled"] = True
     return normalized
 
 

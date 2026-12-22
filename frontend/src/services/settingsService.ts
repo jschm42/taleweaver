@@ -120,7 +120,7 @@ class SettingsService {
 
   gameForm = ref({
     whisper_model: 'tiny',
-    talewyrd_enabled: false,
+    talewyrd_enabled: true,
   })
 
   ttsForm = ref({

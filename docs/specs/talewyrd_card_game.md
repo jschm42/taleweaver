@@ -2,7 +2,7 @@
 
 > Formerly **Talewyrd**; internal identifiers (`talewyrd_enabled`, `TalewyrdPackage`, module paths) stay unchanged for compatibility.
 
-Status: **K1 (rules core), K2 (portal duel with PixiJS arena, My cards, manual My decks, experimental toggle) and K3 single-card designer/AI generator plus card art generation and `.cardz`/`.deckz` import/export implemented**; remaining K3 (deck generation) and K4 to K6 planned. A side project; it is not part of [ROADMAP.md](../../ROADMAP.md). The out-of-game stages (K1 to K3) ship as an **experimental** feature (off by default under Admin console → Experimental).
+Status: **K1 (rules core), K2 (portal duel with PixiJS arena, My cards, manual My decks, experimental toggle) and K3 single-card designer/AI generator plus card art generation and `.cardz`/`.deckz` import/export implemented**; remaining K3 (deck generation) and K4 to K6 planned. A side project; it is not part of [ROADMAP.md](../../ROADMAP.md). The out-of-game stages (K1 to K3) ship as an **experimental** feature (on by default; can be disabled under Admin console → Experimental).
 
 TaleClash is TaleWeaver's own collectible card and dice game. Players build decks by hand or generate them (with card art in a chosen image style), and later play them against NPCs inside adventures. The first playable stage is a duel in the portal, outside any adventure.
 

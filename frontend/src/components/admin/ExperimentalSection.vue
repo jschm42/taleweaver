@@ -19,7 +19,7 @@ const emit = defineEmits<{
 
 const { draft, isDirty, changedCount, reset } = useDraft(() => ({
   whisper_model: props.gameForm.whisper_model || 'tiny',
-  talewyrd_enabled: Boolean(props.gameForm.talewyrd_enabled),
+  talewyrd_enabled: props.gameForm.talewyrd_enabled ?? true,
 }))
 </script>
 
