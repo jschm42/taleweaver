@@ -329,7 +329,7 @@ async def test_art_prompt_is_written_from_the_card_or_improved(client: AsyncClie
     asked = [call.kwargs["user_prompt"] for call in fake_llm.aexecute_simple_task.await_args_list]
     assert "Gone by dawn." in asked[0]
     assert improved.json()["prompt"] == "A glowing wisp."
-    assert len(asked) == 2 and "Current prompt: a wisp\n" in asked[1]
+    assert len(asked) == 2 and "User input to keep and enhance: a wisp\n" in asked[1]
     assert empty.status_code == 400
 
 

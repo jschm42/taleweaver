@@ -137,7 +137,7 @@ def test_simulation_knows_the_own_cards(raw):
 
     deck, rival, _, rounds = card_workshop._play(games[0])
 
-    assert len(games) == 8
+    assert len(games) == 10
     assert {game.deck_first for game in games} == {True, False}
     assert deck == "Saltfog Smugglers"
     assert rival != deck

@@ -48,7 +48,7 @@ def test_ai_vs_ai_match_and_round_robin_produce_valid_results():
     # Assert
     assert single.rounds >= 1
     assert single.winner in (DuelSide.PLAYER, DuelSide.OPPONENT, None)
-    assert len(summary) == 4
+    assert len(summary) == 5
     total_wins = sum(s.wins for s in summary)
     total_losses = sum(s.losses for s in summary)
     assert total_wins == total_losses

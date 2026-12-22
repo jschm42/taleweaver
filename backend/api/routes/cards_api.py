@@ -159,7 +159,14 @@ async def start_cards_image_generation(
     target_ids = (
         valid_ids
         if payload.overwrite_existing
-        else [cid for cid in valid_ids if not catalog[cid].image_url]
+        else [
+            cid
+            for cid in valid_ids
+            if not (
+                catalog[cid].image_url
+                and (catalog[cid].origin != "base" or catalog[cid].personal_art)
+            )
+        ]
     )
     if not target_ids:
         raise HTTPException(

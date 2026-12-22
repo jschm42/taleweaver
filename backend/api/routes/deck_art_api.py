@@ -234,7 +234,8 @@ async def _run_job_body(
                 continue
             job.current_card_id = card.id
             job.current_card_name = card.name
-            if card.image_url and (not overwrite_existing or card.id in original_art):
+            has_custom_art = bool(card.image_url) and (card.origin != "base" or card.personal_art)
+            if has_custom_art and (not overwrite_existing or card.id in original_art):
                 job.skipped += 1
                 job.results.append(
                     CardArtItemResult(

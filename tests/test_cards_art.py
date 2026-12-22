@@ -258,7 +258,10 @@ async def test_active_duel_refreshes_newly_generated_deck_art(client: AsyncClien
     duel_data = duel_resp.json()
     duel_id = duel_data["id"]
     initial_hand_ids = [card["id"] for card in duel_data["match"]["you"]["hand"]]
-    assert all(card["image_url"] is None for card in duel_data["match"]["you"]["hand"])
+    assert all(
+        not card["image_url"] or card["image_url"].startswith("/card-art/")
+        for card in duel_data["match"]["you"]["hand"]
+    )
 
     counter = {"n": 0}
 
