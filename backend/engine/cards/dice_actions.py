@@ -306,8 +306,9 @@ def _die_strength(die: RolledDie) -> int:
 def _value_for_ability(ability: AbilityBlock, dice: list[RolledDie], die_idx: int) -> Optional[int]:
     """The highest value with which the die fires ``ability``; a star may count as any."""
     die = dice[die_idx]
-    values = range(die.sides, 0, -1) if die.is_star else (die.effective_value(),)
-    for value in values:
+    if not die.is_star:
+        return die.effective_value() if die_matches_ability(ability, die, dice) else None
+    for value in range(die.sides, 0, -1):
         shown = die.model_copy(update={"resolved_value": value})
         if die_matches_ability(ability, shown, [*dice[:die_idx], shown, *dice[die_idx + 1 :]]):
             return value

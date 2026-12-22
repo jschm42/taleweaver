@@ -342,7 +342,7 @@ Project rules that apply (`.claude/rules/`): paths only through `backend.utils.p
 
 Effort S/M/L. K1 to K3 stay outside adventures and are experimental; K4 to K6 bring the game into adventures, only once the portal duel works well.
 
-1. **K1 Rules core (L):** `engine/cards/` with state, turn sequence, effect blocks, deck check, balancing budget, `DuelRunner` and a deterministic AI with three skill levels; a base set (82 cards by now) and a few starter decks. Tests and a simulator (AI vs AI, win rates per deck); no UI yet.
+1. **K1 Rules core (L):** `engine/cards/` with state, turn sequence, effect blocks, deck check, balancing budget, `DuelRunner` and a deterministic AI with three skill levels; a base set (200 cards by now) and five starter decks in both variants. Tests and a simulator (AI vs AI, win rates per deck); no UI yet.
 2. **K2 Portal duel (L):** "My cards" with grid, filters and details, "My decks" in a simple form (build by hand from the base set, check, save), `card_duels` and `/api/duels`, the duel page with deck and opponent choice from "My characters", `CardDuelBoard.vue`, opponent lines, statistics, experimental badge and server switch.
 3. **K3 Generate and design decks (L):** own cards in "My cards" (duplicate, edit, generate single cards, `.cardz` import and export), deck generation with the small model, card art in a chosen style as a background job, `.deckz` export and import.
 4. **K4 Matches in adventures (L):** item types `CARD` / `CARD_PACK` / `DIE`, card binder, `card_player` block, `/card_challenge`, `CardMatchManager` around the `DuelRunner`, in-game dialog with the same board, result card, stakes, checkpoints.

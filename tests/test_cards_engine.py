@@ -53,9 +53,9 @@ def _quick_match(seed: int = 123):
     return runner, state
 
 
-def test_base_set_has_75_cards_and_all_starters_are_valid():
+def test_base_set_has_200_cards_and_all_starters_are_valid():
     # Arrange & Act
-    assert len(BASE_SET_CARDS) == 82
+    assert len(BASE_SET_CARDS) == 200
     for card in BASE_SET_CARDS.values():
         assert card.rules_text == render_rules_text(card)
         budget = evaluate_card_budget(card)
@@ -66,6 +66,7 @@ def test_base_set_has_75_cards_and_all_starters_are_valid():
         # Assert
         assert result.valid, f"{deck.id} invalid: {result.errors}"
         assert result.warnings == [], f"{deck.id} warnings: {result.warnings}"
+        assert all(entry.count == 1 for entry in deck.cards), f"{deck.id} has duplicate cards"
 
 
 def test_deck_validation_rejects_bad_counts_and_legendaries():
@@ -606,3 +607,27 @@ def test_only_dice_that_meet_the_condition_may_fire_an_ability():
     assert fits == [(0, 0, None), (2, 1, None), (3, 0, 6), (3, 1, 3), (3, 2, 5)]
     for action in offers:
         runner.apply_action(state, action)
+
+
+def test_non_star_die_bonus_is_not_double_counted_for_abilities():
+    # Arrange: raw 2 with bonus 1 has effective value 3, which must NOT satisfy die_min=4
+    runner, state, *_ = _board_with("BONE_GAMBLER")
+    state.card_catalog["BONE_GAMBLER"].abilities = [
+        AbilityBlock(
+            trigger="ON_DIE_ASSIGNED",
+            effect="EMBER",
+            target="SELF",
+            amount=1,
+            die_min=4,
+        )
+    ]
+    player = state.players[DuelSide.PLAYER]
+    player.rolled_dice = [
+        RolledDie(die_id="d1", name="D6", sides=6, raw_value=2, resolved_value=2, bonus=1)
+    ]
+
+    # Act
+    offers = [a for a in runner.legal_actions(state) if a.kind == "assign_die_ability"]
+
+    # Assert
+    assert offers == []

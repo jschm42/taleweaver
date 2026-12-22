@@ -71,10 +71,10 @@ async def test_cards_decks_duels_lifecycle_and_owner_isolation(
     user_headers = await _auth_headers("tw_owner_player")
     other_headers = await _auth_headers("tw_other_player")
 
-    # 1. Cards list contains the 82 base cards
+    # 1. Cards list contains the 200 base cards
     cards_resp = await client.get("/api/cards", headers=user_headers)
     assert cards_resp.status_code == 200
-    assert len(cards_resp.json()["cards"]) == 82
+    assert len(cards_resp.json()["cards"]) == 200
 
     # 2. Clone starter deck & validate
     clone_resp = await client.post(
