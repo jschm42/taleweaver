@@ -53,7 +53,7 @@ function resetAll(): void {
   <div class="space-y-6">
     <PageHeader
       title="Card sources"
-      description="Where players browse Talewyrd cards and decks, and the server-wide age rating policy."
+      description="Where players browse TaleClash cards and decks, and the server-wide age rating policy."
     />
 
     <p v-if="loadError" class="wb-body text-wb-danger-text" role="alert">{{ loadError }}</p>

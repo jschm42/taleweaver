@@ -121,12 +121,12 @@ function itemClass(active: boolean): string {
           v-if="props.isTalewyrdEnabled"
           :aria-current="props.activeSection === 'talewyrd' ? 'page' : undefined"
           :class="[itemClass(props.activeSection === 'talewyrd'), isCollapsed ? 'lg:justify-center lg:px-0' : '']"
-          :title="isCollapsed ? 'Talewyrd (Experimental)' : undefined"
+          :title="isCollapsed ? 'TaleClash (Experimental)' : undefined"
           @click="selectSection('talewyrd')"
         >
           <i class="ra ra-spades-card text-lg w-5 text-center"></i>
           <span class="font-fantasy font-bold text-[15px] tracking-wider flex items-center gap-2" :class="isCollapsed ? 'lg:hidden' : ''">
-            Talewyrd
+            TaleClash
             <span class="text-[10px] font-sans font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-300/30">Exp</span>
           </span>
         </button>

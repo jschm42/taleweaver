@@ -21,7 +21,7 @@ import ExperimentalNotice from '@/components/cards/ExperimentalNotice.vue'
 
 /** "My arenas": the player's own arenas, and the default arenas of the server to import. */
 const NAV: WorkbenchNavGroup[] = [
-  { title: 'Talewyrd', items: [{ id: 'arenas', label: 'My arenas', icon: Swords }] },
+  { title: 'TaleClash', items: [{ id: 'arenas', label: 'My arenas', icon: Swords }] },
 ]
 const GRID = 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3'
 
@@ -75,7 +75,7 @@ watch(() => configState.isTalewyrdEnabled, load, { immediate: true })
 <template>
   <WorkbenchShell
     title="My arenas"
-    subtitle="Talewyrd arenas"
+    subtitle="TaleClash arenas"
     back-label="Back to the portal"
     wide
     @back="router.push({ name: 'portal' })"
@@ -99,8 +99,8 @@ watch(() => configState.isTalewyrdEnabled, load, { immediate: true })
       <UiEmptyState
         v-if="!configState.isTalewyrdEnabled"
         :icon="ShieldAlert"
-        title="Talewyrd is disabled"
-        description="An administrator can enable Talewyrd under Admin console → Experimental."
+        title="TaleClash is disabled"
+        description="An administrator can enable TaleClash under Admin console → Experimental."
       />
 
       <div v-else-if="loading" class="flex justify-center py-12"><UiSpinner /></div>

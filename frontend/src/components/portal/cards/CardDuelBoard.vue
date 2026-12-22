@@ -291,7 +291,7 @@ async function concede(): Promise<void> {
   if (isFinished.value || props.busy) return
   const ok = await confirm({
     title: 'Concede duel',
-    message: 'Forfeit this Talewyrd duel? It will count as a loss.',
+    message: 'Forfeit this TaleClash duel? It will count as a loss.',
     confirmLabel: 'Concede',
     danger: true,
   })

@@ -37,7 +37,7 @@ async def require_talewyrd_enabled(db: AsyncSession = Depends(get_db)) -> None:
     if not is_talewyrd_enabled(server.game_settings):
         raise HTTPException(
             status_code=403,
-            detail="Talewyrd is currently disabled in server settings.",
+            detail="TaleClash is currently disabled in server settings.",
         )
 
 

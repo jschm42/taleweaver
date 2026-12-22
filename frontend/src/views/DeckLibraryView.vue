@@ -186,7 +186,7 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
 <template>
   <WorkbenchShell
     title="My decks"
-    subtitle="Talewyrd deck builder"
+    subtitle="TaleClash deck builder"
     back-label="Back to the portal"
     :page-key="props.deckId || OVERVIEW"
     wide
@@ -199,7 +199,7 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
     <div class="space-y-6">
       <PageHeader
         :title="currentDeck ? currentDeck.name : 'My decks'"
-        description="Build Talewyrd decks from the Core set, check deck legality, and track duel records."
+        description="Build TaleClash decks from the Core set, check deck legality, and track duel records."
       >
         <template #actions>
           <UiButton variant="secondary" :icon="LayoutGrid" @click="router.push({ name: 'cards' })">
@@ -236,8 +236,8 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
       <UiEmptyState
         v-if="!configState.isTalewyrdEnabled"
         :icon="ShieldAlert"
-        title="Talewyrd is disabled"
-        description="An administrator can enable Talewyrd under Admin console → Experimental."
+        title="TaleClash is disabled"
+        description="An administrator can enable TaleClash under Admin console → Experimental."
       />
 
       <div v-else-if="loading" class="flex justify-center py-12">

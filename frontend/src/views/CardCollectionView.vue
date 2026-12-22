@@ -286,7 +286,7 @@ watch(
 <template>
   <WorkbenchShell
     title="My cards"
-    subtitle="Talewyrd collection"
+    subtitle="TaleClash collection"
     back-label="Back to the portal"
     page-key="cards"
     @back="router.push({ name: 'portal' })"
@@ -294,7 +294,7 @@ watch(
     <div class="space-y-6">
       <PageHeader
         title="My cards"
-        description="Browse the Talewyrd Core base set, design your own cards and see which decks use each card."
+        description="Browse the TaleClash Core base set, design your own cards and see which decks use each card."
       >
         <template #actions>
           <UiButton
@@ -337,8 +337,8 @@ watch(
       <UiEmptyState
         v-if="!configState.isTalewyrdEnabled"
         :icon="LayoutGrid"
-        title="Talewyrd is disabled"
-        description="An administrator can enable Talewyrd under Admin console → Experimental."
+        title="TaleClash is disabled"
+        description="An administrator can enable TaleClash under Admin console → Experimental."
       />
 
       <template v-else>

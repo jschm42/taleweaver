@@ -118,7 +118,7 @@ watch(() => props.deckId, lobby.preselectDeck)
   <div class="mx-auto w-full max-w-6xl space-y-5">
     <header class="flex flex-wrap items-center gap-3">
       <div class="min-w-64 flex-1">
-        <h2 class="font-fantasy text-2xl font-bold text-white sm:text-3xl">Talewyrd</h2>
+        <h2 class="font-fantasy text-2xl font-bold text-white sm:text-3xl">TaleClash</h2>
         <p class="text-sm text-slate-400">Duel your characters with cards and dice.</p>
       </div>
       <button
@@ -151,13 +151,13 @@ watch(() => props.deckId, lobby.preselectDeck)
       <FlaskConical class="mt-0.5 h-5 w-5 shrink-0 text-amber-300" aria-hidden="true" />
       <p class="leading-relaxed">
         <strong class="font-semibold text-amber-200">Experimental game:</strong>
-        Rules, cards, and deck formats may still change, and saved duels may be reset. Talewyrd is
+        Rules, cards, and deck formats may still change, and saved duels may be reset. TaleClash is
         planned to be integrated directly into TaleWeaver adventures later, including collectible
         card loot.
       </p>
     </aside>
 
-    <div class="flex gap-1 rounded-2xl border border-white/10 bg-white/[0.03] p-1" role="tablist" aria-label="Talewyrd">
+    <div class="flex gap-1 rounded-2xl border border-white/10 bg-white/[0.03] p-1" role="tablist" aria-label="TaleClash">
       <button
         v-for="entry in tabs"
         :key="entry.id"
@@ -175,10 +175,10 @@ watch(() => props.deckId, lobby.preselectDeck)
       </button>
     </div>
 
-    <p v-if="!loaded && loading" class="py-24 text-center text-sm text-slate-400">Loading Talewyrd...</p>
+    <p v-if="!loaded && loading" class="py-24 text-center text-sm text-slate-400">Loading TaleClash...</p>
 
     <div v-else-if="!loaded" class="space-y-4 py-24 text-center">
-      <p class="text-sm text-slate-300">Talewyrd could not be loaded.</p>
+      <p class="text-sm text-slate-300">TaleClash could not be loaded.</p>
       <button
         type="button"
         class="rounded-xl bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-amber-300"

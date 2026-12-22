@@ -365,7 +365,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="relative w-full h-full min-h-[360px]">
-    <div ref="host" class="absolute inset-0" aria-label="Talewyrd PixiJS Arena" role="img" />
+    <div ref="host" class="absolute inset-0" aria-label="TaleClash PixiJS Arena" role="img" />
     <template v-if="diceBoxes">
       <div class="absolute pointer-events-none" :style="boxStyle(diceBoxes.opponent)">
         <slot name="opponent-dice" :width="diceBoxes.opponent.w" :height="diceBoxes.opponent.h" :rolling="rolling.opponent" />

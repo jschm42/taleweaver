@@ -35,7 +35,7 @@ const { draft, isDirty, changedCount, reset } = useDraft(() => ({
       permanent. Enable them only if you want to preview work in progress.
     </UiNotice>
 
-    <UiCard title="Talewyrd card and dice game">
+    <UiCard title="TaleClash card and dice game">
       <template #actions>
         <UiBadge tone="warn">Experimental</UiBadge>
       </template>
@@ -43,13 +43,13 @@ const { draft, isDirty, changedCount, reset } = useDraft(() => ({
         <p class="wb-body text-wb-muted">
           Standalone portal duels against characters from &ldquo;My characters&rdquo;, plus the
           &ldquo;My cards&rdquo; collection and &ldquo;My decks&rdquo; builder. Turning this off
-          hides Talewyrd from all players and blocks its API endpoints.
+          hides TaleClash from all players and blocks its API endpoints.
         </p>
         <UiField
-          label="Enable Talewyrd in the portal"
+          label="Enable TaleClash in the portal"
           hint="Saved decks and duels remain in the database when switched off."
         >
-          <UiToggle v-model="draft.talewyrd_enabled" label="Enable Talewyrd" />
+          <UiToggle v-model="draft.talewyrd_enabled" label="Enable TaleClash" />
         </UiField>
       </div>
     </UiCard>

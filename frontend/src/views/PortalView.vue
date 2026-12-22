@@ -501,7 +501,7 @@ onUnmounted(() => {
         <template v-if="activeSection === 'talewyrd'">
           <TalewyrdLobby v-if="configState.isTalewyrdEnabled" :deck-id="duelDeckId" />
           <p v-else-if="configState.isLoaded" class="py-24 text-center text-sm text-slate-400">
-            Talewyrd is switched off on this server.
+            TaleClash is switched off on this server.
           </p>
         </template>
 

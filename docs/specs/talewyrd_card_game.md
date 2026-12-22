@@ -1,13 +1,15 @@
-# Talewyrd: Card and Dice Game
+# TaleClash: Card and Dice Game
+
+> Formerly **Talewyrd**; internal identifiers (`talewyrd_enabled`, `TalewyrdPackage`, module paths) stay unchanged for compatibility.
 
 Status: **K1 (rules core), K2 (portal duel with PixiJS arena, My cards, manual My decks, experimental toggle) and K3 single-card designer/AI generator plus card art generation and `.cardz`/`.deckz` import/export implemented**; remaining K3 (deck generation) and K4 to K6 planned. A side project; it is not part of [ROADMAP.md](../../ROADMAP.md). The out-of-game stages (K1 to K3) ship as an **experimental** feature (off by default under Admin console → Experimental).
 
-Talewyrd is TaleWeaver's own collectible card and dice game. Players build decks by hand or generate them (with card art in a chosen image style), and later play them against NPCs inside adventures. The first playable stage is a duel in the portal, outside any adventure.
+TaleClash is TaleWeaver's own collectible card and dice game. Players build decks by hand or generate them (with card art in a chosen image style), and later play them against NPCs inside adventures. The first playable stage is a duel in the portal, outside any adventure.
 
 - **Core idea:** the card gives the base values and abilities, the die gives the variable part. Dice are also the action budget of a turn.
-- **Original game:** Talewyrd takes no names, card texts, terms, symbols or designs from existing trading card games. Resources, card kinds, keywords and the board (three paths instead of free attacks) are its own.
+- **Original game:** TaleClash takes no names, card texts, terms, symbols or designs from existing trading card games. Resources, card kinds, keywords and the board (three paths instead of free attacks) are its own.
 - **Deterministic:** rules, effects and the AI opponent run in the engine without an LLM. The LLM only writes card ideas, opponent lines and, in adventures, the narration after a match. As an option for a duel, it may also choose between turns the AI has worked out ("Opponent plays in character", section 6); it never makes up a move.
-- **Name:** Talewyrd = tale + wyrd (Old English for fate). An exact-name web search (Dec 2026) found no game or trademark; a proper trademark check is still open.
+- **Name:** TaleClash (renamed from Talewyrd). A proper trademark check is still open.
 
 ## 1. Rules (draft)
 

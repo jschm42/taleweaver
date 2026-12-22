@@ -195,7 +195,7 @@ export function useDuelLobby(): DuelLobby {
       keepValidChoices()
       loaded.value = true
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Failed to load Talewyrd.')
+      toast.error(err instanceof Error ? err.message : 'Failed to load TaleClash.')
     } finally {
       loading.value = false
     }

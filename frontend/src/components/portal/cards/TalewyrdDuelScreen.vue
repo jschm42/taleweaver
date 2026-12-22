@@ -124,12 +124,12 @@ onBeforeUnmount(() => {
       :data-skin="skin"
       role="dialog"
       aria-modal="true"
-      aria-label="Talewyrd duel"
+      aria-label="TaleClash duel"
       @pointerdown.passive="audioService.unlock()"
     >
       <header class="tw-combat-header relative flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 sm:px-6">
         <h2 class="tw-combat-title flex items-center gap-2 text-sm font-black sm:text-base">
-          <Sparkles class="h-4 w-4" aria-hidden="true" /> Talewyrd
+          <Sparkles class="h-4 w-4" aria-hidden="true" /> TaleClash
         </h2>
         <span class="tw-combat-pill">
           <span class="opacity-70">Round</span>

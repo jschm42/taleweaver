@@ -145,7 +145,7 @@ class CardDraftSchema(BaseModel):
 
 
 CARD_SYSTEM_PROMPT = (
-    "You design original single cards for Talewyrd, a fantasy card and dice game.\n"
+    "You design original single cards for TaleClash, a fantasy card and dice game.\n"
     "Keep every requirement stated by the player; invent fitting details for the rest.\n"
     "Allowed card kinds: FIGHTER (stays on a path with might and endurance), "
     "TRICK (one-off effect, might=0, endurance=0), SEAL (persists for duration turns or "
@@ -196,7 +196,7 @@ CARD_SYSTEM_PROMPT = (
 )
 
 CARD_IDEA_SYSTEM_PROMPT = (
-    "You help players brainstorm a single card for Talewyrd, a fantasy card and dice game. "
+    "You help players brainstorm a single card for TaleClash, a fantasy card and dice game. "
     "Respond with ONLY the card concept in 1-3 short sentences describing its theme, role, "
     "dice/ability hook, and visual mood. No headings, no lists, no quotes."
 )
@@ -242,7 +242,7 @@ def build_card_idea_prompt(
     task = (
         f"Improve and enrich this card idea:\n{body}"
         if body
-        else "Invent one original, flavorful Talewyrd card idea."
+        else "Invent one original, flavorful TaleClash card idea."
     )
     if not hints:
         return task
