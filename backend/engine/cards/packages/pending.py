@@ -32,10 +32,12 @@ def _file(user_id: str, import_id: str) -> Optional[tuple[str, str]]:
     if not _IMPORT_ID.fullmatch(import_id):
         return None
     folder = _folder(user_id)
-    for origin, suffix in _SUFFIXES.items():
-        path = assert_within_data_dir(os.path.join(folder, import_id + suffix))
-        if os.path.isfile(path) and os.path.getmtime(path) >= time.time() - MAX_AGE_SECONDS:
-            return path, origin
+    wanted = {import_id + suffix: origin for origin, suffix in _SUFFIXES.items()}
+    limit = time.time() - MAX_AGE_SECONDS
+    for entry in os.scandir(folder):
+        origin = wanted.get(entry.name)
+        if origin is not None and entry.is_file() and entry.stat().st_mtime >= limit:
+            return entry.path, origin
     return None
 
 

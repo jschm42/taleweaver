@@ -265,7 +265,7 @@ async def test_admin_saves_sources_and_the_csp_allows_them(auth_client: AsyncCli
     assert saved.status_code == 200, saved.text
     assert loaded["builtin"]["url"] == BASE
     assert loaded["sources"][0]["url"] == "https://raw.githubusercontent.com/club/cards/main"
-    assert "https://cards.example.org" in origins
+    assert any(origin == "https://cards.example.org" for origin in origins)
     bad = await auth_client.put(ADMIN, json={**payload, "default_source_id": "server:gone"})
     assert bad.status_code == 422
 
