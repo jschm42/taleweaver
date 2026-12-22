@@ -25,3 +25,5 @@ class UserCharacter(Base, TimestampMixin):
     sheet: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     # Last image style used for the portrait: a catalog id or a free description.
     image_style: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    # Optional saved favourite Talewyrd deck id for portal duels.
+    favorite_deck_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)

@@ -236,6 +236,12 @@ def read_age_rating_policy(raw_library_settings: Optional[dict[str, Any]]) -> tu
     return max_rating, allow_unrated
 
 
+def read_age_rating_enforcement(raw_library_settings: Optional[dict[str, Any]]) -> bool:
+    """Return True when the server's age rating policy also hides already-imported content."""
+    data = raw_library_settings if isinstance(raw_library_settings, dict) else {}
+    return bool(data.get("enforce_age_rating_everywhere", False))
+
+
 async def enforce_manifest_age_rating(db: AsyncSession, payload: dict[str, Any]) -> None:
     """Validate a manifest payload against the server's configured age rating policy."""
     server = await read_server_settings(db)

@@ -120,6 +120,7 @@ class SettingsService {
 
   gameForm = ref({
     whisper_model: 'tiny',
+    talewyrd_enabled: false,
   })
 
   ttsForm = ref({
@@ -176,7 +177,9 @@ class SettingsService {
       // Hydrate form data
       if (data.llm_settings) this.llmForm.value = { ...data.llm_settings as any }
       if (data.t2i_settings) this.t2iForm.value = { ...data.t2i_settings as any }
-      if (data.game_settings) this.gameForm.value = { ...data.game_settings as any }
+      if (data.game_settings) {
+        this.gameForm.value = { ...this.gameForm.value, ...(data.game_settings as any) }
+      }
 
       // Hydrate admin-managed catalogs used by the styles/tones sections.
       catalogService.hydrateCatalogs(data)

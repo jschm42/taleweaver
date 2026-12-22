@@ -22,7 +22,7 @@ from backend.engine.music.catalog import (
     clean_text,
     normalize_situations,
 )
-from backend.engine.music.uploads import remove_upload, signed_file_url
+from backend.engine.music.uploads import quota_bytes, remove_upload, signed_file_url
 from backend.models.user_music import UserMusicPlaylist, UserMusicProfile, UserMusicTrack
 
 
@@ -113,6 +113,17 @@ def apply_track_fields(track: UserMusicTrack, data: dict[str, Any]) -> None:
 async def ensure_track_room(db: AsyncSession, user_id: str) -> None:
     if await count_rows(db, UserMusicTrack, user_id) >= MAX_TRACKS:
         raise MusicInputError(f"Your music library holds at most {MAX_TRACKS} tracks.")
+
+
+async def ensure_upload_room(db: AsyncSession, user_id: str, size: int) -> None:
+    """Raises when a file of ``size`` bytes does not fit into the player's upload space."""
+    used = await db.scalar(
+        select(func.coalesce(func.sum(UserMusicTrack.file_size), 0)).where(
+            UserMusicTrack.user_id == user_id
+        )
+    )
+    if int(used or 0) + size > quota_bytes():
+        raise MusicInputError("Your upload space is full. Delete uploaded tracks first.")
 
 
 async def create_track(db: AsyncSession, user_id: str, data: dict[str, Any]) -> UserMusicTrack:

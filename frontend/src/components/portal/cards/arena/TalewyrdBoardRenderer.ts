@@ -1,0 +1,457 @@
+import {
+  Application,
+  Assets,
+  Container,
+  Graphics,
+  Text,
+  type FederatedPointerEvent,
+} from 'pixi.js'
+import { ArenaEffects, type Point } from '@/components/game/combat/arena/effects'
+import { ImpactEffects } from '@/components/game/combat/arena/impactFx'
+import { ARENA_FONT, COLORS } from '@/components/game/combat/arena/palette'
+import { easeOutBack, Tweener } from '@/components/game/combat/arena/tween'
+import type { DuelSide } from '@/types/cards'
+import { boardLayout, type BoardLayout, type CenteredBox, type Size } from './boardLayout'
+import { TalewyrdCornerPortrait } from './TalewyrdCornerPortrait'
+import { TalewyrdDiceOverlay } from './TalewyrdDiceOverlay'
+import { TalewyrdFighterCard } from './TalewyrdFighterCard'
+import { TalewyrdHeroCrest } from './TalewyrdHeroCrest'
+import type { TalewyrdBoardSnapshot, TalewyrdFighterData } from './types'
+
+const PATH_NAMES = ['LEFT', 'MIDDLE', 'RIGHT']
+const NUM_PATHS = 3
+
+function slotKey(side: DuelSide, path: number): string {
+  return `${side}:${path}`
+}
+
+/** Owns the PixiJS v8 tabletop canvas for Talewyrd: crests, 3x2 path slots, fighter cards, FX. */
+export class TalewyrdBoardRenderer {
+  readonly app = new Application()
+  readonly stage = new Container()
+  tween!: Tweener
+  effects!: ArenaEffects
+  impact!: ImpactEffects
+  diceOverlay!: TalewyrdDiceOverlay
+  calm = false
+
+  onPathClick: ((side: DuelSide, path: number) => void) | null = null
+  onHover: ((fighter: TalewyrdFighterData | null, event: MouseEvent | null) => void) | null = null
+  onInspect: ((fighter: TalewyrdFighterData) => void) | null = null
+  /** Reports the widget positions after every layout, for HTML placed on the board. */
+  onLayout: ((layout: BoardLayout) => void) | null = null
+
+  private readonly preventContextMenu = (e: MouseEvent): void => {
+    e.preventDefault()
+  }
+  private readonly portraitLayer = new Container()
+  private readonly slotLayer = new Container()
+  private readonly heroLayer = new Container()
+  private readonly cardLayer = new Container({ sortableChildren: true })
+  private readonly fxLayer = new Container()
+  private readonly cards = new Map<string, TalewyrdFighterCard>()
+  private readonly pedestals = new Map<string, Graphics>()
+  private readonly laneLabels: Text[] = []
+  private playerPortrait: TalewyrdCornerPortrait | null = null
+  private opponentPortrait: TalewyrdCornerPortrait | null = null
+  private playerCrest: TalewyrdHeroCrest | null = null
+  private opponentCrest: TalewyrdHeroCrest | null = null
+  private snapshot: TalewyrdBoardSnapshot | null = null
+  private resizeObserver: ResizeObserver | null = null
+  private initPromise: Promise<boolean> | null = null
+  private phase = 0
+  private ready = false
+  private destroyed = false
+
+  init(host: HTMLElement, font: string): Promise<boolean> {
+    this.initPromise = this.doInit(host, font)
+    return this.initPromise
+  }
+
+  private async doInit(host: HTMLElement, font: string): Promise<boolean> {
+    // TaleWeaver's CSP forbids blob: workers, so load images via main-thread <img>.
+    Assets.setPreferences({
+      preferWorkers: false,
+      preferCreateImageBitmap: false,
+      crossOrigin: 'anonymous',
+    })
+    try {
+      await document.fonts?.load(`18px "${font}"`)
+    } catch {
+      // Fallback font is fine.
+    }
+    await this.app.init({
+      resizeTo: host,
+      backgroundAlpha: 0,
+      antialias: true,
+      // With Pixi's clean-up of unused GPU data, the tab crashed (Chrome, Edge) about a minute after the
+      // window was resized. A duel is short, and destroy() frees everything.
+      gcActive: false,
+      autoDensity: true,
+      resolution: Math.min(2, window.devicePixelRatio || 1),
+      eventFeatures: {
+        move: true,
+        globalMove: false,
+        click: true,
+        wheel: false,
+      },
+    })
+    if (this.destroyed) {
+      this.app.destroy({ removeView: true, releaseGlobalResources: true }, { children: true })
+      return false
+    }
+    host.appendChild(this.app.canvas)
+    this.app.canvas.addEventListener('contextmenu', this.preventContextMenu)
+    this.resizeObserver = new ResizeObserver(() => this.app.queueResize())
+    this.resizeObserver.observe(host)
+
+    // Decorative layers skip hit testing so clicks always reach cards & pedestals.
+    this.portraitLayer.eventMode = 'none'
+    this.portraitLayer.interactiveChildren = false
+    this.heroLayer.eventMode = 'none'
+    this.heroLayer.interactiveChildren = false
+    this.fxLayer.eventMode = 'none'
+    this.fxLayer.interactiveChildren = false
+
+    this.tween = new Tweener(this.app.ticker)
+    this.effects = new ArenaEffects(this.fxLayer, this.tween)
+    this.impact = new ImpactEffects(this.fxLayer, this.tween)
+    this.diceOverlay = new TalewyrdDiceOverlay(this.tween)
+
+    this.stage.addChild(
+      this.portraitLayer,
+      this.slotLayer,
+      this.heroLayer,
+      this.cardLayer,
+      this.fxLayer,
+      this.diceOverlay,
+    )
+    this.app.stage.addChild(this.stage)
+    this.initPedestals()
+    this.app.renderer.on('resize', () => {
+      // Running tweens aim at positions of the old size.
+      this.tween.finishAll()
+      this.relayout(false)
+    })
+    this.app.ticker.add((ticker) => {
+      this.phase += ticker.deltaMS / 280
+      this.cards.forEach((card) => card.pulse(this.phase))
+    })
+    this.ready = true
+    if (this.snapshot) this.sync(this.snapshot, true)
+    return true
+  }
+
+  get width(): number {
+    return this.ready ? this.app.screen.width : 0
+  }
+
+  get height(): number {
+    return this.ready ? this.app.screen.height : 0
+  }
+
+  center(): Point {
+    return { x: this.width * 0.5, y: this.height * 0.5 }
+  }
+
+  slotCenter(side: DuelSide, path: number): Point {
+    const { columns, rows } = this.layout()
+    return { x: columns[path], y: rows[side] }
+  }
+
+  /** Where a side's dice lie; spent ones fly off from here. */
+  diceCenter(side: DuelSide): Point {
+    const { x, y } = this.layout().dice[side]
+    return { x, y }
+  }
+
+  sealColumn(side: DuelSide): CenteredBox {
+    return this.layout().seals[side]
+  }
+
+  heroCenter(side: DuelSide): Point {
+    const { x, y } = this.layout().crest[side]
+    return { x, y }
+  }
+
+  portraitSpeechAnchor(side: DuelSide): Point {
+    const { w: pw, h: ph } = this.layout().portrait
+    if (side === 'opponent') {
+      return {
+        x: pw + 96,
+        y: Math.max(76, Math.min(130, ph * 0.45)),
+      }
+    }
+    return { x: Math.min(this.width - 150, pw + 96), y: this.height - Math.max(96, ph * 0.45) }
+  }
+
+  portrait(side: DuelSide): TalewyrdCornerPortrait | null {
+    return side === 'opponent' ? this.opponentPortrait : this.playerPortrait
+  }
+
+  fighterCard(side: DuelSide, path: number): TalewyrdFighterCard | undefined {
+    return this.cards.get(slotKey(side, path))
+  }
+
+  heroCrest(side: DuelSide): TalewyrdHeroCrest | null {
+    return side === 'opponent' ? this.opponentCrest : this.playerCrest
+  }
+
+  sync(snapshot: TalewyrdBoardSnapshot, snapDisplayed: boolean): void {
+    this.snapshot = snapshot
+    if (!this.ready) return
+    const { portrait: pSz, crest } = this.layout()
+    if (!this.opponentPortrait) {
+      this.opponentPortrait = new TalewyrdCornerPortrait('top-left', pSz.w, pSz.h, COLORS.enemy)
+      this.portraitLayer.addChild(this.opponentPortrait)
+    }
+    this.opponentPortrait.setPortrait(snapshot.opponentHero.portraitUrl)
+    if (!this.playerPortrait) {
+      this.playerPortrait = new TalewyrdCornerPortrait('bottom-left', pSz.w, pSz.h, COLORS.player)
+      this.portraitLayer.addChild(this.playerPortrait)
+    }
+    this.playerPortrait.setPortrait(snapshot.playerHero.portraitUrl)
+
+    if (!this.opponentCrest) {
+      this.opponentCrest = new TalewyrdHeroCrest(snapshot.opponentHero, crest.opponent.w, crest.opponent.h)
+      this.heroLayer.addChild(this.opponentCrest)
+    } else {
+      this.opponentCrest.setData(snapshot.opponentHero, snapDisplayed)
+    }
+    if (!this.playerCrest) {
+      this.playerCrest = new TalewyrdHeroCrest(snapshot.playerHero, crest.player.w, crest.player.h)
+      this.heroLayer.addChild(this.playerCrest)
+    } else {
+      this.playerCrest.setData(snapshot.playerHero, snapDisplayed)
+    }
+
+    const activeKeys = new Set<string>()
+    for (const side of ['opponent', 'player'] as DuelSide[]) {
+      const list = side === 'opponent' ? snapshot.opponentPaths : snapshot.playerPaths
+      for (let path = 0; path < NUM_PATHS; path += 1) {
+        const data = list[path]
+        const key = slotKey(side, path)
+        if (!data) continue
+        activeKeys.add(key)
+        const existing = this.cards.get(key)
+        if (existing) {
+          existing.setData(data, snapDisplayed)
+        } else {
+          this.cards.set(key, this.createCard(data))
+        }
+      }
+    }
+    for (const [key, card] of this.cards) {
+      if (!activeKeys.has(key)) {
+        card.destroy({ children: true })
+        this.cards.delete(key)
+      }
+    }
+    this.relayout(true)
+  }
+
+  async spawnFighter(data: TalewyrdFighterData): Promise<void> {
+    if (!this.ready) return
+    const key = slotKey(data.side, data.path)
+    const old = this.cards.get(key)
+    if (old) {
+      old.destroy({ children: true })
+      this.cards.delete(key)
+    }
+    const card = this.createCard(data)
+    this.cards.set(key, card)
+    const sz = this.cardSize()
+    card.resize(sz.w, sz.h)
+    const target = this.slotCenter(data.side, data.path)
+    card.home = { x: target.x, y: target.y, scale: 1, alpha: 1 }
+    card.position.set(target.x, data.side === 'player' ? this.height + sz.h : -sz.h)
+    card.alpha = 0
+    card.scale.set(0.8)
+    await Promise.all([
+      this.tween.to(card, { x: target.x, y: target.y, alpha: 1 }, 320, easeOutBack),
+      this.tween.to(card.scale, { x: 1, y: 1 }, 320, easeOutBack),
+    ])
+  }
+
+  removeFighter(side: DuelSide, path: number): void {
+    const key = slotKey(side, path)
+    const card = this.cards.get(key)
+    if (!card) return
+    card.destroy({ children: true })
+    this.cards.delete(key)
+  }
+
+  async flash(color: number, strength = 0.35): Promise<void> {
+    if (this.calm) return
+    await this.impact.screenFlash(this.width, this.height, color, strength)
+  }
+
+  async quake(strength = 10): Promise<void> {
+    if (this.calm) return
+    await this.effects.shake(this.stage, strength)
+  }
+
+  hitStop(ms: number): void {
+    if (!this.calm) this.tween.freeze(ms)
+  }
+
+  async playIntro(): Promise<void> {
+    if (!this.ready || this.calm) return
+    await this.effects.banner(this.center(), 'DUEL!', COLORS.gold, 380, 56, this.width)
+  }
+
+  destroy(): void {
+    this.destroyed = true
+    this.resizeObserver?.disconnect()
+    this.resizeObserver = null
+
+    if (!this.ready) {
+      // Wait for in-flight init() to settle; doInit() destroys cleanly when destroyed === true.
+      void this.initPromise
+      return
+    }
+    this.ready = false
+    this.app.canvas?.removeEventListener('contextmenu', this.preventContextMenu)
+    this.tween.destroy()
+    try {
+      this.app.ticker?.stop()
+    } catch {
+      // Ignore if renderer already stopped.
+    }
+    // Never pass texture:true on stage destroy so Assets-cached textures survive across duels.
+    this.app.destroy({ removeView: true, releaseGlobalResources: true }, { children: true })
+    this.cards.clear()
+  }
+
+  private initPedestals(): void {
+    for (const side of ['opponent', 'player'] as DuelSide[]) {
+      for (let path = 0; path < NUM_PATHS; path += 1) {
+        const g = new Graphics()
+        g.eventMode = side === 'player' ? 'static' : 'none'
+        g.cursor = side === 'player' ? 'pointer' : 'default'
+        if (side === 'player') {
+          g.on('pointertap', (e: FederatedPointerEvent) => {
+            if (e.button === 0) this.onPathClick?.('player', path)
+          })
+        }
+        this.pedestals.set(slotKey(side, path), g)
+        this.slotLayer.addChild(g)
+      }
+    }
+    for (const name of PATH_NAMES) {
+      const label = new Text({
+        text: name,
+        style: {
+          fontFamily: ARENA_FONT,
+          fontSize: 10,
+          fill: COLORS.passive,
+          letterSpacing: 2,
+          padding: 2,
+        },
+      })
+      label.anchor.set(0.5)
+      label.eventMode = 'none'
+      this.laneLabels.push(label)
+      this.slotLayer.addChild(label)
+    }
+  }
+
+  private createCard(data: TalewyrdFighterData): TalewyrdFighterCard {
+    const sz = this.cardSize()
+    const card = new TalewyrdFighterCard(data, sz.w, sz.h)
+    card.eventMode = 'static'
+    card.cursor = 'pointer'
+    card.on('pointertap', (e: FederatedPointerEvent) => {
+      if (e.button !== 0) return
+      if (card.data.side === 'player' || card.data.isDieTarget) {
+        this.onPathClick?.(card.data.side, card.data.path)
+        return
+      }
+      this.onInspect?.(card.data)
+    })
+    card.on('rightclick', () => {
+      this.onInspect?.(card.data)
+    })
+    let hovered = false
+    card.on('pointerover', (e: FederatedPointerEvent) => {
+      hovered = true
+      this.onHover?.(card.data, e.nativeEvent as MouseEvent)
+    })
+    card.on('pointermove', (e: FederatedPointerEvent) => {
+      this.onHover?.(card.data, e.nativeEvent as MouseEvent)
+    })
+    const leave = (): void => {
+      if (hovered) this.onHover?.(null, null)
+      hovered = false
+    }
+    card.on('pointerout', leave)
+    // A card that falls under the cursor is never left.
+    card.on('destroyed', leave)
+    this.cardLayer.addChild(card)
+    return card
+  }
+
+  private layout(): BoardLayout {
+    return boardLayout(this.width, this.height)
+  }
+
+  cardSize(): Size {
+    return this.layout().card
+  }
+
+  private relayout(animate: boolean): void {
+    if (!this.ready || !this.snapshot) return
+    this.onLayout?.(this.layout())
+    const { card: { w, h }, portrait: pSz, crest } = this.layout()
+
+    if (this.opponentPortrait) {
+      this.opponentPortrait.resize(pSz.w, pSz.h)
+      this.opponentPortrait.position.set(0, 0)
+    }
+    if (this.playerPortrait) {
+      this.playerPortrait.resize(pSz.w, pSz.h)
+      this.playerPortrait.position.set(0, this.height - pSz.h)
+    }
+
+    for (const side of ['opponent', 'player'] as DuelSide[]) {
+      const box = crest[side]
+      this.heroCrest(side)?.resize(box.w, box.h)
+      this.heroCrest(side)?.position.set(box.x, box.y)
+    }
+
+    for (let path = 0; path < NUM_PATHS; path += 1) {
+      const topSlot = this.slotCenter('opponent', path)
+      const botSlot = this.slotCenter('player', path)
+      this.laneLabels[path].position.set(topSlot.x, (topSlot.y + botSlot.y) * 0.5)
+
+      for (const side of ['opponent', 'player'] as DuelSide[]) {
+        const g = this.pedestals.get(slotKey(side, path))
+        const pt = side === 'opponent' ? topSlot : botSlot
+        const isEmpty =
+          (side === 'player' ? this.snapshot.playerPaths[path] : this.snapshot.opponentPaths[path]) === null
+        const highlight =
+          isEmpty && this.snapshot.targets.some((target) => target.side === side && target.path === path)
+        const strokeColor = highlight ? COLORS.player : side === 'player' ? COLORS.player : COLORS.enemy
+        g?.clear()
+          .roundRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8, 14)
+          .fill({ color: highlight ? COLORS.player : COLORS.ink, alpha: highlight ? 0.18 : 0.3 })
+          .stroke({ width: highlight ? 2.5 : 1.5, color: strokeColor, alpha: highlight ? 0.95 : 0.38 })
+        g?.position.set(pt.x, pt.y)
+
+        const card = this.cards.get(slotKey(side, path))
+        if (!card) continue
+        card.resize(w, h)
+        card.home = { x: pt.x, y: pt.y, scale: 1, alpha: 1 }
+        card.zIndex = 20 + path
+        if (!animate || card.gone) {
+          card.position.set(pt.x, pt.y)
+          card.scale.set(1)
+          card.alpha = card.gone ? 0 : 1
+        } else {
+          void this.tween.to(card, { x: pt.x, y: pt.y, alpha: 1 }, 240)
+          void this.tween.to(card.scale, { x: 1, y: 1 }, 240)
+        }
+      }
+    }
+  }
+}

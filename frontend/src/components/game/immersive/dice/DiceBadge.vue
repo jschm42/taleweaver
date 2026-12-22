@@ -5,6 +5,7 @@
  * Tumbles in when it appears; natural max glows, natural 1 turns red.
  */
 import { computed } from 'vue'
+import { PIP_LAYOUTS } from './diePips'
 
 const props = defineProps<{
   value: number
@@ -14,16 +15,6 @@ const props = defineProps<{
   /** Skip the tumble animation (e.g. in the System log). */
   still?: boolean
 }>()
-
-// Pip positions on a 0..100 grid for each d6 face.
-const PIP_LAYOUTS: Record<number, [number, number][]> = {
-  1: [[50, 50]],
-  2: [[28, 28], [72, 72]],
-  3: [[28, 28], [50, 50], [72, 72]],
-  4: [[28, 28], [72, 28], [28, 72], [72, 72]],
-  5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]],
-  6: [[28, 26], [72, 26], [28, 50], [72, 50], [28, 74], [72, 74]],
-}
 
 const SHAPES: { maxSides: number; points: string }[] = [
   { maxSides: 4, points: '50,8 94,88 6,88' },

@@ -90,7 +90,7 @@ const normalizeGameImagePath = (path?: string | null): string => {
   if (/^(https?:|data:|blob:)/i.test(trimmed)) {
     return trimmed
   }
-  if (trimmed.startsWith('/data/')) {
+  if (trimmed.startsWith('/data/') || trimmed.startsWith('/card-art/')) {
     return trimmed
   }
 

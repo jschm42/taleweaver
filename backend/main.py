@@ -21,6 +21,7 @@ from starlette.responses import Response
 # Import all models so SQLAlchemy metadata registers them before create_all
 import backend.models.adventure_template
 import backend.models.avatar
+import backend.models.card_duel
 import backend.models.chat
 import backend.models.external_identity
 import backend.models.game_session
@@ -30,6 +31,8 @@ import backend.models.oauth_key
 import backend.models.oauth_session
 import backend.models.session_state
 import backend.models.user
+import backend.models.user_card
+import backend.models.user_card_deck
 import backend.models.world_map
 from backend.api.routes import (
     adventures,
@@ -38,9 +41,13 @@ from backend.api.routes import (
     auth_api,
     auth_settings_api,
     avatars,
+    card_library_settings_api,
+    cards_api,
     catalog_defaults_api,
     config_api,
     data,
+    decks_api,
+    duels_api,
     leaderboard_api,
     library_settings_api,
     map_api,
@@ -256,6 +263,9 @@ app.include_router(adventures.router, prefix="/api")
 app.include_router(avatars.router, prefix="/api")
 app.include_router(user_characters.router, prefix="/api")
 app.include_router(user_music.router, prefix="/api")
+app.include_router(cards_api.router, prefix="/api")
+app.include_router(decks_api.router, prefix="/api")
+app.include_router(duels_api.router, prefix="/api")
 app.include_router(user_music_playlists.router, prefix="/api")
 app.include_router(user_music_files.router, prefix="/api")
 app.include_router(data.router, prefix="/api")
@@ -266,6 +276,7 @@ app.include_router(leaderboard_api.router, prefix="/api")
 app.include_router(api_keys_api.router, prefix="/api")
 app.include_router(mcp_settings_api.router, prefix="/api")
 app.include_router(library_settings_api.router, prefix="/api")
+app.include_router(card_library_settings_api.router, prefix="/api")
 app.include_router(auth_settings_api.router, prefix="/api")
 app.include_router(tts_api.router, prefix="/api")
 app.include_router(tts_stream_api.router, prefix="/api")
@@ -362,6 +373,16 @@ class SafeStaticFiles(StaticFiles):
 
 # Mount the entire DATA_DIR under /data for robustness, with security filters
 app.mount("/data", SafeStaticFiles(directory=os.path.abspath(settings.DATA_DIR)), name="data")
+
+# Shipped default Talewyrd Core card & starter deck artwork
+from backend.engine.cards.default_art import DEFAULT_ART_DIR, DEFAULT_ART_URL_PREFIX  # noqa: E402
+
+if DEFAULT_ART_DIR.is_dir():
+    app.mount(
+        DEFAULT_ART_URL_PREFIX,
+        StaticFiles(directory=str(DEFAULT_ART_DIR)),
+        name="card_art",
+    )
 
 # Resolve static directories relative to this file so the app works regardless of CWD
 BACKEND_DIR = Path(__file__).resolve().parent

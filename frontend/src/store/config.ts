@@ -17,6 +17,7 @@ export const configState = reactive({
   missingPersonalKeys: [] as MissingPersonalKey[],
   isBackendReachable: true,
   isTtsEnabled: false,
+  isTalewyrdEnabled: false,
   lastErrorMessage: '' as string
 })
 
@@ -58,6 +59,9 @@ export async function refreshConfig() {
     configState.missingPersonalKeys = data.missing_personal_keys || []
     const tts = data.tts_settings as any
     configState.isTtsEnabled = !!tts?.enabled
+    configState.isTalewyrdEnabled = Boolean(
+      (data.game_settings as Record<string, unknown> | undefined)?.talewyrd_enabled,
+    )
     
     // Synchronize audio service state with the latest user preferences from DB
     const { audioService } = await import('@/services/audioService')

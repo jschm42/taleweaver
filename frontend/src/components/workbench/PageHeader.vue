@@ -4,8 +4,8 @@ withDefaults(defineProps<{ title: string; description?: string }>(), { descripti
 </script>
 
 <template>
-  <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-    <div class="min-w-0">
+  <header class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+    <div class="min-w-0 sm:flex-1 sm:basis-64">
       <div class="flex flex-wrap items-center gap-2">
         <h1 class="wb-title">{{ title }}</h1>
         <slot name="badge" />
@@ -14,7 +14,7 @@ withDefaults(defineProps<{ title: string; description?: string }>(), { descripti
         <slot name="description">{{ description }}</slot>
       </p>
     </div>
-    <div v-if="$slots.actions" class="flex flex-wrap items-center gap-2 shrink-0">
+    <div v-if="$slots.actions" class="flex flex-wrap items-center gap-2 max-w-full shrink-0">
       <slot name="actions" />
     </div>
   </header>

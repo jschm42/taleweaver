@@ -133,6 +133,9 @@ class Settings(BaseSettings):
     # pinned to the current commit of the branch, so a push is visible after at most this
     # long (plus up to a minute of GitHub API caching); the dialog's refresh skips the wait.
     ADVENTURE_LIBRARY_TTL: int = 600
+    # Card library: the built-in source of Talewyrd cards and decks, with card-library.json
+    # (docs/specs/card_library.md). It uses ADVENTURE_LIBRARY_TTL as well.
+    CARD_LIBRARY_URL: str = "https://raw.githubusercontent.com/jschm42/taleweaver-cards/main"
     # Directory installed bundles are stored in; empty means DATA_DIR/adventures.
     ADVENTURE_DOWNLOAD_DIR: str = ""
     # Hard cap on the bytes downloaded for one adventure.

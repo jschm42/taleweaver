@@ -402,8 +402,11 @@ sources = [
     "backend/api/routes/adventures/portrait_redraw.py",
     "backend/api/routes/adventures/editing/hero_*.py",
     "backend/services/adventure_library/*",
+    "backend/services/library_core/*",
+    "backend/services/library_origins.py",
     "backend/services/default_adventures.py",
     "scripts/build_library.py",
+    "scripts/library_build_support.py",
     "backend/services/session_activity.py",
     "backend/utils/download_headers.py",
     "backend/engine/adventures/*",
@@ -412,6 +415,7 @@ sources = [
     "backend/api/routes/adventures/library.py",
     "backend/api/routes/adventures/library_sources.py",
     "backend/api/routes/library_settings_api.py",
+    "backend/api/routes/library_source_payload.py",
     "backend/api/routes/spa_index.py",
     "backend/api/routes/adventures/imports.py",
     "backend/api/routes/adventures/manifest_export.py",
@@ -570,4 +574,28 @@ sources = [
     "backend/services/session_inspection_service.py",
     "backend/services/telemetry_service.py",
     "backend/mcp/*",
+]
+
+[suites.cards]
+description = "Talewyrd card and dice game (experimental K1-K3)"
+tests = [
+    "test_cards_*.py",
+    "test_talewyrd_*.py",
+]
+sources = [
+    "backend/engine/cards/*",
+    "backend/services/card_library/*",
+    "backend/services/library_core/*",
+    "backend/api/routes/card_library_settings_api.py",
+    "scripts/build_card_library.py",
+    "scripts/card_workshop.py",
+    ".claude/skills/taleweaver-card-creator/*",
+    "backend/models/user_card*.py",
+    "backend/models/card_duel.py",
+    "backend/api/routes/cards_*.py",
+    "backend/api/routes/decks_api.py",
+    "backend/api/routes/deck_art_api.py",
+    "backend/api/routes/deck_cover_api.py",
+    "backend/api/routes/duels_api.py",
+    "backend/api/routes/duel_decks.py",
 ]

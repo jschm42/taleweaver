@@ -5,8 +5,8 @@
  * remembered in the browser. Filters: part of the name, and tags a character must all carry.
  */
 import { computed, ref, watch } from 'vue'
-import { FilterX, Plus, Upload, UserRound } from 'lucide-vue-next'
-import type { LibraryCharacter } from '@/types/heroes'
+import { Copy, FilterX, Plus, Upload, UserRound } from 'lucide-vue-next'
+import type { DefaultCharacter, LibraryCharacter } from '@/types/heroes'
 import { getImageUrl } from '@/utils/game_icons'
 import PageHeader from '@/components/workbench/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -27,12 +27,14 @@ const VIEW_KEY = 'tw.characters.view'
 
 const props = defineProps<{
   characters: LibraryCharacter[]
+  defaults: DefaultCharacter[]
   loading: boolean
   importing: boolean
+  importingDefault: string
   limit: number
 }>()
 
-const emit = defineEmits<{ open: [id: string]; create: []; import: [file: File] }>()
+const emit = defineEmits<{ open: [id: string]; create: []; import: [file: File]; importDefault: [entry: DefaultCharacter] }>()
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const view = ref<View>(localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'tiles')
@@ -132,6 +134,43 @@ function pickFile(event: Event): void {
     <CharacterTable v-else :characters="shown" :portrait-of="portrait" @open="emit('open', $event)" />
   </template>
   <p v-if="props.characters.length >= props.limit" class="wb-hint">Your library is full ({{ props.limit }} characters).</p>
+
+  <section v-if="!props.loading && props.defaults.length > 0" class="mt-8 space-y-3">
+    <div>
+      <h2 class="wb-subheading text-wb-text">Default characters</h2>
+      <p class="wb-hint">Come with the server. You get your own copy, which you can edit or delete freely.</p>
+    </div>
+    <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+      <article
+        v-for="entry in props.defaults"
+        :key="entry.key"
+        class="flex flex-col overflow-hidden rounded-xl border border-wb-line bg-wb-surface"
+      >
+        <div class="aspect-[2/3] overflow-hidden border-b border-wb-line bg-wb-canvas">
+          <img v-if="entry.image_url" :src="entry.image_url" alt="" class="h-full w-full object-cover object-top" />
+          <div v-else class="flex h-full w-full items-center justify-center text-wb-muted">
+            <UserRound class="h-10 w-10" aria-hidden="true" />
+          </div>
+        </div>
+        <div class="flex flex-1 flex-col gap-2 p-3">
+          <div class="min-w-0 flex-1 space-y-0.5">
+            <h3 class="wb-subheading truncate">{{ entry.name }}</h3>
+            <p v-if="entry.role" class="wb-hint truncate">{{ entry.role }}</p>
+            <p v-if="entry.teaser" class="wb-hint line-clamp-2">{{ entry.teaser }}</p>
+          </div>
+          <UiButton
+            size="sm"
+            :icon="Copy"
+            :loading="props.importingDefault === entry.key"
+            :disabled="props.importingDefault !== '' || props.characters.length >= props.limit"
+            @click="emit('importDefault', entry)"
+          >
+            Copy to my characters
+          </UiButton>
+        </div>
+      </article>
+    </div>
+  </section>
 
   <CharacterPreview
     :character="previewed?.character ?? null"

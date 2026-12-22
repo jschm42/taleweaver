@@ -1,0 +1,170 @@
+{
+  "key": "lord_bone",
+  "image": "lord_bone.webp",
+  "sheet": {
+    "name": "Lord Bone",
+    "role": "Undead Wizard",
+    "teaser": "Dead for centuries, yet his magic only grows sharper — a lich who trades in forbidden knowledge and unpaid debts.",
+    "description": "Lord Bone was once a scholar of the arcane who feared death more than he feared damnation, and so he simply refused to attend his own funeral. Now a withered lich bound to a cracked bone staff and a rotting grimoire, he wanders the living world in search of lost spells and forgotten tombs. His flesh clings to his frame like old parchment, and the cold light in his eye sockets flickers whenever a new secret is near. He rarely hurries, rarely breathes, and never forgets a slight. Those who mistake his frail, desiccated body for weakness soon learn that the dead have very long memories.",
+    "goal": "To recover the lost pages of his own soul-tome and restore the ritual that first bound him to undeath — before his enemies learn how to unravel it.",
+    "character": "Coldly curious, formal to the point of mockery, and endlessly patient. Collects secrets and bone trinkets, mutters in dead languages, and despises being called 'frail'.",
+    "appearance": "undead lich, gaunt skeletal frame, desiccated grey skin, hollow glowing eye sockets, tattered black robes, bone staff, cracked grimoire at hip, rings on bony fingers, faint green soul-light, hooded",
+    "voice": "",
+    "tags": [
+      "undead",
+      "wizard",
+      "lich",
+      "mage"
+    ],
+    "strength": 7,
+    "dexterity": 8,
+    "intelligence": 18,
+    "wisdom": 15,
+    "charisma": 12,
+    "armor_class": 11,
+    "hp": 72,
+    "stamina": 64,
+    "mana": 220,
+    "talents": [
+      {
+        "id": "SPEAK_WITH_DEAD",
+        "name": "Speak with Dead",
+        "description": "Lord Bone whispers to a corpse and compels it to answer a few questions before it falls silent forever.",
+        "target_type": "NPC",
+        "cost_type": "mana",
+        "cost": 10,
+        "max_uses": 3,
+        "gm_hint": "The corpse answers truthfully but literally, in a dry whisper only Lord Bone can hear. It knows only what it knew in life; reveal one useful secret or clue per use.",
+        "on_use_script": "",
+        "on_use_text": "",
+        "is_locked": false
+      },
+      {
+        "id": "ARCANE_SIGHT",
+        "name": "Arcane Sight",
+        "description": "Lord Bone's empty sockets kindle with cold light, revealing magical auras, illusions and hidden inscriptions nearby.",
+        "target_type": "ANY",
+        "cost_type": "mana",
+        "cost": 8,
+        "max_uses": 4,
+        "gm_hint": "Reveal hidden magical effects, cursed objects, illusion boundaries and arcane writing in the current scene or on the target item; describe auras as cold, flickering colors only Lord Bone perceives.",
+        "on_use_script": "",
+        "on_use_text": "",
+        "is_locked": false
+      },
+      {
+        "id": "FORGOTTEN_LORE",
+        "name": "Forgotten Lore",
+        "description": "Drawing on centuries of study, Lord Bone recalls a fragment of forbidden knowledge relevant to the matter at hand.",
+        "target_type": "NONE",
+        "cost_type": "mana",
+        "cost": 6,
+        "max_uses": 2,
+        "gm_hint": "Provide a concise piece of useful historical, arcane or tomb-related lore about the current scene or puzzle, phrased as a memory surfacing in Lord Bone's mind.",
+        "on_use_script": "",
+        "on_use_text": "",
+        "is_locked": false
+      }
+    ],
+    "special_actions": [
+      {
+        "id": "GRAVE_BOLT",
+        "name": "Grave Bolt",
+        "description": "Lord Bone hurls a shard of grave-cold light from his cracked staff, striking with the weight of centuries.",
+        "action_type": "ATTACK",
+        "category": "MAGIC",
+        "cost_type": "mana",
+        "cost": 12,
+        "success_stat": "intelligence",
+        "difficulty": null,
+        "effects": [
+          {
+            "target": "target",
+            "stat": "hp",
+            "amount": "-2d8+4"
+          }
+        ],
+        "targets_enemy": true,
+        "target_scope": "SINGLE",
+        "splash_radius": 1,
+        "save_stat": null,
+        "spares_passive": false,
+        "outcome_description": "",
+        "is_locked": false,
+        "unlock_condition_type": null,
+        "unlock_condition_target": null,
+        "unlock_required_item_id": null,
+        "unlock_required_scene_id": null,
+        "unlock_required_defeated_npc_id": null,
+        "has_unlock_guard": false
+      },
+      {
+        "id": "PLAGUE_WAVE",
+        "name": "Plague Wave",
+        "description": "A cloud of grave-rot rolls outward from Lord Bone, withering flesh and spirit alike.",
+        "action_type": "ATTACK",
+        "category": "MAGIC",
+        "cost_type": "mana",
+        "cost": 24,
+        "success_stat": "intelligence",
+        "difficulty": 13,
+        "effects": [
+          {
+            "target": "target",
+            "stat": "hp",
+            "amount": "-2d6+2"
+          }
+        ],
+        "targets_enemy": true,
+        "target_scope": "ALL_ENEMIES",
+        "splash_radius": 1,
+        "save_stat": "dexterity",
+        "spares_passive": true,
+        "outcome_description": "The plague wave washes over the battlefield; those who fail to escape its reach take the full brunt.",
+        "is_locked": false,
+        "unlock_condition_type": null,
+        "unlock_condition_target": null,
+        "unlock_required_item_id": null,
+        "unlock_required_scene_id": null,
+        "unlock_required_defeated_npc_id": null,
+        "has_unlock_guard": false
+      },
+      {
+        "id": "DRAIN_LIFE",
+        "name": "Drain Life",
+        "description": "Lord Bone siphons the vitality of a foe through his staff, mending his own withered frame.",
+        "action_type": "ATTACK",
+        "category": "MAGIC",
+        "cost_type": "mana",
+        "cost": 18,
+        "success_stat": "intelligence",
+        "difficulty": null,
+        "effects": [
+          {
+            "target": "target",
+            "stat": "hp",
+            "amount": "-2d8+4"
+          },
+          {
+            "target": "self",
+            "stat": "hp",
+            "amount": "+1d6+2"
+          }
+        ],
+        "targets_enemy": true,
+        "target_scope": "SINGLE",
+        "splash_radius": 1,
+        "save_stat": null,
+        "spares_passive": false,
+        "outcome_description": "The stolen life flows into Lord Bone as a cold pulse, knitting his parchment flesh.",
+        "is_locked": false,
+        "unlock_condition_type": null,
+        "unlock_condition_target": null,
+        "unlock_required_item_id": null,
+        "unlock_required_scene_id": null,
+        "unlock_required_defeated_npc_id": null,
+        "has_unlock_guard": false
+      }
+    ]
+  }
+}

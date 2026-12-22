@@ -16,9 +16,11 @@ import VoiceMappingSection from '@/components/admin/VoiceMappingSection.vue'
 import AudioSection from '@/components/admin/AudioSection.vue'
 import CatalogSection from '@/components/admin/CatalogSection.vue'
 import NarratorVoicesSection from '@/components/admin/NarratorVoicesSection.vue'
+import CardSourcesSection from '@/components/admin/CardSourcesSection.vue'
 import LibrarySourcesSection from '@/components/admin/LibrarySourcesSection.vue'
 import UserManagementSection from '@/components/admin/UserManagementSection.vue'
 import AuthSection from '@/components/admin/AuthSection.vue'
+import ExperimentalSection from '@/components/admin/ExperimentalSection.vue'
 import McpSection from '@/components/admin/McpSection.vue'
 import UserEditModal from '@/components/admin/UserEditModal.vue'
 import CatalogEditModal from '@/components/admin/CatalogEditModal.vue'
@@ -176,6 +178,8 @@ onMounted(() => {
 
     <LibrarySourcesSection v-if="activeSection === 'library'" />
 
+    <CardSourcesSection v-if="activeSection === 'card-library'" />
+
     <UserManagementSection
       v-if="activeSection === 'users'"
       :users-list="userService.usersList.value"
@@ -190,6 +194,13 @@ onMounted(() => {
     <McpSection
       v-if="activeSection === 'mcp'"
       :users-list="userService.usersList.value"
+    />
+
+    <ExperimentalSection
+      v-if="activeSection === 'experimental'"
+      :game-form="settingsService.gameForm.value"
+      :is-submitting="settingsService.isSubmitting.value"
+      @save="settings.saveGame"
     />
 
     <UserEditModal

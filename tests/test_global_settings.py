@@ -4,7 +4,9 @@ import pytest
 from sqlalchemy import select
 
 from backend.core.auth import create_access_token, get_current_user
+from backend.core.content_credits import ContentCredits
 from backend.core.global_settings import apply_global_settings, read_server_settings
+from backend.engine.adventures.license_defaults import DEFAULT_LICENSE_URL, default_license_fields
 from backend.models.server_settings import SERVER_SETTINGS_ID, ServerSettings
 from backend.models.user import User
 from tests.conftest import TestSessionLocal
@@ -194,3 +196,31 @@ async def test_reading_without_a_row_returns_empty_settings(setup_test_db):
 
         assert server.llm_settings is None
         assert await db.get(ServerSettings, SERVER_SETTINGS_ID) is None
+
+
+async def test_content_credits_are_personal_and_fill_new_adventures(client, setup_test_db):
+    # Arrange
+    await _seed(User(username="player", hashed_password="x", role="user"))
+    url = "/api/users/me/preferences"
+    credits = {"copyright": " (c) Player ", "license": "MIT", "license_url": ""}
+
+    # Act
+    saved = await client.put(url, json={"content_credits": credits}, headers=_headers("player"))
+    rejected = await client.put(
+        url,
+        json={"content_credits": {"license_url": "javascript:alert(1)"}},
+        headers=_headers("player"),
+    )
+
+    # Assert
+    expected = {"copyright": "(c) Player", "license": "MIT", "license_url": ""}
+    assert saved.status_code == 200
+    assert saved.json()["content_credits"] == expected
+    assert rejected.status_code == 422
+    assert "content_credits" not in ((await _server_row()).game_settings or {})
+
+    fields = default_license_fields("player", credits=ContentCredits(**expected))
+    assert fields["copyright"] == "(c) Player"
+    # The built-in CC link must not end up next to the player's own license.
+    assert (fields["license"], fields["license_url"]) == ("MIT", "")
+    assert default_license_fields("player")["license_url"] == DEFAULT_LICENSE_URL

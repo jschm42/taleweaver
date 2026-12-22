@@ -51,6 +51,7 @@ def library_card(character: Any) -> dict[str, Any]:
         "id": character.id,
         "sheet": character.sheet,
         "image_style": character.image_style,
+        "favorite_deck_id": getattr(character, "favorite_deck_id", None),
         "updated_at": character.updated_at,
     }
 

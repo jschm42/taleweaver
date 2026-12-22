@@ -1,5 +1,4 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
-import { adventureLibraryService } from '@/services/adventureLibrary'
 import type { LibrarySource, LibrarySourcesResponse } from '@/types/adventureLibrary'
 import { pickSourceId } from '@/utils/librarySources'
 
@@ -15,19 +14,17 @@ export interface UseLibrarySourcesResult {
   selectSource: (id: string) => boolean
 }
 
-const SELECTED_SOURCE_KEY = 'tw.adventureLibrary.source'
-
-function readStoredSource(): string {
+function readStoredSource(key: string): string {
   try {
-    return localStorage.getItem(SELECTED_SOURCE_KEY) ?? ''
+    return localStorage.getItem(key) ?? ''
   } catch {
     return ''
   }
 }
 
-function writeStoredSource(id: string): void {
+function writeStoredSource(key: string, id: string): void {
   try {
-    localStorage.setItem(SELECTED_SOURCE_KEY, id)
+    localStorage.setItem(key, id)
   } catch {
     // Storage blocked: the choice lasts until reload.
   }
@@ -39,9 +36,13 @@ function errorMessage(err: unknown, fallback: string): string {
 
 /**
  * The library sources and which one the catalog shows.
- * The pick is remembered per browser; a source that disappeared falls back to the default.
+ * The pick is remembered per browser under `storageKey`; a source that disappeared falls back
+ * to the default. Adventures and cards each have their own sources.
  */
-export function useLibrarySources(): UseLibrarySourcesResult {
+export function useLibrarySources(
+  fetchSources: () => Promise<LibrarySourcesResponse>,
+  storageKey: string,
+): UseLibrarySourcesResult {
   const sources = ref<LibrarySource[]>([])
   const defaultSourceId = ref<string | null>(null)
   const selectedSourceId = ref('')
@@ -56,7 +57,7 @@ export function useLibrarySources(): UseLibrarySourcesResult {
     sources.value = response.sources
     defaultSourceId.value = response.default_source_id
     selectedSourceId.value = pickSourceId(
-      [selectedSourceId.value, readStoredSource(), response.default_source_id],
+      [selectedSourceId.value, readStoredSource(storageKey), response.default_source_id],
       response.sources.map((source) => source.id),
     )
   }
@@ -64,7 +65,7 @@ export function useLibrarySources(): UseLibrarySourcesResult {
   async function loadSources(): Promise<void> {
     sourcesError.value = null
     try {
-      applySources(await adventureLibraryService.fetchSources())
+      applySources(await fetchSources())
     } catch (err) {
       // The catalog still works with the server's default source.
       sourcesError.value = errorMessage(err, 'Failed to load the library sources.')
@@ -77,7 +78,7 @@ export function useLibrarySources(): UseLibrarySourcesResult {
       return false
     }
     selectedSourceId.value = id
-    writeStoredSource(id)
+    writeStoredSource(storageKey, id)
     return true
   }
 

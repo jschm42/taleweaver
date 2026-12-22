@@ -29,6 +29,11 @@ export const MIGRATED = [
   // The player's own music ("My music")
   'src/views/MusicLibraryView.vue',
   'src/components/music',
+  // Talewyrd card & dice game (experimental K2)
+  'src/views/CardCollectionView.vue',
+  'src/views/DeckLibraryView.vue',
+  'src/views/ArenaLibraryView.vue',
+  'src/components/cards',
   // Creation (phase 5)
   'src/views/CreateAdventureView.vue',
   'src/components/create-adventure',

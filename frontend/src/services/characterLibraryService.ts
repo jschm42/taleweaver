@@ -7,6 +7,7 @@ import type {
   CharacterGenerateRequest,
   CharacterGenerator,
   CharacterIdeaRequest,
+  DefaultCharacter,
   GeneratedCharacter,
   HeroPreset,
   LibraryCharacter,
@@ -66,6 +67,13 @@ export const characterLibraryService = {
   },
   list(): Promise<LibraryCharacter[]> {
     return call('')
+  },
+  async listDefaults(): Promise<DefaultCharacter[]> {
+    const res = await call<{ characters: DefaultCharacter[] }>('/defaults')
+    return res.characters
+  },
+  importDefault(key: string): Promise<LibraryCharacter> {
+    return call(`/defaults/${encodeURIComponent(key)}`, { method: 'POST' })
   },
   get(id: string): Promise<LibraryCharacter> {
     return call(`/${encodeURIComponent(id)}`)

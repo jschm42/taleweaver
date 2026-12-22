@@ -1,0 +1,77 @@
+{
+  "package": {
+    "title": "Saltfog Smugglers",
+    "description": "Harbor folk who strike from the fog and vanish again.",
+    "release": "1.0.0",
+    "author": "TaleWeaver",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "age_rating": 6
+  },
+  "cards": [
+    {
+      "id": "FOG_RUNNER",
+      "set_id": "Saltfog",
+      "name": "Fog Runner",
+      "kind": "FIGHTER",
+      "cost": 2,
+      "might": 2,
+      "endurance": 2,
+      "keywords": ["SWIFT"],
+      "rarity": "COMMON",
+      "flavor": "You hear the oars only after the crates are gone.",
+      "image_prompt": "A cloaked smuggler leaping from a rowboat onto a foggy pier at night, a shuttered lantern in one hand, cool blue mist, warm lantern glow, full figure, dynamic low angle"
+    },
+    {
+      "id": "HARBOR_LANTERN",
+      "set_id": "Saltfog",
+      "name": "Lantern Keeper Osk",
+      "kind": "FIGHTER",
+      "cost": 3,
+      "might": 2,
+      "endurance": 5,
+      "abilities": [
+        {"trigger": "ON_DIE_ASSIGNED", "die_min": 4, "effect": "DAMAGE", "target": "OPPOSITE_FIGHTER", "amount": 2}
+      ],
+      "rarity": "UNCOMMON",
+      "flavor": "He lights the way in. Nobody asked about the way out.",
+      "image_prompt": "A broad old harbor keeper raising a blazing brass lantern on a storm-wet quay, oilskin coat, salt fog parting in the light, portrait from the waist up"
+    },
+    {
+      "id": "HIDDEN_CARGO",
+      "set_id": "Saltfog",
+      "name": "Hidden Cargo",
+      "kind": "TRICK",
+      "cost": 1,
+      "abilities": [
+        {"trigger": "ON_PLAY", "effect": "DRAW", "target": "SELF_VITALITY", "amount": 1}
+      ],
+      "rarity": "COMMON",
+      "flavor": "Declared as turnips.",
+      "image_prompt": "An open false bottom in a wooden crate of turnips, glowing contraband bottles beneath, candlelit warehouse, close view from above"
+    }
+  ],
+  "decks": [
+    {
+      "name": "Saltfog Smugglers",
+      "description": "Quick raids: cheap fighters get in early, tricks keep the hand full.",
+      "variant": "quick",
+      "play_style": "aggressive",
+      "image_style": "Dark Fantasy",
+      "cover_card": "HARBOR_LANTERN",
+      "cards": {
+        "FOG_RUNNER": 2,
+        "HARBOR_LANTERN": 2,
+        "HIDDEN_CARGO": 1,
+        "ASH_SCOUT": 1,
+        "GLASS_FENCER": 2,
+        "BONE_GAMBLER": 1,
+        "PYRE_HERALD": 1,
+        "COAL_BERSERKER": 1,
+        "SPARK_BOLT": 2,
+        "HEARTH_MEND": 1,
+        "WYRD_STRIKE": 1
+      }
+    }
+  ]
+}

@@ -13,6 +13,7 @@ from typing import Any
 
 import uuid6
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -35,6 +36,7 @@ from backend.engine.adventures.entity_bundle import (
     pack_entity_bundle,
     unpack_entity_bundle,
 )
+from backend.engine.characters import default_characters
 from backend.engine.characters.library import (
     BUNDLE_KIND,
     MAX_LIBRARY_CHARACTERS,
@@ -108,6 +110,25 @@ async def create_character(
     db.add(character)
     await db.commit()
     await db.refresh(character)
+    return library_card(character)
+
+
+@router.get("/defaults")
+async def list_default_characters(_user: User = Depends(get_current_user)) -> dict[str, Any]:
+    return {"characters": await run_in_threadpool(default_characters.default_character_cards)}
+
+
+@router.post("/defaults/{key}", status_code=201)
+async def import_default_character(
+    key: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    default = default_characters.load_default_characters().get(key)
+    if default is None:
+        raise HTTPException(status_code=404, detail="Default character not found.")
+    await _ensure_room(db, current_user)
+    character = await default_characters.import_default_character(db, default, current_user.id)
     return library_card(character)
 
 

@@ -541,8 +541,18 @@ async def list_templates(
         ]
     )
 
+    from backend.core.content_rating import is_age_rating_allowed
+
+    max_rating = library_sources.config.max_age_rating
+    allow_unrated = library_sources.config.allow_unrated
+    enforce_everywhere = library_sources.config.enforce_age_rating_everywhere
+
     response = []
     for template in templates:
+        if enforce_everywhere and not is_age_rating_allowed(
+            template.age_rating, max_age_rating=max_rating, allow_unrated=allow_unrated
+        ):
+            continue
         latest = latest_by_template.get(template.id)
         game_session, state, scene_label = latest if latest else (None, None, None)
         update_info = merge_library_update(

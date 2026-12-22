@@ -1,0 +1,631 @@
+/*
+ * Talewyrd duel (`.tw-skin.tw-duel[data-skin]`): the floor of the arena and the bars around
+ * it. The --duel-* tokens also drive the PixiJS board (arena/arenaStyle.ts reads them), so a
+ * design is described here only. They must be plain #rrggbb values, a font name and px.
+ */
+
+.tw-duel {
+  --duel-font: 'Acme';
+  --duel-radius: 12px;
+  --duel-panel: #111827;
+  --duel-panel-light: #1e293b;
+  --duel-ink: #0b1120;
+  --duel-gold: #fbbf24;
+  --duel-player: #34d399;
+  --duel-enemy: #fb7185;
+  --duel-floor:
+    radial-gradient(ellipse at 50% 50%, #1b3154 0%, transparent 68%),
+    repeating-linear-gradient(90deg, rgba(148, 163, 184, 0.05) 0 1px, transparent 1px 84px),
+    #070d1a;
+  /* Text tones on the bars; mixed with the panel ink, they stay readable on light panels. */
+  --duel-tone: var(--tw-panel-ink);
+}
+
+/* Illuminated manuscript: an oak table under candle light. */
+.tw-duel[data-skin='chronicle'] {
+  --duel-font: 'Newsreader';
+  --duel-radius: 5px;
+  --duel-panel: #2b1d0e;
+  --duel-panel-light: #4a3420;
+  --duel-ink: #1a1008;
+  --duel-gold: #e0b25c;
+  --duel-player: #8fbf6a;
+  --duel-enemy: #d4614a;
+  --duel-floor:
+    radial-gradient(ellipse at 50% 45%, rgba(224, 178, 92, 0.34) 0%, transparent 66%),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.34) 0 2px, transparent 2px 120px),
+    repeating-linear-gradient(88deg, rgba(255, 220, 160, 0.04) 0 1px, transparent 1px 9px),
+    #3a2512;
+}
+
+/* Interrogation room: blind shadows across a desk. */
+.tw-duel[data-skin='noir'] {
+  --duel-font: 'Special Elite';
+  --duel-radius: 2px;
+  --duel-panel: #161616;
+  --duel-panel-light: #2c2c2c;
+  --duel-ink: #0a0a0a;
+  --duel-gold: #e6d9b0;
+  --duel-player: #d4a017;
+  --duel-enemy: #e03a50;
+  --duel-floor:
+    radial-gradient(ellipse at 50% 30%, rgba(230, 226, 215, 0.2) 0%, transparent 62%),
+    repeating-linear-gradient(168deg, rgba(0, 0, 0, 0.55) 0 26px, transparent 26px 60px),
+    #232323;
+}
+
+/* Holo table: a glowing grid. */
+.tw-duel[data-skin='terminal'] {
+  --duel-font: 'Share Tech Mono';
+  --duel-radius: 3px;
+  --duel-panel: #04131a;
+  --duel-panel-light: #0a2a36;
+  --duel-ink: #020b10;
+  --duel-gold: #67e8f9;
+  --duel-player: #a3e635;
+  --duel-enemy: #ff5f8f;
+  --duel-floor:
+    linear-gradient(rgba(34, 211, 238, 0.14) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, rgba(34, 211, 238, 0.14) 1px, transparent 1px) 0 0 / 44px 44px,
+    radial-gradient(ellipse at 50% 50%, rgba(34, 211, 238, 0.2) 0%, transparent 70%),
+    #02090d;
+}
+
+/* Crypt: blood-red light on stone slabs. */
+.tw-duel[data-skin='grimoire'] {
+  --duel-font: 'Cinzel';
+  --duel-radius: 3px;
+  --duel-panel: #1a100e;
+  --duel-panel-light: #33201b;
+  --duel-ink: #0c0706;
+  --duel-gold: #e0b878;
+  --duel-player: #d6c7a1;
+  --duel-enemy: #ef4444;
+  --duel-floor:
+    radial-gradient(ellipse at 50% 50%, rgba(185, 28, 28, 0.36) 0%, transparent 64%),
+    linear-gradient(rgba(0, 0, 0, 0.5) 2px, transparent 2px) 0 0 / 150px 110px,
+    linear-gradient(90deg, rgba(0, 0, 0, 0.5) 2px, transparent 2px) 0 0 / 150px 110px,
+    #1c1311;
+}
+
+/* Deep woods: sick green fog. */
+.tw-duel[data-skin='eldritch'] {
+  --duel-font: 'Special Elite';
+  --duel-radius: 5px;
+  --duel-panel: #0a120b;
+  --duel-panel-light: #1a2a1a;
+  --duel-ink: #040804;
+  --duel-gold: #d9f99d;
+  --duel-player: #86d957;
+  --duel-enemy: #c084fc;
+  --duel-floor:
+    radial-gradient(ellipse at 22% 78%, rgba(101, 163, 13, 0.34) 0%, transparent 46%),
+    radial-gradient(ellipse at 80% 22%, rgba(126, 34, 206, 0.3) 0%, transparent 46%),
+    repeating-radial-gradient(circle at 50% 50%, rgba(217, 249, 157, 0.05) 0 1px, transparent 1px 34px),
+    #070d08;
+}
+
+/* Comic page: rays and halftone dots. */
+.tw-duel[data-skin='toon'] {
+  --duel-font: 'Bangers';
+  --duel-radius: 16px;
+  --duel-panel: #1e3a8a;
+  --duel-panel-light: #3b66d6;
+  --duel-ink: #111111;
+  --duel-gold: #ffd23f;
+  --duel-player: #4ade80;
+  --duel-enemy: #ff6b5e;
+  /* The blue floor would turn a lighter red into purple. */
+  --duel-red: 0.9;
+  --duel-floor:
+    radial-gradient(rgba(17, 17, 17, 0.22) 22%, transparent 24%) 0 0 / 14px 14px,
+    repeating-conic-gradient(from 0deg at 50% 50%, #1d4ed8 0 10deg, #2563eb 10deg 20deg);
+}
+
+/* Temple floor: ochre stone with a meander band. */
+.tw-duel[data-skin='ancient'] {
+  --duel-font: 'Cinzel';
+  --duel-radius: 5px;
+  --duel-panel: #24180f;
+  --duel-panel-light: #45301e;
+  --duel-ink: #120b06;
+  --duel-gold: #d9a441;
+  --duel-player: #c9d08a;
+  --duel-enemy: #d8653a;
+  --duel-floor:
+    repeating-linear-gradient(90deg, rgba(217, 164, 65, 0.4) 0 14px, transparent 14px 28px) 0 0 / 100% 5px no-repeat,
+    repeating-linear-gradient(90deg, rgba(217, 164, 65, 0.4) 0 14px, transparent 14px 28px) 0 100% / 100% 5px no-repeat,
+    radial-gradient(ellipse at 50% 50%, rgba(217, 164, 65, 0.3) 0%, transparent 66%),
+    linear-gradient(45deg, rgba(0, 0, 0, 0.2) 25%, transparent 25% 75%, rgba(0, 0, 0, 0.2) 75%) 0 0 / 120px 120px,
+    #4a2f1b;
+}
+
+/* Observation deck: stars and a nebula. */
+.tw-duel[data-skin='starship'] {
+  --duel-font: 'Orbitron';
+  --duel-radius: 14px;
+  --duel-panel: #0b1130;
+  --duel-panel-light: #1c2a5c;
+  --duel-ink: #050816;
+  --duel-gold: #7dd3fc;
+  --duel-player: #fbbf24;
+  --duel-enemy: #f472b6;
+  --duel-floor:
+    radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.85) 0 1px, transparent 1.5px) 0 0 / 130px 110px,
+    radial-gradient(circle at 70% 65%, rgba(186, 230, 253, 0.7) 0 1px, transparent 1.5px) 0 0 / 90px 150px,
+    radial-gradient(ellipse at 24% 70%, rgba(56, 189, 248, 0.3) 0%, transparent 52%),
+    radial-gradient(ellipse at 78% 26%, rgba(192, 38, 211, 0.26) 0%, transparent 52%),
+    #050817;
+}
+
+/* 16-bit battle screen: checkerboard. */
+.tw-duel[data-skin='pixel'] {
+  --duel-font: 'Share Tech Mono';
+  --duel-radius: 2px;
+  --duel-panel: #141c64;
+  --duel-panel-light: #2c3bb0;
+  --duel-ink: #070a2a;
+  --duel-gold: #ffd23f;
+  --duel-player: #7cf29c;
+  --duel-enemy: #ff7a90;
+  --duel-floor:
+    conic-gradient(#14532d 25%, #166534 0 50%, #14532d 0 75%, #166534 0) 0 0 / 64px 64px;
+}
+
+/* Case file: a cold room with warning tape. */
+.tw-duel[data-skin='thriller'] {
+  --duel-font: 'Share Tech Mono';
+  --duel-radius: 2px;
+  --duel-panel: #0f141b;
+  --duel-panel-light: #232d3a;
+  --duel-ink: #05070a;
+  --duel-gold: #ffb199;
+  --duel-player: #5eead4;
+  --duel-enemy: #ff5a3c;
+  --duel-floor:
+    repeating-linear-gradient(135deg, rgba(255, 90, 60, 0.55) 0 16px, transparent 16px 32px) 0 0 / 100% 5px no-repeat,
+    repeating-linear-gradient(135deg, rgba(255, 90, 60, 0.55) 0 16px, transparent 16px 32px) 0 100% / 100% 5px no-repeat,
+    radial-gradient(ellipse at 50% 50%, rgba(94, 234, 212, 0.16) 0%, transparent 62%),
+    #10161e;
+}
+
+/* Living room: a teal rug with warm light. */
+.tw-duel[data-skin='sitcom'] {
+  --duel-font: 'Acme';
+  --duel-radius: 16px;
+  --duel-panel: #14504b;
+  --duel-panel-light: #1f7a72;
+  --duel-ink: #0a2a28;
+  --duel-gold: #ffd79a;
+  --duel-player: #8fe3c0;
+  --duel-enemy: #ff8a73;
+  --duel-floor:
+    radial-gradient(ellipse at 50% 45%, rgba(255, 215, 154, 0.3) 0%, transparent 62%),
+    repeating-radial-gradient(circle at 50% 50%, transparent 0 54px, rgba(255, 138, 115, 0.22) 54px 64px),
+    #17615b;
+}
+
+.tw-duel-floor {
+  position: absolute;
+  inset: 0;
+  background: var(--duel-floor);
+}
+
+/* Whose half is whose, in every design: the opponent's above in red, the player's below in blue. */
+.tw-duel-floor::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(190, 24, 40, var(--duel-red, 0.55)) 0%,
+    rgba(190, 24, 40, calc(var(--duel-red, 0.55) * 0.5)) 34%,
+    transparent 50%,
+    rgba(29, 78, 216, 0.45) 66%,
+    rgba(29, 78, 216, 0.75) 100%
+  );
+}
+
+/* An own background (utils/arenaFloor.ts) covers the floor, so the halves are tinted lighter. */
+.tw-duel-floor.has-image {
+  --duel-red: 0.32;
+
+  background: var(--duel-image) center / cover no-repeat, var(--duel-floor);
+}
+
+.tw-duel-floor.has-image::before {
+  opacity: 0.75;
+}
+
+/* Darkens the edges, so the board's texts keep their contrast on every floor. */
+.tw-duel-floor::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 50%, transparent 45%, rgba(0, 0, 0, 0.5) 100%);
+}
+
+/* ---------- Bars, chronicle and hand ---------- */
+.tw-duel .tw-combat-title,
+.tw-duel .tw-combat-pill {
+  letter-spacing: 0.06em;
+}
+
+/* The result lies on the board, so it uses the board's dark panel, not the bars' paper. */
+.tw-duel .tw-combat-outcome {
+  background: color-mix(in srgb, var(--duel-panel) 94%, transparent);
+  color: #f8fafc;
+}
+
+.tw-duel .tw-combat-outcome.is-victory .tw-combat-outcome-title {
+  color: var(--duel-gold);
+}
+
+/* Whose turn it is, in the same colors as the two sides of the board. */
+.tw-duel .tw-combat-pill--player,
+.tw-duel .tw-combat-pill--enemy {
+  border-color: currentColor;
+  background: var(--duel-panel);
+  color: var(--duel-player);
+}
+
+.tw-duel .tw-combat-pill--enemy {
+  color: var(--duel-enemy);
+}
+
+.tw-duel-bar {
+  border-top: 1px solid var(--tw-panel-border);
+  background: var(--tw-panel-bg);
+  color: var(--tw-panel-ink);
+}
+
+.tw-duel-chronicle {
+  border: 1px solid var(--tw-panel-border);
+  border-radius: var(--tw-panel-radius);
+  background: var(--tw-panel-bg);
+  color: var(--tw-panel-ink);
+}
+
+/* Over the portrait picture, so it carries its own dark ground in every arena style. */
+.tw-duel-pile {
+  border: 1px solid rgb(148 163 184 / 0.5);
+  border-radius: 6px;
+  background: rgb(2 6 23 / 0.8);
+  color: #e2e8f0;
+}
+
+.tw-duel-pile:hover,
+.tw-duel-pile:focus-visible {
+  border-color: #fcd34d;
+  color: #fde68a;
+  outline: none;
+}
+
+.tw-duel-seal,
+.tw-duel-seal-empty {
+  border-radius: min(var(--duel-radius), 8px);
+}
+
+.tw-duel-seal {
+  border: 1px solid color-mix(in srgb, var(--duel-gold) 70%, transparent);
+  background: var(--duel-panel);
+  color: var(--duel-gold);
+}
+
+.tw-duel-seal:hover,
+.tw-duel-seal:focus-visible {
+  border-color: var(--duel-gold);
+  outline: 1px solid var(--duel-gold);
+}
+
+.tw-duel-seal.is-choosable {
+  border-color: var(--duel-gold);
+  box-shadow: 0 0 0 2px var(--duel-gold), 0 0 14px 2px var(--duel-gold);
+}
+
+.tw-duel-seal-empty {
+  border: 1px dashed rgb(255 255 255 / 0.3);
+  background: rgb(2 6 23 / 0.18);
+}
+
+.tw-duel-seal-turns {
+  border-top-left-radius: 5px;
+  background: rgb(2 6 23 / 0.85);
+  color: #f8fafc;
+}
+
+.tw-duel-label {
+  color: var(--tw-panel-muted);
+  font-family: var(--tw-font-label);
+}
+
+.tw-duel-button,
+.tw-duel-entry {
+  border: 1px solid color-mix(in srgb, var(--duel-tone) 45%, transparent);
+  border-radius: min(var(--duel-radius), 10px);
+  background: color-mix(in srgb, var(--duel-tone) 12%, transparent);
+  color: color-mix(in srgb, var(--duel-tone) 45%, var(--tw-panel-ink));
+}
+
+.tw-duel-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--duel-tone) 28%, transparent);
+}
+
+.tw-duel-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.tw-duel-entry--event {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--tw-panel-ink) 6%, transparent);
+  color: var(--tw-panel-ink);
+}
+
+.tw-duel-tone-gold {
+  --duel-tone: #f59e0b;
+}
+
+.tw-duel-tone-info {
+  --duel-tone: #0ea5e9;
+}
+
+.tw-duel-tone-magic {
+  --duel-tone: #8b5cf6;
+}
+
+.tw-duel-tone-danger {
+  --duel-tone: #f43f5e;
+}
+
+.tw-duel-field {
+  border: 1px solid var(--tw-panel-border);
+  border-radius: min(var(--duel-radius), 10px);
+  background: color-mix(in srgb, var(--tw-panel-ink) 7%, var(--tw-panel-bg));
+  color: var(--tw-panel-ink);
+}
+
+.tw-duel-field::placeholder {
+  color: var(--tw-panel-muted);
+}
+
+/* Dice lie on the board's own dark panel color, which every die face is drawn for. */
+.tw-duel-die {
+  border: 1px solid var(--duel-panel-light);
+  border-radius: min(var(--duel-radius), 10px);
+  background: var(--duel-panel);
+}
+
+.tw-duel-die .tw-die-sides {
+  color: #e2e8f0;
+}
+
+button.tw-duel-die:hover {
+  border-color: var(--duel-gold);
+}
+
+.tw-duel-die.is-selected {
+  border-color: var(--duel-gold);
+  background: color-mix(in srgb, var(--duel-gold) 30%, var(--duel-panel));
+}
+
+.tw-duel-die.is-sacrificed {
+  border-color: var(--duel-enemy);
+  background: color-mix(in srgb, var(--duel-enemy) 35%, var(--duel-panel));
+}
+
+.tw-duel-hand-card {
+  border-radius: var(--duel-radius);
+  background: var(--duel-panel);
+}
+
+/* Dice beside the portraits, sized by their number and the space (DuelDiceTray.vue). */
+.tw-duel-tray .tw-duel-die {
+  width: var(--duel-slot);
+  height: var(--duel-slot);
+}
+
+.tw-duel-tray .tw-duel-die:not(.is-selected, .is-sacrificed) {
+  background: color-mix(in srgb, var(--duel-panel) 82%, transparent);
+}
+
+/* The chosen dice stand out in every arena style, also while pointed at. */
+.tw-duel-tray .tw-duel-die.is-selected {
+  border-color: var(--duel-gold);
+  box-shadow: 0 0 0 2px var(--duel-gold);
+}
+
+.tw-duel-tray .tw-duel-die.is-sacrificed {
+  border-color: var(--duel-enemy);
+  box-shadow: 0 0 0 2px var(--duel-enemy);
+}
+
+.tw-duel-tray .tw-duel-die.is-choosable:not(.is-sacrificed) {
+  border-color: var(--duel-gold);
+  box-shadow: 0 0 10px 2px var(--duel-gold);
+}
+
+/* A rolled die tumbles in its own place; the timing comes from the board's speed. */
+.tw-duel-tray .is-rolling > :is(.tw-die, .tw-duel-star) {
+  animation: tw-duel-die-tumble var(--duel-roll-time) var(--duel-roll-delay) cubic-bezier(0.25, 0.7, 0.4, 1) both;
+}
+
+@keyframes tw-duel-die-tumble {
+  0% { opacity: 0; transform: translateY(-45%) rotate(-400deg) scale(0.4); }
+  25% { opacity: 1; }
+  65% { transform: translateY(0) rotate(-40deg) scale(1.2); }
+  85% { transform: rotate(8deg) scale(0.95); }
+  100% { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-duel-tray .is-rolling > :is(.tw-die, .tw-duel-star) {
+    animation: none;
+  }
+}
+
+.tw-duel-tray .tw-duel-die.is-unfit {
+  opacity: 0.4;
+}
+
+.tw-duel-tray button.tw-duel-die {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.tw-duel-tray .is-spent :is(.tw-die, .tw-duel-star) {
+  opacity: 0.35;
+}
+
+/* A d6 shows pips, which the label would cover. */
+.tw-duel-tray .tw-die:has(.tw-die-pip) .tw-die-sides {
+  display: none;
+}
+
+.tw-duel-die-use {
+  filter: drop-shadow(0 1px 2px #000000);
+}
+
+.tw-duel-tray .tw-die {
+  width: auto;
+}
+
+.tw-duel-tray .tw-die svg {
+  width: var(--duel-die);
+}
+
+/* Over the corner of the die, so it takes no room of its own. */
+.tw-duel-tray .tw-die-sides {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  font-size: 9px;
+  text-shadow: 0 0 3px #000000, 0 0 3px #000000;
+}
+
+.tw-duel-tray .tw-duel-star {
+  width: var(--duel-die);
+  height: var(--duel-die);
+}
+
+.tw-duel-end-turn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 108px;
+  overflow: hidden;
+  border: 2px solid color-mix(in srgb, var(--duel-gold) 60%, #ffffff);
+  border-radius: calc(var(--duel-radius) * 1.4);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.55) 0%, transparent 62%),
+    linear-gradient(var(--duel-gold), color-mix(in srgb, var(--duel-gold) 62%, var(--duel-ink)));
+  box-shadow:
+    0 5px 0 color-mix(in srgb, var(--duel-gold) 42%, var(--duel-ink)),
+    0 12px 22px rgba(0, 0, 0, 0.45);
+  color: var(--duel-ink);
+  font-family: var(--duel-font), sans-serif;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.2s ease;
+}
+
+.tw-duel-end-turn:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-2px);
+}
+
+.tw-duel-end-turn:active:not(:disabled) {
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--duel-gold) 42%, var(--duel-ink));
+  transform: translateY(4px);
+}
+
+.tw-duel-end-turn:focus-visible {
+  outline: 3px solid var(--tw-panel-ink);
+  outline-offset: 3px;
+}
+
+.tw-duel-end-turn:disabled {
+  filter: grayscale(0.75) brightness(0.65);
+  cursor: not-allowed;
+}
+
+/* Nothing left to play: a light runs across the button. */
+.tw-duel-end-turn.is-calling::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.75) 50%, transparent 65%);
+  animation: tw-duel-shine 2.2s ease-in-out infinite;
+}
+
+@keyframes tw-duel-shine {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  55%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-duel-end-turn.is-calling::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* Darkened, not transparent: light bars would wash the card out. */
+.tw-duel-hand-card.is-unplayable {
+  filter: brightness(0.6) saturate(0.6);
+}
+
+/* ---------- Style picker in the lobby ---------- */
+.tw-duel-preview {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.tw-duel-preview__cards {
+  position: absolute;
+  inset: 12px 0 auto;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.tw-duel-preview__cards i {
+  width: 20px;
+  height: 29px;
+  border: 2px solid var(--duel-player);
+  border-radius: calc(var(--duel-radius) / 2.5);
+  background: linear-gradient(var(--duel-panel-light), var(--duel-panel));
+}
+
+.tw-duel-preview__cards i:nth-child(2) {
+  border-color: var(--duel-gold);
+}
+
+.tw-duel-preview__cards i:nth-child(3) {
+  border-color: var(--duel-enemy);
+}
+
+.tw-duel-preview__label {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 3px 4px;
+  overflow: hidden;
+  background: var(--duel-panel);
+  color: #ffffff;
+  font-family: var(--duel-font), sans-serif;
+  font-size: 12px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

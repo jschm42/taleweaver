@@ -8,6 +8,7 @@ from typing import Any, Optional
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.core.content_credits import resolve_content_credits
 from backend.core.tts_preferences import (
     resolve_clock_format,
     resolve_music_enabled,
@@ -74,4 +75,5 @@ async def build_user_profile_data(db: AsyncSession, user: User) -> dict[str, Any
         "tts_preferences": resolve_tts_preferences(user.game_settings),
         "clock_format": resolve_clock_format(user.game_settings),
         "music_enabled": resolve_music_enabled(user.game_settings),
+        "content_credits": resolve_content_credits(user.game_settings).model_dump(),
     }

@@ -1,12 +1,13 @@
 import { ref, watch, type Ref } from 'vue'
 import { useRoute, useRouter, type RouteLocationNormalizedLoaded, type Router } from 'vue-router'
 
-export type PortalSection = 'templates' | 'sessions' | 'leaderboard' | 'profile'
+export type PortalSection = 'templates' | 'sessions' | 'leaderboard' | 'profile' | 'talewyrd'
 
 function parsePortalSection(section: unknown): PortalSection {
   if (section === 'profile') return 'profile'
   if (section === 'sessions') return 'sessions'
   if (section === 'leaderboard') return 'leaderboard'
+  if (section === 'talewyrd') return 'talewyrd'
   return 'templates'
 }
 

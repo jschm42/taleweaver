@@ -255,9 +255,11 @@ still being experimental. Only worth it after Phases 1–2 are used.
 * **Stop button:** the in-game audio control has a stop button next to mute. It fades the
   current track out and keeps it off while the same track is due (also across scenes sharing it);
   the next different track plays normally. Speech has its own stop button in the header.
-* **Accessibility & player control:** audio volume and mute are per player and set in the
-  in-game settings (**Sound** tab, *Background Audio*) or the audio toggle; they apply at once
-  and also drive the library hover preview (`store/audioPreferences.ts`, localStorage). Speech
+* **Accessibility & player control:** music and sound effects have a switch and a volume of their
+  own (`store/audioPreferences.ts`, localStorage), set in the in-game settings (**Sound** tab,
+  *Music* and *Sound effects*); fights and Talewyrd duels show both switches in the header
+  (`CombatAudioToggles.vue`). They apply at once. The music setting is also behind the audio toggle and
+  the library hover preview. Browsers that only know the former shared setting take it over for both. Speech
   plays at full volume, so the default audio volume of 50% is about half as loud as the voices.
   The profile's *Music* switch (`User.game_settings["music_enabled"]`, `PUT /users/me/preferences`)
   turns all background music off for the player: login theme, in-game tracks (the audio toggle is

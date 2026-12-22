@@ -2,6 +2,8 @@
 
 You can host your own TaleWeaver adventure catalog (`library.json` plus unpacked adventure folders) on a public GitHub repository, static web server, object store, or internal HTTPS mirror. TaleWeaver fetches `library.json` directly over HTTPS and downloads listed files on demand — no backend code is required on the library host.
 
+Talewyrd cards and decks have their own index and sources; see [Card Library](specs/card_library.md#3-repositories).
+
 For the full wire specification and API details, see [Adventure Library Format and Sources](specs/adventure_library_format.md).
 
 ---
@@ -196,7 +198,7 @@ You can serve the exact same folder from Nginx, Caddy, S3/R2, or an internal LAN
 3. Optionally:
    * change **Default source** so the *Browse Library* dialog opens your custom catalog first,
    * toggle **Offer TaleWeaver Adventures** off (`builtin_enabled: false`) to hide the built-in catalog, and
-   * configure **Content rating policy** (**Maximum allowed age rating**, default `12`, and **Allow unrated adventures**, default `false`).
+   * configure **Content rating policy** (**Maximum allowed age rating**, default `12`, and **Allow unrated content**, default `false`).
 4. Click **Save**. Players see the shared sources in the *Browse Library* dialog's *Source* selector (read-only for non-admins).
 
 ### Server Configuration & Caching

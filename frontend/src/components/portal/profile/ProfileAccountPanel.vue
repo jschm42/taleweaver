@@ -5,6 +5,7 @@ import { authState, refreshUser } from '@/store/auth'
 import ChangeCredentialsModal from '@/components/portal/ChangeCredentialsModal.vue'
 import AutoSpeakPreferencesCard from './AutoSpeakPreferencesCard.vue'
 import ClockFormatCard from './ClockFormatCard.vue'
+import ContentCreditsCard from './ContentCreditsCard.vue'
 import MusicPreferenceCard from './MusicPreferenceCard.vue'
 import PlayerMusicChoiceCard from './PlayerMusicChoiceCard.vue'
 import PersonalApiKeysCard from './PersonalApiKeysCard.vue'
@@ -86,6 +87,8 @@ async function saveLanguage(): Promise<void> {
       <PlayerMusicChoiceCard @notify="(message, type) => emit('notify', message, type)" />
 
       <AutoSpeakPreferencesCard @notify="(message, type) => emit('notify', message, type)" />
+
+      <ContentCreditsCard @notify="(message, type) => emit('notify', message, type)" />
 
       <PersonalApiKeysCard @notify="(message, type) => emit('notify', message, type)" />
     </section>

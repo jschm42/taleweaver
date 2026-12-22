@@ -7,7 +7,7 @@
  *
  * Effects follow the player's audio volume and mute setting (store/audioPreferences).
  */
-import { audioMuted, audioVolume } from '@/store/audioPreferences'
+import { sfxMuted, sfxVolume } from '@/store/audioPreferences'
 
 export const COMBAT_SOUND_FILES = {
   fight_start: 'fight_start.mp3',
@@ -146,17 +146,17 @@ export class CombatSounds implements CombatSoundPlayer {
   play(id: CombatSoundId): void {
     if (this.disposed) return
 
-    if (audioMuted.value) {
+    if (sfxMuted.value) {
       if (!this.warnedMuted) {
         this.warnedMuted = true
         console.info(
-          '[CombatSounds] Audio is muted in game settings (audioMuted=true). Unmute in game header or combat dialog to hear SFX.',
+          '[CombatSounds] Sound effects are switched off. Switch them on in the settings (Sound tab) or the fight header.',
         )
       }
       return
     }
 
-    const vol = audioVolume.value
+    const vol = sfxVolume.value
     if (vol <= 0) return
 
     const now = performance.now()

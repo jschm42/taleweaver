@@ -215,7 +215,17 @@ export interface LibraryCharacter {
   sheet: HeroPreset
   /** The image style of the last drawn portrait (catalog name or free text). */
   image_style: string | null
+  /** Optional favourite Talewyrd deck id for portal duels. */
+  favorite_deck_id?: string | null
   updated_at: string
+}
+
+export interface DefaultCharacter {
+  key: string
+  name: string
+  role: string
+  teaser: string
+  image_url: string | null
 }
 
 export interface LibraryCharacterImport extends LibraryCharacter {

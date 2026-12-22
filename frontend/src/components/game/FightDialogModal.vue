@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { FastForward, Maximize2, Minimize2, Volume2, VolumeX } from 'lucide-vue-next'
+import { FastForward, Maximize2, Minimize2 } from 'lucide-vue-next'
 import type { CharacterSheet, CombatEnemyState, CombatState, InventoryItem } from '@/types'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import { useDialogSkin } from '@/skins/dialogSkin'
-import { audioDuck, audioMuted } from '@/store/audioPreferences'
+import { audioDuck } from '@/store/audioPreferences'
 import { audioService } from '@/services/audioService'
 import CombatAbilityHand from './combat/CombatAbilityHand.vue'
+import CombatAudioToggles from './combat/CombatAudioToggles.vue'
 import CombatBystanders from './combat/CombatBystanders.vue'
 import CombatItemTray from './combat/CombatItemTray.vue'
 import CombatLogPanel from './combat/CombatLogPanel.vue'
@@ -119,13 +120,6 @@ function toggleFast(): void {
     window.localStorage.setItem(FAST_STORAGE_KEY, fast.value ? '1' : '0')
   } catch {
     // Preference simply isn't remembered.
-  }
-}
-
-function toggleAudioMute(): void {
-  audioMuted.value = !audioMuted.value
-  if (!audioMuted.value) {
-    audioService.unlock()
   }
 }
 
@@ -314,17 +308,7 @@ onBeforeUnmount(() => {
             :class="isPlayerTurn && !arenaPlaying ? 'tw-combat-pill--player' : 'tw-combat-pill--enemy'"
           >{{ turnLabel }}</span>
           <div class="flex-1"></div>
-          <button
-            type="button"
-            class="tw-dialog-icon-button tw-combat-toggle w-7 h-7"
-            :title="audioMuted ? 'Unmute combat sound effects' : 'Mute combat sound effects'"
-            :aria-label="audioMuted ? 'Unmute sound effects' : 'Mute sound effects'"
-            :aria-pressed="!audioMuted"
-            @click="toggleAudioMute"
-          >
-            <VolumeX v-if="audioMuted" class="w-3.5 h-3.5 text-rose-400" />
-            <Volume2 v-else class="w-3.5 h-3.5 text-emerald-400" />
-          </button>
+          <CombatAudioToggles />
           <button
             type="button"
             class="tw-dialog-icon-button tw-combat-toggle gap-1.5 px-2.5 py-1 text-xs font-bold"
