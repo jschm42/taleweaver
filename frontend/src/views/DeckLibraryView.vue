@@ -8,6 +8,7 @@ import { cardsService } from '@/services/cardsService'
 import { configState } from '@/store/config'
 import { usePrompt } from '@/composables/useDialogs'
 import { useToast } from '@/composables/useToast'
+import { formatAgeRating } from '@/utils/contentRating'
 import WorkbenchShell from '@/components/workbench/WorkbenchShell.vue'
 import WorkbenchNav, { type WorkbenchNavGroup } from '@/components/workbench/WorkbenchNav.vue'
 import PageHeader from '@/components/workbench/PageHeader.vue'
@@ -293,6 +294,7 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
             >
               <template #badges>
                 <UiBadge v-if="deckUpdates.has(deck.id)" tone="info">Update</UiBadge>
+                <UiBadge v-if="deck.age_rating != null">{{ formatAgeRating(deck.age_rating) }}</UiBadge>
                 <UiBadge :tone="deck.validation.valid ? 'accent' : 'warn'">
                   {{ deck.validation.valid ? 'Valid' : 'Incomplete' }}
                 </UiBadge>
@@ -318,6 +320,7 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
               :cover-url="starter.cover.image_url"
             >
               <template #badges>
+                <UiBadge v-if="starter.age_rating != null">{{ formatAgeRating(starter.age_rating) }}</UiBadge>
                 <UiBadge tone="info">{{ starter.variant }}</UiBadge>
                 <PowerBadge :power="starter.validation.power" />
               </template>

@@ -207,7 +207,7 @@ def _write_core_picture(
 
 
 def _credits(info: PackageInfo) -> dict[str, Any]:
-    fields = {"author", "copyright", "license", "license_url", "based_on"}
+    fields = {"author", "copyright", "license", "license_url", "based_on", "age_rating"}
     return info.model_dump(include=fields, exclude_none=True)
 
 

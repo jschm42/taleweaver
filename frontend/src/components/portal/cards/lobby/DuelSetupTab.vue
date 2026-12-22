@@ -7,6 +7,7 @@ import type { DuelArenas } from '@/composables/useDuelArenas'
 import type { DuelLobby } from '@/composables/useDuelLobby'
 import type { DuelPreferences } from '@/composables/useDuelPreferences'
 import type { AiSkill, AiStyle, MatchFormat, RulesVariant, UserDeckRecord } from '@/types/cards'
+import { formatAgeRating } from '@/utils/contentRating'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import DuelArenaPicker from './DuelArenaPicker.vue'
 import DuelChoice from './DuelChoice.vue'
@@ -107,7 +108,13 @@ const deckItems = computed<DuelPickerItem[]>(() =>
     title: deck.name,
     subtitle: deck.description,
     image: getImageUrl(deck.cover.image_url),
-    badge: [deckBadge(deck), `Power ${deck.validation.power}`].filter(Boolean).join(' · '),
+    badge: [
+      deckBadge(deck),
+      deck.age_rating != null ? formatAgeRating(deck.age_rating) : '',
+      `Power ${deck.validation.power}`,
+    ]
+      .filter(Boolean)
+      .join(' · '),
   })),
 )
 const pickerItems = computed<DuelPickerItem[]>(() => {

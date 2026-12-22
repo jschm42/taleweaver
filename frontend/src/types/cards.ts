@@ -72,6 +72,7 @@ export interface CardDefinition {
   copyright?: string | null
   license?: string | null
   license_url?: string | null
+  age_rating?: number | null
   version?: string
   based_on?: BasedOn | null
   image_style?: string | null
@@ -179,6 +180,7 @@ export interface UserDeckRecord {
   cards: DeckEntry[]
   is_starter: boolean
   cover: DeckCover
+  age_rating?: number | null
   /** Credits and version of an imported deck. */
   credits?: {
     author: string
@@ -491,6 +493,7 @@ export interface CardWritePayload {
   copyright?: string | null
   license?: string | null
   license_url?: string | null
+  age_rating?: number | null
   version?: string
   image_style?: string | null
   image_prompt?: string | null

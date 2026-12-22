@@ -4,6 +4,7 @@ import { Bookmark, Flame, Shield, Sparkles, Swords, Wand2 } from 'lucide-vue-nex
 import type { CardDefinition } from '@/types/cards'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import { evaluateCardBudget } from '@/utils/cardRulesClient'
+import { formatAgeRating } from '@/utils/contentRating'
 import { priceNeed } from '@/utils/diceNeed'
 import CardDice from '@/components/cards/CardDice.vue'
 import CardRulesText from '@/components/cards/CardRulesText.vue'
@@ -129,6 +130,9 @@ function formatKeyword(raw: string): string {
       <div class="flex items-center gap-1 text-wb-strong wb-hint">
         <component :is="kindIcon" class="w-3.5 h-3.5 shrink-0" />
         <span>{{ kindLabel }}</span>
+        <UiBadge v-if="size !== 'sm' && card.age_rating != null" class="ml-1">
+          {{ formatAgeRating(card.age_rating) }}
+        </UiBadge>
       </div>
       <UiBadge v-if="updateAvailable" tone="info" class="ml-auto">Update</UiBadge>
       <span

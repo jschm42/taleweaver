@@ -39,6 +39,7 @@ router = APIRouter(prefix="/settings/library", tags=["Settings"])
 class LibrarySettingsPayload(SourceSettingsPayload):
     max_age_rating: int = DEFAULT_MAX_AGE_RATING
     allow_unrated: bool = DEFAULT_ALLOW_UNRATED
+    enforce_age_rating_everywhere: bool = False
 
 
 def _public(config: LibrarySettings) -> dict[str, Any]:
@@ -56,6 +57,7 @@ def _validated(payload: LibrarySettingsPayload) -> LibrarySettings:
         **sources.model_dump(),
         max_age_rating=payload.max_age_rating,
         allow_unrated=payload.allow_unrated,
+        enforce_age_rating_everywhere=payload.enforce_age_rating_everywhere,
     )
 
 

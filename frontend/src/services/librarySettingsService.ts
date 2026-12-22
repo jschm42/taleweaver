@@ -33,6 +33,7 @@ export interface SourceSettingsService<T extends SourceSettings> {
 export interface LibrarySettings extends SourceSettings {
   max_age_rating: number
   allow_unrated: boolean
+  enforce_age_rating_everywhere: boolean
 }
 
 export type LibrarySettingsResponse = WithBuiltin<LibrarySettings>

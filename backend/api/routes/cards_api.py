@@ -32,7 +32,13 @@ from backend.api.routes.deck_art_api import (
     launch_card_art_job,
 )
 from backend.core.auth import get_current_user
+from backend.core.content_rating import (
+    is_age_rating_allowed,
+    read_age_rating_enforcement,
+    read_age_rating_policy,
+)
 from backend.core.database import get_db
+from backend.core.global_settings import read_server_settings
 from backend.engine.cards.models import (
     MAX_COPIES_PER_CARD,
     DeckDefinition,
@@ -98,6 +104,18 @@ async def list_cards(
         ]
 
     items = await run_in_threadpool(serialized)
+    server = await read_server_settings(db)
+    if read_age_rating_enforcement(server.library_settings):
+        max_rating, allow_unrated = read_age_rating_policy(server.library_settings)
+        items = [
+            item
+            for item in items
+            if is_age_rating_allowed(
+                item["definition"].get("age_rating"),
+                max_age_rating=max_rating,
+                allow_unrated=allow_unrated,
+            )
+        ]
     sets = sorted({card.set_id for card in catalog.values()})
     origins = sorted({card.origin for card in catalog.values()})
     keywords = sorted({kw.split(":", 1)[0] for card in catalog.values() for kw in card.keywords})

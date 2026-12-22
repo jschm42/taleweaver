@@ -57,6 +57,7 @@ def base_card(
     rarity: Rarity = Rarity.COMMON,
     flavor: str = "",
     price: DicePrice | None = None,
+    age_rating: int = 12,
 ) -> CardDefinition:
     card = CardDefinition(
         id=card_id,
@@ -73,6 +74,7 @@ def base_card(
         rarity=rarity,
         origin="base",
         flavor=flavor,
+        age_rating=age_rating,
     )
     card.rules_text = render_rules_text(card)
     return card

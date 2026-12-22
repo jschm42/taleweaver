@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { Layers, RefreshCw, Shuffle, UserRound } from 'lucide-vue-next'
 import type { UserDeckRecord } from '@/types/cards'
 import type { LibraryCharacter } from '@/types/heroes'
+import { formatAgeRating } from '@/utils/contentRating'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 
 /** One side of the coming duel: the portrait fills the tile, the deck sits on top of it. */
@@ -95,7 +96,9 @@ watch(
           <component :is="deck ? Layers : Shuffle" class="h-5 w-5" aria-hidden="true" />
         </span>
         <span class="min-w-0 flex-1">
-          <span class="block text-xs text-slate-400">Deck<template v-if="deck">, power {{ deck.validation.power }}</template></span>
+          <span class="block text-xs text-slate-400">
+            Deck<template v-if="deck?.age_rating != null"> · {{ formatAgeRating(deck.age_rating) }}</template><template v-if="deck">, power {{ deck.validation.power }}</template>
+          </span>
           <span class="block truncate text-sm font-bold text-white">{{ deck?.name ?? 'Random starter deck' }}</span>
         </span>
         <span class="shrink-0 text-xs font-semibold text-amber-200">Change</span>

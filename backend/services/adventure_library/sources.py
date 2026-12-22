@@ -63,6 +63,7 @@ class LibrarySettings(SourceSettings):
 
     max_age_rating: int = DEFAULT_MAX_AGE_RATING
     allow_unrated: bool = DEFAULT_ALLOW_UNRATED
+    enforce_age_rating_everywhere: bool = False
 
     @field_validator("max_age_rating")
     @classmethod

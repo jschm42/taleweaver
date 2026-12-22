@@ -21,7 +21,13 @@ from backend.api.routes.cards_access import (
 from backend.api.routes.cards_import_flow import own_collection
 from backend.api.routes.deck_cover_api import DeckCoverChoice, apply_deck_cover, drop_cover_file
 from backend.core.auth import get_current_user
+from backend.core.content_rating import (
+    is_age_rating_allowed,
+    read_age_rating_enforcement,
+    read_age_rating_policy,
+)
 from backend.core.database import get_db
+from backend.core.global_settings import read_server_settings
 from backend.engine.cards.art import copy_card_art, remove_card_art
 from backend.engine.cards.base_set import STARTER_DECKS
 from backend.engine.cards.deck_cover import deck_cover
@@ -141,6 +147,9 @@ def _serialize_deck(
         "cards": [e.model_dump() for e in deck_def.cards],
         "is_starter": False,
         "credits": row.credits,
+        "age_rating": (row.credits or {}).get("age_rating")
+        if isinstance(row.credits, dict)
+        else None,
         "release": row.source_release or row.released_version,
         "locked": is_locked_deck(row, catalog),
         "validation": validation.model_dump(),
@@ -165,6 +174,7 @@ def _serialize_starter(
         "cover": deck_cover(deck_def.cards, catalog, image_url=default_deck_cover_url(deck_def.id)),
         "cards": [e.model_dump() for e in deck_def.cards],
         "is_starter": True,
+        "age_rating": 12,
         "validation": validation.model_dump(),
         "stats": stats_map.get(deck_def.id, {"wins": 0, "losses": 0}),
         "updated_at": None,
@@ -187,12 +197,27 @@ async def list_decks(
     catalog = await build_user_card_catalog(db, current_user)
     rows = await user_deck_rows(db, current_user)
     stats_map = await _deck_duel_stats(db, current_user)
-    return {
-        "decks": [_serialize_deck(row, catalog, stats_map) for row in rows],
-        "starter_decks": [
-            _serialize_starter(deck, catalog, stats_map) for deck in STARTER_DECKS.values()
-        ],
-    }
+    server = await read_server_settings(db)
+    enforce = read_age_rating_enforcement(server.library_settings)
+    max_rating, allow_unrated = read_age_rating_policy(server.library_settings)
+    decks = [_serialize_deck(row, catalog, stats_map) for row in rows]
+    starters = [_serialize_starter(deck, catalog, stats_map) for deck in STARTER_DECKS.values()]
+    if enforce:
+        decks = [
+            d
+            for d in decks
+            if is_age_rating_allowed(
+                d.get("age_rating"), max_age_rating=max_rating, allow_unrated=allow_unrated
+            )
+        ]
+        starters = [
+            d
+            for d in starters
+            if is_age_rating_allowed(
+                d.get("age_rating"), max_age_rating=max_rating, allow_unrated=allow_unrated
+            )
+        ]
+    return {"decks": decks, "starter_decks": starters}
 
 
 @router.post("/validate")

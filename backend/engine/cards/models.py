@@ -306,6 +306,7 @@ class CardDefinition(BaseModel):
     copyright: Optional[str] = Field(default=None, max_length=200)
     license: Optional[str] = Field(default=None, max_length=100)
     license_url: Optional[str] = Field(default=None, max_length=500, pattern=LICENSE_URL_PATTERN)
+    age_rating: Optional[int] = Field(default=None, ge=0, le=18)
     version: str = Field(default="1.0", max_length=32)
     image_style: Optional[str] = None
     image_url: Optional[str] = None
