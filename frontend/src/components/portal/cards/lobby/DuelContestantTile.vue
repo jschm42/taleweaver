@@ -49,7 +49,7 @@ watch(
         v-if="portrait"
         :src="portrait"
         alt=""
-        class="h-full w-full object-cover object-[50%_18%] transition-transform duration-700 group-hover:scale-105 motion-reduce:transition-none"
+        class="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-105 motion-reduce:transition-none"
         @error="broken = true"
       />
       <span

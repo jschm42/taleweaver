@@ -297,11 +297,23 @@ export class TalewyrdEventPlayer {
       : this.renderer.slotCenter(tSide, Number(e.meta.target_path ?? aPath))
     this.sounds.play('swing_melee')
     if (attacker) {
+      const restZ = 20 + aPath
       attacker.zIndex = 200
       const lx = attacker.home.x + (to.x - attacker.home.x) * 0.55
       const ly = attacker.home.y + (to.y - attacker.home.y) * 0.55
       await this.renderer.tween.to(attacker, { x: lx, y: ly }, 150, easeInQuad)
-      void this.renderer.tween.to(attacker, { x: attacker.home.x, y: attacker.home.y }, 240, easeOutBack)
+      const returnBack = this.renderer.tween.to(attacker, { x: attacker.home.x, y: attacker.home.y }, 240, easeOutBack)
+      if (e.meta.to_vitality) {
+        if (e.meta.soaring) {
+          void this.renderer.effects.floatText(this.renderer.slotCenter(tSide, aPath), 'SOARING!', COLORS.gold, 24)
+        }
+        await Promise.all([returnBack, this.applyVitalityDelta(tSide, -Number(e.meta.amount || 0))])
+      } else {
+        await returnBack
+      }
+      attacker.position.set(attacker.home.x, attacker.home.y)
+      attacker.zIndex = restZ
+      return
     }
     if (e.meta.to_vitality) {
       if (e.meta.soaring) {

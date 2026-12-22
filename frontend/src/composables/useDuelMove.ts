@@ -80,7 +80,7 @@ export function useDuelMove(duel: () => DuelView, submit: (action: DuelAction) =
     if (offer.actions.length === 0) return
     const { diceCost, diceOptions } = offer
     const chosen = die !== null && diceOptions.includes(die) ? [die] : []
-    start({
+    const move: PendingMove = {
       handIndex: null,
       label: offer.fighterName,
       text: offer.text,
@@ -93,7 +93,9 @@ export function useDuelMove(duel: () => DuelView, submit: (action: DuelAction) =
       path: null,
       replaceUid: null,
       breakUid: null,
-    })
+    }
+    if (diceOptions.length === diceCost && moveStep(move) === 'confirm') finish(move)
+    else start(move)
   }
 
   function toggleDie(index: number): void {
