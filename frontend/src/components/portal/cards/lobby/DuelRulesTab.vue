@@ -42,7 +42,8 @@ function renderMarkdown(md: string): string {
     if (raw.startsWith('|') && raw.endsWith('|')) {
       closeList()
       const cells = raw.slice(1, -1).split('|').map((c) => c.trim())
-      if (cells.every((c) => /^[-:\s]+$/.test(c))) continue
+      // Keep ':' before '-' so Tailwind does not scan the character class as an arbitrary CSS property.
+      if (cells.every((c) => /^[:\s-]+$/.test(c))) continue
       if (!inTable) {
         out.push('<div class="overflow-x-auto"><table class="w-full border-collapse text-left text-sm"><thead><tr>')
         out.push(...cells.map((c) => `<th class="border-b border-white/15 px-3 py-2 font-semibold text-amber-200">${inline(c)}</th>`))
