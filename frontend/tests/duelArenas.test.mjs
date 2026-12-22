@@ -31,6 +31,7 @@ const player = {}
 globalThis.arenaStubs = {
   cardArenasService: {
     list: async () => server.arenas,
+    listDefaults: async () => [],
     remove: async (id) => server.removed.push(id),
   },
   useToast: () => ({

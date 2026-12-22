@@ -7,7 +7,7 @@ import { useArenaDeletion } from '@/composables/useArenaDeletion'
 import type { DuelArenas } from '@/composables/useDuelArenas'
 import type { DuelPreferences } from '@/composables/useDuelPreferences'
 import { findSkin } from '@/skins/skinRegistry'
-import type { DuelArena } from '@/types/cardArenas'
+import type { DefaultArena, DuelArena } from '@/types/cardArenas'
 import { arenaFloor } from '@/utils/arenaFloor'
 import DuelArenaPickerModal from './DuelArenaPickerModal.vue'
 
@@ -16,7 +16,7 @@ const props = defineProps<{ state: DuelArenas; preferences: DuelPreferences }>()
 
 const router = useRouter()
 const remove = useArenaDeletion(props.state)
-const { arenas, chosen } = props.state
+const { arenas, defaults, importingDefault, chosen } = props.state
 const { arenaId } = props.preferences
 
 const pickerOpen = ref(false)
@@ -26,6 +26,10 @@ const editing = ref<DuelArena | null>(null)
 function edit(arena: DuelArena | null): void {
   editing.value = arena
   editorOpen.value = true
+}
+
+async function pickDefault(arena: DefaultArena): Promise<void> {
+  if (await props.state.importDefault(arena)) pickerOpen.value = false
 }
 
 function openLibrary(): void {
@@ -70,8 +74,11 @@ function openLibrary(): void {
     <DuelArenaPickerModal
       v-model:open="pickerOpen"
       :arenas="arenas"
+      :defaults="defaults"
+      :importing-default="importingDefault"
       :selected-id="chosen?.id ?? null"
       @pick="(id) => (arenaId = id)"
+      @pick-default="pickDefault"
       @edit="edit"
       @remove="remove"
       @open-library="openLibrary"

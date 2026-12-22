@@ -96,12 +96,15 @@ onMounted(library.load)
     <CharacterOverview
       v-else
       :characters="library.characters.value"
+      :defaults="library.defaults.value"
       :loading="library.loading.value"
       :importing="library.importing.value"
+      :importing-default="library.importingDefault.value"
       :limit="LIBRARY_LIMIT"
       @open="open"
       @create="create"
       @import="importFile"
+      @import-default="library.importDefault"
     />
   </WorkbenchShell>
 </template>

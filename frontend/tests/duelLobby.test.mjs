@@ -31,7 +31,10 @@ globalThis.lobbyStubs = {
     listDuels: async () => server.duels,
     listDecks: async () => ({ decks: server.decks, starter_decks: server.starters }),
   },
-  characterLibraryService: { list: async () => server.characters },
+  characterLibraryService: {
+    list: async () => server.characters,
+    listDefaults: async () => [],
+  },
   useToast: () => ({ error: (message) => server.errors.push(message) }),
 }
 const { rematchPayload, useDuelLobby } = await import(file.href)

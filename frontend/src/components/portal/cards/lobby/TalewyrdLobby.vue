@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Layers, LayoutGrid, UserRound, Swords } from 'lucide-vue-next'
+import { FlaskConical, Layers, LayoutGrid, UserRound, Swords } from 'lucide-vue-next'
 import TalewyrdDuelScreen from '@/components/portal/cards/TalewyrdDuelScreen.vue'
 import { useDuelArenas } from '@/composables/useDuelArenas'
 import { rematchPayload, useDuelLobby, type DuelAiOptions } from '@/composables/useDuelLobby'
@@ -27,7 +27,7 @@ const toast = useToast()
 const lobby = useDuelLobby()
 const preferences = useDuelPreferences()
 const arenas = useDuelArenas(preferences)
-const { loading, loaded, duels, characters } = lobby
+const { loading, loaded, duels, characters, defaultCharacters } = lobby
 
 const tab = ref<LobbyTab>('setup')
 const busy = ref(false)
@@ -119,9 +119,7 @@ watch(() => props.deckId, lobby.preselectDeck)
     <header class="flex flex-wrap items-center gap-3">
       <div class="min-w-64 flex-1">
         <h2 class="font-fantasy text-2xl font-bold text-white sm:text-3xl">Talewyrd</h2>
-        <p class="text-sm text-slate-400">
-          Duel your characters with cards and dice. Experimental: rules may change and duels may be reset.
-        </p>
+        <p class="text-sm text-slate-400">Duel your characters with cards and dice.</p>
       </div>
       <button
         type="button"
@@ -145,6 +143,19 @@ watch(() => props.deckId, lobby.preselectDeck)
         <Swords class="h-4 w-4" aria-hidden="true" /> My arenas
       </button>
     </header>
+
+    <aside
+      class="flex items-start gap-3 rounded-2xl border border-amber-400/30 bg-amber-400/[0.06] px-4 py-3 text-sm text-slate-300"
+      role="note"
+    >
+      <FlaskConical class="mt-0.5 h-5 w-5 shrink-0 text-amber-300" aria-hidden="true" />
+      <p class="leading-relaxed">
+        <strong class="font-semibold text-amber-200">Experimental game:</strong>
+        Rules, cards, and deck formats may still change, and saved duels may be reset. Talewyrd is
+        planned to be integrated directly into TaleWeaver adventures later, including collectible
+        card loot.
+      </p>
+    </aside>
 
     <div class="flex gap-1 rounded-2xl border border-white/10 bg-white/[0.03] p-1" role="tablist" aria-label="Talewyrd">
       <button
@@ -188,14 +199,37 @@ watch(() => props.deckId, lobby.preselectDeck)
 
     <div
       v-else-if="!characters.length"
-      class="space-y-3 rounded-3xl border border-white/10 bg-slate-900/70 p-12 text-center"
+      class="space-y-5 rounded-3xl border border-white/10 bg-slate-900/70 p-8 text-center sm:p-12"
     >
       <UserRound class="mx-auto h-12 w-12 text-slate-500" aria-hidden="true" />
-      <h3 class="font-fantasy text-xl font-bold text-white">Create a character first</h3>
+      <h3 class="font-fantasy text-xl font-bold text-white">Choose a character to start</h3>
       <p class="mx-auto max-w-md text-sm text-slate-400">
-        You and your opponent are characters from &ldquo;My characters&rdquo;. Their portraits and profiles give
-        each duel its faces and personality.
+        Pick one of the default characters below to add it to your library, or create your own in
+        &ldquo;My characters&rdquo;.
       </p>
+      <ul
+        v-if="defaultCharacters.length"
+        class="mx-auto grid max-w-2xl grid-cols-1 gap-3 sm:grid-cols-3"
+      >
+        <li v-for="entry in defaultCharacters" :key="entry.key">
+          <button
+            type="button"
+            class="group relative block aspect-[2/3] w-full overflow-hidden rounded-2xl border-2 border-white/10 bg-slate-950 text-left transition hover:border-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+            @click="lobby.importDefaultCharacter(entry.key)"
+          >
+            <img
+              v-if="entry.image_url"
+              :src="entry.image_url"
+              alt=""
+              class="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+            />
+            <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950 via-slate-950/85 to-transparent p-3 pt-10">
+              <span class="block text-sm font-bold text-white">{{ entry.name }}</span>
+              <span v-if="entry.role" class="block text-xs text-slate-300">{{ entry.role }}</span>
+            </span>
+          </button>
+        </li>
+      </ul>
       <button
         type="button"
         class="rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-300"

@@ -60,7 +60,7 @@ function startMeta(): PackageMeta {
   return {
     title: props.deck?.name ?? single?.name ?? '',
     description: '',
-    age_rating: null,
+    age_rating: 12,
     release: props.deck?.release ?? single?.version ?? '1.0.0',
     author: credits.author || '',
     copyright: credits.copyright || '',

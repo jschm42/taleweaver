@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Check, Music, Pencil, Plus, Swords, Trash2 } from 'lucide-vue-next'
+import { Check, Copy, Music, Pencil, Plus, Swords, Trash2 } from 'lucide-vue-next'
 import UiModal from '@/components/ui/UiModal.vue'
 import { findSkin } from '@/skins/skinRegistry'
-import type { DuelArena } from '@/types/cardArenas'
+import type { DefaultArena, DuelArena } from '@/types/cardArenas'
 import { arenaFloor } from '@/utils/arenaFloor'
 
 /** Popup dialog with arena tiles to pick the arena for the next duel. */
@@ -11,11 +11,14 @@ const open = defineModel<boolean>('open', { required: true })
 
 const props = defineProps<{
   arenas: DuelArena[]
+  defaults: DefaultArena[]
+  importingDefault: string
   selectedId: string | null
 }>()
 
 const emit = defineEmits<{
   pick: [id: string]
+  pickDefault: [arena: DefaultArena]
   edit: [arena: DuelArena | null]
   remove: [arena: DuelArena]
   openLibrary: []
@@ -23,6 +26,15 @@ const emit = defineEmits<{
 
 const SEARCH_FROM = 9
 const search = ref('')
+const ownNames = computed(() => new Set(props.arenas.map((arena) => arena.name.trim().toLowerCase())))
+const availableDefaults = computed(() => {
+  const needle = search.value.trim().toLowerCase()
+  return props.defaults.filter((arena) => {
+    if (ownNames.value.has(arena.name.trim().toLowerCase())) return false
+    if (!needle) return true
+    return `${arena.name} ${findSkin(arena.style).label} ${arena.music ?? ''}`.toLowerCase().includes(needle)
+  })
+})
 const visible = computed(() => {
   const needle = search.value.trim().toLowerCase()
   if (!needle) return props.arenas
@@ -119,12 +131,48 @@ function pick(id: string): void {
         </li>
       </ul>
 
-      <p v-if="arenas.length && !visible.length" class="py-6 text-center text-sm text-slate-400">
+      <p v-if="(arenas.length || availableDefaults.length) && !visible.length && !availableDefaults.length" class="py-6 text-center text-sm text-slate-400">
         Nothing matches your search.
       </p>
 
+      <section v-if="availableDefaults.length" class="space-y-2 border-t border-white/10 pt-3">
+        <div>
+          <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-300">Default arenas</h4>
+          <p class="text-xs text-slate-400">Click to add an own copy and use it for this duel.</p>
+        </div>
+        <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+          <li
+            v-for="arena in availableDefaults"
+            :key="arena.key"
+            class="overflow-hidden rounded-2xl border-2 border-white/10 bg-slate-900 transition hover:border-amber-300/60"
+          >
+            <button
+              type="button"
+              class="block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-300 disabled:opacity-50"
+              :disabled="importingDefault !== ''"
+              @click="emit('pickDefault', arena)"
+            >
+              <span class="relative block aspect-video w-full overflow-hidden">
+                <span class="tw-skin tw-duel tw-duel-preview" :data-skin="arena.style" aria-hidden="true">
+                  <span v-bind="arenaFloor(arena.image_url)" />
+                  <span class="tw-duel-preview__cards"><i /><i /><i /></span>
+                </span>
+                <span class="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-slate-950/80 px-2 py-0.5 text-xs font-semibold text-amber-200">
+                  <Copy class="h-3 w-3" aria-hidden="true" />
+                  {{ importingDefault === arena.key ? 'Adding...' : 'Default' }}
+                </span>
+              </span>
+              <span class="block space-y-0.5 p-3">
+                <span class="block truncate text-sm font-bold text-white">{{ arena.name }}</span>
+                <span class="block text-xs text-slate-400">{{ findSkin(arena.style).label }} design</span>
+              </span>
+            </button>
+          </li>
+        </ul>
+      </section>
+
       <div class="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
-        <p v-if="!arenas.length" class="text-xs text-slate-400">
+        <p v-if="!arenas.length && !availableDefaults.length" class="text-xs text-slate-400">
           You have no arenas yet. Create one or copy a default arena from My arenas.
         </p>
         <span v-else />

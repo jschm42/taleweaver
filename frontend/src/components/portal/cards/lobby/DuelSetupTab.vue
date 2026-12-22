@@ -24,8 +24,20 @@ const emit = defineEmits<{ start: [] }>()
 
 type Picker = 'playerCharacter' | 'playerDeck' | 'opponentCharacter' | 'opponentDeck'
 
-const { setup, characters, decks, player, opponent, playerDeck, opponentDeck, record, formatProblem, ready, duels } =
-  props.lobby
+const {
+  setup,
+  characters,
+  defaultCharacters,
+  decks,
+  player,
+  opponent,
+  playerDeck,
+  opponentDeck,
+  record,
+  formatProblem,
+  ready,
+  duels,
+} = props.lobby
 const { autoTts, fighterRemarks, inCharacter, fighterTts, dice } = props.preferences
 
 const VARIANTS: { value: RulesVariant; label: string; hint: string }[] = [
@@ -67,8 +79,8 @@ function deckBadge(deck: UserDeckRecord): string | undefined {
   return deck.is_starter ? 'Starter' : undefined
 }
 
-const characterItems = computed<DuelPickerItem[]>(() =>
-  characters.value.map(({ id, sheet }) => ({
+const characterItems = computed<DuelPickerItem[]>(() => {
+  const own = characters.value.map(({ id, sheet }) => ({
     id,
     title: sheet.name || 'Unnamed',
     subtitle: sheet.role,
@@ -76,8 +88,19 @@ const characterItems = computed<DuelPickerItem[]>(() =>
       sheet.profile_image && hasRenderableImagePath(sheet.profile_image)
         ? getImageUrl(sheet.profile_image)
         : null,
-  })),
-)
+  }))
+  const ownNames = new Set(characters.value.map(({ sheet }) => (sheet.name || '').trim().toLowerCase()))
+  const defaults = defaultCharacters.value
+    .filter((entry) => !ownNames.has(entry.name.trim().toLowerCase()))
+    .map((entry) => ({
+      id: `default:${entry.key}`,
+      title: entry.name,
+      subtitle: entry.role,
+      image: entry.image_url,
+      badge: 'Default',
+    }))
+  return [...own, ...defaults]
+})
 const deckItems = computed<DuelPickerItem[]>(() =>
   decks.value.map((deck) => ({
     id: deck.id,
@@ -103,7 +126,12 @@ const pickerSelection = computed(
     })[picker.value],
 )
 
-function onPick(id: string): void {
+async function onPick(id: string): Promise<void> {
+  if (id.startsWith('default:')) {
+    const created = await props.lobby.importDefaultCharacter(id.slice('default:'.length))
+    if (!created) return
+    id = created.id
+  }
   const apply: Record<Picker, () => void> = {
     playerCharacter: () => (setup.playerCharacterId = id),
     playerDeck: () => (setup.playerDeckId = id),

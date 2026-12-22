@@ -8,7 +8,8 @@ import UiNotice from '@/components/ui/UiNotice.vue'
     <template #action>
       <UiBadge tone="warn">Experimental</UiBadge>
     </template>
-    Talewyrd is an experimental side project. Rules, cards, and deck formats may still change, and
-    saved decks or duels may be reset in future updates.
+    Talewyrd is an experimental game. Rules, cards, and deck formats may still change, and saved
+    decks or duels may be reset in future updates. It is planned to be integrated directly into
+    TaleWeaver adventures later, including collectible card loot.
   </UiNotice>
 </template>

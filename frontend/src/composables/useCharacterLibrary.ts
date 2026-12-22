@@ -1,6 +1,6 @@
 /** State of the "My characters" pages: the library list, the style catalog and imports. */
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
-import type { LibraryCharacter } from '@/types/heroes'
+import type { DefaultCharacter, LibraryCharacter } from '@/types/heroes'
 import { api } from '@/composables/useApi'
 import { characterLibraryService } from '@/services/characterLibraryService'
 import { useToast } from '@/composables/useToast'
@@ -10,8 +10,10 @@ export const LIBRARY_LIMIT = 50
 
 export interface CharacterLibraryState {
   characters: Ref<LibraryCharacter[]>
+  defaults: Ref<DefaultCharacter[]>
   loading: Ref<boolean>
   importing: Ref<boolean>
+  importingDefault: Ref<string>
   styleOptions: Ref<string[]>
   knownTags: ComputedRef<string[]>
   load: () => Promise<void>
@@ -20,6 +22,7 @@ export interface CharacterLibraryState {
   drop: (id: string) => void
   create: (name: string) => Promise<LibraryCharacter | null>
   importFile: (file: File) => Promise<LibraryCharacter | null>
+  importDefault: (entry: DefaultCharacter) => Promise<LibraryCharacter | null>
 }
 
 function errorText(error: unknown, fallback: string): string {
@@ -29,8 +32,10 @@ function errorText(error: unknown, fallback: string): string {
 export function useCharacterLibrary(): CharacterLibraryState {
   const toast = useToast()
   const characters = ref<LibraryCharacter[]>([])
+  const defaults = ref<DefaultCharacter[]>([])
   const loading = ref(true)
   const importing = ref(false)
+  const importingDefault = ref('')
   const styleOptions = ref<string[]>([])
 
   const knownTags = computed(() => [...new Set(characters.value.flatMap((c) => c.sheet.tags))].sort())
@@ -50,8 +55,13 @@ export function useCharacterLibrary(): CharacterLibraryState {
   async function load(): Promise<void> {
     loading.value = true
     try {
-      const [list] = await Promise.all([characterLibraryService.list(), loadStyles()])
+      const [list, defaultList] = await Promise.all([
+        characterLibraryService.list(),
+        characterLibraryService.listDefaults().catch(() => [] as DefaultCharacter[]),
+        loadStyles(),
+      ])
       characters.value = list
+      defaults.value = defaultList
     } catch (error: unknown) {
       toast.error(errorText(error, 'Failed to load your characters.'))
     } finally {
@@ -94,5 +104,34 @@ export function useCharacterLibrary(): CharacterLibraryState {
     }
   }
 
-  return { characters, loading, importing, styleOptions, knownTags, load, upsert, drop, create, importFile }
+  async function importDefault(entry: DefaultCharacter): Promise<LibraryCharacter | null> {
+    importingDefault.value = entry.key
+    try {
+      const character = await characterLibraryService.importDefault(entry.key)
+      upsert(character)
+      toast.success(`Added "${entry.name}" to your characters.`)
+      return character
+    } catch (error: unknown) {
+      toast.error(errorText(error, 'The character could not be added.'))
+      return null
+    } finally {
+      importingDefault.value = ''
+    }
+  }
+
+  return {
+    characters,
+    defaults,
+    loading,
+    importing,
+    importingDefault,
+    styleOptions,
+    knownTags,
+    load,
+    upsert,
+    drop,
+    create,
+    importFile,
+    importDefault,
+  }
 }

@@ -220,6 +220,14 @@ export interface LibraryCharacter {
   updated_at: string
 }
 
+export interface DefaultCharacter {
+  key: string
+  name: string
+  role: string
+  teaser: string
+  image_url: string | null
+}
+
 export interface LibraryCharacterImport extends LibraryCharacter {
   /** Data of an older bundle that was dropped (e.g. starting items). */
   warnings: string[]

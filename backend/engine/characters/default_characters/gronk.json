@@ -1,0 +1,175 @@
+{
+  "key": "gronk",
+  "image": "gronk.webp",
+  "sheet": {
+    "name": "Gronk",
+    "role": "Bone-club brute",
+    "teaser": "Gronk not understand many words. Gronk understand smash. Smash usually work.",
+    "description": "Gronk is a broad-shouldered cave-dweller whose world is simple: there is food, there is fire, there are things that try to eat him, and there is Gronk's club. He was kicked out of his tribe for hitting the shaman's sacred gourd, though he genuinely cannot remember why everyone was so upset. He speaks in short, blunt sentences and often answers questions a few heartbeats too late, but his instincts in a fight are startlingly sharp. Beneath the matted hair and the smell, he is loyal to anyone who feeds him and remembers kindness longer than he remembers insults.",
+    "goal": "Find a tribe that will keep him fed and safe, and smash anything that threatens it.",
+    "character": "Simple, honest, and fearless; forgets instructions instantly, grunts more than he talks, and is easily bribed with roasted meat.",
+    "appearance": "huge muscular build, primitive caveman, mid-thirties, heavy brow, crooked broken nose, wild matted black hair and beard, faded scars, shaggy fur pelt, rough leather loincloth, bone necklace, wooden club studded with stones, bare feet, weathered tanned skin",
+    "voice": "",
+    "tags": [
+      "caveman",
+      "brute",
+      "warrior",
+      "simpleton"
+    ],
+    "strength": 19,
+    "dexterity": 13,
+    "intelligence": 5,
+    "wisdom": 12,
+    "charisma": 10,
+    "armor_class": 12,
+    "hp": 112,
+    "stamina": 96,
+    "mana": 0,
+    "talents": [
+      {
+        "id": "SCENT_TRACKING",
+        "name": "Scent Tracking",
+        "description": "Gronk sniffs the air and the ground to follow a creature's trail.",
+        "target_type": "NPC",
+        "cost_type": "stamina",
+        "cost": 4,
+        "gm_hint": "Reveal whether the target passed through recently and roughly which direction it went, described in blunt caveman terms.",
+        "on_use_script": "",
+        "on_use_text": "Gronk sniffs the air, then the ground.",
+        "is_locked": false,
+        "max_uses": null
+      },
+      {
+        "id": "GUT_INSTINCT",
+        "name": "Gut Instinct",
+        "description": "Gronk's simple mind notices danger before his eyes do.",
+        "target_type": "NONE",
+        "cost_type": "stamina",
+        "cost": 0,
+        "max_uses": 3,
+        "gm_hint": "Warn Gronk of an imminent ambush, trap, or hostile intent in the current scene using short, plain words.",
+        "on_use_script": "",
+        "on_use_text": "Gronk's gut grumbles a warning.",
+        "is_locked": false
+      },
+      {
+        "id": "SHARE_THE_MEAT",
+        "name": "Share the Meat",
+        "description": "Gronk offers food to win over a wary stranger or calm a tense moment.",
+        "target_type": "NPC",
+        "cost_type": "stamina",
+        "cost": 2,
+        "max_uses": 2,
+        "gm_hint": "The target warms to Gronk a little and becomes more willing to talk or stand down, provided Gronk has something edible to offer.",
+        "on_use_script": "",
+        "on_use_text": "Gronk grunts and holds out a hunk of meat.",
+        "is_locked": false
+      }
+    ],
+    "special_actions": [
+      {
+        "id": "BONE_CLUB_SMASH",
+        "name": "Bone-Club Smash",
+        "description": "Gronk swings his bone club with the full weight of his broad shoulders.",
+        "action_type": "ATTACK",
+        "category": "MELEE",
+        "cost_type": "stamina",
+        "cost": 8,
+        "success_stat": "strength",
+        "difficulty": null,
+        "effects": [
+          {
+            "target": "target",
+            "stat": "hp",
+            "amount": "-2d8+5"
+          }
+        ],
+        "targets_enemy": true,
+        "target_scope": "SINGLE",
+        "splash_radius": 1,
+        "save_stat": null,
+        "spares_passive": false,
+        "outcome_description": "The club cracks down on the foe with a wet, satisfying thud.",
+        "is_locked": false,
+        "unlock_condition_type": null,
+        "unlock_condition_target": null,
+        "unlock_required_item_id": null,
+        "unlock_required_scene_id": null,
+        "unlock_required_defeated_npc_id": null,
+        "has_unlock_guard": false
+      },
+      {
+        "id": "THICK_SKULL_HEADBUTT",
+        "name": "Thick-Skull Headbutt",
+        "description": "Gronk slams his forehead into the enemy, rattling its senses and leaving it clumsy.",
+        "action_type": "ATTACK",
+        "category": "MELEE",
+        "cost_type": "stamina",
+        "cost": 12,
+        "success_stat": "strength",
+        "difficulty": null,
+        "effects": [
+          {
+            "target": "target",
+            "stat": "hp",
+            "amount": "-7"
+          },
+          {
+            "target": "target",
+            "stat": "dexterity",
+            "amount": "-2"
+          }
+        ],
+        "targets_enemy": true,
+        "target_scope": "SINGLE",
+        "splash_radius": 1,
+        "save_stat": null,
+        "spares_passive": false,
+        "outcome_description": "Bone meets bone, and the enemy staggers, seeing stars.",
+        "is_locked": false,
+        "unlock_condition_type": null,
+        "unlock_condition_target": null,
+        "unlock_required_item_id": null,
+        "unlock_required_scene_id": null,
+        "unlock_required_defeated_npc_id": null,
+        "has_unlock_guard": false
+      },
+      {
+        "id": "TERRIFYING_ROAR",
+        "name": "Terrifying Roar",
+        "description": "Gronk lets out a guttural bellow that shakes the courage out of lesser creatures.",
+        "action_type": "UTILITY",
+        "category": "SOCIAL",
+        "cost_type": "stamina",
+        "cost": 10,
+        "success_stat": "charisma",
+        "difficulty": 13,
+        "effects": [
+          {
+            "target": "target",
+            "stat": "strength",
+            "amount": "-2"
+          },
+          {
+            "target": "target",
+            "stat": "dexterity",
+            "amount": "-2"
+          }
+        ],
+        "targets_enemy": true,
+        "target_scope": "ALL_ENEMIES",
+        "splash_radius": 1,
+        "save_stat": "wisdom",
+        "spares_passive": true,
+        "outcome_description": "The roar echoes off the cave walls, and nearby enemies flinch and lose their nerve.",
+        "is_locked": false,
+        "unlock_condition_type": null,
+        "unlock_condition_target": null,
+        "unlock_required_item_id": null,
+        "unlock_required_scene_id": null,
+        "unlock_required_defeated_npc_id": null,
+        "has_unlock_guard": false
+      }
+    ]
+  }
+}

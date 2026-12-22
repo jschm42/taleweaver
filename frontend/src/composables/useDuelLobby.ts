@@ -14,7 +14,7 @@ import type {
   RulesVariant,
   UserDeckRecord,
 } from '@/types/cards'
-import type { LibraryCharacter } from '@/types/heroes'
+import type { DefaultCharacter, LibraryCharacter } from '@/types/heroes'
 
 export type OpponentDeckMode = CreateDuelPayload['opponent_deck_mode']
 
@@ -37,6 +37,7 @@ export interface DuelLobby {
   loaded: Ref<boolean>
   duels: Ref<DuelListResponse | null>
   characters: Ref<LibraryCharacter[]>
+  defaultCharacters: Ref<DefaultCharacter[]>
   setup: DuelSetup
   /** Playable decks of the chosen variant, own ones first. */
   decks: ComputedRef<UserDeckRecord[]>
@@ -50,6 +51,7 @@ export interface DuelLobby {
   formatProblem: ComputedRef<string>
   ready: ComputedRef<boolean>
   load: () => Promise<void>
+  importDefaultCharacter: (key: string) => Promise<LibraryCharacter | null>
   preselectDeck: (deckId: string | undefined) => void
   chooseOpponentDeck: (deckId: string | null) => void
   payload: (dice: string[], options: DuelAiOptions) => CreateDuelPayload
@@ -92,6 +94,7 @@ export function useDuelLobby(): DuelLobby {
   const ownDecks = ref<UserDeckRecord[]>([])
   const starterDecks = ref<UserDeckRecord[]>([])
   const characters = ref<LibraryCharacter[]>([])
+  const defaultCharacters = ref<DefaultCharacter[]>([])
   const setup = reactive<DuelSetup>({
     variant: 'quick',
     matchFormat: 'open',
@@ -178,21 +181,36 @@ export function useDuelLobby(): DuelLobby {
   async function load(): Promise<void> {
     loading.value = true
     try {
-      const [duelList, deckList, characterList] = await Promise.all([
+      const [duelList, deckList, characterList, shippedChars] = await Promise.all([
         cardsService.listDuels(),
         cardsService.listDecks(),
         characterLibraryService.list(),
+        characterLibraryService.listDefaults().catch(() => [] as DefaultCharacter[]),
       ])
       duels.value = duelList
       ownDecks.value = deckList.decks
       starterDecks.value = deckList.starter_decks
       characters.value = characterList
+      defaultCharacters.value = shippedChars
       keepValidChoices()
       loaded.value = true
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Failed to load Talewyrd.')
     } finally {
       loading.value = false
+    }
+  }
+
+  async function importDefaultCharacter(key: string): Promise<LibraryCharacter | null> {
+    try {
+      const created = await characterLibraryService.importDefault(key)
+      characters.value = [...characters.value, created]
+      keepValidChoices()
+      toast.success(`Added "${created.sheet.name}" to your characters.`)
+      return created
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'The character could not be added.')
+      return null
     }
   }
 
@@ -220,6 +238,7 @@ export function useDuelLobby(): DuelLobby {
     loaded,
     duels,
     characters,
+    defaultCharacters,
     setup,
     decks,
     player,
@@ -230,6 +249,7 @@ export function useDuelLobby(): DuelLobby {
     formatProblem,
     ready,
     load,
+    importDefaultCharacter,
     preselectDeck,
     chooseOpponentDeck,
     payload,

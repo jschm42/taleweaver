@@ -1,0 +1,84 @@
+{
+  "key": "vespera",
+  "image": "vespera.webp",
+  "sheet": {
+    "name": "Vespera",
+    "role": "Cinder Witch",
+    "teaser": "Play a bright card, keep a darker one up your sleeve.",
+    "description": "Vespera is a sharp-tongued ember witch who treats every duel like a stage play and every spark like punctuation. Raised between a lantern-maker's cellar and a bustling night market, she learned early that a warm smile buys more time than a thick shield. She loves bold bets, clever reversals, and leaving a faint smell of cedar smoke wherever she walks.",
+    "goal": "Turn every quiet room into a spectacle and win the hand nobody expected.",
+    "character": "Witty, confident, and playfully theatrical; enjoys teasing solemn rivals, takes smart risks, and never lets a bad roll sour her grin.",
+    "appearance": "confident young woman, dark copper hair tied back loosely with a brass pin, sharp amber eyes, faint soot smudge on cheek, fitted charcoal coat with warm bronze trim, glowing brass hand lantern, drifting ember sparks, warm dramatic side lighting",
+    "voice": "",
+    "tags": [
+      "witch",
+      "ember",
+      "charismatic",
+      "trickster"
+    ],
+    "strength": 9,
+    "dexterity": 15,
+    "intelligence": 16,
+    "wisdom": 12,
+    "charisma": 17,
+    "armor_class": 13,
+    "hp": 84,
+    "stamina": 72,
+    "mana": 96,
+    "talents": [
+      {
+        "id": "LANTERN_READ",
+        "name": "Lantern Read",
+        "description": "Vespera catches subtle tells by the flicker of her brass lantern.",
+        "target_type": "NPC",
+        "cost_type": "mana",
+        "cost": 6,
+        "max_uses": 3,
+        "gm_hint": "Reveal whether the target is nervous, bluffing, or hiding an intent.",
+        "on_use_script": "",
+        "on_use_text": "Vespera tilts her lantern, letting warm amber light cross the room.",
+        "is_locked": false
+      },
+      {
+        "id": "SMOKE_FLOURISH",
+        "name": "Smoke Flourish",
+        "description": "A snap of cedar sparks draws every eye exactly where Vespera wants.",
+        "target_type": "NONE",
+        "cost_type": "mana",
+        "cost": 4,
+        "max_uses": 3,
+        "gm_hint": "Creates a brief distraction in the current scene with theatrical charm.",
+        "on_use_script": "",
+        "on_use_text": "A ribbon of golden sparks curls from Vespera's fingertips.",
+        "is_locked": false
+      }
+    ],
+    "special_actions": [
+      {
+        "id": "CINDER_FAN",
+        "name": "Cinder Fan",
+        "description": "Vespera sweeps a bright arc of sparks toward her rival.",
+        "action_type": "ATTACK",
+        "category": "MAGIC",
+        "cost_type": "mana",
+        "cost": 12,
+        "success_stat": "intelligence",
+        "difficulty": null,
+        "effects": [
+          {
+            "target": "target",
+            "stat": "hp",
+            "amount": "-2d6+4"
+          }
+        ],
+        "targets_enemy": true,
+        "target_scope": "SINGLE",
+        "splash_radius": 1,
+        "save_stat": null,
+        "spares_passive": false,
+        "outcome_description": "Golden embers crackle across the space between them.",
+        "is_locked": false
+      }
+    ]
+  }
+}
