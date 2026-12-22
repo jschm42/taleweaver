@@ -11,6 +11,7 @@ import { audioService } from '@/services/audioService'
 import { cardsService } from '@/services/cardsService'
 import { refreshConfig } from '@/store/config'
 import type { DuelView } from '@/types/cards'
+import DuelRulesTab from './DuelRulesTab.vue'
 import DuelSessionsTab from './DuelSessionsTab.vue'
 import DuelSetupTab from './DuelSetupTab.vue'
 
@@ -20,7 +21,7 @@ const props = defineProps<{
   deckId?: string
 }>()
 
-type LobbyTab = 'setup' | 'sessions'
+type LobbyTab = 'setup' | 'sessions' | 'rules'
 
 const router = useRouter()
 const toast = useToast()
@@ -36,6 +37,7 @@ const activeDuel = ref<DuelView | null>(null)
 const tabs = computed<{ id: LobbyTab; label: string; count: number }[]>(() => [
   { id: 'setup', label: 'New duel', count: 0 },
   { id: 'sessions', label: 'My duels', count: duels.value?.active_duels.length ?? 0 },
+  { id: 'rules', label: 'Rules', count: 0 },
 ])
 
 /** Falls back to the default set when nothing is stored or a stored die no longer exists. */
@@ -175,7 +177,9 @@ watch(() => props.deckId, lobby.preselectDeck)
       </button>
     </div>
 
-    <p v-if="!loaded && loading" class="py-24 text-center text-sm text-slate-400">Loading TaleClash...</p>
+    <DuelRulesTab v-if="tab === 'rules'" />
+
+    <p v-else-if="!loaded && loading" class="py-24 text-center text-sm text-slate-400">Loading TaleClash...</p>
 
     <div v-else-if="!loaded" class="space-y-4 py-24 text-center">
       <p class="text-sm text-slate-300">TaleClash could not be loaded.</p>
