@@ -3,7 +3,11 @@
 import pytest
 
 from backend.engine.cards.art import card_art_prompt
-from backend.engine.cards.art_prompts import MAX_ART_PROMPT_WORDS, clip_art_prompt
+from backend.engine.cards.art_prompts import (
+    MAX_ART_PROMPT_WORDS,
+    art_prompt_request,
+    clip_art_prompt,
+)
 from backend.engine.cards.base_set import BASE_SET_CARDS
 from backend.engine.cards.card_generator import CardDraftSchema, normalize_card_draft
 from backend.engine.cards.models import CardKind
@@ -13,7 +17,7 @@ from backend.engine.cards.models import CardKind
     ("raw", "short"),
     [
         ('"A fox leaps.  Dark forest."', "A fox leaps. Dark forest."),
-        ("A fox leaps. " + "detail " * 40 + "end.", "A fox leaps."),
+        ("A fox leaps. " + "detail " * MAX_ART_PROMPT_WORDS + "end.", "A fox leaps."),
         ("fox " * 50, " ".join(["fox"] * MAX_ART_PROMPT_WORDS)),
         ("", ""),
     ],
@@ -42,3 +46,16 @@ def test_the_prompt_of_a_card_without_one_has_no_game_terms():
         prompt = card_art_prompt(card)
         assert "Visual themes" not in prompt
         assert len(prompt.split()) <= 60, prompt
+
+
+def test_enhance_request_preserves_user_input_and_card_context():
+    req = art_prompt_request(
+        prompt="in a flooded greenhouse with green mist",
+        name="Moss Warden",
+        description="Fighter. A moss-covered knight guarding the gate.",
+        target_type="card artwork",
+        format_note="vertical 2:3 fantasy illustration",
+    )
+    assert "User input to keep and enhance: in a flooded greenhouse with green mist" in req
+    assert "Name: Moss Warden" in req
+    assert "About: Fighter. A moss-covered knight guarding the gate." in req

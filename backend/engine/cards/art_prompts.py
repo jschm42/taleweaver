@@ -10,23 +10,29 @@ from __future__ import annotations
 import re
 from typing import Final
 
-MAX_ART_PROMPT_WORDS: Final = 40
+MAX_ART_PROMPT_WORDS: Final = 48
 
 ART_PROMPT_RULES: Final = (
-    "one motif doing one simple thing, with at most two visual traits. Then the place behind it: "
-    "a real setting that fits the motif, with one or two large shapes such as a ruined tower or "
-    "misty hills, never an empty or plain backdrop, plus one light or color mood. Two plain "
-    "sentences, 18 to 32 words, the motif first. Only things a camera could see: no names, lore, "
-    "feelings or game terms. No crowds, no second character, no lists of clothes, gear, materials "
-    "or textures, no small details in the background, no art style and no quality buzzwords"
+    "one vivid motif caught in a clear pose or moment of action, with two or three distinct "
+    "visual traits and a simple camera framing (close-up, low angle, wide shot, or over the "
+    "shoulder). Then a concrete setting behind it that matches the card's world — vary places "
+    "freely (interiors, workshops, docks, bridges, alleys, caves, gardens, ships, swamps, "
+    "deserts, rooftops, snowfields, markets) — with one or two large background shapes and a "
+    "specific light and color mood. Two plain sentences, 24 to 38 words, the motif first. Only "
+    "things a camera could see: no names, lore, feelings or game terms. No crowds, no second "
+    "character, no lists of small gear, no art style and no quality buzzwords. Avoid defaulting "
+    "to towers, hills, or empty backdrops"
 )
 ART_PROMPT_SYSTEM_PROMPT: Final = (
-    "You write image prompts for a low-cost image model that gets confused by detail. "
-    f"Describe {ART_PROMPT_RULES}. "
+    "You write varied, evocative image prompts for a low-cost image model that gets confused by "
+    f"long lists of detail. Describe {ART_PROMPT_RULES}. "
     "Keep it safe for standard image filters: no gore, nothing sexual. "
     "Answer with the English prompt only.\n"
-    "Example: A grey fox with glowing ember eyes leaps over a stone wall. Behind it a dark pine "
-    "forest with a burning watchtower, warm orange light."
+    "Examples:\n"
+    "- Low-angle close-up of a brass salamander curling around a cracked lantern, sparks drifting "
+    "from its jaw. Inside a soot-darkened glassblower workshop lit by molten amber furnace glow.\n"
+    "- Wide shot of a moth-winged courier gliding between laundry lines with a wax-sealed scroll. "
+    "Narrow canal street at blue twilight with warm yellow window reflections on the water."
 )
 _SENTENCE_END: Final = re.compile(r"(?<=[.!?])\s+")
 
@@ -38,9 +44,12 @@ def art_prompt_request(
     picture = f"Picture: {target_type}, {format_note}"
     if prompt:
         return (
-            f"{picture}\nCurrent prompt: {prompt}\n\n"
-            "Rewrite it by the rules. Keep its main motif and its setting, and drop what is not "
-            "needed. Add a fitting setting when it has none, and no other details."
+            f"{picture}\nName: {name}\nAbout: {description}\n"
+            f"User input to keep and enhance: {prompt}\n\n"
+            "Enhance the user's input using the rules. Preserve every subject, action, setting, "
+            "object, and mood the user asked for, using the name and description only to fill "
+            "in missing context. Turn it into two vivid, uncluttered sentences (24 to 38 words) "
+            "without dropping or overriding the user's idea."
         )
     return f"{picture}\nName: {name}\nAbout: {description}\n\nWrite the prompt."
 

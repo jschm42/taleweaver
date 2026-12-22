@@ -69,7 +69,7 @@ Unknown keys are errors, so typos do not disappear.
 | `keywords` | Fighters only: `SWIFT`, `WARDEN`, `BREAKTHROUGH`, `TOUGH:N`, `LUCKY`, `ECHO`, `SPARK:N`, `TWIN`, `SLUGGISH`, `THORNS:N`, `WALL:N`, `RANGED`, `SOARING`, `SKYWATCH`. |
 | `abilities` | At most 5 building blocks, see below. One or two read best. |
 | `rarity` | `COMMON`, `UNCOMMON`, `RARE`, `LEGENDARY`. |
-| `image_prompt` | English, for a vertical 2:3 picture. 18 to 32 words: one motif doing one thing, a fitting setting with one or two large shapes behind it, one light mood. No names, game terms, crowds or lists of gear; low-cost image models get confused by detail. |
+| `image_prompt` | English, for a vertical 2:3 picture. 24 to 38 words: one vivid motif with clear framing/action, a varied fitting setting (not generic towers/hills) with one or two large shapes, and a specific light/color mood. No names, game terms, crowds or lists of gear; low-cost image models get confused by detail. |
 | `image` | Optional picture (PNG, JPEG, WEBP) next to the source file. |
 
 `rules_text` is never written by hand; the engine renders it from the blocks.
