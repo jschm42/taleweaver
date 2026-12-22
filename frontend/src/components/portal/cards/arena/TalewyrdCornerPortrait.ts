@@ -34,7 +34,7 @@ function createFeatheredCornerTexture(corner: PortraitCorner): Texture {
 
   const vGrad =
     corner === 'bottom-left'
-      ? ctx.createLinearGradient(0, MASK_SIZE * 0.34, 0, 0)
+      ? ctx.createLinearGradient(0, MASK_SIZE * 0.12, 0, 0)
       : ctx.createLinearGradient(0, MASK_SIZE * 0.66, 0, MASK_SIZE)
   vGrad.addColorStop(0, 'rgba(255,255,255,1)')
   vGrad.addColorStop(0.65, 'rgba(255,255,255,0.48)')
@@ -144,9 +144,9 @@ export class TalewyrdCornerPortrait extends Container {
       this.boxHeight / Math.max(1, tex.height),
     )
     this.portraitSprite.scale.set(scale)
-    this.portraitSprite.anchor.set(0.5, 0.36)
-    // Same share as the anchor, so the picture always covers the whole box.
-    this.portraitSprite.position.set(this.boxWidth * 0.5, this.boxHeight * 0.36)
+    this.portraitSprite.anchor.set(0.5, 0)
+    // Top-align so heads and faces stay visible instead of getting cropped.
+    this.portraitSprite.position.set(this.boxWidth * 0.5, 0)
   }
 
   private layout(): void {
