@@ -80,11 +80,13 @@ The result is a responsive narrative where player choices carry genuine mechanic
 - **Tactical Combat:** Turn initiative, weapon attack cards, status effects, and choreographed animations.
 - **Living NPCs & Companions:** Autonomous movement, memory of interactions, gossip, and recruitable sidekicks.
 - **Milestone Chronicles:** Automatic checkpoints at story beats with full rollback rewind.
+- **TaleClash (Experimental Card & Dice Game):** Built-in 3-path card-and-dice duel game enabled by default, featuring 200 Core cards with artwork, 5 unique starter decks (Quick & Standard), 3 default characters, 3 default arenas, an in-game Rules tab, a Card & Deck Designer, and `.cardz` / `.deckz` sharing.
 - **Adventure Journal:** Hero, quests, map, log, hints and memories share one full-screen dialog with a page column on the left; keys open each page directly (`C` hero, `I` inventory, `Q` quests, `M` map, `J` log, `H` hints, `R` memories; with `Alt` also while typing), `Esc` closes it.
+- **Regions, World Map & Cut-Scenes:** Group scenes into world sections (regions), expand running sessions with the Region Builder, navigate a tiled zoomable world map with travel times and fast travel points, and play multi-slide intro, chapter, script, victory, and game-over cut-scenes.
 - **Selectable Heroes & Character Library:** Adventures can offer several heroes at session start; players keep their own heroes (portraits in any image style, `.twe` import/export) under *My characters*.
 - **Your Own Music:** Under *My music*, players collect audio streams (e.g. a self-hosted Navidrome) and uploaded audio files, build playlists with a description and a link (such as the artist's website), and play a playlist, or a profile with one playlist for exploring and one for fights, in their adventures. It fills the silence an adventure leaves or replaces its music, and can be switched in the profile and in-game. Featured playlists shipped with TaleWeaver are available to everyone ([details](docs/specs/player_music.md)).
 - **Play-Agent (Auto-Play):** AI-driven hero mode for automated testing or guided exploration.
-- **Multi-User Server:** Self-registration with admin approval and a short onboarding wizard on the first login ([details](docs/user-registration.md)).
+- **Multi-User Server & Content Ratings:** Self-registration with admin approval, onboarding wizard on first login ([details](docs/user-registration.md)), configurable age ratings (`PG` / `PG-13` / `12+`) with server-wide enforcement, and AI transparency notices before first play.
 
 </td>
 <td width="50%" valign="top">
@@ -92,9 +94,10 @@ The result is a responsive narrative where player choices carry genuine mechanic
 ### 🛠️ Authoring Studio & AI Tools
 - **Visual Workbench:** Full CRUD editor for scenes, exits, items, NPCs, containers, switches, and quests.
 - **Sandboxed Python Scripting:** Deterministic event hooks (`on_enter_scene`, `on_interact`) in a secure AST sandbox.
+- **Feature Modules & Token Budget:** Toggle adventure modules (`auto` / `on` / `off`) with per-adventure Pass 1 schemas, composed rule-text fragments, GM summaries, and live token budget estimates on the **Features & token budget** editor page ([details](docs/specs/feature_modules.md)).
 - **Dual-Tier Validation:** Graph reachability audits paired with LLM plot-hole detection and 1-click repairs.
-- **Agent Authoring Skills & MCP Server:** Pre-packaged skills for Claude Code, Cursor, and Antigravity via `npx taleweaver-skills`, plus a built-in MCP endpoint to design, edit, and illustrate adventures from your agent.
-- **Cinematic Audio & Voices:** Multi-provider TTS (Gemini, ElevenLabs, Kokoro, Browser) and local Whisper STT with Push-to-Talk.
+- **Agent Authoring Skills & MCP Server:** Pre-packaged skills for Claude Code, Cursor, and Antigravity via `npx taleweaver-skills`, plus a built-in MCP endpoint (`2026-07-28`, OAuth/OIDC) to design, edit, and illustrate adventures from your agent.
+- **Cinematic Audio & Voices:** Multi-provider TTS (Gemini, ElevenLabs, Kokoro, Browser), music generation (ElevenLabs, Suno MCP), and local Whisper STT with Push-to-Talk.
 - **Private & Local-First:** Self-hosted SQLite backend, encrypted credentials at rest, zero cloud lock-in.
 
 </td>
