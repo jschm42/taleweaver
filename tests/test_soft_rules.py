@@ -8,10 +8,12 @@ from backend.engine.rules.rule_engine import GameEvent
 from backend.engine.rules.soft_rules import (
     SoftRule,
     build_soft_rules_prompt_block,
+    has_open_soft_rules,
     sequence_soft_rules,
 )
 from backend.engine.scripting.context import GameContext
 from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.turn.turn_llm_pipeline import TurnLlmContextBuilder
 from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.world_entity import WorldEntity
 from tests.conftest import TestSessionLocal
@@ -224,3 +226,172 @@ async def test_soft_rule_hand_over_persists_npc_and_item_state(setup_test_db):
         assert by_id["BRENDA_KEY"].is_in_inventory is True
         assert by_id["BRENDA_KEY"].is_hidden is False
         assert by_id["BRENDA_KEY"].current_scene_id == "INVENTORY"
+
+
+def test_has_open_soft_rules_reflects_declaration_and_limits():
+    # Arrange
+    seq_with_once = {"soft_rules": [{"id": "ONCE", "condition": "c", "max_triggers": 1}]}
+
+    # Assert
+    assert has_open_soft_rules(None, {}) is False
+    assert has_open_soft_rules({"soft_rules": []}, {}) is False
+    assert has_open_soft_rules(seq_with_once, {}) is True
+    assert has_open_soft_rules(seq_with_once, {"__soft_rule_counts__": {"ONCE": 1}}) is False
+
+
+@pytest.mark.asyncio
+async def test_pass1_schema_prunes_triggered_soft_rule_ids_when_none_open(setup_test_db):
+    async with TestSessionLocal() as db:
+        # Arrange
+        with_rules = await _manager(db, active_sequence_id="SEQ_1_TAVERN")
+        with_ctx = await TurnLlmContextBuilder(with_rules).build_context("hello", None)
+
+        with_rules.state.active_sequence_id = "SEQ_2_ROAD"
+        without_ctx = await TurnLlmContextBuilder(with_rules).build_context("hello", None)
+
+        # Assert
+        assert "triggered_soft_rule_ids" in with_ctx.mechanics_intent_model.model_fields
+        assert "triggered_soft_rule_ids" not in without_ctx.mechanics_intent_model.model_fields
+
+
+@pytest.mark.asyncio
+async def test_greet_skips_pass1_only_without_open_soft_rules(setup_test_db):
+    async with TestSessionLocal() as db:
+        # Arrange
+        manager = await _manager(db, active_sequence_id="SEQ_2_ROAD")
+        calls: list[dict] = []
+
+        async def fake_cycle(user_msg, auto_visualize, language=None, narration_only=False):
+            calls.append({"user_msg": user_msg, "narration_only": narration_only})
+            if False:
+                yield ""
+
+        manager._run_llm_cycle = fake_cycle  # type: ignore[method-assign]
+
+        # Act - no open soft rules in SEQ_2_ROAD
+        _ = [chunk async for chunk in manager._process_turn_inner("/greet Brenda")]
+        # Act - open soft rules in SEQ_1_TAVERN
+        manager.state.active_sequence_id = "SEQ_1_TAVERN"
+        await db.commit()
+        _ = [chunk async for chunk in manager._process_turn_inner("/greet Brenda")]
+
+        # Assert
+        assert len(calls) == 2
+        assert calls[0]["narration_only"] is True
+        assert "Brenda" in calls[0]["user_msg"]
+        assert calls[1]["narration_only"] is False
+
+
+@pytest.mark.asyncio
+async def test_greet_narration_only_still_fires_on_interact_without_pass1(
+    setup_test_db, monkeypatch
+):
+    async with TestSessionLocal() as db:
+        # Arrange
+        manager = await _manager(db, active_sequence_id="SEQ_2_ROAD")
+        brenda = (
+            await db.execute(
+                select(WorldEntity).where(
+                    WorldEntity.id == "BRENDA",
+                    WorldEntity.session_id == manager.state.session_id,
+                )
+            )
+        ).scalar_one()
+        brenda.metadata_json = {
+            "on_interact_script": "tw.vars.set('GREETED', True)",
+            "on_interact_text": "Brenda nods warmly.",
+        }
+        await db.commit()
+
+        pass1_called = False
+
+        class FakeChunk:
+            def __init__(self, text: str):
+                delta = type("Delta", (), {"content": text})()
+                choice = type("Choice", (), {"delta": delta, "finish_reason": "stop"})()
+                self.choices = [choice]
+                self.usage = None
+
+        class FakeLLM:
+            def __init__(self, *args, model_category: str = "", **kwargs):
+                if model_category == "small":
+                    nonlocal pass1_called
+                    pass1_called = True
+
+            async def generate_structured_event(self, *args, **kwargs):
+                nonlocal pass1_called
+                pass1_called = True
+                raise AssertionError("Pass 1 must not be called when narration_only=True")
+
+            async def stream_simple_task(self, *args, **kwargs):
+                async def _gen():
+                    yield FakeChunk("Hello there, traveler.")
+
+                return _gen()
+
+        monkeypatch.setattr("backend.engine.turn.turn_manager.GameMasterLLM", FakeLLM)
+
+        # Act
+        _ = [
+            chunk
+            async for chunk in manager._run_llm_cycle(
+                "You greet Brenda with a short, friendly greeting.",
+                False,
+                narration_only=True,
+            )
+        ]
+
+        # Assert
+        assert pass1_called is False
+        assert (manager.state.entity_states or {}).get("__script_vars__", {}).get("GREETED") is True
+
+
+@pytest.mark.asyncio
+async def test_inspect_skips_pass1_only_without_soft_rules_or_hidden_entities(setup_test_db):
+    async with TestSessionLocal() as db:
+        # Arrange
+        manager = await _manager(db, active_sequence_id="SEQ_2_ROAD")
+        calls: list[dict] = []
+
+        async def fake_cycle(user_msg, auto_visualize, language=None, narration_only=False):
+            calls.append({"user_msg": user_msg, "narration_only": narration_only})
+            if False:
+                yield ""
+
+        manager._run_llm_cycle = fake_cycle  # type: ignore[method-assign]
+
+        # 1. No soft rules, no hidden discoverable entities -> skip Pass 1
+        _ = [chunk async for chunk in manager._process_turn_inner("/inspect Brenda")]
+
+        # 2. Hidden discoverable entity in scene -> keep Pass 1
+        db.add(
+            WorldEntity(
+                id="HIDDEN_COIN",
+                session_id=manager.state.session_id,
+                entity_type="OBJECT",
+                name="Hidden Coin",
+                description="A brass coin.",
+                current_scene_id="START",
+                is_hidden=True,
+                is_in_inventory=False,
+            )
+        )
+        await db.commit()
+        _ = [chunk async for chunk in manager._process_turn_inner("/inspect Brenda")]
+
+        # 3. Open soft rule (no hidden entity) -> keep Pass 1
+        coin = (
+            await db.execute(
+                select(WorldEntity).where(
+                    WorldEntity.id == "HIDDEN_COIN",
+                    WorldEntity.session_id == manager.state.session_id,
+                )
+            )
+        ).scalar_one()
+        coin.is_hidden = False
+        manager.state.active_sequence_id = "SEQ_1_TAVERN"
+        await db.commit()
+        _ = [chunk async for chunk in manager._process_turn_inner("/inspect Brenda")]
+
+        # Assert
+        assert [c["narration_only"] for c in calls] == [True, False, False]

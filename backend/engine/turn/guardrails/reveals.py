@@ -184,6 +184,11 @@ class RevealGuardMixin(NpcRevealGuardMixin):
             self.state.current_scene_id,
         )
 
+    async def has_discoverable_hidden_entities(self) -> bool:
+        """True when the current scene has any hidden entity Pass 1.5 might reveal."""
+        entities = await self._session_entities()
+        return bool(self._hidden_scene_entities(entities) or self._guarded_hidden_npcs(entities))
+
     async def _enforce_hidden_entity_reveal(
         self, event: GameEvent, user_msg: str, draft_narration: str = "", moved: bool = False
     ) -> list[str]:

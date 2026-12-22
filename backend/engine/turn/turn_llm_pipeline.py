@@ -25,6 +25,7 @@ from backend.engine.rules.npc_memory import npc_memory_prompt_block
 from backend.engine.rules.soft_rules import (
     build_soft_rules_prompt_block,
     fired_counts,
+    has_open_soft_rules,
     sequence_soft_rules,
 )
 from backend.engine.rules.status_effect_presenter import status_effects_prompt_block
@@ -348,9 +349,11 @@ class TurnLlmContextBuilder:
         npc_memory_on = feature_enabled(
             getattr(adventure, "features", None), "npc_memory", bool(flags.get("npc_memory"))
         )
-        pass1_model = mechanics_intent_for(
-            disabled_pass1_fields(getattr(adventure, "features", None), flags)
-        )
+        pass1_disabled = set(disabled_pass1_fields(getattr(adventure, "features", None), flags))
+        active_sequence = AdventureLogic.resolve_active_sequence(adventure, self.manager.state)
+        if not has_open_soft_rules(active_sequence, self.manager.state.entity_states):
+            pass1_disabled.add("triggered_soft_rule_ids")
+        pass1_model = mechanics_intent_for(frozenset(pass1_disabled))
         disabled = disabled_feature_ids(adventure, flags)
         mechanics_state_block, narration_state_block = self._build_state_blocks(
             world, visible, hidden, global_unlock_rules_prompt_block, user_msg, npc_memory_on

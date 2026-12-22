@@ -64,12 +64,22 @@ def is_exhausted(rule: SoftRule, counts: dict[str, int]) -> bool:
     return counts.get(rule.id, 0) >= rule.max_triggers
 
 
+def open_soft_rules(rules: list[SoftRule], counts: dict[str, int]) -> list[SoftRule]:
+    """Returns the rules that have not yet reached ``max_triggers``."""
+    return [rule for rule in rules if not is_exhausted(rule, counts)]
+
+
+def has_open_soft_rules(
+    sequence: dict[str, Any] | None, entity_states: dict[str, Any] | None
+) -> bool:
+    """Whether the active sequence still has at least one soft rule Pass 1 can trigger."""
+    return bool(open_soft_rules(sequence_soft_rules(sequence), fired_counts(entity_states)))
+
+
 def build_soft_rules_prompt_block(rules: list[SoftRule], counts: dict[str, int]) -> str:
     """Pass 1 prompt block listing the open rules; scripts and guards are never exposed."""
     open_rules = [
-        {"id": rule.id, "condition": rule.condition}
-        for rule in rules
-        if not is_exhausted(rule, counts)
+        {"id": rule.id, "condition": rule.condition} for rule in open_soft_rules(rules, counts)
     ]
     if not open_rules:
         return ""

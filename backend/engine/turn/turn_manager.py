@@ -108,6 +108,7 @@ from backend.engine.conversations.ops import apply_conversation_ops
 from backend.engine.conversations.state import CONVERSATIONS_STATE_KEY
 from backend.engine.rules.npc_memory import NPC_MEMORY_STATE_KEY, apply_npc_memory_ops
 from backend.engine.rules.respawn import RESPAWN_KEY, apply_respawn_point
+from backend.engine.rules.soft_rules import has_open_soft_rules
 from backend.engine.rules.world_memories import add_world_memory, make_world_memory
 from backend.engine.audio.browser_tts import uses_vocal_tags
 from backend.engine.rules.walkthrough_unlocks import WALKTHROUGH_REVEAL_COST
@@ -1053,6 +1054,7 @@ class GameTurnManager:
             user_msg = typed_give
 
         is_rule_pass = False
+        skip_pass1 = False
         if user_msg.startswith("/"):
             response = CommandParser.parse_command(
                 self.avatar,
@@ -1075,10 +1077,17 @@ class GameTurnManager:
                     user_msg = f"You greet {greet_target} with a short, friendly greeting."
                 else:
                     user_msg = "You greet the people around you with a short, friendly greeting."
-                # Continue turn as normal
+                active_sequence = AdventureLogic.resolve_active_sequence(self.adventure, self.state)
+                skip_pass1 = not has_open_soft_rules(active_sequence, self.state.entity_states)
+                # Continue turn (skipping Pass 1 when the active sequence has no open soft rules)
             elif response.startswith("[TRIGGER_INSPECT]"):
                 user_msg = f"Inspect {response[17:].strip()}"
-                # Continue turn as normal
+                active_sequence = AdventureLogic.resolve_active_sequence(self.adventure, self.state)
+                skip_pass1 = (
+                    not has_open_soft_rules(active_sequence, self.state.entity_states)
+                    and not await self.guardrails.has_discoverable_hidden_entities()
+                )
+                # Continue turn (skipping Pass 1 without open soft rules or hidden reveal targets)
             elif response.startswith("[TRIGGER_OPEN]"):
                 open_target = response[14:].strip()
                 if open_target:
@@ -1247,7 +1256,9 @@ class GameTurnManager:
 
         # 3. LLM Processing (Pass 1 & Pass 2)
         async def _run_llm_cycle_with_lang(msg, av):
-            async for c in self._run_llm_cycle(msg, av, language=language):
+            async for c in self._run_llm_cycle(
+                msg, av, language=language, narration_only=skip_pass1
+            ):
                 yield c
 
         # An empty input (the opening prologue) only describes the start scene: the GM may not move the player on.
