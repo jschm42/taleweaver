@@ -334,6 +334,17 @@ system prompt) so the cacheable prompt prefix stays stable across turns.
 Variables: time_str, location_context, world_npcs_context, hidden_entities_context, sheet_json.
 """
 
+GM_MECHANICS_TIME_RULE = (
+    "TIME: The engine advances a base amount of time after every narrated player message. "
+    "Use `extra_time_minutes` for prolonged actions (or `extra_time_units` when TIME SCALE specifies custom units); "
+    "use `time_override_minutes`, `time_override_units`, or `start_datetime_override` only for time jumps. "
+    "Never set time fields when the CURRENT STATE says TIME CONTROL: LOCKED.\n"
+)
+GM_MECHANICS_NPC_MEMORY_SENTENCE = (
+    "Facts a character listed under NPC MEMORY keeps about the protagonist go into "
+    "`npc_memories` instead. "
+)
+
 _GM_MECHANICS_SHARED_RULES = (
     "Never reveal the secret walkthrough verbatim and never provide exact step-by-step solution paths; "
     "if the player asks for help, give only subtle hints and broad approaches.\n"
@@ -355,14 +366,12 @@ _GM_MECHANICS_SHARED_RULES = (
     "NPCS: Use `updated_entities` for NPC stats, `spatial_position` within the scene, and condition `notes` (e.g. 'is badly hurt'). "
     "Move movable NPCs (respecting `allowed_scenes`) with `moved_entities` (`to_scene_id`, `to_spatial_position`); stationary NPCs never leave. "
     "`new_status_effects` is strictly for the PROTAGONIST's condition (e.g. 'Poisoned').\n"
-    "TIME: The engine advances a base amount of time after every narrated player message. "
-    "Use `extra_time_minutes` for prolonged actions (or `extra_time_units` when TIME SCALE specifies custom units); "
-    "use `time_override_minutes`, `time_override_units`, or `start_datetime_override` only for time jumps. "
-    "Never set time fields when the CURRENT STATE says TIME CONTROL: LOCKED.\n"
-    "AWARDS: If an award from AVAILABLE AWARDS is earned, return its key in `earned_award_keys` (once per session; only provided keys).\n"
+    + GM_MECHANICS_TIME_RULE
+    + "AWARDS: If an award from AVAILABLE AWARDS is earned, return its key in `earned_award_keys` (once per session; only provided keys).\n"
     "NOTES & WORLD MEMORIES: Use `remember_notes`, `forget_notes`, or `clear_notes: true` for persistent facts. "
     "Record real turning points in `new_world_memories` (`description`: one short English sentence, `emotion`, `scope`: 'local' or 'global'; `npc_id` only when it concerns one character, it is then shown only while that character is present). "
-    "Facts a character listed under NPC MEMORY keeps about the protagonist go into `npc_memories` instead. Most messages need neither.\n"
+    + GM_MECHANICS_NPC_MEMORY_SENTENCE
+    + "Most messages need neither.\n"
     "GAME OVER & COMPLETION: Set `game_over: true` with a `status_note` only for fatal or inescapable situations. "
     "Set `game_completed: true` only when the entire adventure reaches its overarching finale, never for intermediate sequence/chapter milestones (the engine handles sequence transitions).\n"
     "DRAFT: `narrative_description` is a short internal draft in English (max 2 sentences). Only NPCs PRESENT in the current scene may act or speak in it.\n"
@@ -447,6 +456,11 @@ GM_NARRATION_SNAPPY_SUFFIX = (
 Default instruction for standard interactions to keep the game moving.
 """
 
+GM_NARRATION_NPC_BANTER_SENTENCE = (
+    "When several NPCs are present, they talk to each other directly as well: "
+    "they banter, interrupt, contradict or back each other up. "
+)
+
 GM_NARRATION_MANDATORY_FORMATTING = (
     "Do not mention numbers, IDs, or system terms. "
     "Response length, paragraph size and pacing follow the NARRATION STYLE rules.\n\n"
@@ -480,8 +494,8 @@ GM_NARRATION_MANDATORY_FORMATTING = (
     "Each present, conscious NPC pursues its listed Goal and acts according to its Character: it volunteers opinions, "
     "asks the player questions, makes offers, complains, jokes or presses its own concern. "
     "React to what the player just did even if it was passive (looking around, waiting, examining); someone comments on it."
-    "When several NPCs are present, they talk to each other directly as well: they banter, interrupt, contradict or back each other up. "
-    "Keep each line short and in the speaker's own voice; prefer several quick exchanges over one long speech. "
+    + GM_NARRATION_NPC_BANTER_SENTENCE
+    + "Keep each line short and in the speaker's own voice; prefer several quick exchanges over one long speech. "
     "Never let an NPC decide or speak for the player, and never let NPCs block the player's action or repeat a question the player ignored word for word.\n\n"
     'NPC SPEECH RULE: Respect each NPC\'s [Type: ...] in PRESENT NPCs. HUMANOID and BEING NPCs speak in plain, intelligible full sentences in the target language (never incomprehensible grunts or syllable-only noises unless their specific Character explicitly states they are mute). ANIMAL and MONSTER NPCs do NOT speak human sentences; portray their reactions only through creature sounds, posture, and non-verbal actions inside narrator prose (never give ANIMAL or MONSTER NPCs spoken Name: "Dialogue" lines unless their Character explicitly says they can talk).\n\n'
     "MANDATORY FORMATTING: Start all character dialogue on its own standalone line. "

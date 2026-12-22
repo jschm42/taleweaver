@@ -1395,7 +1395,9 @@ class GameTurnManager:
             # Static system prompt (cacheable); quests, awards and live state go to the user message.
             mechanics_prompt = join_parts(
                 mechanics_system_parts(
-                    ctx.mechanics_static_prompt, self.adventure.rule_enforcement_mode
+                    ctx.mechanics_static_prompt,
+                    self.adventure.rule_enforcement_mode,
+                    disabled_features=ctx.disabled_features,
                 )
             )
             mechanics_user_prompt = build_pass1_user_prompt(
@@ -1972,6 +1974,7 @@ class GameTurnManager:
                 use_vocal_tags=use_vocal_tags,
                 is_chat_mode=is_chat_mode,
                 silent_protagonist_rule_text=silent_protagonist_rule(self.state),
+                disabled_features=ctx.disabled_features,
             )
         )
 

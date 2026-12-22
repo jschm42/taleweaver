@@ -34,6 +34,7 @@ def flags_from_models(
         "cutscenes": getattr(adventure, "cutscenes", None),
         "audio_tracks": getattr(adventure, "audio_tracks", None),
         "npc_conversations": getattr(adventure, "npc_conversations", None),
+        "clock_enabled": getattr(adventure, "clock_enabled", False),
     }
     scene_views = [{"is_fast_travel_point": s.is_fast_travel_point} for s in scenes]
     npc_views = [

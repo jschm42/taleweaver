@@ -46,6 +46,15 @@ def feature_enabled(raw: Any, feature_id: str, has_content: bool) -> bool:
     return has_content
 
 
+def disabled_features(raw: Any, content_flags: dict[str, bool]) -> frozenset[str]:
+    """Ids of every catalog module that does not apply to this adventure."""
+    return frozenset(
+        module.id
+        for module in FEATURE_MODULES
+        if not feature_enabled(raw, module.id, bool(content_flags.get(module.id)))
+    )
+
+
 def disabled_pass1_fields(raw: Any, content_flags: dict[str, bool]) -> frozenset[str]:
     """Pass 1 fields of every module that does not apply to this adventure."""
     fields: set[str] = set()

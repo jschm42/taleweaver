@@ -158,7 +158,9 @@ async def test_budget_for_real_turn_context(setup_test_db):
 
         mechanics_prompt = join_parts(
             mechanics_system_parts(
-                ctx.mechanics_static_prompt, manager.adventure.rule_enforcement_mode
+                ctx.mechanics_static_prompt,
+                manager.adventure.rule_enforcement_mode,
+                disabled_features=ctx.disabled_features,
             )
         )
         user_prompt = build_pass1_user_prompt(
@@ -182,6 +184,7 @@ async def test_budget_for_real_turn_context(setup_test_db):
                 use_vocal_tags=False,
                 is_chat_mode=False,
                 silent_protagonist_rule_text="",
+                disabled_features=ctx.disabled_features,
             )
         )
         expected_pass2 = len(narration_prompt) + len(ctx.narration_state_block.strip())

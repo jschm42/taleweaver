@@ -27,6 +27,10 @@ from backend.core.llm_provider_config import compact_json_schema
 from backend.core.narration_styles import narration_style_rules
 from backend.core.narrator_voices import narrator_voice_rules
 from backend.core.prose_craft import PROSE_CRAFT_RULES
+from backend.engine.features.rules import (
+    compose_mechanics_suffix,
+    compose_narration_formatting,
+)
 from backend.engine.interaction.llm_intents import MechanicsIntent
 from backend.engine.sessions.memory_manager import MemoryManager
 from backend.engine.turn.gm_context import build_gm_static_context
@@ -143,23 +147,36 @@ def _share(tokens: int, total: int) -> float:
 # --- Shared system prompt parts (used by GameTurnManager) -----------------------------
 
 
-def mechanics_suffix_part(rule_enforcement_mode: str | None) -> PromptPart:
+def mechanics_suffix_part(
+    rule_enforcement_mode: str | None,
+    *,
+    disabled_features: frozenset[str] = frozenset(),
+) -> PromptPart:
     """The Pass 1 rules suffix: the story variant in story mode, else the strict one."""
+    text = compose_mechanics_suffix(rule_enforcement_mode, disabled=disabled_features)
     if rule_enforcement_mode == "story":
         return PromptPart(
             "mechanics_suffix_story",
             "Mechanics rules (story mode)",
-            prompts.GM_STORY_MECHANICS_SUFFIX,
+            text,
         )
-    return PromptPart("mechanics_suffix", "Mechanics rules", prompts.GM_MECHANICS_SUFFIX)
+    return PromptPart("mechanics_suffix", "Mechanics rules", text)
 
 
 def mechanics_system_parts(
-    static_prompt: str, rule_enforcement_mode: str | None
+    static_prompt: str,
+    rule_enforcement_mode: str | None,
+    *,
+    disabled_features: frozenset[str] = frozenset(),
 ) -> tuple[PromptPart, ...]:
     """Pass 1 system prompt parts; join the non-empty texts with ``PART_SEPARATOR``."""
     static = PromptPart(STATIC_PROMPT_KEY, "Static GM prompt", static_prompt)
-    return _non_empty((static, mechanics_suffix_part(rule_enforcement_mode)))
+    return _non_empty(
+        (
+            static,
+            mechanics_suffix_part(rule_enforcement_mode, disabled_features=disabled_features),
+        )
+    )
 
 
 def narration_system_parts(
@@ -171,6 +188,7 @@ def narration_system_parts(
     use_vocal_tags: bool,
     is_chat_mode: bool,
     silent_protagonist_rule_text: str,
+    disabled_features: frozenset[str] = frozenset(),
 ) -> tuple[PromptPart, ...]:
     """Pass 2 system prompt parts in production order, empty parts left out."""
     vocal = prompts.get_vocal_direction_prompt(tts_provider) if use_vocal_tags else ""
@@ -184,7 +202,7 @@ def narration_system_parts(
             PromptPart(
                 "mandatory_formatting",
                 "Mandatory formatting",
-                prompts.GM_NARRATION_MANDATORY_FORMATTING,
+                compose_narration_formatting(disabled=disabled_features),
             ),
             PromptPart("prose_craft", "Prose craft rules", PROSE_CRAFT_RULES),
             PromptPart(
@@ -455,7 +473,12 @@ def build_prompt_budget(
     sheet = sheet_json if sheet_json is not None else character_sheet_json(avatar)
     awards = ctx.mechanics_awards if mechanics_awards is None else mechanics_awards
 
-    pass1_parts = mechanics_system_parts(ctx.mechanics_static_prompt, rule_enforcement_mode)
+    disabled_features = getattr(ctx, "disabled_features", frozenset())
+    pass1_parts = mechanics_system_parts(
+        ctx.mechanics_static_prompt,
+        rule_enforcement_mode,
+        disabled_features=disabled_features,
+    )
     pass1 = _system_blocks(pass1_parts, static_fields, "pass1")
     schema = PromptPart(
         "mechanics_schema",
@@ -482,6 +505,7 @@ def build_prompt_budget(
         use_vocal_tags=use_vocal_tags,
         is_chat_mode=is_chat_mode,
         silent_protagonist_rule_text=silent_protagonist_rule_text,
+        disabled_features=disabled_features,
     )
     pass2 = _system_blocks(pass2_parts, static_fields, "pass2")
     state_parts = state_block_parts(ctx.narration_state_block, sheet)

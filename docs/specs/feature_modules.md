@@ -15,6 +15,7 @@ catalog lives in `backend/engine/features/catalog.py`:
 | `cutscenes` | Cut-scenes | at least one cut-scene |
 | `fast_travel` | Fast travel | a scene with `is_fast_travel_point` |
 | `audio` | Audio | at least one audio track |
+| `clock` | Clock & time | `clock_enabled` is true |
 
 ## Switch states
 
@@ -65,5 +66,9 @@ largest blocks and sums up the rest, and marks a shown estimate as outdated once
 differ from the measured ones. Without a session of the user the answer is `available: false`: the
 estimate needs a started adventure (starting a session writes files, so no sandbox session is used).
 
-Not yet: the other existing switches read through the registry, and the prompt fragments and the
-rule texts (#187, postponed).
+* **Rule texts & legacy switches (#187):** `backend/engine/features/rules.py` exposes
+  read-through helpers for the existing switches (`clock_enabled`, `fast_travel_enabled`,
+  `audio_enabled`, `npc_conversations`, `rule_enforcement_mode`) without changing stored values.
+  `compose_mechanics_suffix` and `compose_narration_formatting` drop fragments of disabled
+  modules (`clock`, `npc_memory`, `npc_conversations`) while staying byte-identical when every
+  module is active.

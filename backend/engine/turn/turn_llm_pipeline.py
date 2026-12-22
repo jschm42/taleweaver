@@ -13,6 +13,7 @@ from backend.core import prompts
 from backend.core.llm_logger import log_structured_event
 from backend.engine.conversations.relations import relations_prompt_block
 from backend.engine.features.content import flags_from_models
+from backend.engine.features.rules import disabled_feature_ids
 from backend.engine.features.settings import disabled_pass1_fields, feature_enabled
 from backend.engine.interaction.llm_intents import MechanicsIntent, mechanics_intent_for
 from backend.engine.party.party_prompt import companion_prompt_block
@@ -78,6 +79,8 @@ class TurnLlmContext:
     compression_max_tokens: int = 4096
     # Pass 1 response schema without the fields of switched-off feature modules (#186).
     mechanics_intent_model: type[BaseModel] = MechanicsIntent
+    # Feature module ids that do not apply to this turn (for composed rule texts, #187).
+    disabled_features: frozenset[str] = frozenset()
 
     @property
     def mechanics_system_prompt(self) -> str:
@@ -348,6 +351,7 @@ class TurnLlmContextBuilder:
         pass1_model = mechanics_intent_for(
             disabled_pass1_fields(getattr(adventure, "features", None), flags)
         )
+        disabled = disabled_feature_ids(adventure, flags)
         mechanics_state_block, narration_state_block = self._build_state_blocks(
             world, visible, hidden, global_unlock_rules_prompt_block, user_msg, npc_memory_on
         )
@@ -384,6 +388,7 @@ class TurnLlmContextBuilder:
 
         return TurnLlmContext(
             mechanics_intent_model=pass1_model,
+            disabled_features=disabled,
             history=history,
             entities=visible,
             all_entities=world.all_entities,

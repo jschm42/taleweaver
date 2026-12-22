@@ -79,6 +79,10 @@ def _has_audio(content: FeatureContent) -> bool:
     return isinstance(tracks, list) and any(isinstance(t, Mapping) for t in tracks)
 
 
+def _has_clock(content: FeatureContent) -> bool:
+    return content.adventure.get("clock_enabled") is True
+
+
 FEATURE_MODULES: tuple[FeatureModule, ...] = (
     FeatureModule(
         "npc_memory",
@@ -110,6 +114,12 @@ FEATURE_MODULES: tuple[FeatureModule, ...] = (
         "Audio",
         "Background tracks for scenes and the title track.",
         _has_audio,
+    ),
+    FeatureModule(
+        "clock",
+        "Clock & time",
+        "Game clock, time-based rules and time overrides.",
+        _has_clock,
     ),
 )
 
