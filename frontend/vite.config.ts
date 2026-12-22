@@ -74,6 +74,11 @@ export default defineConfig(({ mode }) => {
           target: `http://127.0.0.1:${backendPort}`,
           changeOrigin: true,
         },
+        // Proxy shipped default Talewyrd card & deck artwork.
+        '/card-art': {
+          target: `http://127.0.0.1:${backendPort}`,
+          changeOrigin: true,
+        },
       },
     },
     preview: {
@@ -94,6 +99,10 @@ export default defineConfig(({ mode }) => {
         },
         // Proxy backend catalog images only.
         '/assets/catalog': {
+          target: `http://127.0.0.1:${backendPort}`,
+          changeOrigin: true,
+        },
+        '/card-art': {
           target: `http://127.0.0.1:${backendPort}`,
           changeOrigin: true,
         },

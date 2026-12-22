@@ -190,7 +190,9 @@ async def test_core_cards_take_only_a_picture(client: AsyncClient):
     assert (card["state"], card["locked"], card["readonly"]) == ("core", True, True)
     assert card["definition"]["image_url"] and card["definition"]["image_prompt"] == "a spark"
     assert card["definition"]["flavor"] == BASE_SET_CARDS[CORE].flavor
-    assert (await _get(client, other, CORE))["definition"]["image_url"] is None
+    other_card = await _get(client, other, CORE)
+    assert other_card["definition"]["image_url"] == f"/card-art/{CORE}.webp"
+    assert other_card["definition"]["image_url"] != card["definition"]["image_url"]
     copy = (await client.post(f"/api/cards/{CORE}/duplicate", headers=headers)).json()
     assert copy["definition"]["based_on"]["origin_id"] == f"CORE:{CORE}"
     own = await client.put(f"/api/cards/{copy['id']}/artwork", json={}, headers=headers)

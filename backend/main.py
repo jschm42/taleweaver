@@ -374,6 +374,16 @@ class SafeStaticFiles(StaticFiles):
 # Mount the entire DATA_DIR under /data for robustness, with security filters
 app.mount("/data", SafeStaticFiles(directory=os.path.abspath(settings.DATA_DIR)), name="data")
 
+# Shipped default Talewyrd Core card & starter deck artwork
+from backend.engine.cards.default_art import DEFAULT_ART_DIR, DEFAULT_ART_URL_PREFIX  # noqa: E402
+
+if DEFAULT_ART_DIR.is_dir():
+    app.mount(
+        DEFAULT_ART_URL_PREFIX,
+        StaticFiles(directory=str(DEFAULT_ART_DIR)),
+        name="card_art",
+    )
+
 # Resolve static directories relative to this file so the app works regardless of CWD
 BACKEND_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BACKEND_DIR.parent

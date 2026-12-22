@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.core.database import get_db
 from backend.core.global_settings import read_server_settings
 from backend.engine.cards.base_set import BASE_SET_CARDS
+from backend.engine.cards.default_art import default_card_art_url
 from backend.engine.cards.feature import is_talewyrd_enabled
 from backend.engine.cards.models import (
     CardDefinition,
@@ -71,14 +72,16 @@ def _apply_own_prompt(card: CardDefinition, row: UserCard) -> None:
 
 async def build_user_card_catalog(db: AsyncSession, user: User) -> dict[str, CardDefinition]:
     """Merge the read-only Talewyrd Core base set with the user's own cards."""
-    catalog: dict[str, CardDefinition] = {
-        cid: card.model_copy(deep=True) for cid, card in BASE_SET_CARDS.items()
-    }
+    catalog: dict[str, CardDefinition] = {}
+    for cid, card in BASE_SET_CARDS.items():
+        copy = card.model_copy(deep=True)
+        copy.image_url = default_card_art_url(cid)
+        catalog[cid] = copy
     result = await db.execute(select(UserCard).where(UserCard.user_id == user.id))
     for row in result.scalars():
         if row.card_id in BASE_SET_CARDS and (row.origin or "own") == "base":
             base_card = BASE_SET_CARDS[row.card_id].model_copy(deep=True)
-            base_card.image_url = row.image_url
+            base_card.image_url = row.image_url or default_card_art_url(row.card_id)
             base_card.personal_art = bool(row.image_url)
             base_card.image_style = row.image_style
             _apply_own_prompt(base_card, row)

@@ -25,6 +25,7 @@ from backend.core.database import get_db
 from backend.engine.cards.art import copy_card_art, remove_card_art
 from backend.engine.cards.base_set import STARTER_DECKS
 from backend.engine.cards.deck_cover import deck_cover
+from backend.engine.cards.default_art import default_deck_cover_url
 from backend.engine.cards.models import (
     CardDefinition,
     DeckDefinition,
@@ -161,7 +162,7 @@ def _serialize_starter(
         "variant": deck_def.variant.value,
         # A starter's ``style`` is its play style, not an image style.
         "image_style": None,
-        "cover": deck_cover(deck_def.cards, catalog),
+        "cover": deck_cover(deck_def.cards, catalog, image_url=default_deck_cover_url(deck_def.id)),
         "cards": [e.model_dump() for e in deck_def.cards],
         "is_starter": True,
         "validation": validation.model_dump(),
