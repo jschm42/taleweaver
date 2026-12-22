@@ -13,7 +13,6 @@ from httpx import AsyncClient
 
 from backend.core.config import settings
 from backend.engine.cards.art import card_art_draft_dir, deck_art_dir
-from backend.engine.cards.base_set import BASE_SET_CARDS
 from backend.engine.cards.packages.releases import is_raised, next_version
 from backend.utils.path_security import local_path_to_data_url
 from tests.test_cards_art import _auth_headers, _configure_server
@@ -135,23 +134,22 @@ async def test_a_personal_picture_never_changes_or_leaves_with_the_original(clie
 
 @pytest.mark.parametrize("picked", [False, True])
 async def test_a_personal_picture_is_no_deck_cover_in_an_export(client: AsyncClient, picked: bool):
-    # Arrange: an own deck of an original and a core card, both with personal pictures
+    # Arrange: an own deck of an original without artwork (given a personal picture) and a core card
     _, friend_id, friend = await _installed(client, art=False)
-    for card_id in (CARD, CORE):
-        payload = {"art_draft_url": _draft(friend_id)}
-        res = await client.put(f"/api/cards/{card_id}/artwork", json=payload, headers=friend)
-        assert res.status_code == 200, res.text
+    payload = {"art_draft_url": _draft(friend_id)}
+    res = await client.put(f"/api/cards/{CARD}/artwork", json=payload, headers=friend)
+    assert res.status_code == 200, res.text
     cover = {"source": "card", "card_id": CARD} if picked else {"source": "auto"}
     deck_id = await _deck(client, friend, [CARD, CORE], cover=cover)
 
     # Act
     data = await _export(client, friend, f"/api/decks/{deck_id}/export")
 
-    # Assert: the player sees a cover; the file only has the picture of the core card
+    # Assert: the player sees a cover locally; neither the personal picture nor core art is exported
     deck = (await client.get(f"/api/decks/{deck_id}", headers=friend)).json()
     assert deck["cover"]["image_url"]
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        assert archive.namelist() == ["talewyrd.json", "assets/cinder_sprite.png"]
+        assert archive.namelist() == ["talewyrd.json"]
     manifest = _manifest(data)
     assert "cover" not in manifest["package"] and "image" not in manifest["cards"][0]
 
@@ -178,21 +176,22 @@ async def test_a_personal_picture_keeps_an_installed_deck_original(client: Async
     assert (await _preview(client, friend, data, "x.deckz"))["deck"]["status"] == "same"
 
 
-async def test_core_cards_take_only_a_picture(client: AsyncClient):
+async def test_core_cards_are_read_only_and_changed_in_a_copy(client: AsyncClient):
     await _configure_server()
     user_id, headers = await _auth_headers("prov-core")
-    _, other = await _auth_headers("prov-other")
     route = f"/api/cards/{CORE}/artwork"
 
+    card = await _get(client, headers, CORE)
+    assert (card["state"], card["locked"], card["art_editable"], card["readonly"]) == (
+        "core",
+        True,
+        False,
+        True,
+    )
     payload = {"image_prompt": "a spark", "art_draft_url": _draft(user_id), "flavor": "Mine."}
-    card = (await client.put(route, json=payload, headers=headers)).json()
-
-    assert (card["state"], card["locked"], card["readonly"]) == ("core", True, True)
-    assert card["definition"]["image_url"] and card["definition"]["image_prompt"] == "a spark"
-    assert card["definition"]["flavor"] == BASE_SET_CARDS[CORE].flavor
-    other_card = await _get(client, other, CORE)
-    assert other_card["definition"]["image_url"] == f"/card-art/{CORE}.webp"
-    assert other_card["definition"]["image_url"] != card["definition"]["image_url"]
+    refused = await client.put(route, json=payload, headers=headers)
+    assert refused.status_code == 403
+    assert card["definition"]["image_url"] == f"/card-art/{CORE}.webp"
     copy = (await client.post(f"/api/cards/{CORE}/duplicate", headers=headers)).json()
     assert copy["definition"]["based_on"]["origin_id"] == f"CORE:{CORE}"
     own = await client.put(f"/api/cards/{copy['id']}/artwork", json={}, headers=headers)

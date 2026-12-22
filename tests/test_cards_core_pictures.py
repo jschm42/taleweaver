@@ -9,12 +9,16 @@ import zipfile
 from typing import Any
 
 import pytest
+import uuid6
 from httpx import AsyncClient
+from sqlalchemy import select
 
 from backend.core.config import settings
-from backend.engine.cards.art import card_art_draft_dir, deck_art_dir
+from backend.engine.cards.art import deck_art_dir
+from backend.engine.cards.base_set import BASE_SET_CARDS
 from backend.engine.cards.packages.reader import read_package
-from backend.utils.path_security import local_path_to_data_url
+from backend.models.user_card import UserCard
+from tests.conftest import TestSessionLocal
 from tests.test_cards_art import _auth_headers, _configure_server
 from tests.test_cards_packages import _confirm, _deck, _export, _png, _preview, _rewrite
 
@@ -29,12 +33,32 @@ def _isolate_data(monkeypatch, tmp_path):
 
 
 async def _paint(client: AsyncClient, user_id: str, headers: dict[str, str], data: bytes) -> None:
-    path = os.path.join(card_art_draft_dir(user_id), "draft.png")
-    with open(path, "wb") as handle:
+    """Seed a legacy personal core-card picture directly (direct /artwork on core is disabled)."""
+    _ = client, headers
+    target_dir = deck_art_dir(user_id)
+    os.makedirs(target_dir, exist_ok=True)
+    name = f"{uuid6.uuid7()}.png"
+    with open(os.path.join(target_dir, name), "wb") as handle:
         handle.write(data)
-    payload = {"art_draft_url": local_path_to_data_url(path)}
-    res = await client.put(f"/api/cards/{CORE}/artwork", json=payload, headers=headers)
-    assert res.status_code == 200, res.text
+    url = f"/data/decks/{user_id}/{name}"
+    async with TestSessionLocal() as db:
+        row = (
+            await db.execute(
+                select(UserCard).where(UserCard.user_id == user_id, UserCard.card_id == CORE)
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            row = UserCard(
+                id=str(uuid6.uuid7()),
+                user_id=user_id,
+                card_id=CORE,
+                set_label=BASE_SET_CARDS[CORE].set_id,
+                definition={},
+                origin="base",
+            )
+            db.add(row)
+        row.image_url = url
+        await db.commit()
 
 
 async def _picture(client: AsyncClient, user_id: str, headers: dict[str, str]) -> bytes | None:

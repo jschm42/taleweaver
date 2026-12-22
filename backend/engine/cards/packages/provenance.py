@@ -54,7 +54,7 @@ def _came_without_art(row: UserCard, card: CardDefinition) -> bool:
 def card_status(row: Optional[UserCard], card: CardDefinition) -> CardStatus:
     """Reads the image file of installed cards; run many of them outside the event loop."""
     if card.origin == "base":
-        return CardStatus(CardState.CORE)
+        return CardStatus(CardState.CORE, art_editable=False)
     if row is None or not row.source_hash:
         return CardStatus(CardState.OWN)
     if _came_without_art(row, card):
