@@ -225,6 +225,9 @@ Sequences can declare `soft_rules`, which are active only while that sequence is
 
 Pass 1 only ever sees each open rule's `id` and `condition` (never the script or guard) and reports fulfilled rules in `triggered_soft_rule_ids`. Pass 1.5 then checks each one in reported order: it must belong to the sequence active when the message started, be under its trigger limit, and pass its guard. Only then does the script run. Later rules see the effects of earlier ones in the same message. Rules that fail a check are dropped silently (with a `[DEBUG soft_rule …]` line in debug mode).
 
+> [!NOTE]
+> **Token cost.** Soft rules are the only sequence feature that needs the LLM to judge every message. While the active sequence has at least one open rule (not yet at `max_triggers`), the `ACTIVE SOFT RULES` block and the `triggered_soft_rule_ids` field are added to each Pass 1 request, and the `/greet` and `/inspect` menu actions can no longer skip Pass 1. Without open rules both are left out and those actions run without the mechanics model call. Prefer a guard or a script trigger (e.g. `on_interact`) when the condition can be checked deterministically.
+
 ### Sequence Scripts
 
 Sequences can also declare `scripts`: event scripts with the same shape as top-level scripts (`id`, `name`, `trigger`, `target_id`, `code`, `description`) that **only run while that sequence is active**. Every top-level trigger is available except `on_init` (no sequence is active before the session exists; use `on_start_sequence_script` for chapter set-up).

@@ -11,13 +11,13 @@
     },
     {
       "path": "docs/scripting-enginge.md",
-      "sha256": "30859efc627308ac966ffc9cf1a70064fdcd2e19018899402c6fee8a21ee9c16",
-      "size": 148711
+      "sha256": "f1ba7673c7506b8c2213c3ac27f683fbd2b843a36b35b39c07bf837b19f1fa06",
+      "size": 149284
     },
     {
       "path": "docs/scripting_engine.md",
-      "sha256": "30859efc627308ac966ffc9cf1a70064fdcd2e19018899402c6fee8a21ee9c16",
-      "size": 148711
+      "sha256": "f1ba7673c7506b8c2213c3ac27f683fbd2b843a36b35b39c07bf837b19f1fa06",
+      "size": 149284
     },
     {
       "path": "docs/specs/adventure_format.md",
@@ -69,7 +69,7 @@
     }
   ],
   "compatibility": {
-    "taleweaver": ">=0.9.0-beta",
+    "taleweaver": ">=1.0.0-final",
     "agents": [
       "claude-code",
       "claude-skills",

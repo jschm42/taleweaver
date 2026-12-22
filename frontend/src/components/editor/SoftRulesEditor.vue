@@ -16,6 +16,7 @@ import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiField from '@/components/ui/UiField.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
+import UiNotice from '@/components/ui/UiNotice.vue'
 import UiTextarea from '@/components/ui/UiTextarea.vue'
 
 export interface SoftRule {
@@ -88,6 +89,12 @@ function toggle(index: number) {
       the engine then checks the optional guard and trigger limit and runs the script. The Game Master never sees the
       script or the guard.
     </p>
+
+    <UiNotice tone="ai" title="Soft rules cost extra tokens">
+      While this chapter has an open soft rule, every player message sends its conditions to the mechanics model, and
+      menu actions such as Greet or Inspect can no longer skip that model call. Prefer a guard or a script trigger when
+      the condition can be checked deterministically.
+    </UiNotice>
 
     <UiEmptyState
       v-if="rules.length === 0"
