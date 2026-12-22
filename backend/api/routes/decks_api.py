@@ -56,6 +56,13 @@ class DeckEntryPayload(BaseModel):
     count: int = Field(ge=1, le=10)
 
 
+class DeckCreditsPayload(BaseModel):
+    author: str = Field(default="", max_length=120)
+    copyright: str = Field(default="", max_length=200)
+    license: str = Field(default="", max_length=100)
+    license_url: str = Field(default="", max_length=500)
+
+
 class DeckWritePayload(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: Optional[str] = Field(default="", max_length=500)
@@ -63,6 +70,24 @@ class DeckWritePayload(BaseModel):
     image_style: Optional[str] = Field(default=None, max_length=200)
     cards: list[DeckEntryPayload] = Field(default_factory=list, max_length=60)
     cover: Optional[DeckCoverChoice] = None
+    credits: Optional[DeckCreditsPayload] = None
+
+
+def _merge_credits(
+    existing: Optional[dict[str, Any]], incoming: Optional[DeckCreditsPayload]
+) -> Optional[dict[str, Any]]:
+    if incoming is None:
+        return existing
+    merged = dict(existing or {})
+    merged.update(
+        {
+            "author": incoming.author.strip(),
+            "copyright": incoming.copyright.strip(),
+            "license": incoming.license.strip(),
+            "license_url": incoming.license_url.strip(),
+        }
+    )
+    return merged
 
 
 def _deck_def_from_row(row: UserCardDeck) -> DeckDefinition:
@@ -202,6 +227,7 @@ async def create_deck(
         variant=payload.variant.value,
         image_style=payload.image_style,
         cards=[e.model_dump() for e in payload.cards],
+        credits=_merge_credits(None, payload.credits),
     )
     if payload.cover:
         apply_deck_cover(row, current_user, payload.cover, {e.card_id for e in payload.cards})
@@ -268,6 +294,7 @@ async def update_deck(
     row.variant = payload.variant.value
     row.image_style = payload.image_style
     row.cards = [e.model_dump() for e in payload.cards]
+    row.credits = _merge_credits(row.credits, payload.credits)
     unused_cover = None
     if payload.cover:
         card_ids = {e.card_id for e in payload.cards}

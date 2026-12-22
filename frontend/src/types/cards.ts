@@ -202,6 +202,13 @@ export interface DeckWritePayload {
   cards: DeckEntry[]
   /** Left out: the cover stays as it is. */
   cover?: DeckCoverChoice
+  /** Left out: the credits stay as they are. */
+  credits?: {
+    author: string
+    copyright: string
+    license: string
+    license_url: string
+  } | null
 }
 
 export interface DeckListResponse {

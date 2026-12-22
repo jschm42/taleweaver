@@ -13,6 +13,7 @@ import { useDeckCardEditor } from '@/composables/useDeckCardEditor'
 import { useToast } from '@/composables/useToast'
 import { sourceText } from '@/utils/cardProvenance'
 import { coverChoice, validCoverChoice } from '@/utils/deckCover'
+import { isLicenseUrl } from '@/utils/licensePresets'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCard from '@/components/ui/UiCard.vue'
@@ -24,6 +25,7 @@ import UiSelect from '@/components/ui/UiSelect.vue'
 import UiTextarea from '@/components/ui/UiTextarea.vue'
 import CardDesignerModal from '@/components/cards/CardDesignerModal.vue'
 import CardTile from '@/components/cards/CardTile.vue'
+import CreditsFields from '@/components/cards/CreditsFields.vue'
 import PowerBadge from '@/components/cards/PowerBadge.vue'
 import DeckArtPanel from '@/components/cards/DeckArtPanel.vue'
 import DeckCoverPanel from '@/components/cards/DeckCoverPanel.vue'
@@ -59,6 +61,12 @@ const { draft, isDirty, changedCount, isSaving, reset, commit } = useDraft(() =>
   image_style: props.deck.image_style || null,
   cards: cloneValue(props.deck.cards),
   cover: coverChoice(props.deck.cover),
+  credits: {
+    author: props.deck.credits?.author || '',
+    copyright: props.deck.credits?.copyright || '',
+    license: props.deck.credits?.license || '',
+    license_url: props.deck.credits?.license_url || '',
+  },
 }))
 
 const poolSearch = ref('')
@@ -205,6 +213,10 @@ async function save(): Promise<void> {
     toast.error('Enter a deck name.')
     return
   }
+  if (!isLicenseUrl(draft.value.credits.license_url)) {
+    toast.error('Enter a valid license URL starting with http:// or https://.')
+    return
+  }
   try {
     let saved: UserDeckRecord | null = null
     await commit(async (value) => {
@@ -274,6 +286,13 @@ async function save(): Promise<void> {
             placeholder="Optional notes about the deck strategy."
           />
         </UiField>
+      </div>
+      <div class="mt-5 space-y-3 border-t border-wb-line pt-5">
+        <div>
+          <h3 class="wb-subheading text-wb-text">Credits</h3>
+          <p class="wb-hint">Author, copyright and license for this deck. Pre-filled when you export it.</p>
+        </div>
+        <CreditsFields v-model="draft.credits" :disabled="locked" />
       </div>
     </UiCard>
 
