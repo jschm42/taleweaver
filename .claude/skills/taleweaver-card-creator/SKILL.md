@@ -64,7 +64,7 @@ Unknown keys are errors, so typos do not disappear.
 | `name`, `flavor`, `set_id` | Free text. Flavor is one sentence. |
 | `kind` | `FIGHTER`, `TRICK` (one-off), `SEAL` (stays for `duration` turns; without it permanent). Each side has three seal slots; a fourth seal replaces one, so few permanent seals per deck. |
 | `cost` | 0 to 7 Ember. |
-| `dice_price` | Optional rolled dice on top: `{"count": 1-3}`, with `die_min` (2 to 6) or `die_exact` (1 to 6) for certain faces, e.g. `{"count": 2, "die_exact": 6}`. |
+| `dice_price` | Optional rolled dice on top: `{"count": 1-3}`, with `matching: true` (for 2 or 3 identical faces, stars wild), `die_min` (2 to 6) or `die_exact` (1 to 6) for certain faces, e.g. `{"count": 2, "matching": true}` or `{"count": 2, "die_exact": 6}`. |
 | `might`, `endurance` | Fighters only, endurance at least 1. |
 | `keywords` | Fighters only: `SWIFT`, `WARDEN`, `BREAKTHROUGH`, `TOUGH:N`, `LUCKY`, `ECHO`, `SPARK:N`, `TWIN`, `SLUGGISH`, `THORNS:N`, `WALL:N`, `RANGED`, `SOARING`, `SKYWATCH`. |
 | `abilities` | At most 5 building blocks, see below. One or two read best. |

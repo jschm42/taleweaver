@@ -11,12 +11,13 @@ const label = computed(() => needLabel(props.need))
 
 <template>
   <span class="inline-flex items-center gap-px whitespace-nowrap align-[-0.25em]" role="img" :aria-label="label">
-    <MiniDie
-      v-for="index in need.count"
-      :key="index"
-      :face="need.exact ?? need.min"
-      :or-more="need.min !== null && need.exact === null && index === need.count"
-      :burning="need.burning"
-    />
+    <template v-for="index in need.count" :key="index">
+      <span v-if="need.matching && index > 1" class="wb-hint font-bold leading-none opacity-80" aria-hidden="true">=</span>
+      <MiniDie
+        :face="need.exact ?? need.min"
+        :or-more="need.min !== null && need.exact === null && index === need.count"
+        :burning="need.burning"
+      />
+    </template>
   </span>
 </template>

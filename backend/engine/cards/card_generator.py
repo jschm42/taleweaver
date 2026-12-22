@@ -96,6 +96,10 @@ class DicePriceDraftSchema(BaseModel):
     die_exact: Optional[int] = Field(
         default=None, description="Every die must show exactly this value (1-6), or null."
     )
+    matching: bool = Field(
+        default=False,
+        description="When count is 2 or 3, all spent dice must show the same face (any pair/triple).",
+    )
 
     model_config = {"extra": "forbid"}
 
@@ -167,7 +171,8 @@ CARD_SYSTEM_PROMPT = (
     "(1-3) for the effect. The faces do not matter, so set no die condition and never use DIE_MOD. "
     "Make it as strong as its price: 1 die = useful, 2 dice = strong, 3 dice = game-changing.\n"
     "dice_price is an optional special of strong cards of any kind: to play the card its owner "
-    "also gives up count rolled dice (1-3), any faces or only certain ones (die_exact, e.g. two "
+    "also gives up count rolled dice (1-3), any faces, matching faces (matching: true for a pair "
+    "or triple), or only certain ones (die_exact, e.g. two "
     "sixes, or die_min). The rarer the dice, the stronger the card may be.\n"
     "Allowed ability effects: DAMAGE, HEAL, DRAW, EMBER, REROLL, DIE_MOD, MIGHT_MOD, "
     "GRANT_KEYWORD, RETURN_TO_HAND, DESTROY, BREAK_SEAL.\n"
@@ -338,6 +343,7 @@ def _sanitize_dice_price(raw: Optional[DicePriceDraftSchema]) -> Optional[DicePr
         count=min(raw.count, MAX_SACRIFICE_DICE),
         die_min=_clamp(raw.die_min, 2, HIGHEST_FACE) if raw.die_min and raw.die_min > 1 else None,
         die_exact=_clamp(raw.die_exact, 1, HIGHEST_FACE) if raw.die_exact else None,
+        matching=raw.matching,
     )
 
 

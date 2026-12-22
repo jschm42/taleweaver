@@ -41,6 +41,7 @@ export interface DicePrice {
   count: number
   die_min?: number | null
   die_exact?: number | null
+  matching?: boolean
 }
 
 /** The work a copy was made from; core cards have the origin `CORE:<id>`. */

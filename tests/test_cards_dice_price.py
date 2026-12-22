@@ -262,5 +262,43 @@ def test_fighter_abilities_hit_the_chosen_enemy(trigger, fields, kind):
 def test_every_base_card_with_a_price_shows_it():
     priced = [card for card in BASE_SET_CARDS.values() if card.dice_price]
 
-    assert len(priced) == 10
+    assert len(priced) == 15
     assert all(card.rules_text.startswith("Costs ") for card in priced)
+
+
+def test_matching_dice_price_accepts_any_pair_or_triple_with_wild_stars():
+    pair_card = _card(dice_price=DicePrice(count=2, matching=True))
+    assert render_rules_text(pair_card).startswith("Costs 2 matching dice.")
+
+    # Non-matching roll cannot pay
+    runner, state = _board(pair_card, 1, 3, 5)
+    assert _plays(runner, state) == []
+
+    # Matching pair works even when not 1s
+    runner, state = _board(pair_card, 2, 5, 2)
+    plays = _plays(runner, state)
+    assert len(plays) == 1
+    assert sorted(plays[0].dice) == [0, 2]
+    with pytest.raises(RuleViolationError):
+        runner.apply_action(state, plays[0].model_copy(update={"dice": [0, 1]}))
+    after = runner.apply_action(state, plays[0])
+    assert after.players[DuelSide.PLAYER].rolled_dice[0].assigned_to == "price:TEST_CARD"
+    assert after.players[DuelSide.PLAYER].rolled_dice[2].assigned_to == "price:TEST_CARD"
+
+    # Star pairs with the lowest non-star die in initial choice
+    runner, state = _board(pair_card, 2, 4, "STAR")
+    plays = _plays(runner, state)
+    assert len(plays) == 1
+    assert plays[0].dice == [0, 2]
+    assert set(plays[0].dice_options) == {0, 1, 2}
+
+    # Triple matching works with two equal dice plus a star
+    triple_card = _card(dice_price=DicePrice(count=3, matching=True))
+    assert render_rules_text(triple_card).startswith("Costs 3 matching dice.")
+    runner, state = _board(triple_card, 4, 4, "STAR")
+    plays = _plays(runner, state)
+    assert len(plays) == 1
+    assert sorted(plays[0].dice) == [0, 1, 2]
+
+    # count=1 clears matching
+    assert DicePrice(count=1, matching=True).matching is False

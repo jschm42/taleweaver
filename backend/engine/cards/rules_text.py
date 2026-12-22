@@ -194,7 +194,9 @@ def render_ability_text(ability: AbilityBlock) -> str:
 
 
 def render_dice_price(price: DicePrice) -> str:
-    """The dice a card costs in words, e.g. ``2 dice showing 6``."""
+    """The dice a card costs in words, e.g. ``2 dice showing 6`` or ``2 matching dice``."""
+    if price.matching:
+        return f"{price.count} matching dice"
     text = f"{price.count} {'die' if price.count == 1 else 'dice'}"
     if price.die_exact is not None:
         return f"{text} showing {price.die_exact}"
@@ -267,7 +269,9 @@ def _ability_cost(ability: AbilityBlock) -> float:
 def _dice_price_points(price: DicePrice) -> float:
     """What the dice add to the budget: the rarer the faces on a d6, the more."""
     chance = 1.0
-    if price.die_exact is not None:
+    if price.matching:
+        chance = 0.45 if price.count == 2 else 0.05
+    elif price.die_exact is not None:
         chance = 1 / 6
     elif price.die_min is not None:
         chance = max(1, 7 - price.die_min) / 6

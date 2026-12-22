@@ -255,15 +255,21 @@ class AbilityBlock(BaseModel):
 
 
 class DicePrice(BaseModel):
-    """Rolled dice a card costs on top of its Ember, any faces or only certain ones."""
+    """Rolled dice a card costs on top of its Ember, any faces, matching, or certain ones."""
 
     count: int = Field(ge=1, le=MAX_SACRIFICE_DICE)
     die_min: Optional[int] = Field(default=None, ge=2, le=12)
     die_exact: Optional[int] = Field(default=None, ge=1, le=12)
+    matching: bool = False
 
     @model_validator(mode="after")
     def _one_condition(self) -> DicePrice:
-        if self.die_exact is not None:
+        if self.count < 2:
+            self.matching = False
+        if self.matching:
+            self.die_min = None
+            self.die_exact = None
+        elif self.die_exact is not None:
             self.die_min = None
         return self
 

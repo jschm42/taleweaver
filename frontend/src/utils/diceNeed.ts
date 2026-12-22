@@ -5,12 +5,20 @@ export interface DiceNeed {
   count: number
   exact: number | null
   min: number | null
+  /** All spent dice must show the same face (stars wild). */
+  matching?: boolean
   /** The dice are given up, whatever they show. */
   burning: boolean
 }
 
 export function priceNeed(price: DicePrice): DiceNeed {
-  return { count: price.count, exact: price.die_exact ?? null, min: price.die_min ?? null, burning: false }
+  const base: DiceNeed = {
+    count: price.count,
+    exact: price.die_exact ?? null,
+    min: price.die_min ?? null,
+    burning: false,
+  }
+  return price.matching ? { ...base, matching: true } : base
 }
 
 /** Null for abilities that need no die. */
@@ -27,6 +35,7 @@ export function abilityNeed(ability: AbilityBlock): DiceNeed | null {
 export function needLabel(need: DiceNeed): string {
   const dice = need.count === 1 ? '1 die' : `${need.count} dice`
   if (need.burning) return `sacrifice ${dice}`
+  if (need.matching) return `${need.count} matching dice`
   if (need.exact !== null) return `${dice} showing ${need.exact}`
   return need.min !== null ? `${dice} of ${need.min} or more` : `${dice} of any face`
 }

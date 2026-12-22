@@ -258,8 +258,9 @@ function formatEffect(ability: AbilityBlock): string {
   }
 }
 
-/** The dice a card costs in words, e.g. "2 dice showing 6". */
+/** The dice a card costs in words, e.g. "2 dice showing 6" or "2 matching dice". */
 export function renderDicePrice(price: DicePrice): string {
+  if (price.matching) return `${price.count} matching dice`
   const text = `${price.count} ${price.count === 1 ? 'die' : 'dice'}`
   if (price.die_exact != null) return `${text} showing ${price.die_exact}`
   return price.die_min != null ? `${text} of ${price.die_min} or more` : text
@@ -338,7 +339,8 @@ function abilityCost(ab: AbilityBlock): number {
 /** What the dice add to the budget: the rarer the faces on a d6, the more. */
 function dicePricePoints(price: DicePrice): number {
   let chance = 1
-  if (price.die_exact != null) chance = 1 / 6
+  if (price.matching) chance = price.count === 2 ? 0.45 : 0.05
+  else if (price.die_exact != null) chance = 1 / 6
   else if (price.die_min != null) chance = Math.max(1, 7 - price.die_min) / 6
   return price.count * (2.0 + 2.5 * (1 - chance))
 }

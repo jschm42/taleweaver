@@ -23,9 +23,10 @@ const KIND_HINT: Record<CardKind, string> = {
   SEAL: 'Stays in play and changes a fighter, a path or your side.',
 }
 
-type PriceCondition = 'any' | 'min' | 'exact'
+type PriceCondition = 'any' | 'matching' | 'min' | 'exact'
 const PRICE_CONDITIONS: { value: PriceCondition; label: string }[] = [
   { value: 'any', label: 'Any' },
+  { value: 'matching', label: 'Matching' },
   { value: 'min', label: 'At least' },
   { value: 'exact', label: 'Exactly' },
 ]
@@ -33,7 +34,15 @@ const PRICE_CONDITIONS: { value: PriceCondition; label: string }[] = [
 const priceCount = computed({
   get: () => form.value.dice_price?.count ?? 0,
   set: (count: number) => {
-    form.value.dice_price = count > 0 ? { ...form.value.dice_price, count } : null
+    if (count <= 0) {
+      form.value.dice_price = null
+      return
+    }
+    form.value.dice_price = {
+      ...form.value.dice_price,
+      count,
+      matching: count >= 2 ? Boolean(form.value.dice_price?.matching) : false,
+    }
   },
 })
 
@@ -44,6 +53,7 @@ const priceFace = computed({
 
 const priceCondition = computed({
   get: (): PriceCondition => {
+    if (form.value.dice_price?.matching) return 'matching'
     if (form.value.dice_price?.die_exact != null) return 'exact'
     return form.value.dice_price?.die_min != null ? 'min' : 'any'
   },
@@ -51,10 +61,12 @@ const priceCondition = computed({
 })
 
 function setPrice(condition: PriceCondition, face: number): void {
+  const count = condition === 'matching' ? Math.max(2, priceCount.value || 2) : priceCount.value || 1
   form.value.dice_price = {
-    count: priceCount.value || 1,
+    count,
     die_min: condition === 'min' ? Math.max(2, face) : null,
     die_exact: condition === 'exact' ? face : null,
+    matching: condition === 'matching',
   }
 }
 
@@ -122,7 +134,7 @@ const duration = computed({
           <div class="wb-label">Faces</div>
           <UiSegmented v-model="priceCondition" :options="PRICE_CONDITIONS" label="Faces of the dice" :disabled="disabled" />
         </div>
-        <UiField v-if="priceCondition !== 'any'" label="Face">
+        <UiField v-if="priceCondition === 'min' || priceCondition === 'exact'" label="Face">
           <UiRange v-model="priceFace" :min="priceCondition === 'min' ? 2 : 1" :max="6" :disabled="disabled" />
         </UiField>
       </template>
