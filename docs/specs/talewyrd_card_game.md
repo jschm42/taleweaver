@@ -232,7 +232,7 @@ A standalone duel in the portal, without an adventure or session. It uses the sa
 
 ### Arenas
 
-An arena is the place of a duel. Players create, edit and delete their own (at most 50) under **My arenas** (`/arenas`, `ArenaLibraryView.vue`, opened from the lobby) or in the lobby, where they choose one for the next duel; the choice is remembered in the browser (`useDuelPreferences.arenaId`). An arena holds:
+An arena is the place of a duel. Players create, edit and delete their own (at most 50) under **My arenas** (`/arenas`, `ArenaLibraryView.vue`, opened from the lobby) or in the lobby's arena picker dialog (`DuelArenaPickerModal.vue`, opened from `DuelArenaPicker.vue`), where they choose one for the next duel; the choice is remembered in the browser (`useDuelPreferences.arenaId`). An arena holds:
 
 - **Design:** one of the designs below.
 - **Background image** (optional, 16:9): generated from a prompt that the small model suggests or improves (empty = the arena's name and design), in a chosen image style with the simple or advanced image model, or uploaded (PNG, JPEG or WEBP, at most 8 MB, cropped to 16:9 around the center). Images are drafts until the arena is saved, like card artwork. The background replaces the floor of the design; the red and blue halves are tinted lighter over it.
@@ -253,7 +253,7 @@ Data: `user_card_arenas` (`models/user_card_arena.py`, logic `engine/cards/arena
 
 ### Arena designs
 
-Without an own arena, the player picks one of the plain designs in the lobby: the designs of the game view (`SKINS` in `skins/skinRegistry.ts`, default Classic), remembered in the browser (`useDuelPreferences.arenaStyle`). A design changes the floor, the cards, fonts and colors of the board, the bars, the hand and the chronicle. `skins/duelArena.css` describes each design with `--duel-*` tokens; `arena/arenaStyle.ts` reads the same tokens for the PixiJS board, so a new design needs its block there and nothing else. In every design the opponent's upper half is tinted red and the player's lower half blue. The card dialogs keep their neutral look.
+When a duel has no arena, the board falls back to a design from `SKINS` in `skins/skinRegistry.ts` (default Classic, `useDuelPreferences.arenaStyle`); board designs are chosen inside an arena rather than separately in the lobby. A design changes the floor, the cards, fonts and colors of the board, the bars, the hand and the chronicle. `skins/duelArena.css` describes each design with `--duel-*` tokens; `arena/arenaStyle.ts` reads the same tokens for the PixiJS board, so a new design needs its block there and nothing else. In every design the opponent's upper half is tinted red and the player's lower half blue. The card dialogs keep their neutral look.
 
 ### Technical notes
 
