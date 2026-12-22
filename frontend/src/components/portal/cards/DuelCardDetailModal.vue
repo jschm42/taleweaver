@@ -253,7 +253,20 @@ onBeforeUnmount(() => {
               v-if="attributionLine"
               class="pt-3 border-t border-slate-800 text-[11px] text-slate-400"
             >
-              {{ attributionLine }}
+              <span>v{{ card.version || '1.0' }}</span>
+              <template v-if="card.author"> · Author: {{ card.author }}</template>
+              <template v-if="card.copyright"> · {{ card.copyright }}</template>
+              <template v-if="card.license">
+                ·
+                <a
+                  v-if="card.license_url"
+                  :href="card.license_url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="underline hover:text-slate-200"
+                >{{ card.license }}</a>
+                <template v-else>{{ card.license }}</template>
+              </template>
             </div>
           </div>
         </div>

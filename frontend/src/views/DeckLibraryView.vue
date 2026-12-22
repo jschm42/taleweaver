@@ -306,6 +306,11 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
                 {{ deck.validation.total_cards }}/{{ deck.validation.expected_cards }} cards &middot;
                 {{ deck.stats.wins }}W / {{ deck.stats.losses }}L
               </p>
+              <p v-if="deck.credits?.author || deck.credits?.license" class="wb-hint truncate">
+                <template v-if="deck.credits?.author">{{ deck.credits.author }}</template>
+                <template v-if="deck.credits?.author && deck.credits?.license"> &middot; </template>
+                <template v-if="deck.credits?.license">{{ deck.credits.license }}</template>
+              </p>
             </DeckTile>
           </div>
         </div>
@@ -326,6 +331,11 @@ watch(() => configState.isTalewyrdEnabled, loadAll, { immediate: true })
               </template>
               <p class="wb-hint line-clamp-3">{{ starter.description }}</p>
               <p class="wb-hint">{{ starter.stats.wins }}W / {{ starter.stats.losses }}L</p>
+              <p v-if="starter.credits?.copyright || starter.credits?.license" class="wb-hint truncate">
+                <template v-if="starter.credits?.copyright">{{ starter.credits.copyright }}</template>
+                <template v-if="starter.credits?.copyright && starter.credits?.license"> &middot; </template>
+                <template v-if="starter.credits?.license">{{ starter.credits.license }}</template>
+              </p>
               <template #actions>
                 <UiButton size="sm" :icon="Copy" @click="copyStarter(starter.id)">Copy to my decks</UiButton>
               </template>

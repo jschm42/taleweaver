@@ -29,6 +29,12 @@ from backend.core.content_rating import (
 from backend.core.database import get_db
 from backend.core.global_settings import read_server_settings
 from backend.engine.cards.art import copy_card_art, remove_card_art
+from backend.engine.cards.base_card_builders import (
+    DEFAULT_AUTHOR,
+    DEFAULT_COPYRIGHT,
+    DEFAULT_LICENSE,
+    DEFAULT_LICENSE_URL,
+)
 from backend.engine.cards.base_set import STARTER_DECKS
 from backend.engine.cards.deck_cover import deck_cover
 from backend.engine.cards.default_art import default_deck_cover_url
@@ -175,6 +181,12 @@ def _serialize_starter(
         "cards": [e.model_dump() for e in deck_def.cards],
         "is_starter": True,
         "age_rating": 12,
+        "credits": {
+            "author": DEFAULT_AUTHOR,
+            "copyright": DEFAULT_COPYRIGHT,
+            "license": DEFAULT_LICENSE,
+            "license_url": DEFAULT_LICENSE_URL,
+        },
         "validation": validation.model_dump(),
         "stats": stats_map.get(deck_def.id, {"wins": 0, "losses": 0}),
         "updated_at": None,
