@@ -254,10 +254,10 @@ const sequenceOrder = computed(() => {
         <button
           v-if="autoSpeechActive"
           type="button"
-          @click="emit('openSettings', 'voice')"
+          @click="emit('openSettings', 'speech')"
           class="flex items-center justify-center h-full px-2.5 text-amber-300 hover:bg-amber-500/10 border-r border-slate-700/60 transition-colors cursor-pointer"
-          title="Auto-Speak is on — open voice settings"
-          aria-label="Auto-Speak is on. Open voice settings"
+          title="Auto-Speak is on — open speech settings"
+          aria-label="Auto-Speak is on. Open speech settings"
         >
           <AudioLines class="w-4 h-4" />
         </button>

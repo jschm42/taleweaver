@@ -23,12 +23,12 @@ export const configState = reactive({
   missingPersonalKeys: [] as MissingPersonalKey[],
   isBackendReachable: true,
   isTtsEnabled: false,
-  /** Admin speech setup per slot (Game Master narration / dialogue); the in-game Sound tab overrides it. */
+  /** Admin speech setup per slot (Game Master narration / dialogue); the in-game Text to Speech tab overrides it. */
   ttsSlotDefaults: {
     narration: normalizeTtsSlotConfig(null),
     dialogue: normalizeTtsSlotConfig(null),
   } as Record<TtsSlotName, TtsSlotConfig>,
-  /** TTS providers the player may pick in the in-game Sound tab (server key or keyless). */
+  /** TTS providers the player may pick in the in-game Text to Speech tab (server key or keyless). */
   ttsProviders: [] as string[],
   isTalewyrdEnabled: false,
   lastErrorMessage: '' as string

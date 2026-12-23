@@ -36,7 +36,7 @@ function syncAudioService(slots: Record<TtsSlotName, TtsSlotConfig>): void {
 
 /**
  * Speech setup of the running session. The admin settings of Admin -> Speech are the defaults;
- * the session's own choice (in-game Sound tab) wins per slot. A missing slot uses the default.
+ * the session's own choice (in-game Text to Speech tab) wins per slot. A missing slot uses the default.
  */
 export function useSessionTtsSlots(sheet: Ref<any>) {
   const ttsSlotOverrides = ref<TtsSlotOverrides>(normalizeTtsSlotOverrides(sheet.value?.tts_slots))

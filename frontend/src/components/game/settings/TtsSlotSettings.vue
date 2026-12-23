@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * TtsSlotSettings — the speech setup of one slot (Game Master narration or dialogue) in the
- * in-game Sound tab. The admin settings of Admin -> Speech are the defaults; a change here is
- * stored on the session and wins over them. Server keys and the speech server URL stay admin-owned.
+ * in-game Text to Speech tab. The admin settings of Admin -> Speech are the defaults; a change
+ * here is stored on the session and wins over them. Server keys and the speech server URL stay
+ * admin-owned.
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { api } from '@/composables/useApi'

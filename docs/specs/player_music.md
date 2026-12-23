@@ -158,7 +158,7 @@ Talewyrd duels do not use the active music: a duel plays the track or playlist o
   description, link, shuffle, ordered tracks, "Play in adventures"; `MusicPlaylistPage.vue`) and
   *Profiles* (a playlist per situation; `MusicProfilePage.vue`).
 * The portal profile (`components/portal/profile/PlayerMusicChoiceCard.vue`) and the in-game
-  settings, tab *Sound* (`components/game/settings/PlayerMusicSetting.vue`) choose the active
+  settings, tab *Music* (`components/game/settings/PlayerMusicSetting.vue`) choose the active
   music and the mode with `composables/usePlayerMusicChoice.ts`. The choice is saved at once for
   all adventures and fires `PLAYER_MUSIC_CHANGED_EVENT`, so a running game view reloads
   `/api/music/active`.

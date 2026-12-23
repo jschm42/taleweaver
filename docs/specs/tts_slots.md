@@ -30,7 +30,7 @@ OpenAI-compatible speech server URL (`custom_openai_url`), and the playback swit
   slot and never copies `custom_openai_url` into the dialogue block.
 * `POST /api/settings/test-tts?slot=…` / `POST /api/tts/test-connection?slot=…` test one slot.
 
-## In-game (Session Settings → Sound)
+## In-game (Session Settings → Text to Speech)
 
 The **Speech voices** section shows both slots with the provider, voice and model the session
 actually uses (admin setup or the session's own choice). Choosing a different **provider** is

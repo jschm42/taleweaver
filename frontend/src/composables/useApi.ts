@@ -201,7 +201,7 @@ interface SettingsResponse {
   tts_settings: Record<string, unknown>
   /** Per-slot behaviour of the speech setup (provider, browser speech, streaming, tags). */
   tts_slots?: Record<string, { provider: string; browser: boolean; streaming: boolean; vocal_tags: boolean }>
-  /** TTS providers a player may pick in the in-game Sound tab. */
+  /** TTS providers a player may pick in the in-game Text to Speech tab. */
   available_tts_providers?: string[]
 }
 

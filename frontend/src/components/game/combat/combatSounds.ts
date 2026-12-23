@@ -150,7 +150,7 @@ export class CombatSounds implements CombatSoundPlayer {
       if (!this.warnedMuted) {
         this.warnedMuted = true
         console.info(
-          '[CombatSounds] Sound effects are switched off. Switch them on in the settings (Sound tab) or the fight header.',
+          '[CombatSounds] Sound effects are switched off. Switch them on in the settings (Music tab) or the fight header.',
         )
       }
       return

@@ -1,6 +1,6 @@
 /**
  * TTS provider, model and voice lists shared by the admin speech dialog and the in-game
- * Sound tab (which configures the Game Master and dialogue slots).
+ * Text to Speech tab (which configures the Game Master and dialogue slots).
  */
 
 export const TTS_PROVIDER_OPTIONS = [

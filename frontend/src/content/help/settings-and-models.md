@@ -11,12 +11,13 @@ related: [interface, auto-play, faq]
 ## In-game settings
 
 Open the settings from the header bar or with the gear button in the play view. The dialog
-has four tabs; changes apply when you save.
+has five tabs; changes apply when you save.
 
 | Tab | What you can change |
 | --- | --- |
 | **Narrator** | Narration style, narrator turn memory, history compression, NPC chatter, silent protagonist |
-| **Sound** | **Text to Speech**: auto-speak, which channels are read aloud, speech voices for the Game Master and dialogue. **Music**: volumes, your own player music |
+| **Text to Speech** | Auto-speak, which channels are read aloud, speech voices for the Game Master and dialogue |
+| **Music** | Music and sound-effects volume, your own player music |
 | **Translation** | **Bable Fish**: translate all narration and dialogue into your language while it is generated |
 | **Display** | Dialog skin (Auto or a specific look), text density and size, scene sidebar on/off |
 
@@ -38,14 +39,15 @@ action bar) follows your chosen skin.
 - **Auto-speak** reads new story passages aloud with the voices configured for the adventure
   and characters. It only speaks passages that arrive after you switch it on.
 - **Two speech voices:** the Game Master reads the narration, readables and system notes, and
-  spoken lines of the protagonist and NPCs use the *Dialogue* voice. Your Sound tab lists both
-  under **Speech voices**; a provider, voice and model chosen there applies to this session.
-  The administrator sets the defaults in **Administration → Speech** and owns the API keys;
-  **Admin default** next to a slot returns it to the administrator's setup.
+  spoken lines of the protagonist and NPCs use the *Dialogue* voice. The **Text to Speech** tab
+  lists both under **Speech voices**; a provider, voice and model chosen there applies to this
+  session. The administrator sets the defaults in **Administration → Speech** and owns the API
+  keys; **Admin default** next to a slot returns it to the administrator's setup.
 - Browsers block audio until you have interacted with the page once; a click on the page
   unlocks sound. Speech pauses automatically during combat.
 - Speech output needs a text-to-speech provider configured on the server; if it is off, the
-  Sound tab explains that an administrator has to enable it.
+  Text to Speech tab explains that an administrator has to enable it.
+- The **Music** tab holds the music and sound-effects volume and your own player music.
 - **My music** (portal) lets you collect tracks from URLs or uploads, group them into
   playlists and choose a profile for exploring and combat music.
 
