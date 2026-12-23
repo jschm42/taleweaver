@@ -2495,9 +2495,12 @@ async def test_say_to_defeated_npc_is_allowed_as_direct_speech(setup_test_db, mo
 
         captured_user_msgs: list[str] = []
 
-        async def _fake_run_llm_cycle(self, user_msg: str, auto_visualize: bool, language=None):
+        async def _fake_run_llm_cycle(
+            self, user_msg: str, auto_visualize: bool, language=None, narration_only: bool = False
+        ):
             _ = auto_visualize
             _ = language
+            _ = narration_only
             captured_user_msgs.append(user_msg)
             yield "event: final\ndata: {}\n\n"
 
@@ -2537,9 +2540,12 @@ async def test_open_command_forwards_chat_mirroring_instruction(setup_test_db, m
         user, _adv, _avatar, state = await _seed_game_context(db)
         captured_user_msgs: list[str] = []
 
-        async def _fake_run_llm_cycle(self, user_msg: str, auto_visualize: bool, language=None):
+        async def _fake_run_llm_cycle(
+            self, user_msg: str, auto_visualize: bool, language=None, narration_only: bool = False
+        ):
             _ = auto_visualize
             _ = language
+            _ = narration_only
             captured_user_msgs.append(user_msg)
             yield "event: final\ndata: {}\n\n"
 
@@ -2561,9 +2567,12 @@ async def test_read_command_forwards_chat_mirroring_instruction(setup_test_db, m
         user, _adv, _avatar, state = await _seed_game_context(db)
         captured_user_msgs: list[str] = []
 
-        async def _fake_run_llm_cycle(self, user_msg: str, auto_visualize: bool, language=None):
+        async def _fake_run_llm_cycle(
+            self, user_msg: str, auto_visualize: bool, language=None, narration_only: bool = False
+        ):
             _ = auto_visualize
             _ = language
+            _ = narration_only
             captured_user_msgs.append(user_msg)
             yield "event: final\ndata: {}\n\n"
 
