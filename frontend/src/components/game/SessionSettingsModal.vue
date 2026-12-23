@@ -16,7 +16,7 @@ import type { TextDensity } from '@/skins/useTextDensity'
 import { DEFAULT_TEXT_SCALE } from '@/skins/useTextScale'
 import { DEFAULT_NARRATION_STYLE, isNarrationStyle, type NarrationStyle } from './settings/narrationStyles'
 import type { SessionSettingsPayload, SettingsTabId } from './settings/types'
-import { DEFAULT_AUTO_SPEAK_SETTINGS, type AutoSpeakSettings } from '@/types/tts'
+import { DEFAULT_AUTO_SPEAK_SETTINGS, type AutoSpeakSettings, type TtsSlotOverrides } from '@/types/tts'
 
 const props = defineProps<{
   initialTurns?: number
@@ -29,6 +29,8 @@ const props = defineProps<{
   initialSilentProtagonist?: boolean
   initialAutoSpeech?: boolean
   initialAutoSpeakSettings?: AutoSpeakSettings
+  /** The session's own speech setups per slot (empty = admin setup). */
+  initialTtsSlots?: TtsSlotOverrides
   initialLanguage?: string
   initialTab?: SettingsTabId
   initialSkin?: SkinPreference
@@ -63,6 +65,7 @@ const npcChatter = ref(props.initialNpcChatter ?? true)
 const silentProtagonist = ref(props.initialSilentProtagonist ?? false)
 const autoSpeech = ref(props.initialAutoSpeech ?? false)
 const autoSpeakSettings = ref<AutoSpeakSettings>({ ...(props.initialAutoSpeakSettings ?? DEFAULT_AUTO_SPEAK_SETTINGS) })
+const ttsSlots = ref<TtsSlotOverrides>({ ...(props.initialTtsSlots ?? {}) })
 const language = ref(props.initialLanguage ?? '')
 const skin = ref<SkinPreference>(props.initialSkin ?? 'auto')
 const density = ref<TextDensity>(props.initialDensity ?? 'comfortable')
@@ -103,6 +106,7 @@ function save() {
     silentProtagonist: silentProtagonist.value,
     autoSpeech: autoSpeech.value,
     autoSpeakSettings: { ...autoSpeakSettings.value },
+    ttsSlots: { ...ttsSlots.value },
     language: language.value,
     skin: skin.value,
     density: density.value,
@@ -208,6 +212,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           v-else-if="activeTab === 'voice'"
           v-model:auto-speech="autoSpeech"
           v-model:auto-speak-settings="autoSpeakSettings"
+          v-model:tts-slots="ttsSlots"
           :tts-available="!!props.ttsAvailable"
         />
         <SettingsTranslationTab v-else-if="activeTab === 'translation'" v-model:language="language" />

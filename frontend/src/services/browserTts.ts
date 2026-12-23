@@ -30,10 +30,15 @@ export type BrowserVoicePreferences = {
   characters?: string[]
 }
 
-let preferences: BrowserVoicePreferences = {}
+/** Each speech slot (Game Master narration / dialogue) has its own browser voice preferences. */
+const preferencesBySlot: Record<string, BrowserVoicePreferences> = {}
 
-export function setBrowserVoicePreferences(value: BrowserVoicePreferences): void {
-  preferences = {
+function preferencesFor(slot?: string): BrowserVoicePreferences {
+  return preferencesBySlot[slot || 'narration'] ?? {}
+}
+
+export function setBrowserVoicePreferences(value: BrowserVoicePreferences, slot = 'narration'): void {
+  preferencesBySlot[slot] = {
     narrator: value.narrator?.trim() || '',
     characters: (value.characters ?? []).map(name => name.trim()).filter(Boolean),
   }
@@ -46,6 +51,8 @@ export type BrowserSpeakOptions = {
   rate?: number
   /** Language of the text, e.g. "de" or "en-US". */
   language?: string
+  /** Speech slot whose voice preferences apply ("narration" when missing). */
+  slot?: string
 }
 
 export function isBrowserTtsSupported(): boolean {
@@ -151,7 +158,7 @@ export function pickVoice(
   voices: SpeechSynthesisVoice[],
   voiceKey?: string,
   language?: string,
-  chosen: BrowserVoicePreferences = preferences,
+  chosen: BrowserVoicePreferences = preferencesFor(),
 ): SpeechSynthesisVoice | null {
   const pool = voicesForLanguage(voices, language)
   const narrator = byName(voices, chosen.narrator ? [chosen.narrator] : [])[0] ?? pool[0] ?? null
@@ -205,7 +212,12 @@ export async function speakWithBrowser(text: string, options: BrowserSpeakOption
   }
   const chunks = splitIntoChunks(cleanForBrowserSpeech(text))
   if (!chunks.length) return
-  const voice = pickVoice(await loadBrowserVoices(), options.voiceKey, options.language)
+  const voice = pickVoice(
+    await loadBrowserVoices(),
+    options.voiceKey,
+    options.language,
+    preferencesFor(options.slot),
+  )
   const rate = Math.min(2, Math.max(0.5, options.rate ?? 1))
   for (const chunk of chunks) {
     const completed = await speakChunk(chunk, voice, rate)

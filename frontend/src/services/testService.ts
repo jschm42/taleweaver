@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { api } from '@/composables/useApi'
 import { speakWithBrowser } from '@/services/browserTts'
+import type { TtsSlotName } from '@/types/tts'
 
 const BROWSER_TTS_SAMPLE = 'Welcome, traveller. This is the browser voice of TaleWeaver.'
 
@@ -81,14 +82,14 @@ class TestService {
   // ============ TEST OPERATIONS ============
 
   /**
-   * Test Text-to-Speech functionality.
+   * Test Text-to-Speech functionality of one slot (Game Master narration or dialogue).
    * Generates test audio and attempts to play it.
    */
-  async testTTS() {
+  async testTTS(slot?: TtsSlotName) {
     this.testResults.value['tts'] = { status: 'loading', message: 'Testing Speech...' }
 
     try {
-      const data = await api.testTTS()
+      const data = await api.testTTS(slot)
 
       if (data.status === 'success' && data.browser) {
         // Browser speech: the server creates no audio, this browser reads the sample itself.

@@ -10,6 +10,7 @@ import {
   normalizeDialoguePrefixes,
   resolveNpcVoice,
   resolveSpeakerName,
+  slotForSpeaker,
   type SegmentRequest,
 } from '@/services/ttsText'
 import {
@@ -25,6 +26,7 @@ import {
   resumeBrowserSpeech,
   speakWithBrowser,
 } from '@/services/browserTts'
+import { TTS_SLOT_NAMES, type TtsSlotName } from '@/types/tts'
 
 type SpeakOptions = {
   sceneDescription?: string
@@ -136,8 +138,8 @@ class AudioService {
   /** Segments generated ahead of playback, so short NPC lines follow each other without gaps. */
   private static readonly TTS_LOOKAHEAD = 3
   private static readonly TTS_STREAM_LOOKAHEAD = 1
-  /** null = unknown until the first request; false = provider does not stream (Gemini). */
-  private streamingAvailable: boolean | null = null
+  /** Per slot: null = unknown until the first request; false = provider does not stream (Gemini). */
+  private streamingAvailable: Record<TtsSlotName, boolean | null> = { narration: null, dialogue: null }
   private streamElements = new Set<HTMLAudioElement>()
   private autoSpeechChosenByPlayer = false
   private unlockListenerInstalled = false
@@ -153,8 +155,8 @@ class AudioService {
   private lastTtsRequestAt = 0
   private audioContext: AudioContext | null = null
   private segmentQueue: QueuedSegment[] = []
-  /** Configured TTS provider (from the server settings); "browser" speaks locally. */
-  private provider = ''
+  /** Configured TTS provider per slot (from the server settings); "browser" speaks locally. */
+  private providers: Record<TtsSlotName, string> = { narration: '', dialogue: '' }
   private pipeline: { token: number, promise: Promise<void> } | null = null
 
   public isUnlocked = ref(false)
@@ -248,9 +250,14 @@ class AudioService {
     return new Blob([blob], { type: inferredMimeType })
   }
 
-  private async requestAudio(text: string, context: RequestContext, voiceOverride?: string): Promise<{ blob: Blob, url: string }> {
+  private async requestAudio(
+    text: string,
+    context: RequestContext,
+    voiceOverride: string | undefined,
+    slot: TtsSlotName,
+  ): Promise<{ blob: Blob, url: string }> {
     await this.waitForTtsRequestSlot()
-    const { audio_url } = await api.generateTTS({ ...context, text, voice_override: voiceOverride })
+    const { audio_url } = await api.generateTTS({ ...context, text, voice_override: voiceOverride, slot })
     return { blob: await this.fetchAudioBlob(audio_url), url: audio_url }
   }
 
@@ -258,6 +265,7 @@ class AudioService {
     if (token !== this.playbackToken) return null
     const { request, context } = segment
     this.logDebug('TTS segment request', {
+      slot: request.slot,
       speaker: request.speaker || null,
       voice: request.voiceOverride || null,
       textLength: request.requestText.length,
@@ -265,7 +273,7 @@ class AudioService {
 
     const retryText = buildSafeRetryText(request.requestText)
     try {
-      return (await this.requestAudio(request.requestText, context, request.voiceOverride)).blob
+      return (await this.requestAudio(request.requestText, context, request.voiceOverride, request.slot)).blob
     } catch (err) {
       const status = errorStatus(err)
       const isNonRetryable = status !== undefined && NON_RETRYABLE_STATUSES.has(status)
@@ -282,7 +290,7 @@ class AudioService {
     try {
       // Retry without vocal tags / tone in case the provider blocked the original prompt.
       this.logDebug('TTS segment retry with safe text', { retryLength: retryText.length })
-      return (await this.requestAudio(retryText, { ...context, tone: undefined }, request.voiceOverride)).blob
+      return (await this.requestAudio(retryText, { ...context, tone: undefined }, request.voiceOverride, request.slot)).blob
     } catch (retryErr) {
       this.logDebug('TTS segment retry failed; skipping', { error: String(retryErr) })
       if (token === this.playbackToken) this.setPlaybackError(retryErr)
@@ -381,13 +389,18 @@ class AudioService {
     const context = buildRequestContext(options)
     this.logDebug('TTS plan', { totalLength: ttsText.length, requests: requests.length })
 
-    return requests.map(request => ({
-      request: { ...request, voiceOverride: request.voiceOverride ?? fallbackVoice },
-      context,
-      displayText: normalizedText,
-      ttsText,
-      speaker: request.speaker ?? resolveSpeakerName(options.speaker, options.npcMetadata),
-    }))
+    return requests.map((request) => {
+      // The speaker may also be given through the options (e.g. auto-speak passes NPC lines that way).
+      const speaker = request.speaker ?? resolveSpeakerName(options.speaker, options.npcMetadata)
+      const slot = request.slot === 'dialogue' ? 'dialogue' : slotForSpeaker(speaker)
+      return {
+        request: { ...request, voiceOverride: request.voiceOverride ?? fallbackVoice, slot },
+        context,
+        displayText: normalizedText,
+        ttsText,
+        speaker,
+      }
+    })
   }
 
   private prepareNext(token: number): PreparedSegment | null {
@@ -400,13 +413,18 @@ class AudioService {
 
   /** A streaming <audio> element (ElevenLabs), else the whole clip as a blob (Gemini, fallback). */
   private async prepareSegmentAudio(segment: QueuedSegment, token: number): Promise<PlayableAudio | null> {
-    if (this.usesBrowserSpeech()) return BROWSER_SPEECH
-    if (this.streamingAvailable === false) return this.fetchSegmentAudio(segment, token)
+    const slot = segment.request.slot
+    if (this.usesBrowserSpeech(slot)) return BROWSER_SPEECH
+    if (this.streamingAvailable[slot] === false) return this.fetchSegmentAudio(segment, token)
     try {
       await this.waitForTtsRequestSlot()
       if (token !== this.playbackToken) return null
-      const element = await prepareStreamElement(segment.request.requestText, segment.request.voiceOverride)
-      this.streamingAvailable = true
+      const element = await prepareStreamElement(segment.request.requestText, {
+        voiceOverride: segment.request.voiceOverride,
+        slot,
+        sessionId: segment.context.session_id,
+      })
+      this.streamingAvailable[slot] = true
       // stop() ran while the stream was prepared: free it instead of letting it keep downloading.
       if (token !== this.playbackToken) {
         releaseStreamElement(element)
@@ -416,7 +434,8 @@ class AudioService {
       return element
     } catch (err) {
       if (err instanceof StreamingUnavailableError) {
-        this.streamingAvailable = false
+        // This slot's provider does not stream (e.g. Gemini), while the other slot may.
+        this.streamingAvailable[slot] = false
       } else {
         this.logDebug('TTS stream could not start; using whole-clip request', { error: String(err) })
       }
@@ -451,6 +470,7 @@ class AudioService {
         voiceKey: segment.request.voiceOverride || segment.request.speaker || undefined,
         rate: this.getSafeSpeechRate(),
         language: segment.context.language,
+        slot: segment.request.slot,
       })
     } catch (err) {
       this.setPlaybackError(err)
@@ -476,12 +496,18 @@ class AudioService {
   /** Starts generating queued segments until the lookahead window is full. Streams start
    *  playing almost at once, so one segment ahead is enough and keeps upstream concurrency low. */
   private fillLookahead(pending: PreparedSegment[], token: number): void {
-    const lookahead = this.streamingAvailable === false ? AudioService.TTS_LOOKAHEAD : AudioService.TTS_STREAM_LOOKAHEAD
-    while (pending.length < lookahead) {
+    while (pending.length < this.lookaheadFor(this.segmentQueue[0]?.request.slot ?? 'narration')) {
       const next = this.prepareNext(token)
       if (!next) return
       pending.push(next)
     }
+  }
+
+  /** Segments generated ahead of playback for the next queued slot. */
+  private lookaheadFor(slot: TtsSlotName): number {
+    return this.streamingAvailable[slot] === false
+      ? AudioService.TTS_LOOKAHEAD
+      : AudioService.TTS_STREAM_LOOKAHEAD
   }
 
   /** Plays queued segments in order while generating the next few in the background,
@@ -573,7 +599,7 @@ class AudioService {
   public async download(text: unknown, options: SpeakOptions = {}): Promise<void> {
     const normalizedText = normalizeText(text)
     if (!normalizedText) return
-    if (this.usesBrowserSpeech()) {
+    if (this.usesBrowserSpeech('narration')) {
       this.lastError.value = 'Browser speech cannot be saved as a file. Ask the admin for a server TTS provider to download audio.'
       return
     }
@@ -585,7 +611,7 @@ class AudioService {
     this.currentlyGeneratingContent.value = normalizedText
     try {
       const voice = request.voiceOverride ?? resolveNpcVoice(options.voiceOverride, options.npcMetadata) ?? options.voiceOverride
-      const { blob, url } = await this.requestAudio(request.requestText, buildRequestContext(options), voice)
+      const { blob, url } = await this.requestAudio(request.requestText, buildRequestContext(options), voice, request.slot)
       const extension = new URL(url, window.location.origin).pathname.split('.').pop() || 'wav'
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
       const safeTitle = (normalizeOptionalText(options.title) || 'adventure').replace(/[^a-z0-9]/gi, '_').toLowerCase()
@@ -615,7 +641,7 @@ class AudioService {
     if (this.isPaused.value) return
     this.isPaused.value = true
     this.currentAudio?.pause()
-    if (this.usesBrowserSpeech()) pauseBrowserSpeech()
+    if (this.anyBrowserSpeech()) pauseBrowserSpeech()
     if (this.audioContext?.state === 'running') {
       this.audioContext.suspend().catch(() => {})
     }
@@ -627,7 +653,7 @@ class AudioService {
     if (this.audioContext?.state === 'suspended') {
       this.audioContext.resume().catch(() => {})
     }
-    if (this.usesBrowserSpeech()) resumeBrowserSpeech()
+    if (this.anyBrowserSpeech()) resumeBrowserSpeech()
     this.currentAudio?.play().catch((err) => this.logDebug('TTS resume failed', { error: String(err) }))
     this.releasePauseWaiters()
   }
@@ -646,7 +672,7 @@ class AudioService {
     if (this.currentBufferSource) {
       try { this.currentBufferSource.stop() } catch { /* already stopped */ }
     }
-    if (this.usesBrowserSpeech()) cancelBrowserSpeech()
+    if (this.anyBrowserSpeech()) cancelBrowserSpeech()
     if (this.currentAudio) {
       this.currentAudio.pause()
       const settle = this.resolveCurrentPlayback
@@ -666,20 +692,30 @@ class AudioService {
     for (const release of waiters) release()
   }
 
-  /** Forget whether the provider streams (call after the speech settings change). */
+  /** Forget whether the providers stream (call after the speech settings change). */
   public resetProviderCapabilities(): void {
-    this.streamingAvailable = null
+    this.streamingAvailable = { narration: null, dialogue: null }
   }
 
-  /** The configured TTS provider; "browser" makes the browser read the text itself. */
-  public setProvider(provider: string): void {
-    if (this.provider === provider) return
+  /** The configured TTS provider per slot; "browser" makes the browser read the text itself. */
+  public setSlotProviders(providers: Partial<Record<TtsSlotName, string>>): void {
+    const next = {
+      narration: providers.narration ?? this.providers.narration,
+      dialogue: providers.dialogue ?? this.providers.dialogue,
+    }
+    if (next.narration === this.providers.narration && next.dialogue === this.providers.dialogue) return
     this.stop()
-    this.provider = provider
+    this.providers = next
   }
 
-  public usesBrowserSpeech(): boolean {
-    return this.provider === BROWSER_TTS_PROVIDER
+  /** Whether a slot's provider is the browser voice (default: the Game Master narration slot). */
+  public usesBrowserSpeech(slot: TtsSlotName = 'narration'): boolean {
+    return this.providers[slot] === BROWSER_TTS_PROVIDER
+  }
+
+  /** True when any slot speaks through the browser, so global pause/stop must reach it too. */
+  private anyBrowserSpeech(): boolean {
+    return TTS_SLOT_NAMES.some(slot => this.usesBrowserSpeech(slot))
   }
 
   /**
@@ -737,7 +773,7 @@ class AudioService {
     // Prepared streams keep downloading (and costing credits) unless released.
     for (const element of this.streamElements) releaseStreamElement(element)
     this.streamElements.clear()
-    if (this.usesBrowserSpeech()) cancelBrowserSpeech()
+    if (this.anyBrowserSpeech()) cancelBrowserSpeech()
     if (this.currentBufferSource) {
       try { this.currentBufferSource.stop() } catch { /* already stopped */ }
       this.currentBufferSource = null

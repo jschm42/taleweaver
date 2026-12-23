@@ -4,7 +4,7 @@
  * All methods throw on non-2xx responses so callers can handle errors
  * with a simple try/catch.
  */
-import type { TtsPreferences } from '@/types/tts'
+import type { TtsPreferences, TtsSlotName, TtsSlotOverrides } from '@/types/tts'
 import type {
   CharacterGenerateRequest,
   CharacterIdeaRequest,
@@ -199,6 +199,10 @@ interface SettingsResponse {
   image_styles_catalog: CatalogTile[]
   tone_catalog: CatalogTile[]
   tts_settings: Record<string, unknown>
+  /** Per-slot behaviour of the speech setup (provider, browser speech, streaming, tags). */
+  tts_slots?: Record<string, { provider: string; browser: boolean; streaming: boolean; vocal_tags: boolean }>
+  /** TTS providers a player may pick in the in-game Sound tab. */
+  available_tts_providers?: string[]
 }
 
 export type ModelKind = 'llm' | 'image'
@@ -957,16 +961,18 @@ export const api = {
     return request('/settings/tts', { method: 'POST', body: JSON.stringify(payload) })
   },
 
-  generateTTS(payload: { text: string; scene_description?: string; adventure_id?: string; session_id?: string; title?: string; scene_name?: string; tone?: string; voice_override?: string; speaker_voices?: Record<string, string>; director_notes?: string; language?: string }): Promise<{ audio_url: string }> {
+  generateTTS(payload: { text: string; scene_description?: string; adventure_id?: string; session_id?: string; title?: string; scene_name?: string; tone?: string; voice_override?: string; speaker_voices?: Record<string, string>; director_notes?: string; language?: string; slot?: TtsSlotName }): Promise<{ audio_url: string }> {
     return request('/tts/generate', { method: 'POST', body: JSON.stringify(payload), timeoutMs: 120000 })
   },
 
-  testTTS(): Promise<{ status: string; audio_url?: string; message?: string; browser?: boolean }> {
-    return request('/tts/test-connection', { method: 'POST', timeoutMs: 60000 })
+  /** Test sentence for one speech slot ("narration" = Game Master, "dialogue" = spoken lines). */
+  testTTS(slot?: TtsSlotName): Promise<{ status: string; audio_url?: string; message?: string; browser?: boolean }> {
+    const query = slot ? `?slot=${encodeURIComponent(slot)}` : ''
+    return request(`/tts/test-connection${query}`, { method: 'POST', timeoutMs: 60000 })
   },
 
   /** Single-use token for streaming speech (ElevenLabs only; 409 otherwise). */
-  prepareTtsStream(payload: { text: string; voice_override?: string }): Promise<{ token: string }> {
+  prepareTtsStream(payload: { text: string; voice_override?: string; slot?: TtsSlotName; session_id?: string }): Promise<{ token: string }> {
     return request('/tts/stream', { method: 'POST', body: JSON.stringify(payload), timeoutMs: 20000 })
   },
 
@@ -1278,7 +1284,7 @@ export const api = {
   },
 
   /** Updates a session note, status, memory turn limit, or compression toggle. */
-  updateSession(gameId: string, payload: { status?: string | null; status_note?: string | null; max_memory_turns?: number; enable_history_compression?: boolean; narration_style?: string; ui_skin?: string; tts_auto_speak?: TtsPreferences; npc_chatter?: boolean; silent_protagonist?: boolean }): Promise<GameSession> {
+  updateSession(gameId: string, payload: { status?: string | null; status_note?: string | null; max_memory_turns?: number; enable_history_compression?: boolean; narration_style?: string; ui_skin?: string; tts_auto_speak?: TtsPreferences; tts_slots?: TtsSlotOverrides; npc_chatter?: boolean; silent_protagonist?: boolean }): Promise<GameSession> {
     return request(`/adventures/sessions/${gameId}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),

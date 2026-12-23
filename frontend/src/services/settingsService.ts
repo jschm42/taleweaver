@@ -141,6 +141,21 @@ class SettingsService {
     voice_catalog: [] as Array<{ name: string; gender?: string; description?: string }>,
     selected_voice: 'Puck',
     speech_rate: 1.0,
+    /** Spoken character lines use the dialogue setup while this is on. */
+    use_separate_dialogue: false,
+    dialogue: {
+      provider: 'google',
+      selected_model: 'gemini-3.8-flash-tts',
+      selected_voice: 'Puck',
+      elevenlabs_voice_id: '',
+      custom_openai_voice: '',
+      custom_openai_format: 'mp3',
+      custom_openai_instructions: '',
+      browser_voice: '',
+      browser_character_voices: [] as string[],
+      use_vocal_tags: true,
+      use_streaming: false,
+    },
   })
 
   availableConstants = ref({
@@ -192,6 +207,8 @@ class SettingsService {
           ...ttsSettings,
           use_vocal_tags: ttsSettings.use_vocal_tags !== false,
           auto_speak: ttsSettings.auto_speak !== false,
+          use_separate_dialogue: ttsSettings.use_separate_dialogue === true,
+          dialogue: { ...this.ttsForm.value.dialogue, ...(ttsSettings.dialogue ?? {}) },
         }
 
         // Sync with audio service

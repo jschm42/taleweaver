@@ -9,6 +9,7 @@ from typing import Any, Optional
 
 from backend.core.llm_router import GameMasterLLM
 from backend.core.prompts import get_vocal_direction_prompt
+from backend.engine.audio.tts_slots import DIALOGUE_SLOT, slot_profile
 
 logger = logging.getLogger(__name__)
 
@@ -113,9 +114,10 @@ def character_persona_summary(sheet: dict[str, Any]) -> str:
 
 
 def vocal_direction(user: Any) -> str:
-    """How to write audio tags for the speech provider in use."""
+    """How to write audio tags for the speech provider in use (duel remarks are dialogue)."""
     tts_settings = getattr(user, "tts_settings", None) or {}
-    provider = str(tts_settings.get("provider") or "google").lower()
+    profile = slot_profile(tts_settings, DIALOGUE_SLOT)
+    provider = str(profile.get("provider") or "google").lower()
     if provider == "browser":
         provider = "google"
     return get_vocal_direction_prompt(provider)

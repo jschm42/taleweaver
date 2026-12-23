@@ -10,6 +10,8 @@ from backend.core.content_credits import CONTENT_CREDITS_KEY
 
 TTS_PREFERENCES_KEY = "tts_preferences"
 TTS_AUTO_SPEAK_KEY = "__tts_auto_speak__"
+# Per-slot speech setup of one session (Game Master narration / character dialogue).
+TTS_SLOTS_KEY = "__tts_slots__"
 
 DEFAULT_TTS_PREFERENCES: dict[str, bool] = {
     "enabled": True,

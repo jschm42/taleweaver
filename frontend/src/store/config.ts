@@ -1,6 +1,12 @@
 import { reactive } from 'vue'
 import { api } from '@/composables/useApi'
 import { authState } from '@/store/auth'
+import {
+  TTS_SLOT_NAMES,
+  normalizeTtsSlotConfig,
+  type TtsSlotConfig,
+  type TtsSlotName,
+} from '@/types/tts'
 
 export interface MissingPersonalKey {
   id: string
@@ -17,9 +23,40 @@ export const configState = reactive({
   missingPersonalKeys: [] as MissingPersonalKey[],
   isBackendReachable: true,
   isTtsEnabled: false,
+  /** Admin speech setup per slot (Game Master narration / dialogue); the in-game Sound tab overrides it. */
+  ttsSlotDefaults: {
+    narration: normalizeTtsSlotConfig(null),
+    dialogue: normalizeTtsSlotConfig(null),
+  } as Record<TtsSlotName, TtsSlotConfig>,
+  /** TTS providers the player may pick in the in-game Sound tab (server key or keyless). */
+  ttsProviders: [] as string[],
   isTalewyrdEnabled: false,
   lastErrorMessage: '' as string
 })
+
+/** The admin setup of one slot (the dialogue slot inherits the narration setup while not separate). */
+function slotDefaultsOf(tts: Record<string, any>, slot: TtsSlotName): TtsSlotConfig {
+  if (slot === 'dialogue' && tts?.use_separate_dialogue) {
+    return normalizeTtsSlotConfig({ ...tts, ...(tts.dialogue ?? {}) })
+  }
+  return normalizeTtsSlotConfig(tts)
+}
+
+/** Stores the admin slot setups and providers and returns the provider per slot. */
+function syncTtsSlotDefaults(
+  tts: Record<string, any>,
+  slots: Record<string, { provider?: string }> | undefined,
+  providers: string[] | undefined,
+): Record<TtsSlotName, string> {
+  const slotProviders = { narration: 'google', dialogue: 'google' } as Record<TtsSlotName, string>
+  for (const slot of TTS_SLOT_NAMES) {
+    const defaults = slotDefaultsOf(tts, slot)
+    configState.ttsSlotDefaults[slot] = defaults
+    slotProviders[slot] = String(slots?.[slot]?.provider || defaults.provider || 'google')
+  }
+  configState.ttsProviders = Array.isArray(providers) ? [...providers] : []
+  return slotProviders
+}
 
 const VERSION_PLACEHOLDER = '0.0.0-loading'
 
@@ -66,23 +103,27 @@ export async function refreshConfig() {
     // Synchronize audio service state with the latest user preferences from DB
     const { audioService } = await import('@/services/audioService')
     if (tts) {
-      // The provider may have changed: find out again whether it streams.
+      // The providers may have changed: find out again whether they stream.
       audioService.resetProviderCapabilities()
-      const provider = String(tts.provider || 'google')
-      audioService.setProvider(provider)
+      const slotProviders = syncTtsSlotDefaults(tts, data.tts_slots, data.available_tts_providers)
+      audioService.setSlotProviders(slotProviders)
       const { setBrowserVoicePreferences } = await import('@/services/browserTts')
-      setBrowserVoicePreferences({
-        narrator: typeof tts.browser_voice === 'string' ? tts.browser_voice : '',
-        characters: Array.isArray(tts.browser_character_voices) ? tts.browser_character_voices : [],
-      })
+      for (const slot of TTS_SLOT_NAMES) {
+        const defaults = configState.ttsSlotDefaults[slot]
+        setBrowserVoicePreferences({
+          narrator: defaults.browser_voice,
+          characters: defaults.browser_character_voices,
+        }, slot)
+      }
       if (typeof tts.speech_rate === 'number') {
         audioService.speechRate.value = tts.speech_rate
       }
       // Speech starts on its own when TTS is usable (enabled + provider key) and the admin
       // has "start automatically" on; players can still switch it off.
       // Browser speech and OpenAI-compatible speech servers (key optional) need no vault key.
-      const keyless = provider === 'browser' || provider === 'custom_openai'
-      const ttsConfigured = !!tts.enabled && (keyless || !!data.keys?.[provider])
+      const narrationProvider = slotProviders.narration
+      const keyless = narrationProvider === 'browser' || narrationProvider === 'custom_openai'
+      const ttsConfigured = !!tts.enabled && (keyless || !!data.keys?.[narrationProvider])
       audioService.applyAutoSpeechDefault(ttsConfigured && tts.auto_speak !== false)
     }
     
