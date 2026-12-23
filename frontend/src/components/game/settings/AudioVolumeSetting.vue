@@ -17,7 +17,7 @@ const defaultPercent = Math.round(AUDIO_DEFAULT_VOLUME * 100)
 <template>
   <VolumeSettingCard
     v-model:muted="audioMuted"
-    title="Music"
+    title="Music volume"
     description="Background music and script audio, relative to the voices (speech always plays at 100%)."
     :hint="`Applies immediately and is remembered in this browser. Default: ${defaultPercent}%, about half as loud as the voices. Also used for the audio preview in the library.`"
     :volume="audioVolume"

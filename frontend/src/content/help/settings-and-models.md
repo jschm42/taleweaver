@@ -16,7 +16,7 @@ has four tabs; changes apply when you save.
 | Tab | What you can change |
 | --- | --- |
 | **Narrator** | Narration style, narrator turn memory, history compression, NPC chatter, silent protagonist |
-| **Sound** | Auto-speak, which channels are read aloud, speech voices for the Game Master and dialogue, volume, your own player music |
+| **Sound** | **Text to Speech**: auto-speak, which channels are read aloud, speech voices for the Game Master and dialogue. **Music**: volumes, your own player music |
 | **Translation** | **Bable Fish**: translate all narration and dialogue into your language while it is generated |
 | **Display** | Dialog skin (Auto or a specific look), text density and size, scene sidebar on/off |
 
