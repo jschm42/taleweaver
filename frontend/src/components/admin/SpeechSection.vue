@@ -58,6 +58,7 @@ const { draft: localForm, isDirty, changedCount, reset } = useDraft(() => props.
           v-model:base-url="localForm.custom_openai_url"
           :configured-keys="configuredKeys"
           :voice-catalog="localForm.voice_catalog"
+          slot-name="narration"
           id-prefix="admin-tts-narration"
         />
       </UiCard>
@@ -75,6 +76,7 @@ const { draft: localForm, isDirty, changedCount, reset } = useDraft(() => props.
               v-model:base-url="localForm.custom_openai_url"
               :configured-keys="configuredKeys"
               :voice-catalog="localForm.voice_catalog"
+              slot-name="dialogue"
               id-prefix="admin-tts-dialogue"
             />
             <div class="flex flex-wrap items-center gap-3">

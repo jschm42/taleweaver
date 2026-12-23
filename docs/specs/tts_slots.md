@@ -22,9 +22,11 @@ OpenAI-compatible speech server URL (`custom_openai_url`), and the playback swit
 
 ## Admin (Admin → Speech)
 
-* **Game Master (narration)** card edits the top-level slot.
+* **Game Master (narration)** card edits the top-level slot and asks for its narrator voice.
 * **Dialogue** card has the *Separate setup for dialogue* switch; when on it shows the same fields
-  for the dialogue slot and its own **Test dialogue speech** button. The speech server URL is shared.
+  for the dialogue slot and its own **Test dialogue speech** button. Its voice is the fallback for
+  characters without a voice of their own (voice list / Character voices mapping); with the
+  browser provider the card only picks the *character voices*. The speech server URL is shared.
 * `POST /api/settings/tts` (`TTSSettingsPayload`) accepts `use_separate_dialogue` and `dialogue`
   (`TTSSlotPayload`); `normalize_tts_settings()` fills missing dialogue fields from the narration
   slot and never copies `custom_openai_url` into the dialogue block.

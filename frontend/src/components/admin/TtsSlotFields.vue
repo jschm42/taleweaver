@@ -24,11 +24,25 @@ import {
 const slot = defineModel<Record<string, any>>({ required: true })
 const baseUrl = defineModel<string>('baseUrl', { required: true })
 
-const props = defineProps<{
-  configuredKeys: Record<string, any>
-  idPrefix: string
-  voiceCatalog?: Array<{ name: string; gender?: string; description?: string }>
-}>()
+const props = withDefaults(
+  defineProps<{
+    configuredKeys: Record<string, any>
+    idPrefix: string
+    voiceCatalog?: Array<{ name: string; gender?: string; description?: string }>
+    /** Which speech slot this form edits: the Game Master picks its narrator, dialogue its character voices. */
+    slotName?: 'narration' | 'dialogue'
+  }>(),
+  { slotName: 'narration' },
+)
+
+const isDialogue = computed(() => props.slotName === 'dialogue')
+// The dialogue voice only speaks characters that have no voice of their own.
+const voiceLabel = computed(() => (isDialogue.value ? 'Fallback voice' : 'Narrator voice'))
+const elevenVoiceHint = computed(() =>
+  isDialogue.value
+    ? 'Used for characters without a voice of their own (voice list automatically for the rest).'
+    : 'Reads the Game Master narration.',
+)
 
 const elevenLabsModelsList = ref<Array<{ model_id: string; name: string }>>([])
 
@@ -96,14 +110,14 @@ watch(() => slot.value.provider, (newProvider) => {
       <UiField :id="`${props.idPrefix}-provider`" label="Provider">
         <UiSelect v-model="slot.provider" :options="TTS_PROVIDER_OPTIONS" />
       </UiField>
-      <UiField v-if="slot.provider === 'google'" :id="`${props.idPrefix}-voice`" label="Voice">
+      <UiField v-if="slot.provider === 'google'" :id="`${props.idPrefix}-voice`" :label="voiceLabel">
         <UiSelect v-model="slot.selected_voice" :options="voiceOptions" />
       </UiField>
       <UiField
         v-if="slot.provider === 'elevenlabs'"
         :id="`${props.idPrefix}-eleven`"
-        label="Voice"
-        hint="Characters get their own voices from the voice list automatically."
+        :label="voiceLabel"
+        :hint="elevenVoiceHint"
       >
         <ElevenLabsVoiceField v-model="slot.elevenlabs_voice_id" :input-class="CONTROL_INPUT_CLASS" />
       </UiField>
@@ -113,6 +127,7 @@ watch(() => slot.value.provider, (newProvider) => {
       v-if="isBrowser"
       v-model:narrator="slot.browser_voice"
       v-model:characters="slot.browser_character_voices"
+      :mode="isDialogue ? 'characters' : 'narrator'"
       :input-class="CONTROL_INPUT_CLASS"
     />
 
@@ -124,6 +139,7 @@ watch(() => slot.value.provider, (newProvider) => {
       v-model:format="slot.custom_openai_format"
       v-model:instructions="slot.custom_openai_instructions"
       :id-prefix="props.idPrefix"
+      :voice-label="voiceLabel"
       :input-class="CONTROL_INPUT_CLASS"
     />
 
