@@ -15,7 +15,7 @@ An open-source, local-first interactive fiction engine combining adaptive AI sto
 ![SQLite](https://img.shields.io/badge/SQLite-local%20data-003b57?logo=sqlite&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-ready-2496ed?logo=docker&logoColor=white)
 
-[Features](#-key-features) · [Quick Start](#-quick-start) · [Agent Skills](#-create-with-ai-agents) · [AI Ecosystem](#-supported-ai-ecosystem) · [Docker](#-running-with-docker) · [Scripting](#-sandboxed-python-scripting)
+[Features](#-key-features) · [TaleClash](#-new-taleclash-card--dice-duels) · [Quick Start](#-quick-start) · [Agent Skills](#-create-with-ai-agents) · [AI Ecosystem](#-supported-ai-ecosystem) · [Docker](#-running-with-docker) · [Scripting](#-sandboxed-python-scripting)
 
 </div>
 
@@ -102,6 +102,29 @@ The result is a responsive narrative where player choices carry genuine mechanic
 
 </td>
 </tr>
+</table>
+
+---
+
+## 🃏 New: TaleClash Card & Dice Duels
+
+Need a break from the story? **TaleClash** is a fast card-and-dice duel built right into TaleWeaver (experimental, enabled by default). Place fighters on three paths (`Left`, `Middle`, `Right`), spend Ember and dice to boost attacks or trigger abilities, and bring your opponent's Vitality down to 0.
+
+- **Ready to play:** 200 illustrated Core cards, 5 starter decks, 3 characters and 3 arenas.
+- **Two modes:** *Quick* (15 cards, 12 Vitality) for a short match, *Standard* (30 cards, 20 Vitality) for the full duel.
+- **Build your own:** design cards and decks in the Card & Deck Designer and share them as `.cardz` / `.deckz` files.
+
+The complete rules are in the lobby's **Rules** tab ([TaleClash rules](frontend/src/content/taleclash_rules.md)).
+
+<table>
+  <tr>
+    <td width="60%"><a href="docs/screenshots/taleclash-duel.jpg"><img src="docs/screenshots/small/taleclash-duel.jpg" alt="TaleClash duel board" /></a></td>
+    <td width="40%"><a href="docs/screenshots/taleclash-card-library.jpg"><img src="docs/screenshots/small/taleclash-card-library.jpg" alt="TaleClash card library" /></a></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Duel Board</b>: fighters on three paths, dice and Ember, your hand at the bottom</sub></td>
+    <td align="center"><sub><b>Card Library</b>: browse and filter all 200 Core cards</sub></td>
+  </tr>
 </table>
 
 ---
