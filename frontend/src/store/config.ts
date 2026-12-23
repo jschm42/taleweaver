@@ -1,12 +1,7 @@
 import { reactive } from 'vue'
 import { api } from '@/composables/useApi'
 import { authState } from '@/store/auth'
-import {
-  TTS_SLOT_NAMES,
-  normalizeTtsSlotConfig,
-  type TtsSlotConfig,
-  type TtsSlotName,
-} from '@/types/tts'
+import { TTS_SLOT_NAMES, type TtsSlotName } from '@/types/tts'
 
 export interface MissingPersonalKey {
   id: string
@@ -23,39 +18,33 @@ export const configState = reactive({
   missingPersonalKeys: [] as MissingPersonalKey[],
   isBackendReachable: true,
   isTtsEnabled: false,
-  /** Admin speech setup per slot (Game Master narration / dialogue); the in-game Text to Speech tab overrides it. */
-  ttsSlotDefaults: {
-    narration: normalizeTtsSlotConfig(null),
-    dialogue: normalizeTtsSlotConfig(null),
-  } as Record<TtsSlotName, TtsSlotConfig>,
-  /** TTS providers the player may pick in the in-game Text to Speech tab (server key or keyless). */
-  ttsProviders: [] as string[],
   isTalewyrdEnabled: false,
   lastErrorMessage: '' as string
 })
 
-/** The admin setup of one slot (the dialogue slot inherits the narration setup while not separate). */
-function slotDefaultsOf(tts: Record<string, any>, slot: TtsSlotName): TtsSlotConfig {
-  if (slot === 'dialogue' && tts?.use_separate_dialogue) {
-    return normalizeTtsSlotConfig({ ...tts, ...(tts.dialogue ?? {}) })
+/** Browser voice names of one slot (`browser_voice`, `browser_character_voices`). */
+function browserVoicePreferences(
+  tts: Record<string, any>,
+  slot: TtsSlotName,
+): { narrator: string; characters: string[] } {
+  const source = slot === 'dialogue' && tts?.use_separate_dialogue ? { ...tts, ...(tts.dialogue ?? {}) } : tts
+  return {
+    narrator: typeof source?.browser_voice === 'string' ? source.browser_voice : '',
+    characters: Array.isArray(source?.browser_character_voices) ? source.browser_character_voices : [],
   }
-  return normalizeTtsSlotConfig(tts)
 }
 
-/** Stores the admin slot setups and providers and returns the provider per slot. */
-function syncTtsSlotDefaults(
+/** The provider of each speech slot (the server's slot summaries, else the raw settings). */
+function slotProvidersOf(
   tts: Record<string, any>,
   slots: Record<string, { provider?: string }> | undefined,
-  providers: string[] | undefined,
 ): Record<TtsSlotName, string> {
-  const slotProviders = { narration: 'google', dialogue: 'google' } as Record<TtsSlotName, string>
+  const providers = { narration: 'google', dialogue: 'google' } as Record<TtsSlotName, string>
   for (const slot of TTS_SLOT_NAMES) {
-    const defaults = slotDefaultsOf(tts, slot)
-    configState.ttsSlotDefaults[slot] = defaults
-    slotProviders[slot] = String(slots?.[slot]?.provider || defaults.provider || 'google')
+    const fallback = slot === 'dialogue' && tts?.use_separate_dialogue ? tts.dialogue?.provider : tts?.provider
+    providers[slot] = String(slots?.[slot]?.provider || fallback || 'google').toLowerCase()
   }
-  configState.ttsProviders = Array.isArray(providers) ? [...providers] : []
-  return slotProviders
+  return providers
 }
 
 const VERSION_PLACEHOLDER = '0.0.0-loading'
@@ -105,15 +94,11 @@ export async function refreshConfig() {
     if (tts) {
       // The providers may have changed: find out again whether they stream.
       audioService.resetProviderCapabilities()
-      const slotProviders = syncTtsSlotDefaults(tts, data.tts_slots, data.available_tts_providers)
+      const slotProviders = slotProvidersOf(tts, data.tts_slots)
       audioService.setSlotProviders(slotProviders)
       const { setBrowserVoicePreferences } = await import('@/services/browserTts')
       for (const slot of TTS_SLOT_NAMES) {
-        const defaults = configState.ttsSlotDefaults[slot]
-        setBrowserVoicePreferences({
-          narrator: defaults.browser_voice,
-          characters: defaults.browser_character_voices,
-        }, slot)
+        setBrowserVoicePreferences(browserVoicePreferences(tts, slot), slot)
       }
       if (typeof tts.speech_rate === 'number') {
         audioService.speechRate.value = tts.speech_rate

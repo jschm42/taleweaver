@@ -16,7 +16,7 @@ has five tabs; changes apply when you save.
 | Tab | What you can change |
 | --- | --- |
 | **Narrator** | Narration style, narrator turn memory, history compression, NPC chatter, silent protagonist |
-| **Text to Speech** | Auto-speak, which channels are read aloud, speech voices for the Game Master and dialogue |
+| **Text to Speech** | Auto-speak and which channels are read aloud |
 | **Music** | Music and sound-effects volume, your own player music |
 | **Translation** | **Bable Fish**: translate all narration and dialogue into your language while it is generated |
 | **Display** | Dialog skin (Auto or a specific look), text density and size, scene sidebar on/off |
@@ -38,11 +38,9 @@ action bar) follows your chosen skin.
 
 - **Auto-speak** reads new story passages aloud with the voices configured for the adventure
   and characters. It only speaks passages that arrive after you switch it on.
-- **Two speech voices:** the Game Master reads the narration, readables and system notes, and
-  spoken lines of the protagonist and NPCs use the *Dialogue* voice. The **Text to Speech** tab
-  lists both under **Speech voices**; a provider, voice and model chosen there applies to this
-  session. The administrator sets the defaults in **Administration → Speech** and owns the API
-  keys; **Admin default** next to a slot returns it to the administrator's setup.
+- Speech voices, models and providers are server-wide: an administrator configures them in
+  **Administration → Speech** (the Game Master narration and the spoken dialogue lines can use
+  different setups). Players choose which passages are read aloud in the **Text to Speech** tab.
 - Browsers block audio until you have interacted with the page once; a click on the page
   unlocks sound. Speech pauses automatically during combat.
 - Speech output needs a text-to-speech provider configured on the server; if it is off, the

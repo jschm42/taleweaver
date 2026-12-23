@@ -14,8 +14,6 @@ export interface StreamOptions {
   voiceOverride?: string
   /** Speech slot the line belongs to (its provider decides whether streaming is used). */
   slot?: TtsSlotName
-  /** Session whose in-game speech setup applies (its slot override decides provider/model). */
-  sessionId?: string
 }
 
 function errorStatus(err: unknown): number | undefined {
@@ -31,7 +29,6 @@ export async function prepareStreamElement(text: string, options: StreamOptions 
       text,
       voice_override: options.voiceOverride,
       slot: options.slot,
-      session_id: options.sessionId,
     }))
   } catch (err) {
     if (errorStatus(err) === 409) throw new StreamingUnavailableError('Streaming is not used by this provider.')

@@ -62,7 +62,6 @@ import { useGameAudio } from '@/composables/useGameAudio'
 import { useCutscenePlayer } from '@/composables/useCutscenePlayer'
 import CutsceneOverlay from '@/components/game/immersive/CutsceneOverlay.vue'
 import { useSessionAutoSpeakSettings } from '@/composables/useSessionAutoSpeakSettings'
-import { useSessionTtsSlots } from '@/composables/useSessionTtsSlots'
 import { useGameUiFeedback } from '@/composables/useGameUiFeedback'
 import { useGameInteractionState } from '@/composables/useGameInteractionState'
 import { useGameSessionLifecycle } from '@/composables/useGameSessionLifecycle'
@@ -224,7 +223,6 @@ const openSettingsModal = (tab: SettingsTabId = 'memory') => {
 const saveSessionSettings = async (payload: SessionSettingsPayload) => {
   isSavingSettings.value = true
   const ttsAutoSpeak = applyAutoSpeakSettings(payload.autoSpeakSettings, payload.autoSpeech)
-  const ttsSlots = applyTtsSlots(payload.ttsSlots)
   language.value = payload.language
   textDensity.value = payload.density
   textScale.value = payload.textScale
@@ -241,13 +239,11 @@ const saveSessionSettings = async (payload: SessionSettingsPayload) => {
       narration_style: payload.narrationStyle,
       ui_skin: payload.skin,
       tts_auto_speak: ttsAutoSpeak,
-      tts_slots: ttsSlots,
       ...(sheet.value?.npc_chatter?.available ? { npc_chatter: payload.npcChatter } : {}),
       silent_protagonist: payload.silentProtagonist,
     })
     if (sheet.value) {
       sheet.value.tts_auto_speak = ttsAutoSpeak
-      sheet.value.tts_slots = ttsSlots
       if (sheet.value.npc_chatter?.available) {
         sheet.value.npc_chatter = { ...sheet.value.npc_chatter, enabled: payload.npcChatter }
       }
@@ -332,7 +328,6 @@ const gameAudio = useGameAudio(cutscenePlayer.effectiveAudio, { onTrackEnded: pl
 const { activeSkin: cutsceneSkin, skinStyle: cutsceneSkinStyle } = useSheetSkin(() => sheet.value)
 const { muted: audioMuted, playerVolume: audioVolume, hasAudio, isGenerating: isAudioGenerating, lastError: audioError, isPlaying: isAudioPlaying } = gameAudio
 const { autoSpeakSettings, applyAutoSpeakSettings } = useSessionAutoSpeakSettings(sheet)
-const { ttsSlotOverrides, applyTtsSlots } = useSessionTtsSlots(sheet)
 
 // Scene changes without an exit (script teleport, GM move) get the travel curtain too.
 const { arrivalTarget, isArriving } = useSceneArrivalCurtain(
@@ -2447,7 +2442,6 @@ usePlayAgentAutoLoop()
       :initial-silent-protagonist="sheet?.silent_protagonist ?? false"
       :initial-auto-speech="audioService.autoSpeechEnabled.value"
       :initial-auto-speak-settings="autoSpeakSettings"
-      :initial-tts-slots="ttsSlotOverrides"
       :initial-language="language"
       :initial-tab="settingsInitialTab"
       :initial-skin="skinPreference"

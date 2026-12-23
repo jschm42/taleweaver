@@ -663,21 +663,6 @@ class CatalogGeneratePayload(BaseModel):
     quality: TileQuality = "simple"
 
 
-def _usable_tts_providers(user: User, tts_settings: dict[str, Any]) -> list[str]:
-    """TTS providers the caller may pick in-game: key available per key policy, or keyless."""
-    usable: list[str] = []
-    for provider in TTS_PROVIDERS:
-        provider_id = str(provider["id"]).lower()
-        if provider_id == "browser":
-            usable.append(provider_id)
-        elif provider_id == OPENAI_COMPATIBLE_PROVIDER:
-            if str(tts_settings.get("custom_openai_url") or "").strip():
-                usable.append(provider_id)
-        elif has_api_key(user.encrypted_api_keys, provider_id):
-            usable.append(provider_id)
-    return usable
-
-
 @router.get("")
 async def get_settings(
     include_available_constants: bool = True,
@@ -739,8 +724,6 @@ async def get_settings(
         "tts_settings": normalized_tts_settings,
         # Per-slot behaviour of the speech setup (narration / dialogue) for the clients.
         "tts_slots": slot_summaries(normalized_tts_settings),
-        # Providers a player can pick in the in-game Sound tab.
-        "available_tts_providers": _usable_tts_providers(user, normalized_tts_settings),
         "available_constants": available_constants,
     }
 

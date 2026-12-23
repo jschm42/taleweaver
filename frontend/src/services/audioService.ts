@@ -422,7 +422,6 @@ class AudioService {
       const element = await prepareStreamElement(segment.request.requestText, {
         voiceOverride: segment.request.voiceOverride,
         slot,
-        sessionId: segment.context.session_id,
       })
       this.streamingAvailable[slot] = true
       // stop() ran while the stream was prepared: free it instead of letting it keep downloading.

@@ -10,10 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.config import settings
 from backend.core.narration_styles import DEFAULT_NARRATION_STYLE
-from backend.core.tts_preferences import TTS_AUTO_SPEAK_KEY, TTS_SLOTS_KEY
+from backend.core.tts_preferences import TTS_AUTO_SPEAK_KEY
 from backend.core.ui_theme import UI_SKIN_AUTO, normalize_ui_theme
 from backend.engine.agent.agent_access import access_fields
-from backend.engine.audio.tts_slots import clean_slot_overrides
 from backend.engine.characters.hero_text import HERO_STATE_KEY, hero_teaser
 from backend.engine.characters.presets import find_preset
 from backend.engine.characters.roster import load_roster
@@ -341,7 +340,6 @@ async def build_sheet_snapshot(
         "ui_skin": getattr(state, "ui_skin", None) or UI_SKIN_AUTO,
         "silent_protagonist": bool(getattr(state, "silent_protagonist", False)),
         "tts_auto_speak": (state.entity_states or {}).get(TTS_AUTO_SPEAK_KEY),
-        "tts_slots": clean_slot_overrides((state.entity_states or {}).get(TTS_SLOTS_KEY)),
         "npc_chatter": chatter_sheet_fields(ctx.get("npc_conversations"), state.entity_states),
         "compressed_history": getattr(state, "compressed_history", None),
         **_agent_fields(state),

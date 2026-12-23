@@ -65,8 +65,6 @@ class GameSessionUpdate(BaseModel):
     ui_skin: Optional[str] = None
     # Auto-Speak flags of this session (enabled, gm, protagonist, npcs, system, readables)
     tts_auto_speak: Optional[dict[str, Any]] = None
-    # The player's speech setup per slot (narration / dialogue) chosen in the Sound tab
-    tts_slots: Optional[dict[str, Any]] = None
     # Player switch for NPC chatter (conversations the NPCs start by themselves)
     npc_chatter: Optional[bool] = None
     # Player switch: the narrator never voices the protagonist on its own

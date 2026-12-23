@@ -4,13 +4,8 @@ from typing import Any
 
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.core.tts_preferences import (
-    DEFAULT_TTS_PREFERENCES,
-    TTS_AUTO_SPEAK_KEY,
-    TTS_SLOTS_KEY,
-)
+from backend.core.tts_preferences import DEFAULT_TTS_PREFERENCES, TTS_AUTO_SPEAK_KEY
 from backend.core.ui_theme import UI_SKIN_AUTO
-from backend.engine.audio.tts_slots import clean_slot_overrides
 from backend.engine.conversations.state import set_player_chatter
 from backend.models.session_state import SessionState
 from backend.schemas.session import GameSessionUpdate
@@ -26,7 +21,6 @@ def has_state_settings(payload: GameSessionUpdate) -> bool:
             payload.narration_style,
             payload.ui_skin,
             payload.tts_auto_speak,
-            payload.tts_slots,
             payload.npc_chatter,
             payload.silent_protagonist,
         )
@@ -45,15 +39,6 @@ def _apply_auto_speak(state: SessionState, raw: dict[str, Any]) -> None:
     flag_modified(state, "entity_states")
 
 
-def _apply_tts_slots(state: SessionState, raw: dict[str, Any]) -> None:
-    """Stores the player's speech setup per slot; an empty payload resets to the admin setup."""
-    state.entity_states = {
-        **(state.entity_states or {}),
-        TTS_SLOTS_KEY: clean_slot_overrides(raw),
-    }
-    flag_modified(state, "entity_states")
-
-
 def apply_state_settings(state: SessionState, payload: GameSessionUpdate) -> None:
     """Copy every provided setting onto ``state``; omitted fields stay untouched."""
     if payload.max_memory_turns is not None:
@@ -66,8 +51,6 @@ def apply_state_settings(state: SessionState, payload: GameSessionUpdate) -> Non
         state.ui_skin = None if payload.ui_skin == UI_SKIN_AUTO else payload.ui_skin
     if payload.tts_auto_speak is not None:
         _apply_auto_speak(state, payload.tts_auto_speak)
-    if payload.tts_slots is not None:
-        _apply_tts_slots(state, payload.tts_slots)
     if payload.npc_chatter is not None:
         state.entity_states = set_player_chatter(state.entity_states or {}, payload.npc_chatter)
         flag_modified(state, "entity_states")

@@ -18,7 +18,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.tts_api import (
-    _normalize_session_ids,
     _rate_limit_http_exception,
     _resolve_elevenlabs_voice,
     _resolve_tts_config,
@@ -55,7 +54,6 @@ class TTSStreamPayload(BaseModel):
     voice_override: Optional[str] = Field(default=None, max_length=100)
     # Speech slot: "narration" (Game Master) or "dialogue" (spoken character lines).
     slot: Optional[str] = Field(default=None, max_length=20)
-    session_id: Optional[str] = Field(default=None, max_length=100)
 
 
 def _drop_expired(now: float) -> None:
@@ -72,11 +70,8 @@ async def prepare_tts_stream(
     db: AsyncSession = Depends(get_db),
 ):
     """Returns a single-use token for streaming this text; only used with ElevenLabs."""
-    _, session_id = await _normalize_session_ids(db, current_user, None, payload.session_id)
     slot = slot_name(payload.slot)
-    config = await _resolve_tts_config(
-        db, current_user, require_enabled=True, slot=slot, session_id=session_id
-    )
+    config = await _resolve_tts_config(db, current_user, require_enabled=True, slot=slot)
     if config.provider != NPC_VOICE_PROVIDER:
         raise HTTPException(
             status_code=409, detail="Streaming playback is used with ElevenLabs only."

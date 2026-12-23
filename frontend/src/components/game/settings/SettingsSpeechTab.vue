@@ -1,78 +1,27 @@
 <script setup lang="ts">
 /**
- * Text to Speech tab: auto-speak, the channels read aloud and the speech setup of both slots
- * (Game Master narration / dialogue).
+ * Text to Speech tab: Auto-Speak and the channels that are read aloud. Providers, voices and
+ * models are configured server-wide by the administrator (Admin -> Speech).
  */
-import { ref, watch } from 'vue'
 import { VolumeX } from 'lucide-vue-next'
-import { configState } from '@/store/config'
-import {
-  effectiveTtsSlotConfig,
-  type AutoSpeakSettings,
-  type TtsSlotConfig,
-  type TtsSlotName,
-  type TtsSlotOverrides,
-} from '@/types/tts'
+import type { AutoSpeakSettings } from '@/types/tts'
 import AutoSpeakChannelTable from './AutoSpeakChannelTable.vue'
 import SettingCard from './SettingCard.vue'
 import SettingToggle from './SettingToggle.vue'
-import TtsSlotSettings from './TtsSlotSettings.vue'
 
 const autoSpeech = defineModel<boolean>('autoSpeech', { required: true })
 const autoSpeakSettings = defineModel<AutoSpeakSettings>('autoSpeakSettings', { required: true })
-/** The session's own speech setups; a missing slot uses the administrator's setup. */
-const ttsSlots = defineModel<TtsSlotOverrides>('ttsSlots', { required: true })
 
 const props = defineProps<{
   ttsAvailable: boolean
 }>()
-
-// The forms edit their own copy; the admin defaults are the starting point of an untouched slot.
-const narrationConfig = ref<TtsSlotConfig>(
-  effectiveTtsSlotConfig(configState.ttsSlotDefaults.narration, ttsSlots.value.narration),
-)
-const dialogueConfig = ref<TtsSlotConfig>(
-  effectiveTtsSlotConfig(configState.ttsSlotDefaults.dialogue, ttsSlots.value.dialogue),
-)
-
-// Every edit is the session's own setup for that slot.
-let resetting = false
-watch(
-  narrationConfig,
-  (value) => {
-    if (resetting) return
-    ttsSlots.value = { ...ttsSlots.value, narration: { ...value } }
-  },
-  { deep: true, flush: 'sync' },
-)
-watch(
-  dialogueConfig,
-  (value) => {
-    if (resetting) return
-    ttsSlots.value = { ...ttsSlots.value, dialogue: { ...value } }
-  },
-  { deep: true, flush: 'sync' },
-)
-
-function resetSlot(slot: TtsSlotName): void {
-  const next = { ...ttsSlots.value }
-  delete next[slot]
-  ttsSlots.value = next
-  resetting = true
-  if (slot === 'narration') {
-    narrationConfig.value = effectiveTtsSlotConfig(configState.ttsSlotDefaults.narration)
-  } else {
-    dialogueConfig.value = effectiveTtsSlotConfig(configState.ttsSlotDefaults.dialogue)
-  }
-  resetting = false
-}
 </script>
 
 <template>
   <div class="flex flex-col gap-4">
     <p class="text-xs leading-relaxed text-slate-400">
-      Let the Game Master and the characters speak: new story passages are converted to speech as they arrive.
-      The Game Master reads the narration; spoken lines of the protagonist and NPCs use the dialogue setup.
+      Let the Game Master and the characters speak: new story passages are converted to speech as they arrive,
+      using the providers and voices configured for the adventure.
     </p>
 
     <div
@@ -103,30 +52,7 @@ function resetSlot(slot: TtsSlotName): void {
         <p class="px-1 text-[10px] font-black uppercase tracking-widest text-slate-500">Read aloud</p>
         <AutoSpeakChannelTable v-model="autoSpeakSettings" />
       </div>
-
-      <div class="flex flex-col gap-2">
-        <div class="px-1">
-          <p class="text-[10px] font-black uppercase tracking-widest text-slate-500">Speech voices</p>
-          <p class="mt-1 text-[11px] leading-relaxed text-slate-400">
-            The administrator sets the defaults. A change here applies to this session; server API keys and the speech
-            server URL stay server-wide.
-          </p>
-        </div>
-        <TtsSlotSettings
-          v-model="narrationConfig"
-          slot-name="narration"
-          :providers="configState.ttsProviders"
-          :override="Boolean(ttsSlots.narration)"
-          @reset="resetSlot('narration')"
-        />
-        <TtsSlotSettings
-          v-model="dialogueConfig"
-          slot-name="dialogue"
-          :providers="configState.ttsProviders"
-          :override="Boolean(ttsSlots.dialogue)"
-          @reset="resetSlot('dialogue')"
-        />
-      </div>
     </template>
   </div>
 </template>
+

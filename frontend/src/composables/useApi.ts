@@ -4,7 +4,7 @@
  * All methods throw on non-2xx responses so callers can handle errors
  * with a simple try/catch.
  */
-import type { TtsPreferences, TtsSlotName, TtsSlotOverrides } from '@/types/tts'
+import type { TtsPreferences, TtsSlotName } from '@/types/tts'
 import type {
   CharacterGenerateRequest,
   CharacterIdeaRequest,
@@ -201,8 +201,6 @@ interface SettingsResponse {
   tts_settings: Record<string, unknown>
   /** Per-slot behaviour of the speech setup (provider, browser speech, streaming, tags). */
   tts_slots?: Record<string, { provider: string; browser: boolean; streaming: boolean; vocal_tags: boolean }>
-  /** TTS providers a player may pick in the in-game Text to Speech tab. */
-  available_tts_providers?: string[]
 }
 
 export type ModelKind = 'llm' | 'image'
@@ -972,7 +970,7 @@ export const api = {
   },
 
   /** Single-use token for streaming speech (ElevenLabs only; 409 otherwise). */
-  prepareTtsStream(payload: { text: string; voice_override?: string; slot?: TtsSlotName; session_id?: string }): Promise<{ token: string }> {
+  prepareTtsStream(payload: { text: string; voice_override?: string; slot?: TtsSlotName }): Promise<{ token: string }> {
     return request('/tts/stream', { method: 'POST', body: JSON.stringify(payload), timeoutMs: 20000 })
   },
 
@@ -1284,7 +1282,7 @@ export const api = {
   },
 
   /** Updates a session note, status, memory turn limit, or compression toggle. */
-  updateSession(gameId: string, payload: { status?: string | null; status_note?: string | null; max_memory_turns?: number; enable_history_compression?: boolean; narration_style?: string; ui_skin?: string; tts_auto_speak?: TtsPreferences; tts_slots?: TtsSlotOverrides; npc_chatter?: boolean; silent_protagonist?: boolean }): Promise<GameSession> {
+  updateSession(gameId: string, payload: { status?: string | null; status_note?: string | null; max_memory_turns?: number; enable_history_compression?: boolean; narration_style?: string; ui_skin?: string; tts_auto_speak?: TtsPreferences; npc_chatter?: boolean; silent_protagonist?: boolean }): Promise<GameSession> {
     return request(`/adventures/sessions/${gameId}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),

@@ -1,31 +1,22 @@
 """Two speech slots: the Game Master (narration) setup and a separate dialogue setup.
 
-Covers the admin settings normalization, the in-game per-session override and the request
-routing of ``/tts/generate`` and ``/tts/stream`` by slot.
+Covers the admin settings normalization and the request routing of ``/tts/generate`` and
+``/tts/stream`` by slot.
 """
 
-from unittest.mock import patch
-
 import pytest
-from sqlalchemy import select
 
-from backend.api.routes.adventures.session_state_settings import apply_state_settings
 from backend.api.routes.settings_normalization import normalize_tts_settings
 from backend.core.security import encryption_util
 from backend.engine.audio.tts_slots import (
     DIALOGUE_SLOT,
     NARRATION_SLOT,
-    clean_slot_overrides,
-    merge_slot_override,
     prompt_vocal_direction,
     slot_profile,
     slot_summaries,
 )
-from backend.models.session_state import SessionState
-from backend.schemas.session import GameSessionUpdate
 from tests.conftest import TestSessionLocal
 from tests.server_settings_helpers import seed_server_settings
-from tests.test_tts_api import _create_template_avatar_and_session
 
 DIALOGUE_VOICE = "D" * 20
 NARRATION_VOICE = "N" * 20
@@ -60,25 +51,6 @@ async def _seed_tts_settings(settings: dict) -> None:
                 "elevenlabs": encryption_util.encrypt_key("eleven-key"),
             },
         )
-        await db.commit()
-
-
-async def _store_session_slot_override(session_id: str, overrides: dict) -> None:
-    """Stores the player's in-game speech setup on the session's state."""
-    async with TestSessionLocal() as db:
-        state = (
-            (
-                await db.execute(
-                    select(SessionState).where(SessionState.session_id == session_id).limit(1)
-                )
-            )
-            .scalars()
-            .first()
-        )
-        if state is None:
-            state = SessionState(session_id=session_id, current_scene_id="START", entity_states={})
-            db.add(state)
-        state.entity_states = {**(state.entity_states or {}), "__tts_slots__": overrides}
         await db.commit()
 
 
@@ -117,42 +89,6 @@ def test_slot_profile_uses_dialogue_only_while_separate():
     assert slot_profile(settings, DIALOGUE_SLOT)["provider"] == "elevenlabs"
     settings["use_separate_dialogue"] = False
     assert slot_profile(settings, DIALOGUE_SLOT)["provider"] == "google"
-
-
-def test_session_override_only_replaces_allowed_speech_fields():
-    # Arrange
-    raw = {
-        "dialogue": {
-            "provider": "google",
-            "selected_voice": "Kore",
-            "custom_openai_url": "http://localhost:9999/v1",
-            "enabled": False,
-        },
-        "unknown_slot": {"provider": "google"},
-    }
-
-    # Act
-    cleaned = clean_slot_overrides(raw)
-
-    # Assert
-    assert cleaned == {"dialogue": {"provider": "google", "selected_voice": "Kore"}}
-
-
-def test_merge_slot_override_keeps_admin_fields_it_does_not_set():
-    # Arrange
-    profile = {
-        "provider": "elevenlabs",
-        "selected_model": "eleven_v4",
-        "custom_openai_url": "http://x/v1",
-    }
-
-    # Act
-    merged = merge_slot_override(profile, {"provider": "google", "selected_voice": "Kore"})
-
-    # Assert
-    assert merged["provider"] == "google"
-    assert merged["selected_model"] == "eleven_v4"
-    assert merged["custom_openai_url"] == "http://x/v1"
 
 
 def test_prompt_asks_for_vocal_tags_when_only_dialogue_supports_them():
@@ -194,24 +130,6 @@ def test_slot_summaries_report_provider_capabilities():
     assert summaries["dialogue"]["streaming"] is False
 
 
-def test_session_settings_store_cleaned_slot_setup():
-    # Arrange
-    state = SessionState(session_id="s-1", entity_states={"door_1": {"open": True}})
-    payload = GameSessionUpdate(
-        tts_slots={"narration": {"provider": "google", "selected_voice": "Kore"}}
-    )
-
-    # Act
-    with patch("backend.api.routes.adventures.session_state_settings.flag_modified"):
-        apply_state_settings(state, payload)
-
-    # Assert
-    assert state.entity_states["door_1"] == {"open": True}
-    assert state.entity_states["__tts_slots__"] == {
-        "narration": {"provider": "google", "selected_voice": "Kore"}
-    }
-
-
 def _capture_generate_calls(monkeypatch) -> list[dict]:
     """Patches the speech engine so the request route is observable without provider calls."""
     captured: list[dict] = []
@@ -244,30 +162,6 @@ async def test_generate_routes_dialogue_slot_to_dialogue_setup(auth_client, monk
     assert captured[0]["voice"] == "Puck"
     assert captured[1]["provider"] == "elevenlabs"
     assert captured[1]["elevenlabs_voice_id"] == DIALOGUE_VOICE
-
-
-@pytest.mark.asyncio
-async def test_session_slot_override_wins_over_admin_setup(auth_client, monkeypatch):
-    # Arrange
-    await _seed_tts_settings(_separate_settings())
-    await _create_template_avatar_and_session(
-        template_id="slot-tpl", avatar_id="slot-avatar", session_id="slot-session-1"
-    )
-    await _store_session_slot_override(
-        "slot-session-1", {"dialogue": {"provider": "google", "selected_voice": "Kore"}}
-    )
-    captured = _capture_generate_calls(monkeypatch)
-
-    # Act
-    resp = await auth_client.post(
-        "/api/tts/generate",
-        json={"text": "Halt!", "slot": "dialogue", "session_id": "slot-session-1"},
-    )
-
-    # Assert
-    assert resp.status_code == 200
-    assert captured[0]["provider"] == "google"
-    assert captured[0]["voice"] == "Kore"
 
 
 @pytest.mark.asyncio
@@ -327,4 +221,3 @@ async def test_admin_saves_dialogue_setup_and_settings_report_the_slots(auth_cli
     assert data["tts_slots"]["narration"]["provider"] == "google"
     assert data["tts_slots"]["dialogue"]["provider"] == "elevenlabs"
     assert data["tts_slots"]["dialogue"]["streaming"] is True
-    assert "browser" in data["available_tts_providers"]

@@ -1,4 +1,4 @@
-import type { TtsPreferences, TtsSlotOverrides } from './tts'
+import type { TtsPreferences } from './tts'
 
 export interface ChatMessage {
   id?: string
@@ -116,8 +116,6 @@ export interface CharacterSheet {
   current_scene_id?: string | null
   /** Auto-Speak settings of the session (Game settings). */
   tts_auto_speak?: TtsPreferences | null
-  /** The session's own speech setups per slot (Text to Speech tab); empty = admin setup. */
-  tts_slots?: TtsSlotOverrides | null
   adventure_title?: string | null
   adventure_version?: string | null
   creator?: string | null

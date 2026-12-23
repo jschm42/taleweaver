@@ -14,7 +14,6 @@ from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.core.error_diagnostics import diagnose_provider_error
 from backend.core.global_settings import read_server_settings
-from backend.core.tts_preferences import TTS_SLOTS_KEY
 from backend.engine.audio.browser_tts import NO_SERVER_AUDIO_DETAIL, is_browser_provider
 from backend.engine.audio.openai_compatible_tts import (
     OPENAI_COMPATIBLE_PROVIDER,
@@ -36,18 +35,11 @@ from backend.engine.audio.tts_engine import (
     TTSRateLimitError,
     TTSTimeoutError,
 )
-from backend.engine.audio.tts_slots import (
-    NARRATION_SLOT,
-    clean_slot_overrides,
-    merge_slot_override,
-    slot_name,
-    slot_profile,
-)
+from backend.engine.audio.tts_slots import NARRATION_SLOT, slot_name, slot_profile
 from backend.engine.audio.voice_casting import provider_api_key
 from backend.engine.audio.voice_provider_map import effective_voice_map
 from backend.models.game_session import GameSession
 from backend.models.server_settings import ServerSettings
-from backend.models.session_state import SessionState
 from backend.models.user import User
 
 router = APIRouter(prefix="/tts", tags=["TTS"])
@@ -143,40 +135,6 @@ async def _resolve_tts_settings_source(db: AsyncSession) -> ServerSettings:
     return await read_server_settings(db)
 
 
-async def _session_slot_override(
-    db: AsyncSession, user_id: str, session_id: Optional[str], slot: str
-) -> dict[str, Any]:
-    """The player's in-game speech setup of ``slot`` stored on the session (empty when none)."""
-    if not session_id:
-        return {}
-    session = (
-        (
-            await db.execute(
-                select(GameSession)
-                .where(GameSession.id == session_id, GameSession.user_id == user_id)
-                .limit(1)
-            )
-        )
-        .scalars()
-        .first()
-    )
-    if session is None:
-        return {}
-    state = (
-        (
-            await db.execute(
-                select(SessionState).where(SessionState.session_id == session.id).limit(1)
-            )
-        )
-        .scalars()
-        .first()
-    )
-    if state is None:
-        return {}
-    stored = (state.entity_states or {}).get(TTS_SLOTS_KEY)
-    return clean_slot_overrides(stored).get(slot, {})
-
-
 def _config_from_profile(
     profile: dict[str, Any], settings_user: ServerSettings, current_user: User
 ) -> ResolvedTTSConfig:
@@ -205,17 +163,14 @@ async def _resolve_tts_config(
     current_user: User,
     require_enabled: bool = False,
     slot: str = NARRATION_SLOT,
-    session_id: Optional[str] = None,
 ) -> ResolvedTTSConfig:
-    """Server-wide TTS setup of ``slot`` (plus the session's choice) and the caller's key."""
+    """Server-wide TTS setup of ``slot`` and the caller's key for its provider."""
     settings_user = await _resolve_tts_settings_source(db)
     tts_settings = settings_user.tts_settings or {}
     if require_enabled and not _coerce_bool(tts_settings.get("enabled"), False):
         raise HTTPException(status_code=400, detail="TTS is globally disabled in settings.")
-    chosen_slot = slot_name(slot)
-    profile = slot_profile(tts_settings, chosen_slot)
-    override = await _session_slot_override(db, current_user.id, session_id, chosen_slot)
-    return _config_from_profile(merge_slot_override(profile, override), settings_user, current_user)
+    profile = slot_profile(tts_settings, slot_name(slot))
+    return _config_from_profile(profile, settings_user, current_user)
 
 
 def _resolve_elevenlabs_voice(config: ResolvedTTSConfig, voice_override: Optional[str]) -> str:
@@ -375,9 +330,7 @@ async def generate_tts(
         db, current_user, payload.adventure_id, payload.session_id
     )
     slot = slot_name(payload.slot)
-    config = await _resolve_tts_config(
-        db, current_user, require_enabled=True, slot=slot, session_id=session_id
-    )
+    config = await _resolve_tts_config(db, current_user, require_enabled=True, slot=slot)
     logger.info(
         "[API] TTS Request: slot=%s, provider=%s, model=%s, text_len=%d",
         slot,

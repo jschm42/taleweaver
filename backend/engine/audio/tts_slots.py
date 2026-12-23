@@ -2,10 +2,10 @@
 
 The admin settings (``ServerSettings.tts_settings``) hold the narration setup at the top level;
 ``dialogue`` holds the speech fields for spoken lines (protagonist and NPC lines) while
-``use_separate_dialogue`` is on. A session may override either slot from the in-game Sound tab
-(``SessionState.entity_states[TTS_SLOTS_KEY]``): the player's values win over the admin setup,
-missing fields fall back to it. Server keys, the OpenAI-compatible server URL and the playback
-switches (``enabled``, ``auto_speak``, ``speech_rate``) always come from the admin settings.
+``use_separate_dialogue`` is on. Server keys, the OpenAI-compatible server URL and the playback
+switches (``enabled``, ``auto_speak``, ``speech_rate``) stay at the top level and apply to both
+slots. Players do not configure speech in-game; they only switch Auto-Speak and the read-aloud
+channels on or off.
 """
 
 from __future__ import annotations
@@ -104,18 +104,6 @@ def clean_slot_values(raw: Any) -> dict[str, Any]:
     return cleaned
 
 
-def clean_slot_overrides(raw: Any) -> dict[str, dict[str, Any]]:
-    """Per-slot overrides of a session, without unknown keys, bad values or empty slots."""
-    if not isinstance(raw, Mapping):
-        return {}
-    cleaned: dict[str, dict[str, Any]] = {}
-    for slot in TTS_SLOTS:
-        values = clean_slot_values(raw.get(slot))
-        if values:
-            cleaned[slot] = values
-    return cleaned
-
-
 def slot_profile(
     tts_settings: Optional[Mapping[str, Any]], slot: str = NARRATION_SLOT
 ) -> dict[str, Any]:
@@ -126,13 +114,6 @@ def slot_profile(
     if slot_name(slot) != DIALOGUE_SLOT or not separate_dialogue(tts_settings):
         return settings
     return {**settings, **clean_slot_values(dialogue)}
-
-
-def merge_slot_override(
-    profile: Mapping[str, Any], override: Optional[Mapping[str, Any]]
-) -> dict[str, Any]:
-    """The admin setup of a slot with the session's overridden fields on top."""
-    return {**profile, **clean_slot_values(override)}
 
 
 def slot_uses_vocal_tags(profile: Mapping[str, Any]) -> bool:

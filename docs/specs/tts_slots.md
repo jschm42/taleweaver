@@ -32,18 +32,11 @@ OpenAI-compatible speech server URL (`custom_openai_url`), and the playback swit
 
 ## In-game (Session Settings → Text to Speech)
 
-The **Speech voices** section shows both slots with the provider, voice and model the session
-actually uses (admin setup or the session's own choice). Choosing a different **provider** is
-limited to the providers the caller can use: `GET /api/settings` returns `available_tts_providers`
-(browser always, `custom_openai` once a server URL is configured, the others when the key policy
-lets the caller use them) and `tts_slots` (per-slot provider, browser speech, streaming, vocal
-tags). Keys and the speech server URL cannot be changed in-game.
-
-Saving stores the slot setup on the session: `PATCH /api/adventures/sessions/{id}` with
-`tts_slots` (the same shape as the admin slot fields). The backend cleans it through
-`clean_slot_overrides()` and keeps it in `SessionState.entity_states["__tts_slots__"]`; the sheet
-exposes it as `tts_slots`. A slot without an entry uses the admin setup; **Admin default** removes
-the entry.
+Players do not configure providers, voices or models: speech setup is server-wide (Admin →
+Speech). The in-game tab only switches Auto-Speak on or off and picks which kinds of passages are
+read aloud (`Read aloud`: Game Master, Protagonist, NPCs, Readables, System messages). The client
+learns the provider of each slot from `GET /api/settings` → `tts_slots` (provider, browser speech,
+streaming, vocal tags) and plays accordingly.
 
 ## Request routing
 
@@ -52,11 +45,10 @@ the entry.
   no character (`System`, `Game Master`, `Narrator`, `GM`) stay in the narration slot
   (`slotForSpeaker`), and a speaker passed through the speak options (auto-speak NPC lines, duel
   remarks, interludes) counts as well.
-* `POST /api/tts/generate` and `POST /api/tts/stream` take `slot` (`narration` when missing) and
-  optionally `session_id`. `_resolve_tts_config(slot, session_id)` merges admin slot profile and
-  the session's override (`merge_slot_override`) and resolves the caller's key for that provider.
-  `/tts/stream` only streams ElevenLabs, so a non-ElevenLabs slot answers 409 and the client uses
-  whole clips for that slot.
+* `POST /api/tts/generate` and `POST /api/tts/stream` take `slot` (`narration` when missing);
+  `_resolve_tts_config(slot)` reads the admin slot profile (`slot_profile`) and resolves the
+  caller's key for that provider. `/tts/stream` only streams ElevenLabs, so a non-ElevenLabs slot
+  answers 409 and the client uses whole clips for that slot.
 * The client tracks streaming and browser speech per slot (`audioService.setSlotProviders`).
 * The narrator prompt asks for vocal tags when either slot renders them
   (`prompt_vocal_direction`); each request strips tags its provider cannot use.
