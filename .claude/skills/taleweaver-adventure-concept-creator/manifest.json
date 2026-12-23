@@ -69,7 +69,7 @@
     }
   ],
   "compatibility": {
-    "taleweaver": ">=1.0.0-final",
+    "taleweaver": ">=1.0.0",
     "agents": [
       "claude-code",
       "claude-skills",
