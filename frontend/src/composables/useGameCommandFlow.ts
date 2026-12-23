@@ -17,6 +17,8 @@ type UseGameCommandFlowOptions = {
   showQuests: Ref<boolean>
   /** Open flag of the walkthrough page (the game hub's Hints page). */
   showWalkthrough?: Ref<boolean>
+  /** Opens the player guide (game hub Guide page), optionally on one topic (`/help <topic>`). */
+  openHelp?: (topic: string | null) => void
   addNotification: (message: string, type?: 'info' | 'success' | 'error') => void
   emitSystemMessage: (message: string) => void
 }
@@ -95,6 +97,12 @@ export function useGameCommandFlow(options: UseGameCommandFlowOptions) {
 
     if (normalized === '/exit' || normalized === '/quit') {
       goBack()
+      return
+    }
+
+    if (normalized === '/help' || normalized.startsWith('/help ')) {
+      const topic = content.trim().slice('/help'.length).trim()
+      options.openHelp?.(topic || null)
       return
     }
 

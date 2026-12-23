@@ -13,8 +13,8 @@ adventures.
 * The agent stops by itself when the adventure is won or lost, and after three turns in a row
   in which it got stuck.
 * While the agent plays, the chat input talks to the agent instead of the game: what you type
-  becomes its instruction (see below). Other commands than `/instruct` and `/playagent` wait
-  until you are back in control, so you and the agent never act at once.
+  becomes its instruction (see below). Other commands than `/instruct`, `/help` and
+  `/playagent` wait until you are back in control, so you and the agent never act at once.
 
 ## Telling the agent what to do
 

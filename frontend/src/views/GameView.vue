@@ -14,6 +14,9 @@ import GameAudioToggle from '@/components/game/GameAudioToggle.vue'
 import QuestsModal from '@/components/game/QuestsModal.vue'
 import WalkthroughModal from '@/components/game/WalkthroughModal.vue'
 import GameHubDialog from '@/components/game/hub/GameHubDialog.vue'
+import HelpCenter from '@/components/help/HelpCenter.vue'
+import { activeHelpContexts } from '@/help/helpContext'
+import { resolveHelpTopic } from '@/help/helpContent'
 import { useGameHub, useHubShortcuts, type HubTabId } from '@/composables/useGameHub'
 import ImmersiveGameView from '@/components/game/ImmersiveGameView.vue'
 import { usePlayAgentAutoLoop } from '@/composables/usePlayAgent'
@@ -1661,6 +1664,23 @@ const showsMechanics = computed(() => {
   return mode === 'rpg' || mode === 'story' || mode === 'strict'
 })
 
+/** Context tags for the guide's "Relevant now" section (see help/helpContext.ts). */
+const helpContexts = computed((): string[] =>
+  activeHelpContexts({
+    combat: isCombatActive.value,
+    agentActive: Boolean(sheet.value?.agent_active),
+    dialogue: isDialogOpen.value,
+    mechanics: showsMechanics.value,
+  }),
+)
+/** Topic requested through `/help <topic>`; null opens the guide's default article. */
+const helpInitialSlug = ref<string | null>(null)
+
+function openHelp(topic: string | null = null): void {
+  helpInitialSlug.value = resolveHelpTopic(topic)?.slug ?? null
+  gameHub.activeTab.value = 'guide'
+}
+
 watch(combat, (newCombat) => {
   if (!newCombat) {
     isClosingCombat.value = false
@@ -1741,6 +1761,7 @@ const {
   showSheet,
   showQuests,
   showWalkthrough: gameHub.flag('hints'),
+  openHelp,
   addNotification,
   emitSystemMessage,
 })
@@ -1796,6 +1817,9 @@ function openHubPage(tab: HubTabId, sheetTab?: SheetTabId): void {
   if (tab === 'hints') {
     void openWalkthroughPanel()
     return
+  }
+  if (tab === 'guide') {
+    helpInitialSlug.value = null
   }
   if (tab === 'hero') {
     sheetInitialTab.value = null
@@ -2380,6 +2404,9 @@ usePlayAgentAutoLoop()
           @item-hover="(item, event) => handleHover({ ...item, entity_type: 'ITEM', description: item.description || 'A mysterious item in your possession.' }, event)"
           @item-leave="hoveredEntity = null"
         />
+      </template>
+      <template #guide>
+        <HelpCenter embedded :initial-slug="helpInitialSlug" :contexts="helpContexts" />
       </template>
       <template #memories>
         <WorldMemoriesModal

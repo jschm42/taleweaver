@@ -225,7 +225,7 @@ const canSendChat = computed((): boolean => {
   return running && !props.inputLocked
 })
 
-const AGENT_COMMANDS = ['/playagent', '/play-agent']
+const AGENT_COMMANDS = ['/playagent', '/play-agent', '/help']
 const INSTRUCT_COMMAND = '/instruct'
 
 /**
@@ -244,7 +244,7 @@ function routeToPlayAgent(content: string): boolean {
     return true
   }
   if (text.startsWith('/')) {
-    addNotification('While the Play-Agent plays, use /instruct <text> or /playagent.', 'info')
+    addNotification('While the Play-Agent plays, use /instruct <text>, /help or /playagent.', 'info')
     return true
   }
   void sendAgentInstruction(text)

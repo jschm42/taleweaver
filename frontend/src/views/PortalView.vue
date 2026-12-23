@@ -433,6 +433,7 @@ onUnmounted(() => {
       @music="router.push({ name: 'music' })"
       @about="showAboutModal = true"
       @news="openNews"
+      @help="router.push({ name: 'help', query: { from: activeSection } })"
       @close-mobile="closeMobileSidebar"
     />
 

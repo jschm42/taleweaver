@@ -1,0 +1,65 @@
+---
+slug: playing
+title: How a Turn Works
+category: Playing
+order: 20
+summary: What happens when you act, how the engine checks your actions, and how to describe them well.
+contexts: [game, mechanics, dialogue]
+related: [interface, combat, character-and-inventory, dialogue-and-quests]
+---
+
+## Your action
+
+Type what your hero wants to do and press Enter. You can write freely: "I search the desk
+for a key", "I ask the innkeeper about the missing girl", "I listen at the door". The engine
+reads your intent, checks it against the world state and then the Game Master narrates the
+result.
+
+Every turn runs in two passes:
+
+1. **Mechanics** — the local RPG engine validates the action against the rules: exits, locks,
+   inventory, dice rolls, NPC stats and adventure scripts. Impossible actions fail here.
+2. **Narration** — the storyteller turns the validated result into prose, dialogue and panel
+   art. It never invents items, unlocks or quest completions on its own.
+
+That means success is decided by the game state, not by persuasive wording. If a door is
+locked, asking the narrator nicely does not open it; finding the key or the code does.
+
+## Good prompts
+
+- **Be concrete:** name the object or person you mean. "I take the brass key from the desk"
+  works better than "I take everything".
+- **One action per turn:** a single clear intent gives the engine the best chance to resolve
+  it correctly. A short sentence about how you do it is fine.
+- **Ask and talk plainly:** plain text is speech by default. `/say <text>` forces speech, and
+  `/inspect <target>` examines something closely.
+- **Use the interface for concrete actions:** clicking an item, exit or context-menu entry
+  sends the exact command, which avoids ambiguity.
+- **Look around when stuck:** the scene tab, the **Discoveries** panel and the map show what
+  is present, which exits exist and which are still locked.
+
+## Dice and rules
+
+Some actions require a check. The engine rolls a d20, adds the relevant attribute (and any
+bonuses) and compares the result with the difficulty. Attack rolls work the same way against
+the target's armour. With `/roll` you can roll a die yourself just for fun.
+
+Depending on the adventure's rule mode, checks range from strict tabletop rules to a lighter
+story mode where the narrator has more freedom. The hero sheet shows whether a session uses
+mechanics.
+
+## Time, memory and world
+
+- Adventures with a clock advance in-game time with each action; some actions cost more
+  minutes than others. The clock in the action bar shows the current time.
+- NPCs remember what you did. The **Memories** page collects what the world knows about you.
+- Companions travel with you, carry items, fight at your side and follow simple orders.
+- Checkpoints are saved along the way; **Log** lets you return to an earlier milestone.
+- Scripts can start NPC conversations between characters; `/listen` makes you overhear them.
+
+## When something goes wrong
+
+- If the Game Master is still resolving a turn, wait a moment before sending the next one.
+- A rejected or failed action is narrated as a failure, not as success. Try another approach.
+- If no text arrives, check the portal banner for missing API keys or a model problem (see
+  [Settings & Models](help:settings-and-models)).

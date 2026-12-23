@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { X, ChevronsLeft, ChevronsRight } from 'lucide-vue-next'
+import { X, ChevronsLeft, ChevronsRight, BookOpen } from 'lucide-vue-next'
 import type { PortalSection } from '@/composables/usePortalSectionRouting'
 
 type Section = PortalSection
@@ -19,6 +19,7 @@ const emit = defineEmits<{
   (e: 'music'): void
   (e: 'about'): void
   (e: 'news'): void
+  (e: 'help'): void
   (e: 'close-mobile'): void
 }>()
 
@@ -152,6 +153,15 @@ function itemClass(active: boolean): string {
       >
         <i class="ra ra-horn-call w-5 text-center"></i>
         <span class="text-xs font-bold uppercase tracking-widest" :class="isCollapsed ? 'lg:hidden' : ''">What's new</span>
+      </button>
+      <button
+        @click="emit('help'); emit('close-mobile')"
+        class="w-full flex items-center gap-4 px-4 py-2.5 rounded-xl text-slate-500 hover:bg-white/5 hover:text-white transition-all"
+        :class="isCollapsed ? 'lg:justify-center lg:px-0' : ''"
+        :title="isCollapsed ? 'Player Guide' : undefined"
+      >
+        <BookOpen class="w-5 h-5 shrink-0" />
+        <span class="text-xs font-bold uppercase tracking-widest" :class="isCollapsed ? 'lg:hidden' : ''">Player Guide</span>
       </button>
       <button
         @click="emit('about'); emit('close-mobile')"

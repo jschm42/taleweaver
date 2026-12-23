@@ -15,6 +15,7 @@ export const GAME_COMMANDS: GameCommand[] = [
   { id: '/map', label: '/map', description: 'View the world map', category: 'game' },
   { id: '/quests', label: '/quests', description: 'View active and completed quests', category: 'game' },
   { id: '/walkthrough', label: '/walkthrough', description: 'Open the adventure walkthrough', category: 'game' },
+  { id: '/help', label: '/help [topic]', description: 'Open the player guide (e.g. /help combat)', category: 'game' },
   { id: '/equip', label: '/equip', description: 'Equip an item from your inventory', category: 'game' },
   { id: '/unequip', label: '/unequip', description: 'Remove an equipped item', category: 'game' },
   { id: '/consume', label: '/consume', description: 'Use a consumable item', category: 'game' },

@@ -1,0 +1,602 @@
+/* In-app help (components/help/HelpCenter.vue, views/HelpView.vue) and the shared Markdown
+   renderer (utils/markdown.ts). Colors follow the surrounding surface: the portal falls back to
+   slate/amber, the game hub inherits the active skin through the --tw-* variables. */
+
+.tw-md {
+  color: rgb(203 213 225);
+  font-size: 0.9375rem;
+  line-height: 1.75;
+}
+
+.tw-skin .tw-md {
+  color: var(--tw-panel-ink, rgb(203 213 225));
+}
+
+.tw-md > :first-child {
+  margin-top: 0;
+}
+
+.tw-md > :last-child {
+  margin-bottom: 0;
+}
+
+.tw-md p {
+  margin: 0.75rem 0;
+}
+
+.tw-md-heading {
+  font-family: Cinzel, Newsreader, serif;
+  line-height: 1.25;
+  color: rgb(254 243 199);
+  scroll-margin-top: 1.25rem;
+}
+
+.tw-skin .tw-md-heading {
+  color: var(--tw-accent, rgb(254 243 199));
+}
+
+.tw-md-h1 {
+  margin: 1.5rem 0 0.75rem;
+  font-size: 1.65rem;
+  font-weight: 700;
+}
+
+.tw-md-h2 {
+  margin: 1.9rem 0 0.6rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.tw-md-h3 {
+  margin: 1.35rem 0 0.45rem;
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
+.tw-md-h4 {
+  margin: 1.1rem 0 0.35rem;
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.tw-md ul,
+.tw-md ol {
+  margin: 0.65rem 0;
+  padding-left: 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.tw-md ul {
+  list-style: disc;
+}
+
+.tw-md ol {
+  list-style: decimal;
+}
+
+.tw-md li::marker {
+  color: var(--tw-accent, rgb(252 211 77));
+}
+
+.tw-md strong {
+  color: rgb(248 250 252);
+  font-weight: 700;
+}
+
+.tw-skin .tw-md strong {
+  color: var(--tw-panel-ink, rgb(248 250 252));
+  font-weight: 700;
+}
+
+.tw-md code {
+  padding: 0.12rem 0.35rem;
+  border-radius: 0.35rem;
+  background: rgb(255 255 255 / 0.08);
+  color: rgb(253 230 138);
+  font-family: 'Courier Prime', ui-monospace, monospace;
+  font-size: 0.85em;
+}
+
+.tw-md-pre {
+  margin: 0.9rem 0;
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 0.75rem;
+  background: rgb(2 6 23 / 0.65);
+}
+
+.tw-md-pre code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.tw-md-link {
+  color: rgb(252 211 77);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgb(252 211 77 / 0.45);
+  cursor: pointer;
+}
+
+.tw-skin .tw-md-link {
+  color: var(--tw-accent, rgb(252 211 77));
+}
+
+.tw-md-link:hover {
+  color: rgb(254 243 199);
+}
+
+.tw-md-note {
+  margin: 0.95rem 0;
+  padding: 0.7rem 1rem;
+  border-left: 3px solid var(--tw-accent, rgb(252 211 77));
+  border-radius: 0 0.65rem 0.65rem 0;
+  background: rgb(252 211 77 / 0.07);
+  color: inherit;
+}
+
+.tw-md-hr {
+  margin: 1.6rem 0;
+  border: 0;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+}
+
+.tw-md-table {
+  margin: 0.9rem 0;
+  overflow-x: auto;
+}
+
+.tw-md-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.87rem;
+}
+
+.tw-md-table th {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.16);
+  color: rgb(253 230 138);
+  font-weight: 600;
+}
+
+.tw-md-table td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.06);
+  vertical-align: top;
+}
+
+.tw-md-figure {
+  margin: 1.1rem 0;
+}
+
+.tw-md-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 0.85rem;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+}
+
+.tw-md-figure figcaption {
+  margin-top: 0.45rem;
+  color: rgb(148 163 184);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Help center shell
+   --------------------------------------------------------------------------------------------- */
+
+.tw-help {
+  --tw-help-ink: rgb(203 213 225);
+  --tw-help-muted: rgb(148 163 184);
+  --tw-help-bright: rgb(248 250 252);
+  --tw-help-accent: rgb(252 211 77);
+  --tw-help-line: rgb(255 255 255 / 0.1);
+  --tw-help-panel: rgb(15 23 42 / 0.72);
+  --tw-help-card: rgb(255 255 255 / 0.04);
+  display: flex;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  height: 100%;
+  color: var(--tw-help-ink);
+}
+
+.tw-skin .tw-help {
+  --tw-help-ink: var(--tw-panel-ink, rgb(203 213 225));
+  --tw-help-muted: color-mix(in srgb, var(--tw-panel-ink, rgb(203 213 225)) 62%, transparent);
+  --tw-help-bright: var(--tw-panel-ink, rgb(248 250 252));
+  --tw-help-accent: var(--tw-accent, rgb(252 211 77));
+  --tw-help-line: color-mix(in srgb, var(--tw-panel-ink, rgb(203 213 225)) 14%, transparent);
+  --tw-help-panel: transparent;
+  --tw-help-card: color-mix(in srgb, var(--tw-panel-ink, rgb(203 213 225)) 5%, transparent);
+}
+
+.tw-help-nav {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 17rem;
+  min-height: 0;
+  border-right: 1px solid var(--tw-help-line);
+  background: var(--tw-help-panel);
+}
+
+.tw-help-nav-head {
+  padding: 1rem 1rem 0.75rem;
+  border-bottom: 1px solid var(--tw-help-line);
+}
+
+.tw-help-nav-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+
+.tw-help-nav-title {
+  margin: 0;
+  color: var(--tw-help-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.tw-help-nav-close {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--tw-help-muted);
+  cursor: pointer;
+}
+
+.tw-help-search {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--tw-help-line);
+  border-radius: 0.7rem;
+  background: rgb(0 0 0 / 0.22);
+  color: var(--tw-help-muted);
+}
+
+.tw-help-search:focus-within {
+  border-color: var(--tw-help-accent);
+}
+
+.tw-help-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--tw-help-bright);
+  font-size: 0.85rem;
+}
+
+.tw-help-search input::placeholder {
+  color: var(--tw-help-muted);
+}
+
+.tw-help-search button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.1rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--tw-help-muted);
+  cursor: pointer;
+}
+
+.tw-help-search button:hover {
+  color: var(--tw-help-bright);
+}
+
+.tw-help-nav-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.75rem 0.65rem 1.25rem;
+}
+
+.tw-help-group + .tw-help-group {
+  margin-top: 1rem;
+}
+
+.tw-help-group-label {
+  margin: 0 0 0.35rem;
+  padding: 0 0.5rem;
+  color: var(--tw-help-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.tw-help-context-label {
+  margin: 0 0 0.35rem;
+  padding: 0 0.5rem;
+  color: var(--tw-help-accent);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.tw-help-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.5rem 0.55rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: var(--tw-help-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.tw-help-entry:hover {
+  background: var(--tw-help-card);
+}
+
+.tw-help-entry:focus-visible {
+  outline: 2px solid var(--tw-help-accent);
+  outline-offset: 1px;
+}
+
+.tw-help-entry.is-active {
+  background: color-mix(in srgb, var(--tw-help-accent) 16%, transparent);
+  box-shadow: inset 3px 0 0 var(--tw-help-accent);
+}
+
+.tw-help-entry-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.tw-help-entry-summary {
+  overflow: hidden;
+  color: var(--tw-help-muted);
+  font-size: 0.74rem;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.tw-help-empty {
+  padding: 0.75rem 0.5rem;
+  color: var(--tw-help-muted);
+  font-size: 0.82rem;
+}
+
+.tw-help-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.tw-help-mobile-bar {
+  display: none;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--tw-help-line);
+  background: var(--tw-help-panel);
+}
+
+.tw-help-mobile-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--tw-help-line);
+  border-radius: 0.6rem;
+  background: var(--tw-help-card);
+  color: var(--tw-help-bright);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.tw-help-mobile-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tw-help-muted);
+  font-size: 0.78rem;
+  text-align: right;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tw-help-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 2rem;
+  width: 100%;
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 1.75rem clamp(1rem, 4vw, 2.75rem) 3rem;
+}
+
+.tw-help-article {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tw-help-overline {
+  margin: 0 0 0.3rem;
+  color: var(--tw-help-accent);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.tw-help-title {
+  margin: 0 0 0.5rem;
+  color: var(--tw-help-bright);
+  font-family: Cinzel, Newsreader, serif;
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.tw-help-summary {
+  margin: 0 0 1.4rem;
+  color: var(--tw-help-muted);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.tw-help-toc {
+  position: sticky;
+  top: 1.25rem;
+  flex-shrink: 0;
+  width: 13.5rem;
+}
+
+.tw-help-toc-title {
+  margin: 0 0 0.5rem;
+  color: var(--tw-help-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.tw-help-toc ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-left: 1px solid var(--tw-help-line);
+}
+
+.tw-help-toc button {
+  display: block;
+  width: 100%;
+  padding: 0.3rem 0.55rem 0.3rem 0.75rem;
+  border: 0;
+  border-left: 2px solid transparent;
+  margin-left: -1px;
+  background: transparent;
+  color: var(--tw-help-muted);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tw-help-toc button:hover {
+  color: var(--tw-help-bright);
+  border-left-color: var(--tw-help-accent);
+}
+
+.tw-help-toc li.is-sub button {
+  padding-left: 1.35rem;
+  font-size: 0.76rem;
+}
+
+.tw-help-related {
+  margin-top: 2.25rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--tw-help-line);
+}
+
+.tw-help-related-title {
+  margin: 0 0 0.5rem;
+  color: var(--tw-help-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.tw-help-related-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tw-help-related-link {
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--tw-help-line);
+  border-radius: 999px;
+  background: var(--tw-help-card);
+  color: var(--tw-help-ink);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.tw-help-related-link:hover {
+  border-color: var(--tw-help-accent);
+  color: var(--tw-help-bright);
+}
+
+@media (max-width: 960px) {
+  .tw-help-nav {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 5;
+    display: none;
+    width: min(19rem, 88vw);
+    background: #0b1220;
+    box-shadow: 12px 0 32px rgb(0 0 0 / 0.55);
+  }
+
+  .tw-help.is-nav-open .tw-help-nav {
+    display: flex;
+  }
+
+  .tw-help {
+    position: relative;
+  }
+
+  .tw-help-mobile-bar {
+    display: flex;
+  }
+
+  .tw-help-nav-close {
+    display: inline-flex;
+  }
+
+  .tw-help-layout {
+    padding-top: 1.25rem;
+  }
+
+  .tw-help-toc {
+    display: none;
+  }
+}

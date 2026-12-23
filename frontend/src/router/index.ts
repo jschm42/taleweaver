@@ -14,6 +14,12 @@ const router = createRouter({
       redirect: { path: '/', query: { section: 'leaderboard' } },
     },
     {
+      // Player guide (docs/specs/in_app_help.md), deep-linked per article.
+      path: '/help/:slug?',
+      name: 'help',
+      component: () => import('@/views/HelpView.vue'),
+    },
+    {
       path: '/admin',
       name: 'admin',
       component: () => import('@/views/AdminView.vue'),

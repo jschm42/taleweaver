@@ -81,7 +81,8 @@ The result is a responsive narrative where player choices carry genuine mechanic
 - **Living NPCs & Companions:** Autonomous movement, memory, gossip, and recruitable sidekicks.
 - **Milestone Chronicles:** Automatic story-beat checkpoints with full rollback rewind.
 - **TaleClash Duels:** Built-in 3-path card-and-dice game with designer and `.cardz`/`.deckz` sharing ([more](#-new-taleclash-card--dice-duels)).
-- **Adventure Journal:** Full-screen dialog for hero, inventory, quests, map, log, hints, and memories (shortcuts `C`/`I`/`Q`/`M`/`J`/`H`/`R`).
+- **Adventure Journal:** Full-screen dialog for hero, inventory, quests, map, log, hints, player guide, and memories (shortcuts `C`/`I`/`Q`/`M`/`J`/`H`/`G`/`R`).
+- **Player Guide:** Searchable in-app help with a table of contents and context-aware "Relevant now" topics (`/help`, sidebar → Player Guide; content in `frontend/src/content/help/`).
 - **Regions, World Map & Cut-Scenes:** Grouped regions, tiled zoomable map with fast travel, and multi-slide cut-scenes.
 - **Heroes & Custom Music:** Selectable heroes with `.twe` library export, plus custom streams, uploads, and explore/combat playlists ([music](docs/specs/player_music.md)).
 - **Play-Agent & Multi-User:** AI auto-play mode, self-registration with admin onboarding ([details](docs/user-registration.md)), age ratings, and AI notices.

@@ -2,13 +2,13 @@ import { computed, onBeforeUnmount, onMounted, ref, type Ref, type WritableCompu
 
 /**
  * The game hub: one full-screen dialog that holds the pages the action bar opens (hero, quests,
- * map, log, hints, memories). Only one page is open at a time; `activeTab` null means closed.
+ * map, log, hints, guide, memories). Only one page is open at a time; `activeTab` null means closed.
  * The views keep their own open flags (`showSheet`, `showMap`, ...) as views of `activeTab`, so
  * code that opened or closed a single dialog keeps working.
  */
-export type HubTabId = 'hero' | 'quests' | 'map' | 'log' | 'hints' | 'memories'
+export type HubTabId = 'hero' | 'quests' | 'map' | 'log' | 'hints' | 'guide' | 'memories'
 
-export const HUB_TAB_IDS: readonly HubTabId[] = ['hero', 'quests', 'map', 'log', 'hints', 'memories']
+export const HUB_TAB_IDS: readonly HubTabId[] = ['hero', 'quests', 'map', 'log', 'hints', 'guide', 'memories']
 
 /**
  * Keys that open a page: plain while no text field has focus, with Alt anywhere. They avoid the
@@ -20,6 +20,7 @@ export const HUB_SHORTCUTS: Readonly<Record<HubTabId, string>> = {
   map: 'M',
   log: 'J',
   hints: 'H',
+  guide: 'G',
   memories: 'R',
 }
 

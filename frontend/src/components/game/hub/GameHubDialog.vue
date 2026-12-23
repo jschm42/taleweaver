@@ -7,7 +7,7 @@
  * Esc closes the drawer, else the hub. Styles: skins/hub.css.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { BrainCircuit, HelpCircle, History, Map as MapIcon, Menu, Scroll, User, X } from 'lucide-vue-next'
+import { BookOpen, BrainCircuit, HelpCircle, History, Map as MapIcon, Menu, Scroll, User, X } from 'lucide-vue-next'
 import { useDialogSkin } from '@/skins/dialogSkin'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import type { HubTabId } from '@/composables/useGameHub'
@@ -32,6 +32,7 @@ const PAGES: HubPage[] = [
   { id: 'map', label: 'Map', text: 'Places you know', icon: MapIcon },
   { id: 'log', label: 'Log', text: 'Checkpoints to return to', icon: History },
   { id: 'hints', label: 'Hints', text: 'Walkthrough for XP', icon: HelpCircle },
+  { id: 'guide', label: 'Guide', text: 'How to play & rules', icon: BookOpen },
   { id: 'memories', label: 'Memories', text: 'What the world remembers', icon: BrainCircuit },
 ]
 

@@ -5,6 +5,7 @@ import '@fontsource/caveat/600.css'
 import './assets/main.css'
 import './assets/portal-theme.css'
 import './assets/workbench.css'
+import './assets/help.css'
 import './skins/index.css'
 import { installBackendWatch } from './services/backendStatus'
 

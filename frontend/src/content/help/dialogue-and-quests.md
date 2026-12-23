@@ -1,0 +1,55 @@
+---
+slug: dialogue-and-quests
+title: Dialogue, Quests & Awards
+category: Playing
+order: 40
+summary: Talk to characters, choose dialogue options, track quests and collect awards.
+contexts: [dialogue, quests, game]
+related: [playing, interface, character-and-inventory]
+---
+
+## Talking to characters
+
+Plain text is spoken by your hero, so "I ask the blacksmith about the sigil" is already a
+conversation. You can also right-click a character and pick **Talk** or **Greet**, or type
+`/say <text>` or `/greet <npc>`.
+
+Characters have memory and relationships. They remember what you told them, what you did,
+and what they heard from others. The narrator follows what each character actually knows, so
+someone who never met you does not know your name.
+
+## Choice dialogs
+
+Scripts and dialogue trees can open a **choice dialog** over the story. It pauses the turn
+until you pick an answer or option; the choice is then applied by the engine. Closing or
+cancelling is not possible while a choice is open — pick the option you want (or the one that
+fits your character best).
+
+## Listening
+
+When an adventure enables NPC conversations, characters talk to each other on their own and
+may let you overhear clues. Type `/listen` (or `/listen on`) to stay quiet and listen; it
+counts as a normal action and advances the clock once. Chatter can be adjusted in the
+session settings under **Narrator**.
+
+## Quests and chapters
+
+Press `Q` or open **Quests** in the journal to see the active chapter, its goal, your quests
+and the awards you have earned.
+
+- **Current chapter** — the story arc you are in, with its goal and progress.
+- **Quests** — optional and main tasks. You can track one quest; the tracker appears at the
+  top of the play view and on quest cards. Click the tracker to hide or show it.
+- **Awards** — achievements granted by the adventure. An award unlocked during play shows a
+  glowing card over the story area.
+
+Completed objectives are checked by the engine, not guessed by the narrator. If a quest
+seems complete but is not marked, look for a concrete step still missing (an item not handed
+over, a place not visited, a conversation not finished).
+
+## Hints and walkthrough
+
+The **Hints** page (`H` or `/walkthrough`) shows the walkthrough of the current chapter. It is
+spoiler-light by default: the next step is revealed when you unlock it with XP (`/walkthrough
+reveal`), or freely in debug mode. The Play-Agent may use a walkthrough only after you have
+unlocked that chapter — it never spends your XP.

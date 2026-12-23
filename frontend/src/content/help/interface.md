@@ -1,0 +1,67 @@
+---
+slug: interface
+title: Interface, Keys & Commands
+category: Playing
+order: 10
+summary: The action bar, the journal pages, keyboard shortcuts and the most useful chat commands.
+contexts: [game]
+related: [playing, getting-started, settings-and-models]
+---
+
+## The play view
+
+The stage on the left shows the scene and the characters present; the story feed in the
+middle holds the narration, speech bubbles and choices; the action bar under the feed is your
+journal dock. Hovering or focusing a card enlarges it and shows its tooltip and key.
+
+![Play view](/help/gameplay.jpg)
+
+## Journal pages
+
+Every page opens in the same full-screen journal. Click a page in the list, press its key, or
+use the matching chat command.
+
+| Page | Key | Command | What it holds |
+| --- | --- | --- | --- |
+| Hero | `C` (`I` for items) | `/sheet`, `/inventory` | Profile, stats, equipment, backpack, talents |
+| Quests | `Q` | `/quests` | Current chapter, quests, tracked quest and awards |
+| Map | `M` | `/map` | Places you know, exits, travel time and fast travel |
+| Log | `J` | – | Checkpoints you can return to |
+| Hints | `H` | `/walkthrough` | Chapter walkthrough (unlocking costs XP) |
+| Guide | `G` | `/help` | This player guide, with a **Relevant now** section |
+| Memories | `R` | – | What the world remembers about you |
+
+Keys work outside text fields; with `Alt` pressed they also work while you type. The game
+uses `Space` to jump to the latest message (or skip a spoken line) and `Enter` to focus the
+input field.
+
+## Useful chat commands
+
+Commands start with `/` and are completed from the command list while you type.
+
+| Command | Effect |
+| --- | --- |
+| `/say <text>` | Speak in your hero's voice (plain text is speech by default) |
+| `/greet <npc>` | Greet a character briefly |
+| `/inspect <target>` | Examine an NPC, item or the area |
+| `/take <item>`, `/drop <item>` | Pick up or drop an object |
+| `/open <container>`, `/read <item>` | Open containers, read books and notes |
+| `/equip <item>`, `/unequip <slot>`, `/consume <item>` | Manage your equipment and consumables |
+| `/roll [sides]` | Roll a die (d6 by default, 2–30 sides) |
+| `/listen` | Keep quiet and listen to the characters talking |
+| `/talent <talent> \| <target>` | Use one of your unlocked talents |
+| `/companion wait\|follow` | Tell your companion to stay or follow |
+| `/playagent` | Start or stop Auto-Play (see [Auto-Play](help:auto-play)) |
+| `/help [topic]` | Open this guide, optionally on a topic (`/help combat`) |
+| `/exit` | Leave the session and return to the library |
+
+Context menus on characters, items and exits offer the same actions as buttons. The command
+list also has debug commands when debug mode is on (`/debug on`).
+
+## Reading the feed
+
+- **Speech bubbles** show who said what, with the speaker's portrait.
+- The **Passages**, **Discoveries** and **Switches** tabs next to the story list exits, seen
+  objects and switches of the current scene.
+- **Choice dialogs** from scripts pause the story until you pick an option.
+- **Cut-scenes** play as short slide shows at chapter starts and key moments.
