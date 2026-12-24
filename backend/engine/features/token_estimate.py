@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.global_settings import apply_global_settings
-from backend.engine.audio.browser_tts import uses_vocal_tags
+from backend.engine.audio.tts_slots import prompt_vocal_direction
 from backend.engine.features.settings import normalize_features
 from backend.engine.turn.prompt_token_budget import PromptBudgetReport, build_prompt_budget
 from backend.engine.turn.silent_protagonist import silent_protagonist_rule
@@ -72,7 +72,7 @@ async def measure_session_budget(
         user_msg=user_message, language=language
     )
     adventure = manager.adventure
-    tts_settings = owner.tts_settings or {}
+    tts_provider, use_vocal_tags = prompt_vocal_direction(owner.tts_settings or {})
     return build_prompt_budget(
         ctx,
         adventure=adventure,
@@ -83,8 +83,8 @@ async def measure_session_budget(
         mechanics_awards=ctx.mechanics_awards,
         narration_style=getattr(manager.state, "narration_style", None),
         narrator_voice=getattr(adventure, "narrator_voice", None),
-        tts_provider=tts_settings.get("provider", "google"),
-        use_vocal_tags=uses_vocal_tags(tts_settings),
+        tts_provider=tts_provider,
+        use_vocal_tags=use_vocal_tags,
         is_chat_mode=not adventure.strict_rules and not adventure.is_adventure_generator,
         silent_protagonist_rule_text=silent_protagonist_rule(manager.state),
         avatar=manager.avatar,

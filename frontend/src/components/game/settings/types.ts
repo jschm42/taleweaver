@@ -18,4 +18,4 @@ export type SessionSettingsPayload = {
   sceneSidebar: boolean
 }
 
-export type SettingsTabId = 'memory' | 'voice' | 'translation' | 'display'
+export type SettingsTabId = 'memory' | 'speech' | 'music' | 'translation' | 'display'

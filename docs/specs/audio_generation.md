@@ -256,8 +256,8 @@ still being experimental. Only worth it after Phases 1–2 are used.
   current track out and keeps it off while the same track is due (also across scenes sharing it);
   the next different track plays normally. Speech has its own stop button in the header.
 * **Accessibility & player control:** music and sound effects have a switch and a volume of their
-  own (`store/audioPreferences.ts`, localStorage), set in the in-game settings (**Sound** tab,
-  *Music* and *Sound effects*); fights and Talewyrd duels show both switches in the header
+  own (`store/audioPreferences.ts`, localStorage), set in the in-game settings (**Music** tab,
+  *Music volume* and *Sound effects*); fights and Talewyrd duels show both switches in the header
   (`CombatAudioToggles.vue`). They apply at once. The music setting is also behind the audio toggle and
   the library hover preview. Browsers that only know the former shared setting take it over for both. Speech
   plays at full volume, so the default audio volume of 50% is about half as loud as the voices.

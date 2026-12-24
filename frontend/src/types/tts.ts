@@ -7,6 +7,14 @@ export interface AutoSpeakSettings {
   readables: boolean
 }
 
+/**
+ * Speech slots: the Game Master reads narration, readables and system notes; spoken character
+ * lines (protagonist, NPCs) use the dialogue slot. Both are configured by the administrator.
+ */
+export type TtsSlotName = 'narration' | 'dialogue'
+
+export const TTS_SLOT_NAMES: TtsSlotName[] = ['narration', 'dialogue']
+
 export const DEFAULT_AUTO_SPEAK_SETTINGS: AutoSpeakSettings = {
   gm: true,
   protagonist: true,

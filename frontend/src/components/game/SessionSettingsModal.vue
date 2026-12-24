@@ -1,14 +1,15 @@
 <script setup lang="ts">
 /**
- * SessionSettingsModal — Tabbed in-game settings (memory, voice, translation, display).
+ * SessionSettingsModal — Tabbed in-game settings (narrator, text to speech, music, translation, display).
  *
  * Renders as a bottom sheet on mobile and as a centered dialog on larger screens.
  * All values are edited locally and only applied when the player saves.
  */
 import { ref, onMounted, onUnmounted } from 'vue'
-import { Sliders, X, BrainCircuit, Volume2, Palette } from 'lucide-vue-next'
+import { Sliders, X, BrainCircuit, Volume2, Music, Palette } from 'lucide-vue-next'
 import SettingsMemoryTab from './settings/SettingsMemoryTab.vue'
-import SettingsVoiceTab from './settings/SettingsVoiceTab.vue'
+import SettingsSpeechTab from './settings/SettingsSpeechTab.vue'
+import SettingsMusicTab from './settings/SettingsMusicTab.vue'
 import SettingsTranslationTab from './settings/SettingsTranslationTab.vue'
 import SettingsDisplayTab from './settings/SettingsDisplayTab.vue'
 import type { SkinId, SkinPreference } from '@/skins/skinRegistry'
@@ -48,7 +49,8 @@ const emit = defineEmits<{
 
 const TABS: { id: SettingsTabId; label: string }[] = [
   { id: 'memory', label: 'Narrator' },
-  { id: 'voice', label: 'Sound' },
+  { id: 'speech', label: 'Text to Speech' },
+  { id: 'music', label: 'Music' },
   { id: 'translation', label: 'Translation' },
   { id: 'display', label: 'Display' },
 ]
@@ -77,7 +79,7 @@ function isTabActive(id: SettingsTabId): boolean {
   if (id === 'memory') {
     return narrationStyle.value !== DEFAULT_NARRATION_STYLE || silentProtagonist.value
   }
-  if (id === 'voice') {
+  if (id === 'speech') {
     return !!props.ttsAvailable && autoSpeech.value
   }
   if (id === 'translation') {
@@ -164,14 +166,14 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
       <!-- Tabs -->
       <div class="px-5 sm:px-6">
-        <div role="tablist" aria-label="Settings sections" class="grid grid-cols-4 gap-1 rounded-2xl border border-white/10 bg-slate-950/60 p-1">
+        <div role="tablist" aria-label="Settings sections" class="grid grid-cols-5 gap-1 rounded-2xl border border-white/10 bg-slate-950/60 p-1">
           <button
             v-for="tab in TABS"
             :key="tab.id"
             type="button"
             role="tab"
             :aria-selected="activeTab === tab.id"
-            class="relative flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer sm:flex-row sm:gap-2 sm:px-2 sm:py-2.5 sm:text-[11px]"
+            class="relative flex flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-2 text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer sm:gap-1.5 sm:px-1.5 sm:py-2.5 sm:text-[10px]"
             :class="
               activeTab === tab.id
                 ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20'
@@ -180,10 +182,11 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
             @click="activeTab = tab.id"
           >
             <BrainCircuit v-if="tab.id === 'memory'" class="h-4 w-4 shrink-0" />
-            <Volume2 v-else-if="tab.id === 'voice'" class="h-4 w-4 shrink-0" />
+            <Volume2 v-else-if="tab.id === 'speech'" class="h-4 w-4 shrink-0" />
+            <Music v-else-if="tab.id === 'music'" class="h-4 w-4 shrink-0" />
             <Palette v-else-if="tab.id === 'display'" class="h-4 w-4 shrink-0" />
             <i v-else class="ra ra-fish shrink-0 text-sm"></i>
-            <span class="max-w-full truncate">{{ tab.label }}</span>
+            <span class="max-w-full text-center leading-tight">{{ tab.label }}</span>
             <span
               v-if="isTabActive(tab.id)"
               class="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full"
@@ -204,12 +207,13 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           :npc-chatter-available="!!props.npcChatterAvailable"
           v-model:silent-protagonist="silentProtagonist"
         />
-        <SettingsVoiceTab
-          v-else-if="activeTab === 'voice'"
+        <SettingsSpeechTab
+          v-else-if="activeTab === 'speech'"
           v-model:auto-speech="autoSpeech"
           v-model:auto-speak-settings="autoSpeakSettings"
           :tts-available="!!props.ttsAvailable"
         />
+        <SettingsMusicTab v-else-if="activeTab === 'music'" />
         <SettingsTranslationTab v-else-if="activeTab === 'translation'" v-model:language="language" />
         <SettingsDisplayTab
           v-else

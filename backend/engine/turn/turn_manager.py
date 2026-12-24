@@ -110,7 +110,7 @@ from backend.engine.rules.npc_memory import NPC_MEMORY_STATE_KEY, apply_npc_memo
 from backend.engine.rules.respawn import RESPAWN_KEY, apply_respawn_point
 from backend.engine.rules.soft_rules import has_open_soft_rules
 from backend.engine.rules.world_memories import add_world_memory, make_world_memory
-from backend.engine.audio.browser_tts import uses_vocal_tags
+from backend.engine.audio.tts_slots import prompt_vocal_direction
 from backend.engine.rules.walkthrough_unlocks import WALKTHROUGH_REVEAL_COST
 from backend.engine.sessions.session_checkpoint_service import SessionCheckpointService
 from backend.engine.interaction.llm_intents import (
@@ -1963,8 +1963,7 @@ class GameTurnManager:
             logger.exception("Narration model configuration is invalid for user %s", self.user.id)
             yield f"event: error\ndata: {json.dumps({'detail': 'Narration model configuration is invalid. Please check your settings and try again.'})}\n\n"
             return
-        tts_settings = self.user.tts_settings or {}
-        use_vocal_tags = uses_vocal_tags(tts_settings)
+        tts_provider, use_vocal_tags = prompt_vocal_direction(self.user.tts_settings or {})
 
         if rule_violations and game_event:
             game_event.narrative_description = (
@@ -1975,7 +1974,6 @@ class GameTurnManager:
 
         # Static system prompt (cacheable across turns); everything per-turn goes into the
         # latest user message via the TURN RESOLUTION block.
-        tts_provider = tts_settings.get("provider", "google")
         narration_prompt = join_parts(
             narration_system_parts(
                 ctx.narration_static_prompt,

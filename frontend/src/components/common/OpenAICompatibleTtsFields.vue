@@ -27,7 +27,9 @@ const props = withDefaults(defineProps<{
   inputClass?: string
   idPrefix?: string
   showAdvanced?: boolean
-}>(), { inputClass: '', idPrefix: 'tts-compat', showAdvanced: true })
+  /** Label of the voice field (the dialogue slot calls it its fallback voice). */
+  voiceLabel?: string
+}>(), { inputClass: '', idPrefix: 'tts-compat', showAdvanced: true, voiceLabel: 'Narrator voice' })
 
 const VOICE_SOURCE_TEXT: Record<SpeechVoiceList['source'], string> = {
   server: 'Voices listed by the server.',
@@ -143,7 +145,7 @@ onBeforeUnmount(() => clearTimeout(voiceTimer))
 
       <UiField
         :id="ids.voice"
-        label="Narrator voice"
+        :label="props.voiceLabel"
         :hint="voiceSource ? VOICE_SOURCE_TEXT[voiceSource] : 'Optional; empty uses the model default.'"
       >
         <UiCombobox

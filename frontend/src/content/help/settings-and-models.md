@@ -11,12 +11,13 @@ related: [interface, auto-play, faq]
 ## In-game settings
 
 Open the settings from the header bar or with the gear button in the play view. The dialog
-has four tabs; changes apply when you save.
+has five tabs; changes apply when you save.
 
 | Tab | What you can change |
 | --- | --- |
 | **Narrator** | Narration style, narrator turn memory, history compression, NPC chatter, silent protagonist |
-| **Sound** | Auto-speak, which channels are read aloud, volume, your own player music |
+| **Text to Speech** | Auto-speak and which channels are read aloud |
+| **Music** | Music and sound-effects volume, your own player music |
 | **Translation** | **Bable Fish**: translate all narration and dialogue into your language while it is generated |
 | **Display** | Dialog skin (Auto or a specific look), text density and size, scene sidebar on/off |
 
@@ -37,10 +38,14 @@ action bar) follows your chosen skin.
 
 - **Auto-speak** reads new story passages aloud with the voices configured for the adventure
   and characters. It only speaks passages that arrive after you switch it on.
+- Speech voices, models and providers are server-wide: an administrator configures them in
+  **Administration → Speech** (the Game Master narration and the spoken dialogue lines can use
+  different setups). Players choose which passages are read aloud in the **Text to Speech** tab.
 - Browsers block audio until you have interacted with the page once; a click on the page
   unlocks sound. Speech pauses automatically during combat.
 - Speech output needs a text-to-speech provider configured on the server; if it is off, the
-  Sound tab explains that an administrator has to enable it.
+  Text to Speech tab explains that an administrator has to enable it.
+- The **Music** tab holds the music and sound-effects volume and your own player music.
 - **My music** (portal) lets you collect tracks from URLs or uploads, group them into
   playlists and choose a profile for exploring and combat music.
 

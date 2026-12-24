@@ -21,6 +21,14 @@ Any other server with the same request format works too.
 
 The settings are stored server-wide in `tts_settings`: `provider: "custom_openai"`, `custom_openai_url`, `selected_model`, `custom_openai_voice`, `custom_openai_format`, `custom_openai_instructions`.
 
+## Narration and dialogue
+
+Those top-level keys are the **Game Master (narration)** setup. Spoken character lines can use
+a setup of their own: switch on **Separate setup for dialogue** in **Admin → Speech** and pick
+a provider, model and voice there (with `custom_openai`, the same Base URL and key are shared,
+only model, voice, format and instructions may differ). With the switch off, dialogue lines are
+spoken with the Game Master setup, as before. See [Two speech slots](specs/tts_slots.md).
+
 ## API key
 
 The key is optional, so local servers need nothing. TaleWeaver uses the same rule as the OpenAI-compatible LLM provider:

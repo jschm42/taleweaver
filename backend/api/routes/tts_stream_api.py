@@ -26,6 +26,7 @@ from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.engine.audio.elevenlabs_stream import open_elevenlabs_stream
 from backend.engine.audio.tts_helpers import TTSProviderError, TTSRateLimitError, TTSTimeoutError
+from backend.engine.audio.tts_slots import slot_name
 from backend.engine.audio.tts_tag_format import prepare_elevenlabs_text
 from backend.engine.audio.voice_casting import NPC_VOICE_PROVIDER
 from backend.models.user import User
@@ -51,6 +52,8 @@ _pending: dict[str, _PendingStream] = {}
 class TTSStreamPayload(BaseModel):
     text: str = Field(default="", max_length=5000)
     voice_override: Optional[str] = Field(default=None, max_length=100)
+    # Speech slot: "narration" (Game Master) or "dialogue" (spoken character lines).
+    slot: Optional[str] = Field(default=None, max_length=20)
 
 
 def _drop_expired(now: float) -> None:
@@ -67,7 +70,8 @@ async def prepare_tts_stream(
     db: AsyncSession = Depends(get_db),
 ):
     """Returns a single-use token for streaming this text; only used with ElevenLabs."""
-    config = await _resolve_tts_config(db, current_user, require_enabled=True)
+    slot = slot_name(payload.slot)
+    config = await _resolve_tts_config(db, current_user, require_enabled=True, slot=slot)
     if config.provider != NPC_VOICE_PROVIDER:
         raise HTTPException(
             status_code=409, detail="Streaming playback is used with ElevenLabs only."

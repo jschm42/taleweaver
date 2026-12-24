@@ -1,11 +1,13 @@
 <script setup lang="ts">
+/**
+ * Text to Speech tab: Auto-Speak and the channels that are read aloud. Providers, voices and
+ * models are configured server-wide by the administrator (Admin -> Speech).
+ */
 import { VolumeX } from 'lucide-vue-next'
 import type { AutoSpeakSettings } from '@/types/tts'
 import AutoSpeakChannelTable from './AutoSpeakChannelTable.vue'
 import SettingCard from './SettingCard.vue'
 import SettingToggle from './SettingToggle.vue'
-import AudioVolumeSetting from './AudioVolumeSetting.vue'
-import PlayerMusicSetting from './PlayerMusicSetting.vue'
 
 const autoSpeech = defineModel<boolean>('autoSpeech', { required: true })
 const autoSpeakSettings = defineModel<AutoSpeakSettings>('autoSpeakSettings', { required: true })
@@ -18,8 +20,8 @@ const props = defineProps<{
 <template>
   <div class="flex flex-col gap-4">
     <p class="text-xs leading-relaxed text-slate-400">
-      Let the Game Master and the characters speak. New story passages are converted to speech as they arrive,
-      using the voices configured for the adventure.
+      Let the Game Master and the characters speak: new story passages are converted to speech as they arrive,
+      using the providers and voices configured for the adventure.
     </p>
 
     <div
@@ -51,8 +53,6 @@ const props = defineProps<{
         <AutoSpeakChannelTable v-model="autoSpeakSettings" />
       </div>
     </template>
-
-    <AudioVolumeSetting />
-    <PlayerMusicSetting />
   </div>
 </template>
+

@@ -30,7 +30,7 @@ from backend.engine.cards.art import (
 )
 from backend.engine.cards.base_set import BASE_SET_CARDS
 from backend.engine.cards.models import CardDefinition
-from backend.engine.cards.packages.provenance import card_status
+from backend.engine.cards.packages.provenance import CardState, card_status
 from backend.engine.media.media_engine import MediaEngine
 from backend.models.user import User
 from backend.models.user_card import UserCard
@@ -70,6 +70,14 @@ def ensure_t2i_ready(user: User, quality: Literal["simple", "advanced"]) -> None
             status_code=400,
             detail=f"Missing API key for image provider '{provider}'. Check Admin console → API keys.",
         )
+
+
+def _keeps_shipped_art(row: UserCard, card: CardDefinition) -> bool:
+    """An installed original that came with artwork keeps it; core and own art stays redrawable."""
+    if card.origin == "base":
+        return False
+    status = card_status(row, card)
+    return status.state is CardState.ORIGINAL and not status.art_editable
 
 
 def _unique_deck_card_ids(cards: list[dict[str, Any]] | None) -> list[str]:
@@ -209,12 +217,12 @@ async def _run_job_body(
         rows = await db.execute(
             select(UserCard).where(UserCard.user_id == user.id, UserCard.card_id.in_(card_ids))
         )
-        # The artwork of an installed original stays; only originals without any get a picture.
-        original_art = {
-            row.card_id
-            for row in rows.scalars()
-            if row.card_id in catalog and not card_status(row, catalog[row.card_id]).art_editable
-        }
+        # The artwork an installed original shipped with stays; personal pictures can be redrawn.
+        original_art: set[str] = set()
+        for row in rows.scalars():
+            card = catalog.get(row.card_id)
+            if card is not None and _keeps_shipped_art(row, card):
+                original_art.add(row.card_id)
 
         for card_id in card_ids:
             if deck_art_jobs.is_cancelled(job.job_id):

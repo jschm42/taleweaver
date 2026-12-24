@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.core.api_keys import resolve_api_key
 from backend.core.global_settings import SettingsSource, read_server_settings
 from backend.engine.audio.elevenlabs_voices import VoiceOption, custom_voice_id, load_voice_catalog
+from backend.engine.audio.tts_slots import DIALOGUE_SLOT, slot_profile
 from backend.engine.audio.voice_provider_map import effective_voice_map, voices_sounding_like
 from backend.models.avatar import Avatar
 from backend.models.game_session import GameSession
@@ -129,11 +130,13 @@ def _narrator_voice(provider: str, tts_settings: dict[str, Any]) -> str:
 
 
 async def resolve_voice_setup(db: AsyncSession) -> VoiceSetup:
-    """Active TTS provider, its narrator voice, the voice list and the voices to keep free."""
+    """Dialogue TTS provider, its narrator voice, the voice list and the voices to keep free."""
     server = await read_server_settings(db)
     tts_settings = server.tts_settings or {}
-    provider = str(tts_settings.get("provider") or "google").lower()
-    narrator = _narrator_voice(provider, tts_settings)
+    # Character voices are spoken lines, so they follow the dialogue slot's provider.
+    profile = slot_profile(tts_settings, DIALOGUE_SLOT)
+    provider = str(profile.get("provider") or "google").lower()
+    narrator = _narrator_voice(provider, profile)
     voices = load_voice_catalog()
     voice_map = effective_voice_map(server.voice_provider_map, voices)
     reserved = tuple(voices_sounding_like(voice_map, provider, narrator))

@@ -63,6 +63,7 @@ from backend.core.turn_key_preflight import missing_turn_keys
 from backend.engine.audio.browser_tts import is_browser_provider
 from backend.engine.audio.openai_compatible_tts import OPENAI_COMPATIBLE_PROVIDER
 from backend.engine.audio.tts_engine import TTSEngine, TTSModelSwitchSuggestionError
+from backend.engine.audio.tts_slots import slot_profile, slot_summaries
 from backend.engine.media.asset_naming import asset_filename
 from backend.engine.media.catalog_tile_image import (
     TileQuality,
@@ -600,8 +601,25 @@ class GameSettingsPayload(BaseModel):
     talewyrd_enabled: Optional[bool] = None
 
 
+class TTSSlotPayload(BaseModel):
+    """Speech setup of one slot (the dialogue slot); server-wide values stay in TTSSettingsPayload."""
+
+    provider: str = "google"
+    selected_model: str = "gemini-3.8-flash-tts"
+    selected_voice: str = "Puck"
+    elevenlabs_voice_id: str = ""
+    custom_openai_voice: str = Field(default="", max_length=200)
+    custom_openai_format: str = Field(default="mp3", max_length=8)
+    custom_openai_instructions: str = Field(default="", max_length=2000)
+    browser_voice: str = Field(default="", max_length=200)
+    browser_character_voices: list[str] = Field(default_factory=list, max_length=40)
+    use_vocal_tags: bool = True
+    use_streaming: bool = False
+
+
 class TTSSettingsPayload(BaseModel):
     enabled: bool = False
+    # The top-level speech setup is the Game Master (narration) slot.
     provider: str = "google"
     selected_model: str = "gemini-3.8-flash-tts"
     selected_voice: str = "Puck"
@@ -618,6 +636,9 @@ class TTSSettingsPayload(BaseModel):
     voice_list: list[str] = Field(default_factory=list)
     voice_catalog: list[dict[str, Optional[str]]] = None
     speech_rate: float = 1.0
+    # Spoken character lines use their own setup while this is on.
+    use_separate_dialogue: bool = False
+    dialogue: Optional[TTSSlotPayload] = None
 
 
 class CatalogTilePayload(BaseModel):
@@ -669,6 +690,7 @@ async def get_settings(
         return status
 
     normalized_llm_settings = _normalize_llm_settings(user.llm_settings)
+    normalized_tts_settings = _normalize_tts_settings(user.tts_settings)
     available_constants = (
         await _build_available_constants(normalized_llm_settings, user.t2i_settings)
         if include_available_constants
@@ -699,7 +721,9 @@ async def get_settings(
             fallback=_default_tone_catalog(),
         ),
         "game_settings": _normalize_game_settings(server.game_settings),
-        "tts_settings": _normalize_tts_settings(user.tts_settings),
+        "tts_settings": normalized_tts_settings,
+        # Per-slot behaviour of the speech setup (narration / dialogue) for the clients.
+        "tts_slots": slot_summaries(normalized_tts_settings),
         "available_constants": available_constants,
     }
 
@@ -1186,22 +1210,27 @@ async def test_vision_connection(
 
 @router.post("/test-tts")
 async def test_tts_connection(
+    slot: str = "narration",
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Generates a short test sentence to verify TTS configuration."""
-    provider = str((current_user.tts_settings or {}).get("provider", "google")).lower()
+    """Generates a short test sentence to verify the TTS setup of one slot."""
+    tts_settings = current_user.tts_settings or {}
+    profile = slot_profile(tts_settings, slot)
+    provider = str(profile.get("provider", "google")).lower()
     if provider == OPENAI_COMPATIBLE_PROVIDER:
-        return await test_tts_connection_v2(db=db, current_user=current_user)
+        return await test_tts_connection_v2(slot=slot, db=db, current_user=current_user)
     if is_browser_provider(provider):
         # The client plays the sample with its own speech synthesis.
         return {"status": "success", "browser": True, "message": "Browser voice"}
-    return await _test_keyed_tts_provider(current_user, provider)
+    return await _test_keyed_tts_provider(current_user, provider, profile)
 
 
-async def _test_keyed_tts_provider(user: User, provider: str) -> dict:
+async def _test_keyed_tts_provider(
+    user: User, provider: str, profile: Optional[dict[str, Any]] = None
+) -> dict:
     """Test sentence for the providers that need an API key (Gemini, ElevenLabs)."""
-    tts_settings = user.tts_settings or {}
+    tts_settings = profile if profile is not None else (user.tts_settings or {})
     api_key = None
     if provider != "qwen":
         try:

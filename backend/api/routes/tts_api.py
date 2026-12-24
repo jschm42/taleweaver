@@ -35,6 +35,7 @@ from backend.engine.audio.tts_engine import (
     TTSRateLimitError,
     TTSTimeoutError,
 )
+from backend.engine.audio.tts_slots import NARRATION_SLOT, slot_name, slot_profile
 from backend.engine.audio.voice_casting import provider_api_key
 from backend.engine.audio.voice_provider_map import effective_voice_map
 from backend.models.game_session import GameSession
@@ -134,31 +135,42 @@ async def _resolve_tts_settings_source(db: AsyncSession) -> ServerSettings:
     return await read_server_settings(db)
 
 
-async def _resolve_tts_config(
-    db: AsyncSession, current_user: User, require_enabled: bool = False
+def _config_from_profile(
+    profile: dict[str, Any], settings_user: ServerSettings, current_user: User
 ) -> ResolvedTTSConfig:
-    """Server-wide TTS configuration plus the caller's key for it (per key policy)."""
-    settings_user = await _resolve_tts_settings_source(db)
-    tts_settings = settings_user.tts_settings or {}
-    if require_enabled and not _coerce_bool(tts_settings.get("enabled"), False):
-        raise HTTPException(status_code=400, detail="TTS is globally disabled in settings.")
-    provider = str(tts_settings.get("provider", "google")).lower()
+    """The speech request configuration of one slot profile plus the caller's key for it."""
+    provider = str(profile.get("provider", "google")).lower()
     if is_browser_provider(provider):
         raise HTTPException(status_code=409, detail=NO_SERVER_AUDIO_DETAIL)
-    model = _resolve_model(provider, tts_settings.get("selected_model"))
+    model = _resolve_model(provider, profile.get("selected_model"))
     is_compatible = provider == OPENAI_COMPATIBLE_PROVIDER
-    endpoint = _speech_endpoint(tts_settings, model, current_user) if is_compatible else None
+    endpoint = _speech_endpoint(profile, model, current_user) if is_compatible else None
     return ResolvedTTSConfig(
         provider=provider,
         api_key=endpoint.api_key if endpoint else _resolve_api_key(provider, current_user),
-        voice=tts_settings.get("selected_voice", "Puck"),
-        elevenlabs_voice_id=tts_settings.get("elevenlabs_voice_id", ""),
-        use_vocal_tags=_coerce_bool(tts_settings.get("use_vocal_tags"), True),
-        use_streaming=_coerce_bool(tts_settings.get("use_streaming"), False),
+        voice=profile.get("selected_voice", "Puck"),
+        elevenlabs_voice_id=profile.get("elevenlabs_voice_id", ""),
+        use_vocal_tags=_coerce_bool(profile.get("use_vocal_tags"), True),
+        use_streaming=_coerce_bool(profile.get("use_streaming"), False),
         model=model,
         speech_endpoint=endpoint,
         voice_map=effective_voice_map(settings_user.voice_provider_map),
     )
+
+
+async def _resolve_tts_config(
+    db: AsyncSession,
+    current_user: User,
+    require_enabled: bool = False,
+    slot: str = NARRATION_SLOT,
+) -> ResolvedTTSConfig:
+    """Server-wide TTS setup of ``slot`` and the caller's key for its provider."""
+    settings_user = await _resolve_tts_settings_source(db)
+    tts_settings = settings_user.tts_settings or {}
+    if require_enabled and not _coerce_bool(tts_settings.get("enabled"), False):
+        raise HTTPException(status_code=400, detail="TTS is globally disabled in settings.")
+    profile = slot_profile(tts_settings, slot_name(slot))
+    return _config_from_profile(profile, settings_user, current_user)
 
 
 def _resolve_elevenlabs_voice(config: ResolvedTTSConfig, voice_override: Optional[str]) -> str:
@@ -238,6 +250,8 @@ class TTSGeneratePayload(BaseModel):
     director_notes: Optional[str] = Field(default=None)
     style_description: Optional[str] = Field(default=None)
     language: Optional[str] = Field(default=None)
+    # Speech slot: "narration" (Game Master) or "dialogue" (spoken character lines).
+    slot: Optional[str] = Field(default=None)
 
     @staticmethod
     def _coerce_required_text(value: Any) -> str:
@@ -274,6 +288,7 @@ class TTSGeneratePayload(BaseModel):
         "voice_override",
         "director_notes",
         "language",
+        "slot",
         mode="before",
     )
     @classmethod
@@ -311,12 +326,14 @@ async def generate_tts(
     if not payload.text.strip():
         raise HTTPException(status_code=400, detail="Text is required for TTS generation.")
 
-    config = await _resolve_tts_config(db, current_user, require_enabled=True)
     adventure_id, session_id = await _normalize_session_ids(
         db, current_user, payload.adventure_id, payload.session_id
     )
+    slot = slot_name(payload.slot)
+    config = await _resolve_tts_config(db, current_user, require_enabled=True, slot=slot)
     logger.info(
-        "[API] TTS Request: provider=%s, model=%s, text_len=%d",
+        "[API] TTS Request: slot=%s, provider=%s, model=%s, text_len=%d",
+        slot,
         config.provider,
         config.model,
         len(payload.text),
@@ -359,15 +376,17 @@ async def generate_tts(
 
 @router.post("/test-connection")
 async def test_tts_connection_v2(
+    slot: str = NARRATION_SLOT,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Generates a short test sentence to verify TTS configuration."""
+    """Generates a short test sentence to verify the saved TTS setup of one slot."""
     tts_settings = (await _resolve_tts_settings_source(db)).tts_settings or {}
-    if is_browser_provider(tts_settings.get("provider")):
+    profile = slot_profile(tts_settings, slot)
+    if is_browser_provider(profile.get("provider")):
         # No server audio: the client plays the sample with its own speech synthesis.
         return {"status": "success", "browser": True, "message": "Browser voice"}
-    return await _server_tts_test(await _resolve_tts_config(db, current_user))
+    return await _server_tts_test(await _resolve_tts_config(db, current_user, slot=slot))
 
 
 async def _server_tts_test(config: ResolvedTTSConfig) -> dict[str, Any]:

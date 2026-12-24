@@ -4,12 +4,21 @@
 
 import { uniqueShortNameMatch } from '@/utils/speakerNames'
 import { canBeSpeakerName } from '@/utils/speakerLabel'
+import type { TtsSlotName } from '@/types/tts'
 
 export type SpeechSegment ={ speaker?: string, text: string }
-export type SegmentRequest = { requestText: string, voiceOverride?: string, speaker?: string }
+export type SegmentRequest = { requestText: string, voiceOverride?: string, speaker?: string, slot: TtsSlotName }
 
 const SPEAKER_PATTERN = /^(?:\*\*([^*:\n]+)\*\*|([^:\n]+)):\s*([\s\S]*)$/
 const NON_SPEAKER_LABELS = new Set(['note', 'warning', 'caution', 'info', 'location', 'status', 'time', 'goal', 'quest', 'tip', 'hinweis'])
+/** Speaker labels that are not a character: their lines belong to the Game Master narration. */
+const NARRATION_SPEAKERS = new Set(['system', 'game master', 'narrator', 'gm'])
+
+/** The speech slot of a line: spoken character lines use the dialogue slot, the rest narration. */
+export function slotForSpeaker(speaker?: string | null): TtsSlotName {
+  const name = String(speaker || '').trim().toLowerCase()
+  return name && !NARRATION_SPEAKERS.has(name) ? 'dialogue' : 'narration'
+}
 // Hard cap per request: ElevenLabs v3 accepts 5,000 characters; normal lines are far shorter.
 const MAX_REQUEST_CHARS = 2500
 
@@ -190,6 +199,8 @@ export function buildSegmentRequests(
       requestText,
       voiceOverride: resolveNpcVoice(speaker, npcMetadata),
       speaker: resolveSpeakerName(speaker, npcMetadata),
+      // A paragraph with a speaker label is a spoken line; the rest is Game Master narration.
+      slot: slotForSpeaker(speaker),
     })
   }
 

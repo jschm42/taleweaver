@@ -5,9 +5,16 @@
  */
 import { api } from '@/composables/useApi'
 import { buildApiUrl } from '@/services/http'
+import type { TtsSlotName } from '@/types/tts'
 
 /** The active provider does not stream (Gemini); callers fall back to whole-file playback. */
 export class StreamingUnavailableError extends Error {}
+
+export interface StreamOptions {
+  voiceOverride?: string
+  /** Speech slot the line belongs to (its provider decides whether streaming is used). */
+  slot?: TtsSlotName
+}
 
 function errorStatus(err: unknown): number | undefined {
   const status = (err as { status?: unknown } | null)?.status
@@ -15,10 +22,14 @@ function errorStatus(err: unknown): number | undefined {
 }
 
 /** Prepares a stream and returns an <audio> element that starts buffering right away. */
-export async function prepareStreamElement(text: string, voiceOverride?: string): Promise<HTMLAudioElement> {
+export async function prepareStreamElement(text: string, options: StreamOptions = {}): Promise<HTMLAudioElement> {
   let token: string
   try {
-    ;({ token } = await api.prepareTtsStream({ text, voice_override: voiceOverride }))
+    ;({ token } = await api.prepareTtsStream({
+      text,
+      voice_override: options.voiceOverride,
+      slot: options.slot,
+    }))
   } catch (err) {
     if (errorStatus(err) === 409) throw new StreamingUnavailableError('Streaming is not used by this provider.')
     throw err

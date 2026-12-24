@@ -12,6 +12,7 @@ from backend.core.comfyui import ComfySettings
 from backend.core.llm_timeouts import LLM_PASSES
 from backend.core.tts_voices import GOOGLE_TTS_VOICE_CATALOG, GOOGLE_TTS_VOICE_LIST
 from backend.engine.audio.browser_tts import normalize_browser_voices
+from backend.engine.audio.tts_slots import TTS_SLOT_FIELDS
 
 DEFAULT_SMALL_MAX_TOKENS = 12288
 DEFAULT_COMPLEX_MAX_TOKENS = 24576
@@ -256,13 +257,11 @@ def normalize_llm_settings(llm_settings: Optional[dict]) -> dict:
     return normalized
 
 
-def _tts_fallback() -> dict[str, Any]:
+def _tts_slot_fallback() -> dict[str, Any]:
+    """Defaults of one speech setup (the narration slot, or the dialogue slot)."""
     return {
-        "enabled": False,
         "provider": "google",
         "selected_model": "gemini-3.8-flash-tts",
-        "voice_list": list(GOOGLE_TTS_VOICE_LIST),
-        "voice_catalog": [dict(entry) for entry in GOOGLE_TTS_VOICE_CATALOG],
         "selected_voice": "Puck",
         "elevenlabs_voice_id": "",
         # OpenAI-compatible speech server (provider "custom_openai"); the model is selected_model.
@@ -275,6 +274,20 @@ def _tts_fallback() -> dict[str, Any]:
         "browser_character_voices": [],
         "use_vocal_tags": True,
         "use_streaming": False,
+    }
+
+
+def _tts_fallback() -> dict[str, Any]:
+    slot = _tts_slot_fallback()
+    dialogue_source = _tts_slot_fallback()
+    return {
+        "enabled": False,
+        **slot,
+        # The dialogue setup is stored apart from the narration one (see engine/audio/tts_slots).
+        "use_separate_dialogue": False,
+        "dialogue": {key: dialogue_source[key] for key in TTS_SLOT_FIELDS},
+        "voice_list": list(GOOGLE_TTS_VOICE_LIST),
+        "voice_catalog": [dict(entry) for entry in GOOGLE_TTS_VOICE_CATALOG],
         # Speech starts on its own for players when TTS is configured (they can switch it off).
         "auto_speak": True,
         "speech_rate": 1.0,
@@ -301,35 +314,60 @@ def _apply_openai_compatible_defaults(normalized: dict[str, Any], fallback: dict
     normalized["custom_openai_format"] = fmt if fmt in ("mp3", "wav", "pcm") else "mp3"
 
 
+def _normalize_tts_slot(raw: dict[str, Any], fallback: dict[str, Any]) -> dict[str, Any]:
+    """One speech setup: legacy model aliases, OpenAI-compatible defaults, browser voices, flags."""
+    slot = dict(raw)
+    _apply_legacy_tts_model(slot)
+    slot["provider"] = slot.get("provider") or "google"
+    slot["elevenlabs_voice_id"] = slot.get("elevenlabs_voice_id", "")
+    _apply_openai_compatible_defaults(slot, fallback)
+    normalize_browser_voices(slot)
+
+    # Only fill flags that are missing entirely; explicit False values must survive.
+    slot.pop("use_text_chunking", None)  # retired: speech is split per speaker line
+    for key in ("use_vocal_tags", "use_streaming"):
+        slot.setdefault(key, fallback[key])
+
+    unsupported_google_model = (
+        slot.get("provider") == "google" and slot.get("selected_model") not in SUPPORTED_TTS_MODELS
+    )
+    if "selected_model" not in slot or unsupported_google_model:
+        slot["selected_model"] = fallback["selected_model"]
+    slot.setdefault("selected_voice", fallback["selected_voice"])
+    return slot
+
+
+def _normalize_dialogue_slot(
+    normalized: dict[str, Any], fallback: dict[str, Any]
+) -> dict[str, Any]:
+    """The dialogue setup; fields it does not set inherit the narration setup."""
+    source = normalized.get("dialogue")
+    inherited = {key: normalized[key] for key in TTS_SLOT_FIELDS if key in normalized}
+    merged = {**inherited, **(source if isinstance(source, dict) else {})}
+    slot = _normalize_tts_slot(merged, fallback)
+    return {key: slot[key] for key in TTS_SLOT_FIELDS}
+
+
 def normalize_tts_settings(tts_settings: Optional[dict]) -> dict:
-    """Return TTS settings with voice list, selected voice and style context."""
+    """Return TTS settings with voice list, selected voice, style context and the dialogue slot."""
     fallback = _tts_fallback()
     if not tts_settings:
         return fallback
 
+    slot_fallback = _tts_slot_fallback()
     normalized = dict(tts_settings)
-    _apply_legacy_tts_model(normalized)
-    normalized["provider"] = normalized.get("provider") or "google"
-    normalized["elevenlabs_voice_id"] = normalized.get("elevenlabs_voice_id", "")
-    _apply_openai_compatible_defaults(normalized, fallback)
-    normalize_browser_voices(normalized)
+    # The top-level keys are the narration (Game Master) setup.
+    normalized.update(_normalize_tts_slot(normalized, slot_fallback))
+    normalized["dialogue"] = _normalize_dialogue_slot(normalized, slot_fallback)
 
     # Only fill flags that are missing entirely; explicit False values must survive.
     normalized.pop("use_text_chunking", None)  # retired: speech is split per speaker line
-    for key in ("use_vocal_tags", "use_streaming", "auto_speak", "enabled"):
+    for key in ("auto_speak", "enabled", "use_separate_dialogue"):
         normalized.setdefault(key, fallback[key])
-
-    unsupported_google_model = (
-        normalized.get("provider") == "google"
-        and normalized.get("selected_model") not in SUPPORTED_TTS_MODELS
-    )
-    if "selected_model" not in normalized or unsupported_google_model:
-        normalized["selected_model"] = fallback["selected_model"]
 
     # Always ensure the full list is available
     normalized["voice_list"] = fallback["voice_list"]
     normalized["voice_catalog"] = fallback["voice_catalog"]
-    normalized.setdefault("selected_voice", fallback["selected_voice"])
     normalized.setdefault("speech_rate", fallback["speech_rate"])
     return normalized
 

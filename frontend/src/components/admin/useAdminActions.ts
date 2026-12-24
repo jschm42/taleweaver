@@ -62,10 +62,10 @@ export function useSettingsActions() {
       ),
     // The backend tests the saved settings, so the form is saved first; otherwise a provider
     // switched in the form would still be tested with the previous one.
-    testTts: async (payload: any): Promise<void> => {
+    testTts: async (payload: any, slot: 'narration' | 'dialogue' = 'narration'): Promise<void> => {
       await settingsService.saveTTSSettings(payload)
       if (settingsService.statusMessage.value?.type === 'error') return
-      await testService.testTTS()
+      await testService.testTTS(slot)
     },
   }
 }
