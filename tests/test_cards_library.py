@@ -241,15 +241,16 @@ def test_unpack_updates_a_known_package_in_its_folder(repository: Path, tmp_path
     )
 
 
-async def _enable(**values: Any) -> None:
+async def _enable(*, talewyrd: bool = True, **values: Any) -> None:
     async with TestSessionLocal() as db:
-        await seed_server_settings(db, game_settings={"talewyrd_enabled": True}, **values)
+        await seed_server_settings(db, game_settings={"talewyrd_enabled": talewyrd}, **values)
         await db.commit()
 
 
 async def test_admin_saves_sources_and_the_csp_allows_them(auth_client: AsyncClient):
-    # Arrange
-    assert (await auth_client.get(ADMIN)).status_code == 403  # Talewyrd is off
+    # Arrange: the admin endpoints stay closed while TaleClash is switched off
+    await _enable(talewyrd=False)
+    assert (await auth_client.get(ADMIN)).status_code == 403
     await _enable()
 
     # Act
