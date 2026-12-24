@@ -37,7 +37,10 @@ the opponent's **Vitality** from 20 to 0 to win. Each side of the board has **th
    card's dice price, be given up for a sacrifice ability, or be traded for 1 Ember once per
    turn. Using a die costs no Ember — it is simply gone for this turn.
 5. **Attack.** Every ready fighter that does not block attacks its path. Damage is its Might,
-   plus 1 for an attack die (or 2 when the die shows 5 or more). A fighter played this round
+   plus 1 for an attack die (or 2 when the die shows 5 or more). The die adds to any attack,
+   so a fighter with 0 Might still hits for 1 with one — while the die is assigned, the card
+   already shows that damage in green, and the Chronicle names the parts, e.g.
+   `Lantern Imp strikes player Vitality for 1 (0 Might + 1 die)`. A fighter played this round
    waits until the next round to attack (except *Swift*), but can block and use abilities at
    once. If a fighter stands opposite, it takes the hit and strikes back; an empty path passes
    the damage to the opponent's Vitality.

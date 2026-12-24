@@ -41,7 +41,9 @@ const scaledNow = computed(() => {
 const statsLine = computed(() => {
   const { card, fighter } = props
   if (fighter) {
-    return `Might ${fighter.might + fighter.mightBonus} · Endurance ${fighter.endurance}/${fighter.maxEndurance}`
+    const dieBonus = fighter.attackDieBonus ?? 0
+    const dieNote = dieBonus > 0 ? ` (die +${dieBonus})` : ''
+    return `Might ${fighter.might + fighter.mightBonus + dieBonus}${dieNote} · Endurance ${fighter.endurance}/${fighter.maxEndurance}`
   }
   if (card.kind === 'FIGHTER') return ` · Might ${card.might} · Endurance ${card.endurance}`
   if (card.kind === 'SEAL' && props.sealNote) return ` · ${props.sealNote}`

@@ -17,7 +17,7 @@ A fast card-and-dice duel across **three paths** (`Left`, `Middle`, `Right`). Lo
 1. **Refill & roll** — Gain **Ember** (starts at **1**, increases by **+1** each turn up to **7**; unspent Ember does not carry over) and roll your **dice** (default bag: 3 dice, including a **Star** die that counts as any face `1–6` and triggers Star abilities).
 2. **Play cards** — Spend Ember (and any **dice price** shown on the card) to place **Fighters** onto an empty path, cast **Tricks**, or activate **Seals** (max **3** active seals; a fourth replaces one you choose).
 3. **Spend dice** — Each die can do **one** job:
-   - **Boost an attack** (+1 damage, or +2 on a `5` or higher)
+   - **Boost an attack** (+1 damage, or +2 on a `5` or higher — also for a fighter with `0` Might)
    - **Activate** a fighter's die ability
    - **Sacrifice** to trigger a sacrifice or growth ability
    - **Trade for Ember** (once per turn: 1 die = +1 Ember)
@@ -27,6 +27,7 @@ A fast card-and-dice duel across **three paths** (`Left`, `Middle`, `Right`). Lo
 ## Combat & Blocking
 
 - **Simultaneous strikes:** When a fighter attacks an opposing fighter, **both deal their Might at the same moment**. An attack die only boosts the attacker, not the strike back.
+- **Attack dice:** The die adds its damage to the attacker's **Might**, even when that is `0` — a 0-Might fighter with a die hits for 1. While the die is assigned, the card shows that damage in green; the Chronicle names the parts: *strikes player Vitality for 1 (0 Might + 1 die)*.
 - **Open paths:** Attacking an empty path hits the opponent's **Vitality** directly.
 - **Blocking:** Any ready fighter — **even on the turn it is played** — can **Block** instead of attacking. A blocking fighter takes **2 less damage** from the next attack against it. You can stop blocking before ending your turn; the block ends once hit or at the start of your next turn. A fighter that already holds an attack die cannot block.
 - **Matching dice prices:** Costs of **2 or 3 matching dice** accept any pair or triple; **Star** dice count as wilds.
