@@ -75,6 +75,17 @@ def resolve_attacks(state: MatchState, side: DuelSide) -> None:
         _execute_fighter_attack(state, side, enemy, path, fighter, damage, die_val)
 
 
+def _die_note(fighter: FighterInstance, die_val: int) -> str:
+    """Where an attack got its damage from, when an attack die added to it.
+
+    A 0-Might fighter with a die hits for 1, which the bare number in the log would hide: the
+    chronicle names both parts (``strikes opponent Vitality for 1 (0 Might + 1 die).``).
+    """
+    if die_val <= 0:
+        return ""
+    return f" ({fighter.might + fighter.might_bonus} Might + {die_val} die)"
+
+
 def _strike_fighter(
     state: MatchState, side: DuelSide, attacker: FighterInstance, path: int, damage: int
 ) -> None:
@@ -116,12 +127,13 @@ def _execute_fighter_attack(
         "amount": damage,
         "die_value": die_val,
     }
+    note = _die_note(fighter, die_val)
     target_path = find_target_path(state, enemy, fighter)
     if target_path == path:
         append_log(
             state,
             "attack",
-            f"{fighter.name} attacks path {path + 1} for {damage}.",
+            f"{fighter.name} attacks path {path + 1} for {damage}{note}.",
             side,
             meta={**base_meta, "target_path": path, "to_vitality": False},
         )
@@ -142,7 +154,7 @@ def _execute_fighter_attack(
         append_log(
             state,
             "attack",
-            f"{fighter.name} strikes the intercepting Warden for {damage}.",
+            f"{fighter.name} strikes the intercepting Warden for {damage}{note}.",
             side,
             meta={
                 **base_meta,
@@ -159,9 +171,9 @@ def _execute_fighter_attack(
     append_log(
         state,
         "attack",
-        f"{fighter.name} strikes{over} at {enemy.value} Vitality for {damage}."
+        f"{fighter.name} strikes{over} at {enemy.value} Vitality for {damage}{note}."
         if over
-        else f"{fighter.name} strikes {enemy.value} Vitality for {damage}.",
+        else f"{fighter.name} strikes {enemy.value} Vitality for {damage}{note}.",
         side,
         meta={
             **base_meta,

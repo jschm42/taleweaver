@@ -87,6 +87,72 @@ def test_the_attack_die_does_not_help_the_strike_back_and_tough_softens_it():
     assert (_endurance(state, ME), _endurance(state, RIVAL)) == (2, 6)
 
 
+def test_a_zero_might_fighter_hits_for_its_die_and_the_log_names_the_die():
+    imp = _fighter("imp", 0, 2, attack_die_index=0)
+    state = _board(imp)
+    state.players[ME].rolled_dice = [
+        RolledDie(die_id="d", name="die", sides=6, raw_value=1, resolved_value=1)
+    ]
+    vitality = state.players[RIVAL].vitality
+
+    state = _end_turn(state)
+
+    assert state.players[RIVAL].vitality == vitality - 1
+    attacks = [entry.text for entry in state.log if entry.kind == "attack"]
+    assert attacks == ["imp strikes opponent Vitality for 1 (0 Might + 1 die)."]
+
+
+def test_assigning_a_die_to_an_attack_names_the_damage_it_will_add():
+    state = _board(_fighter("imp", 0, 2))
+    state.players[ME].rolled_dice = [
+        RolledDie(die_id="d", name="die", sides=6, raw_value=2, resolved_value=2)
+    ]
+
+    state = DuelRunner().apply_action(
+        state, DuelAction(kind="assign_die_attack", die_index=0, path=0)
+    )
+
+    assigned = [entry.text for entry in state.log if entry.kind == "assign"]
+    assert assigned == ["Assigns die (2) to imp to attack (+1 damage)."]
+
+
+def test_a_high_attack_die_shows_its_two_damage_in_the_log():
+    state = _board(_fighter("imp", 0, 2, attack_die_index=0))
+    state.players[ME].rolled_dice = [
+        RolledDie(die_id="d", name="die", sides=6, raw_value=5, resolved_value=5)
+    ]
+
+    state = _end_turn(state)
+
+    attacks = [entry.text for entry in state.log if entry.kind == "attack"]
+    assert attacks == ["imp strikes opponent Vitality for 2 (0 Might + 2 die)."]
+
+
+def test_an_attack_without_a_die_needs_no_breakdown_in_the_log():
+    state = _end_turn(_board(_fighter("imp", 2, 2)))
+
+    attacks = [entry.text for entry in state.log if entry.kind == "attack"]
+    assert attacks == ["imp strikes opponent Vitality for 2."]
+
+
+def test_the_log_names_the_die_when_a_fighter_or_a_warden_is_hit():
+    armed = _fighter("mine", 1, 5, attack_die_index=0)
+    plain = _board(armed, _fighter("rival", 0, 5))
+    interceptor = _board(armed, _fighter("warden", 0, 5, "WARDEN", path=1))
+    for state in (plain, interceptor):
+        state.players[ME].rolled_dice = [
+            RolledDie(die_id="d", name="die", sides=6, raw_value=1, resolved_value=1)
+        ]
+
+    hits = [_end_turn(plain), _end_turn(interceptor)]
+
+    attacks = [[entry.text for entry in state.log if entry.kind == "attack"] for state in hits]
+    assert attacks == [
+        ["mine attacks path 1 for 2 (1 Might + 1 die)."],
+        ["mine strikes the intercepting Warden for 2 (1 Might + 1 die)."],
+    ]
+
+
 def test_a_blocking_fighter_strikes_back_too():
     state = _end_turn(_board(_fighter("mine", 3, 5), _fighter("rival", 2, 5, blocking=True)))
 

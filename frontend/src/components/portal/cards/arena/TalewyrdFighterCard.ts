@@ -412,9 +412,11 @@ export class TalewyrdFighterCard extends Container {
         .fill({ color: endRatio <= 0.35 ? COLORS.hp : COLORS.mana })
     }
 
-    const totalMight = this.data.might + this.data.mightBonus
+    // An attack die is part of the damage that will land, so the Might shows it while assigned.
+    const dieBonus = this.data.attackDieBonus ?? 0
+    const totalMight = this.data.might + this.data.mightBonus + dieBonus
     this.mightText.text = `⚔ ${totalMight}`
-    this.mightText.style.fill = this.data.mightBonus > 0 ? COLORS.hpGain : COLORS.gold
+    this.mightText.style.fill = this.data.mightBonus > 0 || dieBonus > 0 ? COLORS.hpGain : COLORS.gold
     this.mightText.position.set(-hw + pad, hh - 12 * k)
 
     this.enduranceText.text = `🛡 ${Math.ceil(this.displayedEndurance)}`

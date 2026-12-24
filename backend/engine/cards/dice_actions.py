@@ -108,10 +108,11 @@ def _do_assign_die_attack(state: MatchState, action: DuelAction) -> None:
     val = resolve_star(die, action.star_value)
     die.assigned_to = f"attack:{fighter.uid}"
     fighter.attack_die_index = die_idx
+    bonus = attack_die_bonus(fighter, pstate.rolled_dice)
     append_log(
         state,
         "assign",
-        f"Assigns die ({val}) to {fighter.name} to attack.",
+        f"Assigns die ({val}) to {fighter.name} to attack (+{bonus} damage).",
         side,
         meta={
             "side": side.value,
@@ -119,6 +120,7 @@ def _do_assign_die_attack(state: MatchState, action: DuelAction) -> None:
             "fighter_uid": fighter.uid,
             "die_index": die_idx,
             "value": val,
+            "damage_bonus": bonus,
             "is_star": die.is_star,
         },
     )
