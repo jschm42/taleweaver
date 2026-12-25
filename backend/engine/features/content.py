@@ -13,21 +13,24 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.engine.features.catalog import FEATURE_MODULES, FeatureContent
-from backend.models.world_entity import WorldEntity, WorldScene
+from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 
 
 def content_flags(
     adventure: Mapping[str, Any],
     scenes: Iterable[Mapping[str, Any]],
     npcs: Iterable[Mapping[str, Any]],
+    exits: Iterable[Mapping[str, Any]] = (),
 ) -> dict[str, bool]:
     """``{feature_id: has content}`` for every catalog module, from plain dicts."""
-    content = FeatureContent(adventure=adventure, scenes=list(scenes), npcs=list(npcs))
+    content = FeatureContent(
+        adventure=adventure, scenes=list(scenes), npcs=list(npcs), exits=list(exits)
+    )
     return {module.id: module.has_content(content) for module in FEATURE_MODULES}
 
 
 def flags_from_models(
-    adventure: Any, scenes: Iterable[Any], entities: Iterable[Any]
+    adventure: Any, scenes: Iterable[Any], entities: Iterable[Any], exits: Iterable[Any] = ()
 ) -> dict[str, bool]:
     """The same check on ORM rows of one adventure (template or loaded session world)."""
     adventure_view: dict[str, Any] = {
@@ -40,11 +43,12 @@ def flags_from_models(
     npc_views = [
         {"metadata_json": e.metadata_json or {}} for e in entities if e.entity_type == "NPC"
     ]
-    return content_flags(adventure_view, scene_views, npc_views)
+    exit_views = [{"access": e.access} for e in exits]
+    return content_flags(adventure_view, scene_views, npc_views, exit_views)
 
 
 async def template_content_flags(db: AsyncSession, adventure: Any) -> dict[str, bool]:
-    """Content flags of a stored adventure template (its own scenes and NPCs, no session rows)."""
+    """Content flags of a stored adventure template (its own world, no session rows)."""
     scenes = (
         (
             await db.execute(
@@ -69,4 +73,15 @@ async def template_content_flags(db: AsyncSession, adventure: Any) -> dict[str, 
         .scalars()
         .all()
     )
-    return flags_from_models(adventure, scenes, npcs)
+    exits = (
+        (
+            await db.execute(
+                select(WorldExit).where(
+                    WorldExit.template_id == adventure.id, WorldExit.session_id.is_(None)
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return flags_from_models(adventure, scenes, npcs, exits)

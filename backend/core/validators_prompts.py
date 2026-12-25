@@ -208,7 +208,9 @@ FIX_PATCH_FIELD_RULES = """- Allowed `target_type` values: scene, object, npc, e
       rule_to_unlock, unlock_expression, on_open_exit_script, on_open_exit_text,
       on_exit_used_script, on_exit_used_text, on_unlock_success_script,
       on_unlock_success_text, on_unlock_failure_script, on_unlock_failure_text,
-      travel_minutes (in-game minutes of a long journey, 0 = none), travel_label
+      travel_minutes (in-game minutes of a long journey, 0 = none), travel_label,
+      access ({open_hours: [["08:00", "18:00"]], days: ["MON", ...], requires_npc_present: NPC id,
+      closed_text}; opening hours of the way in, {} = always open; not a lock)
     - protagonist: name, description, goal, character, hp, mana, stamina, strength, intelligence,
       wisdom, dexterity, charisma, armor_class, exp, on_hp_change_script, on_hp_change_text,
       on_status_change_script, on_status_change_text

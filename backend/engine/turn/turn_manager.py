@@ -108,6 +108,7 @@ from backend.engine.party.party_state import PARTY_KEY
 from backend.engine.conversations.ops import apply_conversation_ops
 from backend.engine.conversations.state import CONVERSATIONS_STATE_KEY
 from backend.engine.rules.npc_memory import NPC_MEMORY_STATE_KEY, apply_npc_memory_ops
+from backend.engine.rules.exit_access import apply_exit_access_ops
 from backend.engine.rules.npc_routines import ROUTINES_STATE_KEY, apply_routine_ops
 from backend.engine.rules.respawn import RESPAWN_KEY, apply_respawn_point
 from backend.engine.rules.soft_rules import has_open_soft_rules
@@ -3274,6 +3275,7 @@ class GameTurnManager:
             or changeset.npc_memory_ops
             or changeset.conversation_ops
             or changeset.routine_ops
+            or changeset.exit_access_ops
             or changeset.travel_ops
         ):
             states = dict(self.state.entity_states or {})
@@ -3281,6 +3283,7 @@ class GameTurnManager:
             apply_npc_memory_ops(states, changeset.npc_memory_ops)
             apply_conversation_ops(states, changeset.conversation_ops)
             apply_routine_ops(states, changeset.routine_ops)
+            apply_exit_access_ops(states, changeset.exit_access_ops)
             apply_travel_ops(states, changeset.travel_ops)
             self.state.entity_states = states
             flag_modified(self.state, "entity_states")

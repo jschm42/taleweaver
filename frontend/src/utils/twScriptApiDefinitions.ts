@@ -116,6 +116,7 @@ export const TW_NAMESPACES: Record<string, TwApiNamespace> = {
       { name: 'lock', kind: 'method', signature: '(from_scene_id: str, to_scene_id: str, reason: str = None)', snippet: 'lock("${1:FROM_SCENE}", "${2:TO_SCENE}", "${3:Locked}")', doc: 'Locks the exit on this route with an optional reason.' },
       { name: 'unlock', kind: 'method', signature: '(from_scene_id: str, to_scene_id: str)', snippet: 'unlock("${1:FROM_SCENE}", "${2:TO_SCENE}")', doc: 'Unlocks the exit on this route.' },
       { name: 'is_locked', kind: 'method', signature: '(from_scene_id: str, to_scene_id: str) -> bool', snippet: 'is_locked("${1:FROM_SCENE}", "${2:TO_SCENE}")', doc: 'Returns True if the exit on this route is locked.' },
+      { name: 'set_access', kind: 'method', signature: '(from_scene_id: str, to_scene_id: str, mode: str, text: str = None)', snippet: 'set_access("${1:FROM_SCENE}", "${2:TO_SCENE}", "${3:closed}")', doc: 'Overrides the opening hours of the exit in this direction: "open", "closed" (optional text tells the player why) or "auto" to follow its own rule again. Never touches the lock.' },
     ],
   },
   npcs: {

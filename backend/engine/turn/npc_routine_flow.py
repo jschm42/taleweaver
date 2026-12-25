@@ -26,7 +26,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from backend.engine.features.rules import are_routines_enabled
 from backend.engine.party.follow import is_out_of_action, place_entity
 from backend.engine.party.party_state import read_party
-from backend.engine.rules.game_clock import get_elapsed_ticks
+from backend.engine.rules.game_clock import get_elapsed_ticks, session_moment
 from backend.engine.rules.npc_routines import (
     ROUTINES_PAUSED_KEY,
     ROUTINES_STATE_KEY,
@@ -38,25 +38,11 @@ from backend.engine.rules.npc_routines import (
     stays_while_engaged,
 )
 from backend.engine.scripting.dialog import pending_dialog
-from backend.engine.time.day_clock import DayMoment, day_moment
+from backend.engine.time.day_clock import DayMoment
 from backend.engine.turn.turn_context_helpers import find_active_sequence
 from backend.models.world_entity import WorldEntity, WorldScene
 
 logger = logging.getLogger(__name__)
-
-
-def session_moment(state: Any, adventure: Any) -> Optional[DayMoment]:
-    """The session's calendar moment; ``None`` when its time system has no days."""
-    return day_moment(
-        get_elapsed_ticks(state),
-        str(
-            getattr(state, "time_system", None)
-            or getattr(adventure, "time_system", None)
-            or "calendar"
-        ),
-        getattr(state, "time_config", None) or getattr(adventure, "time_config", None),
-        getattr(state, "start_datetime", None),
-    )
 
 
 def _scene_of(states: dict[str, Any], row: Any) -> str:

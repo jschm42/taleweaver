@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm.attributes import flag_modified
 
+from backend.engine.interaction.exit_access_flow import mark_closed_edges
 from backend.engine.interaction.travel_flow import apply_exit_travel
 from backend.engine.turn.award_granting import grant_awards
 from backend.engine.interaction.container_detach import (
@@ -161,6 +162,7 @@ class TurnStateApplier:
         map_dict = MapEngine.augment_map_data(
             map_dict, exits, self.state.current_scene_id, self.state.exit_states
         )
+        await mark_closed_edges(self.db, self.state, exits, map_dict)
         from backend.engine.interaction.session_map_sections import attach_map_sections
 
         return await attach_map_sections(

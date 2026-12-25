@@ -80,6 +80,7 @@ _FIX_EXIT_FIELDS = frozenset(
         "rule_to_unlock",
         "travel_minutes",
         "travel_label",
+        "access",
         *EXIT_SCRIPT_FIELDS,
     }
 )

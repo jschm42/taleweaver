@@ -28,6 +28,7 @@ from backend.engine.world.switch_schemas import (  # noqa: F401 - re-exported
     SwitchStateLabelSchema,
     SwitchTransitionSchema,
 )
+from backend.engine.world.world_access_schema import ExitAccessSchema
 from backend.engine.world.world_conversation_schema import (
     ConversationTopicSchema,
     NpcConversationsSchema,
@@ -192,6 +193,13 @@ class WorldExitSchema(WorldBaseSchema):
     travel_label: Optional[str] = Field(
         default="",
         description="Optional short description of the journey, e.g. 'two days by ship'.",
+    )
+    access: Optional[ExitAccessSchema] = Field(
+        None,
+        description=(
+            "Opening hours or a character who has to be there (shops, offices, city gates). "
+            "Null for normal passages. Never for puzzles: those use the lock fields."
+        ),
     )
     lock_description: Optional[str] = Field(
         default="",

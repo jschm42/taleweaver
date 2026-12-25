@@ -20,6 +20,7 @@ from typing import Any, Optional
 
 from sqlalchemy import select
 
+from backend.engine.interaction.exit_access_flow import closed_on_way
 from backend.engine.interaction.fast_travel_plan import live_block_reason, load_travel_plan
 from backend.engine.interaction.scene_scripts import run_global_scene_scripts
 from backend.engine.interaction.section_triggers import run_section_change_scripts
@@ -107,6 +108,11 @@ async def _hop(manager: Any, step: Any, trip: _Trip) -> list[Any]:
         trip.stopped = "The way ahead is blocked."
         return []
     from_id = str(state.current_scene_id or "")
+    closed = await closed_on_way(manager.db, state, world_exit, from_id, manager.adventure)
+    if closed is not None:
+        # The clock moves on the way: a shop may close before the player arrives.
+        trip.stopped = closed.text
+        return []
     messages = list(await interactions._fire_traversal_triggers(from_id, world_exit))
     state.current_scene_id = scene.id
     sync_dynamic_scene_audio(state, scene.id)

@@ -83,6 +83,8 @@ class WorldExit(Base, TimestampMixin):
     # (engine/rules/travel_time.py).
     travel_minutes = Column(Integer, nullable=True)
     travel_label = Column(String(100), nullable=True)
+    # Opening hours and "NPC present" (engine/rules/exit_access.py); None = always open.
+    access = Column(JSON, nullable=True)
     lock_description = Column(
         String(255), nullable=True
     )  # e.g. "The door is bolted from the other side."

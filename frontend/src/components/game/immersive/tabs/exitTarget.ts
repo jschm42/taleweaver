@@ -30,3 +30,15 @@ export function exitTargetInfo(
   }
   return { target_known: true, target_image_url: node.image_url || fallbackImage(sceneId) }
 }
+
+/**
+ * "closed, opens 08:00" for an exit that is closed right now, seen from ``sceneId``; else ''.
+ * Opening hours apply in one direction only: whoever is inside can always leave.
+ */
+export function closedNote(
+  edge: { closed?: string | null; closed_from?: string | null } | null | undefined,
+  sceneId: string,
+): string {
+  if (!edge?.closed || String(edge.closed_from || '').trim().toUpperCase() !== sceneId.toUpperCase()) return ''
+  return edge.closed
+}

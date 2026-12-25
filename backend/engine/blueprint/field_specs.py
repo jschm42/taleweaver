@@ -13,6 +13,7 @@ import re
 from backend.core.content_rating import normalize_age_rating, normalize_content_warnings
 from backend.core.content_rules import normalize_content_guidelines
 from backend.core.style_catalog import build_blueprint_image_styles, build_blueprint_tone
+from backend.engine.blueprint.access_converters import opening_days, opening_hours
 from backend.engine.blueprint.conversation_converters import (
     conversation_topic,
     npc_relation,
@@ -323,6 +324,11 @@ EXIT_KEYS: dict[str, FieldSpec] = {
     "travel": FieldSpec("travel_minutes", travel_duration),
     "travel_time": FieldSpec("travel_minutes", travel_duration),
     "travel_label": FieldSpec("travel_label"),
+    # Opening hours of the way FROM -> TO (leaving is always free).
+    "open_hours": FieldSpec("access.open_hours", opening_hours),
+    "open_days": FieldSpec("access.days", opening_days),
+    "open_with": _ref("access.requires_npc_present"),
+    "closed_text": FieldSpec("access.closed_text"),
 }
 _hook(EXIT_KEYS, "on_unlock", "on_unlock_success")
 _hook(EXIT_KEYS, "on_unlock_fail", "on_unlock_failure")
