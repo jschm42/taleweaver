@@ -11,7 +11,7 @@ from backend.core.world_validation.context import (
     finding,
 )
 from backend.engine.rules.npc_routines import ROUTINE_KEY, normalize_routine
-from backend.engine.time.day_clock import CALENDAR, has_calendar_date
+from backend.engine.time.day_clock import has_calendar_date, has_time_of_day
 from backend.schemas.validation import ValidationFinding
 
 
@@ -49,8 +49,8 @@ def check_routine_clock(ctx: ValidationContext) -> list[ValidationFinding]:
         return []
     if ctx.adventure.get("clock_enabled") is not True:
         reason = "the clock is switched off. Switch it on in the time settings"
-    elif str(ctx.adventure.get("time_system") or CALENDAR) != CALENDAR:
-        reason = "the time system has no time of day. Use the calendar time system"
+    elif not has_time_of_day(ctx.adventure.get("time_system")):
+        reason = "the time system has no time of day. Use the day and time clock"
     else:
         return []
     return [

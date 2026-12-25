@@ -6,7 +6,7 @@ from typing import Any
 
 from backend.core.world_validation.context import ValidationContext, entity_id, finding
 from backend.engine.rules.exit_access import normalize_access
-from backend.engine.time.day_clock import CALENDAR, has_calendar_date
+from backend.engine.time.day_clock import has_calendar_date, has_time_of_day
 from backend.schemas.validation import ValidationFinding
 
 
@@ -44,8 +44,8 @@ def check_access_clock(ctx: ValidationContext) -> list[ValidationFinding]:
     routes = ", ".join(route for route, _ in timed)
     if ctx.adventure.get("clock_enabled") is not True:
         reason = "the clock is switched off. Switch it on in the time settings"
-    elif str(ctx.adventure.get("time_system") or CALENDAR) != CALENDAR:
-        reason = "the time system has no time of day. Use the calendar time system"
+    elif not has_time_of_day(ctx.adventure.get("time_system")):
+        reason = "the time system has no time of day. Use the day and time clock"
     elif has_calendar_date(ctx.adventure.get("time_config")):
         return []
     else:

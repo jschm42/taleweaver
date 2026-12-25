@@ -16,7 +16,7 @@ Scripting API: [scripting_engine.md](../scripting_engine.md#twexits).
 | Which direction? | From `from_scene_id` to `to_scene_id` only. The way back is always free, so nobody is trapped in a closed shop. |
 | Locked and closed? | Both must be passed. A carried `item_to_unlock` opens a closed exit at any hour. |
 | Where must the character be? | In either scene of the exit (a shopkeeper inside, a gate guard outside), visible and not defeated. |
-| No clock, or no calendar time system? | The hours do nothing (validator warning); `requires_npc_present` still works. World generation switches the clock on for exits with hours. |
+| No clock, or a time system that counts units? | The hours do nothing (validator warning); `requires_npc_present` still works. World generation switches the clock on for exits with hours. |
 | Weekdays without a calendar date? | The days are ignored and the hours apply every day (validator warning), so a missing date never closes a shop for good. |
 | Span across midnight? | Belongs to the day it starts on. |
 | Two ways to the same scene? | A Game Master move is only refused when every unlocked way is closed. |
