@@ -593,6 +593,7 @@ export const PROXY_ITEMS: Record<string, TwApiItem[]> = {
     { name: 'recalls', kind: 'method', signature: '(key: str) -> bool', snippet: 'recalls("${1:player_name}")', doc: 'True when the NPC remembers a fact under key.' },
     { name: 'forget', kind: 'method', signature: '(key: str = None)', snippet: 'forget("${1:key}")', doc: 'Forgets one fact, or all facts without a key.' },
     { name: 'memories', kind: 'property', signature: 'list[dict]', doc: 'All facts of this NPC, oldest first: [{"key", "text"}].' },
+    { name: 'routine', kind: 'property', signature: 'RoutineProxy', doc: 'Daily routine: pause(), resume(), override(scene_id, until).' },
     { name: 'memory_slots', kind: 'property', signature: 'int', doc: 'How many facts this NPC can keep (0 = no memory).' },
     { name: 'set_goal', kind: 'method', signature: '(text: str)', snippet: 'set_goal("${1:text}")', doc: 'Sets NPC motivation goal.' },
     { name: 'add_trait', kind: 'method', signature: '(trait: str)', snippet: 'add_trait("${1:trait}")', doc: 'Adds trait to NPC character text.' },
@@ -601,6 +602,15 @@ export const PROXY_ITEMS: Record<string, TwApiItem[]> = {
     { name: 'clone', kind: 'method', signature: '(scene_id: str = None, hidden: bool = None)', snippet: 'clone()', doc: 'Clones this NPC.' },
     { name: 'set_combat_group', kind: 'method', signature: '(group: str)', snippet: 'set_combat_group("${1:GUARDS}")', doc: 'Assigns combat group.' },
     { name: 'set_assist_mode', kind: 'method', signature: '(mode: str)', snippet: 'set_assist_mode("${1:GROUP}")', doc: 'Sets assist mode: "GROUP", "ANYONE", "NEVER".' },
+  ],
+  RoutineProxy: [
+    { name: 'exists', kind: 'property', signature: 'bool', doc: 'True when the NPC has a daily routine.' },
+    { name: 'is_paused', kind: 'property', signature: 'bool', doc: 'True while the routine is paused.' },
+    { name: 'scene_id', kind: 'property', signature: 'str', doc: 'Scene the routine or an override puts the NPC in now.' },
+    { name: 'activity', kind: 'property', signature: 'str', doc: 'What the NPC does there now, "" when nothing is named.' },
+    { name: 'pause', kind: 'method', signature: '()', snippet: 'pause()', doc: 'The NPC stays where it is until resume() or override().' },
+    { name: 'resume', kind: 'method', signature: '()', snippet: 'resume()', doc: 'Ends a pause or override; the NPC returns to its routine.' },
+    { name: 'override', kind: 'method', signature: '(scene_id: str, until: str | int = None, activity: str = "")', snippet: 'override("${1:SCENE_ID}", until="${2:18:00}")', doc: 'Sends the NPC elsewhere. until: "18:00" = next time the clock shows that, "2h" = from now, number = elapsed time; None = until the next routine window.' },
   ],
   ObjectProxy: [
     { name: 'id', kind: 'property', signature: 'str', doc: 'Item unique identifier.' },

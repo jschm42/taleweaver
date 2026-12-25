@@ -25,6 +25,7 @@ from backend.engine.time.adapter import (
     parse_to_ticks,
     to_units,
 )
+from backend.engine.time.day_clock import DayMoment, day_moment
 
 _DEFAULT_START_TIME = 8 * 60
 
@@ -70,6 +71,7 @@ class TimeProxy:
         self._default_gm = bool(view.get("default_gm_time_control", True))
         self._time_system = str(view.get("time_system") or "calendar")
         self._time_config = dict(view.get("time_config") or {})
+        self._start_datetime = view.get("start_datetime")
 
     # --- recording -----------------------------------------------------------------------
 
@@ -161,6 +163,10 @@ class TimeProxy:
             first_day = 1
         total = _start_of_day(self._time_config) + effective_ticks
         return first_day + total // 1440, (total % 1440) // 60, total % 60
+
+    def _day_moment(self) -> Optional[DayMoment]:
+        """The calendar moment daily routines use; None in time systems without days."""
+        return day_moment(self._ticks, self._time_system, self._time_config, self._start_datetime)
 
     @property
     def day(self) -> int:

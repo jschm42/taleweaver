@@ -33,6 +33,7 @@ from backend.engine.scripting.npc_conversation_proxy import NPCConversationManag
 from backend.engine.scripting.npc_directions import NPCDirectionManagerMixin, NPCDirectionMixin
 from backend.engine.scripting.npc_memory_proxy import NPCMemoryManagerMixin, NPCMemoryMixin
 from backend.engine.scripting.npc_persona import NPCPersonaManagerMixin, NPCPersonaMixin
+from backend.engine.scripting.npc_routine_proxy import NPCRoutineManagerMixin, NPCRoutineMixin
 from backend.engine.scripting.npc_visibility import NPCVisibilityManagerMixin, NPCVisibilityMixin
 from backend.engine.scripting.npc_vitals import NPCVitalsManagerMixin, NPCVitalsMixin
 from backend.engine.scripting.party_proxy import PartyProxy
@@ -156,6 +157,8 @@ class ScriptChangeset:
     npc_memory_ops: list[dict[str, Any]] = field(default_factory=list)
     # Ordered tw.npcs conversation operations, replayed by conversations.ops.
     conversation_ops: list[dict[str, Any]] = field(default_factory=list)
+    # Ordered npc.routine operations, replayed by npc_routines.apply_routine_ops.
+    routine_ops: list[dict[str, Any]] = field(default_factory=list)
     # Ordered tw.game fast travel operations, replayed by fast_travel.apply_travel_ops.
     travel_ops: list[dict[str, Any]] = field(default_factory=list)
     # tw.cutscene.play ids in call order, queued by cutscenes.queue.apply_cutscene_ops.
@@ -224,6 +227,7 @@ class ScriptChangeset:
             or self.respawn_point is not None
             or self.npc_memory_ops
             or self.conversation_ops
+            or self.routine_ops
             or self.travel_ops
             or self.skip_narration
             or self.cutscene_ops
@@ -607,6 +611,7 @@ class NPCProxy(
     NPCStatusMixin,
     NPCVisibilityMixin,
     NPCMemoryMixin,
+    NPCRoutineMixin,
     ItemHolderMixin,
 ):
     """Safe proxy for Non-Player Characters."""
@@ -1214,6 +1219,7 @@ class NPCManagerProxy(
     NPCVisibilityManagerMixin,
     NPCMemoryManagerMixin,
     NPCConversationManagerMixin,
+    NPCRoutineManagerMixin,
     EntityManagerProxy,
 ):
     """``tw.npcs``: entity access plus the NPC persona, directed-speech and vitals shortcuts."""
@@ -1865,6 +1871,7 @@ class GameContext:
         respawn: Optional[dict[str, Any]] = None,
         npc_memory: Optional[dict[str, Any]] = None,
         conversations: Optional[dict[str, Any]] = None,
+        routines: Optional[dict[str, Any]] = None,
         travel: Optional[dict[str, Any]] = None,
         player_message: str = "",
         language: Optional[str] = None,
@@ -1911,6 +1918,8 @@ class GameContext:
         self.npcs.load_memories(npc_memory)
         # Relations and overheard topics (entity_states["__conversations__"]).
         self.npcs.load_conversations(conversations)
+        # Daily routines (entity_states["__routines__"]) for npc.routine.
+        self.npcs.load_routines(routines, self)
         mover = ItemMover(self.changeset, self.player, self.npcs, self.objects, current_scene_id)
         self.player._mover = self.npcs.mover = self.objects.mover = mover
         self.switches = SwitchesProxy(entity_dict, self.changeset, context=self)

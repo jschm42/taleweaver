@@ -198,6 +198,29 @@ Present characters always react to each other inside a normal narration. Three s
 
 In the World-Editor the adventure settings are on **Logic → NPC conversations**; relations, chatty and topics are on the character's **Conversations** tab. Scripts use `tw.npcs.converse`, `relation`, `set_relation`, `topic_heard` and `mark_topic_heard` (see [scripting_engine.md](scripting_engine.md#twnpcs)).
 
+#### NPC daily routines
+
+```text
+[NPC: MARA] Mara the Baker
+in: MARA_HOME
+routine: 09:00-13:00 = MARKET | selling pies | days: sat
+routine: 05:00-14:00 = BAKERY | kneading dough | days: mon-fri | at: the oven | wears: a floury apron
+routine: 19:00-22:00 = TAVERN | drinking with friends
+stay_while_engaged: yes
+```
+
+`routine: <from>-<to> = SCENE | activity | days: ... | at: ... | wears: ...` (repeatable, max. 12) puts the character in a scene for a time window; everything after the scene is optional.
+
+- **Times** are `HH:MM`; a window may cross midnight (`22:00-06:00`) and then belongs to the day it starts on. `all day` covers the whole day.
+- **Days**: `mon-fri`, `sat, sun`, `weekdays`, `weekend`. Without `days` the window is open every day. Weekdays need a start date for the clock (warning `routine_days_without_date`).
+- The **first** matching line wins: write exceptions above the rule.
+- Outside all windows the character is in its own scene (`in`).
+- `stay_while_engaged: yes` keeps the character while the player is dealing with it.
+
+Characters out of sight change place silently. In the player's scene they come in and take their leave visibly in the narration. A move by the Game Master or a script holds until the next window begins or ends. Routines stand still in a fight, while a choice is open and in chapters with `routines_paused: yes`; the active companion, hidden and defeated characters do not follow theirs.
+
+Routines need the clock: without it they do nothing (warning `routine_without_clock`). A generated adventure with routines gets the clock switched on; the start time and date are set in the World-Editor. In the World-Editor the routine is on the character's **Movement** tab. Scripts use `tw.npcs.get('MARA').routine` (see [scripting_engine.md](scripting_engine.md#twnpcs)); details: [npc_routines.md](specs/npc_routines.md).
+
 #### Hidden entities and `reveal`
 
 `hidden: yes` makes an NPC or item start invisible.
@@ -262,7 +285,7 @@ In the World-Editor, the companion settings and the On Recruit triggers are in t
 
 ### `[Sequence: N] Title`
 At most **15** sequences. They are numbered 1..N in the order they appear.
-`description` (or `lore` / `intro`: atmospheric premise shown in the chapter banner; must not contain spoilers or solutions), `goal_item`, `goal_scene`, `defeat` (hard completion rules), `guard` (completion expression), `end` (narrative end condition), `xp`, `walkthrough` (step-by-step puzzle solutions and actions), `gm_brief` (aliases `brief`, `gm`, `secret`, `secrets`, `gm_notes`: secret Game Master notes for this chapter only, such as what is true now and the twist that may come out here; the Game Master sees only the active chapter's brief, so a later twist belongs in the later chapter), `activation` (scene ID; aliases `activation_scene`, `start_in`: in dynamic progression, entering this scene starts the sequence if it is not completed yet, also while another one is active), `companions` (no = solo chapter: the companion does not follow into new scenes; `solo: yes` is the same), `respawn` (no = deadly chapter: 0 HP ends the adventure even in respawn mode), `fast_travel` (no = no fast travel while this chapter is active), `cutscene` (alias `start_cutscene`: ID of a `[Cutscene]` shown when the chapter starts), `on_start`, `on_end` (+ `_text` variants), `helpers` (script: the chapter's functions and constants, see [Sequence Helpers](scripting_engine.md#sequence-helpers)).
+`description` (or `lore` / `intro`: atmospheric premise shown in the chapter banner; must not contain spoilers or solutions), `goal_item`, `goal_scene`, `defeat` (hard completion rules), `guard` (completion expression), `end` (narrative end condition), `xp`, `walkthrough` (step-by-step puzzle solutions and actions), `gm_brief` (aliases `brief`, `gm`, `secret`, `secrets`, `gm_notes`: secret Game Master notes for this chapter only, such as what is true now and the twist that may come out here; the Game Master sees only the active chapter's brief, so a later twist belongs in the later chapter), `activation` (scene ID; aliases `activation_scene`, `start_in`: in dynamic progression, entering this scene starts the sequence if it is not completed yet, also while another one is active), `companions` (no = solo chapter: the companion does not follow into new scenes; `solo: yes` is the same), `respawn` (no = deadly chapter: 0 HP ends the adventure even in respawn mode), `fast_travel` (no = no fast travel while this chapter is active), `routines_paused` (yes = [daily routines](#npc-daily-routines) stand still while this chapter is active), `cutscene` (alias `start_cutscene`: ID of a `[Cutscene]` shown when the chapter starts), `on_start`, `on_end` (+ `_text` variants), `helpers` (script: the chapter's functions and constants, see [Sequence Helpers](scripting_engine.md#sequence-helpers)).
 The free text becomes the chapter's description or walkthrough. When `walkthrough:` is provided, free text is treated as the lore description. Keep `description` spoiler-free.
 
 **Sequence progression** is set with `progression:` in `[World]`:

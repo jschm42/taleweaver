@@ -13,7 +13,7 @@ from backend.core import prompts
 from backend.core.llm_logger import log_structured_event
 from backend.engine.conversations.relations import relations_prompt_block
 from backend.engine.features.content import flags_from_models
-from backend.engine.features.rules import disabled_feature_ids
+from backend.engine.features.rules import are_routines_enabled, disabled_feature_ids
 from backend.engine.features.settings import disabled_pass1_fields, feature_enabled
 from backend.engine.interaction.llm_intents import MechanicsIntent, mechanics_intent_for
 from backend.engine.party.party_prompt import companion_prompt_block
@@ -22,6 +22,8 @@ from backend.engine.rules.container_contents import contained_item_ids
 from backend.engine.rules.crafting_recipes import is_recipe
 from backend.engine.rules.game_clock import get_elapsed_ticks, gm_time_allowed, read_clock
 from backend.engine.rules.npc_memory import npc_memory_prompt_block
+from backend.engine.rules.npc_routine_prompt import routines_prompt_block
+from backend.engine.rules.npc_routines import routine_of
 from backend.engine.rules.soft_rules import (
     build_soft_rules_prompt_block,
     fired_counts,
@@ -34,6 +36,7 @@ from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.memory_manager import MemoryManager
 from backend.engine.time.adapter import gm_time_scale_note
 from backend.engine.turn.gm_context import build_gm_static_context
+from backend.engine.turn.npc_routine_flow import follows_routine, session_moment
 from backend.engine.turn.turn_context_helpers import (
     TECHNICAL_TURN_INSTRUCTION,
     apply_entity_overrides,
@@ -308,6 +311,7 @@ class TurnLlmContextBuilder:
             )
         # How the present NPCs see each other, so their talk has direction.
         narration_state_block += relations_prompt_block(visible, state.entity_states)
+        narration_state_block += self._routines_block(world, visible, scene_labels, user_msg)
         session_memory_block = (
             self.manager._build_gm_notes_prompt_block()
             + self.manager._build_compressed_history_prompt_block()
@@ -325,6 +329,30 @@ class TurnLlmContextBuilder:
             + global_unlock_rules_prompt_block
             + soft_rules_block,
             narration_state_block + session_memory_block,
+        )
+
+    def _routines_block(
+        self,
+        world: _WorldSnapshot,
+        visible: list[WorldEntity],
+        scene_labels: dict[str, str],
+        user_msg: str,
+    ) -> str:
+        """What present NPCs do at this hour and where known absent ones usually are."""
+        state, adventure = self.manager.state, self.manager.adventure
+        if not are_routines_enabled(adventure):
+            return ""
+        moment = session_moment(state, adventure)
+        states = state.entity_states or {}
+        npcs = [
+            e
+            for e in world.all_entities
+            if e.entity_type == "NPC" and routine_of(e.metadata_json) and follows_routine(states, e)
+        ]
+        if moment is None or not npcs:
+            return ""
+        return routines_prompt_block(
+            npcs, visible, states, moment, get_elapsed_ticks(state), scene_labels, user_msg
         )
 
     async def build_context(self, user_msg: str, language: str | None) -> TurnLlmContext:

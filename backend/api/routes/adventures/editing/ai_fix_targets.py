@@ -95,6 +95,8 @@ _FIX_NPC_FIELDS = frozenset(
         "is_hidden",
         "spatial_position",
         "memory_slots",
+        "routine",
+        "stay_while_engaged",
         *CONVERSATION_FIELDS,
         *NPC_SCRIPT_FIELDS,
     }

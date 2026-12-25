@@ -1,4 +1,5 @@
 import type { ConversationTopic, NpcRelation } from '@/components/editor/entity/npcConversationTypes'
+import type { RoutineWindow } from '@/components/editor/entity/npcRoutineTypes'
 import { API_BASE, authHeaders } from '@/services/http'
 import type { ConsumableApplyStatusDef } from '@/types'
 
@@ -141,6 +142,8 @@ export interface EntityEditData {
   relations?: NpcRelation[]
   chatty?: boolean
   conversation_topics?: ConversationTopic[]
+  routine?: RoutineWindow[]
+  stay_while_engaged?: boolean
   on_interact_script?: string | null
   on_interact_text?: string | null
 }

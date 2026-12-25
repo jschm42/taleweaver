@@ -30,6 +30,7 @@ from backend.engine.conversations.npc_fields import conversation_fields
 from backend.engine.interaction.location_context import normalize_npc_type
 from backend.engine.media.media_engine import MediaEngine
 from backend.engine.rules.npc_memory import memory_slots
+from backend.engine.rules.npc_routines import routine_fields
 from backend.engine.rules.status_effects import (
     CONSUMABLE_STATUS_LIST_FIELDS,
     extract_consumable_status_fields,
@@ -196,6 +197,7 @@ def _entity_extras(entity: WorldEntity, _data: dict[str, Any]) -> dict[str, Any]
             **_text_fields(dict(entity.metadata_json or {}), _NPC_METADATA_FIELDS),
             "memory_slots": memory_slots(entity.metadata_json),
             **conversation_fields(entity.metadata_json),
+            **routine_fields(entity.metadata_json),
         }
     if entity.entity_type == "OBJECT":
         return _object_extras(entity)
