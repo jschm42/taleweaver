@@ -1,5 +1,6 @@
 import type { ConversationTopic, NpcRelation } from '@/components/editor/entity/npcConversationTypes'
 import type { RoutineWindow } from '@/components/editor/entity/npcRoutineTypes'
+import type { ExitAccess } from '@/components/editor/exitAccessTypes'
 import { API_BASE, authHeaders } from '@/services/http'
 import type { ConsumableApplyStatusDef } from '@/types'
 
@@ -66,6 +67,8 @@ export interface EntityEditData {
   /** Exits: in-game minutes the way takes (0 = none) and how the journey is described. */
   travel_minutes?: number
   travel_label?: string
+  /** Exits: opening hours and "NPC present" rule; {} = always open. */
+  access?: ExitAccess
   code_to_unlock?: string
   item_to_unlock?: string
   rule_to_unlock?: string
@@ -164,6 +167,7 @@ export interface ExitCreateData {
   /** In-game minutes the way takes (a long journey between regions). */
   travel_minutes?: number | null
   travel_label?: string
+  access?: ExitAccess
   exit_type?: 'one_way' | 'bidirectional'
   is_locked?: boolean
   is_revealed?: boolean

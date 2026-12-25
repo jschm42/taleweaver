@@ -71,6 +71,7 @@ const hoveredExit = ref<{
   from: string
   to: string
   isLocked: boolean
+  closed?: string
   isDynamic?: boolean
   dynamicZone?: Record<string, any> | null
 } | null>(null)
@@ -182,6 +183,7 @@ const layoutData = ref<{
     points: Array<{ x: number, y: number }>
     label: string
     isLocked: boolean
+    closed: string
     exitType: string
     isBidirectional: boolean
     isDynamic: boolean
@@ -275,6 +277,7 @@ function updateLayout() {
       points: edge.points || [],
       label: edge.label || rawEdge?.label || '',
       isLocked: edge.isLocked || rawEdge?.is_locked || false,
+      closed: String(rawEdge?.closed || ''),
       exitType,
       isBidirectional: exitType === 'bidirectional',
       isDynamic: !!dynamicZone,
@@ -309,6 +312,7 @@ const exitCircles = computed(() => {
     to: string
     label: string
     isLocked: boolean
+    closed: string
     exitType: string
     isDynamic: boolean
     dynamicZone: Record<string, any> | null
@@ -332,6 +336,7 @@ const exitCircles = computed(() => {
       to: toNode?.label || edge.to,
       label: edge.label || `Exit to ${toNode?.label || edge.to}`,
       isLocked: edge.isLocked,
+      closed: edge.closed,
       exitType: edge.exitType,
       isDynamic: edge.isDynamic,
       dynamicZone: edge.dynamicZone,
@@ -350,6 +355,7 @@ const exitCircles = computed(() => {
         to: fromNode?.label || edge.from,
         label: edge.label || `Exit to ${fromNode?.label || edge.from}`,
         isLocked: edge.isLocked,
+        closed: edge.closed,
         exitType: edge.exitType,
         isDynamic: edge.isDynamic,
         dynamicZone: edge.dynamicZone,
@@ -514,6 +520,7 @@ function handleExitMouseEnter(exit: any, event: MouseEvent) {
     from: exit.from,
     to: exit.to,
     isLocked: exit.isLocked,
+    closed: exit.closed || '',
     isDynamic: !!exit.isDynamic,
     dynamicZone: exit.dynamicZone || null,
   }
@@ -821,10 +828,10 @@ onMounted(() => {
                       :d="getEdgePath(edge.points)"
                       :stroke="edge.isDynamic ? '#c084fc' : (edge.isBidirectional ? '#ffd97d' : '#f97316')"
                       :stroke-width="edge.isLocked ? 2 : 2.5"
-                      :stroke-dasharray="edge.isLocked ? '6,5' : (edge.isDynamic ? '4,3' : 'none')"
+                      :stroke-dasharray="edge.isLocked || edge.closed ? '6,5' : (edge.isDynamic ? '4,3' : 'none')"
                       fill="none"
                       class="transition-opacity duration-300"
-                      :class="{ 'opacity-50': edge.isLocked }"
+                      :class="{ 'opacity-50': edge.isLocked || edge.closed }"
                       :marker-end="edge.isDynamic ? (edge.isBidirectional ? 'url(#dot-dynamic)' : 'url(#arrow-dynamic)') : (edge.isBidirectional ? 'url(#dot-bidir)' : 'url(#arrow-oneway)')"
                       :marker-start="edge.isBidirectional ? (edge.isDynamic ? 'url(#dot-dynamic)' : 'url(#dot-bidir)') : 'none'"
                     />
@@ -1067,9 +1074,9 @@ onMounted(() => {
                         </span>
                         <span 
                           class="text-[9px] px-2 py-0.5 rounded-full font-black uppercase tracking-tight"
-                          :class="hoveredExit.isLocked ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'"
+                          :class="hoveredExit.isLocked || hoveredExit.closed ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'"
                         >
-                          {{ hoveredExit.isLocked ? 'Locked' : 'Unlocked' }}
+                          {{ hoveredExit.isLocked ? 'Locked' : hoveredExit.closed || 'Unlocked' }}
                         </span>
                       </div>
                     </div>

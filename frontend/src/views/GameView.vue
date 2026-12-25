@@ -78,7 +78,7 @@ import { GIVE_TO_PREFIX, OPEN_COMPANION_SHEET_PREFIX, RECRUIT_PREFIX, gameComman
 import { gameActionService } from '@/services/gameActionService'
 import type { SessionCheckpoint } from '@/types'
 import type { SheetTabId } from '@/components/game/sheet/types'
-import { exitTargetInfo } from '@/components/game/immersive/tabs/exitTarget'
+import { closedNote, exitTargetInfo } from '@/components/game/immersive/tabs/exitTarget'
 
 const props = defineProps<{
   id: string
@@ -1122,6 +1122,13 @@ const handleExitClick = async (exit: any) => {
     return
   }
 
+  if (exit.closed) {
+    // The server decides (a scene snapshot may be a clock tick old); no travel overlay, because
+    // the usual answer is only the text that says why it is closed.
+    await sendMessage(`/traverse_exit ${exitRef}`)
+    return
+  }
+
   await traverseSceneExit(exit, exitRef)
 }
 
@@ -1611,6 +1618,7 @@ const sceneExits = computed<any[]>(() => {
         direction: 'forward',
         target_scene_id: targetId,
         target_scene_name: resolveSceneName(targetId),
+        closed: closedNote(edge, current),
         ...exitTargetInfo(mapData.value, targetId, resolveSceneImage),
       })
     } else if (exitType === 'bidirectional' && toId === current) {
@@ -1620,6 +1628,7 @@ const sceneExits = computed<any[]>(() => {
         direction: 'backward',
         target_scene_id: targetId,
         target_scene_name: resolveSceneName(targetId),
+        closed: closedNote(edge, current),
         ...exitTargetInfo(mapData.value, targetId, resolveSceneImage),
       })
     }

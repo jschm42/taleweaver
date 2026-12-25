@@ -130,6 +130,7 @@ tests = [
     "test_consumable_status_pipeline.py",
     "test_respawn.py",
     "test_fast_travel.py",
+    "test_exit_access.py",
     "test_dice_command.py",
     "test_skill_check.py",
     "test_dialog_tree.py",

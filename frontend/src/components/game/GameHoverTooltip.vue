@@ -226,6 +226,9 @@ const isEntityLocked = computed(() => !!props.hoveredEntity?.is_locked)
               <p :class="['text-slate-300 leading-relaxed italic whitespace-pre-wrap break-words tooltip-readable-text line-clamp-6', bodyTextClass]"
                  v-html="formatEntityRefs(entityDescription)"></p>
 
+              <p v-if="isExit && props.hoveredEntity.closed" class="border-t border-slate-800 pt-2 mt-2 text-[11px] uppercase tracking-widest text-amber-300 font-bold">
+                {{ props.hoveredEntity.closed }}
+              </p>
               <div v-if="isExit && isEntityLocked" class="border-t border-slate-800 pt-2 mt-2">
                 <p class="text-[11px] uppercase tracking-widest text-rose-300 font-bold flex items-center gap-1.5">
                   <i class="ra ra-lock text-rose-400"></i>

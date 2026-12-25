@@ -16,6 +16,7 @@ from backend.engine.manifest_apply.visuals import (
     t2i_config,
 )
 from backend.engine.media.image_prompt_context import build_scene_image_prompt
+from backend.engine.rules.exit_access import normalize_access
 from backend.engine.rules.fast_travel import normalize_unlock_mode
 from backend.engine.rules.travel_time import normalize_travel_label, normalize_travel_ticks
 from backend.engine.world.dynamic_scene_schemas import normalize_dynamic_zone
@@ -183,6 +184,7 @@ def persist_exits(db: AsyncSession, template_id: str, exits: list[dict[str, Any]
                     else exit_def.get("travel_minutes")
                 ),
                 travel_label=normalize_travel_label(exit_def.get("travel_label")),
+                access=normalize_access(exit_def.get("access")),
                 lock_description=exit_def.get("lock_description"),
                 code_to_unlock=code_to_unlock,
                 item_to_unlock=item_to_unlock,

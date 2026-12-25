@@ -39,6 +39,7 @@ _EXIT_FIELDS = (
     "companions_allowed",
     "travel_minutes",
     "travel_label",
+    "access",
     "lock_description",
     "code_to_unlock",
     "item_to_unlock",

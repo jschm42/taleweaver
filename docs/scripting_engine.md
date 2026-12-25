@@ -472,6 +472,7 @@ Queries and locks/unlocks passage exits. Exits are addressed by their route (`fr
 - `tw.exits.lock(from_scene_id: str, to_scene_id: str, reason: str = None)`: Locks the exit. If the player attempts to traverse it, `reason` explains why it is blocked.
 - `tw.exits.unlock(from_scene_id: str, to_scene_id: str)`: Unlocks a previously locked passage.
 - `tw.exits.is_locked(from_scene_id: str, to_scene_id: str) -> bool`: Returns `True` if the exit is currently locked.
+- `tw.exits.set_access(from_scene_id: str, to_scene_id: str, mode: str, text: str = None)`: Overrides the exit's [opening hours](world-builder-syntax.md#opening-hours) in this direction: `"open"` (at any hour), `"closed"` (even without opening hours; `text` tells the player why) or `"auto"` (its own rule again). It never touches the lock: a locked exit stays locked.
 
 Exits cannot be hidden: every exit of a scene is listed. For a secret door, lock the exit and unlock it from a script, or set `is_revealed` on the exit to show its destination on the map before the player has been there.
 
