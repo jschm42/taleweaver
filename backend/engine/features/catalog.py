@@ -16,6 +16,7 @@ from backend.engine.conversations.settings import (
 )
 from backend.engine.cutscenes.library import normalize_cutscenes
 from backend.engine.rules.npc_memory import MEMORY_SLOTS_KEY, memory_slots
+from backend.engine.rules.npc_routines import ROUTINE_KEY, normalize_routine
 
 Data = Mapping[str, Any]
 RELATIONS_KEY = "relations"
@@ -66,6 +67,10 @@ def _has_npc_conversations(content: FeatureContent) -> bool:
     )
 
 
+def _has_npc_routines(content: FeatureContent) -> bool:
+    return any(normalize_routine(_npc_field(npc, ROUTINE_KEY)) for npc in content.npcs)
+
+
 def _has_cutscenes(content: FeatureContent) -> bool:
     return bool(normalize_cutscenes(content.adventure.get("cutscenes")))
 
@@ -96,6 +101,12 @@ FEATURE_MODULES: tuple[FeatureModule, ...] = (
         "NPC conversations",
         "NPCs talk to each other and gossip, with relations and topics.",
         _has_npc_conversations,
+    ),
+    FeatureModule(
+        "npc_routines",
+        "NPC daily routines",
+        "NPCs change their place and activity with the time of day. Needs the clock.",
+        _has_npc_routines,
     ),
     FeatureModule(
         "cutscenes",

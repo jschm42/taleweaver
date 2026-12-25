@@ -36,6 +36,7 @@ from backend.engine.turn.status_effect_flow import apply_script_status_changeset
 from backend.engine.turn.after_narration import run_after_narration
 from backend.engine.turn.fast_travel import handle_fast_travel, is_fast_travel_command
 from backend.engine.turn.game_clock_flow import tick_after_narration
+from backend.engine.turn.npc_routine_flow import prepare_routines
 from backend.engine.turn.gm_context import region_scenes
 from backend.engine.turn.history_compression_window import messages_to_compress
 from backend.engine.turn.story_continuation import (
@@ -107,6 +108,7 @@ from backend.engine.party.party_state import PARTY_KEY
 from backend.engine.conversations.ops import apply_conversation_ops
 from backend.engine.conversations.state import CONVERSATIONS_STATE_KEY
 from backend.engine.rules.npc_memory import NPC_MEMORY_STATE_KEY, apply_npc_memory_ops
+from backend.engine.rules.npc_routines import ROUTINES_STATE_KEY, apply_routine_ops
 from backend.engine.rules.respawn import RESPAWN_KEY, apply_respawn_point
 from backend.engine.rules.soft_rules import has_open_soft_rules
 from backend.engine.rules.world_memories import add_world_memory, make_world_memory
@@ -1904,6 +1906,9 @@ class GameTurnManager:
             self._turn_anchor = turn_anchor(self.state)
             await spread_session_gossip(self)
 
+        # Daily routines: who comes, who has to go, and everyone elsewhere is in place.
+        routine_notes = await prepare_routines(self, interacted_ids)
+
         # NPC conversations: whether present NPCs talk with each other in this narration.
         try:
             async for beat_event in plan_conversation_beat(self, interacted_ids):
@@ -2000,6 +2005,7 @@ class GameTurnManager:
         beat_note = conversation_reminder(self.state)
         if beat_note:
             reminders.append(beat_note)
+        reminders.extend(routine_notes)
         silent_note = silent_protagonist_reminder(self.state, self.avatar)
         if silent_note:
             reminders.append(silent_note)
@@ -3102,6 +3108,7 @@ class GameTurnManager:
             travel=session_overrides.get(TRAVEL_KEY),
             npc_memory=session_overrides.get(NPC_MEMORY_STATE_KEY),
             conversations=session_overrides.get(CONVERSATIONS_STATE_KEY),
+            routines=session_overrides.get(ROUTINES_STATE_KEY),
             story_flags=story_flags,
             is_debug_enabled=is_debug,
             llm_asker=make_script_llm_asker(
@@ -3266,12 +3273,14 @@ class GameTurnManager:
             changeset.respawn_point is not None
             or changeset.npc_memory_ops
             or changeset.conversation_ops
+            or changeset.routine_ops
             or changeset.travel_ops
         ):
             states = dict(self.state.entity_states or {})
             apply_respawn_point(states, changeset.respawn_point)
             apply_npc_memory_ops(states, changeset.npc_memory_ops)
             apply_conversation_ops(states, changeset.conversation_ops)
+            apply_routine_ops(states, changeset.routine_ops)
             apply_travel_ops(states, changeset.travel_ops)
             self.state.entity_states = states
             flag_modified(self.state, "entity_states")

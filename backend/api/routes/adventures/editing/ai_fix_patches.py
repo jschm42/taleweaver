@@ -46,6 +46,7 @@ from backend.engine.audio.audio_library import track_id_or_none
 from backend.engine.conversations.npc_fields import CONVERSATION_FIELDS, store_conversation_fields
 from backend.engine.rules.fast_travel import normalize_unlock_mode
 from backend.engine.rules.npc_memory import store_memory_slots
+from backend.engine.rules.npc_routines import ROUTINE_KEY, STAY_KEY, store_routine_fields
 from backend.engine.rules.travel_time import normalize_travel_label, normalize_travel_minutes
 from backend.engine.world.scene_fields import SCENE_SCRIPT_FIELDS
 from backend.models.adventure_template import AdventureTemplate
@@ -267,6 +268,11 @@ def _patch_npc_fields(ent: WorldEntity, updates: dict[str, Any]) -> None:
     if any(key in updates for key in CONVERSATION_FIELDS):
         metadata_json = dict(ent.metadata_json or {})
         store_conversation_fields(metadata_json, updates)
+        ent.metadata_json = metadata_json
+        flag_modified(ent, "metadata_json")
+    if ROUTINE_KEY in updates or STAY_KEY in updates:
+        metadata_json = dict(ent.metadata_json or {})
+        store_routine_fields(metadata_json, updates)
         ent.metadata_json = metadata_json
         flag_modified(ent, "metadata_json")
 

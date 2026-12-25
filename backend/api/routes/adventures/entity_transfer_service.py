@@ -30,6 +30,7 @@ from backend.engine.characters.character_view import CharacterAvatar
 from backend.engine.characters.roster import ensure_roster
 from backend.engine.characters.sheet import DEFAULT_HERO_ID
 from backend.engine.characters.storage import store_roster
+from backend.engine.rules.npc_routines import ROUTINE_KEY, normalize_routine_metadata, routine_of
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
@@ -265,6 +266,20 @@ async def _resolve_scene(
     return target
 
 
+def _drop_missing_routine_scenes(
+    values: dict[str, Any], ids: _TemplateIds, warnings: list[str]
+) -> None:
+    metadata = dict(values.get("metadata_json") or {})
+    routine = routine_of(metadata)
+    known = [window for window in routine if window["scene_id"] in ids.scenes]
+    if len(known) == len(routine):
+        return
+    warnings.append("Removed daily routine windows in scenes that do not exist in this adventure.")
+    metadata[ROUTINE_KEY] = known
+    normalize_routine_metadata(metadata)
+    values["metadata_json"] = metadata
+
+
 def _drop_missing_references(
     values: dict[str, Any], ids: _TemplateIds, warnings: list[str]
 ) -> None:
@@ -275,6 +290,7 @@ def _drop_missing_references(
     if len(allowed) != len(values.get("allowed_scenes") or []):
         warnings.append("Removed allowed scenes that do not exist in this adventure.")
     values["allowed_scenes"] = allowed
+    _drop_missing_routine_scenes(values, ids, warnings)
 
     inventory = [i for i in values.get("inventory") or [] if _inventory_item_id(i) in objects]
     if len(inventory) != len(values.get("inventory") or []):

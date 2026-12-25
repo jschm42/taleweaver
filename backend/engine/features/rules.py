@@ -13,7 +13,7 @@ from typing import Any
 
 from backend.core import prompts
 from backend.engine.conversations.settings import normalize_conversation_settings
-from backend.engine.features.settings import disabled_features
+from backend.engine.features.settings import OFF, disabled_features, feature_state
 
 
 def is_clock_enabled(adventure: Any) -> bool:
@@ -30,6 +30,14 @@ def is_audio_enabled(adventure: Any) -> bool:
 
 def is_chatter_enabled(adventure: Any) -> bool:
     return bool(normalize_conversation_settings(getattr(adventure, "npc_conversations", None)))
+
+
+def are_routines_enabled(adventure: Any) -> bool:
+    """NPC routines run unless switched off; they need the clock (an adventure with content)."""
+    if not is_clock_enabled(adventure):
+        return False
+    features = getattr(adventure, "features", None)
+    return OFF not in (feature_state(features, "npc_routines"), feature_state(features, "clock"))
 
 
 def rule_mode(adventure: Any) -> str:

@@ -39,6 +39,7 @@ from backend.engine.world.world_hero_schema import (
     HeroSelectionSchema,
 )
 from backend.engine.world.world_object_schema import WorldObjectSchema
+from backend.engine.world.world_routine_schema import RoutineWindowSchema
 from backend.engine.world.world_section_schema import WorldSectionSchema
 
 VOICE_DESCRIPTION = (
@@ -539,6 +540,19 @@ class WorldNPCSchema(WorldBaseSchema):
             "player should learn by listening. Null for most NPCs."
         ),
     )
+    routine: Optional[list[RoutineWindowSchema]] = Field(
+        None,
+        description=(
+            "Daily routine: time windows that place this NPC in a scene (work, tavern, home). The "
+            "first matching window wins; outside all windows the NPC is in current_scene_id. Only "
+            "for inhabitants of a lived-in place whose whereabouts matter; null for enemies, "
+            "guards of one place, companions and short dungeon stories."
+        ),
+    )
+    stay_while_engaged: Optional[bool] = Field(
+        None,
+        description="True keeps an NPC with a routine from leaving while the protagonist talks to it.",
+    )
     assist_mode: Optional[Literal["GROUP", "ANYONE", "NEVER"]] = Field(
         None,
         description=(
@@ -751,6 +765,13 @@ class SequenceSchema(WorldBaseSchema):
         description=(
             "False for a deadly chapter: falling to 0 HP while this sequence is active ends "
             "the adventure even in respawn mode. Usually True."
+        ),
+    )
+    routines_paused: bool = Field(
+        default=False,
+        description=(
+            "True for a chapter whose staging needs the NPCs to stay put (a siege, a trial): NPC "
+            "daily routines stand still while this sequence is active. Usually False."
         ),
     )
     soft_rules: list[SoftRuleSchema] = Field(
