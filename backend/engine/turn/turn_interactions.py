@@ -10,6 +10,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm.attributes import flag_modified
 
+from backend.engine.interaction.exit_access_flow import closed_on_way
 from backend.engine.interaction.section_triggers import run_section_change_scripts
 from backend.engine.turn.arrival_narration_flow import narrate_arrival
 from backend.engine.interaction.travel_flow import apply_exit_travel
@@ -363,6 +364,13 @@ class TurnInteractionsManager:
         else:
             err = "This exit does not connect to the current scene."
             yield f"event: system\ndata: {json.dumps({'role': 'system', 'content': err})}\n\n"
+            return
+
+        closed = await closed_on_way(
+            self.db, self.state, world_exit, current_scene_id, self.manager.adventure
+        )
+        if closed is not None:
+            yield f"event: system\ndata: {json.dumps({'role': 'system', 'content': closed.text})}\n\n"
             return
 
         loot_note = await self.manager.combat.settle_loot_on_scene_exit()

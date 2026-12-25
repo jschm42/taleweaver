@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from sqlalchemy import and_, or_, select
 
+from backend.engine.interaction.exit_access_flow import closed_exits
 from backend.engine.rules.rule_engine import ExitUpdate, GameEvent
 from backend.engine.turn.guardrails.locks import LockSpec
 from backend.engine.world.exit_labels import capitalized, exit_phrase
@@ -113,14 +114,40 @@ class ExitGuardMixin:
         self._block_exit(event, scene_exit)
         return await self._run_lock_failure_hooks(spec, reason)
 
+    async def _guard_closed_way(self, event: GameEvent, scene_exits: list[SceneExit]) -> str | None:
+        """Blocks a move when every unlocked way to the target is closed right now."""
+        ways = [
+            way
+            for way in scene_exits
+            if event.new_scene_id == way.to_scene_id and self._is_passable(event, way)
+        ]
+        if not ways:
+            return None
+        inbound = [way.row for way in ways if way.row.to_scene_id == way.to_scene_id]
+        closed = await closed_exits(self.db, self.state, inbound, self.manager.adventure)
+        if len(closed) < len(ways):
+            return None
+        event.new_scene_id = event.exit_label = event.scene_label = None
+        self._revoke_turn_rewards(event)
+        return next(iter(closed.values())).text
+
+    @staticmethod
+    def _is_passable(event: GameEvent, way: SceneExit) -> bool:
+        update = next((up for up in event.updated_exits or [] if way.matches(up)), None)
+        return not (way.row.is_locked if update is None else update.is_locked)
+
     async def _enforce_exit_unlock_guardrails(self, event: GameEvent, user_msg: str) -> list[str]:
-        """Blocks traversal/unlock of locked exits whose code, key item, rule or guard is not satisfied."""
+        """Blocks ways whose lock requirements are not met or that are closed right now."""
         lowered = (user_msg or "").strip().lower()
         if not lowered:
             return []
         reasons: list[str] = []
-        for scene_exit in await self._scene_exits():
+        scene_exits = await self._scene_exits()
+        for scene_exit in scene_exits:
             reason = await self._guard_exit(event, lowered, scene_exit)
             if reason is not None:
                 reasons.append(reason)
+        closed = await self._guard_closed_way(event, scene_exits)
+        if closed is not None:
+            reasons.append(closed)
         return reasons

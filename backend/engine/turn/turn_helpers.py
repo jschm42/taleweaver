@@ -7,6 +7,7 @@ from typing import Any, Protocol
 
 from sqlalchemy.orm.attributes import flag_modified
 
+from backend.engine.rules.exit_access import closed_note
 from backend.engine.rules.rule_engine import AdventureGeneratorToolIntent, GameEvent
 from backend.engine.rules.world_memories import world_memories_prompt_block
 from backend.engine.turn.gm_context import chapter_scoped
@@ -169,6 +170,7 @@ class TurnProgressionBuilder:
                     "to_scene_id": ex.to_scene_id,
                     "label": ex.label,
                     "is_locked": ex.is_locked,
+                    **({"closed": note} if (note := closed_note(ex)) else {}),
                     "code_to_unlock": getattr(ex, "code_to_unlock", None),
                     "item_to_unlock": getattr(ex, "item_to_unlock", None),
                     "rule_to_unlock": getattr(ex, "rule_to_unlock", None),

@@ -54,6 +54,9 @@ mechanics.
   minutes than others. The clock in the action bar shows the current time.
 - In some adventures characters have a daily routine: they work, eat and sleep in different
   places. If someone is not there, come back at another hour or ask a person who knows them.
+- Shops and gates can have opening hours. A closed exit says **Closed** on its tile, with the time
+  it opens when that is known. Come back then; you can always leave a place that has closed.
+  Fast travel does not lead through closed exits.
 - NPCs remember what you did. The **Memories** page collects what the world knows about you.
 - Companions travel with you, carry items, fight at your side and follow simple orders.
 - Checkpoints are saved along the way; **Log** lets you return to an earlier milestone.

@@ -54,9 +54,11 @@ def test_turn_content_flags_come_from_the_adventure_and_the_world() -> None:
             SimpleNamespace(entity_type="NPC", metadata_json={"memory_slots": 1}),
             SimpleNamespace(entity_type="OBJECT", metadata_json={"memory_slots": 3}),
         ],
+        all_exits=[SimpleNamespace(access={"open_hours": [["08:00", "18:00"]]})],
     )
 
     flags = _feature_content_flags(adventure, world)
 
     assert flags["audio"] and flags["fast_travel"] and flags["npc_memory"]
+    assert flags["exit_access"] is True
     assert flags["cutscenes"] is False

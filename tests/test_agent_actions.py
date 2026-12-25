@@ -165,7 +165,8 @@ async def test_regular_actions_pass_through(auth_client, setup_test_db):
 async def test_exit_list_tells_agent_how_to_move_and_unlock(auth_client, setup_test_db):
     game_id = await _seed_world(auth_client)
     async with TestSessionLocal() as db:
-        text = format_exits_for_agent(await load_scene_exits(db, game_id, "START"))
+        manager = await _manager(db, game_id)
+        text = format_exits_for_agent(await load_scene_exits(db, game_id, "START", manager.state))
 
     assert "Oak Door -> leads to Old Library [OPEN] -> `/go Oak Door`" in text
     assert "Iron Gate -> leads to Overgrown Garden [LOCKED" in text

@@ -40,6 +40,17 @@ def are_routines_enabled(adventure: Any) -> bool:
     return OFF not in (feature_state(features, "npc_routines"), feature_state(features, "clock"))
 
 
+def is_exit_access_enabled(adventure: Any) -> bool:
+    """Exits can be closed unless the module is switched off (an adventure with content)."""
+    return feature_state(getattr(adventure, "features", None), "exit_access") != OFF
+
+
+def are_opening_hours_enabled(adventure: Any) -> bool:
+    """Hours need the running clock; "NPC present" works without it."""
+    clock_off = feature_state(getattr(adventure, "features", None), "clock") == OFF
+    return is_clock_enabled(adventure) and not clock_off
+
+
 def rule_mode(adventure: Any) -> str:
     """Normalized rule mode: ``rpg``, ``story`` or ``chat``."""
     raw = str(getattr(adventure, "rule_enforcement_mode", "") or "").strip().lower()

@@ -29,7 +29,9 @@ from backend.engine.agent.agent_item_actions import (
 )
 from backend.engine.agent.agent_travel import TRAVEL_COMMAND, travel
 from backend.engine.agent.agent_world_view import CONTAINER_TYPES, lock_hint
+from backend.engine.interaction.exit_access_flow import mark_closed_exits
 from backend.engine.interaction.session_exits import resolve_session_exit
+from backend.engine.rules.exit_access import closed_note
 from backend.engine.turn.turn_context_helpers import orient_exits
 from backend.engine.world.exit_labels import exit_display_name
 from backend.models.avatar import Avatar
@@ -55,7 +57,9 @@ def _norm(value: Any) -> str:
     return " ".join(str(value or "").lower().split())
 
 
-async def load_scene_exits(db: Any, game_id: str, scene_id: str | None) -> list[SceneExit]:
+async def load_scene_exits(
+    db: Any, game_id: str, scene_id: str | None, state: Any
+) -> list[SceneExit]:
     """Exits leading out of the current scene, oriented, with their destination labels."""
     if not scene_id:
         return []
@@ -74,6 +78,7 @@ async def load_scene_exits(db: Any, game_id: str, scene_id: str | None) -> list[
     scene_res = await db.execute(select(WorldScene).where(WorldScene.session_id == game_id))
     labels = {s.id.lower(): s.label or s.id for s in scene_res.scalars().all()}
     exits = orient_exits(list(exit_res.scalars().all()), scene_id)
+    await mark_closed_exits(db, state, exits, scene_id)
     return [
         SceneExit(exit=e, target_label=labels.get(str(e.to_scene_id).lower(), e.to_scene_id))
         for e in exits
@@ -90,6 +95,9 @@ def format_exits_for_agent(scene_exits: list[SceneExit]) -> str:
         ex = scene_exit.exit
         label = exit_display_name(ex.label, scene_exit.target_label)
         route = f"- {label} -> leads to {scene_exit.target_label}"
+        if note := closed_note(ex):
+            lines.append(f"{route} [{note.upper()}]")
+            continue
         if not ex.is_locked:
             lines.append(f"{route} [OPEN] -> `/go {label}`")
             continue
@@ -152,7 +160,7 @@ async def _inventory_item_id(manager: Any, item_name: str) -> str | None:
 
 async def _go(manager: Any, ref: str) -> AgentActionOutcome:
     scene_exits = await load_scene_exits(
-        manager.db, manager.game_id, manager.state.current_scene_id
+        manager.db, manager.game_id, manager.state.current_scene_id, manager.state
     )
     scene_exit = _match_exit(scene_exits, ref)
     if not scene_exit:
@@ -169,6 +177,9 @@ async def _go(manager: Any, ref: str) -> AgentActionOutcome:
         name = exit_display_name(ex.label, scene_exit.target_label)
         hint = lock_hint(name, ex.code_to_unlock, ex.item_to_unlock)
         return AgentActionOutcome(message=f"{name} is locked. {reason} {hint}")
+    if note := closed_note(ex):
+        name = exit_display_name(ex.label, scene_exit.target_label)
+        return AgentActionOutcome(message=f"{name} is {note}. Come back later or go elsewhere.")
     return AgentActionOutcome(turn_command=f"/traverse_exit {ex.id}")
 
 
@@ -230,7 +241,7 @@ async def _unlock(manager: Any, args: str) -> AgentActionOutcome:
             return AgentActionOutcome(message=f"You are not carrying '{item_name}'.")
 
     scene_exits = await load_scene_exits(
-        manager.db, manager.game_id, manager.state.current_scene_id
+        manager.db, manager.game_id, manager.state.current_scene_id, manager.state
     )
     scene_exit = _match_exit(scene_exits, target)
     container = None if scene_exit else await _match_container(manager, target)

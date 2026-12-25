@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ExitAccessFields from '@/components/editor/ExitAccessFields.vue'
+import { accessForm, accessPayload } from '@/components/editor/exitAccessTypes'
 import ExitTravelFields from '@/components/editor/ExitTravelFields.vue'
 import { ref, watch, computed } from 'vue'
 import {
@@ -48,6 +50,7 @@ const exitEditForm = ref({
   item_to_unlock: '',
   rule_to_unlock: '',
   dynamic_zone: null as DynamicZoneForm | null,
+  access: accessForm(null),
 })
 
 watch(
@@ -66,6 +69,7 @@ watch(
         item_to_unlock: '',
         rule_to_unlock: '',
         dynamic_zone: null,
+        access: accessForm(null),
       }
       return
     }
@@ -81,6 +85,7 @@ watch(
       item_to_unlock: String(exitData.item_to_unlock || ''),
       rule_to_unlock: String(exitData.rule_to_unlock || ''),
       dynamic_zone: exitData.dynamic_zone ? { ...exitData.dynamic_zone } : null,
+      access: accessForm(exitData.access),
     }
   },
   { immediate: true }
@@ -95,6 +100,16 @@ const itemReferenceOptions = computed(() => {
       name: option.name || option.id || '',
     }))
 })
+
+const npcReferenceOptions = computed(() =>
+  (props.referenceOptions || []).filter((option) => String(option.type || '').toUpperCase() === 'NPC'),
+)
+
+function sceneName(sceneId: unknown): string {
+  const id = String(sceneId || '')
+  const scene = (props.referenceOptions || []).find((option) => option.type === 'SCENE' && option.id === id)
+  return scene?.name || id
+}
 
 const hasGate = computed(() => {
   return Boolean(
@@ -140,6 +155,7 @@ async function saveRouteExit() {
     companions_allowed: exitEditForm.value.companions_allowed,
     travel_minutes: exitEditForm.value.travel_minutes ?? 0,
     travel_label: exitEditForm.value.travel_label.trim(),
+    access: accessPayload(exitEditForm.value.access),
     code_to_unlock: rawCode,
     item_to_unlock: rawItem,
     rule_to_unlock: rawRule,
@@ -315,6 +331,13 @@ async function saveRouteExit() {
         </div>
         <input v-model="exitEditForm.rule_to_unlock" maxlength="500" class="w-full bg-slate-950 border border-white/10 rounded px-2 py-1 text-sm text-white focus:border-emerald-500 outline-none" placeholder="e.g. Protagonist defeats NPC_2" />
       </label>
+
+      <ExitAccessFields
+        v-model="exitEditForm.access"
+        :npc-options="npcReferenceOptions"
+        :from-label="sceneName(routeExitDetails?.from_scene_id)"
+        :to-label="sceneName(routeExitDetails?.to_scene_id)"
+      />
     </template>
 
     <DynamicZoneFields v-else v-model="exitEditForm.dynamic_zone" />

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.adventures.chat_history import HistoryPage, load_history_page
 from backend.core.config import settings
+from backend.engine.interaction.exit_access_flow import mark_closed_edges
 from backend.engine.interaction.map_engine import MapEngine, load_map_exits
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.turn.out_of_turn_progress import (
@@ -83,6 +84,7 @@ async def build_session_map(db: AsyncSession, state: SessionState) -> dict[str, 
     map_dict = MapEngine.augment_map_data(
         map_dict, exits, state.current_scene_id, state.exit_states
     )
+    await mark_closed_edges(db, state, exits, map_dict)
     from backend.engine.interaction.session_map_sections import attach_map_sections
 
     return await attach_map_sections(

@@ -11,12 +11,15 @@ visited places for the ``/travel`` command (``engine/interaction/route_finder.py
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from sqlalchemy import select
 
+from backend.engine.interaction.exit_access_flow import closed_exits
 from backend.engine.interaction.route_finder import cheapest_route
+from backend.engine.rules.exit_access import ClosedExit
 from backend.engine.rules.travel_time import format_duration, travel_minutes_of
 from backend.engine.world.exit_labels import exit_display_name
 from backend.models.world_entity import WorldExit, WorldScene
@@ -36,6 +39,8 @@ class MapExit:
     locked: bool
     travel_minutes: int = 0
     companions_allowed: bool = True
+    # Opening hours: the note of a closed exit; ``locked`` is true then as well.
+    closed: str = ""
 
 
 @dataclass
@@ -74,7 +79,11 @@ def _visited_ids(world_map: Optional[WorldMap], current: str) -> list[str]:
 
 
 def build_known_map(
-    current: str, visited: list[str], exit_rows: list[WorldExit], labels: dict[str, str]
+    current: str,
+    visited: list[str],
+    exit_rows: list[WorldExit],
+    labels: dict[str, str],
+    closed: Mapping[str, ClosedExit] | None = None,
 ) -> KnownMap:
     """The known graph: every visible exit that leaves a visited place."""
     known = KnownMap(current=current, visited=visited, labels=labels)
@@ -84,15 +93,18 @@ def build_known_map(
             if target is None or getattr(exit_row, "is_hidden", False):
                 continue
             name = exit_display_name(exit_row.label, labels.get(target, target))
+            entry = (closed or {}).get(str(exit_row.id))
+            note = entry.note if entry and scene_id == exit_row.from_scene_id else ""
             known.exits.setdefault(scene_id, []).append(
                 MapExit(
                     str(exit_row.id),
                     scene_id,
                     target,
                     name,
-                    bool(exit_row.is_locked),
+                    bool(exit_row.is_locked) or bool(note),
                     travel_minutes_of(exit_row),
                     getattr(exit_row, "companions_allowed", True) is not False,
+                    note,
                 )
             )
     return known
@@ -106,12 +118,14 @@ async def load_known_map(db: Any, game_id: str, state: Any) -> KnownMap:
     scene_res = await db.execute(select(WorldScene).where(WorldScene.session_id == game_id))
     labels = {s.id: s.label or s.id for s in scene_res.scalars().all()}
     visited = _visited_ids(map_res.scalars().first(), current)
-    return build_known_map(current, visited, list(exit_res.scalars().all()), labels)
+    exits = list(exit_res.scalars().all())
+    closed = await closed_exits(db, state, exits)
+    return build_known_map(current, visited, exits, labels, closed)
 
 
 def _exit_line(known: KnownMap, map_exit: MapExit) -> str:
     target = known.label(map_exit.target) if known.is_visited(map_exit.target) else UNEXPLORED
-    status = "LOCKED" if map_exit.locked else "OPEN"
+    status = map_exit.closed.upper() or ("LOCKED" if map_exit.locked else "OPEN")
     journey = (
         f", {format_duration(map_exit.travel_minutes)} journey" if map_exit.travel_minutes else ""
     )

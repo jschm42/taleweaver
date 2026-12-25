@@ -233,6 +233,7 @@ Connections and passageways between scenes.
 | `companions_allowed` | `boolean` | Optional, default `true`. `false` makes a solo passage: the protagonist's active companion stays behind when the exit is used. *(since 1.4.0)* |
 | `travel_minutes` | `integer` \| `null` | Optional travel duration in internal ticks (minutes in `calendar`/`relative`; also reads `travel_ticks` as a manifest alias). Using the exit advances the clock by this time instead of the narration tick, uncapped by `max_time_per_turn`; a paused clock stays put. `null`/`0`: no travel time. *(since 1.5.0)* |
 | `travel_label` | `string` \| `null` | Optional description of the journey (max 100 chars), shown as "The journey (two days by ship) takes 2 d." *(since 1.5.0)* |
+| `access` | `object \| null` | Optional [opening hours](exit_opening_hours.md), independent of `is_locked`: `{"open_hours": [["08:00", "18:00"]], "days": ["MON"], "requires_npc_present": "NPC_ID", "closed_text": string}`. Up to 4 spans; `days` empty or missing = every day; needs `open_hours` or `requires_npc_present`. Applies from `from_scene_id` to `to_scene_id` only; a carried `item_to_unlock` opens it. |
 | `code_to_unlock` | `string \| null` | Code/word required to unlock (case-insensitive in gameplay). |
 | `item_to_unlock` | `string \| null` | Key item ID required in player inventory to open the exit. |
 | `rule_to_unlock` | `string \| null` | Special rule or puzzle description required for unlocking. |

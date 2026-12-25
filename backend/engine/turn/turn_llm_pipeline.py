@@ -15,12 +15,18 @@ from backend.engine.conversations.relations import relations_prompt_block
 from backend.engine.features.content import flags_from_models
 from backend.engine.features.rules import are_routines_enabled, disabled_feature_ids
 from backend.engine.features.settings import disabled_pass1_fields, feature_enabled
+from backend.engine.interaction.exit_access_flow import mark_closed_exits
 from backend.engine.interaction.llm_intents import MechanicsIntent, mechanics_intent_for
 from backend.engine.party.party_prompt import companion_prompt_block
 from backend.engine.rules.ability_prompt import ABILITY_SHORT, mechanics_detail
 from backend.engine.rules.container_contents import contained_item_ids
 from backend.engine.rules.crafting_recipes import is_recipe
-from backend.engine.rules.game_clock import get_elapsed_ticks, gm_time_allowed, read_clock
+from backend.engine.rules.game_clock import (
+    get_elapsed_ticks,
+    gm_time_allowed,
+    read_clock,
+    session_moment,
+)
 from backend.engine.rules.npc_memory import npc_memory_prompt_block
 from backend.engine.rules.npc_routine_prompt import routines_prompt_block
 from backend.engine.rules.npc_routines import routine_of
@@ -36,7 +42,7 @@ from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.memory_manager import MemoryManager
 from backend.engine.time.adapter import gm_time_scale_note
 from backend.engine.turn.gm_context import build_gm_static_context
-from backend.engine.turn.npc_routine_flow import follows_routine, session_moment
+from backend.engine.turn.npc_routine_flow import follows_routine
 from backend.engine.turn.turn_context_helpers import (
     TECHNICAL_TURN_INSTRUCTION,
     apply_entity_overrides,
@@ -103,7 +109,7 @@ class _WorldSnapshot:
 
 def _feature_content_flags(adventure: Any, world: _WorldSnapshot) -> dict[str, bool]:
     """Which feature modules have content in this adventure (the input of ``auto``)."""
-    return flags_from_models(adventure, world.all_scenes, world.all_entities)
+    return flags_from_models(adventure, world.all_scenes, world.all_entities, world.all_exits)
 
 
 class TurnLlmContextBuilder:
@@ -155,10 +161,14 @@ class TurnLlmContextBuilder:
 
         all_entities = list(ent_res.scalars().all())
         apply_entity_overrides(all_entities, self.manager.state.entity_states or {})
+        exits = orient_exits(list(exit_res.scalars().all()), current_scene_id)
+        await mark_closed_exits(
+            db, self.manager.state, exits, current_scene_id, self.manager.adventure
+        )
         return _WorldSnapshot(
             current_scene=scene_res.scalars().first(),
             all_entities=all_entities,
-            exits=orient_exits(list(exit_res.scalars().all()), current_scene_id),
+            exits=exits,
             all_scenes=list(scenes_res.scalars().all()),
             all_exits=list(all_exits_res.scalars().all()),
         )

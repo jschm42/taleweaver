@@ -10,6 +10,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from backend.core import prompts
 from backend.core.llm_router import GameMasterLLM
+from backend.engine.interaction.exit_access_flow import closed_exits
 from backend.models.chat import ChatMessage
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 
@@ -186,7 +187,11 @@ class TurnSuggestionsManager:
                 WorldExit.from_scene_id == self.manager.state.current_scene_id,
             )
         )
-        unlocked_exits = [ex.label for ex in exits_res.scalars().all() if not ex.is_locked]
+        exits = list(exits_res.scalars().all())
+        closed = await closed_exits(
+            self.manager.db, self.manager.state, exits, self.manager.adventure
+        )
+        unlocked_exits = [ex.label for ex in exits if not ex.is_locked and ex.id not in closed]
 
         inventory_items = [
             str(item.get("name") or item.get("id") or "").strip()

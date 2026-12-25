@@ -42,6 +42,7 @@ from backend.engine.cutscenes.queue import (
 from backend.engine.party.party_ops import apply_party_ops
 from backend.engine.party.party_start import seed_starting_party, sync_starting_party_rows
 from backend.engine.party.party_state import PARTY_KEY
+from backend.engine.rules.exit_access import apply_exit_access_ops
 from backend.engine.rules.fast_travel import TRAVEL_KEY, apply_travel_ops, unlock_on_visit
 from backend.engine.rules.game_clock import apply_changeset_clock, clock_view
 from backend.engine.rules.npc_memory import NPC_MEMORY_STATE_KEY, apply_npc_memory_ops
@@ -273,6 +274,7 @@ def _run_init_scripts(
     apply_npc_memory_ops(entity_states, changes.npc_memory_ops)
     apply_conversation_ops(entity_states, changes.conversation_ops)
     apply_routine_ops(entity_states, changes.routine_ops)
+    apply_exit_access_ops(entity_states, changes.exit_access_ops)
     apply_travel_ops(entity_states, changes.travel_ops)
     store_skip_narration(entity_states, changes.skip_narration)
     apply_cutscene_ops(entity_states, changes.cutscene_ops)

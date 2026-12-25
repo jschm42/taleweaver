@@ -468,6 +468,27 @@ stay_while_engaged: yes
 
 Mara is in the bakery until two, in the tavern in the evening and at home the rest of the time. Whoever stands in the bakery at 14:00 sees her take off the apron and go; whoever is talking to her keeps her there (`stay_while_engaged`). Someone who knows Mara can tell the hero where she usually is at this hour. Give her own scene (`in`) to the hours without a line, and put `routines_paused: yes` on a chapter in which everybody has to stay put. See [NPC daily routines](world-builder-syntax.md#npc-daily-routines).
 
+### A shop with opening hours
+
+```text
+[Scene: MARKET] The Market Square
+[Scene: SHOP] The Curio Shop
+[Scene: ATTIC] The Attic
+
+[NPC: ODO] Odo the Dealer
+in: ATTIC
+routine: 09:00-18:00 = SHOP | dusting the shelves
+
+[Exit: MARKET <-> SHOP] a door with a brass bell
+open_hours: 09:00-18:00
+open_with: ODO
+closed_text: The blinds are drawn.
+
+[Exit: SHOP <-> ATTIC] a creaking stair
+```
+
+The shop opens at nine. Before that the player reads "The blinds are drawn. It opens at 09:00." and can come back later or wait. If Odo is lured away, the shop is closed as well (`open_with`). Whoever is still inside in the evening can always leave. For a night with an exception use `tw.exits.set_access('MARKET', 'SHOP', 'open')`. Mention the hours somewhere in the world, and never let the only way forward depend on an hour nobody knows. See [Opening hours](world-builder-syntax.md#opening-hours).
+
 ### Two guards the hero can overhear
 
 ```text

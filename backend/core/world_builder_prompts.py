@@ -118,7 +118,8 @@ CREATING NPCS AND OBJECTS
   facts the character remembers about the protagonist; only for recurring characters), and
   for relations, chatty and conversation_topics (NPCs talking with each other), and for routine
   (list of daily time windows {from, to, scene_id, days, position, activity, outfit}; needs the
-  adventure's clock) with stay_while_engaged.
+  adventure's clock) with stay_while_engaged. Exits take access
+  ({open_hours, days, requires_npc_present, closed_text}) for shops and gates with opening hours.
 - new_object may also set: item_type (DEFAULT, CONSUMABLE, READABLE, WEARABLE, WEAPON or
   CONTAINER; default DEFAULT), is_portable, appearance (max 300 chars), is_hidden,
   reveal_rule. SWITCH, CONTAINER_SWITCH and CONSTRUCTABLE items cannot be created here.
