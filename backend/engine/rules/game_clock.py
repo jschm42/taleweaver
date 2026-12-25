@@ -119,6 +119,11 @@ def session_moment(state: Any, adventure: Any) -> Optional[DayMoment]:
     )
 
 
+def session_time_config(state: Any, adventure: Any) -> dict[str, Any]:
+    """The time settings the session plays with (its own copy, else the adventure's)."""
+    return _time_config_of(state, adventure)
+
+
 def default_ticks_per_turn(adventure: Any) -> int:
     """Ticks advanced per narration turn: ``ticks_per_turn`` -> ``time_per_turn`` -> default 5."""
     time_config = _adventure_value(adventure, "time_config")

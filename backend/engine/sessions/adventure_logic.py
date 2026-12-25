@@ -18,6 +18,7 @@ from backend.engine.sessions.asset_url_healing import (
     heal_template_avatar_profile_image,
     resolve_existing_data_asset_url,
 )
+from backend.engine.sessions.scene_images import SceneImagePicker, load_scene_image_picker
 from backend.engine.sessions.sequence_progress import evaluate_sequence_progress
 from backend.engine.sessions.session_adventure import (
     SESSION_MANIFEST_SNAPSHOT_KEY,
@@ -222,7 +223,10 @@ class AdventureLogic:
     async def resolve_scene_image(
         db: AsyncSession, state: SessionState, scene_id: str
     ) -> Optional[str]:
-        """Resolves the image for a scene: session override, then the session's scene copy."""
+        """Resolves the image for a scene: session override, then the session's scene copy.
+
+        A scene with images for other times of the day shows the one that fits the clock.
+        """
         # 1. Try session override (e.g. generated image)
         img = AdventureLogic.resolve_existing_data_asset_url(
             AdventureLogic.resolve_session_asset(state, scene_id)
@@ -232,7 +236,7 @@ class AdventureLogic:
 
         # 2. The session's own scene copy; the template row only for sessions without copies.
         res = await db.execute(
-            select(WorldScene.image_url)
+            select(WorldScene.image_url, WorldScene.image_variants)
             .where(
                 WorldScene.id == scene_id,
                 or_(
@@ -245,7 +249,13 @@ class AdventureLogic:
             )
             .order_by(WorldScene.session_id.is_(None))
         )
-        return AdventureLogic.resolve_existing_data_asset_url(res.scalars().first())
+        row = res.first()
+        if row is None:
+            return None
+        picker = await load_scene_image_picker(db, state)
+        return AdventureLogic.resolve_existing_data_asset_url(
+            picker.url(scene_id, row.image_url, row.image_variants)
+        )
 
     @staticmethod
     def resolve_start_datetime(
@@ -501,8 +511,13 @@ class AdventureLogic:
 
     @staticmethod
     async def get_all_scene_metadata(
-        db: AsyncSession, template_id: Optional[str], session_id: Optional[str] = None
+        db: AsyncSession,
+        template_id: Optional[str],
+        session_id: Optional[str] = None,
+        images: Optional[SceneImagePicker] = None,
     ) -> dict:
+        """Scene data by id; ``images`` picks each image for the session's time of day."""
+        picker = images or SceneImagePicker()
         if session_id:
             scene_res = await db.execute(
                 select(WorldScene).where(WorldScene.session_id == session_id)
@@ -524,7 +539,9 @@ class AdventureLogic:
                 "id": s.id,
                 "label": s.label,
                 "description": s.description or "",
-                "image_url": AdventureLogic.resolve_existing_data_asset_url(s.image_url),
+                "image_url": AdventureLogic.resolve_existing_data_asset_url(
+                    picker.url(s.id, s.image_url, s.image_variants)
+                ),
                 "decorative_objects": [
                     str(d) for d in (s.decorative_objects or []) if isinstance(d, (str, int, float))
                 ],

@@ -22,6 +22,7 @@ from backend.engine.characters.transfer import export_hero_section
 from backend.engine.conversations.settings import normalize_conversation_settings
 from backend.engine.cutscenes.transfer import localized_cutscenes
 from backend.engine.features.settings import normalize_features
+from backend.engine.rules.scene_image_variants import map_variants
 from backend.engine.rules.status_effects import (
     CONSUMABLE_STATUS_FIELDS,
     CONSUMABLE_STATUS_LIST_FIELDS,
@@ -600,6 +601,11 @@ def _localize_manifest_images(
     for record in [*manifest["scenes"], *manifest["npcs"], *manifest["objects"]]:
         record["image_url"] = _localize_asset_path(
             record.get("image_url"), adventure_dir, asset_mapping
+        )
+    for scene in manifest["scenes"]:
+        scene["image_variants"] = map_variants(
+            scene.get("image_variants"),
+            lambda url: _localize_asset_path(url, adventure_dir, asset_mapping),
         )
     # The audio library's files travel as assets/ files too.
     for track in adventure.get("audio_tracks") or []:

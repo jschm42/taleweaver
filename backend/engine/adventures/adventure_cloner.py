@@ -26,6 +26,7 @@ from backend.engine.conversations.settings import normalize_conversation_setting
 from backend.engine.cutscenes.transfer import cloned_cutscenes
 from backend.engine.features.settings import normalize_features
 from backend.engine.media.media_engine import MediaEngine
+from backend.engine.rules.scene_image_variants import map_variants
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
@@ -168,6 +169,10 @@ def clone_manifest_data(
         for item in items:
             if isinstance(item, dict) and "image_url" in item:
                 item["image_url"] = rewrite_asset_url(item.get("image_url"), old_id, new_id)
+            if isinstance(item, dict) and item.get("image_variants"):
+                item["image_variants"] = map_variants(
+                    item["image_variants"], lambda url: rewrite_asset_url(url, old_id, new_id)
+                )
 
     return manifest
 
@@ -311,6 +316,9 @@ async def _clone_scenes(db: AsyncSession, old_id: str, new_id: str) -> None:
             label=s.label,
             description=s.description,
             image_url=rewrite_asset_url(s.image_url, old_id, new_id),
+            image_variants=map_variants(
+                s.image_variants, lambda url: rewrite_asset_url(url, old_id, new_id)
+            ),
             decorative_objects=(deepcopy(s.decorative_objects) if s.decorative_objects else None),
             on_enter_scene_script=s.on_enter_scene_script,
             on_enter_scene_text=s.on_enter_scene_text,

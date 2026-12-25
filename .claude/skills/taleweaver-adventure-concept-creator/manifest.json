@@ -11,18 +11,18 @@
     },
     {
       "path": "docs/scripting-enginge.md",
-      "sha256": "376679348ba45c07011633b5ada99dd7b982b6f6f62049d0541a096d9f73c36f",
-      "size": 150757
+      "sha256": "a6f8806c114dec5de946b0c629496a3bf0b04fa384e5b1f523248890799c7649",
+      "size": 151165
     },
     {
       "path": "docs/scripting_engine.md",
-      "sha256": "376679348ba45c07011633b5ada99dd7b982b6f6f62049d0541a096d9f73c36f",
-      "size": 150757
+      "sha256": "a6f8806c114dec5de946b0c629496a3bf0b04fa384e5b1f523248890799c7649",
+      "size": 151165
     },
     {
       "path": "docs/specs/adventure_format.md",
-      "sha256": "c2c885cd15c2a6ab6be07ed900d9d7ab75c3901e1a56c105fef203329f0309d8",
-      "size": 56871
+      "sha256": "5537a1dfcf8296df7690df564df0caeb24ac5cf736bafe3d2dd4f597e3b748a4",
+      "size": 57365
     },
     {
       "path": "docs/world-builder-blueprint-manual.md",

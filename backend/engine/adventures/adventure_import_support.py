@@ -19,6 +19,7 @@ from backend.core.adventure_format import validate_manifest_version
 from backend.core.auth import get_password_hash
 from backend.core.config import settings
 from backend.core.global_settings import apply_global_settings
+from backend.engine.rules.scene_image_variants import map_variants
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User
 
@@ -146,6 +147,17 @@ def collect_existing_image_urls(
         if record.get("image_url") in existing_images_mapping:
             image_urls[record["id"]] = existing_images_mapping[record["image_url"]]
     return image_urls
+
+
+def resolve_scene_variants(
+    scenes: list[dict[str, Any]], existing_images_mapping: dict[str, str]
+) -> None:
+    """Points the scenes' dawn/dusk/night images at the extracted files, in place."""
+    for scene in scenes:
+        if scene.get("image_variants"):
+            scene["image_variants"] = map_variants(
+                scene["image_variants"], lambda url: existing_images_mapping.get(url, url)
+            )
 
 
 def fill_start_scene_ids(

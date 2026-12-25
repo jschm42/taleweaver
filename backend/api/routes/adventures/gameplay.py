@@ -77,6 +77,7 @@ from backend.engine.scripting.llm_proxy import LlmAsker
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.audio_snapshot import build_audio_snapshot
 from backend.engine.sessions.scene_entry import enter_scene
+from backend.engine.sessions.scene_images import load_scene_image_picker
 from backend.engine.sessions.session_adventure import load_session_adventure
 from backend.engine.turn.script_llm import make_script_llm_asker
 from backend.engine.turn.turn_manager import (
@@ -201,7 +202,10 @@ async def get_chat_history(
         combat=None if input_locked else AdventureLogic.get_combat_snapshot(state),
         map_data=map_dict,
         nodes=await AdventureLogic.get_all_scene_metadata(
-            db, state.template_id, session_id=state.session_id
+            db,
+            state.template_id,
+            session_id=state.session_id,
+            images=await load_scene_image_picker(db, state),
         ),
         entities=entities,
         npc_metadata=await AdventureLogic.get_npc_metadata(

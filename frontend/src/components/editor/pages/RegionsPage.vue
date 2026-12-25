@@ -22,6 +22,7 @@ import {
   type RegionPlan,
   type WorldSection,
 } from '@/services/sectionService'
+import type { SceneImageVariants } from '@/services/sceneVariantService'
 import PageHeader from '@/components/workbench/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCard from '@/components/ui/UiCard.vue'
@@ -29,6 +30,7 @@ import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiSaveBar from '@/components/ui/UiSaveBar.vue'
 import RegionForm from '@/components/editor/regions/RegionForm.vue'
 import RegionFurnishControl from '@/components/editor/regions/RegionFurnishControl.vue'
+import RegionNightImages from '@/components/editor/regions/RegionNightImages.vue'
 import RegionGenerateControls from '@/components/editor/regions/RegionGenerateControls.vue'
 import RegionDiscardControl from '@/components/editor/regions/RegionDiscardControl.vue'
 import RegionGenerationNotes from '@/components/editor/regions/RegionGenerationNotes.vue'
@@ -61,7 +63,7 @@ const assigning = ref(false)
 const mapLayout = computed(() => layoutOf(editor.debugData?.adventure))
 
 const sections = computed(() => draft.value.sections)
-const scenes = computed(() => (editor.editorScenes || []) as { id: string; label?: string; name?: string; section_id?: string | null; image_url?: string | null; decorative_objects?: string[] | null }[])
+const scenes = computed(() => (editor.editorScenes || []) as { id: string; label?: string; name?: string; section_id?: string | null; image_url?: string | null; image_variants?: SceneImageVariants | null; decorative_objects?: string[] | null }[])
 const selected = computed(() => sections.value.find((s) => s.id === selectedId.value) || null)
 const links = computed(() => regionLinks(sections.value, scenes.value, editor.debugData?.exits || []))
 const counts = computed(() => Object.fromEntries(sections.value.map((s) => [s.id, sceneCount(scenes.value, s.id)])))
@@ -72,7 +74,7 @@ const sceneOptions = computed(() =>
 const selectedScenes = computed(() =>
   scenes.value
     .filter((s) => selected.value && s.section_id === selected.value.id)
-    .map((s) => ({ id: s.id, label: s.label || s.name || s.id, imageUrl: s.image_url, decorations: s.decorative_objects || [] })),
+    .map((s) => ({ id: s.id, label: s.label || s.name || s.id, imageUrl: s.image_url, variants: s.image_variants, decorations: s.decorative_objects || [] })),
 )
 // Polling runs via useRegionBuildPoll above.
 
@@ -223,6 +225,13 @@ async function applyAssignment(added: string[]): Promise<void> {
           <RegionFurnishControl
             v-if="selectedScenes.length"
             :key="`furnish-${selected.id}`"
+            :adventure-id="editor.adventureId"
+            :scenes="selectedScenes"
+            @refresh="editor.fetchDebugInfo"
+          />
+          <RegionNightImages
+            v-if="selectedScenes.length"
+            :key="`night-${selected.id}`"
             :adventure-id="editor.adventureId"
             :scenes="selectedScenes"
             @refresh="editor.fetchDebugInfo"

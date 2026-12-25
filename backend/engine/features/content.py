@@ -39,7 +39,10 @@ def flags_from_models(
         "npc_conversations": getattr(adventure, "npc_conversations", None),
         "clock_enabled": getattr(adventure, "clock_enabled", False),
     }
-    scene_views = [{"is_fast_travel_point": s.is_fast_travel_point} for s in scenes]
+    scene_views = [
+        {"is_fast_travel_point": s.is_fast_travel_point, "image_variants": s.image_variants}
+        for s in scenes
+    ]
     npc_views = [
         {"metadata_json": e.metadata_json or {}} for e in entities if e.entity_type == "NPC"
     ]

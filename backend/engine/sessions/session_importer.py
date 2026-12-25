@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.engine.media.image_prompt_context import clean_appearance
 from backend.engine.rules.exit_access import normalize_access
 from backend.engine.rules.item_logic import normalize_equipment_keys
+from backend.engine.rules.scene_image_variants import normalize_variants
 from backend.engine.rules.travel_time import normalize_travel_label, normalize_travel_minutes
 from backend.engine.world.scene_fields import scene_content_from_dict
 from backend.models.adventure_template import AdventureTemplate
@@ -106,6 +107,7 @@ def _add_world_scenes_and_exits(
             template_id=template_id,
             session_id=new_session_id,
             image_url=sc.get("image_url"),
+            image_variants=normalize_variants(sc.get("image_variants")),
         )
         db.add(world_sc)
 

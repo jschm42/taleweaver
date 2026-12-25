@@ -116,8 +116,7 @@ async def _clone_world(
         db.add(ChatMessage(session_id=session_id, role=msg.role, content=msg.content))
 
     for scene in await _session_rows(db, WorldScene, source_id):
-        image = copy_data_asset_to_session(session_id, "scenes", scene.image_url, asset_cache)
-        db.add(clone_scene(scene, session_id, image))
+        db.add(clone_scene(scene, session_id, asset_cache))
 
     for exit_row in await _session_rows(db, WorldExit, source_id):
         db.add(clone_exit(exit_row, session_id))

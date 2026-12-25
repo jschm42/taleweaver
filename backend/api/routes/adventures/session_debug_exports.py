@@ -34,6 +34,7 @@ from backend.core.auth import get_current_user
 from backend.core.config import settings
 from backend.core.database import get_db
 from backend.engine.adventures.entity_bundle import BUNDLE_EXTENSION, EntityBundleError
+from backend.engine.rules.scene_image_variants import normalize_variants
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.session_adventure import load_session_adventure
 from backend.models.avatar import Avatar
@@ -135,10 +136,18 @@ async def _scene_refs(db: AsyncSession, state: SessionState) -> list[ImageRef]:
         if scene.id not in by_id or scene.session_id == state.session_id:
             by_id[scene.id] = scene
     return [
-        ImageRef("scenes", scene.id, scene.label or "", str(scene.image_url))
+        ImageRef("scenes", scene.id, label, url)
         for scene in by_id.values()
-        if scene.image_url
+        for label, url in _scene_images(scene)
     ]
+
+
+def _scene_images(scene: WorldScene) -> list[tuple[str, str]]:
+    """(label, URL) of the day image and the images for other times of the day."""
+    name = scene.label or ""
+    day = [(name, str(scene.image_url))] if scene.image_url else []
+    variants = normalize_variants(scene.image_variants) or {}
+    return day + [(f"{name} ({phase})", url) for phase, url in variants.items()]
 
 
 async def collect_session_images(db: AsyncSession, state: SessionState) -> list[ImageRef]:

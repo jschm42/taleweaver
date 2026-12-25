@@ -29,6 +29,7 @@ from backend.engine.media.image_prompt_context import (
     build_scene_image_prompt,
 )
 from backend.engine.media.media_engine import MediaEngine
+from backend.engine.rules.scene_image_variants import normalize_variants
 from backend.engine.sessions.audio_snapshot import start_missing_tracks
 from backend.engine.turn.script_image import (
     LOCAL_PROVIDERS,
@@ -178,6 +179,15 @@ def inherited_scene_image(
     if str(dyn_cfg.get("scene_image_mode") or "simple") == "inherit" and origin_scene:
         return origin_scene.image_url
     return None
+
+
+def inherited_scene_variants(
+    scene_image: Optional[str], origin_scene: Optional[WorldScene]
+) -> Optional[dict[str, str]]:
+    """A room that shows its origin's image also shows it by the time of day."""
+    if not scene_image or origin_scene is None or scene_image != origin_scene.image_url:
+        return None
+    return normalize_variants(origin_scene.image_variants)
 
 
 def _has_visual_generation_tasks(

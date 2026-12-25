@@ -20,8 +20,7 @@ from backend.engine.characters.presets import find_preset
 from backend.engine.characters.roster import ghost_sheet, load_roster, sheet_to_session_avatar
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.session_assets import copy_data_asset_to_session
-from backend.engine.sessions.session_cloning import clone_entity
-from backend.engine.world.scene_fields import scene_content
+from backend.engine.sessions.session_cloning import clone_entity, clone_scene
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.game_session import GameSession
@@ -112,15 +111,7 @@ async def _copy_world_to_session(
         return
 
     for scene in await _template_rows(db, WorldScene, template_id):
-        image = copy_data_asset_to_session(session_id, "scenes", scene.image_url, asset_cache)
-        db.add(
-            WorldScene(
-                **scene_content(scene),
-                session_id=session_id,
-                template_id=None,
-                image_url=image or scene.image_url,
-            )
-        )
+        db.add(clone_scene(scene, session_id, asset_cache))
 
     for exit_row in await _template_rows(db, WorldExit, template_id):
         db.add(

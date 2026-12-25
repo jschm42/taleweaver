@@ -18,6 +18,7 @@ from backend.engine.manifest_apply.visuals import (
 from backend.engine.media.image_prompt_context import build_scene_image_prompt
 from backend.engine.rules.exit_access import normalize_access
 from backend.engine.rules.fast_travel import normalize_unlock_mode
+from backend.engine.rules.scene_image_variants import map_variants
 from backend.engine.rules.travel_time import normalize_travel_label, normalize_travel_ticks
 from backend.engine.world.dynamic_scene_schemas import normalize_dynamic_zone
 from backend.engine.world.scene_fields import SCENE_SCRIPT_FIELDS
@@ -96,6 +97,12 @@ async def _scene_image(
     return await placeholder_image(ctx, scene["id"], category="SCENE", subdir="scenes")
 
 
+def _scene_variants(ctx: ApplyContext, scene: dict[str, Any]) -> Optional[dict[str, str]]:
+    """The manifest's dawn/dusk/night images, else those the scene had before."""
+    own = map_variants(scene.get("image_variants"), lambda url: None if needs_image(url) else url)
+    return own or ctx.existing_variants.get(scene["id"])
+
+
 def _section_of(ctx: ApplyContext, scene: dict[str, Any]) -> Any:
     """The scene's region: its own built section, else the first built one. A manifest without
     a section list (a merged region) keeps the scene's own section. The manifest entry gets the
@@ -129,6 +136,7 @@ async def persist_scenes(ctx: ApplyContext, scenes: list[dict[str, Any]]) -> Non
                 label=scene.get("name") or scene.get("label") or "Unknown Scene",
                 description=description,
                 image_url=image_url,
+                image_variants=_scene_variants(ctx, scene),
                 decorative_objects=clean_decorative_objects(scene.get("decorative_objects"))
                 or None,
                 dynamic_zone=norm_zone,

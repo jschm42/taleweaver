@@ -18,6 +18,7 @@ catalog lives in `backend/engine/features/catalog.py`:
 | `clock` | Clock & time | `clock_enabled` is true |
 | `npc_routines` | [NPC daily routines](npc_routines.md) (needs the clock) | an NPC with a `routine` |
 | `exit_access` | [Opening hours](exit_opening_hours.md) (hours need the clock, "NPC present" does not) | an exit with `access` |
+| `scene_variants` | [Day and night images](scene_image_variants.md) (the time of day needs the clock) | a scene with `image_variants` |
 
 ## Switch states
 

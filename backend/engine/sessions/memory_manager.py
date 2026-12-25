@@ -200,15 +200,17 @@ class MemoryManager:
         region: str = "",
         status_catalog: Optional[dict[str, dict[str, Any]]] = None,
         ability_detail: str = ABILITY_FULL,
+        day_phase: Optional[str] = None,
     ) -> str:
         """
         Builds the volatile CURRENT STATE block (time, location, NPCs, character sheet).
         It belongs in the latest user message so the system prompt stays cacheable.
         """
+        time_str = MemoryManager.format_game_time(
+            in_game_time, time_system=time_system, time_config=time_config
+        )
         return prompts.GM_STATE_BLOCK_TEMPLATE.format(
-            time_str=MemoryManager.format_game_time(
-                in_game_time, time_system=time_system, time_config=time_config
-            ),
+            time_str=f"{time_str} ({day_phase})" if day_phase else time_str,
             location_context=location_context.build_location_context(
                 current_scene, entities, exits, location_detail_level, region=region
             ),

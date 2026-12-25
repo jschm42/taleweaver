@@ -4,6 +4,8 @@
  * page and the editor's save bar (invalid settings block saving).
  */
 
+import { dayPhasesError, type DayPhase } from './dayPhases.ts'
+
 export type TimeConfig = Record<string, unknown> & {
   start_time?: string
   day_label?: string
@@ -23,6 +25,7 @@ export type TimeConfig = Record<string, unknown> & {
   calendar_pacing_unit?: string
   calendar_max_value?: number | null
   calendar_max_unit?: string
+  day_phases?: Partial<Record<DayPhase, string>> | null
 }
 
 export interface TimeForm {
@@ -94,6 +97,9 @@ function calendarErrors(form: TimeForm, cfg: TimeConfig): Record<string, string>
   if (!cfg.start_time || !/^([01]\d|2[0-3]):([0-5]\d)$/.test(cfg.start_time)) {
     errors.start_time = 'A time from 00:00 to 23:59.'
   }
+
+  const phases = dayPhasesError(cfg.day_phases)
+  if (phases) errors.day_phases = phases
 
   const pacing = pacingValue(form)
   if (!Number.isFinite(pacing) || pacing < 1) errors.pacing = 'At least 1.'

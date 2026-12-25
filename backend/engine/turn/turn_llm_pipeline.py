@@ -40,6 +40,7 @@ from backend.engine.rules.status_effect_presenter import status_effects_prompt_b
 from backend.engine.rules.status_effect_runtime import get_status_catalog
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.memory_manager import MemoryManager
+from backend.engine.sessions.session_day_phase import session_day_phase
 from backend.engine.time.adapter import gm_time_scale_note
 from backend.engine.turn.gm_context import build_gm_static_context
 from backend.engine.turn.npc_routine_flow import follows_routine
@@ -266,6 +267,7 @@ class TurnLlmContextBuilder:
                 getattr(world.current_scene, "section_id", None),
             ),
             "status_catalog": status_catalog,
+            "day_phase": session_day_phase(state, adventure),
         }
         mechanics_state_block = MemoryManager.build_state_block(
             self.manager.avatar,

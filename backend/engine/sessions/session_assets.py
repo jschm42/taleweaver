@@ -12,6 +12,7 @@ from typing import Any, Optional
 
 from backend.core.config import settings
 from backend.engine.rules.item_logic import normalize_equipment_keys
+from backend.engine.rules.scene_image_variants import map_variants
 from backend.models.avatar import Avatar
 from backend.utils.path_security import (
     data_url_to_local_path,
@@ -210,6 +211,15 @@ def copy_data_asset_to_session(
     if copied != normalized_url:
         cache[normalized_url] = copied
     return copied
+
+
+def copy_scene_variants_to_session(
+    session_id: str, variants: Any, cache: dict[str, str]
+) -> Optional[dict[str, str]]:
+    """The scene's images for other times of the day, copied like its day image."""
+    return map_variants(
+        variants, lambda url: copy_data_asset_to_session(session_id, "scenes", url, cache)
+    )
 
 
 def _with_session_image(item: Any, session_id: str, cache: dict[str, str]) -> Any:

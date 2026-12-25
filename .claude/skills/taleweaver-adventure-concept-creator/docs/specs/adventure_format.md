@@ -83,7 +83,7 @@ General configuration, narrative constraints, and gameplay settings.
 | `pacing_minutes` | `number` | Frequency of world background heartbeats / scheduled events. |
 | `clock_enabled` | `boolean` | Whether to track and display in-game time / calendar. |
 | `time_system` | `string` | Clock display mode: `"calendar"`, `"relative"`, `"units"` (legacy 1:1 counter), or `"custom_units"` (atomic ticks mapped to custom primary and sub-units like Hourglasses/Grains). |
-| `time_config` | `object \| null` | Time system configuration. For `"custom_units"`: `ticks_per_unit` (int, default 60), `unit_name`, `unit_name_plural`, `sub_unit_name`, `sub_unit_plural`, `display_mode` (`"mixed"` or `"decimal"`), `ticks_per_turn`, `max_ticks_per_turn`, `initial_ticks`. |
+| `time_config` | `object \| null` | Time system configuration. For `"custom_units"`: `ticks_per_unit` (int, default 60), `unit_name`, `unit_name_plural`, `sub_unit_name`, `sub_unit_plural`, `display_mode` (`"mixed"` or `"decimal"`), `ticks_per_turn`, `max_ticks_per_turn`, `initial_ticks`. For the day clock: `day_label`, `initial_day`, `start_time`, `start_date`, `time_format` and `day_phases` (`{"dawn": "05:00", "day": "07:00", "dusk": "18:00", "night": "20:00"}`, when each part of the day begins). |
 | `ingame_timestamp` | `string` | Formatted starting in-game timestamp (e.g. `"Day 1, 08:00"`). |
 | `selected_tone` | `string` | Narrative tone identifier or description (e.g. `"Dark Fantasy"`, `"Cyberpunk"`). |
 | `audio_tracks` | `array` | Optional audio library: `[{"id", "name", "prompt", "url", "source", "reference_scene_id", "created_at"}]`. `id` is a slug (`A-Z a-z 0-9 _ -`, max 50, accepted on import); IDs set in the editor use upper-case letters, digits and underscores, max 30 (e.g. `CRYPT_THEME`). `url` is an `assets/` path in `.adz` bundles and a `/data/` URL into the adventure's own library folder in the database; anything else (other adventures' files, external URLs, `.adv` uploads without the file) is dropped, leaving a *planned* track that the editor can render from its `prompt`. `source`: `generated`, `uploaded` or `planned`. |
@@ -203,7 +203,8 @@ The physical locations composing the world map.
 | `id` | `string` | Unique uppercase slug (e.g., `"DUNGEON_CELL"`, `"TAVERN_MAIN"`). |
 | `label` | `string` | Human-readable scene name displayed in the UI. |
 | `description` | `string` | Sensory, atmospheric description of the location. |
-| `image_url` | `string` | Path or URL to the background scenery image. |
+| `image_url` | `string` | Path or URL to the background scenery image (the day image when there are variants). |
+| `image_variants` | `object` \| `null` | Optional images for other times of the day: `{"dawn", "dusk", "night"}`, each a path or URL like `image_url`. A missing one shows `image_url`. See [Day and night images](scene_image_variants.md). |
 | `decorative_objects` | `array` | Up to 7 static background details (max 100 chars each). The narration mentions them, the player cannot use them; usable things are `objects`. The narration names at most the first four. |
 | `audio_track_id` | `string` \| `null` | Optional `id` of the `adventure.audio_tracks` entry that plays in this scene. Scenes sharing a track keep it playing across a scene change; without one the audio fades out. |
 | `is_respawn_point` | `boolean` | Optional, default `false`. A revival point: in respawn mode a protagonist who falls to 0 HP wakes up at the last one reached (see [Respawn](#respawn)). *(since 1.4.0)* |

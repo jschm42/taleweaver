@@ -1,3 +1,4 @@
+import type { DayPhase } from '@/utils/dayPhases'
 import { computed, ref, watch, type Ref } from 'vue'
 import type { GameSettings } from '@/services/gameViewService'
 import { authState } from '@/store/auth'
@@ -124,6 +125,7 @@ export function useGameProgressState(options: UseGameProgressStateOptions) {
       date: `${dayLabel} ${currentDay}`,
       dateShort: `${dayLabel} ${currentDay}`,
       time: timeStr,
+      phase: ((sheet.value as any)?.day_phase as DayPhase | undefined) || null,
     }
   })
 
