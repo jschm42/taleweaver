@@ -15,11 +15,22 @@ An open-source, local-first interactive fiction engine combining adaptive AI sto
 ![SQLite](https://img.shields.io/badge/SQLite-local%20data-003b57?logo=sqlite&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-ready-2496ed?logo=docker&logoColor=white)
 
-[Features](#-key-features) · [TaleClash](#-new-taleclash-card--dice-duels) · [Quick Start](#-quick-start) · [Agent Skills](#-create-with-ai-agents) · [AI Ecosystem](#-supported-ai-ecosystem) · [Docker](#-running-with-docker) · [Scripting](#-sandboxed-python-scripting)
+[Try it](#-try-it-in-5-minutes) · [Features](#-key-features) · [TaleClash](#-new-taleclash-card--dice-duels) · [Quick Start](#-quick-start) · [Agent Skills](#-create-with-ai-agents) · [AI Ecosystem](#-supported-ai-ecosystem) · [Docker](#-running-with-docker) · [Scripting](#-sandboxed-python-scripting)
 
 </div>
 
 <br />
+
+## ⚡ Try it in 5 minutes
+
+```bash
+git clone https://github.com/jschm42/taleweaver.git && cd taleweaver
+chmod +x setup.sh && ./setup.sh && ./run.sh
+```
+
+Then open `http://127.0.0.1:8000` and start an adventure. Windows: `.\setup.ps1` then `.\run.ps1`. Prefer containers? `bash scripts/docker-setup.sh`.
+
+Bring your own model: a cloud API key, a local **Ollama**, or any OpenAI-compatible endpoint through LiteLLM. Configure it in **Administration → Provider Vault**. Nothing else leaves your machine.
 
 <table>
   <tr>
