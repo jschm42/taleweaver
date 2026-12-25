@@ -6,6 +6,7 @@
 import { computed } from 'vue'
 import { Plus, Trash2 } from 'lucide-vue-next'
 import { useEditor } from '@/composables/editor/editorContext'
+import { isUnitsSystem, type TimeForm } from '@/utils/timeSettings'
 import EntityReferenceCombobox from '@/components/editor/EntityReferenceCombobox.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiField from '@/components/ui/UiField.vue'
@@ -21,7 +22,7 @@ const access = defineModel<ExitAccessForm>({ required: true })
 const editor = useEditor()
 
 const DAY_LABELS: Record<Weekday, string> = { MON: 'Mon', TUE: 'Tue', WED: 'Wed', THU: 'Thu', FRI: 'Fri', SAT: 'Sat', SUN: 'Sun' }
-const clockOff = computed(() => !editor.form.clock_enabled || (editor.form.time_system || 'calendar') !== 'calendar')
+const clockOff = computed(() => !editor.form.clock_enabled || isUnitsSystem(editor.form as TimeForm))
 const hasRule = computed(() => access.value.spans.length > 0 || Boolean(access.value.requires_npc_present))
 </script>
 
@@ -36,7 +37,7 @@ const hasRule = computed(() => access.value.spans.length > 0 || Boolean(access.v
     </div>
 
     <UiNotice v-if="clockOff && access.spans.length" tone="warn">
-      Opening hours need the clock with the calendar time system. Switch it on under Time.
+      Opening hours need the clock with "Game day and time". Switch it on under Time.
     </UiNotice>
 
     <div v-for="(span, index) in access.spans" :key="`span-${index}`" class="flex items-end gap-2">

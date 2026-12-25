@@ -7,6 +7,7 @@ import { computed, ref } from 'vue'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-vue-next'
 import { useEntityFormContext } from '@/composables/editor/entityFormContext'
 import { useEditor } from '@/composables/editor/editorContext'
+import { isUnitsSystem, type TimeForm } from '@/utils/timeSettings'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiField from '@/components/ui/UiField.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
@@ -37,7 +38,7 @@ const sceneOptions = computed(() =>
     .map((entry) => ({ value: entry.id, label: entry.name || entry.id })),
 )
 const homeSceneId = computed(() => String(ef.localForm.current_scene_id || ''))
-const clockOff = computed(() => !editor.form.clock_enabled || (editor.form.time_system || 'calendar') !== 'calendar')
+const clockOff = computed(() => !editor.form.clock_enabled || isUnitsSystem(editor.form as TimeForm))
 
 const DAY_LABELS: Record<Weekday, string> = { MON: 'Mon', TUE: 'Tue', WED: 'Wed', THU: 'Thu', FRI: 'Fri', SAT: 'Sat', SUN: 'Sun' }
 const usesWeekdays = computed(() => routine.value.some((window) => window.days?.length))
@@ -93,7 +94,7 @@ const templateItems = computed(() =>
     </div>
 
     <UiNotice v-if="clockOff && routine.length" tone="warn">
-      Routines need the clock with the calendar time system. Switch it on under Time.
+      Routines need the clock with "Game day and time". Switch it on under Time.
     </UiNotice>
 
     <div v-if="routine.length" class="space-y-2">
