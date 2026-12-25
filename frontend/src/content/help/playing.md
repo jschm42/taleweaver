@@ -54,6 +54,8 @@ mechanics.
   minutes than others. The clock in the action bar shows the current time.
 - In some adventures characters have a daily routine: they work, eat and sleep in different
   places. If someone is not there, come back at another hour or ask a person who knows them.
+- Some places look different at dawn, dusk or night: the picture fades over when the time of
+  day changes.
 - Shops and gates can have opening hours. A closed exit says **Closed** on its tile, with the time
   it opens when that is known. Come back then; you can always leave a place that has closed.
   Fast travel does not lead through closed exits.

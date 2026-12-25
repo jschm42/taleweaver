@@ -131,6 +131,7 @@ tests = [
     "test_respawn.py",
     "test_fast_travel.py",
     "test_exit_access.py",
+    "test_scene_image_variants.py",
     "test_dice_command.py",
     "test_skill_check.py",
     "test_dialog_tree.py",

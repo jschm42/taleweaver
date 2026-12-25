@@ -8,7 +8,7 @@
  */
 import { computed } from 'vue'
 import { Hourglass } from 'lucide-vue-next'
-import { DAY_PHASE_LABELS, dayPhase, minuteOfDay, type GameTimeView } from './gameClockTime'
+import { DAY_PHASE_LABELS, minuteOfDay, phaseOf, type GameTimeView } from './gameClockTime'
 
 const props = defineProps<{
   gameTime: GameTimeView | null
@@ -16,7 +16,7 @@ const props = defineProps<{
 }>()
 
 const minute = computed(() => minuteOfDay(props.gameTime))
-const phase = computed(() => dayPhase(minute.value))
+const phase = computed(() => phaseOf(props.gameTime))
 const phaseLabel = computed(() => (props.gameTime?.isUnits ? props.gameTime.unitName || 'Time' : DAY_PHASE_LABELS[phase.value]))
 /** Noon puts the sun on top, midnight the moon; the sun rises on the left and sets on the right. */
 const wheelRotation = computed(() => `rotate(${(minute.value ?? 12 * 60) * 0.25 - 180}deg)`)

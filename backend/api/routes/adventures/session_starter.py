@@ -48,6 +48,7 @@ from backend.engine.rules.game_clock import apply_changeset_clock, clock_view
 from backend.engine.rules.npc_memory import NPC_MEMORY_STATE_KEY, apply_npc_memory_ops
 from backend.engine.rules.npc_routines import ROUTINES_STATE_KEY, apply_routine_ops
 from backend.engine.rules.respawn import RESPAWN_KEY, apply_respawn_point
+from backend.engine.rules.scene_image_variants import apply_scene_image_ops
 from backend.engine.scripting.context import GameContext
 from backend.engine.scripting.dialog import store_pending_dialog
 from backend.engine.scripting.gm_directions import store_gm_directions
@@ -275,6 +276,7 @@ def _run_init_scripts(
     apply_conversation_ops(entity_states, changes.conversation_ops)
     apply_routine_ops(entity_states, changes.routine_ops)
     apply_exit_access_ops(entity_states, changes.exit_access_ops)
+    apply_scene_image_ops(entity_states, changes.scene_image_ops)
     apply_travel_ops(entity_states, changes.travel_ops)
     store_skip_narration(entity_states, changes.skip_narration)
     apply_cutscene_ops(entity_states, changes.cutscene_ops)
@@ -403,8 +405,7 @@ async def _clone_template_world(
     kit_overrides: dict[str, dict[str, Any]],
 ) -> None:
     for scene in await _template_rows(db, WorldScene, template_id):
-        image = copy_data_asset_to_session(session_id, "scenes", scene.image_url, asset_cache)
-        db.add(clone_scene(scene, session_id, image))
+        db.add(clone_scene(scene, session_id, asset_cache))
 
     for exit_row in await _template_rows(db, WorldExit, template_id):
         db.add(clone_exit(exit_row, session_id))

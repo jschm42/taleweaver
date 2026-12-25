@@ -7,22 +7,17 @@
  */
 import { computed, type Component } from 'vue'
 import { Sun, Moon, Sunrise, Sunset, Hourglass } from 'lucide-vue-next'
-import { dayPhase, minuteOfDay as parseMinuteOfDay } from '@/components/game/immersive/gameClockTime'
+import { minuteOfDay as parseMinuteOfDay, phaseOf, type GameTimeView } from '@/components/game/immersive/gameClockTime'
+import type { DayPhase as PhaseId } from '@/utils/dayPhases'
 
 const props = defineProps<{
-  gameTime: {
-    dateShort: string
-    time: string
-    isUnits?: boolean
-    unitName?: string
-    value?: string
-  } | null
+  gameTime: GameTimeView | null
   clockTick: boolean
 }>()
 
-type DayPhase = { label: string; icon: Component; tone: string; ring: string }
+type PhaseStyle = { label: string; icon: Component; tone: string; ring: string }
 
-const PHASES: Record<'dawn' | 'day' | 'dusk' | 'night', DayPhase> = {
+const PHASES: Record<PhaseId, PhaseStyle> = {
   dawn: { label: 'Dawn', icon: Sunrise, tone: 'text-orange-300', ring: '#fdba74' },
   day: { label: 'Daytime', icon: Sun, tone: 'text-amber-300', ring: '#fbbf24' },
   dusk: { label: 'Dusk', icon: Sunset, tone: 'text-rose-300', ring: '#fda4af' },
@@ -34,7 +29,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
 
 const minuteOfDay = computed<number | null>(() => parseMinuteOfDay(props.gameTime))
 
-const phase = computed<DayPhase>(() => PHASES[dayPhase(minuteOfDay.value)])
+const phase = computed<PhaseStyle>(() => PHASES[phaseOf(props.gameTime)])
 
 const ringOffset = computed(() => {
   const fraction = (minuteOfDay.value ?? 0) / (24 * 60)

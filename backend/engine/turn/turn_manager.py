@@ -13,6 +13,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
+from backend.engine.sessions.scene_images import load_scene_image_picker
 from backend.engine.cutscenes.snapshot import cutscene_snapshot
 from backend.engine.turn.player_unlock_port import unlock_like_player
 from backend.engine.interaction.section_triggers import run_section_change_scripts
@@ -109,6 +110,7 @@ from backend.engine.conversations.ops import apply_conversation_ops
 from backend.engine.conversations.state import CONVERSATIONS_STATE_KEY
 from backend.engine.rules.npc_memory import NPC_MEMORY_STATE_KEY, apply_npc_memory_ops
 from backend.engine.rules.exit_access import apply_exit_access_ops
+from backend.engine.rules.scene_image_variants import apply_scene_image_ops
 from backend.engine.rules.npc_routines import ROUTINES_STATE_KEY, apply_routine_ops
 from backend.engine.rules.respawn import RESPAWN_KEY, apply_respawn_point
 from backend.engine.rules.soft_rules import has_open_soft_rules
@@ -1930,7 +1932,10 @@ class GameTurnManager:
             {
                 "map_data": await self._build_map_payload(),
                 "nodes": await AdventureLogic.get_all_scene_metadata(
-                    self.db, self.state.template_id, session_id=self.state.session_id
+                    self.db,
+                    self.state.template_id,
+                    session_id=self.state.session_id,
+                    images=await load_scene_image_picker(self.db, self.state),
                 ),
                 "npc_metadata": await AdventureLogic.get_npc_metadata(
                     self.db, self.state.template_id, session_id=self.state.session_id
@@ -2450,7 +2455,10 @@ class GameTurnManager:
             {
                 "map_data": map_payload,
                 "nodes": await AdventureLogic.get_all_scene_metadata(
-                    self.db, self.state.template_id, session_id=self.state.session_id
+                    self.db,
+                    self.state.template_id,
+                    session_id=self.state.session_id,
+                    images=await load_scene_image_picker(self.db, self.state),
                 ),
                 "npc_metadata": await AdventureLogic.get_npc_metadata(
                     self.db, self.state.template_id, session_id=self.state.session_id
@@ -3276,6 +3284,7 @@ class GameTurnManager:
             or changeset.conversation_ops
             or changeset.routine_ops
             or changeset.exit_access_ops
+            or changeset.scene_image_ops
             or changeset.travel_ops
         ):
             states = dict(self.state.entity_states or {})
@@ -3284,6 +3293,7 @@ class GameTurnManager:
             apply_conversation_ops(states, changeset.conversation_ops)
             apply_routine_ops(states, changeset.routine_ops)
             apply_exit_access_ops(states, changeset.exit_access_ops)
+            apply_scene_image_ops(states, changeset.scene_image_ops)
             apply_travel_ops(states, changeset.travel_ops)
             self.state.entity_states = states
             flag_modified(self.state, "entity_states")

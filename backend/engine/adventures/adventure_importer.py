@@ -31,6 +31,7 @@ from backend.engine.adventures.adventure_import_support import (
     load_owner,
     read_adz_manifest,
     resolve_import_user,
+    resolve_scene_variants,
 )
 from backend.engine.adventures.adventure_import_support import (
     ensure_within_data_dir as _ensure_within_data_dir,
@@ -600,6 +601,7 @@ class AdventureTemplateImporter:
                 )
 
                 image_urls = collect_existing_image_urls(manifest_data, existing_images_mapping)
+                resolve_scene_variants(world_manifest["scenes"], existing_images_mapping)
                 user = await load_owner(db, owner_id)
 
                 await WorldGenerator.apply_manifest(

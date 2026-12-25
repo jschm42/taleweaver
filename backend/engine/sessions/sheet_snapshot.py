@@ -33,6 +33,7 @@ from backend.engine.sessions.session_adventure import (
     SessionAdventure,
     load_session_adventure,
 )
+from backend.engine.sessions.session_day_phase import session_day_phase
 from backend.engine.sessions.session_start_settings import resolve_start_datetime
 from backend.engine.time.adapter import format_ticks
 from backend.models.adventure_template import AdventureTemplate
@@ -331,6 +332,7 @@ async def build_sheet_snapshot(
         "formatted_time": format_ticks(
             state.in_game_time, time_system=time_system, time_config=time_config
         ),
+        "day_phase": session_day_phase(state, ctx.adventure),
         "start_datetime": await _start_datetime(state, ctx),
         "current_scene": current_scene.label if current_scene else state.current_scene_id,
         "scene_id": state.current_scene_id,

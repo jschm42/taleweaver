@@ -17,6 +17,7 @@ from typing import Any, Optional
 
 from backend.engine.cutscenes.proxy import CutsceneProxy
 from backend.engine.rules.exit_access import ACCESS_MODES
+from backend.engine.rules.scene_image_variants import VARIANT_MODES
 from backend.engine.scripting.audio_proxy import AudioProxy
 from backend.engine.scripting.dialog import DialogProxy
 from backend.engine.scripting.gm_directions import clean_direction, queue_direction
@@ -162,6 +163,8 @@ class ScriptChangeset:
     routine_ops: list[dict[str, Any]] = field(default_factory=list)
     # Ordered tw.exits.set_access operations, replayed by exit_access.apply_exit_access_ops.
     exit_access_ops: list[dict[str, Any]] = field(default_factory=list)
+    # Ordered tw.scene.set_image_variant operations, replayed by apply_scene_image_ops.
+    scene_image_ops: list[dict[str, Any]] = field(default_factory=list)
     # Ordered tw.game fast travel operations, replayed by fast_travel.apply_travel_ops.
     travel_ops: list[dict[str, Any]] = field(default_factory=list)
     # tw.cutscene.play ids in call order, queued by cutscenes.queue.apply_cutscene_ops.
@@ -232,6 +235,7 @@ class ScriptChangeset:
             or self.conversation_ops
             or self.routine_ops
             or self.exit_access_ops
+            or self.scene_image_ops
             or self.travel_ops
             or self.skip_narration
             or self.cutscene_ops
@@ -382,6 +386,15 @@ class SceneProxy:
     @property
     def items(self) -> list[ObjectProxy]:
         return [obj for obj in self._objects_mgr.all() if obj.current_scene_id == self.id]
+
+    def set_image_variant(self, variant: str, scene_id: Optional[str] = None) -> None:
+        """Fixes a scene's image: ``dawn``, ``day``, ``dusk``, ``night`` or ``auto`` (the clock)."""
+        wanted = str(variant or "").strip().lower()
+        if wanted not in VARIANT_MODES:
+            raise ValueError(f"set_image_variant must be one of {', '.join(VARIANT_MODES)}")
+        self._changeset.scene_image_ops.append(
+            {"scene_id": str(scene_id or self.id), "variant": wanted}
+        )
 
     def teleport(self, target_scene_id: str) -> None:
         self._changeset.teleport_dynamic_request = None

@@ -20,6 +20,12 @@ def is_clock_enabled(adventure: Any) -> bool:
     return bool(getattr(adventure, "clock_enabled", False))
 
 
+def is_clock_running(adventure: Any) -> bool:
+    """The clock is on and its feature module is not switched off."""
+    clock_off = feature_state(getattr(adventure, "features", None), "clock") == OFF
+    return is_clock_enabled(adventure) and not clock_off
+
+
 def is_fast_travel_enabled(adventure: Any) -> bool:
     return getattr(adventure, "fast_travel_enabled", True) is not False
 
@@ -34,10 +40,8 @@ def is_chatter_enabled(adventure: Any) -> bool:
 
 def are_routines_enabled(adventure: Any) -> bool:
     """NPC routines run unless switched off; they need the clock (an adventure with content)."""
-    if not is_clock_enabled(adventure):
-        return False
     features = getattr(adventure, "features", None)
-    return OFF not in (feature_state(features, "npc_routines"), feature_state(features, "clock"))
+    return is_clock_running(adventure) and feature_state(features, "npc_routines") != OFF
 
 
 def is_exit_access_enabled(adventure: Any) -> bool:
@@ -47,8 +51,12 @@ def is_exit_access_enabled(adventure: Any) -> bool:
 
 def are_opening_hours_enabled(adventure: Any) -> bool:
     """Hours need the running clock; "NPC present" works without it."""
-    clock_off = feature_state(getattr(adventure, "features", None), "clock") == OFF
-    return is_clock_enabled(adventure) and not clock_off
+    return is_clock_running(adventure)
+
+
+def are_scene_variants_enabled(adventure: Any) -> bool:
+    """Scenes show their dawn/dusk/night images unless the module is switched off."""
+    return feature_state(getattr(adventure, "features", None), "scene_variants") != OFF
 
 
 def rule_mode(adventure: Any) -> str:

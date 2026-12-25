@@ -36,6 +36,7 @@ from backend.engine.world.dynamic_scene_generator import (
 from backend.engine.world.dynamic_scene_media import (
     PendingDynamicVisuals,
     extract_tone_text,
+    inherited_scene_variants,
     prepare_scene_audio_and_visuals,
     register_pending_dynamic_visuals,
     sync_dynamic_scene_audio,
@@ -374,6 +375,7 @@ def _apply_existing_scene_header_and_meta(
     existing_scene.description = payload.description
     if scene_image and not existing_scene.image_url:
         existing_scene.image_url = scene_image
+        existing_scene.image_variants = inherited_scene_variants(scene_image, origin_scene)
     if scene_audio_track_id and not existing_scene.audio_track_id:
         existing_scene.audio_track_id = scene_audio_track_id
 

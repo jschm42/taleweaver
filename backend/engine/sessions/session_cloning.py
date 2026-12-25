@@ -6,6 +6,10 @@ from copy import deepcopy
 from typing import Any, Optional
 
 from backend.engine.rules.item_logic import normalize_equipment_keys
+from backend.engine.sessions.session_assets import (
+    copy_data_asset_to_session,
+    copy_scene_variants_to_session,
+)
 from backend.engine.world.scene_fields import scene_content
 from backend.models.avatar import Avatar
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
@@ -98,12 +102,17 @@ def clone_avatar(source: Avatar, user_id: str, template_id: Optional[str]) -> Av
     )
 
 
-def clone_scene(scene: WorldScene, session_id: str, image_url: Optional[str]) -> WorldScene:
+def clone_scene(scene: WorldScene, session_id: str, asset_cache: dict[str, str]) -> WorldScene:
+    """Session copy of a scene with its images copied into the session's folder."""
+    image_url = copy_data_asset_to_session(session_id, "scenes", scene.image_url, asset_cache)
     return WorldScene(
         **scene_content(scene),
         session_id=session_id,
         template_id=None,
         image_url=image_url or scene.image_url,
+        image_variants=copy_scene_variants_to_session(
+            session_id, scene.image_variants, asset_cache
+        ),
     )
 
 

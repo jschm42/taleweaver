@@ -20,6 +20,7 @@ from backend.engine.manifest_apply.npcs import persist_npcs
 from backend.engine.manifest_apply.objects import ObjectPlacement, persist_objects
 from backend.engine.manifest_apply.roster_apply import inline_item_definitions, persist_roster
 from backend.engine.manifest_apply.scenes import persist_exits, persist_scenes
+from backend.engine.rules.scene_image_variants import normalize_variants
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
@@ -33,6 +34,17 @@ async def _collect_existing_images(db: AsyncSession, template_id: str) -> dict[s
         res = await db.execute(select(model).where(model.template_id == template_id))
         images.update({row.id: row.image_url for row in res.scalars().all() if row.image_url})
     return images
+
+
+async def _collect_existing_variants(
+    db: AsyncSession, template_id: str
+) -> dict[str, dict[str, str]]:
+    res = await db.execute(select(WorldScene).where(WorldScene.template_id == template_id))
+    return {
+        scene.id: variants
+        for scene in res.scalars().all()
+        if (variants := normalize_variants(scene.image_variants))
+    }
 
 
 async def _clear_world(db: AsyncSession, template_id: str) -> None:
@@ -220,6 +232,7 @@ async def apply_manifest(
         if existing_images is not None
         else await _collect_existing_images(db, template_id)
     )
+    ctx.existing_variants = await _collect_existing_variants(db, template_id)
     await _clear_world(db, template_id)
     await apply_adventure_meta(ctx)
     await _persist_world(ctx)

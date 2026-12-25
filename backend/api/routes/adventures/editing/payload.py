@@ -31,6 +31,7 @@ from backend.engine.interaction.location_context import normalize_npc_type
 from backend.engine.media.media_engine import MediaEngine
 from backend.engine.rules.npc_memory import memory_slots
 from backend.engine.rules.npc_routines import routine_fields
+from backend.engine.rules.scene_image_variants import map_variants
 from backend.engine.rules.status_effects import (
     CONSUMABLE_STATUS_LIST_FIELDS,
     extract_consumable_status_fields,
@@ -337,6 +338,7 @@ async def _build_adventure_editor_assets(
     # Heal stale library image URLs (e.g. slug changed after import/reuse) without failing the editor UI.
     for scene in scenes:
         scene.image_url = _resolve_library_image_url(getattr(scene, "image_url", None))
+        scene.image_variants = map_variants(scene.image_variants, _resolve_library_image_url)
     for ent in entities:
         ent.image_url = _resolve_library_image_url(getattr(ent, "image_url", None))
 

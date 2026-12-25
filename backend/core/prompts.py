@@ -256,6 +256,25 @@ Decorative objects added to scene image prompts.
 Variables: items.
 """
 
+SCENE_IMAGE_PHASE_PROMPTS = {
+    "dawn": (
+        "Time of day: dawn, just before sunrise. Soft, cool first light with a warm glow on the "
+        "horizon, long shadows, light mist outdoors."
+    ),
+    "dusk": (
+        "Time of day: dusk, just after sunset. Low, warm afterglow in a darkening sky, long "
+        "shadows, first lamps and fires lit."
+    ),
+    "night": (
+        "Time of day: night. Dark sky outdoors and behind every window, no daylight; lit only by "
+        "moonlight and the light sources of the place."
+    ),
+}
+"""
+Added to a scene's image prompt for its dawn, dusk and night image.
+Overrules a time of day in the description because it comes last.
+"""
+
 NPC_IMAGE_PROMPT_TEMPLATE = (
     "Character portrait: {name}. {description}. {context}Game attribute art style. "
     "NO borders, NO dividers, NO comic strip, NO storyboard, NO multiple views, NO TEXT. "

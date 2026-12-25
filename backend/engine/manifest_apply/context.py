@@ -44,6 +44,8 @@ class ApplyContext:
     gen_scenes: bool = False
     gen_protagonist_image: bool = False
     existing_images: dict[str, str] = field(default_factory=dict)
+    # Scene id -> its images for other times of the day, kept when a manifest is applied again.
+    existing_variants: dict[str, dict[str, str]] = field(default_factory=dict)
     source_assets: Optional[dict[str, Any]] = None
     style_instruction: str = ""
     status_callback: Optional[StatusCallback] = None

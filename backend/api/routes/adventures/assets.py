@@ -3,6 +3,7 @@ import logging
 import os
 import re
 import uuid
+from collections.abc import Awaitable
 from dataclasses import dataclass
 from io import BytesIO
 from typing import Any, Literal, Optional
@@ -415,8 +416,15 @@ async def regenerate_visual(
         ),
     )
 
+    image_url = await checked_visual(_VISUAL_REGENERATORS[payload.target_type](db, ctx))
+    await db.commit()
+    return {"status": "success", "image_url": image_url}
+
+
+async def checked_visual(generation: Awaitable[Optional[str]]) -> str:
+    """The URL of a generated image; failures become HTTP errors with a user-safe reason."""
     try:
-        image_url = await _VISUAL_REGENERATORS[payload.target_type](db, ctx)
+        image_url = await generation
     except HTTPException:
         raise
     except TimeoutError:
@@ -434,8 +442,7 @@ async def regenerate_visual(
             detail="Visual generation failed: the image provider returned no image. "
             "Check the server logs and your image settings.",
         )
-    await db.commit()
-    return {"status": "success", "image_url": image_url}
+    return image_url
 
 
 @router.post("/suggest-prompt", response_model=SuggestPromptResponse)

@@ -12,6 +12,7 @@
  * - Bottom action bar and user input with speech-to-text voice recording
  * - "story-end" slot rendered after the latest exchange (e.g. an inline choice dialog)
  */
+import SceneBackdrop from '@/components/game/SceneBackdrop.vue'
 import { ref, computed, toRef, watch, nextTick } from 'vue'
 import type { ChatMessage, SequenceDetail } from '@/types'
 import type { ConnectionStatus } from '@/composables/useGameSocket'
@@ -361,11 +362,10 @@ defineExpose({
   >
     <!-- 1. FULL VIEW SCENE BACKGROUND -->
     <div class="absolute inset-0 z-0 overflow-hidden pointer-events-none">
-      <img
+      <SceneBackdrop
         v-if="activeSceneImageUrl"
         :src="activeSceneImageUrl"
-        class="tw-scene-image w-full h-full object-cover object-center scale-[1.01] transition-all duration-1000"
-        alt="Scene background"
+        :scene-id="props.sheet?.scene_id"
         @error="handleImageError(props.currentSceneImage || props.adventureImage)"
       />
       <div v-else class="w-full h-full bg-gradient-to-b from-slate-900 via-slate-950 to-black"></div>

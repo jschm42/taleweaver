@@ -13,6 +13,7 @@ from backend.core.config import settings
 from backend.engine.interaction.exit_access_flow import mark_closed_edges
 from backend.engine.interaction.map_engine import MapEngine, load_map_exits
 from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.sessions.scene_images import load_scene_image_picker
 from backend.engine.turn.out_of_turn_progress import (
     TERMINAL_STATUSES,
 )
@@ -54,11 +55,15 @@ async def load_entity_names(db: AsyncSession, session_id: str) -> dict[str, str]
 
 
 async def _session_scene_images(db: AsyncSession, state: SessionState) -> dict[str, str]:
-    """Scene id -> image URL of this session's own scene copies."""
+    """Scene id -> image URL of this session's own scene copies, for its time of day."""
+    picker = await load_scene_image_picker(db, state)
     res = await db.execute(
-        select(WorldScene.id, WorldScene.image_url).where(WorldScene.session_id == state.session_id)
+        select(WorldScene.id, WorldScene.image_url, WorldScene.image_variants).where(
+            WorldScene.session_id == state.session_id
+        )
     )
-    return {scene_id: url for scene_id, url in res.all() if url}
+    images = {row.id: picker.url(row.id, row.image_url, row.image_variants) for row in res.all()}
+    return {scene_id: url for scene_id, url in images.items() if url}
 
 
 async def build_session_map(db: AsyncSession, state: SessionState) -> dict[str, Any] | None:

@@ -49,7 +49,7 @@ def test_turn_content_flags_come_from_the_adventure_and_the_world() -> None:
         cutscenes=None, audio_tracks=[{"id": "theme"}], npc_conversations=None
     )
     world = SimpleNamespace(
-        all_scenes=[SimpleNamespace(is_fast_travel_point=True)],
+        all_scenes=[SimpleNamespace(is_fast_travel_point=True, image_variants=None)],
         all_entities=[
             SimpleNamespace(entity_type="NPC", metadata_json={"memory_slots": 1}),
             SimpleNamespace(entity_type="OBJECT", metadata_json={"memory_slots": 3}),

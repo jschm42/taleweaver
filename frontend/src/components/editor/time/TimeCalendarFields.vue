@@ -5,6 +5,7 @@ import UiInput from '@/components/ui/UiInput.vue'
 import UiSection from '@/components/ui/UiSection.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
+import DayPhaseFields from '@/components/editor/time/DayPhaseFields.vue'
 import { useTimeSettings } from '@/composables/editor/useTimeSettings'
 import { CALENDAR_UNITS, from12h, maxUnit, maxValue, pacingUnit, pacingValue, to12h } from '@/utils/timeSettings'
 
@@ -98,6 +99,8 @@ const toNumber = (value: string | number | null): number | null => (value === nu
         </UiField>
       </div>
     </UiSection>
+
+    <DayPhaseFields />
 
     <UiSection title="Pacing" description="How fast time passes." class="border-t border-wb-line pt-6">
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
