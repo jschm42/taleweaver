@@ -31,7 +31,9 @@ logger = logging.getLogger(__name__)
 async def _collect_existing_images(db: AsyncSession, template_id: str) -> dict[str, str]:
     images: dict[str, str] = {}
     for model in (WorldEntity, WorldScene):
-        res = await db.execute(select(model).where(model.template_id == template_id))
+        res = await db.execute(
+            select(model).where(model.template_id == template_id, model.session_id.is_(None))
+        )
         images.update({row.id: row.image_url for row in res.scalars().all() if row.image_url})
     return images
 
@@ -39,7 +41,11 @@ async def _collect_existing_images(db: AsyncSession, template_id: str) -> dict[s
 async def _collect_existing_variants(
     db: AsyncSession, template_id: str
 ) -> dict[str, dict[str, str]]:
-    res = await db.execute(select(WorldScene).where(WorldScene.template_id == template_id))
+    res = await db.execute(
+        select(WorldScene).where(
+            WorldScene.template_id == template_id, WorldScene.session_id.is_(None)
+        )
+    )
     return {
         scene.id: variants
         for scene in res.scalars().all()

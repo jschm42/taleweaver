@@ -31,6 +31,7 @@ from backend.engine.sessions.start_scene import resolve_initial_scene_id
 from backend.engine.world.sections import normalize_sections
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
+from backend.utils.media_paths import is_media_path
 from backend.utils.path_security import data_url_to_local_path
 
 logger = logging.getLogger(__name__)
@@ -554,7 +555,7 @@ def _localize_asset_path(path: Any, adventure_dir: str, asset_mapping: dict[str,
         return path
 
     local_full = data_url_to_local_path(path)
-    if not local_full:
+    if not local_full or not is_media_path(local_full):
         logger.warning("Skipping unsafe asset path during ADZ export: %s", path)
         return path
 
