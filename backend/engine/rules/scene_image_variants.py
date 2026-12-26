@@ -12,6 +12,7 @@ from collections.abc import Callable
 from typing import Any, Optional
 
 from backend.engine.rules.day_phase import DAWN, DAY, DAY_PHASES, DUSK, NIGHT
+from backend.utils.media_paths import is_image_url
 
 VARIANT_PHASES = (DAWN, DUSK, NIGHT)
 AUTO = "auto"
@@ -28,7 +29,10 @@ def normalize_variants(raw: Any) -> Optional[dict[str, str]]:
     variants = {
         phase: url.strip()
         for phase, url in urls.items()
-        if isinstance(url, str) and url.strip() and len(url) <= MAX_URL
+        if isinstance(url, str)
+        and url.strip()
+        and len(url) <= MAX_URL
+        and is_image_url(url.strip())
     }
     return variants or None
 

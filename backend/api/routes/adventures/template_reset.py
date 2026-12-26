@@ -106,7 +106,10 @@ def _object_from_def(
 
 
 async def _image_urls(db: AsyncSession, model: Any, template_id: str) -> dict[str, Optional[str]]:
-    rows = await db.execute(select(model).where(model.template_id == template_id))
+    """The template's own images; rows of (imported) sessions may name the template too."""
+    rows = await db.execute(
+        select(model).where(model.template_id == template_id, model.session_id.is_(None))
+    )
     return {row.id: row.image_url for row in rows.scalars().all()}
 
 
@@ -121,7 +124,7 @@ async def rebuild_template_world(db: AsyncSession, adv: AdventureTemplate) -> No
     scene_images = await _image_urls(db, WorldScene, template_id)
     variant_rows = await db.execute(
         select(WorldScene.id, WorldScene.image_variants).where(
-            WorldScene.template_id == template_id
+            WorldScene.template_id == template_id, WorldScene.session_id.is_(None)
         )
     )
     scene_variants = {row.id: row.image_variants for row in variant_rows.all()}
