@@ -86,7 +86,9 @@ async def _assign_npc_inventories(
 ) -> None:
     res = await ctx.db.execute(
         select(WorldEntity).where(
-            WorldEntity.template_id == ctx.template_id, WorldEntity.entity_type == "NPC"
+            WorldEntity.template_id == ctx.template_id,
+            WorldEntity.session_id.is_(None),
+            WorldEntity.entity_type == "NPC",
         )
     )
     npcs = {npc.id: npc for npc in res.scalars().all()}

@@ -1,6 +1,7 @@
 """Imports keep all adventure settings, and an adventure's lifecycle spares imported sessions."""
 
 import json
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import select
@@ -9,10 +10,11 @@ from backend.api.routes.adventures.template_reset import rebuild_template_world
 from backend.core.config import settings
 from backend.engine.adventures.adventure_exporter import AdventureExporter
 from backend.engine.adventures.adventure_importer import AdventureTemplateImporter
-from backend.engine.manifest_apply.apply import _clear_world
+from backend.engine.manifest_apply.apply import _assign_npc_inventories, _clear_world
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.session_exporter import SessionExporter
 from backend.engine.sessions.session_importer import SessionImporter
+from backend.engine.sessions.session_snapshot import restore_world
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.game_session import GameSession
@@ -157,6 +159,53 @@ async def test_sessions_survive_changes_to_their_adventure(owner_id, action):
         # Assert
         counts = [len(await _world_rows(db, m, session_id=session_id)) for m in WORLD_MODELS]
         assert counts == [2, 1, 1]
+
+
+async def test_restored_checkpoint_rows_belong_to_the_session_only(owner_id):
+    async with TestSessionLocal() as db:
+        await _seed_adventure(db, owner_id)
+        session_id = await _import_session(db, owner_id)
+        state = (
+            await db.execute(select(SessionState).filter_by(session_id=session_id))
+        ).scalar_one()
+
+        await restore_world(
+            db,
+            state,
+            {
+                "entities": [
+                    {
+                        "id": "GONE",
+                        "entity_type": "NPC",
+                        "name": "G",
+                        "description": "",
+                        "current_scene_id": "INN",
+                    }
+                ]
+            },
+        )
+        await db.commit()
+
+        rows = await _world_rows(db, WorldEntity, session_id=session_id)
+        assert [(row.id, row.template_id) for row in rows] == [("GONE", None)]
+
+
+async def test_apply_gives_npc_items_to_the_template_only(owner_id):
+    async with TestSessionLocal() as db:
+        await _seed_adventure(db, owner_id)
+        db.add(
+            WorldEntity(id="HOST", entity_type="NPC", name="Host", description="", template_id="iso-adv",
+                        session_id="other", current_scene_id="INN", inventory=[])
+        )  # fmt: skip
+        await db.commit()
+
+        ctx = SimpleNamespace(db=db, template_id="iso-adv")
+        await _assign_npc_inventories(ctx, {"HOST": ["KEY"]}, {"KEY": {"id": "KEY"}})
+        await db.commit()
+
+        [own] = await _world_rows(db, WorldEntity, session_id=None)
+        [foreign] = await _world_rows(db, WorldEntity, session_id="other")
+        assert (own.inventory, foreign.inventory) == ([{"id": "KEY"}], [])
 
 
 async def test_export_leaves_out_session_rows(owner_id):
