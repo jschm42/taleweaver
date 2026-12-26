@@ -50,12 +50,16 @@ provide(FIELD_CONTEXT, {
         </label>
         <UiInfoPopover v-if="info" :title="label" :text="info" />
       </div>
-      <span
-        v-if="maxLength !== undefined && count !== undefined"
-        :class="['wb-hint tabular-nums', overLimit ? '!text-wb-danger-text' : '']"
-      >
-        {{ count }} / {{ maxLength }}
-      </span>
+      <div class="flex shrink-0 items-center gap-1.5">
+        <span
+          v-if="maxLength !== undefined && count !== undefined"
+          :class="['wb-hint tabular-nums', overLimit ? '!text-wb-danger-text' : '']"
+        >
+          {{ count }} / {{ maxLength }}
+        </span>
+        <!-- A small action for this field, e.g. an AI button. -->
+        <slot name="action" />
+      </div>
     </div>
     <slot :id="fieldId" :described-by="describedBy" :invalid="invalid" />
     <p v-if="error" :id="errorId" class="wb-hint !text-wb-danger-text" role="alert">{{ error }}</p>

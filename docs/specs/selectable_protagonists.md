@@ -395,6 +395,7 @@ Routes: `backend/api/routes/user_characters.py` (CRUD, duplicate, `.twe`),
 | `GET /api/characters/{id}/export` | `.twe` download |
 | `POST /api/characters/import` | `.twe` upload, creates a new library character; returns `warnings` |
 | `POST /api/characters/generate/sheet` | AI sheet from `{prompt, name, parts?, sheet?}` (section 6.5); nothing is stored |
+| `POST /api/characters/generate/field` | AI text for one form field (`{field, prompt, sheet}`); returns `{<field>: value}` |
 | `POST /api/characters/generate/idea` | AI description idea, or an improved `{prompt}`; returns `{text}` |
 
 The client never sets `profile_image`: `PUT` keeps the stored portrait, which changes only
@@ -450,8 +451,8 @@ The adventure editor imports and exports `.twe` per character (section 3.3).
 ### 6.5 AI character generation
 
 Every character form (library characters and the editor's characters) starts with a **Generate
-with AI** block (`components/characters/CharacterGenerator.vue`, always in view; in the editor
-with the switch "Use the adventure's setting"): the author describes the character, "Suggest an
+with AI** block (`components/characters/CharacterGenerator.vue`, collapsible, open only while the
+character has no role and no description; in the editor with the switch "Use the adventure's setting"): the author describes the character, "Suggest an
 idea" / "Improve description" writes or enriches that text, and "Generate" fills the draft. In
 the editor the author picks the parts: **Profile** (name, kept when the form has one, role,
 teaser, description, goal, personality, appearance keywords, tags), **Stats** (vitals and
@@ -461,6 +462,13 @@ adventures offer the profile only. Library characters offer **Profile**, **Stats
 parts are replaced only after a confirmation; nothing is stored until the save bar saves. Id,
 portrait and voice stay. While a request runs, the form's fields are locked; a click on the
 portrait shows it in full size.
+
+Name, role, teaser, description, goal, personality, appearance and tags each have an AI button
+of their own (`composables/useCharacterFieldGenerator.ts`, `engine/characters/field_generator.py`):
+an empty field is written, a filled one is rewritten after a confirmation. The request
+(`POST /api/characters/generate/field`, in the editor `POST .../editor/heroes/generate-field`)
+carries `field`, the form's `sheet`, the block's description as `prompt` and, in the editor,
+`use_setting`; the answer holds only that field (`502` when the model returns nothing usable).
 
 All tasks run on the small model and store nothing (`engine/characters/sheet_generator.py`:
 `CharacterDraftSchema` for profile and stats; `sheet_parts.py`: `CharacterItemsDraft` and

@@ -15,6 +15,12 @@ from pydantic import BaseModel, Field
 
 from backend.api.routes.adventures.templates import _small_model_choice
 from backend.core.llm_router import GameMasterLLM
+from backend.engine.characters.field_generator import (
+    CharacterField,
+    build_field_prompt,
+    field_system_prompt,
+    field_value,
+)
 from backend.engine.characters.sheet_generator import (
     MAX_PROMPT_LENGTH,
     CharacterDraftSchema,
@@ -56,6 +62,14 @@ class CharacterGenerateRequest(BaseModel):
 class CharacterIdeaRequest(BaseModel):
     prompt: str = Field("", max_length=MAX_PROMPT_LENGTH)
     name: str = Field("", max_length=100)
+
+
+class CharacterFieldRequest(BaseModel):
+    field: CharacterField
+    # The author's description of the character, if they wrote one.
+    prompt: str = Field("", max_length=MAX_PROMPT_LENGTH)
+    # The form's current sheet: the field has to fit it.
+    sheet: dict[str, Any] = Field(default_factory=dict)
 
 
 class CharacterIdeaResponse(BaseModel):
@@ -187,3 +201,26 @@ async def suggest_idea(
         logger.error("Character idea failed for user %s: %s", user.id, exc)
         raise HTTPException(status_code=500, detail="Failed to write a character idea.") from exc
     return CharacterIdeaResponse(text=clean_idea(text))
+
+
+async def generate_field(
+    user: User, request: CharacterFieldRequest, context: GenerationContext
+) -> dict[str, Any]:
+    """One field of the form as ``{field: value}``."""
+    llm, model = _llm(user)
+    try:
+        text = await llm.aexecute_simple_task(
+            system_prompt=field_system_prompt(context.language),
+            user_prompt=build_field_prompt(
+                request.field, request.sheet, request.prompt, context.setting, context.known_tags
+            ),
+            model=model,
+            operation="character.generate_field",
+        )
+    except Exception as exc:
+        logger.error("Character field generation failed for user %s: %s", user.id, exc)
+        raise HTTPException(status_code=500, detail="Failed to generate the field.") from exc
+    value = field_value(request.field, text)
+    if not value:
+        raise HTTPException(status_code=502, detail="The AI returned no text. Try again.")
+    return {request.field: value}
