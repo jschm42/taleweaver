@@ -376,6 +376,8 @@ def apply_final_adventure_fields(ctx: ApplyContext) -> None:
         getattr(adventure, "scripts_generation_enabled", False),
     )
     adventure.is_ready = False  # type: ignore[assignment]
+    # Lives in the stored manifest only, so it must move over before that is replaced.
+    ctx.manifest["sequence_progression_mode"] = adventure.sequence_progression_mode
     adventure.original_manifest = ctx.manifest  # type: ignore[assignment]
     dyn_gen = adventure_field(ctx.manifest, "dynamic_generation")
     if isinstance(dyn_gen, dict):

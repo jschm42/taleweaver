@@ -130,8 +130,10 @@ async def rebuild_template_world(db: AsyncSession, adv: AdventureTemplate) -> No
     scene_variants = {row.id: row.image_variants for row in variant_rows.all()}
     entity_images = await _image_urls(db, WorldEntity, template_id)
 
-    await db.execute(delete(WorldScene).where(WorldScene.template_id == template_id))
-    await db.execute(delete(WorldEntity).where(WorldEntity.template_id == template_id))
+    for model in (WorldScene, WorldEntity):
+        await db.execute(
+            delete(model).where(model.template_id == template_id, model.session_id.is_(None))
+        )
 
     for scene_def in _with_ids(manifest.get("scenes", [])):
         db.add(_scene_from_def(scene_def, template_id, scene_images, scene_variants))

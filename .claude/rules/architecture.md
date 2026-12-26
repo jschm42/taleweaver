@@ -134,7 +134,7 @@ graph TD
 
 ## 3. Session State & Entity Overrides
 
-* **Template Immutability**: `AdventureTemplate`, `WorldScene`, and `WorldEntity` templates remain unchanged during play.
+* **Template Immutability**: `AdventureTemplate`, `WorldScene`, and `WorldEntity` templates remain unchanged during play. A world row (`WorldScene`, `WorldEntity`, `WorldExit`) belongs to a template **or** to a session: session rows carry `template_id = None` (also imported ones), and code that deletes or exports a template's rows filters `session_id IS NULL`.
 * **Session State (`SessionState`)**:
   * `entity_states`: JSON dictionary recording dynamic per-entity mutations (e.g., current HP, lock states, spatial position, visibility).
   * `avatar.inventory`: Live item list carried by the player.

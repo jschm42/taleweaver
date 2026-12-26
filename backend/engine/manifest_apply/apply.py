@@ -54,9 +54,11 @@ async def _collect_existing_variants(
 
 
 async def _clear_world(db: AsyncSession, template_id: str) -> None:
-    """Applying a manifest is idempotent: previous world rows are replaced."""
+    """Applying a manifest is idempotent: the template's previous world rows are replaced."""
     for model in (WorldScene, WorldExit, WorldEntity):
-        await db.execute(delete(model).where(model.template_id == template_id))
+        await db.execute(
+            delete(model).where(model.template_id == template_id, model.session_id.is_(None))
+        )
 
 
 def _manifest_counts(manifest: dict[str, Any]) -> dict[str, int]:

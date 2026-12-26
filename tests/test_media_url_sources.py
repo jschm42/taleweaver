@@ -70,7 +70,7 @@ def test_variants_drop_data_urls_that_are_no_images():
 async def test_session_import_drops_them(setup_test_db):
     scene = {"id": "S1", "label": "Inn", "image_variants": {"dawn": "/data/taleweaver.db", **OWN}}
     async with TestSessionLocal() as db:
-        _add_world_scenes_and_exits(db, [scene], [], None, "s9")
+        _add_world_scenes_and_exits(db, [scene], [], "s9")
         await db.commit()
         row = (await db.execute(select(WorldScene))).scalars().one()
     assert row.image_variants == OWN
