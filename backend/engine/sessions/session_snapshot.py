@@ -128,7 +128,7 @@ async def _restore_rows(
     for row_id, data in saved.items():
         row = current.get(row_id)
         if row is None:
-            row = model(template_id=state.template_id, session_id=state.session_id)
+            row = model(template_id=None, session_id=state.session_id)
             db.add(row)
         for key in (k for k in columns if k in data):
             setattr(row, key, deepcopy(data[key]))
