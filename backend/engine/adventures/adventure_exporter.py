@@ -632,16 +632,24 @@ class AdventureExporter:
 
         # 1. Fetch World State
         scene_res = await db.execute(
-            select(WorldScene).where(WorldScene.template_id == template_id)
+            select(WorldScene).where(
+                WorldScene.template_id == template_id, WorldScene.session_id.is_(None)
+            )
         )
         start_scene_id = await resolve_initial_scene_id(db, template_id)
         scenes = _start_scene_first(list(scene_res.scalars().all()), start_scene_id)
 
-        exit_res = await db.execute(select(WorldExit).where(WorldExit.template_id == template_id))
+        exit_res = await db.execute(
+            select(WorldExit).where(
+                WorldExit.template_id == template_id, WorldExit.session_id.is_(None)
+            )
+        )
         exits = exit_res.scalars().all()
 
         entity_res = await db.execute(
-            select(WorldEntity).where(WorldEntity.template_id == template_id)
+            select(WorldEntity).where(
+                WorldEntity.template_id == template_id, WorldEntity.session_id.is_(None)
+            )
         )
         entities = entity_res.scalars().all()
 

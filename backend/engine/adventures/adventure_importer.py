@@ -43,6 +43,7 @@ from backend.engine.conversations.settings import normalize_conversation_setting
 from backend.engine.cutscenes.library import cutscene_ref_or_none
 from backend.engine.cutscenes.transfer import imported_cutscenes
 from backend.engine.features.settings import normalize_features
+from backend.engine.manifest_apply.adventure_meta import adventure_field
 from backend.engine.media.image_prompt_context import clean_appearance
 from backend.engine.rules.item_logic import normalize_equipment_keys
 from backend.engine.rules.sequence_walkthrough import apply_legacy_walkthrough
@@ -550,6 +551,11 @@ class AdventureTemplateImporter:
                     **_imported_characters(manifest_data, adv_data, existing_images_mapping),
                     "sections": manifest_sections(manifest_data),
                     "fast_travel_enabled": adv_data.get("fast_travel_enabled"),
+                    # Both are kept in the stored manifest only (no template columns).
+                    **{
+                        key: adventure_field(manifest_data, key)
+                        for key in ("sequence_progression_mode", "dynamic_generation")
+                    },
                     "scenes": manifest_data.get("scenes", []),
                     "exits": manifest_data.get("exits", []),
                     "npcs": manifest_data.get("npcs", []),

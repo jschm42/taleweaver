@@ -630,9 +630,10 @@ class AdventureLogic:
         )
 
         # 3. Delete World Content
-        await db.execute(delete(WorldExit).where(WorldExit.template_id == template_id))
-        await db.execute(delete(WorldEntity).where(WorldEntity.template_id == template_id))
-        await db.execute(delete(WorldScene).where(WorldScene.template_id == template_id))
+        for model in (WorldExit, WorldEntity, WorldScene):
+            await db.execute(
+                delete(model).where(model.template_id == template_id, model.session_id.is_(None))
+            )
         await db.execute(
             delete(WorldMap).where(
                 WorldMap.template_id == template_id, WorldMap.session_id.is_(None)

@@ -98,13 +98,14 @@ def _add_world_scenes_and_exits(
     db: AsyncSession,
     world_scenes_data: list,
     world_exits_data: list,
-    template_id: Optional[str],
     new_session_id: str,
 ) -> None:
+    """World rows belong to a session or to a template, never both: a template's reset or
+    deletion would take the session's world with it."""
     for sc in world_scenes_data:
         world_sc = WorldScene(
             **scene_content_from_dict(sc),
-            template_id=template_id,
+            template_id=None,
             session_id=new_session_id,
             image_url=sc.get("image_url"),
             image_variants=normalize_variants(sc.get("image_variants")),
@@ -114,7 +115,7 @@ def _add_world_scenes_and_exits(
     for ex in world_exits_data:
         world_ex = WorldExit(
             id=str(uuid6.uuid7()),
-            template_id=template_id,
+            template_id=None,
             session_id=new_session_id,
             from_scene_id=ex.get("from_scene_id"),
             to_scene_id=ex.get("to_scene_id"),
@@ -308,15 +309,13 @@ class SessionImporter:
                 _add_chat_messages(db, chat_messages_data, new_session_id)
 
                 # 7./8. Create WorldScenes and WorldExits
-                _add_world_scenes_and_exits(
-                    db, world_scenes_data, world_exits_data, resolved_template_id, new_session_id
-                )
+                _add_world_scenes_and_exits(db, world_scenes_data, world_exits_data, new_session_id)
 
                 # 9. Create WorldEntities
                 for ent in world_entities_data:
                     world_ent = WorldEntity(
                         id=ent.get("id"),
-                        template_id=resolved_template_id,
+                        template_id=None,
                         session_id=new_session_id,
                         entity_type=ent.get("entity_type"),
                         name=ent.get("name"),

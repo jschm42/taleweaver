@@ -15,6 +15,7 @@ tests = [
     "test_guardrails_behaviour.py",
     "test_security_hardening.py",
     "test_media_url_sources.py",
+    "test_import_isolation.py",
     "test_session_ownership.py",
     "test_adventure_lifecycle.py",
     "test_manifest_round_trip.py",
@@ -43,6 +44,7 @@ description = "Path security, session ownership, auth, keys, script sandbox"
 tests = [
     "test_security_hardening.py",
     "test_media_url_sources.py",
+    "test_import_isolation.py",
     "test_session_ownership.py",
     "test_account_security.py",
     "test_password_policy.py",
