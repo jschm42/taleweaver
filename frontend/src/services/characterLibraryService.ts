@@ -4,6 +4,7 @@
  */
 import { apiFetch } from '@/services/http'
 import type {
+  CharacterFieldRequest,
   CharacterGenerateRequest,
   CharacterGenerator,
   CharacterIdeaRequest,
@@ -56,6 +57,9 @@ function downloadName(res: Response): string {
 export const characterLibraryService = {
   generate(request: CharacterGenerateRequest): Promise<GeneratedCharacter> {
     return call('/generate/sheet', { method: 'POST', body: JSON.stringify(request), timeoutMs: GENERATE_TIMEOUT_MS })
+  },
+  generateField({ field, prompt, sheet }: CharacterFieldRequest): Promise<GeneratedCharacter> {
+    return call('/generate/field', { method: 'POST', body: JSON.stringify({ field, prompt, sheet }), timeoutMs: GENERATE_TIMEOUT_MS })
   },
   async suggestIdea(request: CharacterIdeaRequest): Promise<string> {
     const res = await call<{ text: string }>('/generate/idea', {
@@ -131,5 +135,6 @@ export const libraryCharacterGenerator: CharacterGenerator = {
   // No adventure, so no starting items: those come from each adventure's kit.
   parts: ['profile', 'stats', 'combat'],
   generate: (request) => characterLibraryService.generate(request),
+  generateField: (request) => characterLibraryService.generateField(request),
   suggest: (request) => characterLibraryService.suggestIdea(request),
 }

@@ -97,6 +97,7 @@ const heroGenerator = computed<CharacterGenerator>(() => ({
   withSetting: true,
   parts: hasRules.value ? ['profile', 'stats', 'items', 'combat'] : ['profile'],
   generate: (request) => api.generateHero(editor.adventureId, request),
+  generateField: (request) => api.generateHeroField(editor.adventureId, request),
   suggest: (request) => api.suggestHeroIdea(editor.adventureId, request),
 }))
 

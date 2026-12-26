@@ -1,4 +1,4 @@
-"""AI help for the editor's characters: sheet parts from a description, and a description idea.
+"""AI help for the editor's characters: sheet parts from a description, one field, an idea.
 
 ``parts`` picks what to generate: profile, stats, starting items (from the adventure's
 carriable items) and combat skills. ``use_setting`` lets the adventure's title, tone, teaser,
@@ -17,10 +17,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.adventures.editing.common import _get_owned_adventure_or_404
 from backend.api.routes.character_generation_flow import (
+    CharacterFieldRequest,
     CharacterGenerateRequest,
     CharacterIdeaRequest,
     CharacterIdeaResponse,
     GenerationContext,
+    generate_field,
     generate_sheet,
     suggest_idea,
 )
@@ -36,6 +38,10 @@ router = APIRouter(tags=["Editor"])
 
 
 class HeroGenerateRequest(CharacterGenerateRequest):
+    use_setting: bool = True
+
+
+class HeroFieldRequest(CharacterFieldRequest):
     use_setting: bool = True
 
 
@@ -76,6 +82,17 @@ async def generate_hero_sheet(
 ) -> dict[str, Any]:
     context = await _context(db, template_id, current_user, payload.use_setting, with_parts=True)
     return await generate_sheet(current_user, payload, context)
+
+
+@router.post("/{template_id}/editor/heroes/generate-field")
+async def generate_hero_field(
+    template_id: str,
+    payload: HeroFieldRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    context = await _context(db, template_id, current_user, payload.use_setting)
+    return await generate_field(current_user, payload, context)
 
 
 @router.post("/{template_id}/editor/heroes/idea", response_model=CharacterIdeaResponse)

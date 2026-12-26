@@ -6,6 +6,7 @@
  */
 import type { TtsPreferences, TtsSlotName } from '@/types/tts'
 import type {
+  CharacterFieldRequest,
   CharacterGenerateRequest,
   CharacterIdeaRequest,
   GeneratedCharacter,
@@ -575,6 +576,15 @@ export const api = {
   /** AI sheet for a hero preset; nothing is stored. */
   generateHero(templateId: string, payload: CharacterGenerateRequest): Promise<GeneratedCharacter> {
     return request(`/adventures/${templateId}/editor/heroes/generate`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      timeoutMs: 120000,
+    })
+  },
+
+  /** One AI written field of a hero preset. */
+  generateHeroField(templateId: string, payload: CharacterFieldRequest): Promise<GeneratedCharacter> {
+    return request(`/adventures/${templateId}/editor/heroes/generate-field`, {
       method: 'POST',
       body: JSON.stringify(payload),
       timeoutMs: 120000,

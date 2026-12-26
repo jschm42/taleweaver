@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * AI help on a character form, always in view: the author describes the character, may let the
+ * AI help on a character form, a block that opens and closes (open for a new, empty character):
+ * the author describes the character, may let the
  * AI suggest or improve that description, and generates the sheet from it, or only the picked
  * parts (profile, stats, starting items, combat; the generator says which it offers). Inside an
  * adventure a switch decides whether the adventure's setting shapes the character. The result
@@ -14,11 +15,16 @@ import { useConfirm } from '@/composables/useDialogs'
 import { useToast } from '@/composables/useToast'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
+import UiDisclosure from '@/components/ui/UiDisclosure.vue'
 import UiField from '@/components/ui/UiField.vue'
 import UiTextarea from '@/components/ui/UiTextarea.vue'
 import UiToggle from '@/components/ui/UiToggle.vue'
 
 const MAX_PROMPT = 2000
+
+/** Shared with the form: its single-field AI buttons use them too. */
+const prompt = defineModel<string>('prompt', { required: true })
+const useSetting = defineModel<boolean>('useSetting', { required: true })
 
 const props = defineProps<{
   generator: CharacterGenerator
@@ -28,6 +34,8 @@ const props = defineProps<{
   hasProfile: boolean
   /** The form's current sheet; generating some parts builds on the others. */
   sheet?: Record<string, unknown>
+  /** Another AI request of the form is running. */
+  locked?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -39,12 +47,12 @@ const emit = defineEmits<{
 const confirm = useConfirm()
 const toast = useToast()
 
-const prompt = ref('')
-const useSetting = ref(true)
+const open = ref(!props.hasProfile)
 const suggesting = ref(false)
 const generating = ref(false)
-const busy = computed(() => suggesting.value || generating.value)
-watch(busy, (value) => emit('busy', value))
+const working = computed(() => suggesting.value || generating.value)
+const busy = computed(() => working.value || props.locked)
+watch(working, (value) => emit('busy', value))
 const PART_LABELS: Record<GenerationPart, string> = {
   profile: 'Profile',
   stats: 'Stats',
@@ -108,35 +116,33 @@ async function generate(): Promise<void> {
 </script>
 
 <template>
-  <section class="space-y-3 rounded-xl border border-wb-line bg-wb-sunken p-4" aria-label="Generate with AI">
-    <div>
-      <h3 class="wb-subheading">Generate with AI</h3>
-      <p class="wb-hint">Describe the character, the AI fills in the form.</p>
-    </div>
-    <UiField
-      label="Character description"
-      hint="Who they are, origin, strengths, flaws. Leave empty for a surprise."
-      :count="prompt.length"
-      :max-length="MAX_PROMPT"
-    >
-      <UiTextarea v-model="prompt" :disabled="busy" :rows="3" auto-grow :maxlength="MAX_PROMPT" placeholder="e.g. A retired smuggler with a wooden leg who still owes the harbor guild money" />
-    </UiField>
-    <UiToggle
-      v-if="props.generator.withSetting"
-      v-model="useSetting"
-      :disabled="busy"
-      label="Use the adventure's setting"
-      description="The adventure's world, tone and plot shape the character."
-    />
-    <fieldset v-if="offered.length" class="m-0 border-0 p-0">
-      <legend class="wb-label mb-2">Generate</legend>
-      <div class="flex flex-wrap gap-x-5 gap-y-2">
-        <UiCheckbox v-for="part in offered" :key="part" v-model="picked[part]" :label="PART_LABELS[part]" :disabled="busy" />
+  <UiDisclosure v-model:open="open" label="Generate with AI" hint="Describe the character, the AI fills in the form">
+    <div class="space-y-3 rounded-xl border border-wb-line bg-wb-sunken p-4">
+      <UiField
+        label="Character description"
+        hint="Who they are, origin, strengths, flaws. Leave empty for a surprise."
+        :count="prompt.length"
+        :max-length="MAX_PROMPT"
+      >
+        <UiTextarea v-model="prompt" :disabled="busy" :rows="3" auto-grow :maxlength="MAX_PROMPT" placeholder="e.g. A retired smuggler with a wooden leg who still owes the harbor guild money" />
+      </UiField>
+      <UiToggle
+        v-if="props.generator.withSetting"
+        v-model="useSetting"
+        :disabled="busy"
+        label="Use the adventure's setting"
+        description="The adventure's world, tone and plot shape the character."
+      />
+      <fieldset v-if="offered.length" class="m-0 border-0 p-0">
+        <legend class="wb-label mb-2">Generate</legend>
+        <div class="flex flex-wrap gap-x-5 gap-y-2">
+          <UiCheckbox v-for="part in offered" :key="part" v-model="picked[part]" :label="PART_LABELS[part]" :disabled="busy" />
+        </div>
+      </fieldset>
+      <div class="flex flex-wrap gap-2">
+        <UiButton size="sm" variant="ai" :icon="Lightbulb" :loading="suggesting" :disabled="busy" @click="suggest">{{ ideaLabel }}</UiButton>
+        <UiButton size="sm" variant="ai" :icon="Sparkles" :loading="generating" :disabled="busy" @click="generate">{{ offered.length ? 'Generate' : 'Generate character' }}</UiButton>
       </div>
-    </fieldset>
-    <div class="flex flex-wrap gap-2">
-      <UiButton size="sm" variant="ai" :icon="Lightbulb" :loading="suggesting" :disabled="busy" @click="suggest">{{ ideaLabel }}</UiButton>
-      <UiButton size="sm" variant="ai" :icon="Sparkles" :loading="generating" :disabled="busy" @click="generate">{{ offered.length ? 'Generate' : 'Generate character' }}</UiButton>
     </div>
-  </section>
+  </UiDisclosure>
 </template>

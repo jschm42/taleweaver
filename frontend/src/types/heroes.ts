@@ -159,6 +159,18 @@ export interface CharacterGenerateRequest {
   sheet?: Record<string, unknown>
 }
 
+/** The form fields with their own AI button. */
+export type GeneratedField = 'name' | 'role' | 'teaser' | 'description' | 'goal' | 'character' | 'appearance' | 'tags'
+
+export interface CharacterFieldRequest {
+  field: GeneratedField
+  /** The author's description of the character; may be empty. */
+  prompt: string
+  use_setting?: boolean
+  /** The form's current sheet: the field has to fit it. */
+  sheet: Record<string, unknown>
+}
+
 export interface CharacterIdeaRequest {
   prompt: string
   /** The form's current name; the idea uses it. */
@@ -173,6 +185,8 @@ export interface CharacterGenerator {
   /** The parts the author may pick; omitted = profile and stats together. */
   parts?: GenerationPart[]
   generate(request: CharacterGenerateRequest): Promise<GeneratedCharacter>
+  /** Writes one field; the answer holds only that field. */
+  generateField(request: CharacterFieldRequest): Promise<GeneratedCharacter>
   suggest(request: CharacterIdeaRequest): Promise<string>
 }
 
