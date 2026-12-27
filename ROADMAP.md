@@ -19,7 +19,7 @@ flowchart TD
     D["Debug dialog<br/>independent"]
     F["Fallback provider<br/>independent"]
     I["Adventure integrity<br/>independent"]
-    L["SQLite write lock<br/>independent"] --> M["Phase M: Multiplayer<br/>after release 1.0"]
+    L["SQLite write lock #276<br/>blocker"] --> M["Phase M: Multiplayer<br/>after release 1.0"]
 ```
 
 ## Phase T: Token budget and feature modules
@@ -158,7 +158,9 @@ Gate: a simulation test confirms the default curve (2 points per level, cap 20, 
 | [#284](https://github.com/jschm42/taleweaver/issues/284) | M8: shared story, scripts, dialogs and endings |
 | [#285](https://github.com/jschm42/taleweaver/issues/285) | M9: adventure switch, validator, guide and test world |
 
-Gate: release 1.0 is out, and turns no longer hold the write lock during LLM calls ([#276](https://github.com/jschm42/taleweaver/issues/276)).
+**Blocker:** [#276](https://github.com/jschm42/taleweaver/issues/276) (turns hold the write lock during LLM calls) must be done before any Phase M issue starts.
+
+Gate: release 1.0 is out and #276 is closed.
 
 ## Developer tools: in-game debug dialog
 
@@ -190,7 +192,7 @@ I1 and I2 also change the `taleweaver-adventures` repository (index hashes, `tru
 
 ## Reliability: write lock during turns
 
-No milestone · independent, can start before 1.0. Effort M.
+No milestone · **blocks Phase M**, can start before 1.0. Effort M.
 
 | Issue | Feature |
 | --- | --- |

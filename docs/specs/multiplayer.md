@@ -1,6 +1,6 @@
 # Multiplayer (Phase M)
 
-Status: draft concept, not implemented. Starts after release 1.0. Issues [#277](https://github.com/jschm42/taleweaver/issues/277) to [#285](https://github.com/jschm42/taleweaver/issues/285), prerequisite [#276](https://github.com/jschm42/taleweaver/issues/276).
+Status: draft concept, not implemented. Starts after release 1.0. Issues [#277](https://github.com/jschm42/taleweaver/issues/277) to [#285](https://github.com/jschm42/taleweaver/issues/285), blocked by [#276](https://github.com/jschm42/taleweaver/issues/276).
 
 Two to four players on the same server share one adventure world. Every player has an own hero and moves freely. Heroes in the same scene see the same story. Members of a group who stand in the same scene fight together.
 
@@ -125,7 +125,7 @@ Chat messages carry an author and an audience: the members present when they wer
 
 | Step | Issue | Effort | Needs |
 | --- | --- | --- | --- |
-| Prerequisite: no write lock during LLM calls | [#276](https://github.com/jschm42/taleweaver/issues/276) | M | - |
+| Blocker: no write lock during LLM calls | [#276](https://github.com/jschm42/taleweaver/issues/276) | M | - |
 | M1 World and player state | [#277](https://github.com/jschm42/taleweaver/issues/277) | L | #276 |
 | M2 Open, invite, join | [#278](https://github.com/jschm42/taleweaver/issues/278) | M | M1 |
 | M3 Live updates and presence | [#279](https://github.com/jschm42/taleweaver/issues/279) | M | M1 |
