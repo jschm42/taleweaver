@@ -27,6 +27,9 @@ OpenAI-compatible speech server URL (`custom_openai_url`), and the playback swit
   for the dialogue slot and its own **Test dialogue speech** button. Its voice is the fallback for
   characters without a voice of their own (voice list / Character voices mapping); with the
   browser provider the card only picks the *character voices*. The speech server URL is shared.
+  A tip on the card recommends a cheaper model for the Game Master and a better one for dialogue:
+  dialogue carries the emotion tags that usually only better models perform well, while narration
+  is more even in tone. This saves speech tokens.
 * `POST /api/settings/tts` (`TTSSettingsPayload`) accepts `use_separate_dialogue` and `dialogue`
   (`TTSSlotPayload`); `normalize_tts_settings()` fills missing dialogue fields from the narration
   slot and never copies `custom_openai_url` into the dialogue block.
