@@ -144,7 +144,12 @@ def _extract_bearer(
 
 _SCOPE_FEATURE_MAP = {
     "mcp:read": {"read_adventures", "read_sessions", "diagnostics"},
-    "mcp:write": {"edit_adventures", "generate_adventures", "generate_media"},
+    "mcp:write": {
+        "edit_adventures",
+        "generate_adventures",
+        "generate_media",
+        "play_adventures",
+    },
 }
 _MCP_READ_FALLBACK = {"read_adventures", "read_sessions", "diagnostics"}
 

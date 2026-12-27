@@ -10,6 +10,7 @@ from backend.mcp.tools_editor_media import register_editor_media_tools
 from backend.mcp.tools_generation import register_generation_tools
 from backend.mcp.tools_library import register_library_tools
 from backend.mcp.tools_media import register_media_tools
+from backend.mcp.tools_play import register_play_tools
 from backend.mcp.tools_sessions import register_session_tools
 from backend.mcp.transport import router as mcp_router
 
@@ -22,6 +23,7 @@ def init_mcp_server() -> None:
         return
     register_library_tools()
     register_session_tools()
+    register_play_tools()
     register_diagnostics_tools()
     register_editor_tools()
     register_editor_media_tools()

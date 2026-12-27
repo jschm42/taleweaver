@@ -19,6 +19,7 @@ McpFeature = Literal[
     "edit_adventures",
     "generate_adventures",
     "generate_media",
+    "play_adventures",
     "diagnostics",
 ]
 
@@ -28,6 +29,7 @@ MCP_FEATURE_KEYS: tuple[McpFeature, ...] = (
     "edit_adventures",
     "generate_adventures",
     "generate_media",
+    "play_adventures",
     "diagnostics",
 )
 
@@ -42,6 +44,7 @@ class McpFeatureFlags(BaseModel):
     edit_adventures: bool = False
     generate_adventures: bool = False
     generate_media: bool = False
+    play_adventures: bool = False
     diagnostics: bool = True
 
 

@@ -60,6 +60,7 @@ const selectedFeatures = ref<Record<McpFeatureKey, boolean>>({
   edit_adventures: false,
   generate_adventures: false,
   generate_media: false,
+  play_adventures: false,
   diagnostics: true,
 })
 const errorText = ref('')
@@ -87,6 +88,7 @@ function resetForm(): void {
     edit_adventures: false,
     generate_adventures: false,
     generate_media: false,
+    play_adventures: false,
     diagnostics: true,
   }
   errorText.value = ''
