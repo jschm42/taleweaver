@@ -157,9 +157,9 @@ export const gameCommandService = {
         }
         return { command: `/attack ${targetName}`, errorMessage: null }
       case 'push':
-        return { command: `Push ${targetName}`, errorMessage: null }
+        return { command: `/push ${targetName}`, errorMessage: null }
       case 'pull':
-        return { command: `Pull ${targetName}`, errorMessage: null }
+        return { command: `/pull ${targetName}`, errorMessage: null }
       default:
         return { command: `${actionId} ${targetName}`, errorMessage: null }
     }
@@ -182,7 +182,7 @@ export const gameCommandService = {
     if (entity?.id === 'PLAYER') {
       title = 'You'
       items.push({ label: 'Inspect', action: '/sheet' })
-      items.push({ label: 'Rest', action: 'Rest' })
+      items.push({ label: 'Rest', action: '/rest' })
     } else if (entity?.entity_type === 'NPC') {
       items.push({ label: 'Talk', action: `${PREFILL_SAY_TO_PREFIX}${entity.name || ''}` })
       items.push({ label: 'Greet', action: `/greet ${entity.name}` })
@@ -210,8 +210,8 @@ export const gameCommandService = {
         items.push({ label: 'Attack', action: `/attack ${entity.name}` })
       }
     } else if (entity?.entity_type === 'SCENE') {
-      items.push({ label: 'Search', action: 'Search the area' })
-      items.push({ label: 'Look around', action: 'Look around' })
+      items.push({ label: 'Search', action: '/search' })
+      items.push({ label: 'Look around', action: '/look' })
     } else if (entity?.entity_type === 'OBJECT' || entity?.entity_type === 'ITEM') {
       items.push({ label: 'Inspect', action: `/inspect ${entity.name}` })
 
@@ -221,8 +221,8 @@ export const gameCommandService = {
       }
 
       if (!isStationaryEntity(entity)) {
-        items.push({ label: 'Pull', action: `Pull ${entity.name}` })
-        items.push({ label: 'Push', action: `Push ${entity.name}` })
+        items.push({ label: 'Pull', action: `/pull ${entity.name}` })
+        items.push({ label: 'Push', action: `/push ${entity.name}` })
       }
 
       if (isConsumableEntity(entity)) {

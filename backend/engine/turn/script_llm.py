@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from typing import Any, Optional
 
 from backend.core.llm_router import GameMasterLLM
@@ -61,7 +62,9 @@ def make_script_llm_asker(
         system_prompt = (system or DEFAULT_SYSTEM_PROMPT) + content_rules
         if language:
             system_prompt += f" Respond only in {language.upper()}."
+        # The worker thread keeps the turn's context, so the call counts in its token usage.
         future = _EXECUTOR.submit(
+            copy_context().run,
             llm.execute_simple_task,
             system_prompt,
             prompt,

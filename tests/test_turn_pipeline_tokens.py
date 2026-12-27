@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from backend.core.llm_request_tuning import apply_prompt_cache_markers, compact_json_schema
+from backend.core.turn_usage import extract_usage_tokens
 from backend.engine.interaction.llm_intents import (
     ChatProgressionIntent,
     MechanicsIntent,
@@ -17,7 +18,6 @@ from backend.engine.rules.rule_engine import GameEvent, SkillCheckRequest
 from backend.engine.turn.turn_pass_flow import (
     advance_in_game_turn,
     crossed_turn_boundary,
-    extract_usage_tokens,
     turn_anchor,
 )
 from backend.engine.turn.turn_prompt_layout import (

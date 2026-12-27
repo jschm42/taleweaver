@@ -23,6 +23,7 @@ poetry run python scripts/analyze_llm_latency.py
 *Outputs:*
 - **Pipeline Events**: `duration_ms` percentiles (`min`, `p50`, `p90`, `p95`, `max`, `avg`) for `total`, `cycle_total`, `narration`, and other turn pipeline stages.
 - **Request/Response Pair Latencies**: Breakdown grouped by `(turn_type, action, model, provider)`.
+- **Tokens per turn** (`gm.turn.pipeline.usage`): calls, input, cached and output tokens of all LLM calls, split into `interpreter` (Pass 1), `narration` (Pass 2) and `other` (guardrail checks, memory, scripts). Missing provider numbers are estimated.
 
 ### 2. Focus on Recent Activity (Last N Minutes)
 Inspect only recent game turns (e.g. from the last 15 or 60 minutes) to evaluate immediate test runs:

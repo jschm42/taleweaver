@@ -86,31 +86,6 @@ async def run_guardrail_chain(
         yield sse_role_message(system_message)
 
 
-def _int_or_none(value: Any) -> int | None:
-    if isinstance(value, bool) or not isinstance(value, int):
-        return None
-    return value
-
-
-def extract_usage_tokens(usage: Any) -> dict[str, int]:
-    """Normalizes provider usage (litellm stream usage) into prompt/completion/cached tokens."""
-    if usage is None:
-        return {}
-    prompt_tokens = _int_or_none(getattr(usage, "prompt_tokens", None))
-    completion_tokens = _int_or_none(getattr(usage, "completion_tokens", None))
-    if prompt_tokens is None or completion_tokens is None:
-        return {}
-    details = getattr(usage, "prompt_tokens_details", None)
-    cached = _int_or_none(getattr(details, "cached_tokens", None)) or _int_or_none(
-        getattr(usage, "cache_read_input_tokens", None)
-    )
-    return {
-        "prompt_tokens": prompt_tokens,
-        "completion_tokens": completion_tokens,
-        "cached_prompt_tokens": cached or 0,
-    }
-
-
 def turn_anchor(state: Any) -> tuple[Any, Any]:
     """Snapshot of what defines an in-game turn: the scene and the active sequence."""
     return (state.current_scene_id, state.active_sequence_id)

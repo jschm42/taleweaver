@@ -103,6 +103,7 @@ tests = [
     "test_equipment_slots.py",
     "test_stream_timeout.py",
     "test_soft_rules.py",
+    "test_interpreter_gate.py",
     "test_quest_*.py",
     "test_award_*.py",
     "test_win_loss_guards.py",

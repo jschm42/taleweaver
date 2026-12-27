@@ -43,6 +43,7 @@ from backend.core.openrouter_route_report import (
     RouteReport,
     route_report,
 )
+from backend.core.turn_usage import record_response, record_stream
 from backend.core.voice_tags import VOICE_TAG_SET
 from backend.models.user import User
 
@@ -1073,6 +1074,7 @@ class GameMasterLLM:
         )
 
         response = self._completion_with_openrouter_fallback(kwargs)
+        record_response(response, messages, phase)
 
         result = response.choices[0].message.content or ""
         result = self.clean_thinking_tags(result)
@@ -1153,6 +1155,7 @@ class GameMasterLLM:
         )
 
         response = await self._acompletion_with_openrouter_fallback(kwargs)
+        record_response(response, messages, phase)
 
         result = response.choices[0].message.content or ""
         result = self.clean_thinking_tags(result)
@@ -1247,7 +1250,7 @@ class GameMasterLLM:
             chunk_timeout=self.stream_chunk_timeout,
         )
         stream = self._clean_stream_thinking(timed_stream)
-        return self._clean_stream_voice_tags(stream)
+        return record_stream(self._clean_stream_voice_tags(stream), messages, phase)
 
     @staticmethod
     def _structured_response_format(json_mode: bool, minimax: bool, response_model: type[T]) -> Any:
@@ -1478,8 +1481,12 @@ class GameMasterLLM:
         self._log_structured_request(request, response_model, log_context)
 
         response = await self._acompletion_with_openrouter_fallback(request.kwargs)
+        record_response(response, request.kwargs["messages"], phase)
         if request.json_mode and self._is_blank_response(response):
-            response = await self._retry_blank_json_content_async(request.kwargs, response)
+            blank = response
+            response = await self._retry_blank_json_content_async(request.kwargs, blank)
+            if response is not blank:
+                record_response(response, request.kwargs["messages"], phase)
 
         # Log thinking/reasoning if present
         if adventure_id:
@@ -1522,8 +1529,12 @@ class GameMasterLLM:
         self._log_structured_request(request, response_model, log_context)
 
         response = self._completion_with_openrouter_fallback(request.kwargs)
+        record_response(response, request.kwargs["messages"], phase)
         if request.json_mode and self._is_blank_response(response):
-            response = self._retry_blank_json_content(request.kwargs, response)
+            blank = response
+            response = self._retry_blank_json_content(request.kwargs, blank)
+            if response is not blank:
+                record_response(response, request.kwargs["messages"], phase)
 
         self._log_structured_response(
             request, response, model, user_prompt, response_model, log_context
