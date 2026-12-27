@@ -37,6 +37,14 @@ def _parse_final(chunk: str) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+def with_llm_usage(chunk: str, usage: dict[str, Any]) -> str:
+    """Adds the turn's token usage to its final event; other events pass through unchanged."""
+    data = _parse_final(chunk)
+    if data is None:
+        return chunk
+    return f"{FINAL_PREFIX}{json.dumps({**data, 'llm_usage': usage})}\n\n"
+
+
 class PostTurnHooks:
     """Runs unlock and NPC aggression checks for one turn."""
 

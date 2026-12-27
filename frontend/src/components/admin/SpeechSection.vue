@@ -6,6 +6,7 @@ import PageHeader from '@/components/workbench/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiField from '@/components/ui/UiField.vue'
+import UiNotice from '@/components/ui/UiNotice.vue'
 import UiSaveBar from '@/components/ui/UiSaveBar.vue'
 import UiToggle from '@/components/ui/UiToggle.vue'
 import TestResultNote from './TestResultNote.vue'
@@ -65,6 +66,11 @@ const { draft: localForm, isDirty, changedCount, reset } = useDraft(() => props.
 
       <UiCard title="Dialogue" description="Spoken lines of the protagonist and NPCs.">
         <div class="space-y-5">
+          <UiNotice title="Tip: save speech tokens with two models">
+            Use a cheaper model for the Game Master and a better one for dialogue. Dialogue lines carry emotion tags
+            such as [whispers], which usually only the better models perform well. Game Master narration is more even in
+            tone, so a simple voice is enough.
+          </UiNotice>
           <UiToggle
             v-model="localForm.use_separate_dialogue"
             label="Separate setup for dialogue"

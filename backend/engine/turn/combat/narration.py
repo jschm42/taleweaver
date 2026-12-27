@@ -76,7 +76,7 @@ class CombatNarrationMixin:
 
         yield f"event: status\ndata: {json.dumps({'content': 'Game Master reflects on the battle outcome...'})}\n\n"
         response_text = ""
-        stream = await llm.stream_simple_task(prompt, user_prompt, model)
+        stream = await llm.stream_simple_task(prompt, user_prompt, model, phase="narration")
         async for chunk in stream:
             delta = chunk.choices[0].delta.content or ""
             if delta:

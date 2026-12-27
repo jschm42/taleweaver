@@ -156,6 +156,38 @@ def collect_pipeline_events(events: list[dict[str, Any]]) -> dict[tuple[str, str
     return grouped
 
 
+def collect_turn_usage(events: list[dict[str, Any]]) -> dict[str, list[dict[str, int]]]:
+    """Token totals per turn from ``gm.turn.pipeline.usage``: all calls and each group."""
+    grouped: dict[str, list[dict[str, int]]] = defaultdict(list)
+    for event in events:
+        if event.get("event_type") != "gm.turn.pipeline.usage":
+            continue
+        grouped["total"].append(event)
+        for name, totals in (event.get("groups") or {}).items():
+            grouped[name].append(totals)
+    return grouped
+
+
+def print_turn_usage(grouped: dict[str, list[dict[str, int]]]) -> None:
+    print("=" * 88)
+    print("Tokens per turn (gm.turn.pipeline.usage; turns without LLM calls are not logged)")
+    print("=" * 88)
+    if not grouped:
+        print("No matching events found.")
+        return
+    turns = len(grouped["total"])
+    for name, rows in grouped.items():
+        sums = {
+            key: sum(int(row.get(key) or 0) for row in rows)
+            for key in ("calls", "input_tokens", "cached_tokens", "output_tokens")
+        }
+        print(
+            f"{name} -> turns={len(rows)}/{turns} calls={sums['calls']} "
+            f"input={sums['input_tokens']} (cached={sums['cached_tokens']}) "
+            f"output={sums['output_tokens']} avg_input_per_turn={sums['input_tokens'] / turns:.0f}"
+        )
+
+
 def print_group_summary(
     title: str, grouped: dict[tuple[str, ...], list[float]], limit: int
 ) -> None:
@@ -278,6 +310,9 @@ def main() -> None:
         req_resp,
         args.limit,
     )
+
+    print()
+    print_turn_usage(collect_turn_usage(events))
 
     if args.split_ts:
         split_ts = parse_iso_timestamp(args.split_ts)

@@ -82,7 +82,6 @@ from backend.engine.turn.turn_llm_pipeline import TurnLlmContextBuilder
 from backend.engine.turn.turn_pass_flow import (
     advance_in_game_turn,
     crossed_turn_boundary,
-    extract_usage_tokens,
     run_guardrail_chain,
     sse_role_message,
     turn_anchor,
@@ -100,6 +99,7 @@ from backend.core.config import settings
 from backend.core.llm_logger import log_structured_event
 from backend.core.llm_request_tuning import bind_llm_session
 from backend.core.llm_router import GameMasterLLM
+from backend.core.turn_usage import TurnUsage, extract_usage_tokens, start_turn_usage
 from backend.engine.interaction.command_parser import CommandParser
 from backend.engine.interaction.map_engine import MapEngine
 from backend.engine.sessions.scene_entry import enter_scene
@@ -368,7 +368,8 @@ def _llm_error_type(exc: Exception) -> str | None:
 # WALKTHROUGH_REVEAL_COST / _friendly_llm_* from this module at load time (circular import).
 from backend.engine.turn.turn_adventure_gen import TurnAdventureGenManager  # noqa: E402
 from backend.engine.turn.combat import TurnCombatManager  # noqa: E402
-from backend.engine.turn.post_turn_hooks import PostTurnHooks  # noqa: E402
+from backend.engine.turn.interpreter_gate import apply_engine_event, skips_interpreter  # noqa: E402
+from backend.engine.turn.post_turn_hooks import PostTurnHooks, with_llm_usage  # noqa: E402
 from backend.engine.turn.guardrails import TurnGuardrailsManager  # noqa: E402
 from backend.engine.sessions.turn_checkpoints import TurnCheckpoints  # noqa: E402
 from backend.engine.turn.respawn_flow import (  # noqa: E402
@@ -866,6 +867,7 @@ class GameTurnManager:
     ) -> AsyncGenerator[str]:
         """Runs one turn and applies post-turn hooks (special unlocks, NPC attacks) before its final event."""
         hooks = PostTurnHooks(self)
+        usage = start_turn_usage()
         try:
             async for chunk in self._process_turn_inner(message, auto_visualize, language):
                 if not chunk.startswith("event: final"):
@@ -875,9 +877,23 @@ class GameTurnManager:
                 for checkpoint_event in await self._persist_pending_checkpoints():
                     yield checkpoint_event
                 async for hooked in hooks.process_final(chunk):
-                    yield hooked
+                    yield with_llm_usage(hooked, usage.as_dict())
         finally:
+            self._log_turn_usage(usage)
             cancel_pending_dynamic_visuals(self.pending_dynamic_visuals)
+
+    def _log_turn_usage(self, usage: TurnUsage) -> None:
+        """One telemetry event with the tokens of all LLM calls of this turn."""
+        if not usage.total.calls:
+            return
+        log_structured_event(
+            "gm.turn.pipeline.usage",
+            adventure_id=getattr(self.adventure, "id", None),
+            game_id=self.game_id,
+            operation="chat_turn",
+            phase="usage",
+            **usage.as_dict(),
+        )
 
     async def _command_final_event(self) -> str:
         """Final SSE event for commands that skip the narration pass (state snapshot only)."""
@@ -1057,7 +1073,11 @@ class GameTurnManager:
 
         is_rule_pass = False
         skip_pass1 = False
+        guard_msg = ""
         if user_msg.startswith("/"):
+            # /inspect and /search name their target: the visibility guard needs no LLM call.
+            if user_msg.lower().startswith(("/inspect", "/search")):
+                guard_msg = user_msg
             response = CommandParser.parse_command(
                 self.avatar,
                 user_msg,
@@ -1212,7 +1232,7 @@ class GameTurnManager:
                         yield f"event: error\ndata: {json.dumps({'detail': user_safe_error, 'retryable': True})}\n\n"
                 return
 
-        blocked_message = await self._guard_non_visible_inspect_or_search(user_msg)
+        blocked_message = await self._guard_non_visible_inspect_or_search(guard_msg or user_msg)
         if blocked_message:
             if actual_user_input:
                 await self._save_chat_message("user", actual_user_input)
@@ -1344,8 +1364,11 @@ class GameTurnManager:
         # Pass 1: Mechanics (strict adventures), chat progression intent (normal chat),
         # or adventure-generator tool-intent pass (generator chat mode).
         is_chat_mode = not self.adventure.strict_rules and not self.adventure.is_adventure_generator
-        run_mechanics_pass = self.adventure.strict_rules and not narration_only
-        run_chat_progression_pass = is_chat_mode and not narration_only
+        # Arrivals and the prologue: the engine moved the player, nothing to interpret.
+        engine_resolved = not narration_only and skips_interpreter(self)
+        interpret = not narration_only and not engine_resolved
+        run_mechanics_pass = self.adventure.strict_rules and interpret
+        run_chat_progression_pass = is_chat_mode and interpret
         run_generator_tool_intent_pass = (
             self.adventure.is_adventure_generator
             and not self.adventure.strict_rules
@@ -1768,6 +1791,8 @@ class GameTurnManager:
                     progression_user_prompt,
                     response_model=ChatProgressionIntent,
                     model=small_model,
+                    operation="chat_turn",
+                    phase="chat_progression",
                 )
             except Exception as e:
                 user_safe_error = _friendly_llm_error_message(e)
@@ -1839,6 +1864,13 @@ class GameTurnManager:
                     )
             except GameOverError as goe:
                 await end_or_respawn(self, goe, game_event)
+
+        if engine_resolved:
+            game_event = GameEvent()
+            async for engine_message in apply_engine_event(
+                self, game_event, user_msg, rule_violations, script_runner
+            ):
+                yield engine_message
 
         # Item handovers Pass 1 reported (given_items): move the items, fire receive triggers.
         # Before the interaction triggers: the handover is the interaction with the recipient,
@@ -2052,6 +2084,7 @@ class GameTurnManager:
                     user_msg,
                     complex_model,
                     messages=narration_messages,
+                    phase="narration",
                     max_tokens=narration_max_tokens(getattr(self.state, "narration_style", None)),
                 )
             )
