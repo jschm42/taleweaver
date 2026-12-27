@@ -129,6 +129,11 @@ function toReward(value: string | number | null): number {
         label="Fast travel allowed in this chapter"
         description="Off: the player cannot fast travel while this chapter is active (e.g. during a siege)."
       />
+      <UiCheckbox
+        v-model="chapter.routines_paused"
+        label="Daily routines stand still in this chapter"
+        description="On: characters stay where they are while this chapter is active and catch up afterwards."
+      />
     </div>
   </div>
 </template>

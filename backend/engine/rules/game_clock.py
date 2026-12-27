@@ -192,6 +192,7 @@ def clock_view(state: Any, adventure: Any = None) -> dict[str, Any]:
         "default_gm_time_control": default_gm_time_control(source),
         "time_system": _time_system_of(state, source),
         "time_config": _time_config_of(state, source),
+        "start_datetime": getattr(state, "start_datetime", None),
     }
 
 

@@ -29,6 +29,7 @@ from backend.engine.rules.game_clock import (
 from backend.engine.rules.rule_engine import GameOverError
 from backend.engine.scripting.context import ScriptMessage
 from backend.engine.scripting.runner import SCRIPT_ERROR_PREFIX
+from backend.engine.turn.npc_routine_flow import settle_routines
 from backend.engine.turn.respawn_flow import end_or_respawn
 from backend.engine.turn.status_effect_flow import process_due_clock_status_effects
 from backend.engine.turn.turn_pass_flow import sse_role_message
@@ -135,6 +136,7 @@ async def run_due_time_events(
         )
         if not events and len(messages) == round_start:
             break
+    await settle_routines(manager)
     return messages
 
 

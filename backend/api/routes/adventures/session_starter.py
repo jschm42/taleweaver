@@ -45,6 +45,7 @@ from backend.engine.party.party_state import PARTY_KEY
 from backend.engine.rules.fast_travel import TRAVEL_KEY, apply_travel_ops, unlock_on_visit
 from backend.engine.rules.game_clock import apply_changeset_clock, clock_view
 from backend.engine.rules.npc_memory import NPC_MEMORY_STATE_KEY, apply_npc_memory_ops
+from backend.engine.rules.npc_routines import ROUTINES_STATE_KEY, apply_routine_ops
 from backend.engine.rules.respawn import RESPAWN_KEY, apply_respawn_point
 from backend.engine.scripting.context import GameContext
 from backend.engine.scripting.dialog import store_pending_dialog
@@ -63,6 +64,7 @@ from backend.engine.sessions.session_cloning import (
     clone_exit,
     clone_scene,
 )
+from backend.engine.turn.npc_routine_flow import seed_routines
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.base import utc_now
@@ -240,6 +242,7 @@ def _run_init_scripts(
         travel=entity_states.get(TRAVEL_KEY),
         npc_memory=entity_states.get(NPC_MEMORY_STATE_KEY),
         conversations=entity_states.get(CONVERSATIONS_STATE_KEY),
+        routines=entity_states.get(ROUTINES_STATE_KEY),
         story_flags={},
         is_debug_enabled=bool(settings.TALEWEAVER_DEBUG_ENABLED),
         active_sequence_id=str(opening.get("id") or "") if opening else None,
@@ -269,6 +272,7 @@ def _run_init_scripts(
     apply_respawn_point(entity_states, changes.respawn_point)
     apply_npc_memory_ops(entity_states, changes.npc_memory_ops)
     apply_conversation_ops(entity_states, changes.conversation_ops)
+    apply_routine_ops(entity_states, changes.routine_ops)
     apply_travel_ops(entity_states, changes.travel_ops)
     store_skip_narration(entity_states, changes.skip_narration)
     apply_cutscene_ops(entity_states, changes.cutscene_ops)
@@ -495,11 +499,11 @@ async def start_session(
         adventure, avatar, first_scene_id, template_entities, entity_states
     )
 
-    db.add(
-        _build_session_state(
-            adventure, session_id, user, avatar, first_scene_id, entity_states, opening
-        )
+    state = _build_session_state(
+        adventure, session_id, user, avatar, first_scene_id, entity_states, opening
     )
+    seed_routines(state, adventure, template_entities, [str(s.id) for s in start_scenes])
+    db.add(state)
     await _add_opening_messages(db, session_id, adventure, script_messages, avatar)
     await _clone_template_world(
         db,

@@ -116,7 +116,9 @@ CREATING NPCS AND OBJECTS
   is_hidden. A hidden NPC appears only through scripts or its reveal_guard_expression (set it
   with a regular "npc" patch after the creation patch). The same goes for memory_slots (0-8,
   facts the character remembers about the protagonist; only for recurring characters), and
-  for relations, chatty and conversation_topics (NPCs talking with each other).
+  for relations, chatty and conversation_topics (NPCs talking with each other), and for routine
+  (list of daily time windows {from, to, scene_id, days, position, activity, outfit}; needs the
+  adventure's clock) with stay_while_engaged.
 - new_object may also set: item_type (DEFAULT, CONSUMABLE, READABLE, WEARABLE, WEAPON or
   CONTAINER; default DEFAULT), is_portable, appearance (max 300 chars), is_hidden,
   reveal_rule. SWITCH, CONTAINER_SWITCH and CONSTRUCTABLE items cannot be created here.

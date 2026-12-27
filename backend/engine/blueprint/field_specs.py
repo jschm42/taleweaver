@@ -55,6 +55,7 @@ from backend.engine.blueprint.hero_field_specs import (
     HERO_WORLD_KEYS,
     KIT_KEYS,
 )
+from backend.engine.blueprint.routine_converters import routine_window
 from backend.engine.blueprint.section_converters import (
     section_links,
     section_position,
@@ -377,6 +378,9 @@ NPC_KEYS: dict[str, FieldSpec] = {
     "relation": FieldSpec("relations", npc_relation, repeat=True),
     "chatty": FieldSpec("chatty", boolean),
     "topic": FieldSpec("conversation_topics", conversation_topic, repeat=True),
+    # Daily routine: one time window per line, the first matching one wins.
+    "routine": FieldSpec("routine", routine_window, repeat=True),
+    "stay_while_engaged": FieldSpec("stay_while_engaged", boolean),
     # Companion (sidekick): any of these keys makes the NPC a companion.
     "companion": FieldSpec("companion.recruitable", boolean),
     "in_party": FieldSpec("companion.starts_in_party", boolean),
@@ -505,6 +509,8 @@ SEQUENCE_KEYS: dict[str, FieldSpec] = {
     "solo": FieldSpec("companions_allowed", one_way),
     # Deadly chapter: 0 HP ends the adventure even in respawn mode.
     "respawn": FieldSpec("respawn_allowed", boolean),
+    # NPC daily routines stand still while this chapter is active.
+    "routines_paused": FieldSpec("routines_paused", boolean),
     # No fast travel while this chapter is active.
     "fast_travel": FieldSpec("fast_travel_allowed", boolean),
 }

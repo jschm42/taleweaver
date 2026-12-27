@@ -24,6 +24,7 @@ need. Spec: [docs/specs/gm_context.md](../../docs/specs/gm_context.md). Code:
 | Quests / awards | adventure-wide ones plus those whose `sequence_id` is the active chapter (linear: or an earlier one) |
 | Region | `Region:` line, rule-locked containers and exits of the region, chat-mode scene list (region + exit targets) |
 | Scene | location, present NPCs, objects, exits, hidden entities, NPC memory / relations, world memories |
+| NPC routines | what present NPCs do now; the usual place of absent NPCs only when the message names them or a present NPC is related to them (max. 5) |
 
 ## Never
 

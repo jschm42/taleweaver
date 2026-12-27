@@ -526,6 +526,12 @@ Inspects, dialogues with, moves, and manages Non-Player Characters:
   - `.character`, `.goal` *(read/write)*: assigning (`npc.character = "Gruff, impatient"`) is the same as calling `.set_character()` / `.set_goal()`
   - `.set_character(text)`, `.set_goal(text)`, `.add_trait(trait)`, `.remove_trait(trait)`, `.has_trait(trait) -> bool`
   - `.remember(key, text)`, `.recall(key) -> str`, `.recalls(key) -> bool`, `.forget(key=None)`, `.memories` *(list[dict])*, `.memory_slots` *(int, 0 = no memory)* (see `tw.npcs.remember`)
+  - `.routine`: the NPC's [daily routine](world-builder-syntax.md#npc-daily-routines). On an NPC without one the methods do nothing (debug log).
+    - `.routine.pause()`: the NPC stays where it is until `resume()` or `override()`.
+    - `.routine.override(scene_id, until=None, activity="")`: sends the NPC to another scene. `until`: `"18:00"` = the next time the clock shows that, `"2h 30m"` = from now, a number = elapsed time (`tw.time.now + 90`), `None` = until its next window begins or ends.
+    - `.routine.resume()`: ends a pause or override; the NPC returns to its routine.
+    - `.routine.exists`, `.routine.is_paused` *(bool)*, `.routine.scene_id`, `.routine.activity` *(str: where the routine or override puts the NPC now)*
+    - The engine moves the NPC with its next routine check, visibly when the player is present. For an immediate move use `.move_to(scene_id)`; it holds until the next window change.
   - `.clone(scene_id=None, hidden=None) -> NPCProxy | None` (see `tw.npcs.clone`)
   - `.combat_group` *(str, `""` without a group)*, `.assist_mode` *(effective mode: `GROUP`, `ANYONE` or `NEVER`)*, `.set_combat_group(group)`, `.set_assist_mode(mode)` (see `tw.npcs.set_combat_group`)
 

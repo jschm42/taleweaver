@@ -26,6 +26,7 @@ never reaches it either.
 | Quests, awards | adventure-wide entries plus those of the active chapter; in linear progression also those of earlier chapters | `quests[].sequence_id`, `awards[].sequence_id` (new) |
 | Region | `Region:` line (unchanged); SOFT UNLOCK RULES of the current region (was: adventure-wide); chat-mode scene list of the region plus the current scene's exit targets | `WorldScene.section_id` |
 | Scene | location, present NPCs, objects, exits, hidden entities, memories, relations | unchanged |
+| NPC routines | NPC ROUTINES (Pass 2): activity of present NPCs; usual place of absent ones only when the message names them or a present NPC has a relation to them, max. 5 | NPC `metadata_json.routine` |
 
 A scene without a region (runtime dynamic scenes) has no region limit. An adventure with one
 region sees the whole world, as before.

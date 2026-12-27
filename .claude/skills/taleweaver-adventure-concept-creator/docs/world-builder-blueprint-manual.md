@@ -452,6 +452,22 @@ memory: 4
 
 Bran keeps up to four short facts about the protagonist: the name once it was told, the room that is still unpaid, the insult from yesterday. When the hero comes back after three scenes, he greets them by name and asks for his money. Strangers without `memory` only know what happens in the current scene and never use the hero's name before they hear it. Leave `memory` off for enemies and extras: every slot costs prompt tokens while the character is present.
 
+### A baker with a working day
+
+```text
+[Scene: BAKERY] The Bakery
+[Scene: TAVERN] The Tavern
+[Scene: MARA_HOME] Mara's Cottage
+
+[NPC: MARA] Mara the Baker
+in: MARA_HOME
+routine: 05:00-14:00 = BAKERY | kneading dough | at: the oven | wears: a floury apron
+routine: 19:00-22:00 = TAVERN | drinking with friends
+stay_while_engaged: yes
+```
+
+Mara is in the bakery until two, in the tavern in the evening and at home the rest of the time. Whoever stands in the bakery at 14:00 sees her take off the apron and go; whoever is talking to her keeps her there (`stay_while_engaged`). Someone who knows Mara can tell the hero where she usually is at this hour. Give her own scene (`in`) to the hours without a line, and put `routines_paused: yes` on a chapter in which everybody has to stay put. See [NPC daily routines](world-builder-syntax.md#npc-daily-routines).
+
 ### Two guards the hero can overhear
 
 ```text

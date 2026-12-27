@@ -199,7 +199,11 @@ FIX_PATCH_FIELD_RULES = """- Allowed `target_type` values: scene, object, npc, e
       {npc_id, kind: FRIEND|FAMILY|PARTNER|ALLY|COLLEAGUE|SUPERIOR|SUBORDINATE|RIVAL|ENEMY,
       note}), chatty (false keeps the NPC out of NPC chatter), conversation_topics (full list
       of {id, topic, with_npc_id, must_convey, guard_expression, repeatable, on_heard_script,
-      on_heard_text}; topics two NPCs discuss while the protagonist can overhear them)
+      on_heard_text}; topics two NPCs discuss while the protagonist can overhear them),
+      routine (full list of {from: "08:00", to: "18:00", scene_id, days: ["MON", ...], position,
+      activity, outfit}; daily time windows, the first matching one wins, outside all windows
+      the NPC is in its own scene), stay_while_engaged (true: does not leave for its routine
+      while the protagonist talks to it)
     - exit: label, lock_description, exit_type, locked, code_to_unlock, item_to_unlock,
       rule_to_unlock, unlock_expression, on_open_exit_script, on_open_exit_text,
       on_exit_used_script, on_exit_used_text, on_unlock_success_script,

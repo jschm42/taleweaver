@@ -16,6 +16,7 @@ catalog lives in `backend/engine/features/catalog.py`:
 | `fast_travel` | Fast travel | a scene with `is_fast_travel_point` |
 | `audio` | Audio | at least one audio track |
 | `clock` | Clock & time | `clock_enabled` is true |
+| `npc_routines` | [NPC daily routines](npc_routines.md) (needs the clock) | an NPC with a `routine` |
 
 ## Switch states
 

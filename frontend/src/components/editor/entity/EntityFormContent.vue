@@ -8,6 +8,7 @@ import EntityStatsSection from './EntityStatsSection.vue'
 import ProtagonistTraitsSection from './ProtagonistTraitsSection.vue'
 import NpcProfileSection from './NpcProfileSection.vue'
 import NpcMovementSection from './NpcMovementSection.vue'
+import NpcRoutineSection from './NpcRoutineSection.vue'
 import NpcNotesSection from './NpcNotesSection.vue'
 import NpcMemorySection from './NpcMemorySection.vue'
 import NpcInventorySection from './NpcInventorySection.vue'
@@ -99,8 +100,9 @@ const tabs = computed(() => [
       <NpcStatsPanel :profile="profile" />
     </div>
 
-    <div v-if="ef.type === 'npc'" v-show="ef.activeTab === 'movement'">
+    <div v-if="ef.type === 'npc'" v-show="ef.activeTab === 'movement'" class="space-y-6">
       <NpcMovementSection />
+      <NpcRoutineSection />
     </div>
 
     <div v-if="ef.type === 'npc'" v-show="ef.activeTab === 'inventory'">

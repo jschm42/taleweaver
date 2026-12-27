@@ -27,6 +27,12 @@ export function resolveCompletionsForLine(lineText: string): {
   items: TwApiItem[]
   queryPrefix: string
 } {
+  // 0. The routine of an NPC: tw.npcs.get(...).routine., npc.routine.
+  const routineMatch = lineText.match(/(?:tw\.npcs\.get\([^)]*\)|(?:^|\s)npc)\.routine\.([a-zA-Z0-9_]*)$/)
+  if (routineMatch) {
+    return { items: PROXY_ITEMS.RoutineProxy || [], queryPrefix: routineMatch[1] }
+  }
+
   // 1. Check for method chained on proxies: e.g. tw.npcs.get(...)., npc.
   if (/tw\.npcs\.get\([^)]*\)\.([a-zA-Z0-9_]*)$/.test(lineText) || /(?:^|\s)npc\.([a-zA-Z0-9_]*)$/.test(lineText)) {
     const match = lineText.match(/(?:tw\.npcs\.get\([^)]*\)|(?:^|\s)npc)\.([a-zA-Z0-9_]*)$/)

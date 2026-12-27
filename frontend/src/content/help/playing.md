@@ -52,6 +52,8 @@ mechanics.
 
 - Adventures with a clock advance in-game time with each action; some actions cost more
   minutes than others. The clock in the action bar shows the current time.
+- In some adventures characters have a daily routine: they work, eat and sleep in different
+  places. If someone is not there, come back at another hour or ask a person who knows them.
 - NPCs remember what you did. The **Memories** page collects what the world knows about you.
 - Companions travel with you, carry items, fight at your side and follow simple orders.
 - Checkpoints are saved along the way; **Log** lets you return to an earlier milestone.

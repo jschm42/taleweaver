@@ -123,6 +123,10 @@ test('resolveCompletionsForLine resolves chained proxy methods', () => {
   assert.ok(npcResult.items.some((it) => it.name === 'say'))
   assert.ok(npcResult.items.some((it) => it.name === 'attack'))
 
+  const routineResult = resolveCompletionsForLine('tw.npcs.get("GUARD").routine.pa')
+  assert.equal(routineResult.queryPrefix, 'pa')
+  assert.ok(routineResult.items.some((it) => it.name === 'pause'))
+
   const switchResult = resolveCompletionsForLine('tw.switch("LEVER").')
   assert.equal(switchResult.queryPrefix, '')
   assert.ok(switchResult.items.some((it) => it.name === 'flip'))

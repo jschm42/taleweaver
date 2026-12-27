@@ -123,6 +123,9 @@ class EntityUpdateRequest(BaseModel):
     relations: Optional[list[dict[str, Any]]] = None
     chatty: Optional[bool] = None
     conversation_topics: Optional[list[dict[str, Any]]] = None
+    # NPC daily routine (engine/rules/npc_routines.py)
+    routine: Optional[list[dict[str, Any]]] = None
+    stay_while_engaged: Optional[bool] = None
     on_enter_scene_script: Optional[str] = None
     on_enter_scene_text: Optional[str] = None
     on_leave_scene_script: Optional[str] = None
