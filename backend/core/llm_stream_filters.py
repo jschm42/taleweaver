@@ -112,6 +112,16 @@ def _voice_prefix_ready(buffer: str) -> bool:
     )
 
 
+def _normalize_prefix(prefix: str, normalize: Callable[[str], str]) -> str:
+    """Normalizes a stream prefix, keeping its trailing whitespace.
+
+    The prefix usually ends between two words. `normalize` trims tagged lines, which would glue
+    the last buffered word to the next chunk ("The " + "door" -> "Thedoor").
+    """
+    trailing = prefix[len(prefix.rstrip()) :]
+    return normalize(prefix).rstrip() + trailing
+
+
 async def clean_stream_voice_tags(
     stream: AsyncIterator[Any], normalize: Callable[[str], str]
 ) -> AsyncIterator[Any]:
@@ -129,10 +139,10 @@ async def clean_stream_voice_tags(
         buffer += delta
         last_chunk = chunk
         if _voice_prefix_ready(buffer):
-            set_chunk_delta(chunk, normalize(buffer))
+            set_chunk_delta(chunk, _normalize_prefix(buffer, normalize))
             prefix_processed = True
             yield chunk
 
     if not prefix_processed and last_chunk is not None:
-        set_chunk_delta(last_chunk, normalize(buffer))
+        set_chunk_delta(last_chunk, _normalize_prefix(buffer, normalize))
         yield last_chunk

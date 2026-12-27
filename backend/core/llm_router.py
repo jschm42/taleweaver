@@ -118,6 +118,9 @@ def _normalize_dialogue_line(
     after_tag = speech_part[speech_part.find("]") + 1 : tag_match.start("body")]
     is_opened = '"' in after_tag or raw_body.startswith(_OPENING_QUOTES)
     is_closed = len(raw_body) > 1 and raw_body.endswith(_CLOSING_QUOTES)
+    if not raw_body and not is_opened:
+        # A streamed prefix can end right after the tag; the quote follows in the next chunk.
+        return f"{speaker_part}[{canon_tag}]"
     if is_opened and not is_closed:
         return f'{speaker_part}[{canon_tag}] "{body}'
     return f'{speaker_part}[{canon_tag}] "{body}"'

@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 from pydantic import BaseModel
@@ -599,6 +600,37 @@ async def test_clean_stream_voice_tags():
 
     # Streaming normalizes the leading unbracketed voice tag into standard bracketed format
     assert "".join(results) == "[curious] Du machst auf dem Absatz kehrt."
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("deltas", "expected"),
+    [
+        (["[Neugierig] ", "Die ", "Tür knarrt."], "[neugierig] Die Tür knarrt."),
+        (["[neugierig] ", "Die ", "Tür knarrt."], "[neugierig] Die Tür knarrt."),
+        (["[Whispers] ", "The ", "door creaks."], "[whispers] The door creaks."),
+        (
+            ["Vesper: ", "[gentle] ", '"The ', 'door creaks."'],
+            'Vesper: [gentle] "The door creaks."',
+        ),
+    ],
+)
+async def test_stream_voice_tag_prefix_keeps_the_space_between_chunks(
+    deltas: list[str], expected: str
+) -> None:
+    # Arrange
+    async def stream():
+        for text in deltas:
+            yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=text))])
+
+    # Act
+    cleaned = [
+        chunk.choices[0].delta.content
+        async for chunk in GameMasterLLM._clean_stream_voice_tags(stream())
+    ]
+
+    # Assert
+    assert "".join(cleaned) == expected
 
 
 def test_extract_thinking():
