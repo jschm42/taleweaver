@@ -75,14 +75,14 @@ async def test_mcp_full_admin_to_client_lifecycle(client, setup_test_db):
     token_id = tok_res.json()["token"]["id"]
     mcp_hdr = {"Authorization": f"Bearer {plain_token}"}
 
-    # 4. Initialize & discover full surface (32 tools without delete_adventure, 7+2 resources, 4 prompts)
+    # 4. Initialize & discover full surface (33 tools without delete_adventure, 7+2 resources, 4 prompts)
     init_res = await client.post("/mcp", json=_rpc("initialize"), headers=mcp_hdr)
     assert init_res.status_code == 200
     assert init_res.json()["result"]["serverInfo"]["name"] == "taleweaver"
 
     tools_res = await client.post("/mcp", json=_rpc("tools/list"), headers=mcp_hdr)
     tool_names = {t["name"] for t in tools_res.json()["result"]["tools"]}
-    assert len(tool_names) == 32
+    assert len(tool_names) == 33
     assert "delete_adventure" not in tool_names
 
     res_list = await client.post("/mcp", json=_rpc("resources/list"), headers=mcp_hdr)
@@ -139,7 +139,7 @@ async def test_mcp_full_admin_to_client_lifecycle(client, setup_test_db):
     )
     assert "Lantern Porch" in summary_res.json()["result"]["contents"][0]["text"]
 
-    # 6. Enable allow_destructive -> 33 tools visible -> mismatch rejected -> exact title deletes
+    # 6. Enable allow_destructive -> 34 tools visible -> mismatch rejected -> exact title deletes
     cfg_destr = await client.post(
         "/api/settings/mcp",
         json={
@@ -154,7 +154,7 @@ async def test_mcp_full_admin_to_client_lifecycle(client, setup_test_db):
 
     tools_full = await client.post("/mcp", json=_rpc("tools/list"), headers=mcp_hdr)
     full_names = {t["name"] for t in tools_full.json()["result"]["tools"]}
-    assert len(full_names) == 33
+    assert len(full_names) == 34
     assert "delete_adventure" in full_names
 
     bad_del = await _mcp_call(
@@ -208,7 +208,7 @@ async def test_mcp_readonly_token_scope_enforced_end_to_end(client, setup_test_d
 
     tools_res = await client.post("/mcp", json=_rpc("tools/list"), headers=mcp_hdr)
     tool_names = {t["name"] for t in tools_res.json()["result"]["tools"]}
-    assert len(tool_names) == 11
+    assert len(tool_names) == 12
     assert "apply_adventure_changes" not in tool_names
     assert "get_db_status" not in tool_names
 
