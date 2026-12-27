@@ -1,6 +1,6 @@
 # Roadmap
 
-This roadmap plans the features from [discussion #172](https://github.com/jschm42/taleweaver/discussions/172) (open-world ideas) and character progression (Phase P). Each feature is an issue, and each phase is a milestone. There are no dates: a phase is done when it is done. The order matters, and it assumes the current work (staged world generation phase A, stricter CI) lands first.
+This roadmap plans the features from [discussion #172](https://github.com/jschm42/taleweaver/discussions/172) (open-world ideas), character progression (Phase P) and multiplayer (Phase M). Each feature is an issue, and each phase is a milestone. There are no dates: a phase is done when it is done. The order matters, and it assumes the current work (staged world generation phase A, stricter CI) lands first.
 
 **Rule for every new feature:** once Phase T is done, each feature is built as a module in the feature registry ([#185](https://github.com/jschm42/taleweaver/issues/185)). That means its own schema fields, prompt blocks, an auto-off condition and a token estimate, so adventures that do not use it pay no tokens for it.
 
@@ -19,6 +19,7 @@ flowchart TD
     D["Debug dialog<br/>independent"]
     F["Fallback provider<br/>independent"]
     I["Adventure integrity<br/>independent"]
+    L["SQLite write lock<br/>independent"] --> M["Phase M: Multiplayer<br/>after release 1.0"]
 ```
 
 ## Phase T: Token budget and feature modules
@@ -141,6 +142,24 @@ Gate: the editor assistant is proven, and player world edits are a module each a
 
 Gate: a simulation test confirms the default curve (2 points per level, cap 20, 8 % enemy scaling). Skills come in a later stage.
 
+## Phase M: Multiplayer
+
+[Milestone](https://github.com/jschm42/taleweaver/milestone/11) · **after release 1.0**. Up to four players share one adventure world on the same server. Everyone moves freely, and a group fights together when its members stand in the same scene. Spec: [`docs/specs/multiplayer.md`](docs/specs/multiplayer.md).
+
+| Issue | Feature |
+| --- | --- |
+| [#277](https://github.com/jschm42/taleweaver/issues/277) | M1: split the session into shared world and player state |
+| [#278](https://github.com/jschm42/taleweaver/issues/278) | M2: open a shared world, invite and join |
+| [#279](https://github.com/jschm42/taleweaver/issues/279) | M3: live updates and presence |
+| [#280](https://github.com/jschm42/taleweaver/issues/280) | M4: several heroes in one scene |
+| [#281](https://github.com/jschm42/taleweaver/issues/281) | M5: independent turns in different scenes |
+| [#282](https://github.com/jschm42/taleweaver/issues/282) | M6: groups |
+| [#283](https://github.com/jschm42/taleweaver/issues/283) | M7: group combat |
+| [#284](https://github.com/jschm42/taleweaver/issues/284) | M8: shared story, scripts, dialogs and endings |
+| [#285](https://github.com/jschm42/taleweaver/issues/285) | M9: adventure switch, validator, guide and test world |
+
+Gate: release 1.0 is out, and turns no longer hold the write lock during LLM calls ([#276](https://github.com/jschm42/taleweaver/issues/276)).
+
 ## Developer tools: in-game debug dialog
 
 No milestone · independent, can start at any time. One issue with phases D1 to D6 as a task list.
@@ -168,6 +187,14 @@ No milestone · independent, can start at any time. One issue with stages I1 to 
 | [#264](https://github.com/jschm42/taleweaver/issues/264) | Hashes for library adventures, stored in `taleweaver-adventures`, so manipulated adventures are hidden and rejected on install |
 
 I1 and I2 also change the `taleweaver-adventures` repository (index hashes, `trust/registry.json`, CI checks).
+
+## Reliability: write lock during turns
+
+No milestone · independent, can start before 1.0. Effort M.
+
+| Issue | Feature |
+| --- | --- |
+| [#276](https://github.com/jschm42/taleweaver/issues/276) | Turns hold the SQLite write lock during LLM calls, which blocks other players' writes |
 
 ## For every phase
 
