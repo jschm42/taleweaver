@@ -45,6 +45,7 @@ async def test_mcp_settings_defaults(client, setup_test_db):
         "edit_adventures": False,
         "generate_adventures": False,
         "generate_media": False,
+        "play_adventures": False,
         "diagnostics": True,
     }
 

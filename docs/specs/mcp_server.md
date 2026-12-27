@@ -74,7 +74,15 @@ Covers `adventure_api.py` (`visuals`, `upload-visual`), cutscene slide images, a
 - `get_audio_job_status`: Poll status of a `render_audio_track` background job.
 - `regenerate_thumbnails`: Generate missing web thumbnails in `data/adventures/library/`.
 
-### 3.6 `diagnostics` — System Health & LLM Telemetry
+### 3.6 `play_adventures` — Gameplay & Playtesting
+Disabled by default. Allows MCP clients (such as QA playtest agents) to play adventures directly against the running server without a browser:
+- `get_player_view` (under `read_sessions`, read-only): Return the player-visible scene, exits (no lock codes), entities, sheet, combat snapshot, pending dialog, known map, and recent chat.
+- `start_game_session`: Start a new session for an adventure template and return `session_id` and initial player view.
+- `play_turn`: Execute one turn or player command (`/go`, `/travel`, `/unlock`, `/open`, `/take`, `/use`, `/say`, free text), returning narration, system notes, error events, world diff, and updated player view.
+- `answer_dialog_choice`: Resolve an open `tw.dialog.choose` dialog by `dialog_id` and 0-based option index.
+- `run_play_agent_turn`: Run one step of the built-in Play-Agent with optional instruction, personality, or dialogue level overrides.
+
+### 3.7 `diagnostics` — System Health & LLM Telemetry
 Covers `inspect_state.py db-status` and `taleweaver-telemetry` (`scripts/analyze_llm_latency.py`):
 - `get_db_status`: SQLite journal mode, DB/WAL/SHM sizes, table record counts, and `data/` storage usage.
 - `get_llm_telemetry`: Pipeline and request/response latency percentiles (`min`, `p50`, `p90`, `p95`, `max`, `avg`), supporting `since_minutes` and `split_ts`.
@@ -113,6 +121,7 @@ Stored as JSON in `server_settings.mcp_settings`:
     "edit_adventures": false,
     "generate_adventures": false,
     "generate_media": false,
+    "play_adventures": false,
     "diagnostics": true
   },
   "allow_destructive": false,

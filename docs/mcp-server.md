@@ -94,15 +94,16 @@ If you run behind a TLS-terminating reverse proxy, set `PUBLIC_BASE_URL` so OAut
 
 ## Feature Groups, Safety Toggles & Token Scoping
 
-Every tool, resource, and prompt belongs to one of six feature groups. Disabled groups are omitted from discovery (`tools/list`, `resources/list`, `prompts/list`) and rejected if called directly.
+Every tool, resource, and prompt belongs to one of seven feature groups. Disabled groups are omitted from discovery (`tools/list`, `resources/list`, `prompts/list`) and rejected if called directly.
 
 | Feature key | Admin UI label | Default | Notes |
 |---|---|---|---|
 | `read_adventures` | Library & adventure read | On | Read-only inspection of DB templates, catalogs, change-set schemas, and live docs. |
-| `read_sessions` | Session inspection | On | Read-only inspection of sessions, state, checkpoints, and chat history. |
+| `read_sessions` | Session inspection | On | Read-only inspection of sessions, state, player view, checkpoints, and chat history. |
 | `edit_adventures` | Adventure editing & import | Off | Blueprint/adventure validation, change sets, manifest import, cutscenes, and planned audio tracks. |
 | `generate_adventures` | Adventure & region generation | Off | **Consumes LLM quota.** Story suggestions, World-Builder, Region Builder, and AI validation/fixes. |
 | `generate_media` | Visuals & audio rendering | Off | **Consumes Media quota.** Server-side `MediaEngine` images, uploads, audio rendering, and thumbnails. |
+| `play_adventures` | Gameplay & playtesting | Off | **Consumes LLM quota.** Start sessions, play turns, answer choice dialogs, and step the Play-Agent. |
 | `diagnostics` | System diagnostics & telemetry | On | SQLite/storage stats and LLM pipeline latency percentiles. |
 
 ### Safety Toggles (Advanced)
@@ -124,8 +125,8 @@ allowed = server.enabled
 
 For tokens intended strictly for debugging or blueprint authoring, choose **Custom features** → **Read-only preset** when creating the token (`read_adventures`, `read_sessions`, `diagnostics`).
 
-> [!IMPORTANT]
-> Game sessions are **strictly read-only** over MCP. Automated gameplay stays inside TaleWeaver's built-in [Play-Agent](play-agent.md).
+> [!NOTE]
+> Game sessions are **read-only** over MCP unless the `play_adventures` feature toggle is explicitly enabled (off by default) on both the server and the token scope.
 
 ---
 
@@ -183,6 +184,16 @@ For tokens intended strictly for debugging or blueprint authoring, choose **Cust
 | `render_audio_track` | Trigger server-side audio track rendering (`Google Lyria`, `Suno MCP` or `ComfyUI`). |
 | `get_audio_job_status` | Poll status of a `render_audio_track` background job. |
 | `regenerate_thumbnails` | Generate missing web thumbnails for one adventure or all accessible adventures. |
+
+#### `play_adventures` — Gameplay & Playtesting
+| Tool | Purpose |
+|---|---|
+| `start_game_session` | Start a new playable game session for an adventure template and return its `session_id` and initial player view. |
+| `play_turn` | Execute one player turn or command (`/go`, `/travel`, `/unlock`, `/open`, `/take`, `/use`, `/say`, free text) and return narration, system notes, error events, world diff, and updated player view. |
+| `answer_dialog_choice` | Answer an open choice dialog (`tw.dialog.choose`) by `dialog_id` and 0-based option `index`. |
+| `run_play_agent_turn` | Run one step of the built-in [Play-Agent](play-agent.md) (optionally activating it and setting an instruction, personality, or dialogue level). |
+
+`get_player_view` is read-only and lives under `read_sessions`.
 
 #### `diagnostics` — System Health & LLM Telemetry
 | Tool | Purpose |

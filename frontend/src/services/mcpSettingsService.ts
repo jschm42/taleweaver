@@ -6,6 +6,7 @@ export type McpFeatureKey =
   | 'edit_adventures'
   | 'generate_adventures'
   | 'generate_media'
+  | 'play_adventures'
   | 'diagnostics'
 
 export type McpFeatureFlags = Record<McpFeatureKey, boolean>
@@ -94,6 +95,14 @@ export const MCP_FEATURE_META: McpFeatureMeta[] = [
       'Generate or upload adventure images via MediaEngine, render audio tracks, and regenerate thumbnails.',
     quotaLabel: 'Media quota',
     quotaTone: 'warn',
+  },
+  {
+    key: 'play_adventures',
+    label: 'Gameplay & playtesting',
+    description:
+      'Start sessions, play turns, answer choice dialogs, and step the built-in Play-Agent to test adventures.',
+    quotaLabel: 'LLM quota',
+    quotaTone: 'ai',
   },
   {
     key: 'diagnostics',
