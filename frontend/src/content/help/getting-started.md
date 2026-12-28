@@ -46,6 +46,7 @@ quests, map, log, hints and the **Guide** (this help).
 - Everything runs on your own TaleWeaver instance; your sessions, characters and music stay in
   its database.
 - Images, voices, narration and music can be AI-generated. The footer link **About AI content**
-  explains what is produced by which kind of model.
+  explains what is produced by which kind of model; it is also on the sign-in page, whose
+  background images are AI-generated.
 - The Game Master sees the rules and world state, but hidden objects, lock codes and future
   chapters stay hidden from the narration until the engine reveals them.
