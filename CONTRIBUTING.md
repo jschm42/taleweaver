@@ -36,7 +36,7 @@ Small fixes can go straight to a pull request. For a new feature, a changed file
 
 ### 2. Set up your environment
 
-Fork the repository, clone your fork and follow the [Manual Development Setup](README.md#manual-development-setup) in the README. It also enables the Git hooks. Then create a branch from `main`:
+Fork the repository, clone your fork and follow the [Development Setup](docs/development.md). It also enables the Git hooks. Then create a branch from `main`:
 
 ```bash
 git switch -c fix/short-description
