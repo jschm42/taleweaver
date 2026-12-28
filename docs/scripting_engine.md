@@ -1580,9 +1580,16 @@ All scripts are managed directly in the **Scripts** tab:
   - Select the desired **Trigger** (`on_init`, `on_turn_start`, `on_enter_scene`, `on_interact`, `on_logic_pass_done`, `on_narration_done`, `on_turn_end`, `on_time_reached`).
   - Optionally pick a **Target** scene or entity using the autocomplete selector. For `on_time_reached` the target field holds the elapsed in-game time instead (e.g. `90`, `2h 30m`, `1d`); **Check Syntax** rejects other values.
   - Adjust **Priority** (lower numbers execute first).
-  - Use the **Insert Snippet** dropdown to paste starter code.
+  - Use the **Snippets** dropdown to paste starter code.
+  - Use **Insert ID** to look up an ID (see below).
 - Click **Check Syntax** to verify Python syntax, AST safety, and trigger parameters before saving.
 - Click **Create Script** or **Save Changes** to commit the script into the adventure manifest.
+
+### Insert ID
+**Insert ID** (`Ctrl+I` / `Cmd+I` in the code) in every script and guard editor of the Adventure Editor finds the ID of an item, character, scene, exit, side quest or chapter. Search by name, ID or place, narrow the list by type, move with the arrow keys and press **Enter**. The ID replaces the selection or goes in at the cursor; it gets quotes unless the cursor already stands at a quote. Entities created on another page appear once they are saved.
+
+### Function Outline
+**Outline** appears in the toolbar as soon as a script defines a function, with the number of functions. It lists them beside the code (`def` and `async def`, including nested functions and class methods), marks the one at the cursor and jumps to a definition on click. From eight functions on, the list has a filter.
 
 ### AI Optimize & AI Generate
 Every script and guard editor in the Adventure Editor has two AI buttons next to **Check Syntax**:

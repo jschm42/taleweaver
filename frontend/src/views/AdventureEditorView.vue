@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Sparkles, Square } from 'lucide-vue-next'
 import { provideEditor } from '@/composables/editor/editorContext'
@@ -9,6 +9,7 @@ import EditorModals from '@/components/editor/EditorModals.vue'
 import EntityDetailPage from '@/components/editor/pages/EntityDetailPage.vue'
 import CharacterDetailPage from '@/components/editor/pages/CharacterDetailPage.vue'
 import RegionBuilderPage from '@/components/editor/pages/RegionBuilderPage.vue'
+import { collectScriptEntities, SCRIPT_ENTITIES } from '@/components/editor/scripting/scriptEntities'
 import WorldBuilderDrawer from '@/components/editor/WorldBuilderDrawer.vue'
 import WorkbenchNav from '@/components/workbench/WorkbenchNav.vue'
 import WorkbenchShell from '@/components/workbench/WorkbenchShell.vue'
@@ -28,6 +29,17 @@ const props = defineProps<{
 const route = useRoute()
 const router = useRouter()
 const editor = provideEditor(props)
+provide(
+  SCRIPT_ENTITIES,
+  computed(() =>
+    collectScriptEntities({
+      references: editor.referenceOptions,
+      exits: editor.debugData?.exits,
+      quests: editor.adventure?.quests,
+      chapters: editor.adventure?.sequences,
+    }),
+  ),
+)
 const { groups, validation } = useEditorNavigation(editor)
 const worldBuilderOpen = ref(false)
 // Adventure settings: edited on several pages, saved together through the save bar.
