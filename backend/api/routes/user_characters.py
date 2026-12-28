@@ -16,15 +16,16 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes import (
+    user_character_from_npc,
     user_character_generate,
     user_character_portrait,
     user_character_portrait_prompt,
 )
-from backend.api.routes.user_character_access import owned_character
+from backend.api.routes.user_character_access import ensure_room, owned_character
 from backend.api.routes.user_character_skills import check_skills
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
@@ -39,7 +40,6 @@ from backend.engine.adventures.entity_bundle import (
 from backend.engine.characters import default_characters
 from backend.engine.characters.library import (
     BUNDLE_KIND,
-    MAX_LIBRARY_CHARACTERS,
     PortraitError,
     bundle_entity,
     library_card,
@@ -53,6 +53,7 @@ from backend.models.user import User
 from backend.models.user_character import UserCharacter
 
 router = APIRouter(prefix="/characters", tags=["Characters"])
+router.include_router(user_character_from_npc.router)
 router.include_router(user_character_portrait.router)
 router.include_router(user_character_generate.router)
 router.include_router(user_character_portrait_prompt.router)
@@ -62,17 +63,6 @@ _FILENAME_UNSAFE = re.compile(r"[^A-Za-z0-9_-]+")
 
 class CharacterWrite(BaseModel):
     sheet: dict[str, Any]
-
-
-async def _ensure_room(db: AsyncSession, user: User) -> None:
-    count = await db.scalar(
-        select(func.count()).select_from(UserCharacter).where(UserCharacter.user_id == user.id)
-    )
-    if (count or 0) >= MAX_LIBRARY_CHARACTERS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Your library holds at most {MAX_LIBRARY_CHARACTERS} characters.",
-        )
 
 
 def _new_sheet(raw: dict[str, Any], character_id: str) -> dict[str, Any]:
@@ -102,7 +92,7 @@ async def create_character(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    await _ensure_room(db, current_user)
+    await ensure_room(db, current_user)
     character_id = str(uuid6.uuid7())
     character = UserCharacter(
         id=character_id, user_id=current_user.id, sheet=_new_sheet(payload.sheet, character_id)
@@ -127,7 +117,7 @@ async def import_default_character(
     default = default_characters.load_default_characters().get(key)
     if default is None:
         raise HTTPException(status_code=404, detail="Default character not found.")
-    await _ensure_room(db, current_user)
+    await ensure_room(db, current_user)
     character = await default_characters.import_default_character(db, default, current_user.id)
     return library_card(character)
 
@@ -179,7 +169,7 @@ async def duplicate_character(
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     original = await owned_character(db, character_id, current_user)
-    await _ensure_room(db, current_user)
+    await ensure_room(db, current_user)
     copy_id = str(uuid6.uuid7())
     name = f"{(original.sheet or {}).get('name') or 'Hero'} (copy)"
     sheet = _new_sheet({**(original.sheet or {}), "name": name}, copy_id)
@@ -221,7 +211,7 @@ async def import_character(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    await _ensure_room(db, current_user)
+    await ensure_room(db, current_user)
     data = await file.read(MAX_BUNDLE_BYTES + 1)
     character_id = str(uuid6.uuid7())
     try:
