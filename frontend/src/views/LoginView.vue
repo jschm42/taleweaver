@@ -6,15 +6,14 @@ import { useBackendStatus } from '@/composables/useBackendStatus'
 import { authState, setToken } from '@/store/auth'
 import { configState, isAppVersionKnown, refreshConfig } from '@/store/config'
 import { consumeOidcCode, oidcExchangeErrorMessage } from '@/composables/useOidcExchange'
+import AuthFooter from '@/components/auth/AuthFooter.vue'
 import BackgroundSlideshow from '@/components/common/BackgroundSlideshow.vue'
 import BackgroundMusic from '@/components/common/BackgroundMusic.vue'
+import { AUTH_BACKGROUNDS } from '@/constants/authBackgrounds'
 import { musicDisabled } from '@/store/musicPolicy'
 import { reducedEffects } from '@/utils/reducedEffects'
 import RecoveryCodeForm from '@/components/auth/RecoveryCodeForm.vue'
 
-const backgroundImages = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(
-  (n) => `${import.meta.env.BASE_URL}assets/background/background${n}.jpg`,
-)
 const backgroundMusic = `${import.meta.env.BASE_URL}assets/audio/${encodeURIComponent('Clockwork Tension.mp3')}`
 
 const router = useRouter()
@@ -175,7 +174,7 @@ async function handleRecovered(token: string, recoveredUsername: string) {
 
 <template>
   <div class="min-h-screen flex items-center justify-center bg-[#02060c] relative overflow-hidden">
-    <BackgroundSlideshow :images="backgroundImages" />
+    <BackgroundSlideshow :images="AUTH_BACKGROUNDS" />
     <BackgroundMusic v-if="!musicDisabled" :src="backgroundMusic" />
 
     <!-- Background orbs (still with reduced effects: pulsing large blurs are costly to redraw) -->
@@ -322,11 +321,7 @@ async function handleRecovered(token: string, recoveredUsername: string) {
         </button>
       </div>
 
-      <div class="mt-12 text-center">
-        <p class="text-xs font-medium text-slate-600 tracking-wide">
-          © 2026 Jean Schmitz • Released under MIT License
-        </p>
-      </div>
+      <AuthFooter />
     </div>
   </div>
 </template>
