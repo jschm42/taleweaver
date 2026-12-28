@@ -174,7 +174,7 @@ logic and stay under 200 lines.
 | `UiSection` | Page sections | Title, description, actions, `collapsible`, `advanced` (collapsed by default). |
 | `UiDisclosure` | Ad-hoc "show more" blocks | Used for "Advanced", "Scripts & triggers". |
 | `UiTabs` | Hand-made tab rows | Underline style, arrow keys, optional counts; the caller renders the panels. |
-| `UiModal` | 29 overlays | Teleport, focus trap, Esc, sizes `sm`/`md`/`lg`, header/body/footer slots, `guardUnsaved`. For short tasks and confirmations. |
+| `UiModal` | 29 overlays | Teleport, focus trap, Esc, sizes `sm`/`md`/`lg`, header/body/footer slots, `guardUnsaved`. `above-fullscreen` lifts it over the fullscreen script editor. With several open, only the top one reacts to Esc and Tab. For short tasks and confirmations. |
 | `UiDrawer` | World-Builder prompt block | Slides in from the right, 560–720 px, same slots as `UiModal`. For side panels that keep the page visible (AI panel), not for entity editing. |
 | `UiConfirmDialog` + `useConfirm()` | `window.confirm`, custom delete modals | Promise based: `await confirm({ title, body, danger: true })`. One dialog host mounted in `App.vue`, state at module level, so services and composables can ask too. Asks once per action: either the component or the service, not both. |
 | `UiPromptDialog` + `usePrompt()` | `window.prompt`, ad-hoc name/value input modals | Promise based: `await prompt({ title, label, initial, validate })`, returns the value or `null`. |

@@ -60,7 +60,11 @@ function build(file) {
   return url
 }
 
+/** All exports of a TypeScript module, with its local imports. */
+export async function loadModule(relativePath, base) {
+  return import(build(fileURLToPath(new URL(relativePath, base))))
+}
+
 export async function loadSfc(relativePath, base) {
-  const file = fileURLToPath(new URL(relativePath, base))
-  return (await import(build(file))).default
+  return (await loadModule(relativePath, base)).default
 }

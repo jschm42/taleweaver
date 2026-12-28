@@ -28,9 +28,12 @@ import {
   X,
 } from 'lucide-vue-next'
 import ScriptAiAssist from '@/components/editor/ScriptAiAssist.vue'
+import ScriptNavigationTools from '@/components/editor/scripting/ScriptNavigationTools.vue'
+import ScriptOutlinePanel from '@/components/editor/scripting/ScriptOutlinePanel.vue'
 import ScriptSearchBar from '@/components/editor/scripting/ScriptSearchBar.vue'
 import ScriptUnsavedModal from '@/components/editor/scripting/ScriptUnsavedModal.vue'
 import { snippetsForContext } from '@/components/editor/scripting/scriptSnippets'
+import { useScriptNavigation } from '@/components/editor/scripting/useScriptNavigation'
 import { useScriptSearch } from '@/components/editor/scripting/useScriptSearch'
 import { useScriptPersistence } from '@/components/editor/scripting/useScriptPersistence'
 import type { CmEditor } from '@/components/editor/scripting/codeMirrorTypes'
@@ -125,6 +128,11 @@ const search = useScriptSearch(cmEditorRef, fallbackTextarea, currentCode, (newV
     updateCode(newVal)
   }
 })
+
+const navigation = useScriptNavigation(cmEditorRef, fallbackTextarea, currentCode, updateCode)
+const navigationTools = ref<InstanceType<typeof ScriptNavigationTools> | null>(null)
+const outlineOpen = ref(false)
+watch(outlineOpen, () => nextTick(() => cmInstance?.refresh()))
 
 // Snippet templates based on trigger context
 const availableSnippets = computed(() => snippetsForContext(props.context || 'general'))
@@ -514,7 +522,10 @@ function handleExport(): void {
 }
 
 function handleContainerKeydown(e: KeyboardEvent): void {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'i') {
+    e.preventDefault()
+    navigationTools.value?.openPicker()
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
     if (props.allowSearch) {
       e.preventDefault()
       search.openSearch()
@@ -724,6 +735,14 @@ defineExpose({
           </div>
         </div>
 
+        <ScriptNavigationTools
+          ref="navigationTools"
+          v-model:outline-open="outlineOpen"
+          :function-count="navigation.functions.value.length"
+          :disabled="disabled"
+          @insert-id="navigation.insertId"
+        />
+
         <!-- AI Optimize / AI Generate (diff preview before anything changes) -->
         <ScriptAiAssist
           :code="modelValue || ''"
@@ -929,8 +948,9 @@ defineExpose({
     </div>
 
     <!-- Main Editor Canvas -->
+    <div class="flex min-h-0 flex-1">
     <div
-      class="relative flex-1 min-h-0 bg-slate-950 font-mono text-xs overflow-hidden"
+      class="relative min-w-0 flex-1 min-h-0 bg-slate-950 font-mono text-xs overflow-hidden"
       :style="{
         '--cm-min-height': isFullscreen ? '400px' : minHeight,
         '--cm-max-height': isFullscreen ? 'none' : maxHeight,
@@ -985,6 +1005,14 @@ defineExpose({
         @replace-all="search.replaceAll"
         @close="search.closeSearch"
       />
+    </div>
+    <ScriptOutlinePanel
+      v-if="outlineOpen"
+      :functions="navigation.functions.value"
+      :cursor-line="cursorPosition.line"
+      @select="navigation.jumpTo"
+      @close="outlineOpen = false"
+    />
     </div>
 
     <!-- Output / Results Drawer -->
