@@ -20,7 +20,9 @@ return to an earlier one. Restoring a checkpoint shows a confirmation first.
 
 **Can I play the same adventure with another hero?**
 Start a new session and pick another hero from the adventure's roster, or import one from
-**My characters**.
+**My characters**. In your own adventures you can also turn a character you wrote into a hero:
+in the adventure editor, open its menu on the **Characters** page and choose **Copy to My
+characters**.
 
 ## The game master
 

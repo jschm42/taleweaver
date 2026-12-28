@@ -395,6 +395,7 @@ Routes: `backend/api/routes/user_characters.py` (CRUD, duplicate, `.twe`),
 | `GET /api/characters/{id}/export` | `.twe` download |
 | `POST /api/characters/import` | `.twe` upload, creates a new library character; returns `warnings` |
 | `POST /api/characters/generate/sheet` | AI sheet from `{prompt, name, parts?, sheet?}` (section 6.5); nothing is stored |
+| `POST /api/characters/from-npc` | Copy an NPC of an own adventure, `{template_id, npc_id}`; returns the card plus `warnings` (section 6.3) |
 | `POST /api/characters/generate/idea` | AI description idea, or an improved `{prompt}`; returns `{text}` |
 
 The client never sets `profile_image`: `PUT` keeps the stored portrait, which changes only
@@ -418,6 +419,15 @@ profile, stats, talents and portrait of the character it is imported into and ke
 (`entity_transfer_service.import_protagonist_bundle`, `character_id`); the export takes
 `?character_id=`. Other bundle kinds are rejected. Format:
 `docs/specs/entity_bundle_format.md`.
+
+**Copy from an NPC:** the menu of an NPC on the editor's Characters page has "Copy to My
+characters" (`user_character_from_npc.py`, `engine/characters/from_npc.py`). The copy takes the
+name, profile texts, voice, maximum vitals, attributes, armor class and portrait (an own file, so
+later changes to the NPC do not touch it); the teaser is the shortened description, the tags are
+the NPC type and `companion`. The role stays empty, since NPCs have none. Inventory, triggers,
+relations and special attacks stay in the adventure, because they name its entities; `warnings`
+reports left-out special attacks and a portrait that could not be copied. Only the adventure's
+owner can copy, others get `404`.
 
 ### 6.4 "My characters" pages
 
