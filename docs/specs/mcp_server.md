@@ -76,7 +76,7 @@ Covers `adventure_api.py` (`visuals`, `upload-visual`), cutscene slide images, a
 
 ### 3.6 `play_adventures` — Gameplay & Playtesting
 Disabled by default. Allows MCP clients (such as QA playtest agents) to play adventures directly against the running server without a browser:
-- `get_player_view` (under `read_sessions`, read-only): Return the player-visible scene, exits (no lock codes), entities, sheet, combat snapshot, pending dialog, known map, and recent chat.
+- `get_player_view` (under `read_sessions`, read-only): Return the player-visible scene, exits (no lock codes; `closed` tells why a way is closed and when it opens), entities, sheet, combat snapshot, pending dialog, known map, and recent chat.
 - `start_game_session`: Start a new session for an adventure template and return `session_id` and initial player view.
 - `play_turn`: Execute one turn or player command (`/go`, `/travel`, `/unlock`, `/open`, `/take`, `/use`, `/say`, free text), returning narration, system notes, error events, world diff, and updated player view.
 - `answer_dialog_choice`: Resolve an open `tw.dialog.choose` dialog by `dialog_id` and 0-based option index.
