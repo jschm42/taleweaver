@@ -8,6 +8,8 @@
 
 Play and build illustrated, voiced text adventures on your own machine. Free and open source.
 
+**No subscription.** Bring your own API key or run a local model.
+
 [![License: MIT](https://img.shields.io/badge/license-MIT-0ea5e9.svg)](LICENSE)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-3776ab?logo=python&logoColor=white)
 ![Vue 3](https://img.shields.io/badge/Vue%203-SPA-42b883?logo=vue.js&logoColor=white)
@@ -44,7 +46,7 @@ git clone https://github.com/jschm42/taleweaver.git; cd taleweaver
 
 **Docker:** `bash scripts/docker-setup.sh` ([details](docs/docker.md))
 
-Open `http://127.0.0.1:8000`, add your AI provider under **Administration → Provider Vault** and start an adventure from the catalog. You can use a cloud API key, a local **Ollama** or any OpenAI-compatible endpoint; the [model guide](docs/model-selection.md) helps you choose. Your games and keys stay on your machine, and only the AI services you configure receive the text they need.
+Open `http://127.0.0.1:8000`, add your AI provider under **Administration → API keys** and start an adventure from the catalog. TaleWeaver itself costs nothing: with a cloud API key you pay the provider only for what you use, with a local **Ollama** or another OpenAI-compatible server you pay nobody; the [model guide](docs/model-selection.md) helps you choose. Your games and keys stay on your machine, and only the AI services you configure receive the text they need.
 
 ## 👀 See it in action
 
