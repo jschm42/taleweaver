@@ -50,18 +50,18 @@ Open `http://127.0.0.1:8000`, add your AI provider under **Administration → Pr
 
 <table>
   <tr>
-    <td width="33%"><a href="docs/screenshots/combat-dialog.jpg"><img src="docs/screenshots/small/combat-dialog.jpg" alt="Turn-based combat with attack cards" /></a></td>
-    <td width="33%"><a href="docs/screenshots/editor-map.jpg"><img src="docs/screenshots/small/editor-map.jpg" alt="World map with visited and locked places" /></a></td>
-    <td width="33%"><a href="docs/screenshots/generator.jpg"><img src="docs/screenshots/small/generator.jpg" alt="World generator" /></a></td>
+    <td width="33%"><a href="docs/screenshots/clips/talk.webp"><img src="docs/screenshots/clips/talk.webp" alt="Clip: the player asks a waitress a question and she answers" /></a></td>
+    <td width="33%"><a href="docs/screenshots/clips/combat.webp"><img src="docs/screenshots/clips/combat.webp" alt="Clip: turn-based combat with attack cards and a dice roll" /></a></td>
+    <td width="33%"><a href="docs/screenshots/clips/build.webp"><img src="docs/screenshots/clips/build.webp" alt="Clip: a story idea is typed into the World-Builder, then the editor shows a map and scenes" /></a></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>Fight</b> with attack cards, spells and items</sub></td>
-    <td align="center"><sub><b>Explore</b> a map that grows as you go</sub></td>
-    <td align="center"><sub><b>Generate</b> a whole adventure from an idea</sub></td>
+    <td align="center"><sub><b>Talk</b> to anyone in your own words</sub></td>
+    <td align="center"><sub><b>Fight</b> with cards and dice</sub></td>
+    <td align="center"><sub><b>Build</b> your own world from an idea</sub></td>
   </tr>
 </table>
 
-More pictures are in the [screenshot gallery](docs/gallery.md).
+Click a clip to enlarge it. More pictures are in the [screenshot gallery](docs/gallery.md).
 
 ## ✨ Features
 
