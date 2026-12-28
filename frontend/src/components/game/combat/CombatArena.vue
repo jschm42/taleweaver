@@ -212,15 +212,26 @@ async function playIntro(): Promise<void> {
   if (queue.length > 0) void drainQueue()
 }
 
+/** Waits for an animation, but fast-forwards it when it stalls or the tab goes to the background. */
 async function withTimeout(task: Promise<void>): Promise<void> {
-  let timer = 0
-  const timedOut = await Promise.race([
-    task.then(() => false),
-    new Promise<boolean>((resolve) => { timer = window.setTimeout(() => resolve(true), EVENT_TIMEOUT_MS) }),
-  ])
-  window.clearTimeout(timer)
-  // A stalled animation (e.g. background tab) must not leave half-faded labels behind.
-  if (timedOut) arena?.tween.finishAll()
+  let stopWatching = (): void => undefined
+  const stalled = new Promise<boolean>((resolve) => {
+    const onVisibilityChange = (): void => {
+      if (document.hidden) resolve(true)
+    }
+    const timer = window.setTimeout(() => resolve(true), EVENT_TIMEOUT_MS)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    stopWatching = () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  })
+  try {
+    // Skipping to the end keeps the sequence from running on underneath the next event.
+    if (await Promise.race([task.then(() => false), stalled])) await arena?.tween.skipThrough(task)
+  } finally {
+    stopWatching()
+  }
 }
 
 async function drainQueue(): Promise<void> {

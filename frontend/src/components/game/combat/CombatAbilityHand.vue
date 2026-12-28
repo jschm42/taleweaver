@@ -18,6 +18,7 @@ const props = defineProps<{
   combat: CombatState
   playerSheet: CharacterSheet | null
   locked: boolean
+  targetId: string | null
   targetName: string | null
 }>()
 
@@ -48,12 +49,8 @@ const { resources, weapons, canAfford } = useCombatLoadout(toRef(props, 'combat'
 const companion = computed(() =>
   (props.combat.party ?? []).find((m) => !m.downed && Number(m.hp ?? 0) > 0) ?? null
 )
-const selectedIsMarked = computed(() => {
-  const markId = companion.value?.mark_id
-  if (!markId || !props.targetName) return false
-  const marked = (props.combat.enemies ?? []).find((e) => e.id === markId)
-  return marked?.name === props.targetName
-})
+/** Compared by id: several enemies may share a name. */
+const selectedIsMarked = computed(() => !!props.targetId && companion.value?.mark_id === props.targetId)
 
 const specials = computed<NormalizedSpecialAttack[]>(() => {
   const fromCombat = props.combat.player?.special_actions
