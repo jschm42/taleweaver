@@ -28,6 +28,9 @@ class WorldScene(Base, TimestampMixin):
     label = Column(String(100), nullable=False)  # Human readable name
     description = Column(String(2000), nullable=False)  # Atmospheric description
     image_url = Column(String(255), nullable=True)  # Scene visual link
+    # Images for other times of the day, {"dawn" | "dusk" | "night": url}; image_url is the day
+    # image and the fallback (engine/rules/scene_image_variants.py).
+    image_variants = Column(JSON, nullable=True)
     # Track of the adventure's audio library (AdventureTemplate.audio_tracks) for this scene.
     audio_track_id = Column(String(50), nullable=True)
     decorative_objects = Column(JSON, nullable=True)  # Static, non-interactable background details
@@ -83,6 +86,8 @@ class WorldExit(Base, TimestampMixin):
     # (engine/rules/travel_time.py).
     travel_minutes = Column(Integer, nullable=True)
     travel_label = Column(String(100), nullable=True)
+    # Opening hours and "NPC present" (engine/rules/exit_access.py); None = always open.
+    access = Column(JSON, nullable=True)
     lock_description = Column(
         String(255), nullable=True
     )  # e.g. "The door is bolted from the other side."

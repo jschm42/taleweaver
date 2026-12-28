@@ -90,7 +90,7 @@ fields are rejected (no silent typos).
   `dynamic_zone` (turn into a pre-mapped Dynamic Scene or clear with `null`), `is_respawn_point` (revival point for the respawn mode), `section_id` (region id, `""` = none), `is_fast_travel_point`, `fast_travel_unlock` (`visit`/`script`), `on_enter_scene_script/_text`,
   `on_leave_scene_script/_text`, `helpers_script`; `new_id` renames.
 - **exit**: `name` sets the label (must not be empty), `description` sets the **lock description**, `locked`, `revealed`,
-  `companions_allowed` (`false` = solo passage), `travel_minutes` (in-game minutes of a long journey, `0` = none), `travel_label`, `exit_type`, `code_to_unlock`/`item_to_unlock`/`rule_to_unlock`, `unlock_expression`,
+  `companions_allowed` (`false` = solo passage), `travel_minutes` (in-game minutes of a long journey, `0` = none), `travel_label`, `access` (opening hours: `{open_hours: [["08:00", "18:00"]], days, requires_npc_present, closed_text}`, from -> to only, `{}` = always open), `exit_type`, `code_to_unlock`/`item_to_unlock`/`rule_to_unlock`, `unlock_expression`,
   `dynamic_zone` (`zone_id`, `theme`, `instructions`, `instructions_scope`, `cluster_consistency`, `max_depth`, `danger_level`, `cul_de_sac_on_max_depth`, `allowed_entity_types`, `return_exit_direction`, `on_after_generated_script`),
   `on_open_exit_*`, `on_exit_used_*`, `on_unlock_success_*`, `on_unlock_failure_*`.
   A code/item/rule lock needs a lock description (set `description` in the same or an earlier update,

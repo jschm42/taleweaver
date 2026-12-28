@@ -98,14 +98,29 @@ async def test_visible_exits_hides_secret_codes_and_key_items():
         item_to_unlock="secret_key",
     )
     scene_exit = SimpleNamespace(exit=fake_exit, target_label="Vault")
-    with patch("backend.mcp.tools_play.load_scene_exits", new=AsyncMock(return_value=[scene_exit])):
-        exits = await _visible_exits(MagicMock(), "s1", "hall")
+    # autospec: a changed signature of the shared loader must fail here.
+    with patch("backend.mcp.tools_play.load_scene_exits", autospec=True) as load:
+        load.return_value = [scene_exit]
+        exits = await _visible_exits(MagicMock(), "s1", "hall", SimpleNamespace())
 
     assert len(exits) == 1
     assert exits[0]["is_locked"] is True
     assert exits[0]["lock_description"] == "A brass keypad."
     assert "9482" not in str(exits[0])
     assert "secret_key" not in str(exits[0])
+    assert "closed" not in exits[0]
+
+
+async def test_visible_exits_tell_when_a_closed_way_opens():
+    shop = SimpleNamespace(
+        id="ex2", label="Shop", is_locked=False, closed_note="closed, opens 08:00"
+    )
+    scene_exit = SimpleNamespace(exit=shop, target_label="Shop")
+    with patch("backend.mcp.tools_play.load_scene_exits", autospec=True) as load:
+        load.return_value = [scene_exit]
+        exits = await _visible_exits(MagicMock(), "s1", "street", SimpleNamespace())
+
+    assert exits[0]["closed"] == "closed, opens 08:00"
 
 
 async def test_play_turn_rejects_when_dialog_is_pending():

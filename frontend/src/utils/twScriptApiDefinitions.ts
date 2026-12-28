@@ -103,6 +103,7 @@ export const TW_NAMESPACES: Record<string, TwApiNamespace> = {
       { name: 'name', kind: 'property', signature: 'str', doc: 'Display label of current scene.' },
       { name: 'npcs', kind: 'property', signature: 'list[NPCProxy]', doc: 'All NPCs present in the current scene.' },
       { name: 'items', kind: 'property', signature: 'list[ObjectProxy]', doc: 'All items and objects lying in the current scene.' },
+      { name: 'set_image_variant', kind: 'method', signature: '(variant: str, scene_id: str | None = None)', snippet: 'set_image_variant("${1:night}")', doc: 'Fixes the image of the current (or the given) scene to "dawn", "day", "dusk" or "night" for this session, whatever the clock says; "auto" follows the time of day again. A missing image falls back to the day image.' },
       { name: 'teleport', kind: 'method', signature: '(target_scene_id: str)', snippet: 'teleport("${1:SCENE_ID}")', doc: 'Teleports protagonist directly to another scene (materializing dynamic exits when referenced).' },
       { name: 'teleport_dynamic', kind: 'method', signature: '(theme_or_zone_id: str = "", theme: str | None = None, *, zone_id: str | None = None, max_depth: int | None = None, danger_level: str | None = None, max_npcs: int | None = None, audio_mode: str | None = None, cul_de_sac: bool | None = None, instructions: str | None = None, instructions_scope: str | None = None, cluster_consistency: bool | None = None, return_exit: bool = True, label: str = "Teleporter", fresh: bool = False) -> str', snippet: 'teleport_dynamic("${1:Shifting astral nexus}", danger_level="${2:random}", max_depth=${3:3})', doc: 'Materializes a dynamic procedural scene and teleports the protagonist there, returning its scene ID.' },
       { name: 'get_attribute', kind: 'method', signature: '(name: str, default: Any = None) -> Any', snippet: 'get_attribute("${1:visited}", ${2:False})', doc: 'Gets a scene-specific persistent attribute.' },
@@ -116,6 +117,7 @@ export const TW_NAMESPACES: Record<string, TwApiNamespace> = {
       { name: 'lock', kind: 'method', signature: '(from_scene_id: str, to_scene_id: str, reason: str = None)', snippet: 'lock("${1:FROM_SCENE}", "${2:TO_SCENE}", "${3:Locked}")', doc: 'Locks the exit on this route with an optional reason.' },
       { name: 'unlock', kind: 'method', signature: '(from_scene_id: str, to_scene_id: str)', snippet: 'unlock("${1:FROM_SCENE}", "${2:TO_SCENE}")', doc: 'Unlocks the exit on this route.' },
       { name: 'is_locked', kind: 'method', signature: '(from_scene_id: str, to_scene_id: str) -> bool', snippet: 'is_locked("${1:FROM_SCENE}", "${2:TO_SCENE}")', doc: 'Returns True if the exit on this route is locked.' },
+      { name: 'set_access', kind: 'method', signature: '(from_scene_id: str, to_scene_id: str, mode: str, text: str = None)', snippet: 'set_access("${1:FROM_SCENE}", "${2:TO_SCENE}", "${3:closed}")', doc: 'Overrides the opening hours of the exit in this direction: "open", "closed" (optional text tells the player why) or "auto" to follow its own rule again. Never touches the lock.' },
     ],
   },
   npcs: {

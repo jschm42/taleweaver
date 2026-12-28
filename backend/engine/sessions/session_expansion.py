@@ -134,13 +134,7 @@ async def expand_session(db: AsyncSession, state: SessionState) -> list[dict[str
     ]
     scene_ids = {s.id for s in new_scenes}
     for scene in new_scenes:
-        db.add(
-            clone_scene(
-                scene,
-                session_id,
-                copy_data_asset_to_session(session_id, "scenes", scene.image_url, cache),
-            )
-        )
+        db.add(clone_scene(scene, session_id, cache))
     session_routes = {
         (e.from_scene_id, e.to_scene_id) for e in await _rows(db, WorldExit, session_id=session_id)
     }

@@ -12,7 +12,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.engine.media.image_prompt_context import clean_appearance
+from backend.engine.rules.exit_access import normalize_access
 from backend.engine.rules.item_logic import normalize_equipment_keys
+from backend.engine.rules.scene_image_variants import normalize_variants
 from backend.engine.rules.travel_time import normalize_travel_label, normalize_travel_minutes
 from backend.engine.world.scene_fields import scene_content_from_dict
 from backend.models.adventure_template import AdventureTemplate
@@ -96,22 +98,24 @@ def _add_world_scenes_and_exits(
     db: AsyncSession,
     world_scenes_data: list,
     world_exits_data: list,
-    template_id: Optional[str],
     new_session_id: str,
 ) -> None:
+    """World rows belong to a session or to a template, never both: a template's reset or
+    deletion would take the session's world with it."""
     for sc in world_scenes_data:
         world_sc = WorldScene(
             **scene_content_from_dict(sc),
-            template_id=template_id,
+            template_id=None,
             session_id=new_session_id,
             image_url=sc.get("image_url"),
+            image_variants=normalize_variants(sc.get("image_variants")),
         )
         db.add(world_sc)
 
     for ex in world_exits_data:
         world_ex = WorldExit(
             id=str(uuid6.uuid7()),
-            template_id=template_id,
+            template_id=None,
             session_id=new_session_id,
             from_scene_id=ex.get("from_scene_id"),
             to_scene_id=ex.get("to_scene_id"),
@@ -122,6 +126,7 @@ def _add_world_scenes_and_exits(
             companions_allowed=ex.get("companions_allowed") is not False,
             travel_minutes=normalize_travel_minutes(ex.get("travel_minutes")),
             travel_label=normalize_travel_label(ex.get("travel_label")),
+            access=normalize_access(ex.get("access")),
             lock_description=ex.get("lock_description"),
             code_to_unlock=ex.get("code_to_unlock"),
             item_to_unlock=ex.get("item_to_unlock"),
@@ -304,15 +309,13 @@ class SessionImporter:
                 _add_chat_messages(db, chat_messages_data, new_session_id)
 
                 # 7./8. Create WorldScenes and WorldExits
-                _add_world_scenes_and_exits(
-                    db, world_scenes_data, world_exits_data, resolved_template_id, new_session_id
-                )
+                _add_world_scenes_and_exits(db, world_scenes_data, world_exits_data, new_session_id)
 
                 # 9. Create WorldEntities
                 for ent in world_entities_data:
                     world_ent = WorldEntity(
                         id=ent.get("id"),
-                        template_id=resolved_template_id,
+                        template_id=None,
                         session_id=new_session_id,
                         entity_type=ent.get("entity_type"),
                         name=ent.get("name"),

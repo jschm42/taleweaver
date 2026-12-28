@@ -47,12 +47,16 @@ def _object_metadata(obj_def: dict[str, Any], item_type: str) -> dict[str, Any]:
 
 
 def _scene_from_def(
-    scene_def: dict[str, Any], template_id: str, images: dict[str, Optional[str]]
+    scene_def: dict[str, Any],
+    template_id: str,
+    images: dict[str, Optional[str]],
+    variants: dict[str, Any],
 ) -> WorldScene:
     return WorldScene(
         **scene_content_from_dict(scene_def),
         template_id=template_id,
         image_url=images.get(scene_def["id"]),
+        image_variants=variants.get(scene_def["id"]),
     )
 
 
@@ -102,7 +106,10 @@ def _object_from_def(
 
 
 async def _image_urls(db: AsyncSession, model: Any, template_id: str) -> dict[str, Optional[str]]:
-    rows = await db.execute(select(model).where(model.template_id == template_id))
+    """The template's own images; rows of (imported) sessions may name the template too."""
+    rows = await db.execute(
+        select(model).where(model.template_id == template_id, model.session_id.is_(None))
+    )
     return {row.id: row.image_url for row in rows.scalars().all()}
 
 
@@ -115,13 +122,21 @@ async def rebuild_template_world(db: AsyncSession, adv: AdventureTemplate) -> No
     template_id = adv.id
     manifest = adv.original_manifest or {}
     scene_images = await _image_urls(db, WorldScene, template_id)
+    variant_rows = await db.execute(
+        select(WorldScene.id, WorldScene.image_variants).where(
+            WorldScene.template_id == template_id, WorldScene.session_id.is_(None)
+        )
+    )
+    scene_variants = {row.id: row.image_variants for row in variant_rows.all()}
     entity_images = await _image_urls(db, WorldEntity, template_id)
 
-    await db.execute(delete(WorldScene).where(WorldScene.template_id == template_id))
-    await db.execute(delete(WorldEntity).where(WorldEntity.template_id == template_id))
+    for model in (WorldScene, WorldEntity):
+        await db.execute(
+            delete(model).where(model.template_id == template_id, model.session_id.is_(None))
+        )
 
     for scene_def in _with_ids(manifest.get("scenes", [])):
-        db.add(_scene_from_def(scene_def, template_id, scene_images))
+        db.add(_scene_from_def(scene_def, template_id, scene_images, scene_variants))
     for npc_def in _with_ids(manifest.get("npcs", [])):
         db.add(_npc_from_def(npc_def, template_id, entity_images))
     objects = _with_ids(manifest.get("objects", []))

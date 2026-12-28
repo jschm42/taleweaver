@@ -39,6 +39,7 @@ from backend.engine.characters.hero_choice import (
     resolve_hero_id,
 )
 from backend.engine.characters.roster import load_roster
+from backend.engine.rules.exit_access import closed_note
 from backend.engine.scripting.dialog import client_dialog, pending_dialog
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.turn.turn_manager import GameTurnManager
@@ -221,8 +222,10 @@ def _loaded_parts(manager: GameTurnManager) -> tuple[SessionState, Avatar]:
     return manager.state, manager.avatar
 
 
-async def _visible_exits(db: AsyncSession, game_id: str, scene_id: Optional[str]) -> list[dict]:
-    scene_exits = await load_scene_exits(db, game_id, scene_id)
+async def _visible_exits(
+    db: AsyncSession, game_id: str, scene_id: Optional[str], state: Any
+) -> list[dict]:
+    scene_exits = await load_scene_exits(db, game_id, scene_id, state)
     items: list[dict[str, Any]] = []
     for scene_exit in scene_exits:
         ex = scene_exit.exit
@@ -234,6 +237,8 @@ async def _visible_exits(db: AsyncSession, game_id: str, scene_id: Optional[str]
             "to_scene_label": scene_exit.target_label,
             "is_locked": bool(ex.is_locked),
         }
+        if note := closed_note(ex):
+            entry["closed"] = note
         if ex.is_locked:
             entry["lock_description"] = ex.lock_description or ""
             entry["hint"] = lock_hint(label, ex.code_to_unlock, ex.item_to_unlock)
@@ -290,7 +295,7 @@ async def _build_player_view(
             "label": scene_row.label if scene_row else scene_id,
             "description": scene_row.description if scene_row else "",
         },
-        "exits": await _visible_exits(db, manager.game_id, scene_id),
+        "exits": await _visible_exits(db, manager.game_id, scene_id, state),
         "entities": await AdventureLogic.build_session_entities(db, state),
         "sheet": await AdventureLogic.build_sheet_snapshot(avatar, state, db),
         "combat": AdventureLogic.get_combat_snapshot(state),

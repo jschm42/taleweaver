@@ -4,11 +4,11 @@
  * once it was visited, a "?" while it is still unexplored.
  * The image fills the whole tile under a gradient that darkens towards the text. A tile shows
  * the exit's label (it names the passage, e.g. "an old rusty gate"), with "→ Target" below once
- * the target was visited; unexplored targets are not named on the tile. Only locked exits carry a
- * badge. Hovering opens the shared game popup with the label, the target image and what is known.
+ * the target was visited; unexplored targets are not named on the tile. Only locked and closed
+ * exits carry a badge. Hovering opens the shared game popup with the label, the target image and what is known.
  */
 import { ref } from 'vue'
-import { DoorOpen, Lock, ArrowRight } from 'lucide-vue-next'
+import { DoorOpen, Lock, ArrowRight, Clock } from 'lucide-vue-next'
 import { getImageUrl } from '@/utils/game_icons'
 import { exitOwnLabel } from '@/utils/exitLabel'
 
@@ -62,6 +62,7 @@ function hoverEntity(exit: any) {
     image_url: known ? exit.target_image_url : null,
     is_locked: Boolean(exit.is_locked),
     lock_description: exit.lock_description || '',
+    closed: exit.closed || '',
   }
 }
 
@@ -96,9 +97,9 @@ function onImageError(exit: any) {
         :key="exit.id || exit.label"
         type="button"
         class="tw-card tw-card--interactive tw-passage group flex flex-col justify-end overflow-hidden text-left"
-        :class="{ 'is-locked': exit.is_locked, 'is-compact': props.compact, 'opacity-50 pointer-events-none': props.isEvaluating }"
+        :class="{ 'is-locked': exit.is_locked || exit.closed, 'is-compact': props.compact, 'opacity-50 pointer-events-none': props.isEvaluating }"
         :disabled="props.isEvaluating"
-        :aria-label="tileLabel(exit) || targetName(exit) || 'Exit'"
+        :aria-label="[tileLabel(exit) || targetName(exit) || 'Exit', exit.closed].filter(Boolean).join(', ')"
         @click="emit('traverseExit', exit)"
         @mouseenter="emit('exitHover', hoverEntity(exit), $event)"
         @mouseleave="emit('exitLeave')"
@@ -120,10 +121,14 @@ function onImageError(exit: any) {
         </span>
         <span class="tw-passage-shade" aria-hidden="true"></span>
 
-        <!-- Only a locked exit carries a badge; open exits need no marker. -->
+        <!-- Only a locked or closed exit carries a badge; open exits need no marker. -->
         <span v-if="exit.is_locked" class="tw-passage-badge is-locked">
           <Lock class="w-3 h-3" />
           Locked
+        </span>
+        <span v-else-if="exit.closed" class="tw-passage-badge is-closed">
+          <Clock class="w-3 h-3" />
+          {{ props.compact ? 'Closed' : exit.closed }}
         </span>
 
         <span class="tw-passage-text flex flex-col gap-0.5 min-w-0" :class="props.compact ? 'px-2 py-1.5' : 'px-3 py-2.5'">

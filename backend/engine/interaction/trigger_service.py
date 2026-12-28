@@ -22,11 +22,13 @@ from backend.engine.interaction.script_item_apply import (
 from backend.engine.interaction.switch_service import SwitchService
 from backend.engine.party.party_ops import apply_party_ops
 from backend.engine.party.party_state import PARTY_KEY
+from backend.engine.rules.exit_access import apply_exit_access_ops
 from backend.engine.rules.fast_travel import TRAVEL_KEY, apply_travel_ops
 from backend.engine.rules.game_clock import apply_changeset_clock, clock_view
 from backend.engine.rules.npc_memory import NPC_MEMORY_STATE_KEY, apply_npc_memory_ops
 from backend.engine.rules.npc_routines import ROUTINES_STATE_KEY, apply_routine_ops
 from backend.engine.rules.respawn import RESPAWN_KEY, apply_respawn_point
+from backend.engine.rules.scene_image_variants import apply_scene_image_ops
 from backend.engine.scripting.context import GameContext, ScriptChangeset
 from backend.engine.scripting.dialog import store_pending_dialog
 from backend.engine.scripting.gm_directions import store_gm_directions
@@ -305,6 +307,8 @@ class TriggerService:
             or changeset.npc_memory_ops
             or changeset.conversation_ops
             or changeset.routine_ops
+            or changeset.exit_access_ops
+            or changeset.scene_image_ops
             or changeset.travel_ops
             or changeset.skip_narration
         ):
@@ -337,6 +341,8 @@ class TriggerService:
         apply_npc_memory_ops(cur_states, changeset.npc_memory_ops)
         apply_conversation_ops(cur_states, changeset.conversation_ops)
         apply_routine_ops(cur_states, changeset.routine_ops)
+        apply_exit_access_ops(cur_states, changeset.exit_access_ops)
+        apply_scene_image_ops(cur_states, changeset.scene_image_ops)
         apply_travel_ops(cur_states, changeset.travel_ops)
         store_skip_narration(cur_states, changeset.skip_narration)
         apply_cutscene_ops(cur_states, changeset.cutscene_ops)

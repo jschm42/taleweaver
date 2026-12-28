@@ -21,6 +21,7 @@ import EntityImagePreview from '@/components/editor/EntityImagePreview.vue'
 import SceneConstructablesGroup from '@/components/editor/SceneConstructablesGroup.vue'
 import SceneScriptsSection from '@/components/editor/SceneScriptsSection.vue'
 import SceneFurnishingPanel from '@/components/editor/scenes/SceneFurnishingPanel.vue'
+import SceneImageVariants from '@/components/editor/scenes/SceneImageVariants.vue'
 import SceneAudioSelect from '@/components/editor/SceneAudioSelect.vue'
 import DynamicZoneFields, { type DynamicZoneForm } from '@/components/editor/DynamicZoneFields.vue'
 import SceneRespawnToggle from '@/components/editor/SceneRespawnToggle.vue'
@@ -630,6 +631,15 @@ function editRouteEntity(type: 'npc' | 'object', entity: any) {
           :scene-id="String(routeSceneDetails.id)"
           :decorations="decorativeObjects"
           :taken-ids="takenIds"
+          @refresh="emit('refresh')"
+        />
+
+        <SceneImageVariants
+          v-if="routeSceneDetails"
+          :key="`variants-${routeSceneDetails.id}`"
+          :adventure-id="adventureId"
+          :scene-id="String(routeSceneDetails.id)"
+          :variants="routeSceneDetails.image_variants"
           @refresh="emit('refresh')"
         />
 

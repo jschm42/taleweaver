@@ -49,6 +49,7 @@ from backend.engine.world.dynamic_scene_materialize import (
 from backend.engine.world.dynamic_scene_media import (
     PendingDynamicVisuals,
     extract_tone_text,
+    inherited_scene_variants,
     prepare_scene_audio_and_visuals,
     register_pending_dynamic_visuals,
     sync_dynamic_scene_audio,
@@ -95,6 +96,7 @@ async def _persist_generated_scene_entities(
         label=payload.name[:100],
         description=payload.description[:2000],
         image_url=scene_image,
+        image_variants=inherited_scene_variants(scene_image, origin_scene),
         audio_track_id=scene_audio_track_id,
         dynamic_zone=materialized_zone,
     )

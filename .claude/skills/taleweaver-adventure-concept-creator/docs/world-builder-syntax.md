@@ -70,8 +70,29 @@ cluster_consistency: yes
 
 ### `[Exit: FROM -> TO] label`
 Use `->` for an exit (the AI decides the direction rules) or `<->` to force a two-way passage.
-`via`/`label`, `locked`, `revealed` (yes = the target scene is known from the start), `lock` (description), `code`, `key_item`, `rule` (soft narrative condition), `guard` (expression), `bidirectional`, `one_way`, `companions` (no = solo passage, the companion stays behind; `solo: yes` is the same), `travel` (travel time of a long way, e.g. `8h`, `2h 30m`, `1d`; alias `travel_time`), `travel_label` (description of the journey, e.g. `two days by ship`), `on_unlock`, `on_unlock_fail`, `on_open`, `on_use` (+ `_text` variants).
+`via`/`label`, `locked`, `revealed` (yes = the target scene is known from the start), `lock` (description), `code`, `key_item`, `rule` (soft narrative condition), `guard` (expression), `bidirectional`, `one_way`, `companions` (no = solo passage, the companion stays behind; `solo: yes` is the same), `travel` (travel time of a long way, e.g. `8h`, `2h 30m`, `1d`; alias `travel_time`), `travel_label` (description of the journey, e.g. `two days by ship`), `open_hours`, `open_days`, `open_with`, `closed_text` ([opening hours](#opening-hours)), `on_unlock`, `on_unlock_fail`, `on_open`, `on_use` (+ `_text` variants).
 Setting `code`, `key_item`, `rule` or `guard` implies `locked: yes`.
+
+#### Opening hours
+
+A closed shop is not a locked puzzle door. These keys close an exit at certain times without locking it:
+
+```text
+[Exit: STREET <-> BAKERY] a glass door
+open_hours: 06:00-12:00, 14:00-18:00
+open_days: mon-sat
+open_with: MARA
+closed_text: The shutters are down.
+```
+
+- `open_hours`: up to four spans `HH:MM-HH:MM`; a span may cross midnight (`22:00-04:00`) and then belongs to the day it starts on.
+- `open_days`: `mon-fri`, `sat, sun`, `weekdays`, `weekend`; missing = every day. Weekdays need a start date for the clock, otherwise the hours apply every day (warning `exit_days_without_date`).
+- `open_with`: only while this character is visible, undefeated and in one of the exit's two scenes. Goes well with a [daily routine](#npc-daily-routines). Works without the clock.
+- `closed_text`: what the player is told; the next opening time is added.
+
+The rule applies from the first scene to the second. The way back is always free, so nobody gets locked in. An exit can be both locked and closed: `key_item` (without `locked: no` it also locks the exit) opens it at any hour while the key is carried. Closed exits show "closed, opens 08:00" on the exit tile and the map, and fast travel does not use them.
+
+Hours need the clock: without it they do nothing (warning `exit_hours_without_clock`). A generated adventure with opening hours gets the clock switched on. In the World-Editor the rule is on the exit's **Lock & Access** tab. Scripts use `tw.exits.set_access` (see [scripting_engine.md](scripting_engine.md#twexits)); details: [exit_opening_hours.md](specs/exit_opening_hours.md).
 
 **Dynamic exits (procedural exploration zones):**
 Use `[Exit: FROM -> ZONE_ID] label` or `[Exit: FROM -> ?] label` with `theme:` to create an uncharted procedural zone that expands on entry without failing missing-scene validation:

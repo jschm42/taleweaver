@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from backend.core.auth import create_access_token
+from backend.engine.characters.field_generator import build_field_prompt, field_value
 from backend.engine.characters.sheet_generator import (
     CharacterDraftSchema,
     adventure_setting,
@@ -467,3 +468,59 @@ async def test_library_generation_makes_combat_skills_but_no_items(client, monke
     assert sheet["talents"][0]["id"] == "PICK_LOCKS"
     assert "starting_inventory" not in sheet and "starting_equipment" not in sheet
     assert "ADVENTURE SETTING" not in structured.call_args_list[1].args[1]
+
+
+# --- single fields ----------------------------------------------------------------------------
+
+
+def test_field_prompt_shows_the_character_and_the_current_text():
+    # Arrange
+    sheet = {"name": "Tamsin", "role": "Adventurer", "goal": "Leave town", "tags": ["rogue"]}
+
+    # Act
+    empty = build_field_prompt("description", sheet, "a weaver's daughter", "Title: Alderford")
+    filled = build_field_prompt("goal", sheet)
+
+    # Assert
+    assert "Tamsin" in empty
+    assert "Goal: Leave town" in empty
+    assert "a weaver's daughter" in empty
+    assert "Alderford" in empty
+    assert "better version" not in empty
+    assert "Goal: Leave town" not in filled
+    assert filled.endswith("Leave town")
+
+
+def test_field_values_are_cleaned():
+    # Act / Assert
+    assert field_value("tags", "Thief, night owl\nelf") == ["thief", "night-owl", "elf"]
+    assert field_value("name", '"Quill"\n') == "Quill"
+    assert len(field_value("teaser", "word " * 60)) <= 160
+
+
+@pytest.mark.asyncio
+async def test_field_endpoints(client, monkeypatch):
+    # Arrange
+    template_id = await _seed()
+    simple = AsyncMock(return_value="Grew up between looms.")
+    monkeypatch.setattr(_FakeLLM, "aexecute_simple_task", simple)
+    editor_url = f"/api/adventures/{template_id}/editor/heroes/generate-field"
+    body = {"field": "description", "sheet": {"name": "Tamsin"}}
+
+    # Act
+    editor = await client.post(editor_url, json=body, headers=_headers("gen_author"))
+    editor_prompt = simple.call_args.kwargs
+    foreign = await client.post(editor_url, json=body, headers=_headers("gen_stranger"))
+    library_url = "/api/characters/generate/field"
+    library = await client.post(library_url, json=body, headers=_headers("gen_stranger"))
+    library_prompt = simple.call_args.kwargs
+    unknown = await client.post(library_url, json={"field": "hp"}, headers=_headers("gen_stranger"))
+    simple.return_value = " "
+    blank = await client.post(library_url, json=body, headers=_headers("gen_stranger"))
+
+    # Assert
+    assert editor.json() == library.json() == {"description": "Grew up between looms."}
+    assert "Drowned City" in editor_prompt["user_prompt"]
+    assert "German" in editor_prompt["system_prompt"]
+    assert "Drowned City" not in library_prompt["user_prompt"]
+    assert (foreign.status_code, unknown.status_code, blank.status_code) == (404, 422, 502)

@@ -28,6 +28,7 @@ from backend.engine.time.adapter import (
     ticks_per_unit_of,
     units_to_ticks,
 )
+from backend.engine.time.day_clock import DayMoment, day_moment
 
 CLOCK_STATE_KEY = "__game_clock__"
 # Same key as session_adventure.SESSION_MANIFEST_SNAPSHOT_KEY (API layer, not importable here).
@@ -106,6 +107,21 @@ def _time_system_of(state: Any, adventure: Any) -> str:
         or _adventure_value(adventure, "time_system")
         or "calendar"
     )
+
+
+def session_moment(state: Any, adventure: Any) -> Optional[DayMoment]:
+    """The session's calendar moment; ``None`` when its time system has no days."""
+    return day_moment(
+        get_elapsed_ticks(state),
+        _time_system_of(state, adventure),
+        _time_config_of(state, adventure),
+        getattr(state, "start_datetime", None),
+    )
+
+
+def session_time_config(state: Any, adventure: Any) -> dict[str, Any]:
+    """The time settings the session plays with (its own copy, else the adventure's)."""
+    return _time_config_of(state, adventure)
 
 
 def default_ticks_per_turn(adventure: Any) -> int:

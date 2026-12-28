@@ -287,7 +287,8 @@ ids), so they are part of every checkpoint. Logic lives in `engine/rules/fast_tr
 **What the player can reach.** Every unlocked point to which a route of open exits exists.
 The route runs over visited scenes only (the destination itself may be unvisited when a
 script unlocked it). Same knowledge rule as the Play-Agent's `/travel`: no hidden exits.
-A point without a known open route is listed as unavailable with the reason. The player can
+Exits that are [closed right now](exit_opening_hours.md) count as blocked, and a journey stops in
+front of one that closed on the way. A point without a known open route is listed as unavailable with the reason. The player can
 start from any scene, not only from another point.
 
 **Route.** Move the path search out of `agent_known_map.py` into

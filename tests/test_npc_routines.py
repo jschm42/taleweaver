@@ -124,8 +124,9 @@ def test_normalize_drops_unusable_windows_and_reads_schema_names():
     [{}, {"start_time": "22:30"}, {"start_datetime": "2026-12-25T23:10:00"}, {"initial_ticks": 95}],
 )
 def test_day_moment_agrees_with_the_displayed_clock(config):
-    # Act
+    # Act: the editor stores the same clock as "relative"
     moment = day_moment(125, "calendar", config)
+    assert day_moment(125, "relative", config) == moment
 
     # Assert
     shown = format_ticks(125, "calendar", config)[-5:]

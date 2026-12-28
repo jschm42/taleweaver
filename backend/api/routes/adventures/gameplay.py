@@ -65,6 +65,7 @@ from backend.core.prompts import (
 from backend.core.turn_key_preflight import ensure_turn_providers_available
 from backend.engine.adventures.adventure_updates import is_legacy_session
 from backend.engine.cutscenes.snapshot import cutscene_snapshot
+from backend.engine.interaction.exit_access_flow import closed_on_way
 from backend.engine.interaction.session_exits import (
     resolve_session_exit as _resolve_session_exit,
 )
@@ -76,6 +77,7 @@ from backend.engine.scripting.llm_proxy import LlmAsker
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.audio_snapshot import build_audio_snapshot
 from backend.engine.sessions.scene_entry import enter_scene
+from backend.engine.sessions.scene_images import load_scene_image_picker
 from backend.engine.sessions.session_adventure import load_session_adventure
 from backend.engine.turn.script_llm import make_script_llm_asker
 from backend.engine.turn.turn_manager import (
@@ -200,7 +202,10 @@ async def get_chat_history(
         combat=None if input_locked else AdventureLogic.get_combat_snapshot(state),
         map_data=map_dict,
         nodes=await AdventureLogic.get_all_scene_metadata(
-            db, state.template_id, session_id=state.session_id
+            db,
+            state.template_id,
+            session_id=state.session_id,
+            images=await load_scene_image_picker(db, state),
         ),
         entities=entities,
         npc_metadata=await AdventureLogic.get_npc_metadata(
@@ -846,6 +851,25 @@ async def _fire_gameplay_exit_triggers(
         )
 
 
+async def _open_target_scene_id(
+    db: AsyncSession, state: SessionState, world_exit: WorldExit, current_scene_id: str
+) -> str:
+    """The scene behind the exit; an HTTP error when it leads elsewhere or is closed now."""
+    two_way = world_exit.exit_type.lower() == "bidirectional"
+    if world_exit.from_scene_id == current_scene_id:
+        target_scene_id = world_exit.to_scene_id
+    elif two_way and world_exit.to_scene_id == current_scene_id:
+        target_scene_id = world_exit.from_scene_id
+    else:
+        raise HTTPException(
+            status_code=400, detail="This exit does not connect to the current scene."
+        )
+    closed = await closed_on_way(db, state, world_exit, current_scene_id)
+    if closed is not None:
+        raise HTTPException(status_code=403, detail=closed.text)
+    return target_scene_id
+
+
 @router.post("/{game_id}/exits/{exit_id}/traverse")
 async def traverse_exit(
     game_id: str,
@@ -882,17 +906,7 @@ async def traverse_exit(
         )
 
     current_scene_id = str(state.current_scene_id or "").strip().upper()
-    if world_exit.from_scene_id == current_scene_id:
-        target_scene_id = world_exit.to_scene_id
-    elif (
-        world_exit.exit_type.lower() == "bidirectional"
-        and world_exit.to_scene_id == current_scene_id
-    ):
-        target_scene_id = world_exit.from_scene_id
-    else:
-        raise HTTPException(
-            status_code=400, detail="This exit does not connect to the current scene."
-        )
+    target_scene_id = await _open_target_scene_id(db, state, world_exit, current_scene_id)
 
     scene_res = await db.execute(
         select(WorldScene)

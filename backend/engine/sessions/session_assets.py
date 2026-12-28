@@ -12,7 +12,9 @@ from typing import Any, Optional
 
 from backend.core.config import settings
 from backend.engine.rules.item_logic import normalize_equipment_keys
+from backend.engine.rules.scene_image_variants import map_variants
 from backend.models.avatar import Avatar
+from backend.utils.media_paths import is_image_path
 from backend.utils.path_security import (
     data_url_to_local_path,
     ensure_within_data_dir,
@@ -22,7 +24,6 @@ from backend.utils.path_security import (
 
 logger = logging.getLogger(__name__)
 
-SAFE_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg"}
 _THUMBNAIL_SIZE = (480, 480)
 _SECONDS_PER_DAY = 24 * 60 * 60
 # Monotonic timestamp of the last stale-dir sweep (see cleanup_stale_empty_session_dirs).
@@ -94,8 +95,6 @@ def _existing_source_path(source_path: str) -> Optional[str]:
 
 def _session_visuals_target(safe_session_id: str, safe_bucket: str, source_path: str) -> str:
     ext = os.path.splitext(source_path)[1].lower()
-    if ext not in SAFE_IMAGE_EXTENSIONS:
-        ext = ".png"
     target_dir = ensure_within_data_dir(
         os.path.join(
             settings.DATA_DIR, "adventures", "sessions", safe_session_id, "visuals", safe_bucket
@@ -175,6 +174,9 @@ def _copy_into_session(session_id: str, bucket: str, normalized_url: str) -> Opt
     if not source_path:
         logger.warning("Skipping asset copy because source file does not exist: %s", local_path)
         return normalized_url
+    if not is_image_path(source_path):
+        logger.warning("Skipping asset copy because the source is no image: %s", source_path)
+        return None
 
     target_path = _session_visuals_target(safe_session_id, safe_bucket, source_path)
     try:
@@ -210,6 +212,15 @@ def copy_data_asset_to_session(
     if copied != normalized_url:
         cache[normalized_url] = copied
     return copied
+
+
+def copy_scene_variants_to_session(
+    session_id: str, variants: Any, cache: dict[str, str]
+) -> Optional[dict[str, str]]:
+    """The scene's images for other times of the day, copied like its day image."""
+    return map_variants(
+        variants, lambda url: copy_data_asset_to_session(session_id, "scenes", url, cache)
+    )
 
 
 def _with_session_image(item: Any, session_id: str, cache: dict[str, str]) -> Any:
