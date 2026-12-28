@@ -1,4 +1,4 @@
-import { BlurFilter, ColorMatrixFilter, Container, Graphics, Sprite, Text, Texture } from 'pixi.js'
+import { BlurFilter, ColorMatrixFilter, Container, Graphics, Sprite, Text, Texture, type DestroyOptions } from 'pixi.js'
 import type { CombatStat } from '@/types'
 import { ARENA_FONT, COLORS, STAT_SHORT } from './palette'
 
@@ -129,12 +129,14 @@ export class CombatantCard extends Container {
   }
 
   resize(width: number, height: number): void {
+    if (this.cardWidth === width && this.cardHeight === height) return
     this.cardWidth = width
     this.cardHeight = height
     this.redraw()
   }
 
   setDisplayed(stat: ResourceStat, value: number): void {
+    if (this.destroyed) return
     this.displayed[stat] = value
     // Healing moves the ghost along; damage leaves it behind until `setGhostHp` drains it.
     if (stat === 'hp') this.ghostHp = Math.max(this.ghostHp, value)
@@ -142,6 +144,7 @@ export class CombatantCard extends Container {
   }
 
   setGhostHp(value: number): void {
+    if (this.destroyed) return
     this.ghostHp = Math.max(value, this.displayed.hp)
     this.drawBars()
   }
@@ -173,9 +176,11 @@ export class CombatantCard extends Container {
     return this.flash
   }
 
-  override destroy(options?: boolean | { children?: boolean; texture?: boolean; textureSource?: boolean; context?: boolean }): void {
-    this.destroyed = true
+  /** `destroyed` is set by Pixi: setting it here would make `super.destroy` return without removing the card. */
+  override destroy(options?: DestroyOptions): void {
+    if (this.destroyed) return
     this.filters = []
+    this.glow.filters = []
     if (this.portrait) {
       this.portrait.mask = null
       this.portrait.destroy({ texture: false })
@@ -206,7 +211,9 @@ export class CombatantCard extends Container {
         this.redraw()
         return
       }
-      const tex = Texture.from(img)
+      // Not cached: Pixi's global cache would keep the portraits of every fight in memory.
+      // Mipmaps keep large portraits smooth on the much smaller cards.
+      const tex = Texture.from({ resource: img, autoGenerateMipmaps: true }, true)
       if (tex.width <= 0 || tex.height <= 0) {
         this.redraw()
         return
@@ -241,7 +248,7 @@ export class CombatantCard extends Container {
     this.stamp.text = out ? (this.data.out === 'fled' ? 'FLED' : 'DEFEATED') : ''
     this.stamp.position.set(w / 2, h * 0.36)
     this.stamp.rotation = -0.32
-    this.filters = out ? [this.greyscale] : []
+    if (Boolean(this.filters?.length) !== out) this.filters = out ? [this.greyscale] : []
   }
 
   private drawPortrait(w: number, h: number): void {
@@ -305,7 +312,7 @@ export class CombatantCard extends Container {
     const w = this.cardWidth
     const h = this.cardHeight
     const fontScale = Math.max(0.75, Math.min(1.25, w / 190))
-    const top = h * PORTRAIT_RATIO + 42 * fontScale
+    const top = h * PORTRAIT_RATIO + 46 * fontScale
     const barW = w - 20
     const d = this.data
     this.bars.clear()
@@ -336,6 +343,8 @@ export class CombatantCard extends Container {
   private drawGlow(alpha: number): void {
     const show = (this.selected || this.active) && this.data.out === null
     this.glow.clear()
+    // Hidden, its blur filter costs nothing per frame.
+    this.glow.visible = show
     if (!show) return
     const color = this.active ? COLORS.gold : this.accentColor()
     this.glow.roundRect(-6, -6, this.cardWidth + 12, this.cardHeight + 12, RADIUS + 6)

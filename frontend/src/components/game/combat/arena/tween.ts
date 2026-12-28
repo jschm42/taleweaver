@@ -24,6 +24,7 @@ export class Tweener {
   speed = 1
   private readonly jobs = new Set<TweenJob>()
   private frozenMs = 0
+  private skipping = false
 
   constructor(private readonly ticker: Ticker) {
     ticker.add(this.tick, this)
@@ -31,7 +32,7 @@ export class Tweener {
 
   run(duration: number, update: (progress: number) => void, ease: Easing = easeOutCubic): Promise<void> {
     return new Promise((resolve) => {
-      if (duration <= 0) {
+      if (duration <= 0 || this.skipping) {
         update(1)
         resolve()
         return
@@ -47,6 +48,8 @@ export class Tweener {
     const from = keys.map((key) => record[key])
     const to = keys.map((key) => props[key])
     return this.run(duration, (p) => {
+      // A card may leave the stage while it still moves; Pixi objects are unusable afterwards.
+      if ((target as { destroyed?: boolean }).destroyed) return
       keys.forEach((key, i) => {
         record[key] = from[i] + (to[i] - from[i]) * p
       })
@@ -72,8 +75,20 @@ export class Tweener {
     this.jobs.clear()
   }
 
-  destroy(): void {
+  /** Brings a running animation sequence to its end at once, including the steps it has not started yet. */
+  async skipThrough(sequence: Promise<void>): Promise<void> {
+    this.skipping = true
     this.finishAll()
+    try {
+      await sequence
+    } finally {
+      this.skipping = false
+    }
+  }
+
+  /** Drops running tweens unresolved, so no sequence goes on with objects that are gone. */
+  destroy(): void {
+    this.jobs.clear()
     this.ticker.remove(this.tick, this)
   }
 

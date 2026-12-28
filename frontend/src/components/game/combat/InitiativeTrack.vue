@@ -2,9 +2,11 @@
 import { computed } from 'vue'
 import type { CombatState } from '@/types'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
+import type { TurnOrder } from './turnOrder'
 
 const props = defineProps<{
   combat: CombatState
+  turnOrder: TurnOrder
   selectedTargetId?: string | null
   /** Fallback portrait for the protagonist when the combat snapshot has none. */
   playerImage?: string | null
@@ -18,26 +20,27 @@ function portrait(raw: string | null | undefined): string | null {
   return hasRenderableImagePath(raw) ? getImageUrl(raw as string) : null
 }
 
-/** Portraits in acting order for the current round; defeated enemies drop out of the order. */
+/** Portraits in acting order; defeated enemies drop out once their knock-out has been shown. */
 const slots = computed(() => {
   const enemies = new Map((props.combat.enemies ?? []).map((e) => [e.id, e]))
   // The companion fights on the protagonist's side: shown in the order, never a target.
   const allies = new Map((props.combat.party ?? []).map((m) => [m.id, m]))
-  const allSlots = (props.combat.initiative ?? []).map((entry, idx) => {
+  const allSlots = props.turnOrder.order.map((entry, idx) => {
     const enemy = enemies.get(entry.id)
     const ally = allies.get(entry.id)
     const isPlayer = entry.id === 'PLAYER'
-    const isOut = !!(enemy && (enemy.defeated || enemy.fled)) || !!ally?.downed
+    const hasLeft = !!(enemy && (enemy.defeated || enemy.fled)) || !!ally?.downed
+    const isOut = hasLeft && !props.turnOrder.leavingIds.has(entry.id)
     return {
       ...entry,
       isPlayer,
       isOut,
-      selectable: !isPlayer && !ally && !isOut,
+      selectable: !isPlayer && !ally && !hasLeft,
       image: portrait(isPlayer ? props.combat.player?.image_url || props.playerImage : (enemy ?? ally)?.image_url),
-      isActive: props.combat.active && props.combat.active_actor === entry.id,
-      isDone: idx < (props.combat.turn_index ?? 0),
+      isActive: props.turnOrder.activeId === entry.id,
+      isDone: idx < props.turnOrder.turnIndex,
       isTarget: entry.id === props.selectedTargetId,
-      isDefeated: !!enemy?.defeated,
+      isDefeated: isOut && !!enemy?.defeated,
     }
   })
   return allSlots.filter((slot) => !slot.isDefeated)

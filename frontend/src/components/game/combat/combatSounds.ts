@@ -135,6 +135,8 @@ export class CombatSounds implements CombatSoundPlayer {
         // Fall back to HTMLAudioElement
       }
     }
+    // Closing the fight aborts decoding; the files are not needed any more.
+    if (this.disposed) return
 
     if (!this.clips.has(id)) {
       const clip = new Audio(url)

@@ -6,6 +6,7 @@ import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
 import { useDialogSkin } from '@/skins/dialogSkin'
 import { audioDuck } from '@/store/audioPreferences'
 import { audioService } from '@/services/audioService'
+import { useFocusTrap } from '@/components/ui/focusTrap'
 import CombatAbilityHand from './combat/CombatAbilityHand.vue'
 import CombatAudioToggles from './combat/CombatAudioToggles.vue'
 import CombatBystanders from './combat/CombatBystanders.vue'
@@ -13,6 +14,7 @@ import CombatItemTray from './combat/CombatItemTray.vue'
 import CombatLogPanel from './combat/CombatLogPanel.vue'
 import CombatLootDialog from './combat/CombatLootDialog.vue'
 import InitiativeTrack from './combat/InitiativeTrack.vue'
+import { playbackTurnOrder, settledTurnOrder, type TurnOrder } from './combat/turnOrder'
 
 // PixiJS is only downloaded once a fight actually opens.
 const CombatArena = defineAsyncComponent(() => import('./combat/CombatArena.vue'))
@@ -66,6 +68,9 @@ const sceneBackground = computed(() => (
 ))
 const revealedCount = ref(0)
 const arenaPlaying = ref(false)
+/** False until the arena reports its first log position; without an arena nothing is held back. */
+const arenaReady = ref(false)
+const panel = ref<HTMLElement | null>(null)
 const selectedTargetId = ref<string | null>(null)
 const fast = ref(readFastPreference())
 const prefersReducedMotion = ref(false)
@@ -101,10 +106,22 @@ watch(isRendered, (rendered) => {
   audioDuck.value = rendered ? COMBAT_AUDIO_DUCK : 1
   if (rendered) {
     audioService.unlock()
-  } else {
-    leaveBrowserFullscreen()
+    return
   }
+  leaveBrowserFullscreen()
+  // An arena closed in the middle of an animation cannot report its end any more.
+  arenaPlaying.value = false
+  arenaReady.value = false
+  revealedCount.value = 0
 }, { immediate: true })
+
+// A fight cannot be dismissed, so Esc does nothing.
+useFocusTrap(panel, isRendered, { onEscape: () => undefined })
+
+function onRevealed(count: number): void {
+  arenaReady.value = true
+  revealedCount.value = count
+}
 
 function readFastPreference(): boolean {
   try {
@@ -168,16 +185,24 @@ const lootItems = computed(() => props.combat?.loot_items ?? [])
 const isLootPhase = computed(() => !!props.combat?.loot_pending)
 const isFinished = computed(() => !!props.combat && !props.combat.active)
 const isPlayerTurn = computed(() => !!props.combat?.active && props.combat.turn === 'player')
-const actionsLocked = computed(() => !!props.evaluating || arenaPlaying.value || !isPlayerTurn.value)
+/** The server state is ahead of the stage: log entries are still being played or wait for it. */
+const isResolving = computed(() => arenaPlaying.value || (arenaReady.value && revealedCount.value < logs.value.length))
+const turnOrder = computed<TurnOrder | null>(() => {
+  if (!props.combat) return null
+  return isResolving.value
+    ? playbackTurnOrder(props.combat, revealedCount.value, arenaPlaying.value)
+    : settledTurnOrder(props.combat)
+})
+const actionsLocked = computed(() => !!props.evaluating || isResolving.value || !isPlayerTurn.value)
 
 const turnLabel = computed(() => {
-  if (isFinished.value) return props.combat?.outcome ?? 'ended'
-  if (arenaPlaying.value || props.evaluating) return 'resolving'
+  if (isResolving.value || props.evaluating) return 'resolving'
+  if (isFinished.value) return OUTCOME_TITLES[outcomeKind.value]
   return isPlayerTurn.value ? 'your move' : 'enemy'
 })
 
 /** The result is announced on the stage once the last animation has played. */
-const outcomeShown = computed(() => isFinished.value && !arenaPlaying.value)
+const outcomeShown = computed(() => isFinished.value && !isResolving.value)
 const outcomeKind = computed<keyof typeof OUTCOME_TITLES>(() => {
   const outcome = props.combat?.outcome
   // Knocked out (respawn mode): the protagonist wakes up at the revival point.
@@ -230,23 +255,25 @@ function tooltipFor(entityId: string): Record<string, unknown> | null {
       inventory: sheet?.inventory ?? [],
     }
   }
-  const enemy = enemies.value.find((e) => e.id === entityId)
-  if (!enemy) return null
-  const base = (props.npcMetadata?.[enemy.id] || props.npcMetadata?.[enemy.name] || {}) as Record<string, unknown>
+  const companion = c.party?.find((m) => m.id === entityId)
+  const npc = companion ?? enemies.value.find((e) => e.id === entityId)
+  if (!npc) return null
+  const base = (props.npcMetadata?.[npc.id] || props.npcMetadata?.[npc.name] || {}) as Record<string, unknown>
+  const fallback = companion ? 'Your companion, fighting at your side.' : 'A dangerous opponent in this fight.'
   return {
     ...base,
-    id: enemy.id,
-    name: enemy.name,
+    id: npc.id,
+    name: npc.name,
     entity_type: 'NPC',
-    image_url: enemy.image_url || base.image_url || null,
-    description: (base.description as string) || 'A dangerous opponent in this fight.',
-    hp: enemy.hp,
-    max_hp: enemy.max_hp,
-    stamina: asInt(enemy.stamina),
-    max_stamina: asInt(enemy.max_stamina),
-    mana: asInt(enemy.mana),
-    max_mana: asInt(enemy.max_mana),
-    inventory: enemy.inventory ?? [],
+    image_url: npc.image_url || base.image_url || null,
+    description: (base.description as string) || fallback,
+    hp: npc.hp,
+    max_hp: npc.max_hp,
+    stamina: asInt(npc.stamina),
+    max_stamina: asInt(npc.max_stamina),
+    mana: asInt(npc.mana),
+    max_mana: asInt(npc.max_mana),
+    inventory: npc.inventory ?? [],
   }
 }
 
@@ -287,6 +314,7 @@ onBeforeUnmount(() => {
     <Transition name="fight-fade">
       <div
         v-if="isRendered && combat"
+        ref="panel"
         class="tw-skin tw-combat fixed inset-0 z-[110] flex flex-col overflow-hidden"
         :data-skin="activeSkin"
         :style="[skinStyle, { pointerEvents: 'auto' }]"
@@ -296,16 +324,17 @@ onBeforeUnmount(() => {
         @pointerdown.passive="audioService.unlock()"
       >
         <header class="tw-combat-header relative shrink-0 px-4 sm:px-6 py-3 border-b flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h2 class="tw-combat-title text-sm sm:text-base font-black flex items-center gap-2">
+          <!-- Takes the focus on opening, so a key still pressed for the chat triggers no attack. -->
+          <h2 tabindex="-1" data-autofocus class="tw-combat-title outline-none text-sm sm:text-base font-black flex items-center gap-2">
             <i class="ra ra-crossed-swords"></i> Battle
           </h2>
           <span class="tw-combat-pill">
             <span class="opacity-70">Round</span>
-            <span>{{ combat.round }}</span>
+            <span>{{ turnOrder?.round ?? combat.round }}</span>
           </span>
           <span
             class="tw-combat-pill"
-            :class="isPlayerTurn && !arenaPlaying ? 'tw-combat-pill--player' : 'tw-combat-pill--enemy'"
+            :class="isPlayerTurn && !isResolving ? 'tw-combat-pill--player' : 'tw-combat-pill--enemy'"
           >{{ turnLabel }}</span>
           <div class="flex-1"></div>
           <CombatAudioToggles />
@@ -351,7 +380,9 @@ onBeforeUnmount(() => {
             <!-- Acting order of this round; clicking an enemy portrait picks it as target. -->
             <div class="relative shrink-0 flex justify-center px-3 pt-3">
               <InitiativeTrack
+                v-if="turnOrder"
                 :combat="combat"
+                :turn-order="turnOrder"
                 :selected-target-id="selectedTargetId"
                 :player-image="playerSheet?.profile_image ?? null"
                 @select="selectTarget"
@@ -365,7 +396,7 @@ onBeforeUnmount(() => {
                 :fast="fast"
                 :reduced-motion="prefersReducedMotion"
                 @select-target="selectTarget"
-                @revealed="revealedCount = $event"
+                @revealed="onRevealed"
                 @playing="arenaPlaying = $event"
                 @hover="onArenaHover"
               />
@@ -399,11 +430,12 @@ onBeforeUnmount(() => {
 
             <!-- Abilities are dealt like a hand of cards below the combatants. -->
             <CombatAbilityHand
-              v-if="!isFinished"
+              v-if="!outcomeShown"
               class="relative shrink-0"
               :combat="combat"
               :player-sheet="playerSheet"
               :locked="actionsLocked"
+              :target-id="selectedTargetId"
               :target-name="selectedTarget?.name ?? null"
               @attack="(weaponId) => emit('attack', selectedTargetId, weaponId)"
               @special="(id) => emit('special', id, selectedTargetId)"
@@ -426,7 +458,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <footer v-if="!isFinished || isDebug" class="tw-combat-footer relative shrink-0 border-t p-3 sm:px-4 space-y-3">
+        <footer v-if="!outcomeShown || isDebug" class="tw-combat-footer relative shrink-0 border-t p-3 sm:px-4 space-y-3">
           <div v-if="isDebug" class="flex items-center gap-2 pb-2 border-b border-rose-500/20">
             <span class="text-[10px] font-black text-rose-400 uppercase tracking-widest mr-1">Debug</span>
             <button class="px-3 py-1 rounded bg-rose-900/40 border border-rose-500/30 text-rose-200 text-xs font-bold hover:bg-rose-800/60" @click="emit('debugWin')">Win fight</button>
@@ -434,7 +466,7 @@ onBeforeUnmount(() => {
           </div>
 
           <CombatItemTray
-            v-if="!isFinished"
+            v-if="!outcomeShown"
             :combat="combat"
             :player-sheet="playerSheet"
             :consumables="consumables"
@@ -449,7 +481,7 @@ onBeforeUnmount(() => {
 
         <!-- Centered Victory Loot Dialog Overlay -->
         <CombatLootDialog
-          :open="isLootPhase && !arenaPlaying"
+          :open="isLootPhase && !isResolving"
           :items="lootItems"
           :evaluating="evaluating"
           @take="(item) => emit('lootTake', item)"

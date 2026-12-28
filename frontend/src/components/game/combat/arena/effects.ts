@@ -151,12 +151,13 @@ export class ArenaEffects {
   async shake(target: Container, strength = 10, duration = 380): Promise<void> {
     const origin = { x: target.x, y: target.y }
     await this.tween.run(duration, (p) => {
+      if (target.destroyed) return
       const decay = 1 - p
       target.position.set(
         origin.x + (Math.random() - 0.5) * strength * 2 * decay,
         origin.y + (Math.random() - 0.5) * strength * 2 * decay,
       )
     }, (t) => t)
-    target.position.set(origin.x, origin.y)
+    if (!target.destroyed) target.position.set(origin.x, origin.y)
   }
 }

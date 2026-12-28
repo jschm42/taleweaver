@@ -26,6 +26,8 @@ const INTRO_STAGGER_MS = 90
 /** Companion cards stand behind and beside the protagonist, a little smaller. */
 const ALLY_SCALE = 0.72
 const ALLY_OFFSET_X = 0.62
+/** Share of a card's width that stays free left of the protagonist, so a companion is never fully covered. */
+const ALLY_PEEK = 0.25
 
 /** Owns the Pixi application and lays out the protagonist card and the enemy card stack. */
 export class ArenaRenderer {
@@ -46,6 +48,7 @@ export class ArenaRenderer {
   private readonly cardLayer = new Container({ sortableChildren: true })
   private readonly fxLayer = new Container()
   private view: ArenaView | null = null
+  private resizeObserver: ResizeObserver | null = null
   private phase = 0
   private ready = false
   private destroyed = false
@@ -60,6 +63,9 @@ export class ArenaRenderer {
       resizeTo: host,
       backgroundAlpha: 0,
       antialias: true,
+      // Pixi's clean-up of unused GPU data crashed the tab (Chrome, Edge) after a window resize, see
+      // TalewyrdBoardRenderer. A fight is short, and destroy() frees everything.
+      gcActive: false,
       autoDensity: true,
       resolution: Math.min(2, window.devicePixelRatio || 1),
     })
@@ -68,6 +74,9 @@ export class ArenaRenderer {
       return false
     }
     host.appendChild(this.app.canvas)
+    // The stage also changes size without the window, e.g. when the ability hand leaves after the fight.
+    this.resizeObserver = new ResizeObserver(() => this.app.queueResize())
+    this.resizeObserver.observe(host)
     this.tween = new Tweener(this.app.ticker)
     this.effects = new ArenaEffects(this.fxLayer, this.tween)
     this.impact = new ImpactEffects(this.fxLayer, this.tween)
@@ -75,7 +84,14 @@ export class ArenaRenderer {
     this.dice = new DiceRoller(this.tween)
     this.stage.addChild(this.backdrop, this.cardLayer, this.fxLayer, this.dice)
     this.app.stage.addChild(this.stage)
-    this.app.renderer.on('resize', () => this.relayout(false))
+    const laidOut = { width: this.app.screen.width, height: this.app.screen.height }
+    this.app.renderer.on('resize', (width: number, height: number) => {
+      if (width === laidOut.width && height === laidOut.height) return
+      Object.assign(laidOut, { width, height })
+      // Running tweens aim at positions of the old size.
+      this.tween.finishAll()
+      this.relayout(false)
+    })
     this.app.ticker.add((ticker) => {
       this.phase += ticker.deltaMS / 280
       this.cards.forEach((card) => card.pulse(this.phase))
@@ -191,6 +207,8 @@ export class ArenaRenderer {
 
   destroy(): void {
     this.destroyed = true
+    this.resizeObserver?.disconnect()
+    this.resizeObserver = null
     if (!this.ready) return
     this.ready = false
     this.tween.destroy()
@@ -211,15 +229,23 @@ export class ArenaRenderer {
     card.on('pointertap', () => {
       if (card.data.side === 'enemy' && !card.data.out) this.onSelect?.(card.entityId)
     })
+    let hovered = false
     card.on('pointerover', (e: FederatedPointerEvent) => {
       if (card.data.out) return
+      hovered = true
       this.onHover?.(card.entityId, e.nativeEvent as MouseEvent)
     })
     card.on('pointermove', (e: FederatedPointerEvent) => {
       if (card.data.out) return
       this.onHover?.(card.entityId, e.nativeEvent as MouseEvent)
     })
-    card.on('pointerout', () => this.onHover?.(null, null))
+    const leave = (): void => {
+      if (hovered) this.onHover?.(null, null)
+      hovered = false
+    }
+    card.on('pointerout', leave)
+    // A card that falls under the cursor is never left.
+    card.on('destroyed', leave)
     this.cardLayer.addChild(card)
     return card
   }
@@ -229,6 +255,13 @@ export class ArenaRenderer {
     const byWidth = (this.width * 0.36) / CARD_RATIO
     const h = Math.max(140, Math.min(byHeight, byWidth))
     return { w: Math.round(h * CARD_RATIO), h: Math.round(h) }
+  }
+
+  /** On narrow stages the protagonist moves in to leave room for the companion behind them. */
+  private playerX(): number {
+    const x = this.width * PLAYER_X
+    if (!this.view?.allies.length) return x
+    return Math.max(x, EDGE_MARGIN + this.cardSize().w * (0.5 + ALLY_PEEK))
   }
 
   /** Selected target on top, then engaged enemies, passive ones, and finally those out of the fight. */
@@ -250,13 +283,13 @@ export class ArenaRenderer {
     const playerCard = this.cards.get(this.view.player.id)
     if (playerCard) {
       playerCard.resize(w, h)
-      this.place(playerCard, { x: this.width * PLAYER_X, y: this.height * 0.5, rotation: -0.03, scale: 1, alpha: 1 }, 50, animate)
+      this.place(playerCard, { x: this.playerX(), y: this.height * 0.5, rotation: -0.03, scale: 1, alpha: 1 }, 50, animate)
     }
     this.view.allies.forEach((data, k) => {
       const card = this.cards.get(data.id)
       if (!card) return
       card.resize(w, h)
-      const x = Math.max(w * ALLY_SCALE * 0.5 + EDGE_MARGIN, this.width * PLAYER_X - w * ALLY_OFFSET_X * (k + 1))
+      const x = Math.max(w * ALLY_SCALE * 0.5 + EDGE_MARGIN, this.playerX() - w * ALLY_OFFSET_X * (k + 1))
       const home = { x, y: this.height * 0.5 + h * 0.12, rotation: -0.08, scale: ALLY_SCALE, alpha: data.out ? 0.55 : 1 }
       this.place(card, home, 40 - k, animate)
     })
@@ -303,7 +336,7 @@ export class ArenaRenderer {
     for (let i = 6; i >= 1; i -= 1) {
       this.backdrop.ellipse(w * 0.45, h * 0.86, w * 0.08 * i, h * 0.035 * i).fill({ color: COLORS.gold, alpha: 0.012 * (7 - i) })
     }
-    this.backdrop.ellipse(w * PLAYER_X, h * 0.5 + h * 0.36, w * 0.12, h * 0.04).fill({ color: COLORS.player, alpha: 0.08 })
+    this.backdrop.ellipse(this.playerX(), h * 0.5 + h * 0.36, w * 0.12, h * 0.04).fill({ color: COLORS.player, alpha: 0.08 })
     this.backdrop.ellipse(w * 0.7, h * 0.5 + h * 0.36, w * 0.2, h * 0.05).fill({ color: COLORS.enemy, alpha: 0.07 })
   }
 }
