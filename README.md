@@ -15,7 +15,7 @@ An open-source, local-first interactive fiction engine combining adaptive AI sto
 ![SQLite](https://img.shields.io/badge/SQLite-local%20data-003b57?logo=sqlite&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-ready-2496ed?logo=docker&logoColor=white)
 
-[Try it](#-try-it-in-5-minutes) · [Features](#-key-features) · [TaleClash](#-new-taleclash-card--dice-duels) · [Quick Start](#-quick-start) · [Agent Skills](#-create-with-ai-agents) · [AI Ecosystem](#-supported-ai-ecosystem) · [Docker](#-running-with-docker) · [Scripting](#-sandboxed-python-scripting)
+[Try it](#-try-it-in-5-minutes) · [Features](#-key-features) · [TaleClash](#-new-taleclash-card--dice-duels) · [Quick Start](#-quick-start) · [Agent Skills](#-create-with-ai-agents) · [AI Ecosystem](#-supported-ai-ecosystem) · [Docker](#-running-with-docker) · [Scripting](#-sandboxed-python-scripting) · [Contributing](#-contributing)
 
 </div>
 
@@ -202,7 +202,7 @@ Open `http://127.0.0.1:8000` in your browser. Configure your preferred LLM provi
 
 ### Manual Development Setup
 
-**Requirements:** Python 3.13, [Poetry](https://python-poetry.org/) 2.x, Node.js 18+
+**Requirements:** Python 3.13, [Poetry](https://python-poetry.org/) 2.x, Node.js 20.19+ or 22.13+
 
 ```bash
 # 1. Install backend dependencies
@@ -298,6 +298,17 @@ Adventures are portable and shareable:
 - **`.adv` / `.adz` Packages:** Versioned archives containing complete manifests, entity definitions, audio files, and generated imagery.
 - **In-Game Adventure Catalog:** Direct access to the [Community Adventure Repository](https://github.com/jschm42/taleweaver-adventures) with automatic versioning and update notifications. Admins can add further sources (any HTTPS server or GitHub repository in the [library format](docs/specs/adventure_library_format.md) — see how to [host your own library](docs/custom-adventure-library.md)) and change the default one; players pick a source in the dialog.
 - **MCP Server Support:** Native Model Context Protocol `2026-07-28` endpoint with legacy client compatibility, OAuth/OIDC bearer authentication, and external OIDC login for the app ([setup guide](docs/mcp-server.md)).
+
+---
+
+## 🤝 Contributing
+
+Bug reports, ideas, documentation fixes, code and adventures are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains the setup, the checks and the pull request process.
+
+- **Questions and ideas:** [Discussions](https://github.com/jschm42/taleweaver/discussions)
+- **Bugs:** [Issues](https://github.com/jschm42/taleweaver/issues) (please remove API keys and personal data from logs)
+- **Planned features:** [Roadmap](ROADMAP.md)
+- **Adventures:** [taleweaver-adventures](https://github.com/jschm42/taleweaver-adventures)
 
 ---
 
