@@ -17,6 +17,9 @@ function focusables(panel: HTMLElement): HTMLElement[] {
   return [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null)
 }
 
+/** Open traps, innermost last: only the top dialog reacts to Esc and Tab. */
+const openTraps: symbol[] = []
+
 export interface FocusTrapOptions {
   onEscape: () => void
 }
@@ -26,9 +29,13 @@ export function useFocusTrap(
   active: Readonly<Ref<boolean>>,
   options: FocusTrapOptions,
 ): void {
+  const trap = Symbol('focus-trap')
   let previous: HTMLElement | null = null
 
   const handleKeydown = (event: KeyboardEvent): void => {
+    if (openTraps.at(-1) !== trap) {
+      return
+    }
     if (event.key === 'Escape') {
       event.stopPropagation()
       options.onEscape()
@@ -57,6 +64,7 @@ export function useFocusTrap(
 
   async function activate(): Promise<void> {
     previous = document.activeElement as HTMLElement | null
+    openTraps.push(trap)
     document.addEventListener('keydown', handleKeydown, true)
     await nextTick()
     if (!panel.value) {
@@ -68,6 +76,10 @@ export function useFocusTrap(
   }
 
   function deactivate(): void {
+    const index = openTraps.indexOf(trap)
+    if (index >= 0) {
+      openTraps.splice(index, 1)
+    }
     document.removeEventListener('keydown', handleKeydown, true)
     previous?.focus?.()
     previous = null

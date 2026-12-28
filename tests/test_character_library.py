@@ -109,7 +109,7 @@ async def test_other_users_character_answers_404(client):
 async def test_nameless_character_and_full_library_are_rejected(client, monkeypatch):
     # Arrange
     headers = await _user("lib_full")
-    monkeypatch.setattr("backend.api.routes.user_characters.MAX_LIBRARY_CHARACTERS", 1)
+    monkeypatch.setattr("backend.api.routes.user_character_access.MAX_LIBRARY_CHARACTERS", 1)
 
     # Act
     nameless = await client.post(API, json={"sheet": {"name": "  "}}, headers=headers)

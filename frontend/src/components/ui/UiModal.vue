@@ -19,8 +19,10 @@ const props = withDefaults(
     persistent?: boolean
     /** Use alertdialog semantics (questions that need an answer). */
     alert?: boolean
+    /** Opened from a fullscreen editor, which lies above ordinary dialogs. */
+    aboveFullscreen?: boolean
   }>(),
-  { description: '', size: 'md', persistent: false, alert: false },
+  { description: '', size: 'md', persistent: false, alert: false, aboveFullscreen: false },
 )
 
 const emit = defineEmits<{ close: [] }>()
@@ -51,7 +53,7 @@ useFocusTrap(panel, toRef(() => open.value), { onEscape: requestClose })
       leave-active-class="transition duration-100 ease-in"
       leave-to-class="opacity-0"
     >
-      <div v-if="open" class="fixed inset-0 z-[200] flex items-center justify-center p-4 font-wb">
+      <div v-if="open" :class="['fixed inset-0 flex items-center justify-center p-4 font-wb', aboveFullscreen ? 'z-[10000]' : 'z-[200]']">
         <div class="absolute inset-0 bg-black/60" aria-hidden="true" @click="requestClose" />
         <div
           ref="panel"

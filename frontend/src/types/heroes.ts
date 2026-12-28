@@ -243,7 +243,7 @@ export interface DefaultCharacter {
 }
 
 export interface LibraryCharacterImport extends LibraryCharacter {
-  /** Data of an older bundle that was dropped (e.g. starting items). */
+  /** What an import or a copied NPC left out (e.g. starting items). */
   warnings: string[]
 }
 
