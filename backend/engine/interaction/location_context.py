@@ -11,6 +11,7 @@ Two detail levels exist:
 from typing import Any, Optional
 
 from backend.engine.interaction.switch_states import state_label
+from backend.engine.rules.exit_access import closure_of
 from backend.engine.rules.reveal_policy import entity_is_script_only
 from backend.engine.world.exit_labels import exit_display_name
 
@@ -214,11 +215,19 @@ def _describe_object(e: Any, detail: str) -> str:
     return f"- {e.name} (ID: {e.id}):{type_str}{desc_str}{pos_str}{hidden_str}{extra}"
 
 
+def _exit_status(world_exit: Any) -> str:
+    """``[LOCKED]``, ``[CLOSED, OPENS 08:00]`` (opening hours) or ``[OPEN]``."""
+    if world_exit.is_locked:
+        return "[LOCKED]"
+    closure = closure_of(world_exit)
+    return f"[{closure.note.upper()}]" if closure else "[OPEN]"
+
+
 def _describe_exits(exits: list, detail: str) -> str:
     if detail == "concise":
         exit_list = []
         for e in exits:
-            status = "[LOCKED]" if e.is_locked else "[OPEN]"
+            status = _exit_status(e)
             status_parts = []
             if e.is_locked:
                 if getattr(e, "code_to_unlock", None):
@@ -234,8 +243,11 @@ def _describe_exits(exits: list, detail: str) -> str:
 
     exit_list = []
     for e in exits:
-        status = "[LOCKED]" if e.is_locked else "[OPEN]"
+        status = _exit_status(e)
+        closure = closure_of(e)
         lock_desc = f" ({e.lock_description})" if (e.is_locked and e.lock_description) else ""
+        if closure and not e.is_locked:
+            lock_desc = f" ({closure.text})"
         name = exit_display_name(e.label, target_scene_id=e.to_scene_id)
         exit_list.append(f"- {name} to {e.to_scene_id} {status}{lock_desc}")
     return "AVAILABLE EXITS:\n" + "\n".join(exit_list) + "\n"

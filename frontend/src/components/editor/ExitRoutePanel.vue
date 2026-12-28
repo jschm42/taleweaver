@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import ExitTravelFields from '@/components/editor/ExitTravelFields.vue'
+import ExitAccessFields from '@/components/editor/ExitAccessFields.vue'
+import { accessFormFrom, accessPayload } from '@/components/editor/exitAccessTypes'
 import { ref, watch, computed } from 'vue'
 import {
   entityService,
@@ -47,6 +49,7 @@ const exitEditForm = ref({
   code_to_unlock: '',
   item_to_unlock: '',
   rule_to_unlock: '',
+  access: accessFormFrom(null),
   dynamic_zone: null as DynamicZoneForm | null,
 })
 
@@ -65,6 +68,7 @@ watch(
         code_to_unlock: '',
         item_to_unlock: '',
         rule_to_unlock: '',
+        access: accessFormFrom(null),
         dynamic_zone: null,
       }
       return
@@ -80,6 +84,7 @@ watch(
       code_to_unlock: String(exitData.code_to_unlock || ''),
       item_to_unlock: String(exitData.item_to_unlock || ''),
       rule_to_unlock: String(exitData.rule_to_unlock || ''),
+      access: accessFormFrom(exitData.access),
       dynamic_zone: exitData.dynamic_zone ? { ...exitData.dynamic_zone } : null,
     }
   },
@@ -143,6 +148,7 @@ async function saveRouteExit() {
     code_to_unlock: rawCode,
     item_to_unlock: rawItem,
     rule_to_unlock: rawRule,
+    access: accessPayload(exitEditForm.value.access),
     locked: Boolean(rawCode || rawItem || rawRule),
   }
 
@@ -315,6 +321,8 @@ async function saveRouteExit() {
         </div>
         <input v-model="exitEditForm.rule_to_unlock" maxlength="500" class="w-full bg-slate-950 border border-white/10 rounded px-2 py-1 text-sm text-white focus:border-emerald-500 outline-none" placeholder="e.g. Protagonist defeats NPC_2" />
       </label>
+
+      <ExitAccessFields v-model="exitEditForm.access" :reference-options="referenceOptions" />
     </template>
 
     <DynamicZoneFields v-else v-model="exitEditForm.dynamic_zone" />

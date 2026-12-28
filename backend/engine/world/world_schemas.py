@@ -34,6 +34,7 @@ from backend.engine.world.world_conversation_schema import (
     NpcRelationSchema,
 )
 from backend.engine.world.world_cutscene_schema import CutsceneSchema
+from backend.engine.world.world_exit_access_schema import ExitAccessSchema
 from backend.engine.world.world_hero_schema import (
     HeroPresetSchema,
     HeroSelectionSchema,
@@ -192,6 +193,13 @@ class WorldExitSchema(WorldBaseSchema):
     travel_label: Optional[str] = Field(
         default="",
         description="Optional short description of the journey, e.g. 'two days by ship'.",
+    )
+    access: Optional[ExitAccessSchema] = Field(
+        None,
+        description=(
+            "Opening hours of a shop, office or city gate: when the way from from_scene_id into "
+            "to_scene_id is open. Not a puzzle lock (use is_locked for that). Usually null."
+        ),
     )
     lock_description: Optional[str] = Field(
         default="",

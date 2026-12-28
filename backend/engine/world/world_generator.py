@@ -37,6 +37,7 @@ from backend.engine.blueprint import Blueprint, apply_blueprint, prepare_bluepri
 
 # --- Re-exports so existing imports stay valid ---
 from backend.engine.rules.award_keys import normalize_new_award_keys
+from backend.engine.rules.exit_access import switch_clock_on_for_hours
 from backend.engine.rules.npc_routines import switch_clock_on_for_routines
 from backend.engine.world.world_schemas import (  # noqa: F401
     AwardTemplateSchema,
@@ -1014,6 +1015,7 @@ class WorldGenerator:
             manifest_dict["scripts"] = []
         normalize_new_award_keys(manifest_dict.get("awards"))
         switch_clock_on_for_routines(manifest_dict)
+        switch_clock_on_for_hours(manifest_dict)
 
         objects = manifest_dict.get("objects") or []
         _postprocess_containers(objects, container_generation_enabled, max_containers)

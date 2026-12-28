@@ -85,5 +85,5 @@ stops the routines. The module adds no Pass 1 field.
 
 ## Not part of this
 
-Opening hours of exits (#195), day and night scene images (#196). There is no separate list of
+Opening hours of exits ([exit_access.md](exit_access.md)), day and night scene images (#196). There is no separate list of
 "usual scenes": the start scene is the fallback.

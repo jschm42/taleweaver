@@ -12,17 +12,16 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from backend.engine.rules.npc_routines import (
-    MINUTES_PER_DAY,
     ROUTINES_STATE_KEY,
     DuePlace,
     apply_routine_op,
     current_place,
-    parse_clock,
     read_routines,
     routine_of,
     routine_record,
 )
 from backend.engine.time.adapter import parse_to_ticks
+from backend.engine.time.day_windows import MINUTES_PER_DAY, parse_clock
 
 
 def until_tick(until: Any, now: int, minute_of_day: int) -> Optional[int]:

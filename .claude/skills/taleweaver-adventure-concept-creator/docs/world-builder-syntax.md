@@ -70,8 +70,26 @@ cluster_consistency: yes
 
 ### `[Exit: FROM -> TO] label`
 Use `->` for an exit (the AI decides the direction rules) or `<->` to force a two-way passage.
-`via`/`label`, `locked`, `revealed` (yes = the target scene is known from the start), `lock` (description), `code`, `key_item`, `rule` (soft narrative condition), `guard` (expression), `bidirectional`, `one_way`, `companions` (no = solo passage, the companion stays behind; `solo: yes` is the same), `travel` (travel time of a long way, e.g. `8h`, `2h 30m`, `1d`; alias `travel_time`), `travel_label` (description of the journey, e.g. `two days by ship`), `on_unlock`, `on_unlock_fail`, `on_open`, `on_use` (+ `_text` variants).
+`via`/`label`, `locked`, `revealed` (yes = the target scene is known from the start), `lock` (description), `code`, `key_item`, `rule` (soft narrative condition), `guard` (expression), `bidirectional`, `one_way`, `companions` (no = solo passage, the companion stays behind; `solo: yes` is the same), `travel` (travel time of a long way, e.g. `8h`, `2h 30m`, `1d`; alias `travel_time`), `travel_label` (description of the journey, e.g. `two days by ship`), `open_hours`, `open_while` and `closed_text` (see [opening hours](#exit-opening-hours)), `on_unlock`, `on_unlock_fail`, `on_open`, `on_use` (+ `_text` variants).
 Setting `code`, `key_item`, `rule` or `guard` implies `locked: yes`.
+
+#### Exit opening hours
+`open_hours` closes the way in outside the given times, e.g. for a shop at night. Closed is not locked: there is nothing to solve, and the way back out always stays open. Carrying the `key_item` opens the exit at any time.
+
+- `open_hours`: up to four times of day `HH:MM-HH:MM`, separated by commas; optional `| days: mon-fri` (also `sat, sun`). A time over midnight (`20:00-02:00`) belongs to the day it starts on.
+- `open_while`: NPC ID; the way is open only while this character is on either side of the exit.
+- `closed_text`: what the player is told (default "It is closed.").
+
+```text
+[Exit: MARKET -> BAKERY] a green shop door
+open_hours: 08:00-12:00, 14:00-18:00 | days: mon-fri
+closed_text: The shutters are down and the oven is cold.
+
+[Exit: HALL -> ARCHIVE] the archive door
+open_while: ARCHIVIST
+```
+
+Hours need the clock (warning `exit_hours_without_clock`); a generated adventure with opening hours gets it switched on. `days` also need a start date, set in the editor (warning `exit_days_without_date`).
 
 **Dynamic exits (procedural exploration zones):**
 Use `[Exit: FROM -> ZONE_ID] label` or `[Exit: FROM -> ?] label` with `theme:` to create an uncharted procedural zone that expands on entry without failing missing-scene validation:

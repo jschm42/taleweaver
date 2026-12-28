@@ -70,6 +70,7 @@ import { useGameProgressState } from '@/composables/useGameProgressState'
 import { useSceneArrivalCurtain } from '@/composables/useSceneArrivalCurtain'
 import { refreshUser } from '@/store/auth'
 import { exitDisplayName as exitNameOf } from '@/utils/exitLabel'
+import { closureFrom } from '@/utils/exitClosure'
 import { audioService } from '@/services/audioService'
 import { waitForSpeechToFinish } from '@/services/speechWait'
 import { useListeningMode, useListeningShortcut } from '@/composables/useListeningMode'
@@ -1264,7 +1265,8 @@ const traverseSceneExit = async (exit: any, exitRef: string) => {
   const regionInfo = resolveRegionTransition(targetId)
   const travelMinutes = Number(exit?.travel_minutes) > 0 ? Number(exit.travel_minutes) : null
   const travelLabel = typeof exit?.travel_label === 'string' && exit.travel_label.trim() ? exit.travel_label.trim() : null
-  sceneTransitionTarget.value = {
+  // A closed exit leads nowhere for now, so no transition screen (the server still decides).
+  sceneTransitionTarget.value = exit?.closed ? null : {
     label: exitDisplayName(exit),
     targetSceneName,
     targetSceneId: targetId,
@@ -1609,6 +1611,7 @@ const sceneExits = computed<any[]>(() => {
       result.push({
         ...edge,
         direction: 'forward',
+        closed: closureFrom(edge.closed, current),
         target_scene_id: targetId,
         target_scene_name: resolveSceneName(targetId),
         ...exitTargetInfo(mapData.value, targetId, resolveSceneImage),
@@ -1618,6 +1621,7 @@ const sceneExits = computed<any[]>(() => {
       result.push({
         ...edge,
         direction: 'backward',
+        closed: closureFrom(edge.closed, current),
         target_scene_id: targetId,
         target_scene_name: resolveSceneName(targetId),
         ...exitTargetInfo(mapData.value, targetId, resolveSceneImage),

@@ -16,68 +16,30 @@ The turn side lives in ``engine/turn/npc_routine_flow.py``. Spec: docs/specs/npc
 
 from __future__ import annotations
 
-import re
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, Optional
 
 from backend.engine.time.day_clock import DayMoment
+from backend.engine.time.day_windows import (
+    MINUTES_PER_DAY,
+    format_clock,
+    is_window_open,
+    parse_clock,
+    parse_days,
+    runs_on_day,
+    window_bounds,
+)
 
 ROUTINE_KEY = "routine"
 STAY_KEY = "stay_while_engaged"
 ROUTINES_STATE_KEY = "__routines__"
 ROUTINES_PAUSED_KEY = "routines_paused"
-WEEKDAYS = ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
 MAX_WINDOWS = 12
-MINUTES_PER_DAY = 1440
 _TEXT_LIMITS = {"position": 80, "activity": 120, "outfit": 80}
-_DAY_GROUPS = {
-    "WEEKDAYS": WEEKDAYS[:5],
-    "WEEKEND": WEEKDAYS[5:],
-    "DAILY": WEEKDAYS,
-    "ALL": WEEKDAYS,
-}
-_CLOCK = re.compile(r"^([01]?\d|2[0-4]):([0-5]\d)$")
 
 
 # --- Stored form ---------------------------------------------------------------------------
-
-
-def parse_clock(raw: Any) -> Optional[int]:
-    """``"22:00"`` -> 1320; ``"24:00"`` is midnight. ``None`` for anything else."""
-    match = _CLOCK.match(str(raw or "").strip())
-    if match is None:
-        return None
-    total = int(match.group(1)) * 60 + int(match.group(2))
-    return None if total > MINUTES_PER_DAY else total % MINUTES_PER_DAY
-
-
-def format_clock(minute: int) -> str:
-    return f"{minute // 60:02d}:{minute % 60:02d}"
-
-
-def _expand_days(token: str) -> list[str]:
-    text = token.strip().upper()
-    if text in _DAY_GROUPS:
-        return list(_DAY_GROUPS[text])
-    first, separator, last = text.partition("-")
-    names = [part.strip()[:3] for part in ((first, last) if separator else (first,))]
-    if any(name not in WEEKDAYS for name in names):
-        return []
-    if not separator:
-        return names
-    start, end = (WEEKDAYS.index(name) for name in names)
-    return [WEEKDAYS[(start + step) % 7] for step in range((end - start) % 7 + 1)]
-
-
-def parse_days(raw: Any) -> list[str]:
-    """``"mon-fri"``, ``"weekend"`` or a list of names -> ``["MON", ...]`` in week order.
-
-    An empty list means every day.
-    """
-    tokens = raw if isinstance(raw, list) else re.split(r"[,\s]+", str(raw or ""))
-    found = {day for token in tokens for day in _expand_days(str(token))}
-    return [] if len(found) == len(WEEKDAYS) else [day for day in WEEKDAYS if day in found]
 
 
 def _first(raw: dict[str, Any], *keys: str) -> Any:
@@ -167,36 +129,13 @@ class DuePlace:
     until: str = ""
 
 
-def _bounds(window: dict[str, Any]) -> tuple[int, int]:
-    """(start minute, length); equal times mean a full day."""
-    start, end = parse_clock(window["from"]) or 0, parse_clock(window["to"]) or 0
-    return start, (end - start) % MINUTES_PER_DAY or MINUTES_PER_DAY
-
-
-def _runs_on(window: dict[str, Any], moment: DayMoment, day: int) -> bool:
-    days = window.get("days")
-    if not days:
-        return True
-    weekday = moment.weekday_of(day)
-    return weekday is not None and WEEKDAYS[weekday] in days
-
-
-def _is_open(window: dict[str, Any], moment: DayMoment) -> bool:
-    start, length = _bounds(window)
-    return any(
-        _runs_on(window, moment, day)
-        and 0 <= moment.absolute - (day * MINUTES_PER_DAY + start) < length
-        for day in (moment.day, moment.day - 1)
-    )
-
-
 def _last_change(routine: list[dict[str, Any]], moment: DayMoment) -> int:
     """The latest start or end of any window up to now (absolute minutes)."""
     latest = 0
     for window in routine:
-        start, length = _bounds(window)
+        start, length = window_bounds(window)
         for day in range(moment.day - 8, moment.day + 1):
-            if not _runs_on(window, moment, day):
+            if not runs_on_day(window, moment, day):
                 continue
             begin = day * MINUTES_PER_DAY + start
             latest = max(latest, *(t for t in (begin, begin + length, 0) if t <= moment.absolute))
@@ -206,7 +145,7 @@ def _last_change(routine: list[dict[str, Any]], moment: DayMoment) -> int:
 def due_location(routine: list[dict[str, Any]], home: str, moment: DayMoment) -> DuePlace:
     """Where the routine puts the NPC at ``moment``: the first open window, else ``home``."""
     key = str(_last_change(routine, moment))
-    window = next((w for w in routine if _is_open(w, moment)), None)
+    window = next((w for w in routine if is_window_open(w, moment)), None)
     if window is None:
         return DuePlace(scene_id=home, key=key)
     return DuePlace(

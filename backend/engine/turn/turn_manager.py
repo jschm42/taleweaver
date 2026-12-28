@@ -67,6 +67,7 @@ from backend.engine.turn.prompt_token_budget import (
 from backend.core.voice_tags import vocal_tag_reminder
 from backend.engine.characters.hero_profile import script_avatar_data
 from backend.engine.cutscenes.queue import apply_cutscene_ops, queue_cutscene
+from backend.engine.rules.exit_access import apply_access_ops
 from backend.engine.rules.fast_travel import TRAVEL_KEY, apply_travel_ops
 from backend.engine.rules.dice_command import handle_roll_command, is_roll_command
 from backend.engine.debug_commands.debug_script_command import (
@@ -3308,6 +3309,7 @@ class GameTurnManager:
             or changeset.conversation_ops
             or changeset.routine_ops
             or changeset.travel_ops
+            or changeset.exit_access_ops
         ):
             states = dict(self.state.entity_states or {})
             apply_respawn_point(states, changeset.respawn_point)
@@ -3315,6 +3317,7 @@ class GameTurnManager:
             apply_conversation_ops(states, changeset.conversation_ops)
             apply_routine_ops(states, changeset.routine_ops)
             apply_travel_ops(states, changeset.travel_ops)
+            apply_access_ops(states, changeset.exit_access_ops)
             self.state.entity_states = states
             flag_modified(self.state, "entity_states")
         if changeset.teleport_scene_id or getattr(changeset, "teleport_dynamic_request", None):

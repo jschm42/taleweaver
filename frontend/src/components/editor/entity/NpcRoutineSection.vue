@@ -15,13 +15,13 @@ import UiMenu from '@/components/ui/UiMenu.vue'
 import UiNotice from '@/components/ui/UiNotice.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiToggle from '@/components/ui/UiToggle.vue'
+import WeekdayPicker from '../WeekdayPicker.vue'
 import {
   MAX_WINDOWS,
   ROUTINE_TEMPLATES,
   WEEKDAYS,
   emptyWindow,
   routineTimeline,
-  toggleDay,
   windowsFromTemplate,
   type RoutineWindow,
   type Weekday,
@@ -132,22 +132,7 @@ const templateItems = computed(() =>
         <UiField label="Position"><UiInput v-model="window.position" maxlength="80" placeholder="e.g. behind the counter" /></UiField>
         <UiField label="Outfit"><UiInput v-model="window.outfit" maxlength="80" placeholder="e.g. a white apron" /></UiField>
       </div>
-      <div class="space-y-1">
-        <p class="wb-label">Days</p>
-        <div class="flex flex-wrap gap-1" role="group" aria-label="Days">
-          <UiButton
-            v-for="day in WEEKDAYS"
-            :key="day"
-            size="sm"
-            :variant="window.days?.includes(day) ? 'primary' : 'secondary'"
-            :aria-pressed="window.days?.includes(day) ?? false"
-            @click="window.days = toggleDay(window.days, day)"
-          >
-            {{ DAY_LABELS[day] }}
-          </UiButton>
-        </div>
-        <p class="wb-hint">None selected = every day. Weekdays need a start date in the time settings.</p>
-      </div>
+      <WeekdayPicker v-model="window.days" />
     </div>
 
     <UiButton size="sm" :icon="Plus" :disabled="routine.length >= MAX_WINDOWS" @click="addWindow">Add time window</UiButton>

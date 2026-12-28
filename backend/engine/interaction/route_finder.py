@@ -1,7 +1,7 @@
 """Cheapest route over known, open exits (Dijkstra).
 
 Used by fast travel and by the Play-Agent's ``/travel``. A route step is any object with
-``source``, ``target``, ``locked``, ``travel_minutes`` and ``companions_allowed`` (see
+``source``, ``target``, ``locked``, ``closed`` (opening hours), ``travel_minutes`` and ``companions_allowed`` (see
 ``agent_known_map.MapExit``). The cost of a route is compared as a tuple:
 
 1. solo passages (``companions_allowed`` false), only when ``avoid_solo`` is set, so a
@@ -49,7 +49,7 @@ def cheapest_route(
             continue
         for step in exits.get(scene_id, []):
             target = step.target
-            if step.locked or not can_enter(target):
+            if step.locked or getattr(step, "closed", "") or not can_enter(target):
                 continue
             new_cost = _step_cost(step, cost, avoid_solo)
             if target in best and best[target] <= new_cost:

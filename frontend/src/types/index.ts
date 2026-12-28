@@ -1,4 +1,5 @@
 import type { TtsPreferences } from './tts'
+import type { ExitClosure } from '@/utils/exitClosure'
 
 export interface ChatMessage {
   id?: string
@@ -542,6 +543,8 @@ export interface MapEdge {
   to: string
   label?: string
   is_locked?: boolean
+  /** Closed right now (opening hours, a missing NPC). */
+  closed?: ExitClosure | null
   [key: string]: unknown
 }
 

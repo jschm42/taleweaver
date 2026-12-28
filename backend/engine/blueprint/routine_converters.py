@@ -9,7 +9,8 @@ from __future__ import annotations
 from typing import Any
 
 from backend.engine.blueprint.converters import normalize_id
-from backend.engine.rules.npc_routines import normalize_window, parse_clock, parse_days
+from backend.engine.rules.npc_routines import normalize_window
+from backend.engine.time.day_windows import parse_clock, parse_days
 
 _OPTIONS = {
     "days": "days",

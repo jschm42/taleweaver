@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
+from backend.engine.interaction.exit_access_flow import attach_closures
 from backend.engine.interaction.map_engine import MapEngine, load_map_exits
 from backend.engine.interaction.map_sections import attach_sections
 from backend.engine.interaction.session_map_sections import attach_map_sections
@@ -101,13 +102,15 @@ async def get_map(
 
         if raw_current_id:
             exits = await load_map_exits(db, template_id, session_id)
-            exit_states = None
+            state = None
             if session_id:
                 state = await AdventureLogic.resolve_session_state(db, session_id)
-                exit_states = state.exit_states if state else None
+            exit_states = state.exit_states if state else None
             map_dict = MapEngine.augment_map_data(
                 map_dict, exits, raw_current_id, exit_states=exit_states
             )
+            if state:
+                map_dict = await attach_closures(db, state, map_dict, exits)
 
     return await attach_map_sections(db, map_dict, template_id, session_id=session_id)
 

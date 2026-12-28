@@ -234,6 +234,10 @@ const isEntityLocked = computed(() => !!props.hoveredEntity?.is_locked)
                 <p v-if="props.hoveredEntity.lock_description" class="text-xs text-rose-200/90 italic leading-relaxed whitespace-pre-wrap mt-1" v-html="formatEntityRefs(props.hoveredEntity.lock_description)">
                 </p>
               </div>
+              <div v-else-if="isExit && props.hoveredEntity.closed_label" class="border-t border-slate-800 pt-2 mt-2">
+                <p class="text-[11px] uppercase tracking-widest text-amber-300 font-bold">{{ props.hoveredEntity.closed_label }}</p>
+                <p v-if="props.hoveredEntity.closed_text" class="text-xs text-amber-200/90 italic leading-relaxed mt-1">{{ props.hoveredEntity.closed_text }}</p>
+              </div>
             </div>
 
             <div v-if="(props.hoveredEntity.entity_type === 'OBJECT' || props.hoveredEntity.entity_type === 'ITEM') && hasObjectDetails" :class="detailsPaddingClass">

@@ -17,6 +17,7 @@ import { useDialogSkin } from '@/skins/dialogSkin'
 import MapTravelPanel from '@/components/game/MapTravelPanel.vue'
 import PlayerRegionMap from '@/components/game/PlayerRegionMap.vue'
 import { NO_REGION, filterRegionMap, knownScenesPerRegion } from '@/utils/regionMapView'
+import { closureFrom, closureLabel, type ExitClosure } from '@/utils/exitClosure'
 
 const { activeSkin, skinStyle } = useDialogSkin()
 
@@ -71,6 +72,7 @@ const hoveredExit = ref<{
   from: string
   to: string
   isLocked: boolean
+  closed: ExitClosure | null
   isDynamic?: boolean
   dynamicZone?: Record<string, any> | null
 } | null>(null)
@@ -182,6 +184,7 @@ const layoutData = ref<{
     points: Array<{ x: number, y: number }>
     label: string
     isLocked: boolean
+    closed: ExitClosure | null
     exitType: string
     isBidirectional: boolean
     isDynamic: boolean
@@ -275,6 +278,7 @@ function updateLayout() {
       points: edge.points || [],
       label: edge.label || rawEdge?.label || '',
       isLocked: edge.isLocked || rawEdge?.is_locked || false,
+      closed: rawEdge?.closed || null,
       exitType,
       isBidirectional: exitType === 'bidirectional',
       isDynamic: !!dynamicZone,
@@ -309,6 +313,7 @@ const exitCircles = computed(() => {
     to: string
     label: string
     isLocked: boolean
+    closed: ExitClosure | null
     exitType: string
     isDynamic: boolean
     dynamicZone: Record<string, any> | null
@@ -332,6 +337,7 @@ const exitCircles = computed(() => {
       to: toNode?.label || edge.to,
       label: edge.label || `Exit to ${toNode?.label || edge.to}`,
       isLocked: edge.isLocked,
+      closed: closureFrom(edge.closed, edge.from),
       exitType: edge.exitType,
       isDynamic: edge.isDynamic,
       dynamicZone: edge.dynamicZone,
@@ -350,6 +356,7 @@ const exitCircles = computed(() => {
         to: fromNode?.label || edge.from,
         label: edge.label || `Exit to ${fromNode?.label || edge.from}`,
         isLocked: edge.isLocked,
+        closed: closureFrom(edge.closed, edge.to),
         exitType: edge.exitType,
         isDynamic: edge.isDynamic,
         dynamicZone: edge.dynamicZone,
@@ -514,6 +521,7 @@ function handleExitMouseEnter(exit: any, event: MouseEvent) {
     from: exit.from,
     to: exit.to,
     isLocked: exit.isLocked,
+    closed: exit.closed,
     isDynamic: !!exit.isDynamic,
     dynamicZone: exit.dynamicZone || null,
   }
@@ -947,7 +955,7 @@ onMounted(() => {
                     <button 
                       class="w-full h-full rounded-full border flex items-center justify-center transition-all duration-300 shadow-md transform hover:scale-125"
                       :class="[
-                        exit.isLocked
+                        exit.isLocked || exit.closed
                           ? 'bg-amber-950 border-amber-500 text-amber-400 hover:bg-amber-900'
                           : exit.isDynamic
                             ? 'bg-violet-950 border-violet-400 text-violet-300 hover:bg-violet-900'
@@ -1067,9 +1075,9 @@ onMounted(() => {
                         </span>
                         <span 
                           class="text-[9px] px-2 py-0.5 rounded-full font-black uppercase tracking-tight"
-                          :class="hoveredExit.isLocked ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'"
+                          :class="hoveredExit.isLocked || hoveredExit.closed ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'"
                         >
-                          {{ hoveredExit.isLocked ? 'Locked' : 'Unlocked' }}
+                          {{ hoveredExit.isLocked ? 'Locked' : hoveredExit.closed ? 'Closed' : 'Unlocked' }}
                         </span>
                       </div>
                     </div>
@@ -1086,6 +1094,9 @@ onMounted(() => {
                     </div>
                     <p v-if="hoveredExit.isLocked" class="text-[10px] text-amber-400 mt-2 italic">
                       <i class="ra ra-key mr-1"></i> Check room options to find a way to unlock this exit.
+                    </p>
+                    <p v-else-if="hoveredExit.closed" class="text-[10px] text-amber-400 mt-2 italic">
+                      {{ closureLabel(hoveredExit.closed) }}. {{ hoveredExit.closed.text }}
                     </p>
                   </div>
                 </div>

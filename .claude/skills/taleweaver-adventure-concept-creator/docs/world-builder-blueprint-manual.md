@@ -753,6 +753,18 @@ goal_scene: GP_GATEHOUSE
 
 The builder checks the blueprint while you type: the Region idea card lists its errors and notes, and **Build region** stays disabled while there are errors.
 
+### Opening hours
+
+A shop or office can close: `open_hours` on the exit that leads in. The player reads your `closed_text` and when it opens again, and can always leave. `open_while` keeps a door open only while a character is there, which works well with a daily routine: the archive is open as long as the archivist is in it.
+
+```text
+[Exit: MARKET -> BAKERY] a green shop door
+open_hours: 08:00-18:00 | days: mon-sat
+closed_text: The shutters are down.
+```
+
+Use `locked` with a key, code or rule for a door that is a puzzle. If the exit also has a `key_item`, that key opens it outside the hours too.
+
 ### Long journeys and fast travel
 
 A way between distant places can cost in-game time: `travel` on an exit moves the clock when the player uses it. Mark central places with `fast_travel: yes`; once the player has been there, the map offers to travel back from anywhere (the route is walked with all its events and travel time). A waystone that must be activated first uses `fast_travel_unlock: script` and a script that unlocks it.

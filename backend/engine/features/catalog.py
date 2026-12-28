@@ -15,6 +15,7 @@ from backend.engine.conversations.settings import (
     normalize_conversation_settings,
 )
 from backend.engine.cutscenes.library import normalize_cutscenes
+from backend.engine.rules.exit_access import access_of
 from backend.engine.rules.npc_memory import MEMORY_SLOTS_KEY, memory_slots
 from backend.engine.rules.npc_routines import ROUTINE_KEY, normalize_routine
 
@@ -30,6 +31,7 @@ class FeatureContent:
     adventure: Data
     scenes: Iterable[Data]
     npcs: Iterable[Data]
+    exits: Iterable[Data] = ()
 
 
 @dataclass(frozen=True)
@@ -71,6 +73,10 @@ def _has_npc_routines(content: FeatureContent) -> bool:
     return any(normalize_routine(_npc_field(npc, ROUTINE_KEY)) for npc in content.npcs)
 
 
+def _has_exit_access(content: FeatureContent) -> bool:
+    return any(access_of(world_exit) for world_exit in content.exits)
+
+
 def _has_cutscenes(content: FeatureContent) -> bool:
     return bool(normalize_cutscenes(content.adventure.get("cutscenes")))
 
@@ -107,6 +113,12 @@ FEATURE_MODULES: tuple[FeatureModule, ...] = (
         "NPC daily routines",
         "NPCs change their place and activity with the time of day. Needs the clock.",
         _has_npc_routines,
+    ),
+    FeatureModule(
+        "exit_access",
+        "Opening hours",
+        "Exits that are only open at certain hours (needs the clock) or while an NPC is there.",
+        _has_exit_access,
     ),
     FeatureModule(
         "cutscenes",

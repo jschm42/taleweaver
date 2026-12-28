@@ -17,6 +17,7 @@ catalog lives in `backend/engine/features/catalog.py`:
 | `audio` | Audio | at least one audio track |
 | `clock` | Clock & time | `clock_enabled` is true |
 | `npc_routines` | [NPC daily routines](npc_routines.md) (needs the clock) | an NPC with a `routine` |
+| `exit_access` | [Opening hours of exits](exit_access.md) (hours need the clock) | an exit with `access` |
 
 ## Switch states
 

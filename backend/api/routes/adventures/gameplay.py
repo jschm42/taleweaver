@@ -65,6 +65,7 @@ from backend.core.prompts import (
 from backend.core.turn_key_preflight import ensure_turn_providers_available
 from backend.engine.adventures.adventure_updates import is_legacy_session
 from backend.engine.cutscenes.snapshot import cutscene_snapshot
+from backend.engine.interaction.exit_access_flow import exit_closure
 from backend.engine.interaction.session_exits import (
     resolve_session_exit as _resolve_session_exit,
 )
@@ -846,22 +847,8 @@ async def _fire_gameplay_exit_triggers(
         )
 
 
-@router.post("/{game_id}/exits/{exit_id}/traverse")
-async def traverse_exit(
-    game_id: str,
-    exit_id: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Moves the player through an unlocked exit to the target scene."""
-    state = await AdventureLogic.resolve_session_state(db, game_id, user_id=current_user.id)
-    if not state:
-        raise HTTPException(status_code=404, detail="Session not found.")
-
-    world_exit = await _resolve_session_exit(db, state, exit_id)
-    if not world_exit:
-        raise HTTPException(status_code=404, detail="Exit not found.")
-
+def _require_unlocked(state: SessionState, world_exit: WorldExit) -> None:
+    """403 while the exit is locked; the session override wins over the row."""
     exit_states = state.exit_states or {}
     key1 = f"{world_exit.from_scene_id}:{world_exit.to_scene_id}"
     key2 = f"{world_exit.to_scene_id}:{world_exit.from_scene_id}"
@@ -881,6 +868,25 @@ async def traverse_exit(
             status_code=403, detail=str(world_exit.lock_description or "The way is locked.")
         )
 
+
+@router.post("/{game_id}/exits/{exit_id}/traverse")
+async def traverse_exit(
+    game_id: str,
+    exit_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Moves the player through an unlocked exit to the target scene."""
+    state = await AdventureLogic.resolve_session_state(db, game_id, user_id=current_user.id)
+    if not state:
+        raise HTTPException(status_code=404, detail="Session not found.")
+
+    world_exit = await _resolve_session_exit(db, state, exit_id)
+    if not world_exit:
+        raise HTTPException(status_code=404, detail="Exit not found.")
+
+    _require_unlocked(state, world_exit)
+
     current_scene_id = str(state.current_scene_id or "").strip().upper()
     if world_exit.from_scene_id == current_scene_id:
         target_scene_id = world_exit.to_scene_id
@@ -893,6 +899,10 @@ async def traverse_exit(
         raise HTTPException(
             status_code=400, detail="This exit does not connect to the current scene."
         )
+
+    closure = await exit_closure(db, state, world_exit, current_scene_id)
+    if closure:
+        raise HTTPException(status_code=403, detail=closure.text)
 
     scene_res = await db.execute(
         select(WorldScene)

@@ -465,7 +465,7 @@ class AgentService:
         objective_block, walkthrough_text = _build_agent_objective_and_walkthrough(
             adventure, state, agent_state
         )
-        scene_exits = await load_scene_exits(db, game_id, state.current_scene_id)
+        scene_exits = await load_scene_exits(db, game_id, state.current_scene_id, state)
         known_map = format_known_map(await load_known_map(db, game_id, state))
         travel_plan = await load_travel_plan(db, state, adventure)
         fast_travel_block = "" if travel_plan.blocked else format_fast_travel(travel_plan.points)

@@ -122,6 +122,11 @@
   color: #f87171;
 }
 
+.tw-passage-badge.is-closed {
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fbbf24;
+}
+
 .tw-passage-label {
   font-family: var(--tw-tab-font);
 }

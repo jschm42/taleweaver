@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from backend.engine.cutscenes.proxy import CutsceneProxy
+from backend.engine.rules.exit_access import AUTO, CLOSED, OPEN
 from backend.engine.scripting.audio_proxy import AudioProxy
 from backend.engine.scripting.dialog import DialogProxy
 from backend.engine.scripting.gm_directions import clean_direction, queue_direction
@@ -161,6 +162,8 @@ class ScriptChangeset:
     routine_ops: list[dict[str, Any]] = field(default_factory=list)
     # Ordered tw.game fast travel operations, replayed by fast_travel.apply_travel_ops.
     travel_ops: list[dict[str, Any]] = field(default_factory=list)
+    # Ordered tw.exits.set_access operations, replayed by exit_access.apply_access_ops.
+    exit_access_ops: list[dict[str, Any]] = field(default_factory=list)
     # tw.cutscene.play ids in call order, queued by cutscenes.queue.apply_cutscene_ops.
     cutscene_ops: list[str] = field(default_factory=list)
 
@@ -229,6 +232,7 @@ class ScriptChangeset:
             or self.conversation_ops
             or self.routine_ops
             or self.travel_ops
+            or self.exit_access_ops
             or self.skip_narration
             or self.cutscene_ops
         )
@@ -480,6 +484,22 @@ class ExitProxy:
         # Check session exit states
         st = self._exit_states.get(k, {})
         return bool(st.get("is_locked", False))
+
+    def set_access(
+        self, from_scene_id: str, to_scene_id: str, mode: str, reason: Optional[str] = None
+    ) -> None:
+        """Holds a way ``"open"`` or ``"closed"``; ``"auto"`` returns to its opening hours."""
+        wanted = str(mode or "").strip().lower()
+        if wanted not in (OPEN, CLOSED, AUTO):
+            raise ValueError("tw.exits.set_access: mode must be 'open', 'closed' or 'auto'.")
+        self._changeset.exit_access_ops.append(
+            {
+                "from_scene_id": str(from_scene_id or ""),
+                "to_scene_id": str(to_scene_id or ""),
+                "mode": wanted,
+                "reason": str(reason or ""),
+            }
+        )
 
     def unlock(self, from_or_exit_id: str, to_scene_id: Optional[str] = None) -> None:
         if to_scene_id is not None:

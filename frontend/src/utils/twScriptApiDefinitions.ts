@@ -111,11 +111,12 @@ export const TW_NAMESPACES: Record<string, TwApiNamespace> = {
   },
   exits: {
     name: 'exits',
-    doc: 'Queries and locks/unlocks passage exits (addressed by route: from_scene_id, to_scene_id)',
+    doc: 'Queries and locks/unlocks passage exits, overrides opening hours (addressed by route: from_scene_id, to_scene_id)',
     items: [
       { name: 'lock', kind: 'method', signature: '(from_scene_id: str, to_scene_id: str, reason: str = None)', snippet: 'lock("${1:FROM_SCENE}", "${2:TO_SCENE}", "${3:Locked}")', doc: 'Locks the exit on this route with an optional reason.' },
       { name: 'unlock', kind: 'method', signature: '(from_scene_id: str, to_scene_id: str)', snippet: 'unlock("${1:FROM_SCENE}", "${2:TO_SCENE}")', doc: 'Unlocks the exit on this route.' },
       { name: 'is_locked', kind: 'method', signature: '(from_scene_id: str, to_scene_id: str) -> bool', snippet: 'is_locked("${1:FROM_SCENE}", "${2:TO_SCENE}")', doc: 'Returns True if the exit on this route is locked.' },
+      { name: 'set_access', kind: 'method', signature: '(from_scene_id: str, to_scene_id: str, mode: str, reason: str | None = None)', snippet: 'set_access("${1:FROM_SCENE}", "${2:TO_SCENE}", "${3:open}")', doc: 'Overrides the opening hours of this way: "open", "closed" (with an optional reason) or "auto" (the authored rule again). Independent of locks.' },
     ],
   },
   npcs: {
@@ -499,7 +500,7 @@ export const TW_ROOT_ITEMS: TwApiItem[] = [
   { name: 'player', kind: 'namespace', doc: 'Avatar stats, HP, and inventory management.' },
   { name: 'inventory', kind: 'namespace', doc: 'Shortcut for protagonist inventory access (delegates to tw.player).' },
   { name: 'scene', kind: 'namespace', doc: 'Current scene inspection, attributes, and teleportation.' },
-  { name: 'exits', kind: 'namespace', doc: 'Passage locking and unlocking.' },
+  { name: 'exits', kind: 'namespace', doc: 'Passage locking, unlocking and opening hours.' },
   { name: 'npcs', kind: 'namespace', doc: 'NPC dialogue, movement, combat, cloning, and persona.' },
   { name: 'objects', kind: 'namespace', doc: 'World objects, inventory items, containers, and cloning.' },
   { name: 'items', kind: 'namespace', doc: 'Alias for tw.objects.' },
