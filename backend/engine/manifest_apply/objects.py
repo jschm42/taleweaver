@@ -117,9 +117,14 @@ def _merge_fields(obj: dict[str, Any], metadata: dict[str, Any], keys: tuple[str
 
 
 def _weapon_metadata(obj: dict[str, Any], metadata: dict[str, Any]) -> None:
-    metadata["damage_dice"] = obj.get("damage_dice") or "1d8"
-    metadata["weapon_cost_type"] = obj.get("weapon_cost_type") or "stamina"
+    # The exporter keeps these values in metadata_json, the World-Builder writes them top-level.
+    metadata["damage_dice"] = obj.get("damage_dice") or metadata.get("damage_dice") or "1d8"
+    metadata["weapon_cost_type"] = (
+        obj.get("weapon_cost_type") or metadata.get("weapon_cost_type") or "stamina"
+    )
     cost = obj.get("weapon_cost_value")
+    if cost is None:
+        cost = metadata.get("weapon_cost_value")
     metadata["weapon_cost_value"] = cost if cost is not None else 20
     # Optional; combat falls back to MELEE / dexterity / no extra effects (combat/weapons.py).
     for key in ("weapon_category", "weapon_hit_stat", "weapon_effects"):
