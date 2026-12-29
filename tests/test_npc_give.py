@@ -215,3 +215,41 @@ async def test_npc_line_of_the_receive_script_keeps_its_speech_role():
         line = 'Bram Ironhand: "A fine blade, friend!"'
         assert ("assistant", line) in outcome.events
         assert ("system", line) not in outcome.events
+
+
+@pytest.mark.asyncio
+async def test_give_recruit_item_recruits_item_mode_companion():
+    async with TestSessionLocal() as db:
+        # Arrange
+        manager = await _seed_world(db)
+        bram = await _row(db, "BRAM")
+        bram.metadata_json = {
+            "companion": {
+                "recruitable": True,
+                "recruit_mode": "ITEM",
+                "recruit_item_id": "SWORD",
+            }
+        }
+        await db.commit()
+
+        # Act
+        outcome = await give_items_to_npc(manager, "BRAM | SWORD")
+
+        # Assert
+        from backend.engine.party.recruit_state import is_active_companion
+
+        assert ("system", "Bram Ironhand joins your party.") in outcome.events
+        assert is_active_companion(manager.state.entity_states, "BRAM")
+
+
+@pytest.mark.asyncio
+async def test_slash_give_to_syntax_hands_item_to_npc():
+    async with TestSessionLocal() as db:
+        # Arrange
+        manager = await _seed_world(db)
+
+        # Act
+        outcome = await give_items_to_npc(manager, "Sword to Bram Ironhand")
+
+        # Assert
+        assert ("system", "You give Sword to Bram Ironhand.") in outcome.events

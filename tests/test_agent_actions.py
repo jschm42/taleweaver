@@ -189,3 +189,13 @@ async def test_agent_history_skips_thoughts_and_truncates():
     assert "secret reasoning" not in text
     assert text.endswith("...")
     assert format_agent_history([]).startswith("(no history yet")
+
+
+async def test_parse_unlock_args_splits_on_last_with():
+    from backend.engine.agent.agent_actions import _parse_unlock_args
+
+    target, item, code = _parse_unlock_args("a door with two locks with Room Key")
+
+    assert target == "a door with two locks"
+    assert item == "Room Key"
+    assert code is None

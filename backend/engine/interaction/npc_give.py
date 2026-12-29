@@ -34,8 +34,8 @@ from backend.engine.scripting.item_ops import INVENTORY_SCENE_ID
 from backend.engine.scripting.item_transfer import ref_id
 from backend.models.world_entity import WorldEntity
 
-GIVE_USAGE = "Usage: /give_items <npc> | <item>[, <item> ...]"
-_GIVE_PREFIX = re.compile(r"^\s*(?:i\s+)?give\s+", re.I)
+GIVE_USAGE = "Usage: /give <item> to <npc> (or /give_items <npc> | <item>[, <item> ...])"
+_GIVE_PREFIX = re.compile(r"^\s*(?:/?give|i\s+give)\s+", re.I)
 _ARTICLE = re.compile(r"^(?:the|a|an|my|some)\s+", re.I)
 
 
@@ -103,8 +103,12 @@ async def typed_give_command(manager: Any, user_msg: str) -> Optional[str]:
 
 async def give_items_to_npc(manager: Any, args: str) -> GiveOutcome:
     """Hands inventory items to an NPC in the current scene and runs its receive trigger."""
-    npc_hint, _, item_part = (part.strip() for part in args.partition("|"))
-    refs = split_item_refs(item_part)
+    if "|" in args:
+        npc_hint, _, item_part = (part.strip() for part in args.partition("|"))
+        refs = split_item_refs(item_part)
+    else:
+        parsed = _parse_give_parts(f"give {args}")
+        npc_hint, refs = parsed if parsed else ("", [])
     if not npc_hint or not refs:
         return GiveOutcome([("system", GIVE_USAGE)])
 
@@ -113,6 +117,10 @@ async def give_items_to_npc(manager: Any, args: str) -> GiveOutcome:
         return GiveOutcome([("system", f"There is nobody called '{npc_hint}' here.")])
     if manager._is_npc_defeated(npc):
         return GiveOutcome([("system", f"{npc.name} cannot take anything anymore.")])
+
+    recruit_outcome = await _try_recruit_with_gift(manager, npc, refs)
+    if recruit_outcome is not None:
+        return recruit_outcome
 
     picked, missing, refusal = await _giftable_items(manager, refs, str(npc.id))
     if not picked:
@@ -126,10 +134,23 @@ async def give_items_to_npc(manager: Any, args: str) -> GiveOutcome:
         notes.append(f"You don't carry {', '.join(missing)}.")
     events = await hand_over_and_trigger(manager, npc, picked, notes)
     names = ", ".join(_item_label(e) for e in picked)
-    if pending_dialog(manager.state.entity_states):
-        # The receive script asked the player something; the answer drives the reaction.
-        return GiveOutcome(events)
-    return GiveOutcome(events, _reaction_prompt(npc, names))
+    reaction = None if pending_dialog(manager.state.entity_states) else _reaction_prompt(npc, names)
+    return GiveOutcome(events, reaction)
+
+
+async def _try_recruit_with_gift(
+    manager: Any, npc: WorldEntity, refs: list[str]
+) -> Optional[GiveOutcome]:
+    from backend.engine.party.companion_recruit import (
+        matching_recruit_item_id,
+        recruit_with_item,
+    )
+
+    all_picked, _ = pick_items(list(manager.avatar.inventory or []), refs, str(npc.id))
+    recruit_item = matching_recruit_item_id(manager, npc, [ref_id(e) for e in all_picked])
+    if not recruit_item:
+        return None
+    return await recruit_with_item(manager, npc, recruit_item)
 
 
 async def _giftable_items(

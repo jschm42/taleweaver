@@ -8,6 +8,7 @@
 import { ref, computed, watch, nextTick, toRef } from 'vue'
 import CommandPopup from '@/components/game/CommandPopup.vue'
 import { getFilteredCommands } from '@/utils/commands'
+import { getArgumentCandidates } from '@/utils/commandAutocomplete'
 import { useVoiceInput } from '@/composables/useVoiceInput'
 import { Mic, SendHorizontal, AlertTriangle, RotateCcw, Ear } from 'lucide-vue-next'
 import { LISTEN_COMMAND, LISTEN_SHORTCUT_LABEL } from '@/composables/useListeningMode'
@@ -20,6 +21,9 @@ const props = defineProps<{
   statusText?: string
   agentActive?: boolean
   debugMode?: boolean
+  entities?: any[]
+  inventory?: any[]
+  sheet?: any
   turnError?: { message: string; action: string } | null
   /** Someone here can talk, so listening mode may start (the listen button is shown). */
   listenAvailable?: boolean
@@ -109,12 +113,26 @@ function insertSayCommand() {
 // Command Autocompletion
 const showCommandPopup = ref(false)
 const commandPopupIndex = ref(0)
+const suppressNextPopup = ref(false)
+
+const autocompleteContext = computed(() => ({
+  entities: props.entities,
+  inventory: props.inventory,
+  sheet: props.sheet,
+}))
 
 const filteredCommands = computed(() => {
+  if (inputText.value.includes(' ')) {
+    return getArgumentCandidates(inputText.value, autocompleteContext.value)
+  }
   return getFilteredCommands(inputText.value, !!props.debugMode)
 })
 
 watch(inputText, (newVal) => {
+  if (suppressNextPopup.value) {
+    suppressNextPopup.value = false
+    return
+  }
   if (newVal.startsWith('/')) {
     showCommandPopup.value = true
     if (commandPopupIndex.value >= filteredCommands.value.length) {
@@ -125,9 +143,45 @@ watch(inputText, (newVal) => {
   }
 })
 
+const NO_ARG_COMMANDS = new Set([
+  '/sheet', '/inventory', '/map', '/quests', '/walkthrough', '/listen',
+  '/listen on', '/help', '/exit', '/search', '/save', '/debug on', '/debug off',
+  '/debug session', '/debug npcs', '/debug items', '/debug scenes', '/debug exits',
+  '/debug reveal_map', '/debug walkthrough', '/debug unhide all', '/debug awards',
+  '/debug game_won', '/debug game_over', '/debug quest_finished', '/debug log on',
+  '/debug log off', '/debug engine', '/debug win_fight', '/debug loose_fight',
+])
+
+const MULTI_PART_PREFIX_COMMANDS = new Set(['/say', '/give', '/put', '/unlock', '/talent'])
+
 function selectCommand(cmdId: string) {
-  inputText.value = cmdId + ' '
+  const isArgument = inputText.value.includes(' ')
+  suppressNextPopup.value = true
   showCommandPopup.value = false
+
+  if (isArgument) {
+    const cmd = inputText.value.slice(0, inputText.value.indexOf(' ')).toLowerCase()
+    const needsMore =
+      MULTI_PART_PREFIX_COMMANDS.has(cmd) &&
+      !/\s+(?:with|using|to|in|into)\s+/i.test(cmdId) &&
+      !cmdId.includes('|')
+    if (needsMore) {
+      inputText.value = cmdId + ' '
+      inputEl.value?.focus()
+      return
+    }
+    inputText.value = cmdId
+    if (props.canSendInput) handleSend()
+    return
+  }
+
+  if (NO_ARG_COMMANDS.has(cmdId)) {
+    inputText.value = cmdId
+    if (props.canSendInput) handleSend()
+    return
+  }
+
+  inputText.value = cmdId + ' '
   inputEl.value?.focus()
 }
 
@@ -190,6 +244,7 @@ function handleKeydown(e: KeyboardEvent) {
     }
     if (e.key === 'Enter') {
       e.preventDefault()
+      e.stopPropagation()
       const sel = filteredCommands.value[commandPopupIndex.value]
       if (sel) selectCommand(sel.id)
       return

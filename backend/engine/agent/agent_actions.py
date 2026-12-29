@@ -40,7 +40,7 @@ from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 GO_COMMANDS = ("/go", "/move", "/walk")
 UNLOCK_COMMAND = "/unlock"
 
-_ITEM_PATTERN = re.compile(r"^(?P<target>.+?)\s+(?:with|using)\s+(?P<value>.+)$", re.IGNORECASE)
+_ITEM_PATTERN = re.compile(r"^(?P<target>.+)\s+(?:with|using)\s+(?P<value>.+)$", re.IGNORECASE)
 _CODE_PATTERN = re.compile(
     r"^(?P<target>.+?)\s+(?:code|passcode|password|pin)\s*[:=]?\s*(?P<value>\S+)$",
     re.IGNORECASE,

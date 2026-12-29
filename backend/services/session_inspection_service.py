@@ -376,7 +376,7 @@ async def check_session_integrity(
             continue
         expected = backfill_item_from_entity(item, entity)
         for field in ITEM_INTEGRITY_FIELDS:
-            if item.get(field) is None and expected.get(field) is not None:
+            if item.get(field) is None and expected.get(field) not in (None, 0):
                 issues.append(
                     {
                         "location": location,

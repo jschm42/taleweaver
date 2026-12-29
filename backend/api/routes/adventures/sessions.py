@@ -410,7 +410,7 @@ async def check_session_item_integrity(
         for field in ITEM_INTEGRITY_FIELDS:
             current_value = item.get(field)
             expected_value = expected.get(field)
-            if current_value is None and expected_value is not None:
+            if current_value is None and expected_value not in (None, 0):
                 issues.append(
                     {
                         "location": location,

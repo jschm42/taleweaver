@@ -169,3 +169,16 @@ async def test_play_turn_executes_direct_command_and_returns_diff():
     assert result["view"] == fake_view
     assert manager._save_chat_message.await_count == 2
     ctx.db.commit.assert_awaited_once()
+
+
+def test_parse_sse_events_collects_chunk_narration():
+    from backend.mcp.tools_play import _parse_sse_events
+
+    parsed = _parse_sse_events(
+        [
+            'event: chunk\ndata: {"content": "Rain on the window. "}\n\n',
+            'event: chunk\ndata: {"content": "The door opens."}\n\n',
+        ]
+    )
+
+    assert parsed["narration"] == "Rain on the window. The door opens."

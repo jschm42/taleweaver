@@ -15,6 +15,10 @@ from collections.abc import AsyncGenerator
 from typing import Any
 
 from backend.engine.interaction.npc_give import hand_over_and_trigger
+from backend.engine.party.companion_recruit import (
+    matching_recruit_item_id,
+    recruit_with_item,
+)
 
 
 def handover_recipients(game_event: Any) -> set[str]:
@@ -54,6 +58,12 @@ async def apply_item_handovers(manager: Any, game_event: Any) -> AsyncGenerator[
         npc = await manager._find_scene_npc_by_hint(npc_id)
         picked = _carried(manager, item_ids)
         if npc is None or not picked:
+            continue
+        recruit_item = matching_recruit_item_id(manager, npc, item_ids)
+        if recruit_item:
+            outcome = await recruit_with_item(manager, npc, recruit_item)
+            for role, text in outcome.events:
+                yield _sse(role, text)
             continue
         for role, text in await hand_over_and_trigger(manager, npc, picked):
             yield _sse(role, text)
