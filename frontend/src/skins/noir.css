@@ -150,3 +150,37 @@
   font-family: 'Special Elite', 'Courier New', monospace;
   font-weight: 400;
 }
+
+/* Character sheet: dark cards and flat tabs like the game hub's menu. A full page of cream
+   paper on black is too harsh; red only marks what is active. */
+[data-skin='noir'].sheet-fullscreen {
+  --tw-card-bg: #19181a;
+  --tw-card-border: color-mix(in srgb, var(--tw-accent) 30%, #2a2829);
+  --tw-card-ink: var(--tw-panel-ink);
+  --tw-card-muted: var(--tw-panel-muted);
+
+  --tw-narration-bg: var(--tw-card-bg);
+  --tw-narration-ink: var(--tw-panel-ink);
+  --tw-narration-border: 1px solid var(--tw-card-border);
+  --tw-narration-shadow: none;
+  --tw-narration-tag-ink: var(--tw-voice-tag-ink);
+  --tw-label-ink: var(--tw-panel-muted);
+  --tw-strong-ink: var(--tw-bubble-strong-ink);
+
+  --tw-tab-bg: transparent;
+  --tw-tab-ink: var(--tw-panel-muted);
+  --tw-tab-active-bg: color-mix(in srgb, var(--tw-accent) 16%, transparent);
+  --tw-tab-active-ink: var(--tw-panel-ink);
+  --tw-tab-radius: 2px;
+}
+
+[data-skin='noir'].sheet-fullscreen .tw-tab:hover {
+  background: color-mix(in srgb, var(--tw-panel-ink) 7%, transparent);
+  color: var(--tw-panel-ink);
+}
+
+[data-skin='noir'].sheet-fullscreen .tw-tab--active,
+[data-skin='noir'].sheet-fullscreen .tw-tab--active:hover {
+  background: var(--tw-tab-active-bg);
+  box-shadow: inset 0 -3px 0 var(--tw-accent);
+}
