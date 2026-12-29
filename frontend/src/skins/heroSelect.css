@@ -280,6 +280,7 @@
   padding: 1rem 1.25rem;
   text-align: left;
   background: var(--tw-card-bg);
+  color: var(--tw-card-ink);
   border: 2px solid var(--tw-card-border);
   border-radius: var(--tw-card-radius);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
@@ -320,6 +321,15 @@
 .tw-hero-source-title {
   font-size: 1.2rem;
   line-height: 1.2;
+}
+
+/* The button is a card: some skins (chronicle) put light cards on a dark panel. */
+.tw-hero-source .tw-hero-source-title {
+  color: inherit;
+}
+
+.tw-hero-source .tw-muted {
+  color: var(--tw-card-muted);
 }
 
 @media (max-width: 767px) {
@@ -372,16 +382,16 @@
 .tw-hero-create-field {
   width: 100%;
   padding: 0.6rem 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--tw-narration-ink) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tw-panel-ink) 22%, transparent);
   border-radius: var(--tw-tab-radius);
-  background: color-mix(in srgb, var(--tw-narration-ink) 4%, transparent);
-  color: var(--tw-narration-ink);
+  background: color-mix(in srgb, var(--tw-panel-ink) 4%, transparent);
+  color: var(--tw-panel-ink);
   outline: none;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .tw-hero-create-field::placeholder {
-  color: color-mix(in srgb, var(--tw-narration-ink) 40%, transparent);
+  color: color-mix(in srgb, var(--tw-panel-ink) 60%, transparent);
 }
 
 .tw-hero-create-field:focus {
@@ -506,6 +516,7 @@
   overflow: hidden;
   border-radius: var(--tw-tab-radius);
   background: var(--tw-card-bg);
+  color: var(--tw-card-ink);
 }
 
 @media (max-width: 767px) {
