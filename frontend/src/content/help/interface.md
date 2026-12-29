@@ -37,7 +37,7 @@ input field.
 
 ## Useful chat commands
 
-Commands start with `/` and are completed from the command list while you type.
+Commands start with `/` and are completed from the command list (and matching targets in the current scene) while you type; press `Enter` to confirm a suggestion.
 
 | Command | Effect |
 | --- | --- |

@@ -126,11 +126,22 @@ const isAnyGlowActive = computed(() => Boolean(props.inventoryGlow || props.mapG
 
 // Command Auto-completion
 import { getFilteredCommands } from '@/utils/commands'
+import { getArgumentCandidates } from '@/utils/commandAutocomplete'
 
 const showCommandPopup = ref(false)
 const commandPopupIndex = ref(0)
+const suppressNextPopup = ref(false)
+
+const autocompleteContext = computed(() => ({
+  entities: props.entities,
+  inventory: props.inventory,
+  sheet: props.sheet,
+}))
 
 const filteredCommands = computed(() => {
+  if (inputText.value.includes(' ')) {
+    return getArgumentCandidates(inputText.value, autocompleteContext.value)
+  }
   return getFilteredCommands(inputText.value, !!props.sheet?.debug_mode)
 })
 
@@ -172,6 +183,10 @@ function navigateHistory(direction: 'up' | 'down') {
 
 
 watch(inputText, (newVal) => {
+  if (suppressNextPopup.value) {
+    suppressNextPopup.value = false
+    return
+  }
   if (newVal.startsWith('/')) {
     showCommandPopup.value = true
     // Reset index if query changes and index is out of bounds
@@ -183,9 +198,44 @@ watch(inputText, (newVal) => {
   }
 })
 
+const NO_ARG_COMMANDS = new Set([
+  '/sheet', '/inventory', '/map', '/quests', '/walkthrough', '/listen',
+  '/listen on', '/help', '/exit', '/search', '/save', '/debug on', '/debug off',
+  '/debug session', '/debug npcs', '/debug items', '/debug scenes', '/debug exits',
+  '/debug reveal_map', '/debug walkthrough', '/debug unhide all', '/debug awards',
+  '/debug game_won', '/debug game_over', '/debug quest_finished', '/debug log on',
+  '/debug log off', '/debug engine', '/debug win_fight', '/debug loose_fight',
+])
+
+const MULTI_PART_PREFIX_COMMANDS = new Set(['/say', '/give', '/put', '/unlock', '/talent'])
+
 function selectCommand(cmdId: string) {
-  inputText.value = cmdId + ' '
+  const isArgument = inputText.value.includes(' ')
+  suppressNextPopup.value = true
   showCommandPopup.value = false
+
+  if (isArgument) {
+    const cmd = inputText.value.slice(0, inputText.value.indexOf(' ')).toLowerCase()
+    const needsMore =
+      MULTI_PART_PREFIX_COMMANDS.has(cmd) &&
+      !/\s+(?:with|using|to|in|into)\s+/i.test(cmdId) &&
+      !cmdId.includes('|')
+    if (needsMore) {
+      inputText.value = cmdId + ' '
+      return
+    }
+    inputText.value = cmdId
+    handleSend()
+    return
+  }
+
+  if (NO_ARG_COMMANDS.has(cmdId)) {
+    inputText.value = cmdId
+    handleSend()
+    return
+  }
+
+  inputText.value = cmdId + ' '
 }
 
 watch(fontSize, (newSize) => {
@@ -465,10 +515,12 @@ function handleKeydown(e: KeyboardEvent): void {
     }
     if (e.key === 'Enter') {
       e.preventDefault()
+      e.stopPropagation()
       const selected = filteredCommands.value[commandPopupIndex.value]
       if (selected) {
         selectCommand(selected.id)
       } else {
+        suppressNextPopup.value = true
         showCommandPopup.value = false
         handleSend()
       }
@@ -483,6 +535,7 @@ function handleKeydown(e: KeyboardEvent): void {
 
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault()
+    e.stopPropagation()
     handleSend()
   }
 }

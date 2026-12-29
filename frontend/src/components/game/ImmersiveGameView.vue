@@ -187,7 +187,7 @@ const isGmWorking = computed(() => props.status === 'connecting' || props.status
 const isEvaluating = computed(() => isGmWorking.value || !!props.inputLocked)
 
 // Keep the action buttons visible while one of them glows for new content.
-const actionBarPinned = computed(() => Boolean(props.inventoryGlow || props.mapGlow || props.questGlow))
+
 
 const canSendInput = computed(() => {
   return (
@@ -540,7 +540,7 @@ defineExpose({
 
       <!-- Action buttons slide in only when the pointer is over the bar's own area, i.e. the
            footer's top edge (always shown on touch), never while hovering the chat input. -->
-      <div class="tw-action-reveal" :class="{ 'is-pinned': actionBarPinned }">
+      <div class="tw-action-reveal">
         <ImmersiveActionBar
           :inventory="props.inventory"
           :tracked-quest="props.trackedQuest"
@@ -580,6 +580,9 @@ defineExpose({
         :locked-text="props.status === 'game_over' && props.inputLocked ? 'Game over: this story has ended. Load a save to play on.' : ''"
         :agent-active="props.sheet?.agent_active"
         :debug-mode="!!props.sheet?.debug_mode"
+        :entities="props.entities"
+        :inventory="props.inventory"
+        :sheet="props.sheet"
         :turn-error="props.turnError"
         :listen-available="!!props.listenAvailable"
         :listening-active="!!props.listeningActive"
@@ -647,24 +650,27 @@ defineExpose({
   height: 12px;
 }
 
-.tw-action-reveal:hover,
-.tw-action-reveal:has(:focus-visible),
-.tw-action-reveal.is-pinned {
+.tw-action-reveal:hover {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition-delay: 220ms;
+}
+
+.tw-action-reveal:has(:focus-visible) {
   grid-template-rows: 1fr;
   opacity: 1;
 }
 
 /* Revealed: let upward popovers (ideas) overflow the bar. */
 .tw-action-reveal:hover > *,
-.tw-action-reveal:has(:focus-visible) > *,
-.tw-action-reveal.is-pinned > * {
+.tw-action-reveal:has(:focus-visible) > * {
   overflow: visible;
 }
 
 /* Each reveal lets the dock cards rise in one after another. */
-.tw-action-reveal:hover:not(.is-pinned) :deep(.dock-item) {
+.tw-action-reveal:hover :deep(.dock-item) {
   animation: tw-dock-rise 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  animation-delay: calc(var(--i, 0) * 35ms);
+  animation-delay: calc(220ms + var(--i, 0) * 35ms);
 }
 
 @keyframes tw-dock-rise {
