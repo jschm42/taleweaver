@@ -10,7 +10,7 @@ from backend.models.adventure_template import AdventureTemplate
 from backend.models.game_session import GameSession
 from backend.models.session_state import SessionState
 from backend.models.user import User
-from backend.models.world_entity import WorldEntity
+from backend.models.world_entity import WorldEntity, WorldScene
 from tests.conftest import TestSessionLocal
 
 LATER_INIT_SCRIPT = "def added_later(index):\n    pass\n"
@@ -109,9 +109,17 @@ async def test_older_snapshot_is_completed_once_then_frozen(auth_client: AsyncCl
 
 
 async def test_chat_snapshot_lists_entity_names_for_references(auth_client: AsyncClient):
-    # Arrange: an item in another scene, referenced as ##BRASS_ROD in sequence texts.
+    # Arrange: an item in another scene, both referenced by ID in sequence texts.
     ids = await _start_session(auth_client, "Reference Quest")
     async with TestSessionLocal() as db:
+        db.add(
+            WorldScene(
+                id="FAR_AWAY",
+                session_id=ids["game_id"],
+                label="Distant Shore",
+                description="Grey sand.",
+            )
+        )
         db.add(
             WorldEntity(
                 id="BRASS_ROD",
@@ -130,7 +138,9 @@ async def test_chat_snapshot_lists_entity_names_for_references(auth_client: Asyn
 
     # Assert
     assert resp.status_code == 200, resp.text
-    assert resp.json()["entity_names"]["BRASS_ROD"] == "Brass Rod"
+    names = resp.json()["entity_names"]
+    assert names["BRASS_ROD"] == "Brass Rod"
+    assert names["FAR_AWAY"] == "Distant Shore"
 
 
 def test_session_copy_keeps_dynamic_sequence_progression():

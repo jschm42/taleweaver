@@ -52,4 +52,5 @@ over, a place not visited, a conversation not finished).
 The **Hints** page (`H` or `/walkthrough`) shows the walkthrough of the current chapter. It is
 spoiler-light by default: the next step is revealed when you unlock it with XP (`/walkthrough
 reveal`), or freely in debug mode. The Play-Agent may use a walkthrough only after you have
-unlocked that chapter — it never spends your XP.
+unlocked that chapter — it never spends your XP. Places, characters and items appear with their
+in-game names.

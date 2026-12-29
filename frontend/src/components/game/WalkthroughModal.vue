@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useDialogSkin } from '@/skins/dialogSkin'
-import { formatEntityRefs } from '@/utils/entityRefs'
+import { formatEntityRefs, resolveEntityRefsText } from '@/utils/entityRefs'
+import { walkthroughParts } from '@/utils/walkthroughText'
 
 type WorldEntity = {
   id?: string
@@ -10,10 +11,6 @@ type WorldEntity = {
   entity_type?: string
   [key: string]: unknown
 }
-
-type WalkthroughPart =
-  | { type: 'text'; text: string }
-  | { type: 'item'; item: WorldEntity; label: string }
 
 const props = defineProps<{
   open: boolean
@@ -32,8 +29,6 @@ const emit = defineEmits<{
 
 const { activeSkin, skinStyle } = useDialogSkin()
 
-const itemTokenRegex = /\[\[ITEM:([A-Z0-9_]+)\|([^\]]+)\]\]/g
-
 const itemById = computed(() => {
   const map = new Map<string, WorldEntity>()
   const source = props.entities ?? []
@@ -44,72 +39,6 @@ const itemById = computed(() => {
   return map
 })
 
-const knownItemIds = computed(() => {
-  return [...itemById.value.keys()].sort((a, b) => b.length - a.length)
-})
-
-const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-const replaceLegacyIdsInText = (text: string): WalkthroughPart[] => {
-  if (!text || knownItemIds.value.length === 0) {
-    return text ? [{ type: 'text', text }] : []
-  }
-
-  const idPattern = new RegExp(`\\b(${knownItemIds.value.map(escapeRegex).join('|')})\\b`, 'g')
-  const parts: WalkthroughPart[] = []
-  let lastIndex = 0
-
-  text.replace(idPattern, (match, id, offset) => {
-    if (offset > lastIndex) {
-      parts.push({ type: 'text', text: text.slice(lastIndex, offset) })
-    }
-
-    const item = itemById.value.get(String(id).toUpperCase())
-    if (item) {
-      parts.push({ type: 'item', item, label: item.name || match })
-    } else {
-      parts.push({ type: 'text', text: match })
-    }
-
-    lastIndex = offset + match.length
-    return match
-  })
-
-  if (lastIndex < text.length) {
-    parts.push({ type: 'text', text: text.slice(lastIndex) })
-  }
-
-  return parts.length ? parts : [{ type: 'text', text }]
-}
-
-const parseWalkthroughContent = (content: string): WalkthroughPart[] => {
-  const parts: WalkthroughPart[] = []
-  let lastIndex = 0
-
-  content.replace(itemTokenRegex, (match, rawId, rawLabel, offset) => {
-    if (offset > lastIndex) {
-      parts.push(...replaceLegacyIdsInText(content.slice(lastIndex, offset)))
-    }
-
-    const itemId = String(rawId || '').toUpperCase()
-    const tokenLabel = String(rawLabel || '').trim()
-    const item = itemById.value.get(itemId)
-    if (item) {
-      parts.push({ type: 'item', item, label: tokenLabel || item.name || itemId })
-    } else {
-      parts.push({ type: 'text', text: tokenLabel || itemId || match })
-    }
-
-    lastIndex = offset + match.length
-    return match
-  })
-
-  if (lastIndex < content.length) {
-    parts.push(...replaceLegacyIdsInText(content.slice(lastIndex)))
-  }
-
-  return parts.length ? parts : [{ type: 'text', text: content }]
-}
 function fixNewlines(text: string | null | undefined): string {
   if (!text) return ''
   return text.replace(/\\n/g, '\n')
@@ -151,7 +80,7 @@ function fixNewlines(text: string | null | undefined): string {
 
             <div v-else-if="data?.can_reveal" class="tw-card p-4 border-l-4 !border-l-[var(--tw-accent)]">
               <p class="text-sm mb-3">
-                The walkthrough for the current {{ data?.progression_mode === 'dynamic' ? 'sequence' : 'chapter' }}<span v-if="data?.current_chapter_title"> ({{ data.current_chapter_title }})</span>
+                The walkthrough for the current {{ data?.progression_mode === 'dynamic' ? 'sequence' : 'chapter' }}<span v-if="data?.current_chapter_title"> ({{ resolveEntityRefsText(data.current_chapter_title) }})</span>
                 is sealed. Each {{ data?.progression_mode === 'dynamic' ? 'sequence' : 'chapter' }} is unlocked separately, and only the {{ data?.progression_mode === 'dynamic' ? 'sequence' : 'chapter' }} you are in can be unlocked.
               </p>
               <button type="button" class="tw-dialog-button" @click="emit('reveal')">
@@ -165,10 +94,10 @@ function fixNewlines(text: string | null | undefined): string {
               <ol v-if="data?.steps && data.steps.length > 0" class="space-y-2">
                 <li v-for="(step, index) in data.steps" :key="index" class="tw-card p-3">
                   <p class="tw-muted text-xxs uppercase tracking-widest font-black">{{ data?.progression_mode === 'dynamic' ? 'Sequence' : `Chapter ${step.chapter ?? Number(index) + 1}` }}</p>
-                  <p v-if="step.title" class="text-sm font-bold mt-1">{{ step.title }}</p>
+                  <p v-if="step.title" class="text-sm font-bold mt-1">{{ resolveEntityRefsText(step.title) }}</p>
                   <p class="text-sm mt-1 leading-relaxed whitespace-pre-wrap">
-                    <template v-for="(part, partIndex) in parseWalkthroughContent(step.content || '')" :key="`${index}-${partIndex}`">
-                      <span v-if="part.type === 'text'">{{ fixNewlines(part.text) }}</span>
+                    <template v-for="(part, partIndex) in walkthroughParts(fixNewlines(step.content), itemById)" :key="`${index}-${partIndex}`">
+                      <span v-if="part.type === 'text'">{{ part.text }}</span>
                       <span
                         v-else
                         class="tw-dialog-link"
@@ -184,8 +113,8 @@ function fixNewlines(text: string | null | undefined): string {
               </ol>
 
               <div v-else-if="data?.walkthrough" class="tw-card p-4 text-sm leading-relaxed whitespace-pre-wrap">
-                <template v-for="(part, partIndex) in parseWalkthroughContent(data.walkthrough)" :key="`raw-${partIndex}`">
-                  <span v-if="part.type === 'text'">{{ fixNewlines(part.text) }}</span>
+                <template v-for="(part, partIndex) in walkthroughParts(fixNewlines(data.walkthrough), itemById)" :key="`raw-${partIndex}`">
+                  <span v-if="part.type === 'text'">{{ part.text }}</span>
                   <span
                     v-else
                     class="tw-dialog-link"
