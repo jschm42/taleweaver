@@ -11,7 +11,8 @@ flowchart TD
     T["Phase T: Token budget and feature modules"] --> A["Phase A: AI assistant in the editor"]
     A --> Q["Phase 0: Quick wins"]
     Q --> R["Phase 1: Living day"]
-    R --> E["Phase 2: Economy"]
+    R --> IT["Phase 1b: Items"]
+    IT --> E["Phase 2: Economy"]
     E --> C["Phase 4: Clothing"]
     C --> P["Phase 5: Assistant in play"]
     S["Phase 3: Sites<br/>independent"]
@@ -83,6 +84,23 @@ Already done: empty send triggers `/listen`, and the full NPC portrait on Shift 
 | [#196](https://github.com/jschm42/taleweaver/issues/196) | Day and night variants of scene images (opt-in) |
 
 Gate: spec `docs/specs/npc_routines.md` accepted.
+
+## Phase 1b: Items
+
+[Milestone](https://github.com/jschm42/taleweaver/milestone/13) · before the economy, because shops need item tags. Source: [discussion #242](https://github.com/jschm42/taleweaver/discussions/242).
+
+| Issue | Feature |
+| --- | --- |
+| [#303](https://github.com/jschm42/taleweaver/issues/303) | Fix: switch configuration is lost on save and export (first step) |
+| [#304](https://github.com/jschm42/taleweaver/issues/304) | Switch states on every item type, "Advanced properties" in the item editor |
+| [#305](https://github.com/jschm42/taleweaver/issues/305) | Action guards: allow or block item actions by condition |
+| [#306](https://github.com/jschm42/taleweaver/issues/306) | Item tags |
+| [#307](https://github.com/jschm42/taleweaver/issues/307) | Item resources: charges, ammunition, fuel, durability |
+| [#308](https://github.com/jschm42/taleweaver/issues/308) | Group identical items in the inventory display |
+
+Gate: action guards cover every path that moves or uses an item, including Game Master changes.
+
+Not planned for now: item weight and real stack quantities.
 
 ## Phase 2: Economy
 
