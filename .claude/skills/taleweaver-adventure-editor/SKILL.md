@@ -181,5 +181,6 @@ that a script unlocks it. That warning is expected for script-unlocked exits; me
   the manifest and the world tables in sync.
 - All adventure content and scripts follow the adventure's language; code comments stay English.
 - Format scripts cleanly for readability: put one statement per line (never chain with `;`), indent consistently with 4 spaces, group logical steps, and use **sparse `#` comments** to explain non-obvious puzzle logic or state transitions without over-commenting trivial lines.
+- Always prefer hard rules to soft rules: required item / scene / defeated NPC, `guard_expression`, `unlock_expression`, choice dialogs and script hooks. Add a sequence `soft_rules` entry or a prose `rule_to_unlock` only when no code can express the condition, and give a soft rule a `guard_expression` and `max_triggers: 1`.
 - Puzzles must be enforceable by the engine (locks, guards, scripts) - see the
   [taleweaver-adventure-concept-creator](../taleweaver-adventure-concept-creator/SKILL.md) skill for puzzle design.

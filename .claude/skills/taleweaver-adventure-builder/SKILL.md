@@ -30,6 +30,7 @@ The target TaleWeaver server must be running, with credentials provided via envi
    Key manifest rules:
    - `"format": "TaleWeaver"` and `"version": "1.5.0"` **must** be the first two keys of the root JSON object.
    - Include `adventure`, `protagonist`, `sections`, `scenes`, `npcs`, `objects`, `exits`, `quests`, `awards`, `scripts`, and `init_script`.
+   - **Always prefer hard rules to soft rules.** Give every sequence, quest and award a hard rule (`required_item_id`, `required_scene_id`, `required_defeated_npc_id`) or a `guard_expression`, the adventure both `completed_guard_expression` and `gameover_guard_expression`, and every lock a code, key item or `unlock_expression`. Social beats go into `tw.dialog` choices or hooks such as `on_receive_item_script`. Use `soft_rules` (judged by the model) only when no code can express the condition, always with a `guard_expression` and `max_triggers: 1`.
    - Respect sandbox limits in all scripts: no `_`-prefixed function names, max 8 options in `tw.dialog.choose(...)`, and valid `tw.*` calls only.
    - Provide rich `description` and `appearance` fields on scenes, protagonist, NPCs, and non-recipe objects so server-side visual generation produces coherent images.
 

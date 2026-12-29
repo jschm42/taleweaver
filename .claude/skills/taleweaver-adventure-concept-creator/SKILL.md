@@ -96,9 +96,16 @@ Keep scripts clean and human-readable in both the blueprint and the Adventure Ed
   - Missing scripts, rules, abilities, exits (when both scenes exist), sidequests and awards are re-created from the blueprint.
   - Missing **scenes, NPCs and items are not re-created**. Give every entity that matters a clear role so the builder creates it.
 
+### Hard rules before soft rules
+**Always prefer a hard rule.** Whatever decides progress is checked by code: a goal item, scene or defeated NPC, a `guard`, a lock code, a switch state, a choice dialog or a script hook (`on_receive_item`, `on_interact`, `on_pickup`, ...). A soft check (a `[Rule]`, a prose `rule:` lock, a chapter with only an `end` condition, `win`/`lose` without a guard) leaves the decision to the language model, which can miss it or fire it by mistake.
+
+- Give every chapter, sidequest and award a hard rule or `guard`, and `[World]` both `win_guard` and `lose_guard`.
+- Turn "the player persuades / confronts / convinces X" into a choice dialog (hide options until the evidence is there), a dialogue tree, or `on_receive_item` for a handed-over item.
+- Use a `[Rule]` only when free-form play is the point and no hook, dialog or guard can express it. Then always add a `guard:` and `max: 1`, and never make it the only way forward.
+
 ### When a chapter completes
 - With hard rules (`goal_item`, `goal_scene`, `defeat`, `guard`), the chapter completes **as soon as all of them are true**, deterministically. The `end` condition is then only flavour.
-- Without hard rules, the GM decides when the `end` condition has happened. That is fine for social or story beats, but less reliable.
+- Without hard rules, the GM decides when the `end` condition has happened. Avoid this: end social and story beats with a flag that a dialog or script sets, and guard the chapter on it.
 - **Pitfall:** a hard rule that is already true when the chapter begins completes it instantly. Pick items that only become obtainable in this chapter, and scenes the player has not reached yet.
 - Chapters are strictly **linear**: one active chapter, no branches, no parallel arcs. Branching lives *inside* chapters (choices, soft rules, variables).
 
@@ -132,7 +139,7 @@ Leave descriptions, scene details, minor NPCs and stats as **hints or open**, so
 | **Combat** | d20 turn-based fights, NPC abilities, protagonist area abilities (`area: all` + `save: dex` for a fireball), `attack: on_sight`, NPCs that attack once a condition holds (`attack_when_holding`, `attack_after_scene`, `attack_guard`), gangs that fight together (`group: bandits`; NPCs without a group stay bystanders, `assist: anyone` joins every fight in the scene). |
 | **Scripts** (Event Scripts setting ON) | Hooks on enter/leave scene, pickup, read, equip, unlock, defeat, sequence start/end, every turn, and **interaction** with any object or NPC (also fixed objects). They can set variables, move NPCs, lock or unlock exits, hand over items, damage, win or lose. |
 | **Sequence scripts** (scripts ON) | An indented `[Script]` under a chapter only runs while that chapter is active, e.g. "inspecting the bomb opens the wire dialog, but only in chapter 3" (`trigger: on_interact`, `target: BOMB`). |
-| **Soft rules** (scripts ON) | `[Rule: ID] <condition the GM judges>` + `script:` the engine runs, with optional `guard:` and `max:`. This is how social solutions get real effects. |
+| **Soft rules** (scripts ON) | `[Rule: ID] <condition the GM judges>` + `script:` the engine runs, with `guard:` and `max:`. Last resort: the model judges the condition, so prefer choice dialogs, script hooks and guards (see "Hard rules before soft rules"). |
 | **Choice dialogs** (scripts ON) | A script shows up to 8 fixed answers (NPC conversation, riddle, confession, dilemma). Each answer runs deterministic code; answers can be hidden until a condition holds, and dialogs can chain. Describe them in prose (`Choice Dialog: ...`) unless you know the `tw.dialog` API. |
 | **Save before a decision** (scripts ON) | `tw.save("label")` creates a save state the player can return to (Chronicles Timeline). Use it right before irreversible choices; describe it in prose (`Save point: before ...`). |
 | **Dialogue trees** (scripts ON) | RPG-style NPC conversation (`tw.dialog.tree`): nodes with the NPC's line and up to 8 responses that lead to other nodes; responses can need a condition, disappear after one use, run a script or an action, and the end handler gets the visited path. Describe them in prose (`Dialogue Tree: ...`) with the topics and what each branch unlocks. |
@@ -169,7 +176,7 @@ Put a line in the premise like **"Design rule: no counting puzzles, no plain-tex
 
 ### Good puzzle patterns (always tie them to the story)
 1. **Cross-referencing evidence**: the answer only appears when two or more clues from different sources are combined. For example, a tide table + a captain's log entry give the date of the wreck, which is the strongbox code. Every clue is a `[Readable]` or NPC statement placed in a *different* scene.
-2. **Reading people**: an NPC only helps when the player uses information found elsewhere (their secret, their debt, their dead brother). Implement it as a `[Rule]` with a `guard:` on the evidence (`tw.player.has_item('BROTHERS_LETTER')`) so lucky guesses do not count.
+2. **Reading people**: an NPC only helps when the player uses information found elsewhere (their secret, their debt, their dead brother). Implement it with the NPC's `on_receive_item` hook or a choice dialog whose option only appears with the evidence (`tw.player.has_item('BROTHERS_LETTER')`), so lucky guesses do not count.
 3. **Interrogation / confession dialog**: a choice dialog where the correct accusation needs the right evidence. Answer options that require evidence stay hidden until the player has it, wrong accusations cost trust or HP, and lies are remembered in a variable.
 4. **Mechanism with meaning**: a `[Switch]` whose correct state follows from the lore, not from trial and error (the lighthouse lens must be WHITE because ships steer by white; the log shows it was RED on every wreck night). Gate the critical transition with a `guard` so brute-forcing a lever does not solve the chapter.
 5. **Crafting from insight**: a CONSTRUCTABLE recipe whose ingredients have to be deduced (an antidote from the alchemist's notes + an ingredient only the villain uses).
@@ -214,12 +221,14 @@ Premise: <world, protagonist, stakes, tone - 4-8 sentences>
 Antagonist: <who, motive>
 Twist: <the reveal, in which chapter, what it changes mechanically>
 Twist clues: <clue 1 (chapter, where)>, <clue 2 (chapter, where)>
-Engine features used: <e.g. soft rules, choice dialogs, switches - requires Event Scripts ON>
+Engine features used: <e.g. choice dialogs, script hooks, switches - requires Event Scripts ON>
 Design rule: no counting puzzles, no plain-text or simply split codes, every puzzle has a fair clue trail.
 
 [World]
 win: <narrative win condition>
+win_guard: <python guard, e.g. tw.flags.get('CASE_CLOSED')>
 lose: <narrative loss condition>
+lose_guard: <python guard>
 
 [Protagonist] <Name>
 role: <role>
@@ -236,16 +245,14 @@ requires: <requirement>
 Choice Dialog: <who asks what> - options: <A> (<effect>), <B> (<effect>), <C, only if ...> (<effect>).
 goal_item: <ITEM_ID>
 end: <narrative completion>
-  [Rule: ID] <condition the GM judges>
-  guard: <evidence check>
-  script: <deterministic effect>
-  max: 1
 
 [Scene: ID] <Name>
 <atmosphere notes>
 
 [NPC: ID] <Name>
 in: <SCENE_ID>
+on_receive_item: |
+  <deterministic effect when the right item is handed over>
 <personality, secret, role in the plot>
 
 [Readable: ID] <Name>
@@ -270,6 +277,7 @@ Then add one short line recommending the builder mode:
 - [ ] `[World]`, `[Protagonist]`, `[Sidequest]` and `[Award]` come before `[Sequence: 1]`; every `[Rule]` comes after its sequence.
 - [ ] Every script and guard is valid Python for the `tw` sandbox; multi-line scripts use `key: |` with clean indentation, one statement per line, and sparse `#` comments where intent is not self-evident.
 - [ ] Puzzle-critical values (codes, key items, guards, switch transitions) are fixed; flavour is a hint or left open.
+- [ ] Every chapter, sidequest, award and lock, plus win and loss, is decided by a hard rule, guard or script. Any remaining `[Rule]` has a reason, a `guard:` and `max: 1`.
 - [ ] No hard rule is already true when its chapter begins.
 - [ ] Each chapter has at least one real obstacle, and the whole adventure has at least 3 different puzzle patterns from §3; there are no banned puzzles.
 - [ ] Every clue fits in 500 characters, sits in a `[Readable]` or NPC, and the solution is written in the chapter text.
@@ -290,12 +298,14 @@ Premise: Marine insurance investigator Ada Krell arrives in the fog-bound harbor
 Antagonist: Harbormaster Ines Varga, who hired Ada. She sells salvage from the wrecks to pay off the town's debts and believes she is saving Saltreach.
 Twist: In Sequence 4 Ada realizes her client Ines is the wrecker. The goal flips from "find the saboteur" to "stop Ines and save the Margarethe". Ines turns hostile and locks the lamp room.
 Twist clues: (1) Sequence 2: the salvage receipt is signed "I.V."; (2) Sequence 3: Ines's sea-green shawl lies in the lamp room she claims she never enters.
-Engine features used: soft rules, choice dialogs, a switch, attack triggers - requires Event Scripts ON.
+Engine features used: script hooks, choice dialogs, a switch, attack triggers - requires Event Scripts ON.
 Design rule: no counting puzzles, no plain-text or simply split codes, every puzzle has a fair clue trail.
 
 [World]
 win: The lighthouse lens shines WHITE when the Margarethe arrives and Ines is stopped.
-lose: Ada dies, or the Margarethe is wrecked.
+win_guard: tw.flags.get('LENS_WHITE') and tw.flags.get('INES_STOPPED')
+lose: Ada dies before the lens is set.
+lose_guard: tw.player.hp <= 0
 
 [Protagonist] Ada Krell
 role: Marine insurance investigator
@@ -306,13 +316,9 @@ requires: Finish without ever lying to Ines.
 guard: not tw.vars.get('lied_to_ines', False)
 
 [Sequence: 1] The Drowned Harbor
-Ada must get into the sealed customs house. Clerk @TOBIN refuses; his brother drowned in the second wreck. On the beach Ada finds the torn manifest naming Tobin's brother as crew. Showing it to Tobin and speaking about his brother makes him hand over the customs key.
+Ada must get into the sealed customs house. Clerk @TOBIN refuses; his brother drowned in the second wreck. On the beach Ada finds the torn manifest naming Tobin's brother as crew. Giving it to Tobin makes him hand over the customs key.
 goal_item: CUSTOMS_KEY
 end: Tobin trusts Ada and hands over the customs key.
-  [Rule: TOBIN_TRUST] Ada confronts Tobin with his brother's death on the manifest.
-  guard: tw.player.has_item('WRECK_MANIFEST')
-  script: tw.npcs.get('TOBIN').give_to_player('CUSTOMS_KEY')
-  max: 1
 
 [Scene: SALTREACH_QUAY] Saltreach Quay
 Fog, gulls, a boarded-up customs house.
@@ -323,6 +329,10 @@ Debris from the sunken ships.
 [NPC: TOBIN] Tobin
 in: SALTREACH_QUAY
 inventory: CUSTOMS_KEY
+on_receive_item: |
+  # The manifest names his brother: only this proof wins Tobin over
+  if 'WRECK_MANIFEST' in received_item_ids:
+      tw.npcs.get('TOBIN').give_to_player('CUSTOMS_KEY')
 Grieving clerk, bitter and honest.
 
 [NPC: INES_VARGA] Ines Varga
