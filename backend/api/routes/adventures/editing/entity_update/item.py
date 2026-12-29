@@ -84,8 +84,9 @@ def _apply_type_change(item: WorldEntity, payload: EntityUpdateRequest) -> Optio
 
 
 def _update_metadata(
-    item: WorldEntity, payload: EntityUpdateRequest, item_type: str, type_changed: bool
+    item: WorldEntity, payload: EntityUpdateRequest, item_type: str, previous_type: str
 ) -> None:
+    type_changed = item_type != previous_type
     metadata_json = dict(item.metadata_json or {})
     if type_changed:
         # Imported switches store "not listed in discoveries"; drop it so the
@@ -101,7 +102,9 @@ def _update_metadata(
     item_metadata.update_constructable(metadata_json, payload, item_type == "CONSTRUCTABLE")
     item_metadata.update_item_events(metadata_json, payload)
     item_metadata.update_pickup_trigger(metadata_json, payload)
-    item_metadata.update_switch(metadata_json, payload, item_type in SWITCH_ITEM_TYPES)
+    item_metadata.update_switch(
+        metadata_json, payload, item_type in SWITCH_ITEM_TYPES, previous_type in SWITCH_ITEM_TYPES
+    )
     item_metadata.update_consumable(metadata_json, payload, item_type == "CONSUMABLE")
     item_metadata.update_weapon(metadata_json, payload, item_type == "WEAPON")
     item_metadata.update_quest_item(metadata_json, payload)
@@ -159,6 +162,7 @@ async def update_item(
     payload: EntityUpdateRequest,
 ) -> None:
     await _update_placement(db, template_id, adv, item, payload)
+    previous_type = str(item.item_type or "").upper()
     new_type = _apply_type_change(item, payload) if given(payload, "item_type") else None
     item_type = str(item.item_type or "").upper()
     description_too_long = len(payload.description or "") > _MAX_READABLE_DESCRIPTION
@@ -168,7 +172,7 @@ async def update_item(
             detail="description must be at most 200 characters for READABLE objects.",
         )
     previous_contents = item.inventory
-    _update_metadata(item, payload, item_type, new_type is not None)
+    _update_metadata(item, payload, item_type, previous_type)
     await take_new_items(db, adv, item, previous_contents)
     _update_columns(item, payload)
     _update_visibility(item, payload, new_type is not None)

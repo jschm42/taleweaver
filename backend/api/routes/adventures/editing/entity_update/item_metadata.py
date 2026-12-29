@@ -292,12 +292,20 @@ def _merged_switch(metadata_json: dict[str, Any], payload: EntityUpdateRequest) 
 
 
 def update_switch(
-    metadata_json: dict[str, Any], payload: EntityUpdateRequest, active: bool
+    metadata_json: dict[str, Any],
+    payload: EntityUpdateRequest,
+    active: bool,
+    was_switch: bool = False,
 ) -> None:
-    if not active:
-        _drop(metadata_json, ("switch", *_SWITCH_FLAT_KEYS))
-        return
-    if any(given(payload, f) for f in _SWITCH_FIELDS):
+    """Edits the switch of a switch item.
+
+    Other item types may carry a ``switch`` block too (the engine flips them). The editor
+    cannot edit it there, so the switch fields its form sends along are ignored and the
+    block stays; only turning a switch into another type removes it.
+    """
+    if not active and was_switch:
+        _drop(metadata_json, ("switch", *_SWITCH_FIELDS))
+    elif active and any(given(payload, f) for f in _SWITCH_FIELDS):
         metadata_json["switch"] = validated_switch(_merged_switch(metadata_json, payload))
     # Clean up flat switch keys that were previously written as pollution
     _drop(metadata_json, _SWITCH_FLAT_KEYS)
