@@ -89,7 +89,11 @@ async def _seed(db) -> User:
                 current_scene_id="INVENTORY",
                 item_type="WEAPON",
                 is_in_inventory=True,
-                metadata_json={"damage_dice": "1d10"},
+                metadata_json={
+                    "damage_dice": "1d10",
+                    "weapon_cost_type": "mana",
+                    "weapon_cost_value": 0,
+                },
             ),  # fmt: skip
         ]
     )
@@ -139,6 +143,15 @@ async def test_combat_data_survives_export_and_import(auth_client, setup_test_db
         assert meta["equipped_weapon_id"] == "CLUB"
         assert meta["on_defeat_text"] == "The troll collapses."
         assert any(item.get("id") == "CLUB" for item in troll.inventory or [])
+
+        club = await db.scalar(
+            select(WorldEntity).where(
+                WorldEntity.template_id == TARGET_ID, WorldEntity.id == "CLUB"
+            )
+        )
+        assert club.metadata_json["damage_dice"] == "1d10"
+        assert club.metadata_json["weapon_cost_type"] == "mana"
+        assert club.metadata_json["weapon_cost_value"] == 0  # 0 is a value, not "missing"
 
 
 async def test_generated_npc_fields_are_persisted(auth_client, setup_test_db, monkeypatch):
