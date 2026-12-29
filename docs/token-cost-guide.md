@@ -79,6 +79,24 @@ existing `/rule-pass`) which evaluates the situation once, and you decide when t
 
 Most of the token cost is created before anyone plays, and that is where the levers are larger.
 
+**Build on the subscription you already pay for.** The MCP server at `/mcp` is documented for Claude
+Code, Claude Desktop, Cursor, Antigravity and Codex. Enable it under Admin, System, MCP Server, create
+a token, then point your client at it:
+
+```
+claude mcp add --transport http taleweaver http://127.0.0.1:8000/mcp --header "Authorization: Bearer tw_mcp_..."
+```
+
+Authoring then runs through the Claude plan instead of a metered API key: the API bill starts when you
+play, not when you write. Two caveats. Your plan's own rate limits apply, so a long generation run can
+hit them. And this is an authoring setup, not a way to play for free.
+
+**Install the authoring skill instead of pasting documentation.** `npx taleweaver-skills --list`, then
+install `taleweaver-adventure-concept-creator` into your project, with `--format claude` for the Claude
+Code layout or the default for the Antigravity layout. The installer brings the companion documents
+along, `world-builder-blueprint-manual.md`, `world-builder-syntax.md` and `scripting_engine.md`, so the
+agent has the rules at hand and you stop spending tokens pasting them into every conversation.
+
 **Give chapters and quests hard rules.** A deterministic guard means a command-only player can
 complete them without the interpreter. The validator reports which parts need it, as "Playable with
 commands only" or "Some steps need free text".
@@ -126,6 +144,7 @@ budget for the possibility that a large generation produces nothing at all.
 - `docs/specs/input_modes.md`, for the per-input cost table, the phases and the judgement gate
 - `docs/model-selection.md`, for the per-pass model guidance
 - `docs/mcp-server.md`, for the authoring tools and clients
+- `docs/skills-installer.md`, for the skill installer and its companion documents
 - `docs/specs/staged_world_generation.md`, for the output-cap failure and the planned staging
 - `scripts/prompt_token_budget.py` and the editor page "Features & token budget", to measure it
   yourself rather than taking these numbers on faith
