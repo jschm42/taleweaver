@@ -6,32 +6,32 @@ TaleWeaver ships with a standalone, dependency-free npm/npx-executable script th
 
 ## Quick Start
 
-You can run the installer using `npx` from within the TaleWeaver repository root or directly if published:
+Run the installer with `npx` straight from GitHub, or from within the TaleWeaver repository root (the package is not published on npm):
 
 ```bash
 # List available skills
 npx . --list
-# or via command name
-npx taleweaver-skills --list
+# or without a clone, from GitHub
+npx github:jschm42/taleweaver --list
 ```
 
 ### Install a Specific Skill
 
 ```bash
 # Install into another project directory (defaults to antigravity layout: <target>/.agents/skills/<skill>/)
-npx taleweaver-skills taleweaver-adventure-concept-creator /path/to/my-project
+npx github:jschm42/taleweaver taleweaver-adventure-concept-creator /path/to/my-project
 
 # Install for Claude Code layout (<target>/.claude/skills/<skill>/)
-npx taleweaver-skills taleweaver-adventure-concept-creator /path/to/my-project --format claude
+npx github:jschm42/taleweaver taleweaver-adventure-concept-creator /path/to/my-project --format claude
 
 # Install directly into a target folder without nested agent folders
-npx taleweaver-skills taleweaver-adventure-concept-creator /path/to/my-skill-dir --format direct
+npx github:jschm42/taleweaver taleweaver-adventure-concept-creator /path/to/my-skill-dir --format direct
 ```
 
 ### Install All Available Skills
 
 ```bash
-npx taleweaver-skills --all /path/to/my-project
+npx github:jschm42/taleweaver --all /path/to/my-project
 ```
 
 ---

@@ -6,10 +6,10 @@ TaleWeaver ships two ways for coding agents to design, modify, and package compl
 
 ```bash
 # Equip Claude Code with all TaleWeaver authoring skills
-npx taleweaver-skills --all /path/to/project --format claude
+npx github:jschm42/taleweaver --all /path/to/project --format claude
 
 # Or install for Antigravity / Cursor (.agents/skills/)
-npx taleweaver-skills --all /path/to/project --format antigravity
+npx github:jschm42/taleweaver --all /path/to/project --format antigravity
 ```
 
 With these skills installed, your agent can:

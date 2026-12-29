@@ -91,7 +91,7 @@ Authoring then runs through the Claude plan instead of a metered API key: the AP
 play, not when you write. Two caveats. Your plan's own rate limits apply, so a long generation run can
 hit them. And this is an authoring setup, not a way to play for free.
 
-**Install the authoring skill instead of pasting documentation.** `npx taleweaver-skills --list`, then
+**Install the authoring skill instead of pasting documentation.** `npx github:jschm42/taleweaver --list`, then
 install `taleweaver-adventure-concept-creator` into your project, with `--format claude` for the Claude
 Code layout or the default for the Antigravity layout. The installer brings the companion documents
 along, `world-builder-blueprint-manual.md`, `world-builder-syntax.md` and `scripting_engine.md`, so the

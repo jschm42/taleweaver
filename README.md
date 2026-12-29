@@ -17,7 +17,9 @@ Play and build illustrated, voiced text adventures on your own machine. Free and
 
 [Try it](#-try-it-in-5-minutes) · [Features](#-features) · [TaleClash](#-taleclash-card--dice-duels) · [Create](#-create-your-own-adventures) · [Docs](#-documentation) · [Contributing](#-contributing)
 
-<a href="docs/screenshots/gameplay.jpg"><img src="docs/screenshots/gameplay.jpg" alt="A TaleWeaver scene: four characters answer the player in speech bubbles" width="820" /></a>
+<a href="https://youtu.be/S7-gSF_bVRM"><img src="docs/screenshots/trailer.jpg" alt="Watch the TaleWeaver trailer on YouTube: a diner waitress guards a locked door, titled This A.I. says no" width="820" /></a>
+
+<sub>▶ <a href="https://youtu.be/S7-gSF_bVRM">Watch the trailer on YouTube</a> (AI-generated voices, images and music)</sub>
 
 </div>
 
@@ -107,7 +109,7 @@ A fast card-and-dice duel built into TaleWeaver (experimental). Place fighters o
 Describe an idea and let the World-Builder write the first version, then change whatever you like in the visual editor. Prefer to work with a coding agent such as Claude Code or Cursor? Agent skills teach it the TaleWeaver formats, and the built-in MCP server lets it build, validate and illustrate adventures in your running TaleWeaver:
 
 ```bash
-npx taleweaver-skills --all /path/to/project --format claude
+npx github:jschm42/taleweaver --all /path/to/project --format claude
 ```
 
 See [Create adventures with AI agents](docs/ai-agents.md). Finished adventures are welcome in the [community repository](https://github.com/jschm42/taleweaver-adventures), which feeds the in-app catalog.
@@ -116,7 +118,7 @@ See [Create adventures with AI agents](docs/ai-agents.md). Finished adventures a
 
 | Topic | Guides |
 | --- | --- |
-| Set up | [Docker](docs/docker.md) · [Models and providers](docs/model-selection.md) · [User registration](docs/user-registration.md) |
+| Set up | [Docker](docs/docker.md) · [Models and providers](docs/model-selection.md) · [Token costs](docs/token-cost-guide.md) · [User registration](docs/user-registration.md) |
 | Local AI | [Text models](docs/custom-openai-compatible.md) · [Images](docs/local_stable_diffusion.md) · [Speech](docs/openai-compatible-tts.md) |
 | Create | [Blueprint manual](docs/world-builder-blueprint-manual.md) · [Scripting](docs/scripting_engine.md) · [AI agents](docs/ai-agents.md) · [MCP server](docs/mcp-server.md) |
 | Develop | [Development setup](docs/development.md) · [Testing](docs/testing.md) · [Specifications](docs/specs) |
