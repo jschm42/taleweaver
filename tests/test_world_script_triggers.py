@@ -11,6 +11,7 @@ from backend.engine.world.world_schemas import (
 from backend.engine.world.world_scripting_prompt import (
     INLINE_TRIGGERS,
     TOP_LEVEL_TRIGGERS,
+    build_decision_rules,
     build_scripts_requirement,
 )
 
@@ -73,6 +74,23 @@ def test_build_scripts_requirement_prompt_content():
     disabled_prompt = build_scripts_requirement(False)
     assert "Do NOT generate any custom scripts" in disabled_prompt
     assert "soft_rules: []" in disabled_prompt
+
+
+def test_prompt_prefers_hard_rules_over_soft_rules():
+    # Arrange / Act
+    prompt = build_scripts_requirement(True)
+    with_scripts = build_decision_rules(True)
+    without_scripts = build_decision_rules(False)
+
+    # Assert: soft rules are the last resort, everything that decides progress is coded
+    assert "LAST RESORT" in prompt
+    assert "Add soft rules where" not in prompt
+    for rules in (with_scripts, without_scripts):
+        assert "HARD RULES BEFORE SOFT RULES" in rules
+        assert "completed_guard_expression" in rules
+        assert "gameover_guard_expression" in rules
+    assert "tw.dialog.choose" in with_scripts
+    assert "tw.dialog" not in without_scripts
 
 
 def test_world_schemas_trigger_validation():

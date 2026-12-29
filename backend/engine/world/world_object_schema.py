@@ -64,7 +64,7 @@ class WorldObjectSchema(WorldBaseSchema):
     )
     rule_to_unlock: Optional[str] = Field(
         default="",
-        description="A soft narrative rule for unlocking locked containers, e.g. 'Protagonist defeats NPC_2'. May be empty for open containers.",
+        description="Avoid: a narrative rule the GM judges. Prefer code_to_unlock, item_to_unlock or unlock_expression. Usually empty.",
     )
     locked: Optional[bool] = Field(
         default=None,
