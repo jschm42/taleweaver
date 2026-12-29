@@ -129,15 +129,20 @@ schema, so turning off a module you do not use removes real tokens and not just 
 
 ## The failure mode nobody budgets for
 
-Generating an adventure in one call fails at the model's output cap, and it fails in the most
-expensive way available. One attempt in this project, with a model whose configured limit was
-200,000, stopped at 65,536 output tokens, 19,682 of them reasoning. The manifest JSON was cut off, the
-whole generation failed, and nothing of it was kept. A retry pays the full cost again.
+Generating an adventure in one call fails at the model's output cap, and it fails expensively. One
+attempt in this project, with a model whose configured limit was 200,000, stopped at 65,536 output
+tokens, 19,682 of them reasoning. The manifest JSON was cut off and the whole generation failed.
 
-The planned fix is a staged pipeline: skeleton, then regions one by one, then the logic pass, then
-validation, then media, with every step persisted so a failed step is retried on its own. It is
-written down in `docs/specs/staged_world_generation.md` and **not implemented yet**. Until it is,
-budget for the possibility that a large generation produces nothing at all.
+Nothing of that output survives, and the tokens the run already spent are spent. What does survive is
+your configuration, at both levels. A failed adventure generation keeps the request it was started
+with, so the *Generate adventure* page can be reopened with the story idea and the settings already
+filled in (`GET /adventures/{id}/generation-request`). A failed region build keeps its last settings
+and offers **Retry...** with the same brief, context and options
+(`docs/specs/region_builder.md`, 8.3). You lose the money, not the form.
+
+The staged world generation in `docs/specs/staged_world_generation.md` is written down and not
+implemented. The region builder is the shipped way to get most of the same effect: build the skeleton,
+then one region at a time, so a failure costs one region instead of the whole world.
 
 ## Sources
 
