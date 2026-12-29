@@ -23,6 +23,7 @@ from backend.engine.rules.game_clock import get_elapsed_ticks
 from backend.engine.rules.item_logic import get_item_slot, normalize_equipment_keys
 from backend.engine.rules.item_payload import as_int, entity_to_item_dict
 from backend.engine.rules.quest_items import mark_carried_quest_items
+from backend.engine.rules.rest_time import can_rest
 from backend.engine.rules.status_effect_presenter import enrich_status_effects_for_ui
 from backend.engine.rules.status_effect_runtime import get_status_catalog
 from backend.engine.sessions.asset_url_healing import (
@@ -248,6 +249,7 @@ def _adventure_fields(state: SessionState, ctx: _SheetContext) -> dict[str, Any]
         "adventure_tone": ctx.get("selected_tone"),
         "ui_theme": normalize_ui_theme(ctx.get("ui_theme")),
         "clock_enabled": bool(ctx.get("clock_enabled", False)),
+        "can_rest": can_rest(ctx.adventure, state.entity_states),
         "time_system": state.time_system or ctx.get("time_system", "relative"),
         "time_config": state.time_config or ctx.get("time_config"),
         "time_per_turn": ctx.get("time_per_turn", 5),

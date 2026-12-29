@@ -148,6 +148,8 @@ export interface CharacterSheet {
   companion?: CompanionSheet | null
   status_effects: Array<string | ActiveStatusEffect>
   in_game_time: number  // minutes or units elapsed in-game
+  /** The clock runs, so the player can skip time with /rest. */
+  can_rest?: boolean
   start_datetime?: string | null
   time_system?: 'calendar' | 'units' | 'relative' | string
   time_config?: Record<string, any> | null

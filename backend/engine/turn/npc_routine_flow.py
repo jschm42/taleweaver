@@ -188,6 +188,21 @@ async def _open_pass(manager: Any) -> Optional[tuple[_RoutinePass, list[_DueNpc]
     return run, run.due(rows, {scene_id.upper(): scene_id for scene_id in labels}), labels
 
 
+def forget_routine_scene(state: Any) -> None:
+    """After a time skip the next narration treats the scene like a new arrival.
+
+    Everybody is then simply where the routine puts them, instead of taking their leave for a
+    window that began hours ago.
+    """
+    states = dict(state.entity_states or {})
+    if ROUTINES_STATE_KEY not in states:
+        return
+    data = read_routines(states)
+    data.pop("scene", None)
+    states[ROUTINES_STATE_KEY] = data
+    state.entity_states = states
+
+
 async def settle_routines(manager: Any) -> None:
     """Moves due NPCs the player does not see, and those announced as leaving."""
     opened = await _open_pass(manager)

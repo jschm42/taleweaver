@@ -24,8 +24,10 @@ import FightDialogModal from '@/components/game/FightDialogModal.vue'
 import ContainerPanel from '@/components/game/prompts/ContainerPanel.vue'
 import GivePanel from '@/components/game/prompts/GivePanel.vue'
 import RecruitPanel from '@/components/game/prompts/RecruitPanel.vue'
+import RestPanel from '@/components/game/prompts/RestPanel.vue'
 import { useGivePanel } from '@/composables/useGivePanel'
 import { useRecruitPanel } from '@/composables/useRecruitPanel'
+import { useRestPanel } from '@/composables/useRestPanel'
 import LockUnlockPanel from '@/components/game/prompts/LockUnlockPanel.vue'
 import SwitchStatePanel from '@/components/game/prompts/SwitchStatePanel.vue'
 import DialogChoicePanel from '@/components/game/DialogChoicePanel.vue'
@@ -464,14 +466,24 @@ const {
     closeSheetForInlinePrompt()
   },
 })
+const { showRestPanel, openRestPanel, closeRestPanel, submitRest } = useRestPanel({
+  canRest: () => Boolean(sheet.value?.can_rest),
+  sendMessage,
+  beforeOpen: () => {
+    closeInlinePrompts()
+    closeSheetForInlinePrompt()
+  },
+})
 const isInlinePromptOpen = computed(() => showUnlockModal.value || showExitUnlockModal.value
   || showSwitchStateModal.value || showSwitchUnlockModal.value || showTextLogModal.value
-  || showContainerModal.value || showCombinePanel.value || showGivePanel.value || showRecruitPanel.value)
+  || showContainerModal.value || showCombinePanel.value || showGivePanel.value || showRecruitPanel.value
+  || showRestPanel.value)
 const closeInlinePrompts = (): void => {
   showContainerModal.value = false
   showCombinePanel.value = false
   closeGivePanel()
   closeRecruitPanel()
+  closeRestPanel()
   showUnlockModal.value = false
   showExitUnlockModal.value = false
   showSwitchStateModal.value = false
@@ -1771,6 +1783,7 @@ const {
   showQuests,
   showWalkthrough: gameHub.flag('hints'),
   openHelp,
+  openRest: openRestPanel,
   addNotification,
   emitSystemMessage,
 })
@@ -2186,6 +2199,7 @@ usePlayAgentAutoLoop()
       @open-settings="openSettingsModal"
       @open-debug="openDebugInspector"
       @open-walkthrough="openWalkthroughPanel"
+      @open-rest="handlePlayerInput('/rest')"
       @npc-hover="(ent, event) => typeof ent === 'object' && ent !== null ? handleHover(ent, event) : handleChatNpcHover(ent, event)"
       @npc-leave="hoveredEntity = null"
       @npc-click="(name) => handleEntityClick({ name, entity_type: 'NPC' })"
@@ -2290,6 +2304,14 @@ usePlayAgentAutoLoop()
           @give="submitGive"
           @item-hover="(item, event) => handleHover(item, event)"
           @item-leave="hoveredEntity = null"
+        />
+        <RestPanel
+          :open="showRestPanel"
+          :game-time="gameTime"
+          :day-phases="sheet?.time_config?.day_phases"
+          :busy="isActionInputBlocked"
+          @close="closeRestPanel"
+          @rest="submitRest"
         />
         <CombinePanel
           :open="showCombinePanel"

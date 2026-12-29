@@ -48,6 +48,7 @@ Commands start with `/` and are completed from the command list while you type.
 | `/open <container>`, `/read <item>` | Open containers, read books and notes |
 | `/equip <item>`, `/unequip <slot>`, `/consume <item>` | Manage your equipment and consumables |
 | `/roll [sides]` | Roll a die (d6 by default, 2–30 sides) |
+| `/rest [duration]` | Rest or wait: opens a dialog for the time, or type it (`/rest 8h`, `/rest until 07:00`) |
 | `/listen` | Keep quiet and listen to the characters talking |
 | `/talent <talent> \| <target>` | Use one of your unlocked talents |
 | `/companion wait\|follow` | Tell your companion to stay or follow |

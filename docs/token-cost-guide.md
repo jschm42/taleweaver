@@ -44,7 +44,7 @@ Shipped in phases 0 and 1:
 
 Everything else still pays for Pass 1 today, including `/open`, `/read`, `/look`, `/listen`, `/rest`,
 `/push`, `/pull`, `/use`, `/combine`, `/say` and `/talent`. The resolver that removes those calls is
-phase 2. Phases 2 to 4 are a concept, not shipped, and phases 2 and 3 are meant to land together so
+phase 2. `/rest` with a duration already skips it like an arrival does. Phases 2 to 4 are a concept, not shipped, and phases 2 and 3 are meant to land together so
 that commands cannot change behaviour without a way back.
 
 ## The rule behind it

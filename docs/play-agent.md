@@ -73,6 +73,7 @@ sheet). It speaks with `/say` in the hero's voice and has the same actions as yo
 * inspecting, searching, reading, taking, dropping, using, combining, crafting and consuming items,
 * opening containers, taking items out, putting items in, giving items to characters,
 * setting switches and levers,
+* letting time pass with `/rest <duration>` in adventures with a clock (e.g. until a shop opens),
 * using the hero's unlocked **talents** (`/talent <name> | <target>`),
 * steering the **companion**: wait/follow, giving and taking items, equipping it, and turning
   its combat abilities on or off,

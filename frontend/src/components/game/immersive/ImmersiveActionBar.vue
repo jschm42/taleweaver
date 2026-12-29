@@ -21,6 +21,7 @@ import {
   X,
   HelpCircle,
   Bot,
+  MoonStar,
 } from 'lucide-vue-next'
 import { useDockMagnification } from '@/composables/useDockMagnification'
 import { getImageUrl, getOriginalImageUrl } from '@/utils/game_icons'
@@ -55,6 +56,8 @@ const props = defineProps<{
   agentActive?: boolean
   /** The Auto-Play card can start the agent (game running, input not locked). */
   canStartAgent?: boolean
+  /** The adventure's clock runs, so the hero can rest or wait. */
+  canRest?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -66,6 +69,7 @@ const emit = defineEmits<{
   openMemories: []
   openDebug: []
   openPlayAgent: []
+  openRest: []
   shuffleSuggestions: []
   selectSuggestion: [suggestion: string]
 }>()
@@ -177,6 +181,16 @@ const dockItems = computed<DockItem[]>(() => {
       action: () => emit('openMemories'),
     },
   ]
+  if (props.canRest && !props.agentActive) {
+    items.push({
+      id: 'rest',
+      label: 'Rest',
+      title: 'Rest or wait for a few hours or a whole night',
+      icon: MoonStar,
+      tint: '#a5b4fc',
+      action: () => emit('openRest'),
+    })
+  }
   if (props.agentActive || props.canStartAgent) {
     items.push({
       id: 'autoplay',

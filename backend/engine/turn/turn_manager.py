@@ -38,6 +38,7 @@ from backend.engine.turn.after_narration import run_after_narration
 from backend.engine.turn.fast_travel import handle_fast_travel, is_fast_travel_command
 from backend.engine.turn.game_clock_flow import tick_after_narration
 from backend.engine.turn.npc_routine_flow import prepare_routines
+from backend.engine.turn.rest_flow import handle_rest, is_rest_command
 from backend.engine.turn.gm_context import region_scenes
 from backend.engine.turn.history_compression_window import messages_to_compress
 from backend.engine.turn.story_continuation import (
@@ -437,6 +438,8 @@ class GameTurnManager:
         self.clock_tick_pending = False
         # True after a journey moved the clock: its time events fire after the narration.
         self.travel_events_pending = False
+        # True while a rest is narrated: the clock already moved, the GM adds no time.
+        self.clock_settled = False
 
     def _queue_checkpoint(
         self, reason: str, *, scene_label: str | None = None, label: str | None = None
@@ -1050,6 +1053,12 @@ class GameTurnManager:
         # 1. Combat & Loot Handling (Active Phase)
         if self._has_combat_phase():
             async for chunk in self._handle_combat_turn(user_msg):
+                yield chunk
+            return
+
+        # /rest <duration>: the clock jumps forward (bare /rest is a short rest the GM judges)
+        if is_rest_command(user_msg):
+            async for chunk in handle_rest(self, user_msg, language=language):
                 yield chunk
             return
 

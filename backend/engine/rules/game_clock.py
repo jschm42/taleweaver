@@ -119,6 +119,11 @@ def session_moment(state: Any, adventure: Any) -> Optional[DayMoment]:
     )
 
 
+def session_time_system(state: Any, adventure: Any) -> str:
+    """The time system the session plays with (its own copy, else the adventure's)."""
+    return _time_system_of(state, adventure)
+
+
 def session_time_config(state: Any, adventure: Any) -> dict[str, Any]:
     """The time settings the session plays with (its own copy, else the adventure's)."""
     return _time_config_of(state, adventure)
