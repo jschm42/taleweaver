@@ -232,6 +232,17 @@ def _extract_item_script_metadata(metadata: dict[str, Any], filtered: dict[str, 
             filtered[script_key] = val
 
 
+# Older editor versions wrote these next to the ``switch`` block; only switches read them.
+_FLAT_SWITCH_KEYS = (
+    "switch_states",
+    "switch_state_labels",
+    "switch_initial_state",
+    "switch_disabled_states",
+    "switch_status_text",
+    "switch_transitions",
+)
+
+
 def _extract_item_switch_metadata(
     metadata: dict[str, Any], filtered: dict[str, Any], item_type: str
 ) -> None:
@@ -263,14 +274,13 @@ def _extract_item_switch_metadata(
             switch_config.get("on_failure_script") or metadata.pop("on_failure_script", "") or ""
         )
         return
-    metadata.pop("switch", None)
-    metadata.pop("switch_states", None)
-    metadata.pop("switch_initial_state", None)
-    metadata.pop("switch_disabled_states", None)
-    metadata.pop("switch_status_text", None)
-    metadata.pop("switch_transitions", None)
-    metadata.pop("on_success_script", None)
-    metadata.pop("on_failure_script", None)
+    for flat_key in _FLAT_SWITCH_KEYS:
+        metadata.pop(flat_key, None)
+    if isinstance(metadata.get("switch"), dict) and metadata["switch"]:
+        # The engine flips items of any type that carry a switch: export it as stored.
+        return
+    for key in ("switch", "on_success_script", "on_failure_script"):
+        metadata.pop(key, None)
 
 
 # Metadata keys that only containers keep in an export.

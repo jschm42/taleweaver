@@ -355,6 +355,7 @@ tests = [
     "test_exit_edit.py",
     "test_exit_api_autocomplete_sync.py",
     "test_item_take_lock_edit.py",
+    "test_item_switch_config_kept.py",
     "test_item_type_change*.py",
     "test_script_editor_routes.py",
     "test_script_assist.py",
