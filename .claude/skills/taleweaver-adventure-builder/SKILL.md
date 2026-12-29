@@ -30,6 +30,7 @@ The target TaleWeaver server must be running, with credentials provided via envi
    Key manifest rules:
    - `"format": "TaleWeaver"` and `"version": "1.5.0"` **must** be the first two keys of the root JSON object.
    - Include `adventure`, `protagonist`, `sections`, `scenes`, `npcs`, `objects`, `exits`, `quests`, `awards`, `scripts`, and `init_script`.
+   - **Prefer hard rules over soft rules.** Give every sequence, quest and award a hard rule (`required_item_id`, `required_scene_id`, `required_defeated_npc_id`) or a `guard_expression`, and set both `completed_guard_expression` and `gameover_guard_expression`; without them the GM model decides. Replace a blueprint's `[Rule]` with a trigger script or choice dialog where one can express it, and use `soft_rules` only as a last resort. Details: section 2 of [taleweaver-adventure-concept-creator](../taleweaver-adventure-concept-creator/SKILL.md).
    - Respect sandbox limits in all scripts: no `_`-prefixed function names, max 8 options in `tw.dialog.choose(...)`, and valid `tw.*` calls only.
    - Provide rich `description` and `appearance` fields on scenes, protagonist, NPCs, and non-recipe objects so server-side visual generation produces coherent images.
 
