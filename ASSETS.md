@@ -14,8 +14,8 @@ This document provides transparency regarding the creation, licensing, and origi
 - **README Clips (`docs/screenshots/clips/`):**
   - Screen recordings of the running app, shortened, without sound. They show AI-generated artwork from the adventures *Sledge and Order* and *Test-Lab* (CC BY-NC 4.0).
 
-- **Trailer Picture (`docs/screenshots/trailer.jpg`):**
-  - Thumbnail of the [TaleWeaver trailer](https://youtu.be/S7-gSF_bVRM) with a play button added. It contains AI-generated artwork.
+- **Trailer Pictures (`docs/screenshots/trailer.jpg`, `docs/screenshots/taleclash-trailer.jpg`):**
+  - Thumbnails of the [TaleWeaver trailer](https://youtu.be/S7-gSF_bVRM) and the [TaleClash trailer](https://youtu.be/Q656uAwOaLs) with a play button added. They contain AI-generated artwork.
 
 - **Vector Graphics & SVGs:**
   - UI vector assets and stylistic illustrations created with assistance from [Recraft.ai](https://www.recraft.ai).
