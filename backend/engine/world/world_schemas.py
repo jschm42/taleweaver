@@ -215,7 +215,7 @@ class WorldExitSchema(WorldBaseSchema):
     )
     rule_to_unlock: Optional[str] = Field(
         default="",
-        description="A soft narrative rule for unlocking, e.g. 'Protagonist overpersuades NPC_1 to open the door'. Keep empty if no soft rule is required.",
+        description="Avoid: a narrative rule the GM judges. Prefer code_to_unlock, item_to_unlock or unlock_expression. Usually empty.",
     )
     on_open_exit_script: Optional[str] = Field(
         default="",
@@ -788,7 +788,7 @@ class SequenceSchema(WorldBaseSchema):
     )
     soft_rules: list[SoftRuleSchema] = Field(
         default_factory=list,
-        description="Narrative rules only active during this sequence: the GM judges the condition, the engine runs the script. Use [] if none.",
+        description="Last resort, usually []: narrative rules only active during this sequence. The GM judges the condition, the engine runs the script. Prefer script hooks, choice dialogs and guards.",
     )
     scripts: list[SequenceScriptSchema] = Field(
         default_factory=list,
@@ -1094,11 +1094,11 @@ class WorldManifesto(WorldBaseSchema):
     )
     completed_condition: Optional[str] = Field(
         default="",
-        description="Technical or narrative soft rule condition for winning the adventure.",
+        description="Describes how the adventure is won. completed_guard_expression decides.",
     )
     gameover_condition: Optional[str] = Field(
         default="",
-        description="Technical or narrative soft rule condition for losing the adventure.",
+        description="Describes how the adventure is lost. gameover_guard_expression decides.",
     )
     completed_guard_expression: Optional[str] = Field(
         default="",

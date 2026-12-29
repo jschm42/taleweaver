@@ -10,7 +10,10 @@ from typing import Any, Optional
 
 from backend.core import prompts
 from backend.engine.audio.elevenlabs_voices import VoiceOption, load_voice_catalog
-from backend.engine.world.world_scripting_prompt import build_scripts_requirement
+from backend.engine.world.world_scripting_prompt import (
+    build_decision_rules,
+    build_scripts_requirement,
+)
 
 _CONTAINER_LOCK_HINTS = (
     "- CONTAINER objects may be open or locked depending on story needs.\n"
@@ -22,7 +25,7 @@ _CONTAINER_LOCK_HINTS = (
     "  2. SPLIT CODES (FRAGMENTS): Break the code into 2 or 3 parts (e.g. 'First part: 45', 'Second part: 89' making '4589') and distribute them across different READABLE objects (e.g., sign, book, scroll) or scene details in different locations.\n"
     "  3. NPC COAXING / INTERROGATION: An NPC knows the code or a clue. The player must talk to them, negotiate, bribe, or help them to get the code or clue. Put this in the NPC's biography or give them a READABLE item in their inventory.\n"
     "- Explain the exact solution and clues for each container lock in the dedicated `walkthrough` of the sequence where the container/lock is located (inside `sequences`).\n"
-    "- CONTAINER LOCK INVARIANT (CRITICAL): The engine sets `metadata_json.locked` to true only when at least one of `code_to_unlock`, `item_to_unlock`, or `rule_to_unlock` is non-empty. Therefore: if the description says the container is locked, requires a code/key/password/combination, or otherwise cannot be opened freely, you MUST set exactly one of those three unlock fields — never describe a lock in prose without binding it to a deterministic unlock field. If the container is open and freely searchable, keep all three fields empty."
+    "- CONTAINER LOCK INVARIANT (CRITICAL): The engine sets `metadata_json.locked` to true only when at least one of `code_to_unlock`, `item_to_unlock`, or `rule_to_unlock`, or an `unlock_expression` guard, is non-empty. Prefer a code, an item or a guard; `rule_to_unlock` is judged by the Game Master. Therefore: if the description says the container is locked, requires a code/key/password/combination, or otherwise cannot be opened freely, you MUST set exactly one of those unlock fields — never describe a lock in prose without binding it to a deterministic unlock field. If the container is open and freely searchable, keep all of them empty."
 )
 
 
@@ -161,7 +164,7 @@ def _build_sequences_requirement(
             "  * `walkthrough`: the DEDICATED, step-by-step walkthrough and puzzle solutions specifically for this sequence! How the player overcomes this chapter's obstacles, finds keys/codes, interacts with NPCs, and reaches the sequence objective. All puzzle solutions and steps belong strictly here.\n"
             "  * `gm_brief`: secret Game Master notes for THIS chapter only: what is true now, hidden motives, the twist that may be revealed here. The Game Master only sees the active chapter's brief, so later twists go into later chapters' briefs.\n"
             "  * `end_condition`: technical or narrative condition to complete this sequence and unlock the next sequence (e.g. 'The player unlocks the iron gate with the brass key and enters the sewer tunnels')\n"
-            "  * DETERMINISTIC HARD RULES (optional completion triggers, populate where applicable for clear mechanical progression):\n"
+            "  * DETERMINISTIC HARD RULES (every sequence needs at least one of these or a `guard_expression`):\n"
             "    - `required_item_id`: ID of an existing item the protagonist must obtain to complete this sequence (e.g. 'BRASS_KEY'). Empty string if no item trigger.\n"
             "    - `required_scene_id`: ID of an existing scene the protagonist must enter to complete this sequence (e.g. 'SEWER_TUNNELS'). Empty string if no scene trigger.\n"
             "    - `required_defeated_npc_id`: ID of an existing NPC the protagonist must defeat to complete this sequence (e.g. 'GOBLIN_WARLORD'). Empty string if no NPC defeat trigger.\n"
@@ -189,7 +192,7 @@ def _build_sequences_requirement(
 
         seq_text += _creative_sequence_limit_text(min_sequences, max_sequences)
 
-        seq_text += "For every sequence, provide its dedicated `walkthrough`, `end_condition`, and applicable hard rules.\n"
+        seq_text += "For every sequence, provide its dedicated `walkthrough`, `end_condition`, and at least one hard rule or `guard_expression`.\n"
 
     seq_text += "\nUser-Provided Sequences:\n"
     for s in sequences:
@@ -223,6 +226,7 @@ def _build_sequences_requirement(
         "  * `required_item_id`: ID of item protagonist must obtain (or empty string)\n"
         "  * `required_scene_id`: ID of scene protagonist must enter (or empty string)\n"
         "  * `required_defeated_npc_id`: ID of NPC protagonist must defeat (or empty string)\n"
+        "  * `guard_expression`: deterministic guard; REQUIRED when none of the three hard rules above is set\n"
         "  * If the user provided hard rules above, you MUST preserve them and ensure the referenced IDs exist in your generated world entities/scenes.\n"
         "  * `exp_reward`: XP awarded upon sequence completion (e.g. 50, 100, 200)\n"
     )
@@ -600,6 +604,7 @@ def build_world_generation_prompts(
     user_prompt += _build_special_attack_requirement(can_damage_npcs, npcs_can_damage_protagonist)
     user_prompt += _build_talent_requirement()
     user_prompt += build_scripts_requirement(scripts_generation_enabled)
+    user_prompt += build_decision_rules(scripts_generation_enabled)
     user_prompt += _build_item_requirement(min_items, max_items)
     user_prompt += _build_switch_requirement(original_prompt)
     user_prompt += _build_sequences_requirement(

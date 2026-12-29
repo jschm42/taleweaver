@@ -164,7 +164,9 @@ Setting a `code`, `key_item`, `rule` or `guard` automatically makes the exit loc
 
 ### Layer 4: rules and scripts
 
-**Soft rules** turn a social solution into a real effect. The Game Master judges the condition; the engine runs the script:
+Prefer hard rules: a `guard`, a required item, a choice dialog or a hook such as `on_receive_item` is checked by code and cannot be missed or fired by mistake.
+
+**Soft rules** are the last resort for a social solution that none of these can express. The Game Master judges the condition, the engine runs the script. Always give them a `guard` and `max: 1`:
 
 ```text
 [Sequence: 2] The Saboteur

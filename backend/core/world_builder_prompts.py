@@ -53,6 +53,8 @@ of the allowlist below.
   `tw.dialog.tree`, together with the tree dict) must be defined in the `helpers_script`
   of a scene or a sequence; include that patch in the same proposal.
 - Only reference ids that exist in the context or are created in the same proposal.
+- Prefer hard rules (required ids, guards, choice dialogs, script hooks) over conditions the
+  Game Master has to judge. A sequence soft rule is a last resort and needs a guard.
 - Scripts and guards must never make the adventure unwinnable.
 
 """

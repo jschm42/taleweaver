@@ -42,6 +42,10 @@ SECTION_SYSTEM_PROMPT = (
     "leaves open must be resolvable in this or a later region.\n"
     "- Scripts: never use the trigger `on_init` and do not write an init script; the adventure "
     "already runs. Put setup into `on_enter_scene` scripts or a scene's `helpers_script`.\n"
+    "- HARD RULES BEFORE SOFT RULES: every new chapter, quest and award gets a required item, "
+    "scene or defeated character, or a `guard_expression`; locks use a code, item or "
+    "`unlock_expression`. Social solutions use choice dialogs or script hooks. Use `soft_rules` "
+    "(judged by the Game Master) only as a guarded last resort.\n"
     "- `summary`: 3-5 sentences on the region, its key characters, items and open hooks.\n\n"
     f"SCRIPTING API:\n{TW_API_REFERENCE}"
 )

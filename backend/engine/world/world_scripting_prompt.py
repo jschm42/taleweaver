@@ -345,9 +345,8 @@ _EXAMPLES = (
     "       tw.story.narrate('The insult is so brutal that the troll starts to cry.')\n"
     "16. Special attack unlock guard (protagonist special_actions entry with is_locked=true):\n"
     "   unlock_guard_expression = \"tw.vars.get('trained_with_master') == True\"\n"
-    "17. NPC hands over an item (sequence soft_rules entry: condition='Arthur flirts with Brenda', "
-    "max_triggers=1, script):\n"
-    "   if tw.npcs.give_to_player('BRENDA', 'BRENDA_KEY'):\\n"
+    "17. NPC hands over an item once convinced (inline on NPC BRENDA: on_receive_item_script):\n"
+    "   if 'LOVE_LETTER' in received_item_ids and tw.npcs.give_to_player('BRENDA', 'BRENDA_KEY'):\\n"
     "       tw.npcs.say('BRENDA', 'Fine, charmer. Take it before I change my mind.')\n"
     "18. Bomb choice dialog (handler in top-level init_script, dialog opened by the bomb's "
     "on_pickup_script):\n"
@@ -364,8 +363,8 @@ _EXAMPLES = (
     "   on_pickup_script:\n"
     "   tw.dialog.choose('The bomb starts ticking. What do you do?', "
     "['Cut the red wire', 'Cut the blue wire', 'Scream like a baby'], on_choice='on_bomb_wire')\n"
-    "19. Riddle conversation opened by a soft rule (sequence soft_rules entry: condition='The "
-    "player asks the sphinx to let them pass', max_triggers=1, script):\n"
+    "19. Riddle conversation opened by talking to the NPC (inline on NPC SPHINX: "
+    "on_interact_script):\n"
     "   tw.dialog.choose('What walks on four legs at dawn, two at noon, three at dusk?', "
     "['A man', 'A dog', 'A ghost'], on_choice='on_sphinx_riddle', speaker='The Sphinx', "
     "narrate=True)\n"
@@ -404,6 +403,40 @@ def _inline_trigger_lines() -> str:
     return "".join(lines)
 
 
+def build_decision_rules(scripts_generation_enabled: bool) -> str:
+    """Hard rules before soft rules: whatever decides progress is checked by code, not the GM."""
+    if scripts_generation_enabled:
+        social = (
+            "- SOCIAL SOLUTIONS (persuading, bribing, confronting): use tw.dialog.choose or "
+            "tw.dialog.tree opened by the NPC's on_interact_script, or on_receive_item_script for a "
+            "handed-over item. Let the script set a flag or unlock the way, and let the guard read "
+            "it. Every flag a guard reads must be set by some script.\n"
+        )
+    else:
+        social = (
+            "- Event scripts are off, so no flag or variable is ever set: guards may only read "
+            "items, scenes, defeated NPCs and switch states.\n"
+        )
+    return (
+        "\n\nDECISION RULES (HARD RULES BEFORE SOFT RULES):\n"
+        "Always prefer deterministic hard rules, checked by code, over conditions the Game Master "
+        "has to judge. The Game Master may miss a judged condition or accept it by mistake.\n"
+        "- EVERY sequence, quest and award needs a hard rule (`required_item_id`, "
+        "`required_scene_id`, `required_defeated_npc_id`) or a `guard_expression`. It must not "
+        "already be true when its chapter begins.\n"
+        "- WIN AND LOSS: always set `completed_guard_expression` and `gameover_guard_expression`. "
+        "The win guard becomes true only at the very end of the story. If only the protagonist's "
+        "death loses the game, use `tw.player.hp <= 0`; when 0 HP means respawn, use a story flag "
+        "instead.\n"
+        "- LOCKED exits and containers: use `code_to_unlock`, `item_to_unlock` or "
+        "`unlock_expression`; avoid `rule_to_unlock`.\n"
+        f"{social}"
+        "- Texts such as `end_condition`, a quest's goal, an award's `requirement`, "
+        "`completed_condition` and `gameover_condition` only describe what the hard rule checks.\n"
+        "- Values the user's blueprint fixes always win over these rules.\n"
+    )
+
+
 def build_scripts_requirement(scripts_generation_enabled: bool) -> str:
     """Return the scripting section appended to the world generation user prompt."""
     if not scripts_generation_enabled:
@@ -435,13 +468,14 @@ def build_scripts_requirement(scripts_generation_enabled: bool) -> str:
         "`condition` (a concrete, observable player action judged by the GM, e.g. 'The player bribes "
         "the guard'), `script` (tw code the engine runs when the GM reports the condition as "
         "fulfilled), optional `text`, optional `guard_expression` (deterministic precondition) and "
-        "optional `max_triggers` (use 1 for one-off rewards). Add soft rules where a chapter has "
-        "social or creative solutions (persuading, flirting, threatening, bargaining) that need a "
-        "deterministic effect. The GM never sees the script, so the condition must describe the "
-        "action, not its outcome. Use [] for sequences without such interactions.\n\n"
+        "optional `max_triggers` (use 1 for one-off rewards). Soft rules are a LAST RESORT (see "
+        "DECISION RULES): use [] unless no hook, dialog or guard can express the player's action, "
+        "or the user's blueprint defines the rule. Always set `guard_expression` and "
+        "`max_triggers`, never make a soft rule the only way forward, and describe the action in "
+        "the condition, not its outcome (the GM never sees the script).\n\n"
         "4) CHOICE DIALOGS: use tw.dialog.choose (see API below) for NPC conversations, riddles and "
-        "dilemmas where the player picks from fixed answers. Open the dialog from a script or a soft "
-        "rule script and define its `on_choice` handler function in the top-level `init_script` "
+        "dilemmas where the player picks from fixed answers. Open the dialog from a script, "
+        "e.g. the NPC's on_interact_script, and define its `on_choice` handler function in the top-level `init_script` "
         "or in the `helpers_script` of the scene or sequence the dialog belongs to. "
         "Every branch must keep the adventure winnable: a wrong answer may cost HP or reopen the "
         "dialog, but must not block the main path unless it is an intended game over.\n\n"
@@ -464,7 +498,6 @@ def build_scripts_requirement(scripts_generation_enabled: bool) -> str:
         "scene or chapter (e.g. crypt_open_lid, trial_score_answer) so they never clash. Use an "
         "empty string for scenes and sequences without helpers.\n\n"
         "RULES:\n"
-        "- NATURAL-LANGUAGE CONDITIONS VS. HARD RULES (MUTUAL EXCLUSIVITY): Use EITHER a natural-language condition (quest goal, award/win/loss condition text judged by the GM) OR deterministic hard rules / scripted guards on any given asset, but NOT both. If you set a guard_expression or hard rule on a sequence, quest, award, container, exit, or win/loss condition, keep its natural-language condition strictly descriptive. This does not restrict sequence `soft_rules`, which may carry their own guard_expression.\n"
         "- Only reference scene/exit/NPC/object/quest IDs that exist in this manifest.\n"
         "- Prefer `..._text` for pure flavour, `..._script` for mechanics (damage, items, locks, flags).\n"
         "- Keep inline scripts short (max ~10 lines); never use imports, file/network access or loops over huge ranges.\n"
