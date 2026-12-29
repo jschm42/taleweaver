@@ -33,7 +33,7 @@ spoken with the Game Master setup, as before. See [Two speech slots](specs/tts_s
 
 The key is optional, so local servers need nothing. TaleWeaver uses the same rule as the OpenAI-compatible LLM provider:
 
-1. the **OpenAI-Compatible Speech** key from the **Provider Vault**, if stored (or required by the key policy);
+1. the **OpenAI-Compatible Speech** key from the **API keys page**, if stored (or required by the key policy);
 2. otherwise, for `openrouter.ai` URLs, the **OpenRouter** key;
 3. otherwise no `Authorization` header.
 
