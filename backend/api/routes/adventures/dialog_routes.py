@@ -13,6 +13,7 @@ from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.engine.scripting.dialog import pending_dialog
 from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.turn.open_turn import is_retry
 from backend.models.user import User
 
 router = APIRouter(tags=["Gameplay"])
@@ -26,10 +27,17 @@ class DialogChoiceRequest(BaseModel):
     language: Optional[str] = None
 
 
-async def ensure_no_pending_dialog(db: AsyncSession, game_id: str, user: User) -> None:
-    """Rejects free-text turns while a choice dialog awaits the player's answer."""
+async def ensure_no_pending_dialog(
+    db: AsyncSession, game_id: str, user: User, message: str
+) -> None:
+    """Rejects free-text turns while a choice dialog awaits the player's answer.
+
+    A retry of a broken-off turn passes: its narration leads up to the dialog it opened.
+    """
     state = await AdventureLogic.resolve_session_state(db, game_id, user_id=user.id)
-    if state and pending_dialog(state.entity_states) is not None:
+    if not state or is_retry(state, message):
+        return
+    if pending_dialog(state.entity_states) is not None:
         raise HTTPException(status_code=409, detail=PENDING_DIALOG_DETAIL)
 
 

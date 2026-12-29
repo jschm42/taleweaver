@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncGenerator
+from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
+from backend.engine.turn.open_turn import mark_applying
+from backend.engine.turn.turn_transaction import release_turn_lock
 from backend.models.world_entity import WorldEntity
 
 if TYPE_CHECKING:
@@ -171,7 +174,22 @@ class CombatContextMixin:
 
     # --- Stream helpers -----------------------------------------------------------
 
+    async def _wait_ready(
+        self, combat: dict[str, Any] | None = None, next_turn: int | None = None
+    ) -> None:
+        """Call before a model answers: saves the fight and frees the database for others.
+
+        ``next_turn``: where the initiative order goes on, in case the turn breaks off meanwhile.
+        """
+        if combat is not None and next_turn is not None:
+            self._sync_combat_player_snapshot(combat)
+            saved = {**deepcopy(combat), "turn": "enemy", "turn_index": next_turn}
+            self._set_combat_state(saved)
+        await release_turn_lock(self.manager)
+
     async def _emit_combat_final(self, status_note: str | None = None) -> AsyncGenerator[str]:
+        if getattr(self.manager, "outcome_started", False):
+            mark_applying(self.state)
         await self.db.commit()
         combat_snap = combat_snapshot(self.state.entity_states if self.state else None)
         # Never send a zombie combat object that has no active phase.

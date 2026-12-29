@@ -73,3 +73,5 @@ never silently replaced by the server key.
 If a turn fails or no narration appears, check the portal banner first: it reports a missing
 API key or an unconfigured model. Rate limits, timeouts or provider errors show up as a
 system message in the chat; after fixing the cause, resend your action or retry the turn.
+A retry goes on where the turn stopped: results that already counted, such as lost health or
+used items, are not applied a second time.

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from backend.core.content_rules import adventure_content_rules
+from backend.engine.turn.turn_transaction import release_write_lock
 from backend.engine.world.dynamic_challenge_helper import (
     apply_cluster_key_and_climax_progression,
     apply_dynamic_scripts_and_locks,
@@ -274,6 +275,8 @@ async def _generate_new_scene_payload(
     effective_lang = language or adventure.language or "English"
     exit_label = world_exit.label or "Passage"
 
+    # Generation takes many model calls: nobody else's write may wait for it.
+    await release_write_lock(db, state)
     interlude_task = await start_interlude_task(
         dyn_cfg=dyn_cfg,
         emit_sse=emit_sse,

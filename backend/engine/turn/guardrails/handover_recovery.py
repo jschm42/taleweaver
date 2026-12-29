@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from backend.engine.rules.rule_engine import GameEvent, ItemHandover
 from backend.engine.turn.guardrails.removals import _find_carried
+from backend.engine.turn.turn_transaction import release_turn_lock
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +71,7 @@ class HandoverRecoveryMixin:
     ) -> list[ItemHandover]:
         try:
             llm, model = self._small_llm()  # type: ignore[attr-defined]
+            await release_turn_lock(self.manager)  # type: ignore[attr-defined]
             res = await llm.aexecute_complex_task(
                 system_prompt=HANDOVER_CHECK_SYSTEM_PROMPT,
                 user_prompt=_user_prompt(user_msg, draft, items, npcs),

@@ -35,6 +35,7 @@ from backend.engine.turn.post_turn_hooks import PostTurnHooks
 from backend.engine.turn.respawn_flow import end_or_respawn
 from backend.engine.turn.story_continuation import continuation_due
 from backend.engine.turn.turn_manager import GameTurnManager
+from backend.engine.turn.turn_transaction import release_turn_lock, reload_after_wait
 from backend.models.chat import ChatMessage
 from backend.models.world_entity import WorldEntity
 
@@ -214,6 +215,8 @@ class DialogChoiceResolver:
         }
         try:
             llm = GameMasterLLM(user, provider=provider, model_category="small")
+            # The choice is applied: save it, so the narration does not block other writes.
+            await release_turn_lock(self.manager)
             text = await llm.aexecute_simple_task(
                 system_prompt,
                 json.dumps(payload, ensure_ascii=False),
@@ -226,6 +229,7 @@ class DialogChoiceResolver:
         except Exception:
             logger.exception("[Dialog] Narration failed for session %s", self.manager.game_id)
             return ""
+        await reload_after_wait(self.manager)
         return str(text or "").strip()
 
     async def _scene_npc_personas(self) -> list[dict[str, str]]:

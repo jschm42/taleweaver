@@ -14,6 +14,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.engine.turn.open_turn import without_open_turn
 from backend.models.avatar import Avatar
 from backend.models.game_session import GameSession
 from backend.models.session_state import SessionState
@@ -92,7 +93,10 @@ async def _session_rows(db: AsyncSession, model: Any, session_id: str) -> list[A
 def dump_session(game_session: GameSession, state: SessionState, avatar: Avatar) -> dict[str, Any]:
     return {
         "avatar": _dump_fields(avatar, AVATAR_FIELDS),
-        "session_state": _dump_fields(state, STATE_FIELDS),
+        "session_state": {
+            **_dump_fields(state, STATE_FIELDS),
+            "entity_states": deepcopy(without_open_turn(state.entity_states)),
+        },
         "game_session": _dump_fields(game_session, SESSION_FIELDS),
     }
 

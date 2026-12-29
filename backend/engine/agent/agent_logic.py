@@ -46,6 +46,7 @@ from backend.engine.turn.turn_context_helpers import (
     resolve_sequence_guidance,
 )
 from backend.engine.turn.turn_llm_pipeline import TurnLlmContextBuilder
+from backend.engine.turn.turn_transaction import release_write_lock
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
@@ -533,6 +534,7 @@ class AgentService:
         gm_llm = GameMasterLLM(user=user, provider=provider, model_category="play_agent")
 
         try:
+            await release_write_lock(db)
             return await gm_llm.aexecute_complex_task(
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,

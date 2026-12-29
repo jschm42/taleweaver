@@ -170,6 +170,10 @@ class CombatBanterMixin:
         llm, model = llm_info
         system_prompt, user_prompt = await self._build_banter_prompts(combat, speaker, mood)
         operation = "combat.opening_banter" if mood == "opening" else "combat.banter"
+        # An opening line is spoken before the fight is saved for the first time.
+        await self._wait_ready(
+            combat, None if mood == "opening" else int(combat.get("turn_index") or 0)
+        )
         try:
             raw = await llm.aexecute_simple_task(
                 system_prompt,

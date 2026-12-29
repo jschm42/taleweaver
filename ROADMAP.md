@@ -21,7 +21,7 @@ flowchart TD
     D["Debug dialog<br/>independent"]
     F["Fallback provider<br/>independent"]
     I["Adventure integrity<br/>independent"]
-    L["SQLite write lock #276<br/>blocker"] --> M["Phase M: Multiplayer<br/>after release 1.0"]
+    M["Phase M: Multiplayer<br/>after release 1.0"]
 ```
 
 ## Phase T: Token budget and feature modules
@@ -189,9 +189,9 @@ Gate: C1 and C2 ship together; C3 follows once the basic chat is in use.
 | [#284](https://github.com/jschm42/taleweaver/issues/284) | M8: shared story, scripts, dialogs and endings |
 | [#285](https://github.com/jschm42/taleweaver/issues/285) | M9: adventure switch, validator, guide and test world |
 
-**Blocker:** [#276](https://github.com/jschm42/taleweaver/issues/276) (turns hold the write lock during LLM calls) must be done before any Phase M issue starts.
+The former blocker [#276](https://github.com/jschm42/taleweaver/issues/276) (turns held the write lock during LLM calls) is done.
 
-Gate: release 1.0 is out and #276 is closed.
+Gate: release 1.0 is out.
 
 ## Developer tools: in-game debug dialog
 
@@ -220,14 +220,6 @@ No milestone · independent, can start at any time. One issue with stages I1 to 
 | [#264](https://github.com/jschm42/taleweaver/issues/264) | Hashes for library adventures, stored in `taleweaver-adventures`, so manipulated adventures are hidden and rejected on install |
 
 I1 and I2 also change the `taleweaver-adventures` repository (index hashes, `trust/registry.json`, CI checks).
-
-## Reliability: write lock during turns
-
-No milestone · **blocks Phase M**, can start before 1.0. Effort M.
-
-| Issue | Feature |
-| --- | --- |
-| [#276](https://github.com/jschm42/taleweaver/issues/276) | Turns hold the SQLite write lock during LLM calls, which blocks other players' writes |
 
 ## For every phase
 

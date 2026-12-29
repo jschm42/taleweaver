@@ -11,6 +11,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from backend.core import prompts
 from backend.core.llm_router import GameMasterLLM
 from backend.engine.interaction.exit_access_flow import closed_exits
+from backend.engine.turn.turn_transaction import release_turn_lock
 from backend.models.chat import ChatMessage
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 
@@ -252,6 +253,7 @@ class TurnSuggestionsManager:
                     :PROMPT_SUGGESTION_MAX_LAST_RESPONSE_CHARS
                 ],
             )
+            await release_turn_lock(self.manager)
             raw = await llm.aexecute_simple_task(
                 prompts.PROMPT_SUGGESTION_SYSTEM_PROMPT,
                 user_prompt,

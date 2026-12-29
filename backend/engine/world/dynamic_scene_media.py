@@ -36,6 +36,7 @@ from backend.engine.turn.script_image import (
     _style_instruction,
     _tier_options,
 )
+from backend.engine.turn.turn_transaction import release_write_lock
 from backend.engine.world.dynamic_required_entities import npcs_to_persist, objects_to_persist
 from backend.engine.world.dynamic_scene_schemas import DynamicGeneratedScenePayload
 from backend.models.adventure_template import AdventureTemplate
@@ -417,6 +418,7 @@ async def prepare_scene_audio_and_visuals(
         task = asyncio.create_task(visuals_coro)
         return inherited_scene_image(dyn_cfg, origin_scene), {}, {}, scene_audio_track_id, task
 
+    await release_write_lock(db, state)
     scene_image, npc_images, object_images = await visuals_coro
     return scene_image, npc_images, object_images, scene_audio_track_id, None
 
@@ -489,6 +491,9 @@ async def drain_pending_dynamic_visuals(
     """Apply completed (or all) background dynamic visual tasks onto session DB rows."""
     if not pending_list:
         return False
+    if not only_done:
+        # Wait before the first image is applied: an open write would block everybody else.
+        await asyncio.wait([entry.task for entry in pending_list])
     applied_any = False
     remaining: list[PendingDynamicVisuals] = []
     for entry in list(pending_list):

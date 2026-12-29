@@ -16,7 +16,8 @@ from backend.engine.sessions.audio_snapshot import build_audio_snapshot
 from backend.engine.world.dynamic_scene_media import drain_pending_dynamic_visuals
 
 
-def _user_safe_error(exc: Exception) -> str:
+def user_safe_error(exc: Exception) -> str:
+    """The turn error text the player sees."""
     # Lazy import: turn_manager imports the turn managers that call this module.
     from backend.engine.turn.turn_manager import (
         _friendly_llm_error_message,
@@ -47,7 +48,7 @@ async def narrate_arrival(
         async for chunk in interactions._run_llm_cycle(narration_prompt, False, language=language):
             yield chunk
     except Exception as exc:
-        yield f"event: error\ndata: {json.dumps({'detail': _user_safe_error(exc)})}\n\n"
+        yield f"event: error\ndata: {json.dumps({'detail': user_safe_error(exc)})}\n\n"
     finally:
         manager.arrival_narration = False
         pending_visuals = getattr(manager, "pending_dynamic_visuals", None)
