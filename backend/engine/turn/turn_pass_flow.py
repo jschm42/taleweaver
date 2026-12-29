@@ -15,6 +15,7 @@ from typing import Any
 
 from backend.engine.rules.rule_engine import GameEvent, GameOverException
 from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.turn.open_turn import mark_applying
 from backend.engine.turn.respawn_flow import end_or_respawn
 from backend.engine.turn.status_effect_flow import process_turn_boundary_status_effects
 
@@ -58,6 +59,8 @@ async def run_guardrail_chain(
     outcomes are regular events, not violations.
     """
     active_sequence = AdventureLogic.resolve_active_sequence(manager.adventure, manager.state)
+    if getattr(game_event, "triggered_soft_rule_ids", None):
+        mark_applying(manager.state)
     for message in await manager.guardrails._enforce_soft_rules(game_event, active_sequence):
         yield sse_system(message)
     await manager.guardrails._block_script_only_reveals(game_event)
@@ -78,10 +81,13 @@ async def run_guardrail_chain(
             await manager._save_chat_message("system", message)
             yield sse_system(message)
 
+    await manager.store_held_messages()
     await manager._enforce_quest_and_award_guardrails(game_event)
     rule_violations.extend(
         await manager._enforce_win_and_loss_guardrails(game_event, script_context=script_ctx)
     )
+    # From here on the outcome gets saved: a retry of this turn must not judge it again.
+    mark_applying(manager.state)
     for system_message in await manager._apply_game_event(game_event):
         yield sse_role_message(system_message)
 

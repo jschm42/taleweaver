@@ -17,6 +17,7 @@ from backend.engine.rules.reveal_policy import entity_is_script_only
 from backend.engine.rules.rule_engine import GameEvent
 from backend.engine.turn.guardrails.base import item_id_upper
 from backend.engine.turn.guardrails.npc_reveal import NpcRevealGuardMixin
+from backend.engine.turn.turn_transaction import release_turn_lock
 from backend.models.world_entity import WorldEntity
 
 logger = logging.getLogger(__name__)
@@ -129,6 +130,7 @@ class RevealGuardMixin(NpcRevealGuardMixin):
         )
         try:
             llm, model = self._small_llm()
+            await release_turn_lock(self.manager)
             res = await llm.aexecute_complex_task(
                 system_prompt=HIDDEN_ENTITY_DISCOVERY_SYSTEM_PROMPT,
                 user_prompt=(

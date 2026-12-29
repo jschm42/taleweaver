@@ -25,6 +25,7 @@ from backend.engine.rules.rule_engine import (
 )
 from backend.engine.sessions.adventure_ending import save_ending_card
 from backend.engine.turn.combat.loot import drop_combat_state
+from backend.engine.turn.turn_transaction import release_turn_lock
 
 if TYPE_CHECKING:
     from backend.engine.turn.turn_manager import GameTurnManager
@@ -111,6 +112,7 @@ class TurnAdventureGenManager:
             llm = GameMasterLLM(
                 self.manager.user, provider=small_model_provider, model_category="small"
             )
+            await release_turn_lock(self.manager)
             raw = await llm.aexecute_simple_task(
                 system_prompt,
                 text,
@@ -437,6 +439,8 @@ class TurnAdventureGenManager:
         async def _post_generation_system_message(status: str) -> None:
             msg = f"SYSTEM: Adventure Generator: {status}"
             await self.manager._emit_system_message(msg, stream_callback=stream_callback)
+            # Each step of the generation waits for a model.
+            await release_turn_lock(self.manager)
 
         try:
             await _post_generation_system_message(f"Preparing generation for '{request.title}'...")
@@ -563,6 +567,7 @@ class TurnAdventureGenManager:
             llm = GameMasterLLM(
                 self.manager.user, provider=model_provider, model_category="complex"
             )
+            await release_turn_lock(self.manager)
             stream = await llm.stream_simple_task(system_prompt, user_prompt, model_name)
             content = ""
             async for chunk in stream:

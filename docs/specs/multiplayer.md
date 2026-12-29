@@ -1,6 +1,6 @@
 # Multiplayer (Phase M)
 
-Status: draft concept, not implemented. Starts after release 1.0. Issues [#277](https://github.com/jschm42/taleweaver/issues/277) to [#285](https://github.com/jschm42/taleweaver/issues/285), blocked by [#276](https://github.com/jschm42/taleweaver/issues/276).
+Status: draft concept, not implemented. Starts after release 1.0. Issues [#277](https://github.com/jschm42/taleweaver/issues/277) to [#285](https://github.com/jschm42/taleweaver/issues/285). The blocker [#276](https://github.com/jschm42/taleweaver/issues/276) is done.
 
 Two to four players on the same server share one adventure world. Every player has an own hero and moves freely. Heroes in the same scene see the same story. Members of a group who stand in the same scene fight together.
 
@@ -13,7 +13,7 @@ Not part of this: player versus player, play across servers, public matchmaking.
 - Nothing prevents two turns of the same session from running at the same time.
 - Only the request that sends a message receives its stream. There is no push channel.
 - A fight has one `PLAYER` and at most one companion (`combat["party"]`).
-- A turn holds the SQLite write lock from the player message until after Pass 2 (#276).
+- A turn is saved in steps and holds no SQLite write lock while a model answers (#276, done; see [turn_transactions.md](turn_transactions.md)).
 - Docker starts two server processes by default (`WEB_CONCURRENCY`), so locks and events cannot live in memory.
 
 ## 2. Decisions
@@ -125,7 +125,7 @@ Chat messages carry an author and an audience: the members present when they wer
 
 | Step | Issue | Effort | Needs |
 | --- | --- | --- | --- |
-| Blocker: no write lock during LLM calls | [#276](https://github.com/jschm42/taleweaver/issues/276) | M | - |
+| Blocker (done): no write lock during LLM calls | [#276](https://github.com/jschm42/taleweaver/issues/276) | M | - |
 | M1 World and player state | [#277](https://github.com/jschm42/taleweaver/issues/277) | L | #276 |
 | M2 Open, invite, join | [#278](https://github.com/jschm42/taleweaver/issues/278) | M | M1 |
 | M3 Live updates and presence | [#279](https://github.com/jschm42/taleweaver/issues/279) | M | M1 |

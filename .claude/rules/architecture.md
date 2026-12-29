@@ -125,6 +125,11 @@ graph TD
 * **Enforcement**: This forces the creative model to narrate failure accurately rather than hallucinating success.
 * **Skipped narration**: `tw.story.skip_narration()` records `ScriptChangeset.skip_narration`; every changeset applier stores it in `entity_states["__skip_narration__"]`, and the next Pass 2 takes it once (`engine/scripting/narration_skip.py`): no LLM call, no assistant message, no TTS. Script messages, `on_narration_done` and the clock tick still run.
 
+### Short Transactions & Retry
+* SQLite has one writer, so **no write transaction stays open while a turn waits for a model or an image** (spec `docs/specs/turn_transactions.md`, `tests/test_turn_write_lock.py`). Every such call is preceded by `turn_transaction.release_turn_lock(manager)` (or `release_write_lock(db, state)` where only the session is known); new LLM calls inside a turn must do the same. After Pass 1, Pass 2, a dialog narration and a Play-Agent decision, `reload_after_wait` reads session state and avatar again, so changes other requests made meanwhile are not overwritten.
+* `entity_states["__open_turn__"]` (`open_turn.py`) records how far the turn got: `received` → `applying` → `narrating`; removed with the completing commit and never part of a save state. The same message again (`turn_resume.resume_turn`) continues there: before the outcome in full, afterwards narration only, so mechanics and scripts never run twice. Any other message keeps the outcome, or takes an unjudged message back.
+* Between Pass 1 and applying the outcome, `_save_chat_message` holds messages in memory (`hold_messages` / `store_held_messages`). What runs between Pass 1.5 and Pass 2 lives in `turn_settlement.py`, the per-turn narration prompt in `narration_turn_context.py`.
+
 ### Post-Message: Persistence & Checkpoints
 * Updates committed to SQLite `SessionState`.
 * Checkpoints are full save states (`engine/sessions/session_snapshot.py`: avatar, session state, session world rows). `TurnCheckpoints` (`turn_checkpoints.py`) writes them at the end of every turn when the scene or active sequence changed (`SCENE_CHANGE`, `SEQUENCE_CHANGE`), plus queued milestones (`QUEST_UPDATE`, `AWARD_GRANTED`) and `/save` (`MANUAL_SAVE`). `tw.save()` (`SCRIPT_SAVE`) is written immediately by both script apply paths. 5 automatic checkpoints and 10 saves are kept per session.

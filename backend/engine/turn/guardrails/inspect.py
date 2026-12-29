@@ -12,6 +12,7 @@ from typing import Any
 
 from backend.core.prompts import INSPECT_SEARCH_INTENT_GUARD_SYSTEM_PROMPT
 from backend.engine.turn.guardrails.base import entity_view
+from backend.engine.turn.turn_transaction import release_turn_lock
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,7 @@ class InspectGuardMixin:
 
         try:
             llm, model = self._small_llm()
+            await release_turn_lock(self.manager)
             raw_intent = await llm.aexecute_simple_task(
                 INSPECT_SEARCH_INTENT_GUARD_SYSTEM_PROMPT,
                 text,

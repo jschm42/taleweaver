@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from backend.core.prompts import KEY_ITEM_REFERENCE_SYSTEM_PROMPT
 from backend.engine.rules.rule_engine import GameEvent
+from backend.engine.turn.turn_transaction import release_turn_lock
 from backend.models.world_entity import WorldEntity
 
 logger = logging.getLogger(__name__)
@@ -163,6 +164,7 @@ class ItemIntegrityMixin:
         """Asks the small model whether a synonym or translation of the item is used."""
         try:
             llm, model = self._small_llm()
+            await release_turn_lock(self.manager)
             res = await llm.aexecute_complex_task(
                 system_prompt=KEY_ITEM_REFERENCE_SYSTEM_PROMPT,
                 user_prompt=(

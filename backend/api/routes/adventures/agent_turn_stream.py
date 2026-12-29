@@ -34,6 +34,7 @@ from backend.engine.agent.agent_travel import next_travel_step
 from backend.engine.scripting.dialog import pending_dialog
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.turn.turn_manager import GameTurnManager
+from backend.engine.turn.turn_transaction import reload_after_wait
 from backend.models.chat import ChatMessage
 from backend.models.user import User
 
@@ -76,6 +77,7 @@ async def _decide(db, game_id: str, current_user: User, manager: GameTurnManager
         decision = await AgentService.get_decision(
             db, game_id, current_user, manager.state, manager.avatar, manager.adventure, manager
         )
+        await reload_after_wait(manager)
     except asyncio.CancelledError:
         logger.info("Agent turn stream cancelled during LLM decision call.")
         await db.rollback()

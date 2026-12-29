@@ -76,6 +76,7 @@ class CombatNarrationMixin:
 
         yield f"event: status\ndata: {json.dumps({'content': 'Game Master reflects on the battle outcome...'})}\n\n"
         response_text = ""
+        await self._wait_ready()
         stream = await llm.stream_simple_task(prompt, user_prompt, model, phase="narration")
         async for chunk in stream:
             delta = chunk.choices[0].delta.content or ""
@@ -133,6 +134,7 @@ class CombatNarrationMixin:
             player_hp=player_hp,
             player_max_hp=int(player.get("max_hp") or self.avatar.max_hp or max(player_hp, 1)),
         )
+        await self._wait_ready(combat, int(combat.get("turn_index") or 0) + 1)
         try:
             raw = await llm.aexecute_simple_task(
                 system_prompt,

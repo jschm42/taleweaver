@@ -35,6 +35,7 @@ from backend.engine.scripting.dialog import pending_dialog
 from backend.engine.time.adapter import format_duration_ticks
 from backend.engine.turn.game_clock_flow import next_time_event, run_due_time_events
 from backend.engine.turn.npc_routine_flow import forget_routine_scene
+from backend.engine.turn.open_turn import close_open_turn
 from backend.engine.turn.respawn_flow import end_or_respawn
 from backend.engine.turn.turn_pass_flow import sse_role_message
 
@@ -160,6 +161,8 @@ async def _narrate(manager: Any, prompt: str, language: str | None) -> AsyncGene
             yield chunk
     except Exception:
         logger.exception("[Rest] The narration after a rest failed")
+        # The rest itself is over: the same command later is a new rest, not a retry.
+        close_open_turn(manager.state)
         yield await _system(manager, NOT_NARRATED)
         await manager.db.commit()
         yield await manager._command_final_event()

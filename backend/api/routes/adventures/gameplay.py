@@ -249,7 +249,7 @@ async def post_chat_message(
 ):
     """Processes a user message and returns a streaming response."""
     ensure_turn_providers_available(current_user)
-    await ensure_no_pending_dialog(db, game_id, current_user)
+    await ensure_no_pending_dialog(db, game_id, current_user, payload.content)
     try:
         manager = GameTurnManager(db, game_id, current_user)
         turn_id = uuid4().hex

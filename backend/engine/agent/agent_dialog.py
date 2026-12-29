@@ -23,6 +23,7 @@ from backend.engine.agent.agent_logic import (
 )
 from backend.engine.agent.agent_memory import apply_memory_updates, format_memories
 from backend.engine.scripting.dialog_tree import chosen_response, is_tree
+from backend.engine.turn.turn_transaction import release_turn_lock, reload_after_wait
 from backend.models.chat import ChatMessage
 
 logger = logging.getLogger(__name__)
@@ -129,6 +130,7 @@ async def _ask_model(
     model = llm_settings.get("play_agent_model") or llm_settings.get("small_model") or "gpt-4o-mini"
     try:
         llm = GameMasterLLM(user=manager.user, provider=provider, model_category="play_agent")
+        await release_turn_lock(manager)
         return await llm.aexecute_complex_task(
             system_prompt=system_prompt,
             user_prompt=user_prompt,
@@ -177,6 +179,7 @@ async def decide_dialog_option(manager: Any, dialog: dict[str, Any]) -> tuple[st
             return "Monkey mode: leaving the dialog after exploring.", exit_opt
         return "Monkey mode: picking a random answer.", secrets.choice(options)
     decision = await _ask_model(manager, dialog, agent_state)
+    await reload_after_wait(manager)
     if decision is not None and getattr(decision, "remember", None):
         apply_memory_updates(manager.state, decision.remember, [])
     if decision is None or not 1 <= decision.option_number <= len(options):

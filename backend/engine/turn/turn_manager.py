@@ -16,6 +16,19 @@ from sqlalchemy.orm.attributes import flag_modified
 from backend.engine.sessions.scene_images import load_scene_image_picker
 from backend.engine.cutscenes.snapshot import cutscene_snapshot
 from backend.engine.turn.player_unlock_port import unlock_like_player
+from backend.engine.turn.narration_turn_context import build_turn_context
+from backend.engine.turn.open_turn import (
+    begin_open_turn,
+    close_open_turn,
+    mark_applying,
+    settle_open_turn,
+    store_outcome,
+    stored_event,
+)
+from backend.engine.turn.turn_resume import resume_turn
+from backend.engine.turn.turn_settlement import settle_logic_pass
+from backend.engine.turn.turn_transaction import release_turn_lock, reload_after_wait
+from backend.models.base import utc_now
 from backend.engine.interaction.section_triggers import run_section_change_scripts
 from backend.engine.turn.listen_mode_command import (
     handle_listen_mode_command,
@@ -23,9 +36,6 @@ from backend.engine.turn.listen_mode_command import (
 )
 from backend.engine.conversations.npc_conversation_flow import (
     LISTEN_PLAYER_ACTION,
-    conversation_reminder,
-    plan_conversation_beat,
-    spread_session_gossip,
 )
 from backend.engine.agent.agent_commands import (
     AGENT_CONSOLE_COMMANDS,
@@ -37,7 +47,6 @@ from backend.engine.turn.status_effect_flow import apply_script_status_changeset
 from backend.engine.turn.after_narration import run_after_narration
 from backend.engine.turn.fast_travel import handle_fast_travel, is_fast_travel_command
 from backend.engine.turn.game_clock_flow import tick_after_narration
-from backend.engine.turn.npc_routine_flow import prepare_routines
 from backend.engine.turn.rest_flow import handle_rest, is_rest_command
 from backend.engine.turn.gm_context import region_scenes
 from backend.engine.turn.history_compression_window import messages_to_compress
@@ -49,7 +58,6 @@ from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.interaction.npc_give import typed_give_command
 from backend.engine.turn.talent_use import resolve_talent_request, stream_talent_turn
 from backend.engine.turn.silent_protagonist import (
-    silent_protagonist_reminder,
     silent_protagonist_rule,
 )
 from backend.engine.turn.script_image import make_script_image_generator
@@ -59,14 +67,12 @@ from backend.core.content_rules import adventure_content_rules
 from backend.core.narration_budget import log_narration_budget
 from backend.core.narration_styles import (
     narration_max_tokens,
-    narration_style_reminder,
 )
 from backend.engine.turn.prompt_token_budget import (
     join_parts,
     mechanics_system_parts,
     narration_system_parts,
 )
-from backend.core.voice_tags import vocal_tag_reminder
 from backend.engine.characters.hero_profile import script_avatar_data
 from backend.engine.cutscenes.queue import apply_cutscene_ops, queue_cutscene
 from backend.engine.rules.fast_travel import TRAVEL_KEY, apply_travel_ops
@@ -82,17 +88,12 @@ from backend.engine.turn.turn_helpers import (
 )
 from backend.engine.turn.turn_llm_pipeline import TurnLlmContextBuilder
 from backend.engine.turn.turn_pass_flow import (
-    advance_in_game_turn,
-    crossed_turn_boundary,
     run_guardrail_chain,
     sse_role_message,
     turn_anchor,
 )
 from backend.engine.turn.turn_prompt_layout import (
-    build_exit_description_task,
     build_narration_messages,
-    build_narration_turn_block,
-    build_outcome_json,
     build_pass1_user_prompt,
 )
 from backend.core import prompts
@@ -136,14 +137,6 @@ from backend.engine.rules.rule_engine import (
 )
 from backend.engine.scripting import GameContext, ScriptChangeset, ScriptRunner, ScriptMessage
 from backend.engine.turn.award_granting import grant_awards
-from backend.engine.turn.dialog_narration import open_choice_reminder
-from backend.engine.interaction.handover_flow import (
-    apply_item_handovers,
-    handover_recipients,
-)
-from backend.engine.turn.interaction_hooks import fire_interact_triggers
-from backend.engine.turn.out_of_turn_progress import apply_out_of_turn_progress
-from backend.engine.interaction.interaction_targets import interacted_entity_ids
 from backend.engine.rules.sequence_scripts import sequence_scripts
 from backend.engine.sessions.audio_snapshot import build_audio_snapshot
 from backend.engine.world.dynamic_scene_media import (
@@ -161,9 +154,7 @@ from backend.engine.rules.game_clock import apply_changeset_clock, clock_view
 from backend.engine.interaction.script_item_apply import insert_cloned_entities
 from backend.engine.scripting.dialog import store_pending_dialog
 from backend.engine.scripting.gm_directions import (
-    format_gm_directions,
     store_gm_directions,
-    take_gm_directions,
 )
 from backend.engine.scripting.npc_persona import apply_persona
 from backend.engine.scripting.scene_helpers import runner_for_manifest
@@ -440,6 +431,13 @@ class GameTurnManager:
         self.travel_events_pending = False
         # True while a rest is narrated: the clock already moved, the GM adds no time.
         self.clock_settled = False
+        # What the player sent and the chat message it was saved as (see open_turn).
+        self.turn_input = ""
+        self.player_message_id: str | None = None
+        # True once Pass 1 judged the message: what is written now belongs to its outcome.
+        self.outcome_started = False
+        # Messages of the rule check, held back until the outcome is applied (None = save at once).
+        self._held_messages: list[ChatMessage] | None = None
 
     def _queue_checkpoint(
         self, reason: str, *, scene_label: str | None = None, label: str | None = None
@@ -497,6 +495,8 @@ class GameTurnManager:
         if changed:
             self.state.entity_states = states
             flag_modified(self.state, "entity_states")
+            if self.outcome_started:
+                mark_applying(self.state)
             try:
                 await self.db.commit()
             except Exception:
@@ -531,17 +531,38 @@ class GameTurnManager:
         Returns the created ChatMessage instance.
         """
         cm = ChatMessage(session_id=self.state.session_id, role=role, content=content, is_raw=raw)
+        if self._held_messages is not None:
+            cm.created_at = utc_now()
+            self._held_messages.append(cm)
+            return cm
+        return await self._store_chat_message(cm)
+
+    async def _store_chat_message(self, cm: ChatMessage) -> ChatMessage:
         self.db.add(cm)
         try:
             await self.db.flush()
         except Exception:
             logger.exception("Failed to flush ChatMessage to DB")
+        if cm.role == "user":
+            self.player_message_id = str(cm.id) if cm.id else None
         # Attempt to unhide any referenced entities inside the message text
         try:
-            await self._unhide_entities_in_text(content)
+            await self._unhide_entities_in_text(cm.content)
         except Exception:
             logger.exception("Failed to unhide entities for message")
         return cm
+
+    def hold_messages(self) -> None:
+        """Keeps the messages of the rule check in memory.
+
+        The guardrails still ask small models; an open message would hold the write lock.
+        """
+        self._held_messages = []
+
+    async def store_held_messages(self) -> None:
+        held, self._held_messages = self._held_messages or [], None
+        for message in held:
+            await self._store_chat_message(message)
 
     async def _build_narration_messages(
         self, narration_prompt: str, user_msg: str, turn_context: str = ""
@@ -932,6 +953,14 @@ class GameTurnManager:
         self._turn_anchor = turn_anchor(self.state)
         self.checkpoints.start_turn(self.state)
         user_msg = message.strip()
+        self.turn_input = user_msg
+        self.player_message_id = None
+        open_turn = await settle_open_turn(self, user_msg)
+        if open_turn:
+            # The player's retry of a turn that broke off: go on where it stopped.
+            async for chunk in resume_turn(self, open_turn, language):
+                yield chunk
+            return
         # The opening prologue (empty input) is no player action and does not move the clock.
         self.clock_tick_pending = bool(user_msg)
         actual_user_input = user_msg
@@ -1342,16 +1371,24 @@ class GameTurnManager:
         auto_visualize: bool,
         language: str | None = None,
         narration_only: bool = False,
+        resumed: dict[str, Any] | None = None,
     ) -> AsyncGenerator[str]:
         """Runs Pass 1 (mechanics/progression), Pass 1.5 (guardrails), and Pass 2 (narration).
 
         `narration_only` skips Pass 1 for pure reaction narrations that must not change state.
+        `resumed` is the open-turn marker of a broken-off turn whose outcome is already saved:
+        only Pass 2 and what follows it run.
         """
         _ = auto_visualize
         cycle_start = time.perf_counter()
         scene_id_before_turn = self.state.current_scene_id
         if self._turn_anchor is None:
             self._turn_anchor = turn_anchor(self.state)
+        self.outcome_started = False
+        self._held_messages = None
+        narration_only = narration_only or resumed is not None
+        if resumed is None:
+            begin_open_turn(self, user_msg, narration_only)
         ctx = await self._llm_context_builder.build_context(user_msg=user_msg, language=language)
         history = ctx.history
         entities = ctx.entities
@@ -1462,6 +1499,7 @@ class GameTurnManager:
             logger.debug(
                 f"[Turn {self.game_id}] [Pass 1] Calling small model: {small_model} via {small_model_provider}"
             )
+            await release_turn_lock(self)
             try:
                 mechanics_intent = await llm.aexecute_complex_task(
                     mechanics_prompt,
@@ -1496,6 +1534,10 @@ class GameTurnManager:
             logger.debug(
                 f"[Turn {self.game_id}] [Pass 1] Mechanics analysis took {pass1_duration:.4f}s"
             )
+
+            await reload_after_wait(self)
+            self.outcome_started = True
+            self.hold_messages()
 
             # Auto-trigger turn-based combat dialog when mechanics detect combat start.
             await self._auto_trigger_combat_from_gm(game_event)
@@ -1702,6 +1744,7 @@ class GameTurnManager:
                 + prompts.GM_ADVENTURE_GENERATOR_TOOL_INTENT_SUFFIX
                 + tool_context_block
             )
+            await release_turn_lock(self)
             try:
                 generator_intent_start = time.perf_counter()
                 game_event = await llm.aexecute_complex_task(
@@ -1797,6 +1840,7 @@ class GameTurnManager:
             )
 
             progression_start = time.perf_counter()
+            await release_turn_lock(self)
             try:
                 progression_intent = await llm.aexecute_complex_task(
                     prompts.GM_CHAT_PROGRESSION_RULES_PROMPT,
@@ -1812,6 +1856,10 @@ class GameTurnManager:
                     yield f"event: error\ndata: {json.dumps({'detail': user_safe_error})}\n\n"
                     return
                 raise
+
+            await reload_after_wait(self)
+            self.outcome_started = True
+            self.hold_messages()
 
             # Guardrail: avoid accidental teleports from hypothetical/planned statements.
             if progression_intent.new_scene_id:
@@ -1877,6 +1925,7 @@ class GameTurnManager:
             except GameOverError as goe:
                 await end_or_respawn(self, goe, game_event)
 
+        self.outcome_started = True
         if engine_resolved:
             game_event = GameEvent()
             async for engine_message in apply_engine_event(
@@ -1884,81 +1933,16 @@ class GameTurnManager:
             ):
                 yield engine_message
 
-        # Item handovers Pass 1 reported (given_items): move the items, fire receive triggers.
-        # Before the interaction triggers: the handover is the interaction with the recipient,
-        # so its receive trigger (e.g. a choice dialog) is not pre-empted by on_interact.
-        try:
-            async for handover_event in apply_item_handovers(self, game_event):
-                yield handover_event
-        except GameOverError as goe:
-            await end_or_respawn(self, goe, game_event)
-
-        # Entity interactions: scripted and inline on_interact triggers. Runs in every rule
-        # mode; without the mechanics pass only entities named in the message count. An
-        # arrival or opening narration only describes the scene: the player touched nothing.
-        interacted_ids: list[str] = []
-        try:
-            interacted_ids = (
-                []
-                if self.arrival_narration
-                else await interacted_entity_ids(
-                    self.db,
-                    self.state,
-                    user_msg,
-                    [ue.entity_id for ue in getattr(game_event, "updated_entities", None) or []],
-                )
-            )
-            recipients = handover_recipients(game_event)
-            interacted_ids = [i for i in interacted_ids if str(i).upper() not in recipients]
-            for entity_id in interacted_ids:
-                sys_msgs, rejected = await fire_interact_triggers(
-                    self, script_runner, entity_id, game_event
-                )
-                rule_violations.extend(rejected)
-                for sm in sys_msgs:
-                    yield sse_role_message(sm)
-        except GameOverError as goe:
-            await end_or_respawn(self, goe, game_event)
-
-        # Logic-pass completion scripts (on_logic_pass_done)
-        if script_runner.scripts:
-            try:
-                script_ctx = await self._build_script_context()
-                cs_logic = script_runner.run_trigger("on_logic_pass_done", script_ctx)
-                if cs_logic.has_changes:
-                    rule_violations.extend(cs_logic.rejected_actions)
-                    sys_msgs = await self._apply_script_changeset(cs_logic, game_event)
-                    for sm in sys_msgs:
-                        yield sse_role_message(sm)
-            except GameOverError as goe:
-                await end_or_respawn(self, goe, game_event)
-
-        # The scripts above ran after the logic pass evaluated quests, awards and sequences;
-        # re-check so what they changed (e.g. a console setting a quest variable) counts now.
-        try:
-            progress_msgs, _status = await apply_out_of_turn_progress(self)
-            for pm in progress_msgs:
-                yield sse_role_message(pm)
-        except GameOverError as goe:
-            await end_or_respawn(self, goe, game_event)
-
-        # In-game turn: only a scene or sequence change advances time, ticks, and turn scripts.
-        turn_advanced = crossed_turn_boundary(self.state, self._turn_anchor)
-        if turn_advanced:
-            async for turn_event in advance_in_game_turn(self, script_runner, game_event):
-                yield turn_event
-            self._turn_anchor = turn_anchor(self.state)
-            await spread_session_gossip(self)
-
-        # Daily routines: who comes, who has to go, and everyone elsewhere is in place.
-        routine_notes = await prepare_routines(self, interacted_ids)
-
-        # NPC conversations: whether present NPCs talk with each other in this narration.
-        try:
-            async for beat_event in plan_conversation_beat(self, interacted_ids):
-                yield beat_event
-        except GameOverError as goe:
-            await end_or_respawn(self, goe, game_event)
+        # A rule check that ended early (e.g. game over) still shows its messages.
+        await self.store_held_messages()
+        routine_notes: list[str] = []
+        if resumed is None:
+            async for settle_event in settle_logic_pass(
+                self, script_runner, game_event, user_msg, rule_violations, routine_notes
+            ):
+                yield settle_event
+        else:
+            game_event = stored_event(resumed)
 
         # Rebuild narration context so any entity state mutations (such as revealing or hiding NPCs)
         # produced during the logic pass, interact triggers, or turn scripts take effect in Pass 2.
@@ -2017,13 +2001,6 @@ class GameTurnManager:
             return
         tts_provider, use_vocal_tags = prompt_vocal_direction(self.user.tts_settings or {})
 
-        if rule_violations and game_event:
-            game_event.narrative_description = (
-                "The attempted action failed and was reverted due to the following rule violations: "
-                + "; ".join(rule_violations)
-            )
-        draft_narration, outcome_json = build_outcome_json(game_event)
-
         # Static system prompt (cacheable across turns); everything per-turn goes into the
         # latest user message via the TURN RESOLUTION block.
         narration_prompt = join_parts(
@@ -2039,44 +2016,27 @@ class GameTurnManager:
             )
         )
 
-        # The dialogue format reminder is appended last by build_narration_turn_block.
-        reminders: list[str] = [
-            narration_style_reminder(getattr(self.state, "narration_style", None))
-        ]
-        if use_vocal_tags:
-            reminders.append(vocal_tag_reminder())
-        choice_note = open_choice_reminder(self.state.entity_states)
-        if choice_note:
-            # A trigger of this turn opened a choice dialog: its answer decides, not Pass 2.
-            reminders.append(choice_note)
-        beat_note = conversation_reminder(self.state)
-        if beat_note:
-            reminders.append(beat_note)
-        reminders.extend(routine_notes)
-        silent_note = silent_protagonist_reminder(self.state, self.avatar)
-        if silent_note:
-            reminders.append(silent_note)
-        if language:
-            reminders.append(
-                f"Respond in {language.upper()} only (except voice tags like [curious], which MUST always remain in English). "
-                "Never translate proper names (characters, places, items); keep them exactly as written."
+        if resumed is None:
+            scene_changed_this_turn = self.state.current_scene_id != scene_id_before_turn
+            turn_context = await build_turn_context(
+                self,
+                ctx.narration_state_block,
+                game_event,
+                rule_violations,
+                exits_wanted=self._is_lookaround_request(user_msg) or scene_changed_this_turn,
+                extra_reminders=routine_notes,
+                vocal_tags=use_vocal_tags,
+                language=language,
             )
-
-        exits_task = ""
-        scene_changed_this_turn = self.state.current_scene_id != scene_id_before_turn
-        if self._is_lookaround_request(user_msg) or scene_changed_this_turn:
-            exits_task = build_exit_description_task(await self._build_scene_exits_context_json())
-
-        turn_context = build_narration_turn_block(
-            ctx.narration_state_block,
-            draft_narration,
-            outcome_json,
-            rule_violations,
-            exits_task=exits_task,
-            reminders=tuple(reminders),
-            # Script directions (tw.story.direct) are used by this narration only.
-            author_directions=format_gm_directions(take_gm_directions(self.state)),
-        )
+            # tw.story.skip_narration(): no narration (and no TTS) this time.
+            narration_skipped = take_skip_narration(self.state)
+        else:
+            narration = resumed["narration"]
+            scene_changed_this_turn = narration["scene_changed"]
+            turn_context = narration["turn_context"]
+            pre_inventory_ids = set(narration["pre_inventory_ids"])
+            pending_generator_proposal = narration["generator_proposal"]
+            narration_skipped = False
 
         pass2_start = time.perf_counter()
         narration_messages, memory_turns = await self._build_narration_messages(
@@ -2088,8 +2048,18 @@ class GameTurnManager:
         )
         stream_usage: Any = None
         finish_reason: Any = None
-        # tw.story.skip_narration(): no narration (and no TTS) this time.
-        narration_skipped = take_skip_narration(self.state)
+        if not narration_skipped:
+            # The outcome is saved before the long narration; a retry only narrates it again.
+            if resumed is None:
+                store_outcome(
+                    self,
+                    game_event,
+                    turn_context=turn_context,
+                    scene_changed=scene_changed_this_turn,
+                    pre_inventory_ids=sorted(str(i) for i in pre_inventory_ids),
+                    generator_proposal=pending_generator_proposal,
+                )
+            await release_turn_lock(self)
         try:
             stream = (
                 no_narration()
@@ -2130,6 +2100,7 @@ class GameTurnManager:
                     return
                 raise
 
+        await reload_after_wait(self)
         token_usage = extract_usage_tokens(stream_usage) or {
             # Rough estimate when the provider reports no usage (avoids re-tokenizing the prompt).
             "prompt_tokens": int(sum(len(m.get("content", "")) for m in narration_messages) / 4),
@@ -2478,10 +2449,13 @@ class GameTurnManager:
         # on_turn_end / on_turn_start run at the in-game turn boundary (scene/sequence change),
         # see advance_in_game_turn above.
 
-        await drain_pending_dynamic_visuals(
-            self.db, self.state, self.pending_dynamic_visuals, only_done=False
-        )
+        close_open_turn(self.state)
+        # The turn is complete; pending images of a new room must not hold the write lock.
         await self.db.commit()
+        if await drain_pending_dynamic_visuals(
+            self.db, self.state, self.pending_dynamic_visuals, only_done=False
+        ):
+            await self.db.commit()
 
         async for comp_event in self._compress_history_if_needed():
             yield comp_event
