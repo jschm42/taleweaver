@@ -167,3 +167,28 @@ async def test_fight_start_adds_opening_banter_from_highest_initiative_enemy(
             "line": "No trespasser survives Goblin's watch!",
         }
         assert opening_banter[0]["text"] == 'Goblin: "No trespasser survives Goblin\'s watch!"'
+
+
+@pytest.mark.asyncio
+async def test_animal_npc_skips_spoken_opening_banter(monkeypatch, setup_test_db):
+    from sqlalchemy import select
+
+    from backend.models.world_entity import WorldEntity
+    from tests.conftest import TestSessionLocal
+
+    async with TestSessionLocal() as db:
+        # Arrange
+        user, _avatar, _state = await _seed(db)
+        goblin = await db.execute(select(WorldEntity).where(WorldEntity.id == "GOBLIN"))
+        goblin_row = goblin.scalars().first()
+        goblin_row.npc_type = "ANIMAL"
+        await db.commit()
+        _patch_dice(monkeypatch)
+        manager = GameTurnManager(db, SESSION_ID, user)
+
+        # Act
+        await _play(manager, "/fight GOBLIN")
+
+        # Assert
+        combat = manager._read_combat_state()
+        assert [e for e in combat["log"] if e["type"] == "banter"] == []

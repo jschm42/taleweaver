@@ -167,7 +167,7 @@ def _apply_sse_event(
 ) -> None:
     if not isinstance(payload, dict):
         return
-    if event_name == "delta":
+    if event_name in ("delta", "chunk"):
         narration_parts.append(str(payload.get("content") or payload.get("delta") or ""))
     elif event_name == "thought":
         result["thought"] = str(payload.get("content") or "")

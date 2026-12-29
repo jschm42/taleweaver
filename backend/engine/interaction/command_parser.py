@@ -80,6 +80,7 @@ _ARG_TRIGGERS = {
     "/container_take_item": "[TRIGGER_CONTAINER_TAKE_ITEM]",
     "/container_drop_scene": "[TRIGGER_CONTAINER_DROP_SCENE]",
     "/container_put_items": "[TRIGGER_CONTAINER_PUT_ITEMS]",
+    "/give": "[TRIGGER_GIVE_ITEMS]",
     "/give_items": "[TRIGGER_GIVE_ITEMS]",
     "/companion": "[TRIGGER_COMPANION]",
     "/recruit": "[TRIGGER_COMPANION_RECRUIT]",

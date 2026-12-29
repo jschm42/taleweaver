@@ -66,6 +66,25 @@ def _offered_entry(manager: Any, item_ref: str, npc_id: str) -> Optional[Any]:
     return picked[0] if picked else None
 
 
+async def recruit_with_item(manager: Any, npc: WorldEntity, item_id: str) -> GiveOutcome:
+    """Recruits ``npc`` directly with ``item_id`` (e.g. from ``/give`` or Pass 1 handover)."""
+    return await _success(manager, npc, item_id)
+
+
+def matching_recruit_item_id(
+    manager: Any, npc: WorldEntity, item_ids: list[str] | set[str]
+) -> Optional[str]:
+    """Returns ``recruit_item_id`` when ``npc`` is recruitable by one of ``item_ids``."""
+    config = companion_config(npc.metadata_json)
+    returning = is_returning(manager.state.entity_states, str(npc.id))
+    if _refusal(manager, npc, config, returning) or returning:
+        return None
+    if config is None or config.recruit_mode != RECRUIT_ITEM or not config.recruit_item_id:
+        return None
+    wanted = config.recruit_item_id.upper()
+    return config.recruit_item_id if any(str(i).upper() == wanted for i in item_ids) else None
+
+
 async def recruit_companion_command(manager: Any, args: str) -> GiveOutcome:
     """Runs ``/recruit``; returns the events and, after a plain success, the reaction prompt."""
     npc_hint, _, item_ref = (part.strip() for part in (args or "").partition("|"))

@@ -138,17 +138,19 @@ class ContainerGuardMixin:
     ) -> LockSpec:
         metadata = _metadata_of(container)
         code, item, rule = _requirements(metadata)
+        expression = str(metadata.get("unlock_expression") or "").strip()
+        expression_only = bool(expression and not code and not item and not rule)
         return LockSpec(
             script_target_id=cid,
             name=name,
             code=code,
             item_id=item,
             rule=rule,
-            expression=str(metadata.get("unlock_expression") or "").strip(),
+            expression=expression,
             failure_script=str(metadata.get("on_unlock_failure_script") or ""),
             failure_text=str(metadata.get("on_unlock_failure_text") or ""),
             being_unlocked=being_unlocked,
-            explicit_unlock_required=True,
+            explicit_unlock_required=not expression_only,
             rule_uses_switch_flags=True,
             code_failure_text=_CODE_FAILURE.format(name=name),
             rule_failure_text=_RULE_FAILURE.format(name=name),
@@ -193,6 +195,11 @@ class ContainerGuardMixin:
         )
         reason = await self._lock_failure(spec, lowered, switch_flags)
         if reason is None:
+            if not being_unlocked:
+                event.updated_entities = [
+                    *(event.updated_entities or []),
+                    WorldEntityUpdate(entity_id=cid, locked=False),
+                ]
             return None
         self._force_container_locked(event, cid)
         self._revoke_turn_rewards(event)

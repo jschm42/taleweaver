@@ -189,10 +189,16 @@ class CombatBanterMixin:
             return ""
         return clean_banter_line(raw) if isinstance(raw, str) else ""
 
+    async def _can_speak_banter(self, speaker: dict[str, Any]) -> bool:
+        npc = await self._load_session_entity(speaker["id"])
+        if not npc:
+            return True
+        return str(getattr(npc, "npc_type", "") or "").upper() != "ANIMAL"
+
     async def _emit_opening_banter(self, combat: dict[str, Any]) -> None:
         """Called when combat starts; the highest-initiative engaged enemy speaks an opening line."""
         speaker = highest_initiative_enemy(combat)
-        if not combat.get("active") or not speaker:
+        if not combat.get("active") or not speaker or not await self._can_speak_banter(speaker):
             return
         line = await self._llm_banter_line(combat, speaker, "opening")
         line = line or random.choice(FALLBACK_LINES["opening"])
@@ -210,6 +216,8 @@ class CombatBanterMixin:
             return
         self._schedule_next_banter(combat, int(combat.get("round") or 1))
         speaker = random.choice(speakers)
+        if not await self._can_speak_banter(speaker):
+            return
         mood = battle_mood(speaker, combat.get("player") or {})
         line = await self._llm_banter_line(combat, speaker, mood)
         line = line or random.choice(FALLBACK_LINES[mood])
