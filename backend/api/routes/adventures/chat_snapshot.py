@@ -12,10 +12,17 @@ from backend.api.routes.adventures.chat_history import HistoryPage, load_history
 from backend.core.config import settings
 from backend.engine.interaction.exit_access_flow import mark_closed_edges
 from backend.engine.interaction.map_engine import MapEngine, load_map_exits
+from backend.engine.rules.rule_engine import GameOverError
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.scene_images import load_scene_image_picker
 from backend.engine.turn.out_of_turn_progress import (
     TERMINAL_STATUSES,
+)
+from backend.engine.turn.respawn_flow import end_or_respawn
+from backend.engine.turn.sequence_hooks import (
+    completed_since,
+    open_sequence_id,
+    run_sequence_transition_hooks,
 )
 from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.adventure_template import AdventureTemplate
@@ -137,6 +144,25 @@ async def resolve_prompt_suggestions(
     return prompt_suggestions
 
 
+async def _run_transition_hooks(
+    manager: GameTurnManager, open_seq_id: str | None, active_before: str | None
+) -> None:
+    """End hooks of the chapter completed on load and start hooks of the one that follows it."""
+    active_now = manager.state.active_sequence_id
+    if not await manager.initialize():
+        return
+    try:
+        await run_sequence_transition_hooks(
+            manager,
+            manager._save_chat_message,
+            manager.adventure,
+            completed_since(manager.state, open_seq_id),
+            active_now if active_now != active_before else None,
+        )
+    except GameOverError as goe:
+        await end_or_respawn(manager, goe)
+
+
 async def apply_pending_sequence_progress(
     db: AsyncSession,
     state: SessionState,
@@ -146,11 +172,15 @@ async def apply_pending_sequence_progress(
 ) -> bool:
     """Evaluates sequence progress on load; returns True when new system messages were saved.
 
+    The endpoints for switches and locks change the state without a turn, so a chapter they
+    finish is completed here, together with its transition hooks.
     Completing the final sequence here also ends the adventure, like it does during a turn,
     unless the adventure has its own win guard.
     """
     if not (adventure and avatar):
         return False
+    active_before = state.active_sequence_id
+    open_seq_id = open_sequence_id(state)
     seq_messages = AdventureLogic.evaluate_sequence_progress(
         adventure=adventure,
         state=state,
@@ -162,6 +192,10 @@ async def apply_pending_sequence_progress(
         return False
     for seq_msg in seq_messages:
         db.add(ChatMessage(session_id=state.session_id, role="system", content=seq_msg))
+    manager = GameTurnManager(
+        db, state.session_id, user, state=state, adventure=adventure, avatar=avatar
+    )
+    await _run_transition_hooks(manager, open_seq_id, active_before)
     session_status = state.session.status if state.session else None
     from backend.engine.sessions.campaign_continuation import (
         campaign_continues,
@@ -176,9 +210,6 @@ async def apply_pending_sequence_progress(
             db.add(ChatMessage(session_id=state.session_id, role="system", content=note))
         all_completed = False
     if (state.is_completed is True or all_completed) and session_status not in TERMINAL_STATUSES:
-        manager = GameTurnManager(
-            db, state.session_id, user, state=state, adventure=adventure, avatar=avatar
-        )
         await manager._finalize_session("completed", "Victory achieved!")
     await db.commit()
     return True
