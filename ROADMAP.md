@@ -1,6 +1,6 @@
 # Roadmap
 
-This roadmap plans the features from [discussion #172](https://github.com/jschm42/taleweaver/discussions/172) (open-world ideas), character progression (Phase P) and multiplayer (Phase M). Each feature is an issue, and each phase is a milestone. There are no dates: a phase is done when it is done. The order matters, and it assumes the current work (staged world generation phase A, stricter CI) lands first.
+This roadmap plans the features from [discussion #172](https://github.com/jschm42/taleweaver/discussions/172) (open-world ideas), character progression (Phase P), character chat (Phase C) and multiplayer (Phase M). Each feature is an issue, and each phase is a milestone. There are no dates: a phase is done when it is done. The order matters, and it assumes the current work (staged world generation phase A, stricter CI) lands first.
 
 **Rule for every new feature:** once Phase T is done, each feature is built as a module in the feature registry ([#185](https://github.com/jschm42/taleweaver/issues/185)). That means its own schema fields, prompt blocks, an auto-off condition and a token estimate, so adventures that do not use it pay no tokens for it.
 
@@ -16,6 +16,7 @@ flowchart TD
     C --> P["Phase 5: Assistant in play"]
     S["Phase 3: Sites<br/>independent"]
     T --> PP["Phase P: Character progression<br/>parallel to A and 0"]
+    CC["Phase C: Character chat<br/>independent"]
     D["Debug dialog<br/>independent"]
     F["Fallback provider<br/>independent"]
     I["Adventure integrity<br/>independent"]
@@ -141,6 +142,18 @@ Gate: the editor assistant is proven, and player world edits are a module each a
 | [#232](https://github.com/jschm42/taleweaver/issues/232) | P5: editor, World-Builder, scripting and Play-Agent |
 
 Gate: a simulation test confirms the default curve (2 points per level, cap 20, 8 % enemy scaling). Skills come in a later stage.
+
+## Phase C: Character chat
+
+[Milestone](https://github.com/jschm42/taleweaver/milestone/12) · independent, can start at any time. A simple chat with 1 to 5 characters from "My characters", without an adventure. It does not touch the turn pipeline and is not a feature module. Spec: [`docs/specs/character_chat.md`](docs/specs/character_chat.md).
+
+| Issue | Feature |
+| --- | --- |
+| [#298](https://github.com/jschm42/taleweaver/issues/298) | C1: saved chats, group replies and API |
+| [#299](https://github.com/jschm42/taleweaver/issues/299) | C2: chat screen, new-chat dialog and skins |
+| [#300](https://github.com/jschm42/taleweaver/issues/300) | C3: read aloud, play as a character, change the cast |
+
+Gate: C1 and C2 ship together; C3 follows once the basic chat is in use.
 
 ## Phase M: Multiplayer
 
