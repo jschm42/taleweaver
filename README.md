@@ -102,7 +102,16 @@ Click a clip to enlarge it. More pictures are in the [screenshot gallery](docs/g
 
 A fast card-and-dice duel built into TaleWeaver (experimental). Place fighters on three paths, spend Ember and dice, and bring your opponent's Vitality down to 0. It comes with 200 illustrated cards and 5 starter decks, and you can design and share your own ([rules](frontend/src/content/taleclash_rules.md)).
 
-<p align="center"><a href="docs/screenshots/taleclash-duel.jpg"><img src="docs/screenshots/small/taleclash-duel.jpg" alt="TaleClash duel board with fighters on three paths" width="600" /></a></p>
+<table>
+  <tr>
+    <td width="50%"><a href="https://youtu.be/Q656uAwOaLs"><img src="docs/screenshots/taleclash-trailer.jpg" alt="Watch the TaleClash trailer on YouTube: Waitress Betty beside three cards, titled She brought a deck" /></a></td>
+    <td width="50%"><a href="docs/screenshots/taleclash-duel.jpg"><img src="docs/screenshots/small/taleclash-duel.jpg" alt="TaleClash duel board with fighters on three paths" /></a></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>▶ <a href="https://youtu.be/Q656uAwOaLs">Watch the TaleClash trailer on YouTube</a> (AI-generated voices, images and music)</sub></td>
+    <td align="center"><sub>The duel board</sub></td>
+  </tr>
+</table>
 
 ## 🛠️ Create your own adventures
 
