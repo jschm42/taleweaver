@@ -21,6 +21,7 @@ Not part of this: Game Master, narration, dice, inventory, quests, clock. A chat
 | Who answers? | A single character always. In a group 1 to 3; a character addressed by name always does. |
 | Do characters talk to each other? | Yes, they may react to each other. **Let them talk** plays one round without a player message. Nothing runs without a player action. |
 | What does the model know? | Name, role, personality, description, goal, appearance, tags. No stats, talents or vitals. |
+| Who is the player? | Themself. The characters know them as "Gamer", never by the account name. Playing as an own character comes with C3. |
 | What may a reply contain? | Speech and short gestures. No narration paragraphs, no lines for the player. |
 | Language? | The language the player writes in. |
 | Content limits? | The server's maximum age rating (`read_age_rating_policy`), because no adventure sets one. |
