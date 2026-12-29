@@ -74,7 +74,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
       <section class="tw-narration space-y-3">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2 min-w-0">
-          <span v-if="Boolean(label && label.trim())" class="tw-narration-label gap-1.5">
+          <span v-if="Boolean(label && label.trim())" class="tw-narration-label !flex shrink-0 items-center gap-1.5">
             <slot name="label-icon" />
             {{ label }}
           </span>

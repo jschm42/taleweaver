@@ -52,6 +52,11 @@ mechanics.
 
 - Adventures with a clock advance in-game time with each action; some actions cost more
   minutes than others. The clock in the action bar shows the current time.
+- To let time pass, choose **Rest** in the action bar or type `/rest`. Pick a few hours, until
+  morning or until nightfall in the dialog, then confirm. Characters go about their day meanwhile,
+  and something may interrupt you. Resting passes time but does not heal. The card is there
+  while the adventure's clock runs; without a clock `/rest` is a short break the Game Master
+  describes.
 - In some adventures characters have a daily routine: they work, eat and sleep in different
   places. If someone is not there, come back at another hour or ask a person who knows them.
 - Some places look different at dawn, dusk or night: the picture fades over when the time of

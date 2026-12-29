@@ -130,6 +130,7 @@ const emit = defineEmits<{
   openSettings: [tab?: SettingsTabId]
   openDebug: []
   openWalkthrough: []
+  openRest: []
   toggleListening: []
   npcHover: [entityOrName: any, event: MouseEvent]
   npcLeave: []
@@ -555,12 +556,14 @@ defineExpose({
           :exp="props.exp"
           :hero-image="props.sheet?.profile_image"
           :agent-active="!!props.sheet?.agent_active"
+          :can-rest="!!props.sheet?.can_rest && !props.inputLocked"
           :can-start-agent="props.status === 'connected' && !props.inputLocked"
           @open-quests="emit('openQuests')"
           @open-map="emit('openMap')"
           @open-sheet="emit('openSheet')"
           @open-chronicles="emit('openChronicles')"
           @open-walkthrough="emit('openWalkthrough')"
+          @open-rest="emit('openRest')"
           @open-memories="emit('openMemories')"
           @open-debug="emit('openDebug')"
           @open-play-agent="startPlayAgent"

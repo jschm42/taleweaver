@@ -48,6 +48,7 @@ Limits of these numbers:
 | `/inspect` | only with open soft rules or discoverable hidden entities | yes |
 | `/open`, `/read`, `/search`, `/look`, `/listen`, `/rest`, `/push`, `/pull`, `/use`, `/combine`, `/say` | **yes** | yes |
 | `/give_items` (reaction), `/talent` | **yes** | yes |
+| `/rest <duration>` | only while progress needs the Game Master's judgement | yes |
 | `/traverse_exit`, `/fast_travel` (arrival), opening prologue | **yes** | yes |
 | Free text | yes | yes |
 

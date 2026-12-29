@@ -1222,7 +1222,8 @@ class TurnStateApplier:
         system_messages.extend(await apply_world_memories(self, event))
 
         # Time Management: GM time requests, unless GM time control is off or time is paused.
-        if apply_gm_time_request(self.state, self.adventure, event):
+        clock_settled = getattr(self.manager, "clock_settled", False) is True
+        if not clock_settled and apply_gm_time_request(self.state, self.adventure, event):
             state_dirty = True
 
         if state_dirty:

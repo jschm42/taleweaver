@@ -72,6 +72,19 @@ def _take_due_events(manager: Any, scripts: list[Any]) -> list[dict[str, Any]]:
     return events
 
 
+def next_time_event(manager: Any, until: int) -> int | None:
+    """When the first script or timer up to ``until`` is due; marks nothing as fired."""
+    time_system, time_config = _time_settings(manager)
+    events = collect_due_events(
+        until,
+        read_clock(manager.state.entity_states),
+        manager._get_script_runner().scripts,
+        time_system=time_system,
+        time_config=time_config,
+    )
+    return int(events[0]["at"]) if events else None
+
+
 async def _missing_handler_note(manager: Any, handler: str, timer_id: Any) -> list[Any]:
     note = (
         f"{SCRIPT_ERROR_PREFIX} in 'timer_{timer_id}': the time handler '{handler}' is not "

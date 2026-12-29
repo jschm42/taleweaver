@@ -19,6 +19,8 @@ type UseGameCommandFlowOptions = {
   showWalkthrough?: Ref<boolean>
   /** Opens the player guide (game hub Guide page), optionally on one topic (`/help <topic>`). */
   openHelp?: (topic: string | null) => void
+  /** Opens the Rest dialog; false when the clock is off and `/rest` stays a short rest. */
+  openRest?: () => boolean
   addNotification: (message: string, type?: 'info' | 'success' | 'error') => void
   emitSystemMessage: (message: string) => void
 }
@@ -141,6 +143,8 @@ export function useGameCommandFlow(options: UseGameCommandFlowOptions) {
       emitSystemMessage(blockedMsg)
       return
     }
+
+    if (normalized === '/rest' && !isCombatActive.value && options.openRest?.()) return
 
     const specialCommand = gameCommandService.resolveSpecialCommand(normalized)
     if (specialCommand === 'walkthrough') {
