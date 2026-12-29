@@ -47,11 +47,14 @@ async def load_snapshot_history(
 
 
 async def load_entity_names(db: AsyncSession, session_id: str) -> dict[str, str]:
-    """id -> name of every entity in the session, so texts can show ##ID references by name."""
-    res = await db.execute(
+    """id -> name of the session's scenes and entities, so texts can show ID references by name."""
+    scenes = await db.execute(
+        select(WorldScene.id, WorldScene.label).where(WorldScene.session_id == session_id)
+    )
+    entities = await db.execute(
         select(WorldEntity.id, WorldEntity.name).where(WorldEntity.session_id == session_id)
     )
-    return {entity_id: name for entity_id, name in res.all() if entity_id and name}
+    return {ref_id: name for ref_id, name in [*scenes, *entities] if ref_id and name}
 
 
 async def _session_scene_images(db: AsyncSession, state: SessionState) -> dict[str, str]:

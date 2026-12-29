@@ -1,5 +1,6 @@
 /**
- * In-game display of entity references (`##ITEM_ID`) in authored and generated text.
+ * In-game display of entity references (`##ITEM_ID`, `@NPC_ID`, `@##ITEM_ID`) in authored and
+ * generated text.
  *
  * The game view registers the session's entities; references then render with the entity's
  * name. Unknown ids fall back to a readable form of the id ("BRASS_ROD" → "Brass Rod").
@@ -7,7 +8,8 @@
  */
 import { shallowRef } from 'vue'
 
-const ENTITY_REF = /##([A-Za-z0-9_-]+)/g
+// `@` only counts with an upper-case id, so mail addresses and "@name" stay as they are.
+const ENTITY_REF = /@?##([A-Za-z0-9_-]+)|(?<!\w)@([A-Z][A-Z0-9_]+)(?![a-z])/g
 
 // Replaced as a whole on every update so renders that read it re-run.
 const entityNames = shallowRef<Map<string, string>>(new Map())
@@ -45,8 +47,13 @@ function humanizeId(id: string): string {
     .trim()
 }
 
+/** The registered name, or undefined for an id the session does not know. */
+export function knownEntityName(id: string): string | undefined {
+  return entityNames.value.get(id.toUpperCase())
+}
+
 export function entityRefName(id: string): string {
-  return entityNames.value.get(id.toUpperCase()) || humanizeId(id)
+  return knownEntityName(id) || humanizeId(id)
 }
 
 function escapeHtml(text: string): string {
@@ -56,14 +63,17 @@ function escapeHtml(text: string): string {
 /** Plain text with every reference replaced by the entity name. */
 export function resolveEntityRefsText(text: string | null | undefined): string {
   if (!text) return ''
-  return text.replace(ENTITY_REF, (_match, id: string) => entityRefName(id))
+  return text.replace(ENTITY_REF, (_match, tagged?: string, mentioned?: string) =>
+    entityRefName(tagged || mentioned || ''),
+  )
 }
 
 /** Already-escaped HTML: references become a name tag with the given class. */
 export function renderEntityRefsHtml(escapedHtml: string, tagClass: string): string {
   return escapedHtml.replace(
     ENTITY_REF,
-    (_match, id: string) => `<span class="${tagClass}">${escapeHtml(entityRefName(id))}</span>`,
+    (_match, tagged?: string, mentioned?: string) =>
+      `<span class="${tagClass}">${escapeHtml(entityRefName(tagged || mentioned || ''))}</span>`,
   )
 }
 
