@@ -98,6 +98,7 @@ _ARG_TRIGGERS = {
     "/push": "[TRIGGER_PUSH]",
     "/pull": "[TRIGGER_PULL]",
     "/switch": "[TRIGGER_SWITCH]",
+    "/flip": "[TRIGGER_SWITCH]",
     "/search": "[TRIGGER_SEARCH]",
     "/playagent": "[TRIGGER_AGENT]",
     "/play-agent": "[TRIGGER_AGENT]",

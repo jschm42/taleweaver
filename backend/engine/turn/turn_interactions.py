@@ -462,7 +462,7 @@ class TurnInteractionsManager:
             f"[SCENE_TRANSITION] The player moves through {exit_label} and enters {scene_label}."
             f"{journey_text} "
             f"Describe the new location vividly: atmosphere, key details, and anything immediately notable. "
-            f"Do not summarize previous events."
+            f"Do not summarize previous events, and do not repeat, echo, or reply to dialogue from the previous scene as if it were spoken here."
         )
         async for chunk in narrate_arrival(self, scene, narration_prompt, language):
             yield chunk
