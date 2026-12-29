@@ -9,11 +9,13 @@
 Entering a scene is recorded by ``scene_entry.enter_scene`` (``PENDING_ENTRY_KEY``) and used up by
 the next progress check, so an ``activation_scene_id`` reacts to entering the scene, not to being
 in it. A chapter a script starts or clears after the entry wins over the activation scene.
+An ``activation_guard_expression`` must also hold at that moment; scripts start any chapter.
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any, Optional
 
 from sqlalchemy.orm.attributes import flag_modified
@@ -101,16 +103,22 @@ def shown_sequence(adventure: Any, state: Any) -> Optional[dict[str, Any]]:
     return sequence
 
 
-def sequence_for_scene(
-    sequences: list[dict[str, Any]], scene_id: Any, state: Any = None
-) -> Optional[dict[str, Any]]:
-    """The first uncompleted sequence that entering ``scene_id`` activates.
+def activation_guard(sequence: Optional[dict[str, Any]]) -> str:
+    """The expression that must hold for an activation scene to start the sequence, or ""."""
+    return str((sequence or {}).get("activation_guard_expression") or "").strip()
 
-    An active sequence with the same activation scene stays: None, nothing changes.
+
+def sequences_for_scene(
+    sequences: list[dict[str, Any]], scene_id: Any, state: Any = None
+) -> list[dict[str, Any]]:
+    """The uncompleted sequences that entering ``scene_id`` may activate; the first one whose
+    activation guard holds starts.
+
+    An active sequence with the same activation scene stays: empty, nothing changes.
     """
     target = _norm(scene_id)
     if not target:
-        return None
+        return []
     matches = [
         s
         for s in sequences
@@ -118,18 +126,45 @@ def sequence_for_scene(
         and not is_sequence_completed(state, s.get("id"))
     ]
     active_id = _norm(getattr(state, "active_sequence_id", None))
-    if not matches or any(_norm(s.get("id")) == active_id for s in matches):
-        return None
-    return matches[0]
+    if any(_norm(s.get("id")) == active_id for s in matches):
+        return []
+    return matches
+
+
+def sequence_for_scene(
+    sequences: list[dict[str, Any]],
+    scene_id: Any,
+    state: Any,
+    guard_holds: Callable[[str], bool],
+) -> Optional[dict[str, Any]]:
+    """The sequence that entering ``scene_id`` activates; a guard that fails skips its sequence."""
+    for sequence in sequences_for_scene(sequences, scene_id, state):
+        guard = activation_guard(sequence)
+        if not guard or guard_holds(guard):
+            return sequence
+    return None
+
+
+def waits_for_guard(sequences: list[dict[str, Any]], scene_id: Any, state: Any = None) -> bool:
+    """Whether an activation guard decides which sequence entering ``scene_id`` activates."""
+    return bool(activation_guard(next(iter(sequences_for_scene(sequences, scene_id, state)), None)))
 
 
 def opening_sequence(adventure: Any, scene_id: Any) -> Optional[dict[str, Any]]:
     """The chapter a new session starts in: the first one (linear), or the one that the start
-    scene activates (dynamic)."""
+    scene activates (dynamic). A guarded chapter is left to ``start_guarded_opening``."""
     sequences = ordered_sequences(adventure)
     if progression_mode(adventure) == "dynamic":
-        return sequence_for_scene(sequences, scene_id)
-    return sequences[0] if sequences else None
+        sequences = sequences_for_scene(sequences, scene_id)
+    opening = next(iter(sequences), None)
+    return None if opening_waits_for_guard(adventure, scene_id) else opening
+
+
+def opening_waits_for_guard(adventure: Any, scene_id: Any) -> bool:
+    """Whether the opening chapter depends on an activation guard (dynamic progression)."""
+    return progression_mode(adventure) == "dynamic" and waits_for_guard(
+        ordered_sequences(adventure), scene_id
+    )
 
 
 # --- Writing ---------------------------------------------------------------------------

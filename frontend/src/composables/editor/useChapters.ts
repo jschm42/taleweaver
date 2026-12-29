@@ -90,6 +90,7 @@ export function useChapters(editor: EditorContext): Chapters {
       required_scene_id: seq.required_scene_id || '',
       required_defeated_npc_id: seq.required_defeated_npc_id || '',
       activation_scene_id: seq.activation_scene_id || '',
+      activation_guard_expression: seq.activation_guard_expression || '',
       companions_allowed: seq.companions_allowed !== false,
       respawn_allowed: seq.respawn_allowed !== false,
       fast_travel_allowed: seq.fast_travel_allowed !== false,

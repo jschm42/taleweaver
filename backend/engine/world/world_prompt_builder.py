@@ -200,6 +200,7 @@ def _build_sequences_requirement(
                 "required_scene_id",
                 "required_defeated_npc_id",
                 "activation_scene_id",
+                "activation_guard_expression",
             )
             if s.get(key)
         ]

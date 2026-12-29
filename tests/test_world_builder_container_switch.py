@@ -7,6 +7,7 @@ manifest applier, so features the engine supports can also be generated.
 from backend.core.prompts import WORLD_GENERATION_SYSTEM_PROMPT
 from backend.engine.blueprint import analyze_blueprint
 from backend.engine.blueprint.prompt import blueprint_sequences
+from backend.engine.manifest_apply.adventure_meta import _clean_sequence
 from backend.engine.manifest_apply.objects import item_numbers, object_metadata
 from backend.engine.world.world_schemas import SequenceSchema, WorldObjectSchema
 from backend.engine.world.world_scripting_prompt import build_scripts_requirement
@@ -93,10 +94,15 @@ def test_applier_keeps_container_switch_metadata() -> None:
 
 def test_sequence_schema_keeps_activation_scene() -> None:
     # Arrange / Act
-    seq = SequenceSchema(id="SEQ_ARCHIVE", order=2, title="Archive", activation_scene_id="ARCHIVE")
+    guard = "tw.sequences.is_completed('SEQ_HALL')"
+    seq = SequenceSchema(
+        id="SEQ_ARCHIVE", order=2, title="Archive",
+        activation_scene_id="ARCHIVE", activation_guard_expression=guard,
+    )  # fmt: skip
 
     # Assert
     assert seq.model_dump()["activation_scene_id"] == "ARCHIVE"
+    assert _clean_sequence(seq.model_dump())["activation_guard_expression"] == guard
 
 
 def test_generation_prompts_describe_new_features() -> None:
@@ -108,6 +114,7 @@ def test_generation_prompts_describe_new_features() -> None:
         assert token in WORLD_GENERATION_SYSTEM_PROMPT
     assert "sequence_progression_mode" in WORLD_GENERATION_SYSTEM_PROMPT
     assert "activation_scene_id" in WORLD_GENERATION_SYSTEM_PROMPT
+    assert "activation_guard_expression" in WORLD_GENERATION_SYSTEM_PROMPT
     for token in (
         "on_items_removed_script",
         "enable_state(id, *states)",
@@ -134,6 +141,7 @@ def test_blueprint_parses_progression_and_activation() -> None:
         "\n"
         "[Sequence: 2] The Archive\n"
         "activation: ARCHIVE\n"
+        "activation_guard: tw.sequences.is_completed('SEQ_1')\n"
     )
 
     # Act
@@ -147,6 +155,9 @@ def test_blueprint_parses_progression_and_activation() -> None:
     second = blueprint.of_kind("sequence")[1]
     assert second.fixed()["activation_scene_id"] == "ARCHIVE"
     assert blueprint_sequences(blueprint)[1]["activation_scene_id"] == "ARCHIVE"
+    guard = "tw.sequences.is_completed('SEQ_1')"
+    assert second.fixed()["activation_guard_expression"] == guard
+    assert blueprint_sequences(blueprint)[1]["activation_guard_expression"] == guard
 
 
 def test_blueprint_reports_unknown_activation_scene() -> None:

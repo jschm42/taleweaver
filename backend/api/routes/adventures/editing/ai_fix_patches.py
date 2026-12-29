@@ -66,6 +66,7 @@ _CLEARABLE_SEQUENCE_FIELDS = frozenset(
     {
         "guard_expression",
         "completion_guard_expression",
+        "activation_guard_expression",
         "required_item_id",
         "required_scene_id",
         "required_defeated_npc_id",

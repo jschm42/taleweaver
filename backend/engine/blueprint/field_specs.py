@@ -510,6 +510,8 @@ SEQUENCE_KEYS: dict[str, FieldSpec] = {
     "gm_brief": FieldSpec("gm_brief"),
     # Entering this scene starts the sequence (mainly for dynamic progression).
     "activation": _ref("activation_scene_id"),
+    # ... if this expression is true at that moment.
+    "activation_guard": _expr("activation_guard_expression"),
     # Solo chapter: the companion does not follow into new scenes.
     "companions": FieldSpec("companions_allowed", boolean),
     "solo": FieldSpec("companions_allowed", one_way),
@@ -526,6 +528,8 @@ for _alias in ("lore", "intro", "chapter_description"):
     SEQUENCE_KEYS[_alias] = SEQUENCE_KEYS["description"]
 for _alias in ("activation_scene", "activation_scene_id", "start_in"):
     SEQUENCE_KEYS[_alias] = SEQUENCE_KEYS["activation"]
+for _alias in ("activation_guard_expression", "start_guard"):
+    SEQUENCE_KEYS[_alias] = SEQUENCE_KEYS["activation_guard"]
 # Legacy line prefixes understood by the original sequence parser.
 for _alias in ("required_item", "required_item_id", "key_item", "item", "item_id"):
     SEQUENCE_KEYS[_alias] = _GOAL_KEYS["goal_item"]

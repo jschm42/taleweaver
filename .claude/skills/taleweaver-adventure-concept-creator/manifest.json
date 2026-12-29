@@ -11,13 +11,13 @@
     },
     {
       "path": "docs/scripting-enginge.md",
-      "sha256": "c952fa5ef18da4511aa26e17d0b4759669bbe3ddc4dcefae4cf0fbdd9f0a8537",
-      "size": 152454
+      "sha256": "7d85be0003251c4a29f877a129ce6a2ce05f63764e9761272fcb122189828f63",
+      "size": 153363
     },
     {
       "path": "docs/scripting_engine.md",
-      "sha256": "c952fa5ef18da4511aa26e17d0b4759669bbe3ddc4dcefae4cf0fbdd9f0a8537",
-      "size": 152454
+      "sha256": "7d85be0003251c4a29f877a129ce6a2ce05f63764e9761272fcb122189828f63",
+      "size": 153363
     },
     {
       "path": "docs/specs/adventure_format.md",
@@ -31,8 +31,8 @@
     },
     {
       "path": "docs/world-builder-syntax.md",
-      "sha256": "09bc6ebbe6cbcac5e76ae43739d380d7fe3ca0dfc5fc13e77bc5bdcdd46ec0fb",
-      "size": 51394
+      "sha256": "67ff7120a7ebe5716dde86d25aeb01c9d5d95f7ea25278239b5c3da3f66c819f",
+      "size": 51659
     },
     {
       "path": "package.json",

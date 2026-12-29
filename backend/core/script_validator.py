@@ -445,6 +445,14 @@ def _check_sequences(sequences: Any) -> list[ValidationFinding]:
                 extra_context={"sequence_id": sid},
             )
         )
+        findings.extend(
+            _validate_guard_expression(
+                seq.get("activation_guard_expression"),
+                "activation_guard_expression",
+                location=loc,
+                extra_context={"sequence_id": sid},
+            )
+        )
         for field in ("on_start_sequence_script", "on_end_sequence_script", "helpers_script"):
             code = seq.get(field)
             findings.extend(

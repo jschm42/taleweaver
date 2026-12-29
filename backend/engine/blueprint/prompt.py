@@ -142,6 +142,7 @@ def blueprint_sequences(blueprint: Blueprint) -> list[dict[str, Any]]:
                 "required_scene_id": values.get("required_scene_id", ""),
                 "required_defeated_npc_id": values.get("required_defeated_npc_id", ""),
                 "activation_scene_id": values.get("activation_scene_id", ""),
+                "activation_guard_expression": values.get("activation_guard_expression", ""),
                 "exp_reward": values.get("exp_reward", 100),
             }
         )

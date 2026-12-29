@@ -218,15 +218,18 @@ FIX_PATCH_FIELD_RULES = """- Allowed `target_type` values: scene, object, npc, e
       completed_condition, gameover_condition
     - sequence: title, description, walkthrough, gm_brief, end_condition, required_item_id,
       required_scene_id, required_defeated_npc_id, guard_expression,
-      completion_guard_expression, on_start_sequence_text, on_end_sequence_text,
+      completion_guard_expression, activation_guard_expression,
+      on_start_sequence_text, on_end_sequence_text,
       on_start_sequence_script, on_end_sequence_script, helpers_script,
       soft_rules.<RULE_ID>.<field> where <field> is condition, script, text, guard_expression
       or max_triggers (only for rule ids listed in the sequence's `soft_rules`; an empty
       string removes script/text/guard, max_triggers 0 removes the limit)
 - Sequence findings (location `sequence:<id>`): target the sequence itself with its id.
-  `guard_expression` gates when the chapter may START, so it must only reference state
-  that earlier chapters establish, never flags the chapter's own walkthrough sets.
-  `completion_guard_expression` gates when the chapter ENDS. Keep guards valid boolean
+  `activation_guard_expression` gates when entering the chapter's activation scene may
+  START it (dynamic progression only), so it must only reference state that is
+  established before, never flags the chapter's own walkthrough sets.
+  `guard_expression` (alias `completion_guard_expression`) gates when the chapter ENDS.
+  Keep guards valid boolean
   expressions in the same syntax and with the same flag/variable names as the existing
   guards; use an empty string to remove a guard.
 - `..._script` fields hold sandboxed `tw` script code, `..._expression` fields hold a single

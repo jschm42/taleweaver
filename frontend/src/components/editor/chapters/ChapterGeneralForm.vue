@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { Chapter, ChapterReference, ProgressionMode } from '@/composables/editor/useChapters'
 import EditorIdInput from '@/components/editor/EditorIdInput.vue'
 import HardRuleTriggersEditor, { type HardRule } from '@/components/editor/HardRuleTriggersEditor.vue'
+import ScriptEditor from '@/components/editor/ScriptEditor.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiField from '@/components/ui/UiField.vue'
 import UiInput from '@/components/ui/UiInput.vue'
@@ -114,6 +115,15 @@ function toReward(value: string | number | null): number {
       >
         <UiSelect v-model="chapter.activation_scene_id" :options="sceneOptions" />
       </UiField>
+      <ScriptEditor
+        :model-value="chapter.activation_guard_expression || ''"
+        label="Activation guard (Python expression)"
+        :help-text="mode === 'dynamic' ? 'Optional condition checked when the protagonist enters the activation scene; the chapter starts only when it is True. If it is False, the scene must be entered again later. Scripts can start the chapter regardless.' : 'Only used in dynamic mode.'"
+        context="guard_expression"
+        placeholder="e.g. tw.sequences.is_completed('SEQ_ARCHIVE')"
+        min-height="80px"
+        @update:model-value="(v: string) => (chapter.activation_guard_expression = v)"
+      />
       <UiCheckbox
         v-model="chapter.companions_allowed"
         label="Companions follow in this chapter"
