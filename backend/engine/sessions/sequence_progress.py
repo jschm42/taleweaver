@@ -17,6 +17,7 @@ from backend.engine.sessions.active_sequence import (
     record_sequence_completed,
     sequence_for_scene,
     take_scene_entry,
+    waits_for_guard,
 )
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
@@ -77,13 +78,22 @@ def _advance(sequences: list[dict[str, Any]], index: int, state: SessionState) -
 
 
 def _activate_for_scene(
-    sequences: list[dict[str, Any]], state: SessionState, scene_id: Any
+    sequences: list[dict[str, Any]],
+    state: SessionState,
+    scene_id: Any,
+    avatar: Avatar,
+    script_context: Optional[Any],
 ) -> list[str]:
     """Dynamic progression: starts the chapter that entering ``scene_id`` activates.
 
     It replaces a chapter that is still active; that one is not completed and can start again.
     """
-    sequence = sequence_for_scene(sequences, scene_id, state)
+    from backend.engine.rules.hard_rule_evaluator import HardRuleEvaluator
+
+    def guard_holds(guard: str) -> bool:
+        return HardRuleEvaluator.check_guard_expression(guard, avatar, state, script_context)[0]
+
+    sequence = sequence_for_scene(sequences, scene_id, state, guard_holds)
     return _activate(state, sequence, sequence.get("order", 1)) if sequence else []
 
 
@@ -110,7 +120,8 @@ def evaluate_sequence_progress(
 
     If conditions are met, awards XP to the avatar, advances state.active_sequence_id,
     and returns descriptive system messages. In dynamic progression, entering an
-    ``activation_scene_id`` starts that sequence, also while another one is active.
+    ``activation_scene_id`` starts that sequence, also while another one is active, if its
+    ``activation_guard_expression`` holds.
 
     ``activate_scenes=False`` leaves the activation to the next check, for callers that cannot
     run the start hooks of the new sequence.
@@ -144,11 +155,16 @@ def evaluate_sequence_progress(
             return [*messages, *_advance(sequences, index, state)]
         deactivate_sequence(state)
         # A chapter that waits in the scene where this one ended starts right away.
-        note_scene_entry(state, new_scene_id or getattr(state, "current_scene_id", ""))
+        scene_id = new_scene_id or getattr(state, "current_scene_id", "")
+        note_scene_entry(state, scene_id)
+        if waits_for_guard(sequences, scene_id, state):
+            # The guard may read what the end script sets, or this completion itself: neither is
+            # in ``script_context`` yet. The next check decides.
+            return messages
 
     if dynamic and activate_scenes:
         entered = _entered_scene(state, new_scene_id)
-        messages.extend(_activate_for_scene(sequences, state, entered))
+        messages.extend(_activate_for_scene(sequences, state, entered, avatar, script_context))
     return messages
 
 

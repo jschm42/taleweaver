@@ -54,9 +54,17 @@ from backend.engine.scripting.dialog import store_pending_dialog
 from backend.engine.scripting.gm_directions import store_gm_directions
 from backend.engine.scripting.narration_skip import store_skip_narration
 from backend.engine.scripting.scene_helpers import runner_for_manifest
-from backend.engine.sessions.active_sequence import CLEARED_VAR, opening_sequence
+from backend.engine.sessions.active_sequence import (
+    CLEARED_VAR,
+    opening_sequence,
+    opening_waits_for_guard,
+)
 from backend.engine.sessions.adventure_logic import AdventureLogic
-from backend.engine.sessions.opening_chapter import has_start_hooks, run_opening_hooks
+from backend.engine.sessions.opening_chapter import (
+    has_start_hooks,
+    run_opening_hooks,
+    start_guarded_opening,
+)
 from backend.engine.sessions.session_assets import (
     copy_data_asset_to_session,
     ensure_session_dir,
@@ -226,7 +234,8 @@ def _run_init_scripts(
     scripts, init_script = _init_scripts(adventure)
     has_on_init = any(isinstance(s, dict) and s.get("trigger") == "on_init" for s in scripts)
     opening = opening_sequence(adventure, first_scene_id)
-    if not init_script and not has_on_init and not has_start_hooks(opening):
+    guarded = opening_waits_for_guard(adventure, first_scene_id)
+    if not init_script and not has_on_init and not guarded and not has_start_hooks(opening):
         return [], opening
 
     init_context = GameContext(
@@ -258,6 +267,8 @@ def _run_init_scripts(
         sequences=getattr(adventure, "sequences", None),
     )
     runner.run_init_script(init_context)
+    if guarded:
+        start_guarded_opening(init_context, adventure, first_scene_id)
     opening, start_texts = run_opening_hooks(runner, init_context)
     changes = init_context.changeset
 

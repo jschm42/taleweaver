@@ -187,7 +187,11 @@ async def test_apply_fix_updates_and_clears_sequence_guards(client, setup_test_d
                 "target_type": "sequence",
                 "target_id": "seq_2_escape",
                 "description": "Start guard only needs earlier state.",
-                "field_updates": {"guard_expression": "", "walkthrough": "Board the pod."},
+                "field_updates": {
+                    "guard_expression": "",
+                    "activation_guard_expression": "tw.sequences.is_completed('SEQ_1_WAKE')",
+                    "walkthrough": "Board the pod.",
+                },
             }
         ],
     }
@@ -206,6 +210,7 @@ async def test_apply_fix_updates_and_clears_sequence_guards(client, setup_test_d
         seq = next(s for s in tpl.sequences if s["id"] == "SEQ_2_ESCAPE")
         assert seq["guard_expression"] == ""
         assert seq["walkthrough"] == "Board the pod."
+        assert seq["activation_guard_expression"] == "tw.sequences.is_completed('SEQ_1_WAKE')"
         assert tpl.original_manifest["sequences"] == tpl.sequences
 
 

@@ -719,6 +719,10 @@ class SequenceSchema(WorldBaseSchema):
         default="",
         description="Dynamic mode only: scene ID that activates this sequence upon entry (if not already completed), replacing the active one. Use the start scene for the opening sequence; without it or a starting script the sequence never starts.",
     )
+    activation_guard_expression: Optional[str] = Field(
+        default="",
+        description="Dynamic mode only: optional guard expression that must be true for activation_scene_id to start this sequence (e.g. tw.sequences.is_completed('SEQ_ARCHIVE')). Checked when the scene is entered. Keep empty if none.",
+    )
     guard_expression: Optional[str] = Field(
         default="",
         description="Optional deterministic script guard expression evaluated to complete the sequence (e.g. tw.vars.get('puzzle_solved') == True). Keep empty if none.",

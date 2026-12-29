@@ -19,7 +19,11 @@ from backend.api.routes.adventures.templates import _apply_sequences_update
 from backend.engine.scripting.sandbox import SafeAstInterpreter
 from backend.models.adventure_template import AdventureTemplate
 
-_GUARD_FIELDS = ("guard_expression", "completion_guard_expression")
+_GUARD_FIELDS = (
+    "guard_expression",
+    "completion_guard_expression",
+    "activation_guard_expression",
+)
 _REQUIREMENT_FIELDS = ("required_item_id", "required_scene_id", "required_defeated_npc_id")
 _OUTLINE_TEXT_LIMIT = 200
 _DETAIL_TEXT_LIMIT = 1500
@@ -48,6 +52,8 @@ def sequence_outline(seq: dict[str, Any]) -> dict[str, Any]:
         "end_condition": _short(seq.get("end_condition"), _OUTLINE_TEXT_LIMIT),
         "guard_expression": seq.get("guard_expression") or "",
         "completion_guard_expression": seq.get("completion_guard_expression") or "",
+        "activation_scene_id": seq.get("activation_scene_id") or "",
+        "activation_guard_expression": seq.get("activation_guard_expression") or "",
     }
 
 

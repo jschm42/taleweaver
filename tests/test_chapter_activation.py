@@ -71,11 +71,11 @@ def _context(state, mode="dynamic"):
     )
 
 
-async def _run(state, script, mode="dynamic", avatar=None, saver=None):
+async def _run(state, script, mode="dynamic", avatar=None, saver=None, adventure=None):
     context = _context(state, mode)
     script(context.sequences)
     return await apply_sequence_changeset(
-        _adventure(mode), state, avatar, context.changeset, message_saver=saver
+        adventure or _adventure(mode), state, avatar, context.changeset, message_saver=saver
     )
 
 
@@ -167,6 +167,81 @@ async def test_snapshot_load_leaves_the_activation_to_the_next_turn():
     assert changed is False
     assert state.active_sequence_id == "SEQ_A"
     assert state.entity_states[PENDING_ENTRY_KEY] == "ROOM_B"
+
+
+# --- Activation guards (#263) ----------------------------------------------------------
+
+AFTER_A = {**SEQ_B, "activation_guard_expression": "tw.sequences.is_completed('SEQ_A')"}
+
+
+@pytest.mark.parametrize(
+    ("guard", "script_vars", "active"),
+    [
+        ("tw.sequences.is_completed('SEQ_A')", {}, "SEQ_A"),
+        ("tw.sequences.is_completed('SEQ_A')", {"__seq_completed_SEQ_A__": True}, "SEQ_B"),
+        ("tw.vars.get('permit') == 1", {"permit": 1}, "SEQ_B"),
+        ("tw.no_such_thing.at_all()", {}, "SEQ_A"),
+        ("  ", {}, "SEQ_B"),
+    ],
+)
+def test_activation_guard_decides_when_the_scene_is_entered(guard, script_vars, active):
+    # Arrange
+    adventure = _adventure(sequences=[SEQ_A, {**SEQ_B, "activation_guard_expression": guard}])
+    state = _state("SEQ_A", **script_vars)
+    _enter(state, "ROOM_B")
+
+    # Act: once with the turn's script context, the entry is used up either way
+    evaluate_sequence_progress(
+        adventure, state, Avatar(id="av", exp=0), script_context=_context(state)
+    )
+
+    # Assert
+    assert state.active_sequence_id == active
+    assert PENDING_ENTRY_KEY not in state.entity_states
+
+
+def test_a_failed_guard_lets_the_next_chapter_of_the_scene_start():
+    # Arrange
+    fallback = {"id": "SEQ_C", "title": "C", "order": 3, "activation_scene_id": "ROOM_B"}
+    state = _state(None)
+    _enter(state, "ROOM_B")
+
+    # Act
+    messages = evaluate_sequence_progress(
+        _adventure(sequences=[AFTER_A, fallback]), state, Avatar(id="av", exp=0)
+    )
+
+    # Assert
+    assert messages == ["New Sequence unlocked: C"]
+
+
+def test_guard_after_a_completion_waits_for_the_end_hooks():
+    # Arrange: A ends in B's scene; the context still describes the state before that
+    ends_in_b = {**SEQ_A, "guard_expression": "", "required_scene_id": "ROOM_B"}
+    adventure = _adventure(sequences=[ends_in_b, AFTER_A])
+    state, avatar = _state("SEQ_A"), Avatar(id="av", exp=0)
+    _enter(state, "ROOM_B")
+
+    # Act
+    first = evaluate_sequence_progress(adventure, state, avatar, script_context=_context(state))
+    second = evaluate_sequence_progress(adventure, state, avatar, script_context=_context(state))
+
+    # Assert
+    assert first == ["Sequence completed: A"]
+    assert second == ["New Sequence unlocked: B"]
+
+
+async def test_scripts_start_a_chapter_without_its_activation_guard():
+    # Arrange
+    state = _state("SEQ_A")
+
+    # Act
+    await _run(
+        state, lambda seq: seq.start("SEQ_B"), adventure=_adventure(sequences=[SEQ_A, AFTER_A])
+    )
+
+    # Assert
+    assert state.active_sequence_id == "SEQ_B"
 
 
 # --- tw.sequences.clear() (#254) -------------------------------------------------------
@@ -291,6 +366,8 @@ async def _start(db, mode, sequences, init_script=""):
 
 
 START_A = {**SEQ_A, "on_start_sequence_text": "A begins."}
+GUARDED_A = {**START_A, "activation_scene_id": "START",
+             "activation_guard_expression": "tw.vars.get('ready') == 1"}  # fmt: skip
 START_B = {**SEQ_B, "on_start_sequence_text": "B begins.",
            "on_start_sequence_script": "tw.vars.set('b_started', 1)"}  # fmt: skip
 
@@ -303,6 +380,11 @@ START_B = {**SEQ_B, "on_start_sequence_text": "B begins.",
         ("dynamic", [START_A, {**START_B, "activation_scene_id": "START"}], "", "SEQ_B", "B begins."),
         ("dynamic", [START_A, START_B], "tw.sequences.start('SEQ_B')", "SEQ_B", "B begins."),
         ("linear", [START_A, START_B], "tw.sequences.clear()", None, None),
+        ("dynamic", [GUARDED_A, START_B], "", None, None),
+        ("dynamic", [GUARDED_A, START_B], "tw.vars.set('ready', 1)", "SEQ_A", "A begins."),
+        ("dynamic", [GUARDED_A, {**START_B, "activation_scene_id": "START"}], "", "SEQ_B", "B begins."),
+        ("dynamic", [GUARDED_A, START_B], "tw.vars.set('ready', 1)\ntw.sequences.clear()", None, None),
+        ("linear", [GUARDED_A, START_B], "", "SEQ_A", "A begins."),
     ],
 )  # fmt: skip
 async def test_opening_chapter_of_a_new_session(mode, sequences, init_script, active, text):
@@ -362,3 +444,15 @@ def test_validation_lists_dynamic_chapters_nothing_starts():
     assert _never_starts([waiting], init_script="tw.sequences.start(next_id)") == []
     stale = {"init_script": "tw.sequences.start('SEQ_A')"}
     assert _never_starts([waiting], original_manifest=stale) == ["SEQ_A"]
+
+
+def test_validation_checks_the_syntax_of_an_activation_guard():
+    # Arrange
+    payload = {"adventure": {"title": "T", "sequences": [
+        {**SEQ_A, "activation_guard_expression": "tw.vars.get("}, AFTER_A]}}  # fmt: skip
+
+    # Act
+    findings = [f for f in validate_adventure(payload) if "activation_guard" in str(f.model_dump())]
+
+    # Assert
+    assert [f.context["sequence_id"] for f in findings] == ["SEQ_A"]

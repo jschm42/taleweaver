@@ -98,6 +98,7 @@ const PROTAGONIST_FIELDS: FieldSpec[] = [
 const SEQUENCE_FIELDS: FieldSpec[] = [
   ['guard_expression', 'Guard expression', 'guard'],
   ['completion_guard_expression', 'Completion guard', 'guard'],
+  ['activation_guard_expression', 'Activation guard', 'guard'],
   ...SCRIPT_TEXT('on_start_sequence', 'On start'),
   ...SCRIPT_TEXT('on_end_sequence', 'On end'),
   ['helpers_script', 'Helpers (definitions)', 'script'],

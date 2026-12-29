@@ -384,6 +384,7 @@ _EXAMPLES = (
     "   if not tw.sequences.is_completed('SEQ_ARCHIVE') and not tw.sequences.is_active('SEQ_ARCHIVE'):\\n"
     "       tw.sequences.start('SEQ_ARCHIVE')\n"
     "   (simpler: give SEQ_ARCHIVE activation_scene_id='ARCHIVE'; end it with tw.sequences.end())\n"
+    "   Only after another chapter: activation_guard_expression=tw.sequences.is_completed('SEQ_INTRO')\n"
 )
 
 

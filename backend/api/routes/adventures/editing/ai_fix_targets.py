@@ -136,6 +136,7 @@ _FIX_SEQUENCE_FIELDS = frozenset(
         "required_defeated_npc_id",
         "guard_expression",
         "completion_guard_expression",
+        "activation_guard_expression",
         *SEQUENCE_SCRIPT_FIELDS,
     }
 )

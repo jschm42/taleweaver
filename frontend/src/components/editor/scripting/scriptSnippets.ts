@@ -187,6 +187,10 @@ const GUARD_SNIPPETS: ScriptSnippet[] = [
     code: "tw.vars.get('flag_a', False) and tw.switches.get('LEVER') == 'ACTIVE'",
   },
   {
+    label: 'Check completed chapter',
+    code: "tw.sequences.is_completed('SEQ_ID')",
+  },
+  {
     label: 'Check player stat threshold',
     code: "tw.player.get_stat('hp', 100) > 50",
   },

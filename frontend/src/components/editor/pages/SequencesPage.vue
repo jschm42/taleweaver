@@ -23,7 +23,7 @@ const MODES = [
 ]
 const modeHint = computed(() =>
   list.mode.value === 'dynamic'
-    ? 'Dynamic: a new game starts without a chapter. Each chapter starts when its activation scene is entered or a script starts it, and replaces the active one. For hubs and sandboxes.'
+    ? 'Dynamic: a new game starts without a chapter. Each chapter starts when its activation scene is entered (and its activation guard, if set, is true) or a script starts it, and replaces the active one. For hubs and sandboxes.'
     : 'Linear: chapters form the main story arc and advance in order when one is completed.',
 )
 const progression = computed({

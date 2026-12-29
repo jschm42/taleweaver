@@ -65,6 +65,8 @@ class SequenceSchema(BaseModel):
     required_scene_id: Optional[str] = ""
     required_defeated_npc_id: Optional[str] = ""
     activation_scene_id: Optional[str] = ""
+    # Must be true for the activation scene to start the chapter (dynamic progression).
+    activation_guard_expression: Optional[str] = ""
     guard_expression: Optional[str] = ""
     completion_guard_expression: Optional[str] = ""
     exp_reward: Optional[int] = 50
