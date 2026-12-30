@@ -18,6 +18,7 @@ from backend.engine.audio.browser_tts import (
     normalize_browser_voices,
     uses_vocal_tags,
 )
+from backend.engine.audio.retired_voices import current_voice_id
 from backend.engine.audio.voice_provider_map import ELEVENLABS_PROVIDER
 
 NARRATION_SLOT: Final = "narration"
@@ -112,8 +113,16 @@ def slot_profile(
     dialogue = settings.pop("dialogue", None)
     settings.pop("use_separate_dialogue", None)
     if slot_name(slot) != DIALOGUE_SLOT or not separate_dialogue(tts_settings):
-        return settings
-    return {**settings, **clean_slot_values(dialogue)}
+        return _with_current_voice(settings)
+    return _with_current_voice({**settings, **clean_slot_values(dialogue)})
+
+
+def _with_current_voice(profile: dict[str, Any]) -> dict[str, Any]:
+    """The profile with the successor of a retired ElevenLabs narrator voice."""
+    stored = profile.get("elevenlabs_voice_id")
+    if not isinstance(stored, str):
+        return profile
+    return {**profile, "elevenlabs_voice_id": current_voice_id(stored.strip())}
 
 
 def slot_uses_vocal_tags(profile: Mapping[str, Any]) -> bool:

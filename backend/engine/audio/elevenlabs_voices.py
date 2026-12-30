@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Final, Optional, TypedDict
 
 from backend.core.config import settings
+from backend.engine.audio.retired_voices import current_voice_id, successor_by_name
 
 logger = logging.getLogger(__name__)
 
@@ -49,11 +50,14 @@ CUSTOM_VOICE_PREFIX: Final = "custom:"
 
 
 def custom_voice_id(value: object) -> Optional[str]:
-    """The voice id of a stored custom voice ("custom:<id>"), else ``None``."""
+    """The voice id of a stored custom voice ("custom:<id>"), else ``None``.
+
+    A retired ElevenLabs voice is returned as its successor.
+    """
     if not isinstance(value, str) or not value.startswith(CUSTOM_VOICE_PREFIX):
         return None
     voice_id = value[len(CUSTOM_VOICE_PREFIX) :]
-    return voice_id if looks_like_voice_id(voice_id) else None
+    return current_voice_id(voice_id) if looks_like_voice_id(voice_id) else None
 
 
 def is_storable_voice(value: object) -> bool:
@@ -78,7 +82,8 @@ def _to_option(raw: Any) -> Optional[VoiceOption]:
     good_for = raw_good_for if isinstance(raw_good_for, list) else []
     good_for_list = [str(item) for item in good_for if item]
     return VoiceOption(
-        id=str(raw["id"]),
+        # An own list in DATA_DIR may still hold retired ids.
+        id=current_voice_id(str(raw["id"])),
         name=_text(raw, "name") or str(raw["id"]),
         gender=gender if gender in ("female", "male") else None,
         age=_text(raw, "age"),
@@ -98,11 +103,12 @@ def _read_voice_list(path: Path) -> list[VoiceOption]:
         logger.exception("Could not read the voice list %s; per-character voices are off.", path)
         return []
     entries = data.get("voices") if isinstance(data, dict) else data
-    options = [option for raw in entries or [] if (option := _to_option(raw))]
-    skipped = len(entries or []) - len(options)
+    parsed = [option for raw in entries or [] if (option := _to_option(raw))]
+    skipped = len(entries or []) - len(parsed)
     if skipped:
         logger.warning("Voice list %s: skipped %d entries without a valid id.", path, skipped)
-    return options
+    # A list holding both a retired voice and its successor keeps the first entry only.
+    return list({option["id"]: option for option in reversed(parsed)}.values())[::-1]
 
 
 def load_voice_catalog() -> list[VoiceOption]:
@@ -122,11 +128,12 @@ def resolve_voice_reference(value: object, voices: list[VoiceOption]) -> Optiona
     """Voice id for an id or a voice name from the list (the world builder may write names)."""
     if not isinstance(value, str) or not value.strip():
         return None
-    wanted = value.strip()
+    wanted = current_voice_id(value.strip())
     for voice in voices:
         if wanted == voice["id"] or wanted.lower() == voice["name"].lower():
             return voice["id"]
-    return None
+    successor = successor_by_name(wanted)
+    return successor if any(voice["id"] == successor for voice in voices) else None
 
 
 def storable_voice_or_none(value: object) -> Optional[str]:

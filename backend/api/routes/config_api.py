@@ -62,6 +62,7 @@ from backend.core.security import encryption_util
 from backend.core.turn_key_preflight import missing_turn_keys
 from backend.engine.audio.browser_tts import is_browser_provider
 from backend.engine.audio.openai_compatible_tts import OPENAI_COMPATIBLE_PROVIDER
+from backend.engine.audio.retired_voices import current_voice_id
 from backend.engine.audio.tts_engine import TTSEngine, TTSModelSwitchSuggestionError
 from backend.engine.audio.tts_slots import slot_profile, slot_summaries
 from backend.engine.media.asset_naming import asset_filename
@@ -1254,7 +1255,7 @@ async def _test_keyed_tts_provider(
             text=test_text,
             provider=provider,
             voice=tts_settings.get("selected_voice", "Puck"),
-            elevenlabs_voice_id=tts_settings.get("elevenlabs_voice_id", ""),
+            elevenlabs_voice_id=current_voice_id(tts_settings.get("elevenlabs_voice_id") or ""),
             use_vocal_tags=tts_settings.get("use_vocal_tags", True),
             api_key=api_key,
             model_name=TTS_MODEL_ALIASES.get(

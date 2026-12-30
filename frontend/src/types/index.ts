@@ -975,6 +975,8 @@ export interface TtsVoiceList {
   supports_npc_voices: boolean
   /** List voice id -> voice the provider speaks; missing voices use the narrator voice. */
   provider_voices?: Record<string, string>
+  /** Retired ElevenLabs id -> its successor; characters may still store the old id. */
+  replaced_voices?: Record<string, string>
   voices: TtsVoice[]
 }
 
