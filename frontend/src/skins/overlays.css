@@ -154,7 +154,7 @@
   --tw-font-overlay-title: 'Special Elite', 'Courier New', monospace;
   --tw-font-overlay-eyebrow: 'Courier Prime', 'Courier New', monospace;
   --tw-overlay-wash: none;
-  --tw-overlay-texture: repeating-linear-gradient(-24deg, rgba(255, 250, 235, 0.06) 0 22px, transparent 22px 48px);
+  --tw-overlay-texture: repeating-linear-gradient(-24deg, transparent 0, rgba(255, 250, 235, 0.02) 16px 32px, transparent 48px 64px);
   --tw-overlay-image-filter: grayscale(1) contrast(1.15) brightness(0.6);
 }
 
