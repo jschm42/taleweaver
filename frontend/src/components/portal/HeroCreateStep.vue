@@ -223,7 +223,7 @@ defineExpose({ card, portrait })
           </button>
         </div>
       </div>
-      <div v-else class="tw-hero-create-empty tw-muted text-sm">
+      <div v-if="!card" class="tw-hero-create-empty tw-muted text-sm">
         {{ generating ? 'Your hero is being written...' : 'Your hero appears here.' }}
       </div>
     </div>

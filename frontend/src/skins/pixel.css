@@ -224,6 +224,12 @@
   line-height: 1.8;
 }
 
+/* Every glyph is a full em wide: "CHARACTERS" must fit beside the icon. */
+[data-skin='pixel'] .tw-hero-source-title {
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
 /* The pixel font is about 1.6x wider than the other title faces. */
 [data-skin='pixel'] .tw-overlay-title {
   font-size: clamp(0.95rem, 2.6vw, 1.75rem);
