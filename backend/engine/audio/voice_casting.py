@@ -4,15 +4,16 @@ Voices come from the curated voice list (see ``elevenlabs_voices``), whatever th
 ElevenLabs speaks the list ids, Google TTS and the OpenAI-compatible server the voices the admin
 mapped to them (``voice_provider_map``; unmapped voices fall back to the narrator voice). Voices are
 picked by the gender implied in the NPC's description, avoiding voices that sound like the
-narrator and voices already used by other NPCs. The choice depends only on the NPC id and the order
-of the NPCs, so the same adventure always sounds the same. An NPC whose stored voice was removed
-from the list uses the narrator voice.
+narrator and voices already used by other NPCs. Every NPC ranks the voices by its own id
+(``_preference``), so characters keep their voice when an NPC joins or the voice list changes; only
+an NPC whose voice is taken or gone moves on to its next choice.
+An NPC whose stored voice was removed from the list uses the narrator voice.
 """
 
 from __future__ import annotations
 
+import hashlib
 import re
-import zlib
 from collections.abc import Iterable, Sequence
 from typing import Any, Final, NamedTuple, Optional
 
@@ -67,6 +68,11 @@ def infer_voice_gender(text: str) -> Optional[str]:
     return "female" if female > male else "male"
 
 
+def _preference(npc_id: str, voice_id: str) -> int:
+    """How much an NPC "likes" a voice: fixed per pair, whatever else is in the cast or list."""
+    return int.from_bytes(hashlib.sha256(f"{npc_id}|{voice_id}".encode()).digest()[:8])
+
+
 def _pick_voice(
     candidate: CastingCandidate, voices: Sequence[VoiceOption], blocked: set[str]
 ) -> str:
@@ -74,7 +80,7 @@ def _pick_voice(
     matching = [v["id"] for v in voices if gender is None or v["gender"] in (gender, None)]
     matching = matching or [v["id"] for v in voices]
     free = [voice_id for voice_id in matching if voice_id not in blocked] or matching
-    return free[zlib.crc32(candidate.npc_id.encode("utf-8")) % len(free)]
+    return max(free, key=lambda voice_id: _preference(candidate.npc_id, voice_id))
 
 
 def _playable_stored_voice(voice: Optional[str], known: set[str]) -> Optional[str]:
@@ -187,7 +193,8 @@ async def cast_adventure_voices(
     candidates = [protagonist_candidate(protagonist)] if protagonist else []
     candidates += [
         CastingCandidate(npc.id, f"{npc.name} {npc.description} {npc.character or ''}", npc.voice)
-        for npc in npcs
+        # Oldest first: an NPC that joins later must not take the voice of one already heard.
+        for npc in sorted(npcs, key=lambda row: row.pk or 0)
     ]
     voices = cast_npc_voices(await resolve_voice_setup(db), candidates)
     if not protagonist:

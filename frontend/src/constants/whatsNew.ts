@@ -14,6 +14,27 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'elevenlabs-voices-2026-12',
+    version: '0.9.0-beta',
+    title: 'New voices for ElevenLabs',
+    summary: 'ElevenLabs removes its old default voices after December 31, 2026. This affects you if TaleWeaver reads aloud with ElevenLabs.',
+    points: [
+      {
+        label: 'Replaced automatically',
+        text: 'Characters and narrators with one of these voices now speak with a successor. You do not need to change your adventures, but some characters sound different.',
+      },
+      {
+        label: 'Characters without a chosen voice',
+        text: 'TaleWeaver picks a voice for them. That pick may change once with this update; afterwards it no longer shifts when other characters join the adventure.',
+      },
+      {
+        label: 'Paid ElevenLabs plan needed',
+        text: 'The new voices come from the ElevenLabs Voice Library, which works through the API only with a paid plan.',
+      },
+    ],
+    action: 'Listen to your characters once. If a voice does not fit, choose another one on the page of the character in the editor.',
+  },
+  {
     id: 'dynamic-chapters-2026-12',
     version: '0.9.0-beta',
     title: 'Dynamic chapters start differently',
