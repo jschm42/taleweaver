@@ -6,7 +6,8 @@
  * **Cancel** stops waiting for it. The result goes into the page's draft (`update`).
  */
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { Sparkles, Trash2, Upload, X } from 'lucide-vue-next'
+import { Download, Sparkles, Trash2, Upload, X } from 'lucide-vue-next'
+import { useEditor } from '@/composables/editor/editorContext'
 import { useToast } from '@/composables/useToast'
 import { cutsceneService, slideText, type SlideImageQuality } from '@/services/cutsceneService'
 import type { CutsceneDefinitionSlide } from '@/types'
@@ -38,6 +39,7 @@ const emit = defineEmits<{
   (e: 'update', value: { image_url: string | null, image_prompt: string }): void
 }>()
 
+const editor = useEditor()
 const toast = useToast()
 const prompt = ref('')
 const style = ref('')
@@ -122,6 +124,11 @@ async function upload(file: File | undefined): Promise<void> {
   }
 }
 
+function download(): void {
+  if (!imageUrl.value) return
+  editor.downloadVisualAsset(imageUrl.value, `${props.cutsceneTitle || 'cutscene'}_slide`)
+}
+
 function remove(): void {
   imageUrl.value = null
   emit('update', { image_url: null, image_prompt: prompt.value })
@@ -170,6 +177,7 @@ function short(text: string): string {
       <UiButton v-if="drawing" :icon="X" @click="cancel">Cancel</UiButton>
       <template v-else>
         <UiButton v-if="imageUrl" variant="danger" :icon="Trash2" :disabled="uploading" @click="remove">Remove</UiButton>
+        <UiButton v-if="imageUrl" :icon="Download" :disabled="uploading" @click="download">Download</UiButton>
         <UiButton :icon="Upload" :loading="uploading" :disabled="loading" @click="fileInput?.click()">Upload image</UiButton>
       </template>
       <UiButton variant="ai" :icon="Sparkles" :loading="drawing" :disabled="loading || uploading || !prompt.trim()" @click="draw">
