@@ -62,11 +62,12 @@
   --tw-tab-radius: 6px 6px 0 0;
   --tw-tab-font: 'Special Elite', 'Courier New', monospace;
 
-  /* Black-and-white but readable: light blinds, a soft vignette, no extra darkening. */
+  /* Black-and-white, but the picture comes first: barely visible blinds with soft edges and a
+     light vignette. The brightness makes up for the play view's own dark gradients. */
   --tw-scene-tint:
-    repeating-linear-gradient(-24deg, rgba(255, 250, 235, 0.05) 0 22px, transparent 22px 48px),
-    radial-gradient(ellipse at center, transparent 50%, rgba(0, 0, 0, 0.4) 100%);
-  --tw-scene-filter: grayscale(1) contrast(1.12) brightness(1.08);
+    repeating-linear-gradient(-24deg, transparent 0, rgba(255, 250, 235, 0.018) 16px 32px, transparent 48px 64px),
+    radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, 0.2) 100%);
+  --tw-scene-filter: grayscale(1) contrast(1.05) brightness(1.25);
 }
 
 [data-skin='noir'] .tw-narration {
