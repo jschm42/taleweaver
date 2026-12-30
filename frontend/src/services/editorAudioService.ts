@@ -98,6 +98,18 @@ export const editorAudioService = {
     return (await readJson<{ track: AudioTrack }>(res)).track
   },
 
+  /** Fill or replace an existing (e.g. planned) track with an uploaded audio file, keeping its ID. */
+  async uploadIntoTrack(adventureId: string, trackId: string, file: File): Promise<AudioTrack> {
+    const body = new FormData()
+    body.append('file', file)
+    const res = await apiFetch(`${base(adventureId)}/tracks/${encodeURIComponent(trackId)}/upload`, {
+      method: 'POST',
+      body,
+      timeoutMs: 300000,
+    })
+    return (await readJson<{ track: AudioTrack }>(res)).track
+  },
+
   async update(adventureId: string, trackId: string, changes: Partial<Pick<AudioTrack, 'id' | 'name' | 'prompt'>>): Promise<AudioTrack> {
     const res = await send(`${base(adventureId)}/tracks/${encodeURIComponent(trackId)}`, 'PATCH', changes)
     return (await readJson<{ track: AudioTrack }>(res)).track

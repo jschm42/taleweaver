@@ -245,6 +245,45 @@ async def test_upload_rename_and_delete_track(auth_client, setup_test_db, monkey
         assert hall.audio_track_id is None
 
 
+async def test_upload_into_planned_track_keeps_id_and_bindings(
+    auth_client, setup_test_db, monkeypatch, tmp_path
+):
+    # Arrange
+    monkeypatch.setattr(settings, "DATA_DIR", str(tmp_path))
+    planned = {
+        "id": "PLANNED_JAZZ",
+        "name": "Office After Midnight",
+        "prompt": "Slow noir jazz",
+        "url": None,
+        "source": "planned",
+        "reference_scene_id": None,
+        "created_at": "2026-01-01T00:00:00",
+    }
+    await _seed(await _owner_id(), tracks=[planned])
+    base = "/api/adventures/audio-adv/audio"
+    await auth_client.post(f"{base}/scenes/HALL/track", json={"track_id": "PLANNED_JAZZ"})
+    wav = b"RIFF\x24\x00\x00\x00WAVEfmt " + b"\x00" * 32
+
+    # Act
+    res = await auth_client.post(
+        f"{base}/tracks/PLANNED_JAZZ/upload", files={"file": ("noir.wav", wav, "audio/wav")}
+    )
+    missing = await auth_client.post(
+        f"{base}/tracks/MISSING_TRACK/upload", files={"file": ("noir.wav", wav, "audio/wav")}
+    )
+    lib = (await auth_client.get(base)).json()
+
+    # Assert
+    assert res.status_code == 200
+    track = res.json()["track"]
+    assert track["id"] == "PLANNED_JAZZ"
+    assert track["name"] == "Office After Midnight"
+    assert track["source"] == "uploaded"
+    assert track["url"].endswith(".wav")
+    assert lib["scene_usage"] == {"PLANNED_JAZZ": ["HALL"]}
+    assert missing.status_code == 404
+
+
 @pytest.mark.asyncio
 async def test_generation_is_rejected_while_audio_is_off(auth_client, setup_test_db):
     await _seed(await _owner_id())

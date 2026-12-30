@@ -284,6 +284,34 @@ async def upload_track(
     return {"track": track}
 
 
+@router.post("/tracks/{track_id}/upload")
+async def upload_into_track(
+    template_id: str,
+    file: UploadFile = File(...),
+    track_id: str = TRACK_PATH,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Upload an audio file into an existing (e.g. planned) track, keeping its ID and bindings."""
+    adventure = await _owned_adventure(db, template_id, current_user)
+    require_track(normalize_tracks(adventure.audio_tracks, template_id), track_id)
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=400, detail="The audio file is larger than 50 MB.")
+    original = os.path.basename(file.filename or "upload")
+    extension = sniff_audio(data, original)
+    url = save_library_audio(template_id, track_id, secrets.token_hex(4), data, extension)
+
+    def change(tracks: list[dict[str, Any]]) -> dict[str, Any]:
+        track = require_track(tracks, track_id)
+        replace_file(track, url, template_id)
+        track["source"] = "uploaded"
+        return dict(track)
+
+    track = await update_tracks(db, template_id, change)
+    return {"track": track}
+
+
 @router.patch("/tracks/{track_id}")
 async def update_track(
     template_id: str,

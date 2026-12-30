@@ -6,7 +6,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { AudioTrack } from '@/services/editorAudioService'
 
-export type TrackAction = 'play' | 'edit' | 'render' | 'variant' | 'title' | 'download' | 'delete'
+export type TrackAction = 'play' | 'edit' | 'render' | 'upload' | 'variant' | 'title' | 'download' | 'delete'
 
 const props = defineProps<{
   track: AudioTrack
@@ -36,6 +36,13 @@ const items = computed(() => [
     show: !!props.track.prompt,
     disabled: !props.generationOn || props.isRendering,
     tone: 'hover:bg-orange-500',
+  },
+  {
+    action: 'upload' as const,
+    label: props.track.url ? 'Replace with Upload…' : 'Upload Audio…',
+    show: true,
+    disabled: props.isRendering,
+    tone: 'hover:bg-emerald-500',
   },
   { action: 'variant' as const, label: 'Generate Variant…', show: true, disabled: !props.generationOn, tone: 'hover:bg-cyan-500' },
   {
