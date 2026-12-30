@@ -190,3 +190,69 @@ async def test_voice_metadata_includes_protagonist(auth_client):
     protagonist = metadata[PROTAGONIST_VOICE_KEY]
     assert protagonist["entity_type"] == "PROTAGONIST"
     assert protagonist["name"]
+
+
+def test_new_npcs_do_not_change_the_voices_already_heard():
+    # Arrange
+    voices = load_voice_catalog()
+    cast_so_far = [CastingCandidate(f"NPC_{n}", "He waits.") for n in range(6)]
+    before = cast_voices(cast_so_far, voices)
+
+    # Act
+    joined = [CastingCandidate(f"SPAWNED_{n}", "He appears.") for n in range(6)]
+    after = cast_voices(cast_so_far + joined, voices)
+
+    # Assert
+    assert {npc_id: after[npc_id] for npc_id in before} == before
+    assert len(set(after.values())) == len(after)
+
+
+def test_voice_list_changes_only_move_npcs_that_lost_their_voice():
+    # Arrange
+    voices = load_voice_catalog()
+    candidates = [CastingCandidate("GUARD", "He grunts.")]
+    chosen = cast_voices(candidates, voices)["GUARD"]
+    unused = next(v["id"] for v in voices if v["gender"] == "male" and v["id"] != chosen)
+
+    # Act
+    shorter = cast_voices(candidates, [v for v in voices if v["id"] != unused])
+    without_own = cast_voices(candidates, [v for v in voices if v["id"] != chosen])
+
+    # Assert
+    assert shorter["GUARD"] == chosen
+    assert without_own["GUARD"] not in (None, chosen)
+
+
+async def test_npcs_spawned_in_a_session_leave_the_other_voices_alone(auth_client):
+    # Arrange
+    from backend.engine.sessions.adventure_logic import AdventureLogic
+    from backend.models.world_entity import WorldEntity
+    from tests.conftest import TestSessionLocal
+    from tests.test_adventures_api import _create_adventure
+
+    ids = await _create_adventure(auth_client, "Voice Quest")
+
+    def _npc(npc_id: str) -> WorldEntity:
+        return WorldEntity(
+            id=npc_id,
+            session_id=ids["game_id"],
+            entity_type="NPC",
+            current_scene_id="START",
+            name=npc_id.title(),
+            description="He waits.",
+        )
+
+    async with TestSessionLocal() as db:
+        db.add_all([_npc(f"M_{n}") for n in range(4)])
+        await db.commit()
+        before = await AdventureLogic.get_npc_metadata(db, None, ids["game_id"])
+
+        # Act: ids that sort before the existing ones, as the session index returns them first
+        db.add_all([_npc(f"A_{n}") for n in range(8)])
+        await db.commit()
+        after = await AdventureLogic.get_npc_metadata(db, None, ids["game_id"])
+
+    # Assert
+    assert {key: after[key]["voice"] for key in before} == {
+        key: value["voice"] for key, value in before.items()
+    }
