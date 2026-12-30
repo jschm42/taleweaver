@@ -66,3 +66,10 @@ test('system notes and the Game Master label stay in the narration slot', () => 
   const requests = buildSegmentRequests(buildSpeechSegments('System: You gained 10 XP.'), {})
   assert.equal(requests[0].slot, 'narration')
 })
+
+test('a known speaker keeps a line that addresses somebody by name', () => {
+  const [segment, ...rest] = buildSpeechSegments('Helena: run!', true)
+
+  assert.equal(rest.length, 0)
+  assert.deepEqual([segment.speaker, segment.text], [undefined, 'Helena: run!'])
+})

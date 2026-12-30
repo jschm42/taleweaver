@@ -7,6 +7,7 @@ single-use token; ``GET /tts/stream/{token}`` relays the ElevenLabs audio stream
 
 from __future__ import annotations
 
+import logging
 import secrets
 import time
 from dataclasses import dataclass
@@ -25,11 +26,14 @@ from backend.api.routes.tts_api import (
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.engine.audio.elevenlabs_stream import open_elevenlabs_stream
+from backend.engine.audio.elevenlabs_voices import looks_like_voice_id
 from backend.engine.audio.tts_helpers import TTSProviderError, TTSRateLimitError, TTSTimeoutError
 from backend.engine.audio.tts_slots import slot_name
 from backend.engine.audio.tts_tag_format import prepare_elevenlabs_text
 from backend.engine.audio.voice_casting import NPC_VOICE_PROVIDER
 from backend.models.user import User
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/tts", tags=["TTS"])
 
@@ -80,12 +84,21 @@ async def prepare_tts_stream(
     if not text.strip():
         raise HTTPException(status_code=400, detail="Text is required for TTS generation.")
 
+    voice_id = _resolve_elevenlabs_voice(config, payload.voice_override)
+    # Shows in the server log which voice each line was sent with ("voices keep switching").
+    logger.info(
+        "[TTS] Stream: slot=%s, model=%s, voice=%s, character_voice=%s",
+        slot,
+        config.model,
+        voice_id,
+        looks_like_voice_id(payload.voice_override),
+    )
     now = time.monotonic()
     _drop_expired(now)
     token = secrets.token_urlsafe(24)
     _pending[token] = _PendingStream(
         text=text,
-        voice_id=_resolve_elevenlabs_voice(config, payload.voice_override),
+        voice_id=voice_id,
         model_id=config.model,
         api_key=str(config.api_key),
         expires_at=now + _TOKEN_TTL_SECONDS,

@@ -58,15 +58,12 @@ function parseParagraph(paragraph: string): SpeechSegment {
   return { speaker: rawSpeaker, text: spokenText }
 }
 
-function splitIntoSpeechSegments(text: string): SpeechSegment[] {
-  const normalized = text.replace(/\r\n?/g, '\n').trim()
-  if (!normalized) return []
+function splitParagraphs(text: string): string[] {
+  return text.replace(/\r\n?/g, '\n').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)
+}
 
-  return normalized
-    .split(/\n\s*\n/)
-    .map(p => p.trim())
-    .filter(Boolean)
-    .map(parseParagraph)
+function splitIntoSpeechSegments(text: string): SpeechSegment[] {
+  return splitParagraphs(text).map(parseParagraph)
 }
 
 function capSegmentText(text: string, maxChars = MAX_REQUEST_CHARS): string[] {
@@ -103,10 +100,14 @@ function capSegmentText(text: string, maxChars = MAX_REQUEST_CHARS): string[] {
 
 /**
  * One segment per paragraph, each with its speaker (needed for per-character voices). Only
- * paragraphs over the provider limit are split further, at sentence ends.
+ * paragraphs over the provider limit are split further, at sentence ends. With `speakerKnown` the
+ * text is one character's line: "Helena: run!" inside it calls Helena, it is not her line.
  */
-export function buildSpeechSegments(text: string): SpeechSegment[] {
-  return splitIntoSpeechSegments(text)
+export function buildSpeechSegments(text: string, speakerKnown = false): SpeechSegment[] {
+  const segments = speakerKnown
+    ? splitParagraphs(text).map((paragraph): SpeechSegment => ({ text: paragraph }))
+    : splitIntoSpeechSegments(text)
+  return segments
     .flatMap(seg => capSegmentText(seg.text).map(part => ({ speaker: seg.speaker, text: part })))
 }
 

@@ -568,8 +568,11 @@ class AdventureLogic:
         else:
             return {}
         npcs = (await db.execute(npc_query)).scalars().all()
-        # ElevenLabs: NPCs and the protagonist get distinct voices (cast when none is stored).
-        voices, protagonist = await cast_adventure_voices(db, npcs, template_id, session_id)
+        # NPCs and the protagonist get distinct voices (cast when none is stored); a session
+        # keeps them from then on (saved with the caller's next commit).
+        voices, protagonist = await cast_adventure_voices(
+            db, npcs, template_id, session_id, keep=True
+        )
         metadata: dict[str, Any] = {
             npc.id: {
                 "name": npc.name,

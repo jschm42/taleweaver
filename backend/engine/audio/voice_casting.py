@@ -8,6 +8,10 @@ narrator and voices already used by other NPCs. Every NPC ranks the voices by it
 (``_preference``), so characters keep their voice when an NPC joins or the voice list changes; only
 an NPC whose voice is taken or gone moves on to its next choice.
 An NPC whose stored voice was removed from the list uses the narrator voice.
+
+A session keeps the voices it has once cast (``keep_session_voices``): they are stored on its own
+NPC rows and avatar, so nothing that happens later (new characters, another narrator voice, a new
+voice list) changes a voice the player already knows.
 """
 
 from __future__ import annotations
@@ -57,6 +61,8 @@ class VoiceSetup(NamedTuple):
     voices: list[VoiceOption]
     # List voice ids the provider speaks with the narrator voice (never cast to characters).
     reserved: tuple[str, ...] = ()
+    # Speech is switched on in the server settings.
+    enabled: bool = False
 
 
 def infer_voice_gender(text: str) -> Optional[str]:
@@ -150,7 +156,8 @@ async def resolve_voice_setup(db: AsyncSession) -> VoiceSetup:
     voices = load_voice_catalog()
     voice_map = effective_voice_map(server.voice_provider_map, voices)
     reserved = tuple(voices_sounding_like(voice_map, provider, narrator))
-    return VoiceSetup(provider, narrator, voices, reserved)
+    enabled = str(tts_settings.get("enabled") or "").lower() in ("true", "1")
+    return VoiceSetup(provider, narrator, voices, reserved, enabled)
 
 
 async def load_protagonist(
@@ -181,13 +188,26 @@ def protagonist_candidate(avatar: Avatar) -> CastingCandidate:
     return CastingCandidate(PROTAGONIST_VOICE_KEY, text, avatar.voice)
 
 
+def keep_session_voices(speakers: Iterable[tuple[Any, Optional[str]]]) -> None:
+    """Stores cast voices on the session's rows (NPCs, avatar) that have none yet."""
+    for row, voice in speakers:
+        if voice and not row.voice:
+            row.voice = voice
+
+
 async def cast_adventure_voices(
-    db: AsyncSession, npcs: Sequence[Any], template_id: Optional[str], session_id: Optional[str]
+    db: AsyncSession,
+    npcs: Sequence[Any],
+    template_id: Optional[str],
+    session_id: Optional[str],
+    *,
+    keep: bool = False,
 ) -> tuple[dict[str, Optional[str]], Optional[dict[str, Any]]]:
     """Voices for the NPCs and the protagonist (cast together, so they all differ).
 
     Returns the voice per NPC id and the protagonist's metadata entry (``None`` without avatar),
     stored under ``PROTAGONIST_VOICE_KEY`` so the player's own lines get their voice too.
+    ``keep`` stores the voices on the session's rows while speech is on; the caller commits.
     """
     protagonist = await load_protagonist(db, template_id, session_id)
     candidates = [protagonist_candidate(protagonist)] if protagonist else []
@@ -196,7 +216,13 @@ async def cast_adventure_voices(
         # Oldest first: an NPC that joins later must not take the voice of one already heard.
         for npc in sorted(npcs, key=lambda row: row.pk or 0)
     ]
-    voices = cast_npc_voices(await resolve_voice_setup(db), candidates)
+    setup = await resolve_voice_setup(db)
+    voices = cast_npc_voices(setup, candidates)
+    # Without speech nobody has heard a voice, and the narrator's may not be chosen yet.
+    if keep and session_id and setup.enabled:
+        keep_session_voices((npc, voices.get(npc.id)) for npc in npcs)
+        if protagonist:
+            keep_session_voices([(protagonist, voices.get(PROTAGONIST_VOICE_KEY))])
     if not protagonist:
         return voices, None
     return voices, {
