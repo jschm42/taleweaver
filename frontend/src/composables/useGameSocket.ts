@@ -4,7 +4,7 @@
  * Replaces the legacy WebSocket implementation with a robust REST architecture.
  * Manages chat history fetching, message posting, and state synchronization.
  */
-import { ref, watch, type Ref } from 'vue'
+import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { useNotifications } from '@/composables/useNotifications'
 import { authState } from '@/store/auth'
 import { api } from '@/composables/useApi'
@@ -19,6 +19,7 @@ import {
   visibleServerMessages,
 } from '@/composables/historyWindow'
 import type { ChatMessage, CharacterSheet, CombatState, AudioSnapshot, PendingDialog, SequenceDetail, Cutscene } from '@/types'
+import { dialogLineMessage } from '@/utils/dialogLine'
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error' | 'game_over' | 'loading' | 'completed'
 
@@ -93,6 +94,10 @@ export interface UseGameSocket {
   inputLocked: Ref<boolean>
   pendingTerminalEpilogue: Ref<boolean>
   pendingDialog: Ref<PendingDialog | null>
+  /** What the speaker of the open dialog says; the server saves it once the player answered. */
+  dialogLine: ComputedRef<ChatMessage | null>
+  /** The player's answer is on its way: the dialog stays as it is until the story is reloaded. */
+  dialogChoiceBusy: Ref<boolean>
   /** Next cut-scene the server queued (chapter intro or tw.cutscene.play). */
   cutscene: Ref<Cutscene | null>
   audio: Ref<AudioSnapshot | null>
@@ -173,6 +178,7 @@ export function useGameSocket(): UseGameSocket {
   const inputLocked = ref(false)
   const pendingTerminalEpilogue = ref(false)
   const pendingDialog = ref<PendingDialog | null>(null)
+  const dialogChoiceBusy = ref(false)
   const cutscene = ref<Cutscene | null>(null)
   const audio = ref<AudioSnapshot | null>(null)
   const promptSuggestions = ref<string[]>([])
@@ -252,6 +258,9 @@ export function useGameSocket(): UseGameSocket {
   // stamped with it so the story feed can group pages per scene before the history reloads.
   let currentSceneId: string | null = null
   let currentSequenceId: string | null = null
+  const dialogLine = computed(() =>
+    dialogLineMessage(pendingDialog.value, { sceneId: currentSceneId, sequenceId: currentSequenceId })
+  )
 
   function _pushMessage(
     role: ChatMessage['role'],
@@ -342,7 +351,9 @@ export function useGameSocket(): UseGameSocket {
     if (!data) return
 
     if (updateMessages && Array.isArray(data.messages)) {
-      const merged = mergeNewestWindow(messages.value, visibleServerMessages(data.messages))
+      // The open dialog's line is part of what is shown: once saved, it keeps its render key.
+      const shown = dialogLine.value ? [...messages.value, dialogLine.value] : messages.value
+      const merged = mergeNewestWindow(shown, visibleServerMessages(data.messages))
       messages.value = merged.messages
       if (!merged.keptOlder) hasOlderMessages.value = !!data.has_more_messages
     }
@@ -385,7 +396,7 @@ export function useGameSocket(): UseGameSocket {
     if (data.pending_terminal_epilogue !== undefined) {
       pendingTerminalEpilogue.value = !!data.pending_terminal_epilogue
     }
-    if (data.pending_dialog !== undefined) {
+    if (data.pending_dialog !== undefined && (updateMessages || !dialogChoiceBusy.value)) {
       pendingDialog.value = data.pending_dialog || null
     }
     if (data.cutscene !== undefined) {
@@ -526,6 +537,7 @@ export function useGameSocket(): UseGameSocket {
     inputLocked.value = false
     pendingTerminalEpilogue.value = false
     pendingDialog.value = null
+    dialogChoiceBusy.value = false
     cutscene.value = null
     audio.value = null
     promptSuggestions.value = []
@@ -1021,6 +1033,11 @@ export function useGameSocket(): UseGameSocket {
             _pushMessage('thought' as any, data.content)
             agentLog.value = [...agentLog.value, { timestamp: new Date().toLocaleTimeString(), thought: data.content, action: '' }].slice(-AGENT_LOG_LIMIT)
           } else if (event === 'player_action') {
+            if (dialogLine.value) {
+              // The agent answers the open dialog: its line moves into the story, before the answer.
+              messages.value.push(dialogLine.value)
+              pendingDialog.value = null
+            }
             _pushMessage('user', data.content)
             const lastEntry = agentLog.value[agentLog.value.length - 1]
             if (lastEntry && !lastEntry.action) lastEntry.action = data.content
@@ -1203,6 +1220,8 @@ export function useGameSocket(): UseGameSocket {
     inputLocked,
     pendingTerminalEpilogue,
     pendingDialog,
+    dialogLine,
+    dialogChoiceBusy,
     cutscene,
     audio,
     promptSuggestions,

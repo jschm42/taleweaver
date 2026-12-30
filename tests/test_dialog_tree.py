@@ -91,7 +91,8 @@ def test_tree_opens_initial_node_and_hides_server_data():
     assert dialog["prompt"] == "What do you want?"
     assert dialog["speaker"] == "Goran"
     payload = client_dialog(dialog)
-    assert set(payload) == {"id", "prompt", "speaker", "options"}
+    assert set(payload) == {"id", "prompt", "speaker", "line", "options"}
+    assert payload["line"] == 'Goran: "What do you want?"'
     assert [o["index"] for o in payload["options"]] == [0, 1, 2]
 
 

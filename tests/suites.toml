@@ -142,6 +142,7 @@ tests = [
     "test_dice_command.py",
     "test_skill_check.py",
     "test_dialog_tree.py",
+    "test_dialog_line.py",
     "test_text_log_read_hooks.py",
     "test_readable_line_breaks.py",
     "test_interlude_quote_voice.py",

@@ -285,6 +285,8 @@ const {
   inputLocked,
   pendingTerminalEpilogue,
   pendingDialog,
+  dialogLine,
+  dialogChoiceBusy,
   cutscene,
   audio,
   promptSuggestions,
@@ -442,6 +444,9 @@ onBeforeUnmount(() => {
 
 const activeActionId = ref<string | null>(null)
 const isPassRunning = computed(() => status.value === 'loading')
+/** The story feed with the open dialog's line at its end; the options follow below it. */
+const feedMessages = computed(() =>
+  dialogLine.value && status.value !== 'game_over' ? [...messages.value, dialogLine.value] : messages.value)
 const isDialogOpen = computed(() => !!pendingDialog.value && status.value !== 'game_over')
 const isChoicePanelOpen = computed(() => isDialogOpen.value && !isPassRunning.value && !sheet.value?.agent_active)
 
@@ -536,7 +541,6 @@ const isActionInputBlocked = computed(() => isTurnInputBlocked.value || listenin
 const listenAvailable = computed(() => sheet.value?.npc_chatter?.listen_possible !== false && !sheet.value?.agent_active)
 useListeningShortcut(listening, () => listenAvailable.value && status.value === 'connected'
   && !isTurnInputBlocked.value && !combat.value?.active)
-const dialogChoiceBusy = ref(false)
 const dialogChoiceError = ref('')
 
 /** Sends the player's answer to a script-opened choice dialog, then reloads the story. */
@@ -545,6 +549,11 @@ const handleDialogChoice = async (index: number): Promise<void> => {
   if (!dialog || dialogChoiceBusy.value) return
   dialogChoiceBusy.value = true
   dialogChoiceError.value = ''
+  // The panel keeps its key presses to itself, so the first one after a page load unlocks audio here.
+  audioService.unlock()
+  const label = dialog.options.find((option) => option.index === index)?.label
+  // Only answers in a conversation are spoken; the buttons of a control panel are not speech.
+  if (dialog.line && label) speakDialogChoice(label)
   let continueStory = false
   try {
     const result = await api.chooseDialogOption(props.id, dialog.id, index, language.value)
@@ -1788,8 +1797,9 @@ const {
   emitSystemMessage,
 })
 
-useGameAutoSpeak({
+const { speakDialogChoice } = useGameAutoSpeak({
   messages,
+  dialogLine,
   status,
   inputLocked,
   isCombatActive,
@@ -2140,7 +2150,7 @@ usePlayAgentAutoLoop()
 
     <ImmersiveGameView
       ref="dialogPanel"
-      :messages="messages"
+      :messages="feedMessages"
       :has-older-messages="hasOlderMessages"
       :load-older-messages="loadOlderMessages"
       :scene-nodes="nodes"

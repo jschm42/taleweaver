@@ -16,6 +16,8 @@ import re
 from typing import TYPE_CHECKING, Any, Optional
 from uuid import uuid4
 
+from backend.engine.scripting.dialog_line import dialog_line
+
 if TYPE_CHECKING:
     from backend.engine.scripting.context import GameContext, ScriptChangeset
 
@@ -160,12 +162,16 @@ def find_option(dialog: dict[str, Any], index: int) -> Optional[dict[str, Any]]:
 
 
 def client_dialog(dialog: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
-    """The dialog as sent to the client: the handler name stays on the server."""
+    """The dialog as sent to the client: the handler name stays on the server.
+
+    ``line`` is the speaker's line for the story feed, exactly as it is saved on the answer.
+    """
     if not dialog:
         return None
     return {
         "id": dialog.get("id"),
         "prompt": dialog.get("prompt") or "",
         "speaker": dialog.get("speaker"),
+        "line": dialog_line(dialog),
         "options": [{"index": o["index"], "label": o["label"]} for o in dialog["options"]],
     }

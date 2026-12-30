@@ -1,6 +1,6 @@
 """Resolves one step of a nested NPC dialogue (``tw.dialog.tree``).
 
-A step records the NPC's line in the chat, runs the picked response's ``script`` and its
+A step runs the picked response's ``script`` and its
 ``action`` (through the tree's ``on_action`` handler), then shows the response's next node.
 When the conversation ends (``next_node`` is None, or the next node offers no visible
 response) the ``on_end`` handler runs with the visited path. A script that opens another
@@ -29,16 +29,6 @@ class DialogTreeStep:
     def __init__(self, manager: Any):
         self.manager = manager
         self._ended = False
-
-    async def save_npc_line(self, dialog: dict[str, Any]) -> str:
-        """Writes the node's NPC line to the chat, so the story feed reads as a conversation."""
-        text = str(dialog.get("prompt") or "").strip()
-        if not text:
-            return ""
-        speaker = str(dialog.get("speaker") or "").strip()
-        line = f'{speaker}: "{text}"' if speaker else text
-        await self.manager._save_chat_message("assistant", line)
-        return line
 
     async def run(self, dialog: dict[str, Any], option: dict[str, Any]) -> tuple[list[Any], bool]:
         """Runs the step; returns (messages, adventure_ended)."""

@@ -6,7 +6,7 @@ import { renderChoiceHtml } from '@/utils/codeMarkup'
 /**
  * Choice dialog opened by an adventure script (tw.dialog.choose), shown inline at the end of
  * the story feed. It cannot be dismissed: the story only continues once the player picks one
- * of the options.
+ * of the options. A question somebody asks is their speech panel above this one (`dialog.line`).
  */
 const props = defineProps<{
   open: boolean
@@ -109,9 +109,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown, { capture
       aria-live="polite"
     >
       <section class="tw-narration space-y-3">
-        <span class="tw-narration-label">{{ dialog.speaker || 'Your choice' }}</span>
+        <span class="tw-narration-label">{{ (!dialog.line && dialog.speaker) || 'Your choice' }}</span>
 
         <div
+          v-if="!dialog.line"
           class="tw-choice-prompt"
           v-html="renderChoiceHtml(dialog.prompt || 'What do you do?')"
         ></div>

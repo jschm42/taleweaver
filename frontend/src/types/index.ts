@@ -453,6 +453,8 @@ export interface PendingDialog {
   id: string
   prompt: string
   speaker?: string | null
+  /** The prompt as the speaker's line in the story feed; null keeps it in the choice panel. */
+  line?: string | null
   options: DialogOption[]
 }
 
