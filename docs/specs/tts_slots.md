@@ -27,6 +27,8 @@ OpenAI-compatible speech server URL (`custom_openai_url`), and the playback swit
   for the dialogue slot and its own **Test dialogue speech** button. Its voice is the fallback for
   characters without a voice of their own (voice list / Character voices mapping); with the
   browser provider the card only picks the *character voices*. The speech server URL is shared.
+  Stored ids of retired ElevenLabs voices (narrator, characters, voice mapping) are read as their
+  successor (`engine/audio/retired_voices.py`).
   A tip on the card recommends a cheaper model for the Game Master and a better one for dialogue:
   dialogue carries the emotion tags that usually only better models perform well, while narration
   is more even in tone. This saves speech tokens.

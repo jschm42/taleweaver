@@ -14,6 +14,7 @@ from typing import Optional
 
 from backend.engine.audio.elevenlabs_voices import looks_like_voice_id
 from backend.engine.audio.openai_compatible_tts import SpeechEndpoint
+from backend.engine.audio.retired_voices import current_voice_id
 from backend.engine.audio.voice_provider_map import (
     ELEVENLABS_PROVIDER,
     GOOGLE_PROVIDER,
@@ -44,8 +45,8 @@ class SpeakerVoices:
 def elevenlabs_speaker_voice(provider: str, narrator_id: str, voice_override: Optional[str]) -> str:
     """The character's list or custom voice id under ElevenLabs, else the narrator voice."""
     if provider == ELEVENLABS_PROVIDER and looks_like_voice_id(voice_override):
-        return str(voice_override)
-    return narrator_id
+        return current_voice_id(str(voice_override))
+    return current_voice_id(narrator_id)
 
 
 def resolve_speaker_voices(

@@ -28,8 +28,8 @@ from backend.engine.audio.voice_provider_map import (
 from tests.conftest import TestSessionLocal
 from tests.server_settings_helpers import seed_server_settings
 
-ARIA = "9BWtsMINqrJLrRacOk9x"
-ROGER = "CwhRBWXzGAHq8TQ4Fs17"
+ARIA = "jRpEDPq2J2Sawjsff6HC"  # "Mar", the successor of Aria
+ROGER = "gOupLcAkjEnguROwi4oS"  # "Darian", the successor of Roger
 
 
 def _row(voice_id: str, name: str, google: str = "", compatible: str = "") -> dict:

@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.core.api_keys import resolve_api_key
 from backend.core.global_settings import SettingsSource, read_server_settings
 from backend.engine.audio.elevenlabs_voices import VoiceOption, custom_voice_id, load_voice_catalog
+from backend.engine.audio.retired_voices import current_voice_id
 from backend.engine.audio.tts_slots import DIALOGUE_SLOT, slot_profile
 from backend.engine.audio.voice_provider_map import effective_voice_map, voices_sounding_like
 from backend.models.avatar import Avatar
@@ -77,8 +78,11 @@ def _pick_voice(
 
 
 def _playable_stored_voice(voice: Optional[str], known: set[str]) -> Optional[str]:
-    """Custom voices are always used; list voices only while they are still in the list."""
-    return custom_voice_id(voice) or (voice if voice in known else None)
+    """Custom voices are always used; list voices only while they (or their successor) are listed."""
+    if custom := custom_voice_id(voice):
+        return custom
+    current = current_voice_id(voice or "")
+    return current if current in known else None
 
 
 def cast_voices(

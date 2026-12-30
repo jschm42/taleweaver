@@ -21,6 +21,7 @@ from backend.engine.audio.elevenlabs_voices import (
     load_voice_catalog,
     looks_like_voice_id,
 )
+from backend.engine.audio.retired_voices import current_voice_id
 
 GOOGLE_PROVIDER: Final = "google"
 COMPATIBLE_PROVIDER: Final = "custom_openai"
@@ -85,8 +86,15 @@ def normalize_voice_map(raw: object) -> VoiceProviderMap:
     for voice_id, entry in raw.items():
         if not looks_like_voice_id(voice_id):
             continue
-        if cleaned_entry := _clean_entry(entry):
-            cleaned[str(voice_id)] = cleaned_entry
+        cleaned_entry = _clean_entry(entry)
+        if not cleaned_entry:
+            continue
+        current_id = current_voice_id(str(voice_id))
+        if current_id == voice_id:
+            cleaned[current_id] = cleaned_entry
+            continue
+        # A row saved for the successor itself wins over the one of the retired voice.
+        cleaned.setdefault(current_id, cleaned_entry)
     return cleaned
 
 
@@ -120,8 +128,8 @@ def provider_voice(
     if not isinstance(list_voice, str):
         return None
     if provider == ELEVENLABS_PROVIDER:
-        return list_voice if looks_like_voice_id(list_voice) else None
-    voice = (voice_map.get(list_voice) or {}).get(provider)
+        return current_voice_id(list_voice) if looks_like_voice_id(list_voice) else None
+    voice = (voice_map.get(current_voice_id(list_voice)) or {}).get(provider)
     return voice or None
 
 
@@ -187,7 +195,7 @@ def build_voice_map(
     voice_map: VoiceProviderMap = {}
     unknown: list[str] = []
     for row in rows:
-        list_id = str(row.get("id") or "").strip()
+        list_id = current_voice_id(str(row.get("id") or "").strip())
         if list_id not in known_ids:
             unknown.append(list_id or str(row.get("name") or "?"))
             continue

@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
+from backend.engine.audio.retired_voices import current_voice_id, successor_by_name
 from backend.engine.audio.voice_provider_map import (
     COMPATIBLE_PROVIDER,
     GOOGLE_PROVIDER,
@@ -109,7 +110,12 @@ def _find_row(
     by_name: dict[str, dict[str, Any]],
 ) -> dict[str, Any] | None:
     list_id = str(imported.get("elevenlabs_id") or imported.get("id") or "").strip()
-    return by_id.get(list_id) or by_name.get(_key(imported.get("name")))
+    name = _key(imported.get("name"))
+    return (
+        by_id.get(current_voice_id(list_id))
+        or by_name.get(name)
+        or by_id.get(successor_by_name(name) or "")
+    )
 
 
 def _apply_cells(target: dict[str, Any], imported: Mapping[str, Any], errors: list[str]) -> None:

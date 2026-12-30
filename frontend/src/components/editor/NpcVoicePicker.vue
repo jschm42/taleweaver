@@ -43,7 +43,12 @@ const storedCustomId = computed(() =>
   (props.modelValue || '').startsWith(CUSTOM_PREFIX) ? (props.modelValue || '').slice(CUSTOM_PREFIX.length) : '',
 )
 
-const selectedVoice = computed(() => voices.value.find((voice) => voice.id === props.modelValue))
+// A stored id of a voice ElevenLabs retired: the game speaks its successor, so show that one.
+const currentVoice = computed((): string => {
+  const stored = props.modelValue || ''
+  return props.voiceList?.replaced_voices?.[stored] ?? stored
+})
+const selectedVoice = computed(() => voices.value.find((voice) => voice.id === currentVoice.value))
 // A stored list voice that was removed from the voice list: the game uses the narrator voice.
 const isMissingVoice = computed(() => Boolean(props.modelValue) && !selectedVoice.value && !storedCustomId.value)
 const isCustom = computed(() => isCustomChosen.value || Boolean(storedCustomId.value))
@@ -51,7 +56,7 @@ const isCustomIdValid = computed(() => VOICE_ID_PATTERN.test(customId.value))
 const previewVoiceId = computed(() => (isCustom.value ? (isCustomIdValid.value ? customId.value : '') : selectedVoice.value?.id || ''))
 
 const selection = computed({
-  get: () => (isCustom.value ? CUSTOM_OPTION : props.modelValue || ''),
+  get: () => (isCustom.value ? CUSTOM_OPTION : currentVoice.value),
   set: (value: string) => {
     isCustomChosen.value = value === CUSTOM_OPTION
     if (isCustomChosen.value) {
@@ -68,7 +73,7 @@ watch(storedCustomId, (id) => {
 
 const voiceOptions = computed((): SelectOption[] => [
   { value: '', label: 'Automatic (cast from description)' },
-  ...(isMissingVoice.value ? [{ value: props.modelValue || '', label: 'Removed voice (uses the narrator voice)' }] : []),
+  ...(isMissingVoice.value ? [{ value: currentVoice.value, label: 'Removed voice (uses the narrator voice)' }] : []),
   ...voices.value.map((voice) => ({ value: voice.id, label: voiceLabel(voice) })),
   { value: CUSTOM_OPTION, label: 'Own voice ID…' },
 ])

@@ -12,6 +12,7 @@ from backend.core.comfyui import ComfySettings
 from backend.core.llm_timeouts import LLM_PASSES
 from backend.core.tts_voices import GOOGLE_TTS_VOICE_CATALOG, GOOGLE_TTS_VOICE_LIST
 from backend.engine.audio.browser_tts import normalize_browser_voices
+from backend.engine.audio.retired_voices import current_voice_id
 from backend.engine.audio.tts_slots import TTS_SLOT_FIELDS
 
 DEFAULT_SMALL_MAX_TOKENS = 12288
@@ -319,7 +320,7 @@ def _normalize_tts_slot(raw: dict[str, Any], fallback: dict[str, Any]) -> dict[s
     slot = dict(raw)
     _apply_legacy_tts_model(slot)
     slot["provider"] = slot.get("provider") or "google"
-    slot["elevenlabs_voice_id"] = slot.get("elevenlabs_voice_id", "")
+    slot["elevenlabs_voice_id"] = current_voice_id(slot.get("elevenlabs_voice_id") or "")
     _apply_openai_compatible_defaults(slot, fallback)
     normalize_browser_voices(slot)
 

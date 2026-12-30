@@ -11,6 +11,7 @@ from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.core.global_settings import read_server_settings
 from backend.engine.audio.elevenlabs_voices import load_voice_catalog
+from backend.engine.audio.retired_voices import SUCCESSOR_IDS
 from backend.engine.audio.tts_slots import DIALOGUE_SLOT, NARRATION_SLOT, slot_profile
 from backend.engine.audio.voice_casting import NPC_VOICE_PROVIDER
 from backend.engine.audio.voice_provider_map import (
@@ -61,4 +62,6 @@ async def list_tts_voices(
         "supports_npc_voices": supports_character_voices(requested, voice_map),
         "provider_voices": mapped,
         "voices": voices,
+        # Retired id -> successor, so the picker shows what a character with an old id speaks.
+        "replaced_voices": SUCCESSOR_IDS,
     }
