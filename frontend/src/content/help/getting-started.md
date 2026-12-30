@@ -13,6 +13,8 @@ related: [playing, interface, settings-and-models]
 The **Library** page is your home base. Use the search and filter bar to browse installed
 adventures by tone, style or type, or open the catalog to discover and install community
 adventures. Each card shows the cover, a short teaser, the age rating and the content warnings.
+If the author added a trailer, the card has a **Trailer** button that opens the video on YouTube
+in a new tab.
 
 ![Adventure library](/help/library.jpg)
 

@@ -424,6 +424,7 @@ sources = [
     "backend/engine/adventures/*",
     "backend/engine/sessions/*",
     "backend/core/adventure_*.py",
+    "backend/core/trailer_link.py",
     "backend/api/routes/adventures/library.py",
     "backend/api/routes/adventures/library_sources.py",
     "backend/api/routes/library_settings_api.py",

@@ -6,6 +6,7 @@ import LicenseInfoPopup from '@/components/common/LicenseInfoPopup.vue'
 import AdventureCardMenu, { type AdventureCardAction } from './AdventureCardMenu.vue'
 import TaleCardArtwork from './TaleCardArtwork.vue'
 import FamilyRatingBadge from './FamilyRatingBadge.vue'
+import TrailerLink from './TrailerLink.vue'
 import { useCardTilt } from '@/composables/useCardTilt'
 import { resolveGenreAccent, toneToLabel } from '@/composables/useGenreAccent'
 import { setAmbientAccent } from '@/store/portalAmbient'
@@ -137,6 +138,7 @@ function primaryAction(event: MouseEvent): void {
           :content-warnings="props.template.content_warnings"
           class="tale-hover-fade"
         />
+        <TrailerLink v-if="props.template.trailer_url" :url="props.template.trailer_url" :title="props.template.title" />
         <button
           v-if="props.template.has_update"
           @click.stop="emit('updateAdventure', props.template.template_id)"

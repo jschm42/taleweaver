@@ -2,8 +2,9 @@ from typing import Any, Optional
 
 import uuid6
 from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, validates
 
+from backend.core.trailer_link import normalize_trailer_url
 from backend.models.base import Base, TimestampMixin
 
 # Maximum length of the Story Idea (original_prompt) a user can submit.
@@ -184,10 +185,17 @@ class AdventureTemplate(Base, TimestampMixin):
     copyright: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     license: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     license_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    # YouTube video shown as the Trailer button on the adventure's card.
+    trailer_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     age_rating: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
     content_warnings: Mapped[Optional[list[str]]] = mapped_column(JSON, nullable=True)
     # The author's own content rules, injected with the age rating into every LLM text for players.
     content_guidelines: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    @validates("trailer_url")
+    def _clean_trailer_url(self, _key: str, value: Any) -> Optional[str]:
+        """Imported packages may name any address; only YouTube videos are kept."""
+        return normalize_trailer_url(value)
 
     @property
     def scripts(self) -> list[dict[str, Any]]:

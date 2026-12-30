@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from backend.core.content_rating import normalize_age_rating, normalize_content_warnings
 from backend.core.content_rules import CONTENT_GUIDELINES_MAX_LENGTH, normalize_content_guidelines
 from backend.core.narrator_voices import normalize_voice
+from backend.core.trailer_link import require_trailer_url
 from backend.core.ui_theme import normalize_ui_theme
 from backend.models.adventure_template import ORIGINAL_PROMPT_MAX_LENGTH, PREMISE_MAX_LENGTH
 from backend.schemas.adventure import AdventureTemplateDebugResponse
@@ -327,6 +328,7 @@ class AdventureTemplateResponse(BaseModel):
     copyright: Optional[str] = None
     license: Optional[str] = None
     license_url: Optional[str] = None
+    trailer_url: Optional[str] = None
     age_rating: Optional[int] = None
     content_warnings: list[str] = Field(default_factory=list)
     content_guidelines: Optional[str] = None
@@ -509,6 +511,7 @@ class AdventureTemplateSummaryResponse(BaseModel):
     copyright: Optional[str] = None
     license: Optional[str] = None
     license_url: Optional[str] = None
+    trailer_url: Optional[str] = None
     age_rating: Optional[int] = None
     content_warnings: list[str] = Field(default_factory=list)
     language: Optional[str] = None
@@ -727,6 +730,7 @@ class AdventureTemplateUpdate(BaseModel):
     copyright: Optional[str] = None
     license: Optional[str] = None
     license_url: Optional[str] = None
+    trailer_url: Optional[str] = None
     age_rating: Optional[int] = None
     content_warnings: Optional[list[str]] = None
     content_guidelines: Optional[str] = Field(
@@ -830,6 +834,11 @@ class AdventureTemplateUpdate(BaseModel):
         if len(value) > 500:
             raise ValueError("license_url must be at most 500 characters")
         return value.strip()
+
+    @field_validator("trailer_url")
+    @classmethod
+    def validate_trailer_url(cls, value: Optional[str]) -> Optional[str]:
+        return require_trailer_url(value)
 
     @field_validator("age_rating", mode="before")
     @classmethod
