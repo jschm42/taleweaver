@@ -11,7 +11,7 @@ import UiInput from '@/components/ui/UiInput.vue'
 import UiRadioCards from '@/components/ui/UiRadioCards.vue'
 import type { RadioCardOption } from '@/components/ui/UiRadioCards.vue'
 
-/** Title, version, teaser, play style and cover of the adventure. */
+/** Title, version, teaser, trailer, play style and cover of the adventure. */
 const editor = useEditor()
 const form = computed(() => editor.form as Record<string, unknown>)
 
@@ -45,6 +45,19 @@ function setText(field: string, value: string | number | null): void {
           </UiField>
         </div>
         <FormTextField field="teaser" label="Teaser" hint="One or two catchy lines for the portal card." :rows="3" />
+        <UiField
+          label="Trailer"
+          hint="Link to a YouTube video. The portal card then shows a Trailer button that opens YouTube."
+          :error="formFieldError(form, 'trailer_url')"
+        >
+          <UiInput
+            type="url"
+            :model-value="text('trailer_url')"
+            maxlength="500"
+            placeholder="e.g. https://youtu.be/..."
+            @update:model-value="(v) => setText('trailer_url', v)"
+          />
+        </UiField>
         <div class="space-y-2">
           <p class="wb-label">Play style</p>
           <UiRadioCards v-model="editor.form.rule_enforcement_mode" :options="MODES" label="Play style" :columns="3" />

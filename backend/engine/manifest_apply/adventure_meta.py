@@ -52,6 +52,7 @@ _NARRATIVE_FIELDS = (
     "copyright",
     "license",
     "license_url",
+    "trailer_url",
 )
 
 # (manifest key, converter, apply only when truthy instead of when not None)
@@ -103,6 +104,7 @@ _FINAL_FIELDS: tuple[tuple[str, Any], ...] = (
     ("copyright", None),
     ("license", None),
     ("license_url", None),
+    ("trailer_url", None),
 )
 
 # Template flags: (attribute, default used only when the template holds no value yet).

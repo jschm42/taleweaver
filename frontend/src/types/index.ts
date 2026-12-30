@@ -690,6 +690,8 @@ export interface AdventureTemplateSummary {
   copyright?: string | null
   license?: string | null
   license_url?: string | null
+  /** YouTube video opened by the card's Trailer button. */
+  trailer_url?: string | null
   age_rating?: number | null
   content_warnings?: string[]
   image_url: string | null

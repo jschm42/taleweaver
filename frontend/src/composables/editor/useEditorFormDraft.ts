@@ -11,6 +11,7 @@ import { onBeforeRouteLeave } from 'vue-router'
 import { confirmDialog } from '@/composables/useDialogs'
 import type { EditorContext } from '@/composables/editor/editorContext'
 import { timeSettingErrors, type TimeForm } from '@/utils/timeSettings'
+import { isTrailerUrl } from '@/utils/trailerLink'
 
 /** Character limits of the text settings (mirrors the backend template schema). */
 export const FORM_LIMITS: Record<string, number> = {
@@ -20,6 +21,7 @@ export const FORM_LIMITS: Record<string, number> = {
   copyright: 100,
   license: 100,
   license_url: 500,
+  trailer_url: 500,
   teaser: 300,
   plot: 5000,
   rules: 5000,
@@ -53,6 +55,9 @@ export function formFieldError(form: FormRecord, field: string): string | null {
   if (limit !== undefined && value.length > limit) return `At most ${limit} characters.`
   if (field === 'license_url' && value.trim() && !URL_PATTERN.test(value.trim())) {
     return 'Use a full http:// or https:// address.'
+  }
+  if (field === 'trailer_url' && !isTrailerUrl(value)) {
+    return 'Use the full https:// address of a YouTube video.'
   }
   return null
 }

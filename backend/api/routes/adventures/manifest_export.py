@@ -42,6 +42,7 @@ def backfill_manifest_metadata(manifest: dict[str, Any], adventure: AdventureTem
         manifest.setdefault(key, value)
     # Edited in the template only, so the template column wins over the stored manifest.
     manifest["narrator_voice"] = adventure.narrator_voice
+    manifest["trailer_url"] = adventure.trailer_url
     manifest["audio_tracks"] = adventure.audio_tracks or []
     manifest["cutscenes"] = adventure.cutscenes or []
     manifest["intro_cutscene_id"] = adventure.intro_cutscene_id
