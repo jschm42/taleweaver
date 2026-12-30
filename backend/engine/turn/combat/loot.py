@@ -77,6 +77,15 @@ class CombatLootMixin:
             )
             return
 
+        # If a defeat script already moved this item into the player's inventory, do not duplicate it on the floor.
+        # Ignore state.entity_states here so stale overrides are cleared when dropping unclaimed loot.
+        carried_on_avatar = any(
+            isinstance(inv, dict) and str(inv.get("id") or "").upper() == existing_ent.id.upper()
+            for inv in (getattr(self.avatar, "inventory", None) or [])
+        )
+        if existing_ent.is_in_inventory or carried_on_avatar:
+            return
+
         existing_ent.current_scene_id = self.state.current_scene_id
         existing_ent.is_in_inventory = False
         existing_ent.is_hidden = False

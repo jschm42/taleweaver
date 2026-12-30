@@ -935,13 +935,59 @@ class TurnInteractionsManager:
                     messages.append(f"Item locked: {target_id}.")
         return messages
 
+    async def _resolve_switch_command_args(
+        self, switch_args: str
+    ) -> tuple[WorldEntity | None, str, str, str | None] | None:
+        """Parses `/switch` / `/flip` arguments, supporting unquoted multi-word switch names."""
+        raw = (switch_args or "").strip()
+        if not raw:
+            return None
+        if raw.startswith('"'):
+            parsed = self._parse_switch_args(raw)
+            if not parsed:
+                return None
+            target_hint, target_state, provided_code = parsed
+            return (
+                await self._resolve_scene_switch(target_hint),
+                target_hint,
+                target_state,
+                provided_code,
+            )
+
+        parts = raw.split()
+        if len(parts) < 2:
+            return None
+
+        # Candidate splits: (target_hint, state, code), preferring full prefix when 3+ tokens.
+        candidates: list[tuple[str, str, str | None]] = []
+        if len(parts) >= 3:
+            candidates.append((" ".join(parts[:-1]), parts[-1].upper(), None))
+            candidates.append((" ".join(parts[:-2]), parts[-2].upper(), parts[-1]))
+        candidates.append((parts[0], parts[1].upper(), parts[2] if len(parts) >= 3 else None))
+
+        fallback: tuple[WorldEntity, str, str, str | None] | None = None
+        for target_hint, target_state, provided_code in candidates:
+            ent = await self._resolve_scene_switch(target_hint)
+            if not ent:
+                continue
+            states = self._switch_config(ent).get("states") or []
+            allowed = {str(s).strip().upper() for s in states if str(s).strip()}
+            if target_state in allowed:
+                return ent, target_hint, target_state, provided_code
+            if fallback is None:
+                fallback = (ent, target_hint, target_state, provided_code)
+
+        if fallback is not None:
+            return fallback
+        target_hint, target_state, provided_code = candidates[-1]
+        return None, target_hint, target_state, provided_code
+
     async def _execute_switch_command(self, switch_args: str) -> str:
-        parsed = self._parse_switch_args(switch_args)
-        if not parsed:
+        resolved = await self._resolve_switch_command_args(switch_args)
+        if not resolved:
             return "Usage: /switch <target> <state> [code] (quote target if it contains spaces)."
 
-        target_hint, target_state, provided_code = parsed
-        switch_entity = await self._resolve_scene_switch(target_hint)
+        switch_entity, target_hint, target_state, provided_code = resolved
         if not switch_entity:
             return f"No switch named '{target_hint}' was found in the current scene."
 

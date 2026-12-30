@@ -31,5 +31,6 @@ def open_choice_reminder(entity_states: Any) -> Optional[str]:
         f"OPEN CHOICE{asker}: the game now shows the player a choice: "
         f'"{dialog.get("prompt") or ""}" Options: {options}. '
         "End the narration where this choice begins: do not choose for the player, do not "
-        "narrate the outcome of any option, and do not repeat the question word for word."
+        "narrate the outcome of any option, do not narrate the speaker leaving or concluding "
+        "the conversation, and do not repeat the question word for word."
     )

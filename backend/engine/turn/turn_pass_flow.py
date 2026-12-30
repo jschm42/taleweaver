@@ -89,6 +89,8 @@ async def run_guardrail_chain(
     # From here on the outcome gets saved: a retry of this turn must not judge it again.
     mark_applying(manager.state)
     for system_message in await manager._apply_game_event(game_event):
+        if isinstance(system_message, str) and system_message.startswith("Movement blocked:"):
+            rule_violations.append(system_message)
         yield sse_role_message(system_message)
 
 

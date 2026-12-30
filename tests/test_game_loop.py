@@ -2323,6 +2323,75 @@ async def test_combat_loot_done_spawns_visible_scene_loot_with_stale_overrides(
         assert any(ent.get("id") == "RAT_TOOTH" for ent in visible_entities)
 
 
+async def test_combat_loot_done_does_not_drop_item_already_in_avatar_inventory(
+    setup_test_db, monkeypatch
+):
+    from backend.engine.sessions.adventure_logic import AdventureLogic
+    from tests.conftest import TestSessionLocal
+
+    async with TestSessionLocal() as db:
+        user, _adv, avatar, state, _npc = await _seed_combat_npc(db)
+
+        manager = GameTurnManager(db, state.session_id, user)
+        monkeypatch.setattr(
+            "backend.engine.turn.turn_manager.random.randint",
+            lambda *_args, **_kwargs: 20,
+        )
+
+        async for _ in manager.process_turn("/fight RAT_ENEMY"):
+            pass
+
+        monkeypatch.setattr(
+            "backend.engine.rules.skill_check.roll_attack",
+            lambda *_args, **_kwargs: {
+                "hit_roll": 20,
+                "hit_modifier": 5,
+                "hit_total": 25,
+                "target_ac": 11,
+                "is_hit": True,
+                "damage_total": 99,
+                "damage_dice_total": 99,
+                "damage_rolls": [99],
+                "damage_bonus": 0,
+                "damage_dice_str": "1d8",
+            },
+        )
+
+        async for _ in manager.process_turn("/attack"):
+            pass
+
+        # Simulate a defeat script having already moved the loot item into the player's inventory.
+        avatar.inventory = [*(avatar.inventory or []), {"id": "RAT_TOOTH", "name": "Rat Tooth"}]
+        pre_res = await db.execute(
+            select(WorldEntity).where(
+                WorldEntity.session_id == state.session_id,
+                WorldEntity.id == "RAT_TOOTH",
+            )
+        )
+        pre_item = pre_res.scalars().first()
+        assert pre_item is not None
+        pre_item.current_scene_id = "INVENTORY"
+        pre_item.is_in_inventory = True
+        await db.commit()
+
+        async for _ in manager.process_turn("/loot done"):
+            pass
+
+        await db.refresh(state)
+        entity_res = await db.execute(
+            select(WorldEntity).where(
+                WorldEntity.session_id == state.session_id,
+                WorldEntity.id == "RAT_TOOTH",
+            )
+        )
+        scene_item = entity_res.scalars().first()
+        assert scene_item is not None
+        assert scene_item.current_scene_id != state.current_scene_id
+
+        visible_entities = await AdventureLogic.build_session_entities(db, state)
+        assert not any(ent.get("id") == "RAT_TOOTH" for ent in visible_entities)
+
+
 async def test_build_session_entities_hides_items_inside_container_inventory(
     setup_test_db, monkeypatch: pytest.MonkeyPatch
 ):

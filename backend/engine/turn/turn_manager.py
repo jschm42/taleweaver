@@ -572,7 +572,13 @@ class GameTurnManager:
         See turn_prompt_layout.build_narration_messages. Returns (messages, max_turns_configured).
         """
         return await build_narration_messages(
-            self.db, self.state, self.adventure, narration_prompt, user_msg, turn_context
+            self.db,
+            self.state,
+            self.adventure,
+            narration_prompt,
+            user_msg,
+            turn_context,
+            has_saved_user_turn=not bool(getattr(self, "arrival_narration", False)),
         )
 
     @staticmethod
