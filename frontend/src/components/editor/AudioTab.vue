@@ -27,6 +27,7 @@ const isLoading = ref(false)
 const showGenerate = ref(false)
 const generateDraft = ref<GenerateDraft | null>(null)
 const showUpload = ref(false)
+const uploadTarget = ref<AudioTrack | null>(null)
 const menu = ref<{ track: AudioTrack; x: number; y: number } | null>(null)
 const deleting = ref<AudioTrack | null>(null)
 const isDeleting = ref(false)
@@ -122,6 +123,11 @@ function openGenerate(draft: GenerateDraft | null = null): void {
   showGenerate.value = true
 }
 
+function openUpload(target: AudioTrack | null = null): void {
+  uploadTarget.value = target
+  showUpload.value = true
+}
+
 function openMenu(track: AudioTrack, event: MouseEvent): void {
   menu.value = { track, x: event.clientX, y: event.clientY }
 }
@@ -135,6 +141,7 @@ const actions: Record<TrackAction, (track: AudioTrack) => void> = {
   play: (track) => togglePlay(track),
   edit: (track) => startEdit(track),
   render: (track) => rerender(track),
+  upload: (track) => openUpload(track),
   variant: (track) =>
     openGenerate({ name: `${track.name} (variant)`, prompt: track.prompt, reference_scene_id: track.reference_scene_id }),
   title: (track) => setTitle(library.value?.title_track_id === track.id ? null : track.id),
@@ -280,20 +287,20 @@ onBeforeUnmount((): void => {
 <template>
   <div class="space-y-6">
     <!-- Header with the two entry points -->
-    <section class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-slate-900/40 p-5 sm:p-6 rounded-2xl border border-white/5 shadow-xl">
-      <div class="flex items-center gap-4">
+    <section class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 bg-slate-900/40 p-5 sm:p-6 rounded-2xl border border-white/5 shadow-xl">
+      <div class="flex items-start gap-4 min-w-0 flex-1">
         <div class="w-10 h-10 rounded-xl bg-orange-500/10 flex items-center justify-center border border-orange-500/20 shrink-0">
           <AudioLines class="w-5 h-5 text-orange-400" />
         </div>
-        <div>
+        <div class="min-w-0">
           <h3 class="text-sm font-black text-white uppercase tracking-[0.2em]">Audio Library <span class="ml-1 normal-case tracking-normal text-[10px] text-amber-400">Experimental</span></h3>
-          <p class="text-xs text-slate-500">
+          <p class="text-xs text-slate-500 mt-1 max-w-2xl">
             Tracks of this adventure. Each scene picks one in its scene dialog; walking between scenes with
             the same track keeps it playing, a scene without a track fades the audio out.
           </p>
         </div>
       </div>
-      <div class="flex flex-wrap items-center gap-2 shrink-0">
+      <div class="flex flex-wrap items-center gap-2 xl:justify-end">
         <label v-if="library" class="flex items-center gap-2 mr-2 text-[10px] font-bold text-slate-400 uppercase tracking-wider"
           title="Played while the mouse is over this adventure's tile in the library. Without a title track the tile stays silent.">
           <Star class="w-3.5 h-3.5 text-amber-400" /> Title track
@@ -318,7 +325,7 @@ onBeforeUnmount((): void => {
         </button>
         <button type="button"
           class="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[10px] uppercase tracking-wider rounded-xl"
-          @click="showUpload = true">
+          @click="openUpload()">
           <Upload class="w-3.5 h-3.5" /> Upload Track
         </button>
       </div>
@@ -343,7 +350,7 @@ onBeforeUnmount((): void => {
               <p class="text-slate-500 italic mb-3">No tracks yet.</p>
               <div class="flex justify-center gap-2">
                 <button type="button" class="px-3 py-1.5 rounded-lg bg-orange-600/80 hover:bg-orange-500 text-white text-[10px] font-black uppercase tracking-wider" @click="openGenerate()">Generate Track</button>
-                <button type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[10px] font-black uppercase tracking-wider" @click="showUpload = true">Upload Track</button>
+                <button type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[10px] font-black uppercase tracking-wider" @click="openUpload()">Upload Track</button>
               </div>
             </td>
           </tr>
@@ -458,7 +465,8 @@ onBeforeUnmount((): void => {
       :show="showUpload"
       :adventure-id="adventureId"
       :taken-ids="takenIds"
-      @close="showUpload = false"
+      :target-track="uploadTarget"
+      @close="showUpload = false; uploadTarget = null"
       @uploaded="reload"
     />
   </div>
