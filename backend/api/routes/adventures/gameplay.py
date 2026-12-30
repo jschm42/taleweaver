@@ -189,6 +189,10 @@ async def get_chat_history(
     prompt_suggestions = await resolve_prompt_suggestions(db, state, current_user)
     history = await load_snapshot_history(db, state.session_id, message_limit)
     session_status = state.session.status if state.session else None
+    # May store newly cast character voices: the commit of mark_session_played saves them.
+    npc_metadata = await AdventureLogic.get_npc_metadata(
+        db, state.template_id, session_id=state.session_id
+    )
     await mark_session_played(db, state.session_id)
 
     return ChatResponse(
@@ -208,9 +212,7 @@ async def get_chat_history(
             images=await load_scene_image_picker(db, state),
         ),
         entities=entities,
-        npc_metadata=await AdventureLogic.get_npc_metadata(
-            db, state.template_id, session_id=state.session_id
-        ),
+        npc_metadata=npc_metadata,
         entity_names=await load_entity_names(db, state.session_id),
         image_url=scene_image,
         adventure_image=AdventureLogic.resolve_session_asset(

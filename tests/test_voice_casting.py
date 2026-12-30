@@ -2,6 +2,8 @@
 
 import json
 
+from sqlalchemy import select
+
 from backend.engine.audio import elevenlabs_voices
 from backend.engine.audio.elevenlabs_voices import (
     load_voice_catalog,
@@ -256,3 +258,70 @@ async def test_npcs_spawned_in_a_session_leave_the_other_voices_alone(auth_clien
     assert {key: after[key]["voice"] for key in before} == {
         key: value["voice"] for key, value in before.items()
     }
+
+
+async def test_session_keeps_its_cast_voices(auth_client):
+    # Arrange
+    from backend.engine.audio.voice_casting import PROTAGONIST_VOICE_KEY
+    from backend.engine.sessions.adventure_logic import AdventureLogic
+    from backend.engine.sessions.session_snapshot import _dump_row, _restore_rows
+    from backend.models.session_state import SessionState
+    from backend.models.world_entity import WorldEntity
+    from tests.conftest import TestSessionLocal
+    from tests.server_settings_helpers import seed_server_settings
+    from tests.test_adventures_api import _create_adventure
+
+    ids = await _create_adventure(auth_client, "Voice Quest")
+    session_id = ids["game_id"]
+
+    def _npc(npc_id: str, voice: str | None = None) -> WorldEntity:
+        return WorldEntity(
+            id=npc_id,
+            session_id=session_id,
+            entity_type="NPC",
+            current_scene_id="START",
+            name=npc_id.title(),
+            description="He waits.",
+            voice=voice,
+        )
+
+    async def _npc_row(db) -> WorldEntity:
+        return (
+            await db.execute(
+                select(WorldEntity).where(
+                    WorldEntity.session_id == session_id, WorldEntity.id == "GUARD"
+                )
+            )
+        ).scalar_one()
+
+    async with TestSessionLocal() as db:
+        db.add(_npc("GUARD"))
+        await db.commit()
+        # Speech is off: nothing is stored yet.
+        await AdventureLogic.get_npc_metadata(db, None, session_id)
+        assert (await _npc_row(db)).voice is None
+        early_save = _dump_row(await _npc_row(db))
+        await db.commit()
+
+    async with TestSessionLocal() as db:
+        await seed_server_settings(db, tts_settings={"enabled": True, "provider": "elevenlabs"})
+        await db.commit()
+
+    # Act: loading the game stores the voices; later another NPC claims the guard's voice.
+    first = (await auth_client.get(f"/api/adventures/{session_id}/chat")).json()["npc_metadata"]
+    async with TestSessionLocal() as db:
+        assert (await _npc_row(db)).voice == first["GUARD"]["voice"]
+        rival = _npc("RIVAL", voice=first["GUARD"]["voice"])
+        db.add(rival)
+        state = (
+            await db.execute(select(SessionState).where(SessionState.session_id == session_id))
+        ).scalar_one()
+        await db.flush()
+        await _restore_rows(db, WorldEntity, state, [early_save, _dump_row(rival)])
+        await db.commit()
+    second = (await auth_client.get(f"/api/adventures/{session_id}/chat")).json()["npc_metadata"]
+
+    # Assert
+    for key in ("GUARD", PROTAGONIST_VOICE_KEY):
+        assert first[key]["voice"]
+        assert second[key]["voice"] == first[key]["voice"]

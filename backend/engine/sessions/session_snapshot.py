@@ -135,6 +135,9 @@ async def _restore_rows(
             row = model(template_id=None, session_id=state.session_id)
             db.add(row)
         for key in (k for k in columns if k in data):
+            # A save from before the voice was cast must not take it away again.
+            if key == "voice" and not data[key]:
+                continue
             setattr(row, key, deepcopy(data[key]))
 
 

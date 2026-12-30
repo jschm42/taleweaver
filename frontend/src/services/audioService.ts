@@ -384,7 +384,7 @@ class AudioService {
 
   private planSegments(normalizedText: string, options: SpeakOptions): QueuedSegment[] {
     const ttsText = normalizeDialoguePrefixes(normalizedText)
-    const requests = buildSegmentRequests(buildSpeechSegments(ttsText), options.npcMetadata)
+    const requests = buildSegmentRequests(buildSpeechSegments(ttsText, Boolean(options.speaker)), options.npcMetadata)
     const fallbackVoice = resolveNpcVoice(options.voiceOverride, options.npcMetadata) ?? options.voiceOverride
     const context = buildRequestContext(options)
     this.logDebug('TTS plan', { totalLength: ttsText.length, requests: requests.length })
