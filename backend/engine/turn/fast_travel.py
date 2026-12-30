@@ -178,7 +178,8 @@ def _narration_prompt(trip: _Trip, goal_label: str, summary: str) -> str:
         f"[FAST_TRAVEL] The player travels from {trip.start_label} towards {goal_label}{passing}. "
         f"{summary} Tell the journey in one or two sentences, then describe where the player "
         "is now: atmosphere, key details, and anything immediately notable. Do not summarize "
-        "earlier events."
+        "earlier events, and do not repeat, echo, or reply to dialogue from the previous scene "
+        "as if it were spoken here."
     )
 
 
