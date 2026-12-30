@@ -25,6 +25,7 @@ from backend.engine.scripting.dialog import (
     find_option,
     pending_dialog,
 )
+from backend.engine.scripting.dialog_line import dialog_line
 from backend.engine.scripting.dialog_tree import is_tree
 from backend.engine.scripting.gm_directions import pending_gm_directions, take_gm_directions
 from backend.engine.scripting.runner import SCRIPT_ERROR_PREFIX
@@ -90,11 +91,10 @@ class DialogChoiceResolver:
 
         self._clear_dialog()
         tree_step = DialogTreeStep(self.manager) if is_tree(dialog) else None
-        npc_line = await tree_step.save_npc_line(dialog) if tree_step else ""
+        npc_line = await self._save_speaker_line(dialog)
         await self.manager._save_chat_message("user", f"{CHOICE_MESSAGE_PREFIX} {option['label']}")
         if tree_step:
             messages, ended = await tree_step.run(dialog, option)
-            messages = [npc_line, *messages] if npc_line else messages
         else:
             messages, ended = await self._run_handler(dialog, option)
         if not ended:
@@ -112,11 +112,22 @@ class DialogChoiceResolver:
         await self.manager.db.commit()
         # A callback still waits for a narration: the client continues the scene on its own.
         follow_up = not ended and continuation_due(self.manager.state.entity_states)
+        shown = [npc_line, *messages] if npc_line else messages
         return {
             "status": "ok",
-            "messages": [str(m) for m in messages],
+            "messages": [str(m) for m in shown],
             "continue_story": follow_up,
         }
+
+    async def _save_speaker_line(self, dialog: dict[str, Any]) -> str:
+        """Writes what the speaker said to the chat, so the story feed reads as a conversation."""
+        line = dialog_line(dialog)
+        if line is None and is_tree(dialog):
+            line = str(dialog.get("prompt") or "").strip()
+        if not line:
+            return ""
+        await self.manager._save_chat_message("assistant", line)
+        return line
 
     async def _run_after_narration(self, messages: list[Any]) -> bool:
         """Callbacks of the narrated directions; returns True when the adventure ended."""

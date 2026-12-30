@@ -4,6 +4,8 @@ import { parseAssistantContent, parseUserMessage, type DialogueSegment } from '@
 import { rawAssistantContent } from '@/composables/comicPages'
 import { resolveEntityRefsText } from '@/utils/entityRefs'
 import type { AutoSpeakSettings } from '@/types/tts'
+import type { ChatMessage } from '@/types'
+import { choiceSpeech, liveChoiceLabel } from '@/utils/dialogLine'
 import { currentTurnAssistantMessages, unspokenTurnMessages } from '@/utils/autoSpeakQueue'
 
 const AUTO_SPEAK_DEBOUNCE_MS = 350
@@ -33,6 +35,8 @@ type AutoSpeakOptions = {
   speechDeferred?: Ref<boolean>
   /** True while the player walks through an exit: that overlay only stops speech, nothing is replayed. */
   playerTravel?: Ref<boolean>
+  /** What the speaker of the open choice dialog says (not part of `messages` yet). */
+  dialogLine?: Readonly<Ref<ChatMessage | null>>
 }
 
 function computeContentHash(content: string): string {
@@ -79,7 +83,10 @@ function findLatestSpeakableAssistantMessage(messages: any[]): { index: number; 
   return null
 }
 
-export function useGameAutoSpeak(options: AutoSpeakOptions): { speakLatestAssistantMessage: (params?: { force?: boolean }) => void } {
+export function useGameAutoSpeak(options: AutoSpeakOptions): {
+  speakLatestAssistantMessage: (params?: { force?: boolean }) => void
+  speakDialogChoice: (label: string) => void
+} {
   const {
     messages,
     status,
@@ -94,6 +101,7 @@ export function useGameAutoSpeak(options: AutoSpeakOptions): { speakLatestAssist
   const spokenSignatures = new Set<string>()
   // Per streamed message: how many parsed segments were already queued for speech.
   const streamedSegmentCounts = new WeakMap<object, number>()
+  let deferredSpeechTimer: ReturnType<typeof setTimeout> | null = null
   const lastSpokenSignature = ref<string | null>(null)
   const lastSpokenContent = ref<string | null>(null)
   const lastAutoSpeakAt = ref(0)
@@ -101,6 +109,9 @@ export function useGameAutoSpeak(options: AutoSpeakOptions): { speakLatestAssist
   // opened dialog). Only these may be read again when a script teleport's overlay cuts them off.
   // Hashes, not positions: a history reload after a turn shifts the message indices.
   const actionSpokenHashes = new Set<string>()
+  // Keys of the dialog lines already read. By dialog, not by text: a conversation that returns to
+  // the same question asks it again.
+  const spokenDialogLines = new Set<string>()
 
   function pruneSpokenSignatures(): void {
     if (spokenSignatures.size > MAX_TRACKED_SIGNATURES) {
@@ -152,6 +163,11 @@ export function useGameAutoSpeak(options: AutoSpeakOptions): { speakLatestAssist
 
   function seedExistingMessagesAsSpoken(): void {
     if (!Array.isArray(messages.value)) return
+    // An open dialog belongs to the history too, unless the story only begins with it.
+    const line = options.dialogLine?.value
+    if (line?._key && messages.value.some((msg) => msg?.role === 'user' || msg?.role === 'assistant')) {
+      spokenDialogLines.add(line._key)
+    }
     for (let i = 0; i < messages.value.length; i++) {
       const msg = messages.value[i]
       if (msg && msg.role === 'assistant' && !msg.is_debug && String(msg.content || '').trim()) {
@@ -263,6 +279,29 @@ export function useGameAutoSpeak(options: AutoSpeakOptions): { speakLatestAssist
     enqueueDialogues([{ speaker: sheet.value?.name || 'You', text: speechText, isPlayer: true }])
   }
 
+  /** The option the player picked in a conversation, read in the protagonist's voice. */
+  function speakDialogChoice(label: string): void {
+    if (!canSpeakNow()) return
+    // The answer is given: what the other one was still saying is cut short, not read behind it.
+    audioService.stop()
+    enqueueDialogues([{ speaker: sheet.value?.name || 'You', text: choiceSpeech(label), isPlayer: true }])
+  }
+
+  /** What the speaker of an open choice dialog says, after the turn's own messages. */
+  function speakDialogLine(): void {
+    const line = options.dialogLine?.value
+    if (!line?._key || spokenDialogLines.has(line._key)) return
+    if (!audioService.autoSpeechEnabled.value || !audioService.isUnlocked.value) return
+    if (isCombatActive.value || status.value === 'connecting' || status.value === 'loading') return
+    // The deferral timer reads it once the overlay is gone.
+    if (options.speechDeferred?.value || deferredSpeechTimer) return
+    for (const { index, message } of unspokenTurnMessages(messages.value, isMessageAlreadySpoken)) {
+      speakWholeMessage(message, index)
+    }
+    spokenDialogLines.add(line._key)
+    enqueueDialogues(parseAssistantContent(line.content, sheet.value, [], npcMetadata.value).dialogues)
+  }
+
   /** Dice rolls, status updates and other system notes, read in the Game Master's voice. */
   function speakSystemMessage(message: any): void {
     if (!options.autoSpeakSettings?.value.system || message?.is_debug) return
@@ -275,6 +314,11 @@ export function useGameAutoSpeak(options: AutoSpeakOptions): { speakLatestAssist
   // heard before the GM's answer; plain actions ("look around") are not dialogue and stay silent.
   // A single new system note is spoken the same way when the player wants to hear them.
   watch(() => messages.value.length, (length, previous) => {
+    const agentChoice = historySeeded && length > previous ? liveChoiceLabel(messages.value) : null
+    if (agentChoice !== null) {
+      speakDialogChoice(agentChoice)
+      return
+    }
     if (!historySeeded || length !== previous + 1) return
     const last = messages.value[length - 1]
     if (last?.role === 'user') speakPlayerLine(last)
@@ -322,6 +366,7 @@ export function useGameAutoSpeak(options: AutoSpeakOptions): { speakLatestAssist
   watch(() => sessionId.value, (newSessionId, oldSessionId) => {
     if (newSessionId !== oldSessionId) {
       actionSpokenHashes.clear()
+      spokenDialogLines.clear()
       spokenSignatures.clear()
       lastSpokenSignature.value = null
       lastSpokenContent.value = null
@@ -386,13 +431,20 @@ export function useGameAutoSpeak(options: AutoSpeakOptions): { speakLatestAssist
     if (options.speechHeld) options.speechHeld.value = false
   })
 
+  watch(
+    () => [options.dialogLine?.value?._key, status.value, isCombatActive.value],
+    () => speakDialogLine(),
+  )
+
   // Leaving the scene silences the old narration; the new scene is read once the overlay is gone.
-  let deferredSpeechTimer: ReturnType<typeof setTimeout> | null = null
   watch(() => options.speechDeferred?.value, (deferred) => {
     if (deferredSpeechTimer) clearTimeout(deferredSpeechTimer)
     deferredSpeechTimer = null
     if (deferred) {
       audioService.stop()
+      // The dialog is still open behind the overlay: its line was cut off as well.
+      const openLine = options.dialogLine?.value?._key
+      if (openLine) spokenDialogLines.delete(openLine)
       // Walking through an exit leaves the old scene's text behind.
       if (options.playerTravel?.value) return
       // A script teleport cut off the lines of the action that caused it: read them once the
@@ -414,6 +466,7 @@ export function useGameAutoSpeak(options: AutoSpeakOptions): { speakLatestAssist
         return
       }
       speakLatestAssistantMessage()
+      speakDialogLine()
       // The cut-off lines are queued again; the next scene change must not repeat them.
       actionSpokenHashes.clear()
     }, DEFERRED_SPEECH_DELAY_MS)
@@ -433,5 +486,5 @@ export function useGameAutoSpeak(options: AutoSpeakOptions): { speakLatestAssist
     audioService.stop()
   })
 
-  return { speakLatestAssistantMessage }
+  return { speakLatestAssistantMessage, speakDialogChoice }
 }
