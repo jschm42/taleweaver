@@ -68,12 +68,24 @@
   --tw-tab-font: ui-sans-serif, system-ui, sans-serif;
 
   --tw-scene-tint: transparent;
+  /* Darkens the play view's scene image behind the interface; a skin may switch it off. */
+  --tw-scene-shade:
+    linear-gradient(to right, rgba(2, 6, 23, 0.6), transparent, rgba(2, 6, 23, 0.4)),
+    linear-gradient(to top, rgba(2, 6, 23, 0.45), transparent, rgba(2, 6, 23, 0.4)),
+    linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2));
   --tw-scene-filter: brightness(0.9) saturate(1.1) contrast(1.05);
 }
 
 /* ---------- Scene ---------- */
 .tw-scene-image {
   filter: var(--tw-scene-filter);
+}
+
+.tw-scene-shade {
+  position: absolute;
+  inset: 0;
+  background: var(--tw-scene-shade);
+  pointer-events: none;
 }
 
 .tw-scene-tint {
