@@ -77,6 +77,21 @@ class CombatLootMixin:
             )
             return
 
+        # If a defeat script already moved this item into the player's inventory, do not duplicate it on the floor.
+        states = dict(getattr(self.state, "entity_states", None) or {})
+        ent_override = states.get(existing_ent.id) if isinstance(states, dict) else None
+        carried_in_state = (
+            bool(ent_override.get("is_in_inventory", existing_ent.is_in_inventory))
+            if isinstance(ent_override, dict)
+            else bool(existing_ent.is_in_inventory)
+        )
+        carried_on_avatar = any(
+            isinstance(inv, dict) and str(inv.get("id") or "").upper() == existing_ent.id.upper()
+            for inv in (getattr(self.avatar, "inventory", None) or [])
+        )
+        if carried_in_state or carried_on_avatar:
+            return
+
         existing_ent.current_scene_id = self.state.current_scene_id
         existing_ent.is_in_inventory = False
         existing_ent.is_hidden = False

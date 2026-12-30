@@ -555,6 +555,7 @@ class TurnStateApplier:
                 event.new_scene_id = None
                 event.scene_label = None
                 event.exit_label = None
+                event.new_world_memories = None
             else:
                 old_scene_id = self.state.current_scene_id
                 old_sc_db = None

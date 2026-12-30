@@ -190,16 +190,32 @@ async def _load_memory_window(
     return window[start_idx:]
 
 
-def _since_scene_entry(window: list[ChatMessage], scene_id: str | None) -> list[ChatMessage]:
+def _since_scene_entry(
+    window: list[ChatMessage],
+    scene_id: str | None,
+    *,
+    has_saved_user_turn: bool = True,
+) -> list[ChatMessage]:
     """Drops the earlier turns that were played in another scene.
 
     The GM tends to carry characters along from the history, so NPCs of a scene the player
     left would keep talking. The history starts at the player action that led into this scene
     (providers expect a user message first); the current turn always stays. Messages without
     scene info (legacy) are kept.
+
+    When ``has_saved_user_turn`` is False (e.g. arrival narration after ``/go``), the current
+    turn has no saved user row in ``window`` yet, so any prior scene's turns are dropped in full.
     """
+    if not scene_id:
+        return window
+    if not has_saved_user_turn:
+        left_at = max(
+            (i for i, m in enumerate(window) if m.scene_id and m.scene_id != scene_id),
+            default=-1,
+        )
+        return window[left_at + 1 :]
     current_turn_idx = max((i for i, m in enumerate(window) if m.role == "user"), default=-1)
-    if not scene_id or current_turn_idx <= 0:
+    if current_turn_idx <= 0:
         return window
     earlier = window[:current_turn_idx]
     left_at = max(
@@ -240,6 +256,8 @@ async def build_narration_messages(
     narration_prompt: str,
     user_msg: str,
     turn_context: str = "",
+    *,
+    has_saved_user_turn: bool = True,
 ) -> tuple[list[dict[str, str]], int]:
     """Builds the multi-turn message list for Pass 2 (narration).
 
@@ -253,8 +271,16 @@ async def build_narration_messages(
     """
     max_turns = _resolve_max_turns(state, adventure)
     window = await _load_memory_window(db, state.session_id, max_turns)
-    window = _since_scene_entry(window, getattr(state, "current_scene_id", None))
-    current_turn_idx = max((i for i, m in enumerate(window) if m.role == "user"), default=-1)
+    window = _since_scene_entry(
+        window,
+        getattr(state, "current_scene_id", None),
+        has_saved_user_turn=has_saved_user_turn,
+    )
+    current_turn_idx = (
+        max((i for i, m in enumerate(window) if m.role == "user"), default=-1)
+        if has_saved_user_turn
+        else -1
+    )
 
     messages: list[dict[str, str]] = [{"role": "system", "content": narration_prompt}]
     for idx, message in enumerate(window):
