@@ -66,8 +66,8 @@ async function decide(approve: boolean) {
 </script>
 
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-[#02060c] p-6">
-    <div class="w-full max-w-lg bg-black/50 border border-white/10 rounded-2xl p-8 text-white">
+  <div class="flex h-full overflow-y-auto bg-[#02060c] p-6">
+    <div class="m-auto w-full max-w-lg bg-black/50 border border-white/10 rounded-2xl p-8 text-white">
       <h1 class="text-2xl font-black mb-2">Authorize Application</h1>
       <p class="text-slate-400 text-sm mb-6">An application is requesting access to your TaleWeaver account.</p>
 

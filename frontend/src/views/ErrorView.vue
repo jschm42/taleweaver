@@ -27,8 +27,8 @@ function goHome() {
 </script>
 
 <template>
-  <div class="min-h-full flex items-center justify-center p-6 bg-[#050b14]">
-    <div class="max-w-md w-full">
+  <div class="flex h-full overflow-y-auto bg-[#050b14] p-6">
+    <div class="m-auto w-full max-w-md">
       <!-- Error Card -->
       <div class="relative group">
         <!-- Glow Effect -->

@@ -45,8 +45,8 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-[#02060c] px-4">
-    <div class="w-full max-w-md rounded-2xl border border-white/10 bg-[#0a111c] p-8 shadow-2xl">
+  <div class="flex h-full overflow-y-auto bg-[#02060c] px-4 py-6">
+    <div class="m-auto w-full max-w-md rounded-2xl border border-white/10 bg-[#0a111c] p-8 shadow-2xl">
       <div class="mb-6 flex items-center gap-3">
         <div class="rounded-xl border border-white/10 bg-white/5 p-2.5 text-aether-primary">
           <i class="ra ra-key text-lg"></i>
