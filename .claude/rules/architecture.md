@@ -83,7 +83,7 @@ graph TD
 
 ### Mechanics Resolution: Deterministic Dice Engine
 * Attack rolls: Evaluated against target Armor Class (`roll_attack`).
-* Skill checks: Evaluated against DC using character stats (`roll_skill_check`).
+* **Dice checks** (`engine/checks/`, `engine/turn/check_flow.py`, spec `docs/specs/dice_checks.md`): one check per message, d20 + full attribute against fixed levels (16/20/24/28), five grades (`critical`, `success`, `narrow`, `failure`, `fumble`). Pass 1 only names `stat`, `difficulty`, `affects`, `help_id`; levels, bonuses, chance and grade live in `checks/core.py`. In rpg mode a failure takes the dependent gains out of the event before the guardrails (`checks/gating.py`); a success never bypasses a lock or rule. `entity_states["__checks__"]` holds failed attempts (no second roll until the situation changed, `checks/state.py`) and the die forced by `/debug dice`; the die of a turn is kept in the open-turn marker for a retry. Dialog options and tree responses carry `check` (`checks/spec.py`, `checks/dialog_checks.py`; send dialogs to a client with `open_dialog_view`, which adds the odds); scripts roll with `tw.checks` (`scripting/check_proxy.py`, `ScriptChangeset.check_ops`, replayed by every changeset applier with `apply_check_ops`). Feature module `checks`.
 * Results are surfaced transparently to the user as system event messages.
 
 ### Pass 1.5: Rule Validation & Reversion (Critical Guardrail)
@@ -183,6 +183,7 @@ Domain logic lives in subpackages; new modules go into the matching one instead 
 | `blueprint/` | World-Builder blueprint parser, key tables and validation. |
 | `rules/` | Game rules and mechanics: rule engine, hard/soft rules, skill checks, stats, dice, items, crafting recipes, quests, sequences. |
 | `interaction/` | Player interaction: command parser, interaction targets, LLM intents, location context, map, switches, triggers. |
+| `checks/` | Dice checks: levels, grades, chances, blocked gains, retry record, checks on dialog options. |
 | `combat/` | Turn-based combat rules: initiative, special/area attacks, weapons. The session fight itself (`TurnCombatManager`, one mixin per part) lives in `turn/combat/`. |
 | `party/` | Companions (sidekicks): companion config, session party state, follow on scene changes, starting party, the companion's sheet page (`companion_sheet.py`) and carried items. |
 | `conversations/` | NPC conversations: relations, chatter beats, overheard topics, gossip, script ops. |

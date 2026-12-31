@@ -40,9 +40,26 @@ locked, asking the narrator nicely does not open it; finding the key or the code
 
 ## Dice and rules
 
-Some actions require a check. The engine rolls a d20, adds the relevant attribute (and any
-bonuses) and compares the result with the difficulty. Attack rolls work the same way against
-the target's armour. With `/roll` you can roll a die yourself just for fun.
+Risky actions require a check. The engine rolls a d20, adds the relevant attribute (and +2 for
+an item or talent that clearly helps) and compares the result with the difficulty: easy 16,
+medium 20, hard 24 or very hard 28.
+
+| Result | When | What it means |
+| --- | --- | --- |
+| Critical success | You roll a 20 | It works, and a little better than hoped |
+| Success | You reach the number | It works |
+| Narrow success | You miss it by 3 or less | It works, but at a price, often 10 stamina |
+| Failure | You miss it by more | It does not work |
+| Fumble | You roll a 1 | It does not work and makes things a little worse |
+
+After a failure the same attempt fails again until something has changed: a new item, a new
+chapter or a better attribute. Another approach is always a new attempt.
+
+Some answers in a conversation are risky too. They show the attribute, the difficulty and your
+chance before you choose. The die then rolls in front of you; press a key or tap it to skip.
+
+Attack rolls work the same way against the target's armour. With `/roll` you can roll a die
+yourself just for fun.
 
 Depending on the adventure's rule mode, checks range from strict tabletop rules to a lighter
 story mode where the narrator has more freedom. The hero sheet shows whether a session uses

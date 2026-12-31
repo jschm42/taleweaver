@@ -49,6 +49,7 @@ All debug commands are prefixed with `/debug`.
 | `/debug time pace T` / `pace reset` | Overrides the minutes per tick for this session / goes back to the adventure's pacing. |
 | `/debug time gm on` / `off` / `reset` | Overrides whether the GM may change the time / goes back to the editor setting. |
 | `/debug time cancel TIMER_ID` | Cancels a `tw.time` timer. |
+| `/debug dice N` | Sets the d20 of the next [dice check](specs/dice_checks.md) (1 to 20): free text, dialog answer or `tw.checks.roll`. Used once. |
 
 ### Running Script Code: `/script <code>`
 

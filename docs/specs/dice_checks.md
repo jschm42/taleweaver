@@ -1,0 +1,80 @@
+# Dice checks and NPC reactions (rpg mode)
+
+Status: W1 and W2 are built. W3 to W5 are planned (see [ROADMAP.md](../../ROADMAP.md), Phase W).
+
+The dice decide in three places: risky free-text actions, risky answers in choice dialogs, and how an NPC reacts. The engine rolls and enforces the result. The language model only recognises that a roll is needed and narrates what came out of it.
+
+Decided: the chance is shown before the choice, a narrow result is a grade of its own, players see an NPC's reaction but its dice only in the system log, W1 applies to all rpg adventures, and rolling again after loading a save is allowed.
+
+## 1. The check (`backend/engine/checks/core.py`)
+
+`d20 + attribute + bonus` against a fixed level. The attribute is the full effective value (equipment and status effects included).
+
+| Level | Target | Chance with attribute 8 | 10 | 14 | 16 |
+| --- | --- | --- | --- | --- | --- |
+| `easy` | 16 | 65 % | 75 % | 95 % | 95 % |
+| `medium` | 20 | 45 % | 55 % | 75 % | 85 % |
+| `hard` | 24 | 25 % | 35 % | 55 % | 65 % |
+| `very_hard` | 28 | 5 % | 15 % | 35 % | 45 % |
+
+A 20 always succeeds and a 1 always fails, so a chance is between 5 and 95 %. The shown chance counts full successes; `narrow_chance` (up to 15 %) comes on top.
+
+| Grade | When | Meaning |
+| --- | --- | --- |
+| `critical` | rolled 20 | goal reached, something small goes better |
+| `success` | target reached | goal reached |
+| `narrow` | missed by at most 3 | goal reached at a price (default: 10 stamina; nothing for charisma until W3) |
+| `failure` | missed by more | goal not reached |
+| `fumble` | rolled 1 | goal not reached, and it makes things a little worse |
+
+Bonuses are steps of +2 or -2, together at most ±6.
+
+## 2. Checks in a turn (`backend/engine/turn/check_flow.py`)
+
+Pass 1 names the check in `requested_skill_checks` (`stat`, `difficulty`, `reason`, `affects`, `help_id`) and reports the state changes of a success as usual. Only the first request of a message is rolled.
+
+1. `help_id` gives +2 when it is a carried item or an unlocked talent; the engine verifies it.
+2. The die is rolled and saved in the open-turn marker (`die`). If the turn breaks off, the retry gets the same die.
+3. On a failure `checks/gating.block_gains` takes out what depends on the check: the changes named in `affects`, or every gain of the message when no named ID occurs in it (scene change, unlocked exits, items, entity changes, discoveries, soft rules, memories, positive vitals). Quests, awards, chapter and adventure completion are always taken out. Costs stay (time, stamina, used and given items, conditions).
+4. The guardrails run afterwards as before. A success never bypasses a lock, code or rule.
+5. A blocked check also skips the small-model discovery of hidden things, before and after the narration.
+6. Pass 2 gets a `CHECK RESULT` reminder; the draft of Pass 1 is replaced on a failure.
+
+Story mode uses the same levels but keeps its state changes. Chat mode and combat are unchanged.
+
+**Trying again:** `entity_states["__checks__"].failed` remembers failed attempts (scene, attribute, targets) with a fingerprint of the hero's inventory, the active chapter and the attributes. The same attempt fails again without a roll until the fingerprint changes.
+
+**Feature module `checks`:** `auto` is on outside chat mode. `off` takes the field and the rules out of Pass 1. Checks an author wrote always roll.
+
+**Debug:** `/debug dice N` sets the d20 of the next check (turn, dialog or `tw.checks.roll`).
+
+## 3. Checks on dialog answers (`backend/engine/checks/dialog_checks.py`)
+
+```python
+{"label": "I belong to the delivery.",
+ "check": {"stat": "charisma", "difficulty": "medium",
+           "bonuses": [{"label": "Forged papers", "value": 2, "if": "tw.player.has_item('PASS')"}]}}
+```
+
+- The client gets the odds with the dialog (`options[].check`, computed when the dialog is read, so they are always current).
+- The engine rolls in `DialogChoiceResolver.resolve`. The handler reads the result in `dialog_choice["check"]` (`success` is also true for a narrow success; `partial`, `critical`, `fumble`, `grade`, `roll`, `total`, `chance`). The endpoint returns it as `check`, and the client shows the rolling d20 before the story goes on.
+- In a tree, a failure leads to `fail_node` (without one the conversation ends) and runs `fail_script` instead of `script` and `action`. `partial_node` is optional.
+- A failed answer is locked (`locked: true`, 409) until something changed. `"retry": True` allows it again at once. When every answer would be locked, none is.
+- `"partial_cost": False` leaves the price of a narrow success to the author's code.
+- The Play-Agent sees the chance and never gets locked answers.
+
+`tw.checks.roll(stat, difficulty, reason, bonuses)` rolls a visible check inside a script; `tw.checks.chance(...)` returns the chance without rolling.
+
+## 4. Attitude and reactions (W3, planned)
+
+Every NPC with an attitude has a lasting value towards the hero: hostile (-2), wary (-1), neutral (0), friendly (+1), devoted (+2). It is on the NPC card and in the prompt of both passes, for present NPCs only. Each step moves a check on that NPC by 2.
+
+The NPC's own roll is 2d6 + attitude: up to 3 openly hostile and attitude -1; 4-5 dismissive; 6-8 matter-of-fact; 9-10 forthcoming; from 11 helps on its own and attitude +1. It is rolled only at the first meeting (charisma from 14: +1, up to 7: -1) and after a provocation (-2) or favour (+2) the author left open. The result is a direction for the narrator; a fight only starts when the author allows it.
+
+## 5. Conversation goals and checks on places (W4, planned)
+
+An NPC can have goals ("reveals the secret passage") with a description, level, condition and an outcome per grade. Pass 1 only reports which goal the player pursues. The secret text enters the prompt after a success only. Red lines are things the NPC never does; no roll helps. Scenes, objects and exits can carry the same checks; an author's check wins over the level Pass 1 chose.
+
+## 6. Tools (W5, planned)
+
+Editor (attitude and conversation on the NPC page, a check list on scene, object and exit, with the preselected hero's chance), validator warnings (main path behind a one-time check, failure without a consequence, checks outside rpg mode), World-Builder and blueprint support with the rule to use dice sparingly.

@@ -360,6 +360,16 @@ GM_MECHANICS_TIME_RULE = (
     "use `time_override_minutes`, `time_override_units`, or `start_datetime_override` only for time jumps. "
     "Never set time fields when the CURRENT STATE says TIME CONTROL: LOCKED.\n"
 )
+GM_MECHANICS_CHECK_RULE = (
+    "CHECKS: Request at most ONE roll in `requested_skill_checks`, only for a risky action whose outcome is "
+    "really open and where a failure matters (climbing, sneaking, persuading someone who hesitates). "
+    "Never for routine actions, looking around or talk without resistance, and never in place of a key, code or rule an entity requires. "
+    "`stat`: strength (force, intimidation), dexterity (agility, stealth), intelligence (knowledge, technique), "
+    "wisdom (perception, instinct), charisma (persuasion, deception). "
+    "`difficulty`: easy, medium (the usual one), hard, very_hard. "
+    "Report the state changes of a SUCCESS as usual and list the IDs that depend on the roll in `affects`: "
+    "the engine rolls and drops them on a failure.\n"
+)
 GM_MECHANICS_NPC_MEMORY_SENTENCE = (
     "Facts a character listed under NPC MEMORY keeps about the protagonist go into "
     "`npc_memories` instead. "
@@ -399,9 +409,9 @@ _GM_MECHANICS_SHARED_RULES = (
 )
 
 GM_MECHANICS_SUFFIX = (
-    "MECHANICS PASS (RPG MODE): Focus on logical consistency and mechanics. "
-    "If the action is uncertain (e.g. climbing, sneaking), request a roll using `requested_skill_checks`. "
-    "If the action is a COMBAT ATTACK, use `requested_attacks` (`hit_stat`, `damage_dice` like '1d8', and `reason`); "
+    "MECHANICS PASS (RPG MODE): Focus on logical consistency and mechanics.\n"
+    + GM_MECHANICS_CHECK_RULE
+    + "If the action is a COMBAT ATTACK, use `requested_attacks` (`hit_stat`, `damage_dice` like '1d8', and `reason`); "
     "the engine resolves To-Hit vs Target AC and applies damage automatically. "
     "Consumable items may define direct effects via `hp_change`, `mana_change`, or `stamina_change` in the item object.\n"
     + _GM_MECHANICS_SHARED_RULES

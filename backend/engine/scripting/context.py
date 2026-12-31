@@ -19,6 +19,7 @@ from backend.engine.cutscenes.proxy import CutsceneProxy
 from backend.engine.rules.exit_access import ACCESS_MODES
 from backend.engine.rules.scene_image_variants import VARIANT_MODES
 from backend.engine.scripting.audio_proxy import AudioProxy
+from backend.engine.scripting.check_proxy import ChecksProxy
 from backend.engine.scripting.dialog import DialogProxy
 from backend.engine.scripting.gm_directions import clean_direction, queue_direction
 from backend.engine.scripting.image_proxy import ImageGenerator, ImageProxy
@@ -169,6 +170,8 @@ class ScriptChangeset:
     travel_ops: list[dict[str, Any]] = field(default_factory=list)
     # tw.cutscene.play ids in call order, queued by cutscenes.queue.apply_cutscene_ops.
     cutscene_ops: list[str] = field(default_factory=list)
+    # tw.checks operations, replayed by check_proxy.apply_check_ops.
+    check_ops: list[dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if not isinstance(self.narrative_messages, _TrackingList):
@@ -239,6 +242,7 @@ class ScriptChangeset:
             or self.travel_ops
             or self.skip_narration
             or self.cutscene_ops
+            or self.check_ops
         )
 
 
@@ -1906,6 +1910,7 @@ class GameContext:
         conversations: Optional[dict[str, Any]] = None,
         routines: Optional[dict[str, Any]] = None,
         travel: Optional[dict[str, Any]] = None,
+        checks: Optional[dict[str, Any]] = None,
         player_message: str = "",
         language: Optional[str] = None,
         status_catalog: Optional[dict[str, dict[str, Any]]] = None,
@@ -1990,6 +1995,8 @@ class GameContext:
         )
         self.sequence = self.sequences
         self.dice = DiceProxy()
+        # tw.checks: visible d20 checks (check_proxy.checks_view); without a view, base attributes.
+        self.checks = ChecksProxy(self.changeset, checks, self.player.get_stat, self)
         self.dialog = DialogProxy(self.changeset, self)
         # tw.cutscene: queues a cut-scene of the adventure's library (cutscenes/proxy.py).
         self.cutscene = CutsceneProxy(self.changeset, debug=self.debug)

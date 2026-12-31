@@ -38,6 +38,7 @@ def flags_from_models(
         "audio_tracks": getattr(adventure, "audio_tracks", None),
         "npc_conversations": getattr(adventure, "npc_conversations", None),
         "clock_enabled": getattr(adventure, "clock_enabled", False),
+        "rule_enforcement_mode": getattr(adventure, "rule_enforcement_mode", None),
     }
     scene_views = [
         {"is_fast_travel_point": s.is_fast_travel_point, "image_variants": s.image_variants}

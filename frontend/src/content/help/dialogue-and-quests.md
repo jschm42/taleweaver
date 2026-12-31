@@ -25,6 +25,10 @@ until you pick an answer or option; the choice is then applied by the engine. Cl
 cancelling is not possible while a choice is open — pick the option you want (or the one that
 fits your character best).
 
+Some answers are risky and need a dice check. They show the attribute, the
+difficulty and your chance. An answer that failed stays closed until something has changed, for
+example a new item in your inventory.
+
 When a character asks, their words appear in a speech bubble above the options, and your answer
 joins the story as something your hero says. With auto-speak
 on, the question is read in that character's voice and your answer in your hero's. Answering

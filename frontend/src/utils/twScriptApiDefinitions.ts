@@ -247,9 +247,9 @@ export const TW_NAMESPACES: Record<string, TwApiNamespace> = {
     name: 'dialog',
     doc: 'Choice dialogs and branching RPG dialogue trees',
     items: [
-      { name: 'choose', kind: 'method', signature: '(prompt: str, options: list, on_choice: str, speaker: str = None, narrate: bool = False) -> bool', snippet: 'choose("${1:Prompt}", ["${2:Opt 1}", "${3:Opt 2}"], on_choice="${4:handler}")', doc: 'Presents player a modal choice dialog.' },
+      { name: 'choose', kind: 'method', signature: '(prompt: str, options: list, on_choice: str, speaker: str = None, narrate: bool = False) -> bool', snippet: 'choose("${1:Prompt}", ["${2:Opt 1}", "${3:Opt 2}"], on_choice="${4:handler}")', doc: 'Presents player a modal choice dialog. An option {"label", "check": {"stat", "difficulty", "bonuses"}} shows its chance and rolls dice; the handler reads dialog_choice.get("check").' },
       { name: 'ask', kind: 'method', signature: '(prompt: str, options: list, on_choice: str, speaker: str = None, narrate: bool = False) -> bool', snippet: 'ask("${1:Prompt}", ["${2:Opt 1}", "${3:Opt 2}"], on_choice="${4:handler}")', doc: 'Alias for tw.dialog.choose().' },
-      { name: 'tree', kind: 'method', signature: '(tree: dict, on_end: str = None, on_action: str = None, speaker: str = None) -> bool', snippet: 'tree(${1:TREE_DICT}, on_end="${2:on_end}")', doc: 'Initiates a branching NPC dialogue tree.' },
+      { name: 'tree', kind: 'method', signature: '(tree: dict, on_end: str = None, on_action: str = None, speaker: str = None) -> bool', snippet: 'tree(${1:TREE_DICT}, on_end="${2:on_end}")', doc: 'Initiates a branching NPC dialogue tree. A response with "check" leads to next_node on a success, fail_node on a failure and partial_node (optional) on a narrow success.' },
     ],
   },
   cutscene: {
@@ -432,6 +432,14 @@ export const TW_NAMESPACES: Record<string, TwApiNamespace> = {
       { name: 'random', kind: 'method', signature: '() -> float', snippet: 'random()', doc: 'Returns random float between 0.0 and 1.0.' },
     ],
   },
+  checks: {
+    name: 'checks',
+    doc: 'Dice checks the player sees: d20 + attribute against easy, medium, hard or very_hard',
+    items: [
+      { name: 'roll', kind: 'method', signature: '(stat: str, difficulty: str = "medium", reason: str = "", bonuses: list = None) -> dict', snippet: 'roll("${1:dexterity}", "${2:medium}", reason="${3:Pick the lock}")', doc: 'Rolls a check, shows it in the story feed and returns {"success", "partial", "critical", "fumble", "grade", "roll", "total", "chance", ...}. bonuses: [{"label", "value": 2 or -2, "if": guard}].' },
+      { name: 'chance', kind: 'method', signature: '(stat: str, difficulty: str = "medium", bonuses: list = None) -> int', snippet: 'chance("${1:dexterity}", "${2:medium}")', doc: 'Chance of a full success in percent, without rolling.' },
+    ],
+  },
   memories: {
     name: 'memories',
     doc: 'Episodic memory bank for LLM storytelling context',
@@ -522,6 +530,7 @@ export const TW_ROOT_ITEMS: TwApiItem[] = [
   { name: 'sequences', kind: 'namespace', doc: 'Story sequence and chapter transitions.' },
   { name: 'sequence', kind: 'namespace', doc: 'Alias for tw.sequences (active sequence).' },
   { name: 'dice', kind: 'namespace', doc: 'Deterministic pseudo-random dice rolls.' },
+  { name: 'checks', kind: 'namespace', doc: 'Dice checks the player sees (d20 + attribute).' },
   { name: 'memories', kind: 'namespace', doc: 'Episodic memory bank for LLM storytelling context.' },
   { name: 'llm', kind: 'namespace', doc: 'Language model prompts and structured JSON generation.' },
   { name: 'image', kind: 'namespace', doc: 'In-game image generation shown in the story feed.' },

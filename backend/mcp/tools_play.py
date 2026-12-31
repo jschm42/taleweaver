@@ -39,8 +39,9 @@ from backend.engine.characters.hero_choice import (
     resolve_hero_id,
 )
 from backend.engine.characters.roster import load_roster
+from backend.engine.checks.dialog_checks import open_dialog_view
 from backend.engine.rules.exit_access import closed_note
-from backend.engine.scripting.dialog import client_dialog, pending_dialog
+from backend.engine.scripting.dialog import pending_dialog
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.turn.turn_manager import GameTurnManager
 from backend.engine.world.exit_labels import exit_display_name
@@ -285,9 +286,7 @@ async def _build_player_view(
         )
         scene_row = scene_res.scalars().first()
 
-    entity_states = cast(dict[str, Any] | None, state.entity_states)
     exit_states = cast(dict[str, Any], state.exit_states or {})
-    raw_dialog = pending_dialog(entity_states)
     view: dict[str, Any] = {
         "session_id": manager.game_id,
         "scene": {
@@ -299,7 +298,7 @@ async def _build_player_view(
         "entities": await AdventureLogic.build_session_entities(db, state),
         "sheet": await AdventureLogic.build_sheet_snapshot(avatar, state, db),
         "combat": AdventureLogic.get_combat_snapshot(state),
-        "pending_dialog": client_dialog(raw_dialog) if raw_dialog else None,
+        "pending_dialog": open_dialog_view(manager.adventure, state, avatar),
         "prompt_suggestions": GameTurnManager.extract_prompt_suggestions(exit_states),
         "terminal_flags": manager._build_terminal_flags_payload(),
         "agent_state": build_agent_snapshot(state, manager.adventure),

@@ -1,0 +1,117 @@
+/*
+ * Dice checks in the choice dialog: the odds next to an answer and the rolling d20. Colors come
+ * from the narration ink and the accent, like the rest of the dialog (choice.css).
+ */
+.tw-check {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: 50%;
+  gap: 0.1rem;
+  font-family: var(--tw-font-label);
+  font-size: 0.75rem;
+  text-align: right;
+}
+
+.tw-check-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.15rem 0.4rem;
+}
+
+.tw-check-die {
+  width: 0.9rem;
+  height: 0.9rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 9;
+}
+
+.tw-check-chance {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* What counts for and against: on hover or focus; always where nothing can hover. The space is
+   reserved so that the answers do not jump. */
+.tw-check-details {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.tw-choice-option.is-focused .tw-check-details {
+  opacity: 0.8;
+}
+
+@media (hover: none) {
+  .tw-check-details {
+    opacity: 0.8;
+  }
+}
+
+.tw-check-roll {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 0.75rem;
+  color: var(--tw-narration-ink);
+  cursor: pointer;
+}
+
+.tw-check-roll .tw-die {
+  width: 3.75rem;
+}
+
+.tw-check-roll-text {
+  display: flex;
+  min-height: 4rem;
+  flex-direction: column;
+  justify-content: center;
+  font-family: var(--tw-font-label);
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+.tw-check-roll-text strong {
+  font-size: 1.15rem;
+}
+
+.tw-check-roll.is-rolling .tw-die svg {
+  animation: tw-check-tumble 0.55s linear infinite;
+}
+
+.tw-check-roll:is(.is-failure, .is-fumble) .tw-die {
+  opacity: 0.75;
+}
+
+@keyframes tw-check-tumble {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* On a phone the odds go below the answer, over the full width. */
+@media (max-width: 640px) {
+  .tw-choice-option:has(.tw-check) {
+    flex-wrap: wrap;
+  }
+
+  .tw-choice-option:has(.tw-check) .tw-choice-label {
+    flex-basis: calc(100% - 2.25rem);
+  }
+
+  .tw-check {
+    max-width: none;
+    align-items: flex-start;
+    margin-left: 2.25rem;
+    text-align: left;
+  }
+
+  .tw-check-line {
+    justify-content: flex-start;
+  }
+}

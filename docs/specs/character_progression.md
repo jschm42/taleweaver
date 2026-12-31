@@ -69,7 +69,7 @@ Rules: points go to STR, DEX, INT, WIS and CHA, never AC (AC comes from equipmen
 
 With `attribute_damage_bonus`, a hit adds (attribute - 10) // 2 damage by weapon category: MELEE uses STR, RANGED uses DEX, MAGIC uses INT. WIS gives a save against negative on-hit effects. Enemies and companions use the same rule. Adventures without the module are unchanged.
 
-Pass 1 of every rpg adventure gets DC guidance: 10 easy, 15 medium, 20 hard, 25 very hard. Pass 1 does not see the level, so DCs are not rubber-banded.
+Checks use the fixed levels of [dice checks](dice_checks.md) (16, 20, 24, 28), so every attribute point is worth 5 percentage points. Pass 1 does not see the hero's level, so the levels are not rubber-banded.
 
 ## 6. Enemy scaling
 

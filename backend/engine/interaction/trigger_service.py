@@ -10,6 +10,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from backend.core.config import settings
 from backend.engine.audio.audio_state import apply_audio_ops, read_audio_state
 from backend.engine.characters.hero_profile import script_avatar_data
+from backend.engine.checks.hero import hero_attributes
 from backend.engine.conversations.ops import apply_conversation_ops
 from backend.engine.conversations.state import CONVERSATIONS_STATE_KEY
 from backend.engine.cutscenes.queue import apply_cutscene_ops
@@ -29,6 +30,7 @@ from backend.engine.rules.npc_memory import NPC_MEMORY_STATE_KEY, apply_npc_memo
 from backend.engine.rules.npc_routines import ROUTINES_STATE_KEY, apply_routine_ops
 from backend.engine.rules.respawn import RESPAWN_KEY, apply_respawn_point
 from backend.engine.rules.scene_image_variants import apply_scene_image_ops
+from backend.engine.scripting.check_proxy import apply_check_ops, checks_view
 from backend.engine.scripting.context import GameContext, ScriptChangeset
 from backend.engine.scripting.dialog import store_pending_dialog
 from backend.engine.scripting.gm_directions import store_gm_directions
@@ -117,6 +119,9 @@ class TriggerService:
             npc_memory=session_overrides.get(NPC_MEMORY_STATE_KEY),
             conversations=session_overrides.get(CONVERSATIONS_STATE_KEY),
             routines=session_overrides.get(ROUTINES_STATE_KEY),
+            checks=checks_view(
+                hero_attributes(adventure, state, avatar) if avatar else {}, session_overrides
+            ),
             story_flags=story_flags,
             is_debug_enabled=cls.is_debug_mode(state),
             llm_asker=llm_asker,
@@ -311,6 +316,8 @@ class TriggerService:
             or changeset.scene_image_ops
             or changeset.travel_ops
             or changeset.skip_narration
+            or changeset.cutscene_ops
+            or changeset.check_ops
         ):
             return
         cur_states = dict(state.entity_states or {})
@@ -346,6 +353,7 @@ class TriggerService:
         apply_travel_ops(cur_states, changeset.travel_ops)
         store_skip_narration(cur_states, changeset.skip_narration)
         apply_cutscene_ops(cur_states, changeset.cutscene_ops)
+        apply_check_ops(cur_states, changeset.check_ops)
         state.entity_states = cur_states
         flag_modified(state, "entity_states")
 

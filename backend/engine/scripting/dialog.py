@@ -16,6 +16,7 @@ import re
 from typing import TYPE_CHECKING, Any, Optional
 from uuid import uuid4
 
+from backend.engine.checks.spec import normalize_check, settle_bonuses
 from backend.engine.scripting.dialog_line import dialog_line
 
 if TYPE_CHECKING:
@@ -110,8 +111,18 @@ class DialogProxy:
         for index, raw in enumerate(options[:MAX_DIALOG_OPTIONS]):
             label = _option_label(raw)
             if label and self._is_visible(raw):
-                visible.append({"index": index, "label": label})
+                visible.append({"index": index, "label": label, **self._check(raw)})
         return visible
+
+    def _check(self, raw: Any) -> dict[str, Any]:
+        """The check of an option with the bonuses that apply now; {} without one."""
+        wanted = raw.get("check") if isinstance(raw, dict) else None
+        check = normalize_check(wanted)
+        if check is None:
+            if wanted:
+                self._context.debug("tw.dialog.choose: ignored a check without a 'stat'.")
+            return {}
+        return {"check": settle_bonuses(check, self._context)}
 
     def _is_visible(self, raw: Any) -> bool:
         expr = str(raw.get("visible_if") or "").strip() if isinstance(raw, dict) else ""

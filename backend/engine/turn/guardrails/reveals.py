@@ -37,6 +37,11 @@ def _named(items, ent: WorldEntity) -> bool:
     return False
 
 
+def _check_blocked(event: GameEvent) -> bool:
+    """A failed check: whatever the player looked for stays hidden, whatever the text says."""
+    return any(result.blocked for result in event.skill_check_results or [])
+
+
 def _parent_reveals(event: GameEvent, ent: WorldEntity, by_id: dict[str, WorldEntity]) -> bool:
     """True when an entity updated this turn reveals or hides this one (``reveals_item_id`` / ``##PARENT`` tags)."""
     position = str(ent.spatial_position or "").upper()
@@ -222,7 +227,7 @@ class RevealGuardMixin(NpcRevealGuardMixin):
 
         if not candidates or not (user_msg or draft_narration):
             return revealed
-        if self._is_movement_turn(event, moved):
+        if self._is_movement_turn(event, moved) or _check_blocked(event):
             return revealed
         found = await self._llm_discovered_ids(candidates, user_msg, draft_narration)
         for ent in candidates:

@@ -14,6 +14,27 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'dice-checks-2026-12',
+    version: '0.9.0-beta',
+    title: 'The dice now decide',
+    summary: 'This affects adventures with the rule mode RPG. Until now a failed check only changed the narration.',
+    points: [
+      {
+        label: 'A failed check has consequences',
+        text: 'What depended on it does not happen: no item, no open door, no solved quest. The same attempt fails again until something has changed, such as a new item.',
+      },
+      {
+        label: 'Narrow success',
+        text: 'If you miss the number by 3 or less, it still works, but at a price, often 10 stamina.',
+      },
+      {
+        label: 'Risky answers show your chance',
+        text: 'Authors can put a check on an answer in a conversation. You see the attribute and your chance before you choose, and then the die rolls.',
+      },
+    ],
+    action: 'If you do not want the Game Master to ask for checks in an adventure, switch the feature module Dice checks off in the editor.',
+  },
+  {
     id: 'elevenlabs-voices-2026-12',
     version: '0.9.0-beta',
     title: 'New voices for ElevenLabs',

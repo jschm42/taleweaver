@@ -22,6 +22,7 @@ from backend.engine.agent.agent_logic import (
     format_agent_history,
 )
 from backend.engine.agent.agent_memory import apply_memory_updates, format_memories
+from backend.engine.checks.dialog_checks import answerable_dialog
 from backend.engine.scripting.dialog_tree import chosen_response, is_tree
 from backend.engine.turn.turn_transaction import release_turn_lock, reload_after_wait
 from backend.models.chat import ChatMessage
@@ -79,6 +80,8 @@ def _options_text(dialog: dict[str, Any]) -> str:
         tags: list[str] = []
         if o["index"] in seen:
             tags.append("already chosen")
+        if "chance" in o:
+            tags.append(f"risky: {o['chance']}% chance")
         if _ends_dialog(dialog, o):
             tags.append("ends dialog")
         suffix = f" ({', '.join(tags)})" if tags else ""
@@ -171,6 +174,7 @@ def _tree_loop_override(
 
 async def decide_dialog_option(manager: Any, dialog: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     """Returns (thoughts, chosen option) for the open dialog."""
+    dialog = answerable_dialog(manager, dialog)
     options = dialog["options"]
     agent_state = AgentService.get_agent_state(manager.state)
     exit_opt = _exit_option(dialog)

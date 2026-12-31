@@ -6,7 +6,8 @@ expression that hides it), ``once`` (hide it after it was picked), a ``script`` 
 run when picked) and an ``action`` (a string passed to the ``on_action`` handler).
 
 The whole normalized tree travels in the pending dialog, so every step is resolved on the
-server without the script that opened it. The client only ever sees the current node.
+server without the script that opened it. A response with a ``check`` rolls dice first: a failure
+leads to ``fail_node`` and runs ``fail_script`` instead of ``script`` and ``action``. The client only ever sees the current node.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Optional
 from uuid import uuid4
 
+from backend.engine.checks.spec import normalize_check, settle_bonuses
 from backend.engine.scripting.dialog import (
     MAX_DIALOG_OPTIONS,
     MAX_LABEL_LENGTH,
@@ -30,6 +32,7 @@ MAX_PATH_LENGTH = 200
 MAX_SCRIPT_LENGTH = 5000
 MAX_ACTION_LENGTH = 100
 MAX_ID_LENGTH = 64
+_NODE_LINKS = ("next_node", "fail_node", "partial_node")
 
 
 def _text(raw: Any, limit: int) -> str:
@@ -41,6 +44,15 @@ def _node_ref(raw: Any) -> Optional[str]:
     return ref or None
 
 
+def _check_outcomes(raw: dict[str, Any]) -> dict[str, Any]:
+    """Where a checked response leads when the roll is not a full success."""
+    return {
+        "fail_node": _node_ref(raw.get("fail_node")),
+        "fail_script": _text(raw.get("fail_script"), MAX_SCRIPT_LENGTH),
+        "partial_node": _node_ref(raw.get("partial_node")),
+    }
+
+
 def _response(raw: Any) -> Optional[dict[str, Any]]:
     if isinstance(raw, str):
         raw = {"text": raw}
@@ -49,7 +61,10 @@ def _response(raw: Any) -> Optional[dict[str, Any]]:
     text = _text(raw.get("text") or raw.get("label"), MAX_LABEL_LENGTH)
     if not text:
         return None
+    check = normalize_check(raw.get("check"))
+    risky = {} if check is None else {"check": check, **_check_outcomes(raw)}
     return {
+        **risky,
         "text": text,
         "next_node": _node_ref(raw.get("next_node")),
         "condition": _text(raw.get("condition") or raw.get("visible_if"), MAX_PROMPT_LENGTH),
@@ -81,9 +96,8 @@ def normalize_tree(tree: Any) -> tuple[Optional[dict[str, Any]], str]:
     initial = _node_ref(tree.get("initial_node")) or next(iter(nodes), None)
     if initial not in nodes:
         return None, f"initial node '{initial}' does not exist."
-    dangling = sorted(
-        {r["next_node"] for n in nodes.values() for r in n["responses"]} - set(nodes) - {None}
-    )
+    targets = {r.get(key) for n in nodes.values() for r in n["responses"] for key in _NODE_LINKS}
+    dangling = sorted(targets - set(nodes) - {None})
     if dangling:
         return None, f"responses point to unknown nodes: {', '.join(dangling)}."
     normalized = {
@@ -114,7 +128,10 @@ def visible_responses(
         expr = response["condition"]
         if expr and not SwitchService.evaluate_gate_expression(expr, context)[0]:
             continue
-        visible.append({"index": index, "label": response["text"]})
+        option = {"index": index, "label": response["text"]}
+        if response.get("check"):
+            option["check"] = settle_bonuses(response["check"], context)
+        visible.append(option)
     return visible
 
 
@@ -183,6 +200,17 @@ def is_tree(dialog: Optional[dict[str, Any]]) -> bool:
 
 def chosen_response(dialog: dict[str, Any], index: int) -> dict[str, Any]:
     return dialog["tree"]["nodes"][dialog["node"]]["responses"][index]
+
+
+def next_node_after(response: dict[str, Any], outcome: dict[str, Any] | None) -> Optional[str]:
+    """The node the picked response leads to; a failed check never reaches ``next_node``."""
+    if outcome is None:
+        return response["next_node"]
+    if not outcome["success"]:
+        return response.get("fail_node")
+    if outcome["partial"]:
+        return response.get("partial_node") or response["next_node"]
+    return response["next_node"]
 
 
 def record_step(dialog: dict[str, Any], index: int) -> list[dict[str, Any]]:

@@ -37,10 +37,13 @@ def test_variant_still_validates_a_plain_intent() -> None:
 def test_npc_memory_fields_are_disabled_unless_the_module_applies() -> None:
     memory_npc = {"metadata_json": {"memory_slots": 2}}
 
-    assert disabled_pass1_fields({"npc_memory": "off"}, {"npc_memory": True}) == {"npc_memories"}
-    assert disabled_pass1_fields(None, {"npc_memory": True}) == frozenset()
-    assert disabled_pass1_fields(None, {"npc_memory": False}) == {"npc_memories"}
-    assert disabled_pass1_fields({"npc_memory": "on"}, {"npc_memory": False}) == frozenset()
+    has = {"npc_memory": True, "checks": True}
+    lacks = {"npc_memory": False, "checks": True}
+
+    assert disabled_pass1_fields({"npc_memory": "off"}, has) == {"npc_memories"}
+    assert disabled_pass1_fields(None, has) == frozenset()
+    assert disabled_pass1_fields(None, lacks) == {"npc_memories"}
+    assert disabled_pass1_fields({"npc_memory": "on"}, lacks) == frozenset()
     assert memory_npc  # content detection itself is covered in test_feature_modules.py
 
 

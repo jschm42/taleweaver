@@ -19,6 +19,10 @@ from sqlalchemy.orm.attributes import flag_modified
 from backend.api.routes.adventures.dialog_tree_service import DialogTreeStep
 from backend.core.content_rules import adventure_content_rules
 from backend.core.llm_router import GameMasterLLM
+from backend.engine.checks.core import CheckOutcome
+from backend.engine.checks.dialog_checks import DialogChecks
+from backend.engine.checks.gating import pay_narrow_price
+from backend.engine.checks.messages import check_direction, check_message
 from backend.engine.rules.rule_engine import GameOverError
 from backend.engine.scripting.dialog import (
     clear_pending_dialog,
@@ -51,6 +55,7 @@ _NARRATION_SYSTEM_PROMPT = (
     "current personality and goal of the NPCs in the scene: let them shape how those NPCs react. "
     "'already_shown' holds the narration and dialogue lines the player has just read on screen: "
     "never repeat, quote or paraphrase them; continue the scene right where they end. "
+    "'check_result' (if any) says how the answer worked out: stick to it. "
     "Work any 'author_directions' naturally into the narration; a direction that makes an NPC "
     "speak becomes its own dialogue line, in addition to the 2-4 sentences. "
     "Dialogue format (mandatory): every spoken line starts on a NEW line as "
@@ -70,6 +75,8 @@ class DialogChoiceResolver:
 
     def __init__(self, manager: GameTurnManager):
         self.manager = manager
+        self._check_note = ""
+        self._check_direction = ""
 
     @classmethod
     async def create(cls, db: Any, game_id: str, user: Any) -> DialogChoiceResolver:
@@ -88,16 +95,25 @@ class DialogChoiceResolver:
         option = find_option(dialog, index)
         if option is None:
             raise HTTPException(status_code=400, detail="Unknown choice.")
+        checks = DialogChecks(self.manager.adventure, state, self.manager.avatar)
+        if index in checks.locked(dialog):
+            raise HTTPException(
+                status_code=409, detail="You already tried that, and nothing has changed since."
+            )
 
         self._clear_dialog()
         tree_step = DialogTreeStep(self.manager) if is_tree(dialog) else None
         npc_line = await self._save_speaker_line(dialog)
         answer = choice_text(dialog, option["label"])
         await self.manager._save_chat_message("user", f"{CHOICE_MESSAGE_PREFIX} {answer}")
+        outcome = checks.roll(dialog, option) if option.get("check") else None
+        rolled = outcome.as_dict() if outcome else None
+        check_notes = await self._announce_check(option, outcome) if outcome else []
         if tree_step:
-            messages, ended = await tree_step.run(dialog, option)
+            messages, ended = await tree_step.run(dialog, option, rolled)
         else:
-            messages, ended = await self._run_handler(dialog, option)
+            messages, ended = await self._run_handler(dialog, option, rolled)
+        messages = [*check_notes, *messages]
         if not ended:
             ended = await self._apply_follow_ups(messages)
         if ended:
@@ -118,7 +134,19 @@ class DialogChoiceResolver:
             "status": "ok",
             "messages": [str(m) for m in shown],
             "continue_story": follow_up,
+            "check": rolled,
         }
+
+    async def _announce_check(self, option: dict[str, Any], outcome: CheckOutcome) -> list[str]:
+        """Shows the roll and takes the price of a narrow success."""
+        self._check_note = check_message(outcome)
+        self._check_direction = check_direction(outcome.reason, outcome.grade)
+        notes = [self._check_note]
+        if option["check"].get("partial_cost", True):
+            notes.extend(pay_narrow_price(self.manager.avatar, outcome))
+        for note in notes:
+            await self.manager._save_chat_message("system", note)
+        return notes
 
     async def _save_speaker_line(self, dialog: dict[str, Any]) -> str:
         """Writes what the speaker said to the chat, so the story feed reads as a conversation."""
@@ -162,7 +190,10 @@ class DialogChoiceResolver:
         flag_modified(state, "entity_states")
 
     async def _run_handler(
-        self, dialog: dict[str, Any], option: dict[str, Any]
+        self,
+        dialog: dict[str, Any],
+        option: dict[str, Any],
+        check: dict[str, Any] | None = None,
     ) -> tuple[list[Any], bool]:
         """Runs the on_choice handler; returns (messages, adventure_ended)."""
         handler = str(dialog.get("handler") or "")
@@ -180,7 +211,12 @@ class DialogChoiceResolver:
             return [note], False
 
         context = await self.manager._build_script_context()
-        choice = {"index": option["index"], "label": option["label"], "dialog_id": dialog["id"]}
+        choice = {
+            "index": option["index"],
+            "label": option["label"],
+            "dialog_id": dialog["id"],
+            "check": check,
+        }
         scope = {
             "tw": context,
             "game": context,
@@ -211,7 +247,7 @@ class DialogChoiceResolver:
             or "openai"
         )
         model = settings.get("small_model") or "gpt-4o-mini"
-        visible = [m for m in outcome if not str(m).startswith("[DEBUG")]
+        visible = [m for m in outcome if not str(m).startswith("[DEBUG") and m != self._check_note]
         system_prompt = _NARRATION_SYSTEM_PROMPT + adventure_content_rules(self.manager.adventure)
         if language:
             system_prompt += f" Respond only in {language}."
@@ -220,6 +256,7 @@ class DialogChoiceResolver:
             "speaker": dialog.get("speaker"),
             "question": dialog.get("prompt"),
             "player_choice": option["label"],
+            "check_result": self._check_direction,
             "already_shown": [str(m) for m in visible if _is_story_line(m)],
             "outcome_facts": [str(m) for m in visible if not _is_story_line(m)],
             "npcs_present": await self._scene_npc_personas(),

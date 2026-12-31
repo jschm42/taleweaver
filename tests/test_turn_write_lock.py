@@ -189,7 +189,7 @@ async def test_others_can_write_during_both_passes(file_db, models):
     assert saved.marker is None
 
 
-async def test_others_can_write_during_rule_checks_after_a_roll(file_db, models):
+async def test_others_can_write_during_rule_checks_after_a_roll(file_db, models, monkeypatch):
     """The dice roll is a message of this turn; the reveal check then asks a small model."""
     async with file_db.sessions() as db:
         db.add(
@@ -199,7 +199,10 @@ async def test_others_can_write_during_rule_checks_after_a_roll(file_db, models)
             )
         )  # fmt: skip
         await db.commit()
-    models.intent["requested_skill_checks"] = [{"stat": "dexterity", "dc": 1, "reason": "Grab"}]
+    models.intent["requested_skill_checks"] = [
+        {"stat": "dexterity", "difficulty": "easy", "reason": "Grab"}
+    ]
+    monkeypatch.setattr("backend.engine.checks.state.random.randint", lambda *_a: 15)
 
     chunks = await _send(file_db, MESSAGE)
 
@@ -208,6 +211,28 @@ async def test_others_can_write_during_rule_checks_after_a_roll(file_db, models)
     saved = await _saved(file_db)
     roles = [r for r, _ in saved.chat]
     assert roles[0] == "user" and "DEXTERITY CHECK" in saved.chat[1][1]
+
+
+async def test_a_retry_keeps_the_die(file_db, models, monkeypatch):
+    """The turn breaks off after the roll and before the outcome: no second chance."""
+    dice = iter([3, 20])
+    monkeypatch.setattr("backend.engine.checks.state.random.randint", lambda *_a: next(dice))
+    models.intent["requested_skill_checks"] = [{"stat": "dexterity", "reason": "Grab"}]
+
+    async def broken(*_args, **_kwargs):
+        raise ModelDownError("guardrail")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            "backend.engine.turn.turn_manager.TurnGuardrailsManager._enforce_soft_rules", broken
+        )
+        assert _events(await _send(file_db, MESSAGE), "error")
+    marker = (await _saved(file_db)).marker
+    assert (marker["phase"], marker["die"]) == (RECEIVED, 3)
+
+    chunks = await _send(file_db, MESSAGE)
+    assert "Roll: 3 " in "".join(chunks)
+    assert next(dice) == 20
 
 
 async def test_others_can_write_during_history_compression(file_db, models):

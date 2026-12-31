@@ -59,6 +59,8 @@ def _as_list(anchor: Any) -> list[Any] | None:
 def begin_open_turn(manager: Any, prompt: str, narration_only: bool) -> None:
     """Notes the turn whose LLM cycle starts now."""
     checkpoints = manager.checkpoints
+    # A marker that is still here belongs to the turn this one retries: its die stays the same.
+    die = saved_die(manager.state)
     _write(
         manager.state,
         {
@@ -73,8 +75,21 @@ def begin_open_turn(manager: Any, prompt: str, narration_only: bool) -> None:
             "checkpoint_anchor": _as_list(checkpoints.anchor),
             "checkpoints": dict(checkpoints.pending),
             "npc_attacks": list(manager.pending_npc_attacks),
+            "die": die,
         },
     )
+
+
+def saved_die(state: Any) -> int | None:
+    """The die already rolled for the check of this turn (``check_flow``)."""
+    die = (read_open_turn(state) or {}).get("die")
+    return die if isinstance(die, int) else None
+
+
+def store_die(state: Any, die: int) -> None:
+    marker = read_open_turn(state)
+    if marker:
+        _write(state, {**marker, "die": die})
 
 
 def mark_applying(state: Any) -> None:

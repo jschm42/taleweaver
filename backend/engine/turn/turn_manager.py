@@ -16,6 +16,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from backend.engine.sessions.scene_images import load_scene_image_picker
 from backend.engine.cutscenes.snapshot import cutscene_snapshot
 from backend.engine.turn.player_unlock_port import unlock_like_player
+from backend.engine.turn.check_flow import resolve_requested_check
 from backend.engine.turn.narration_turn_context import build_turn_context
 from backend.engine.turn.open_turn import (
     begin_open_turn,
@@ -132,7 +133,6 @@ from backend.engine.rules.rule_engine import (
     GameEvent,
     GameOverError,
     ProtagonistDownError,
-    SkillCheckResult,
     WorldEntityUpdate,
 )
 from backend.engine.scripting import GameContext, ScriptChangeset, ScriptRunner, ScriptMessage
@@ -152,6 +152,8 @@ from backend.engine.scripting.narration_skip import (
 )
 from backend.engine.rules.game_clock import apply_changeset_clock, clock_view
 from backend.engine.interaction.script_item_apply import insert_cloned_entities
+from backend.engine.checks.hero import hero_attributes
+from backend.engine.scripting.check_proxy import apply_check_ops, checks_view
 from backend.engine.scripting.dialog import store_pending_dialog
 from backend.engine.scripting.gm_directions import (
     store_gm_directions,
@@ -159,7 +161,6 @@ from backend.engine.scripting.gm_directions import (
 from backend.engine.scripting.npc_persona import apply_persona
 from backend.engine.scripting.scene_helpers import runner_for_manifest
 from backend.engine.rules import skill_check
-from backend.engine.rules.skill_check import roll_skill_check
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.chat import ChatMessage
@@ -1549,31 +1550,8 @@ class GameTurnManager:
             await self._auto_trigger_combat_from_gm(game_event)
 
             # 2. Resolve Skill Checks
-            if game_event.requested_skill_checks:
-                results = []
-                for req in game_event.requested_skill_checks:
-                    roll = roll_skill_check(self.avatar, req.stat, req.dc)
-                    res = SkillCheckResult(
-                        stat=req.stat,
-                        dc=req.dc,
-                        roll=roll["d20"],
-                        modifier=roll["modifier"],
-                        total=roll["total"],
-                        success=roll["success"],
-                        reason=req.reason,
-                    )
-                    results.append(res)
-
-                    # Output as system message for transparency
-                    success_label = "SUCCESS" if res.success else "FAILURE"
-                    roll_msg = (
-                        f"**{req.stat.upper()} CHECK**: {res.reason}\n"
-                        f"Roll: {res.roll} + {res.modifier} = **{res.total}** (vs DC {res.dc}) -> **{success_label}**"
-                    )
-                    await self._save_chat_message("system", roll_msg)
-                    yield f"event: system\ndata: {json.dumps({'role': 'system', 'content': roll_msg})}\n\n"
-
-                game_event.skill_check_results = results
+            async for check_chunk in resolve_requested_check(self, game_event):
+                yield check_chunk
 
             # 2.5 Resolve Attack Rolls
             if game_event.requested_attacks:
@@ -2232,7 +2210,7 @@ class GameTurnManager:
 
         # Post-narration check: If the narration described uncovering any hidden entities in the scene
         if isinstance(game_event, GameEvent):
-            reveal_event = GameEvent()
+            reveal_event = GameEvent(skill_check_results=game_event.skill_check_results)
             post_reveal_messages = await self._enforce_hidden_entity_reveal(
                 reveal_event,
                 user_msg,
@@ -3140,6 +3118,9 @@ class GameTurnManager:
             npc_memory=session_overrides.get(NPC_MEMORY_STATE_KEY),
             conversations=session_overrides.get(CONVERSATIONS_STATE_KEY),
             routines=session_overrides.get(ROUTINES_STATE_KEY),
+            checks=checks_view(
+                hero_attributes(self.adventure, self.state, self.avatar), session_overrides
+            ),
             story_flags=story_flags,
             is_debug_enabled=is_debug,
             llm_asker=make_script_llm_asker(
@@ -3370,6 +3351,7 @@ class GameTurnManager:
         apply_audio_ops(entity_states, changeset.audio_ops)
         store_skip_narration(entity_states, changeset.skip_narration)
         apply_cutscene_ops(entity_states, changeset.cutscene_ops)
+        apply_check_ops(entity_states, changeset.check_ops)
         self.state.entity_states = entity_states
         flag_modified(self.state, "entity_states")
 
