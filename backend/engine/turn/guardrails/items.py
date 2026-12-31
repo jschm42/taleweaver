@@ -10,7 +10,8 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from backend.core.prompts import KEY_ITEM_REFERENCE_SYSTEM_PROMPT
-from backend.engine.rules.rule_engine import GameEvent
+from backend.engine.rules.item_payload import entity_to_item_dict
+from backend.engine.rules.rule_engine import GameEvent, InventoryItem
 from backend.engine.turn.turn_transaction import release_turn_lock
 from backend.models.world_entity import WorldEntity
 
@@ -61,6 +62,16 @@ def _canonicalize(item: Any, entity: WorldEntity | None, carried: dict | None) -
     item.id = carried.get("id") or item.id
     item.name = carried.get("name") or item.name
     item.image_url = item.image_url or carried.get("image_url")
+
+
+def bind_world_item(item: InventoryItem, entry: dict[str, Any]) -> None:
+    """Hands out the item as the world defines it; the GM's own wording and effects are dropped."""
+    for name in type(item).model_fields:
+        if name not in ("id", "spatial_position") and entry.get(name) is not None:
+            setattr(item, name, entry[name])
+        elif name.startswith("stat_modifier_") or name.endswith("_change"):
+            setattr(item, name, None)
+    item.bind_known_entry(entry)
 
 
 class ItemIntegrityMixin:
@@ -125,6 +136,27 @@ class ItemIntegrityMixin:
             kept.append(item)
         return kept
 
+    def _bind_granted_items(self, items: list[InventoryItem], known: KnownItems) -> None:
+        """Gives granted items their full data, so readable texts and scripts are not lost.
+
+        An item the hero already carries may be reworded by the GM; it keeps the rest of its data.
+        """
+        held = {
+            str(i.get("id") or "").strip().upper(): i
+            for i in self.avatar.inventory or []
+            if isinstance(i, dict)
+        }
+        for item in items:
+            own = held.get(str(item.id or "").strip().upper())
+            if own is not None:
+                item.bind_known_entry(own)
+                continue
+            entity, carried = known.match(item)
+            if entity is not None:
+                bind_world_item(item, entity_to_item_dict(entity))
+            elif carried is not None:
+                bind_world_item(item, carried)
+
     async def _enforce_no_dynamic_item_generation(self, event: GameEvent) -> list[str]:
         """Drops items the GM invented from new inventory items and scene spawns."""
         reasons: list[str] = []
@@ -135,6 +167,7 @@ class ItemIntegrityMixin:
             event.new_inventory_items = self._filter_invented(
                 event.new_inventory_items, known, reasons, "inventory item generation"
             )
+            self._bind_granted_items(event.new_inventory_items, known)
         if event.spawned_items:
             event.spawned_items = self._filter_invented(
                 event.spawned_items, known, reasons, "scene item spawn"

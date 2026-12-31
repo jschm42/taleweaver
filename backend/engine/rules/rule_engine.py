@@ -1,6 +1,6 @@
 from typing import Annotated, Any, Literal, Optional
 
-from pydantic import AliasChoices, BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, BeforeValidator, ConfigDict, Field, PrivateAttr
 
 from backend.engine.checks.core import normalize_level, normalize_stat
 from backend.engine.rules.status_effect_runtime import apply_status_effect
@@ -86,6 +86,17 @@ class InventoryItem(BaseModel):
 
     # For spawned items
     spatial_position: Optional[str] = None
+
+    # The full entry of the existing item, set by the backend; never part of the LLM schema.
+    _known_entry: Optional[dict[str, Any]] = PrivateAttr(default=None)
+
+    def bind_known_entry(self, entry: dict[str, Any]) -> None:
+        """Remembers the item's full data (readable text, scripts, effects) for the inventory."""
+        self._known_entry = {k: v for k, v in entry.items() if v is not None}
+
+    def to_inventory_entry(self) -> dict[str, Any]:
+        """The entry to store: the known item's data, with this item's own fields on top."""
+        return {**(self._known_entry or {}), **self.model_dump(exclude_none=True)}
 
 
 class EntityMovement(BaseModel):
@@ -535,7 +546,7 @@ class RuleEngine:
         # Reassign for SQLAlchemy state tracking; serialize Pydantic models to dicts
         new_inv = list(avatar.inventory)
         for item in items:
-            item_dict = item.model_dump(exclude_none=True)
+            item_dict = item.to_inventory_entry()
             # Replace an existing entry with the same ID, otherwise append
             idx = RuleEngine._find_item_index(new_inv, item.id)
             if idx is None:
