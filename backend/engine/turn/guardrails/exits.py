@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from sqlalchemy import and_, or_, select
 
+from backend.engine.checks.authored import exit_owner, lock_left_to_script
 from backend.engine.interaction.exit_access_flow import closed_exits
 from backend.engine.rules.rule_engine import ExitUpdate, GameEvent
 from backend.engine.turn.guardrails.locks import LockSpec
@@ -86,12 +87,16 @@ class ExitGuardMixin:
         )
         event.updated_exits = updates
 
-    def _block_exit(self, event: GameEvent, scene_exit: SceneExit) -> None:
-        self._set_exit_lock(event, scene_exit, locked=True)
+    @staticmethod
+    def _stay_here(event: GameEvent, scene_exit: SceneExit) -> None:
         if event.new_scene_id == scene_exit.to_scene_id:
             event.new_scene_id = None
             event.exit_label = None
             event.scene_label = None
+
+    def _block_exit(self, event: GameEvent, scene_exit: SceneExit) -> None:
+        self._set_exit_lock(event, scene_exit, locked=True)
+        self._stay_here(event, scene_exit)
         self._revoke_turn_rewards(event)
 
     async def _guard_exit(
@@ -103,6 +108,13 @@ class ExitGuardMixin:
             scene_exit.matches(up) and not up.is_locked for up in event.updated_exits or []
         )
         if not being_unlocked and event.new_scene_id != scene_exit.to_scene_id:
+            return None
+        rolled = getattr(self.manager, "rolled_check", None)
+        if lock_left_to_script(rolled, exit_owner(scene_exit.row)):
+            # No update at all: the narrator must not read "locked" about a lock the script opens.
+            kept = [up for up in event.updated_exits or [] if not scene_exit.matches(up)]
+            event.updated_exits = kept or None
+            self._stay_here(event, scene_exit)
             return None
 
         spec = self._exit_spec(scene_exit, being_unlocked)

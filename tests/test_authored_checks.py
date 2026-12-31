@@ -280,3 +280,75 @@ async def test_with_the_module_off_only_authored_checks_roll(setup_test_db, game
         game.event = {"requested_skill_checks": [{**ASKED[0], "check_id": check_id}]}
         _manager, stream = await _turn(db, user, die=15, message="Brom, the passage?")
         assert ("CHECK" in stream) is rolled
+
+
+PICK = {
+    "id": "pick",
+    "attempt": "Pick the lock without the key",
+    "stat": "dexterity",
+    "on_success_script": "tw.exits.unlock('ARENA', 'VAULT')",
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("die", "script", "violation"),
+    [(20, PICK["on_success_script"], False), (20, "", True), (2, PICK["on_success_script"], False)],
+)
+async def test_the_script_of_a_solved_check_decides_the_lock(
+    setup_test_db, game, die, script, violation
+):
+    """Pass 1 also reports the unlock and the move; the missing key is then no failure."""
+    async with TestSessionLocal() as db:
+        user, *_ = await _seed(db)
+        db.add(WorldScene(id="VAULT", session_id=SESSION_ID, label="Vault", description="Dark."))
+        db.add(
+            WorldExit(
+                id="EXIT_VAULT", session_id=SESSION_ID, from_scene_id="ARENA", to_scene_id="VAULT",
+                label="an iron door", exit_type="bidirectional", is_locked=True,
+                item_to_unlock="VAULT_KEY", checks=[{**PICK, "on_success_script": script}],
+            )
+        )  # fmt: skip
+        await db.commit()
+        game.event = {
+            "requested_skill_checks": [
+                {"stat": "dexterity", "reason": "x", "check_id": "ARENA_TO_VAULT.PICK"}
+            ],
+            "updated_exits": [
+                {"from_scene_id": "ARENA", "to_scene_id": "VAULT", "is_locked": False}
+            ],
+            "new_scene_id": "VAULT",
+        }
+        manager, stream = await _turn(db, user, die=die, message="I pick the lock.")
+        opened = die == 20 and bool(script)
+        assert ("specific item" in stream + game.narration[-1]) is violation
+        assert manager.state.current_scene_id == "ARENA"
+        way = await db.get(WorldExit, "EXIT_VAULT")
+        await db.refresh(way)
+        assert way.is_locked is not opened
+
+
+@pytest.mark.asyncio
+async def test_the_script_of_a_solved_check_decides_a_container(setup_test_db, game):
+    async with TestSessionLocal() as db:
+        user, *_ = await _seed(db)
+        db.add(
+            WorldEntity(
+                id="SAFE", session_id=SESSION_ID, name="Safe", description="Steel.",
+                entity_type="OBJECT", current_scene_id="ARENA",
+                metadata_json={
+                    "type": "CONTAINER", "locked": True, "item_to_unlock": "SAFE_KEY",
+                    "checks": [{**PICK, "on_success_script": "tw.objects.unlock('SAFE')"}],
+                },
+            )
+        )  # fmt: skip
+        await db.commit()
+        game.event = {
+            "requested_skill_checks": [
+                {"stat": "dexterity", "reason": "x", "check_id": "SAFE.PICK"}
+            ],
+            "updated_entities": [{"entity_id": "SAFE", "locked": False}],
+        }
+        manager, stream = await _turn(db, user, die=20, message="I pick the lock of the safe.")
+        assert "specific item" not in stream + game.narration[-1]
+        assert (manager.state.entity_states.get("SAFE") or {}).get("locked") is False

@@ -46,6 +46,11 @@ class PlacedCheck:
     npc_id: str
     check: dict[str, Any]
 
+    @property
+    def owner(self) -> str:
+        """The character, object or scene the check stands on; an exit is ``FROM_TO_TARGET``."""
+        return self.key.rsplit(".", 1)[0]
+
 
 def _text(value: Any, limit: int) -> str:
     return " ".join(str(value or "").split())[:limit]
@@ -121,6 +126,22 @@ def _is_npc(entity: Any) -> bool:
     return str(entity.entity_type or "").upper() == "NPC"
 
 
+def exit_owner(way: Any) -> str:
+    return f"{way.from_scene_id}_TO_{way.to_scene_id}"
+
+
+def lock_left_to_script(rolled: Any, owner: str) -> bool:
+    """True when a check on this lock just succeeded and its script decides whether it opens.
+
+    ``rolled``: ``manager.rolled_check``. The script runs after the guardrails, so a missing key
+    must not be reported as a failure of the attempt.
+    """
+    if not rolled:
+        return False
+    placed, outcome = rolled
+    return placed.owner == owner and outcome.success and bool(placed.check["on_success_script"])
+
+
 def _placed(owner: str, name: str, npc_id: str, raw: Any) -> list[PlacedCheck]:
     return [
         PlacedCheck(f"{owner}.{check['id']}", name, npc_id, check)
@@ -132,8 +153,7 @@ def checks_in_reach(scene: Any, exits: Iterable[Any], entities: Iterable[Any]) -
     """Every authored check of the scene, its exits and the visible characters and objects."""
     found = _placed(str(scene.id), str(scene.label or scene.id), "", scene.checks) if scene else []
     for way in exits:
-        owner = f"{way.from_scene_id}_TO_{way.to_scene_id}"
-        found += _placed(owner, str(way.label or "the way"), "", way.checks)
+        found += _placed(exit_owner(way), str(way.label or "the way"), "", way.checks)
     for entity in entities:
         npc_id = str(entity.id) if _is_npc(entity) else ""
         raw = _metadata(entity).get(CHECKS_FIELD)
