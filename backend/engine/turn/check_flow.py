@@ -10,7 +10,8 @@ from __future__ import annotations
 from collections.abc import AsyncGenerator
 from typing import Any
 
-from backend.engine.checks.core import CheckOutcome, odds_for
+from backend.engine.attitudes.core import attitude_bonus, attitude_npc_id, strain_attitude
+from backend.engine.checks.core import NARROW, CheckOutcome, odds_for
 from backend.engine.checks.gating import apply_outcome, reported_ids
 from backend.engine.checks.hero import help_bonus, hero_attributes
 from backend.engine.checks.messages import check_direction, check_message
@@ -32,14 +33,18 @@ async def _die(manager: Any) -> int:
     return die
 
 
-async def _roll(manager: Any, event: Any, request: SkillCheckRequest) -> CheckOutcome:
+async def _roll(manager: Any, event: Any, request: SkillCheckRequest, npc_id: str) -> CheckOutcome:
     state = manager.state
     attributes = hero_attributes(manager.adventure, state, manager.avatar)
-    bonuses = help_bonus(manager.avatar, request.help_id)
+    attitude = attitude_bonus(state.entity_states, npc_id)
+    bonuses = (*help_bonus(manager.avatar, request.help_id), *attitude)
     odds = odds_for(attributes, request.stat, request.difficulty, bonuses)
     scene = state.current_scene_id
     targets = set(request.affects or ()) or reported_ids(event) - {str(scene or "").upper()}
-    fingerprint = situation(state, manager.avatar, attributes)
+    if npc_id:
+        targets.add(npc_id)
+    # A better or worse attitude makes a new attempt worthwhile.
+    fingerprint = situation(state, manager.avatar, attributes, *(b.value for b in attitude))
     if has_failed(state, scene, odds.stat, targets, fingerprint):
         return CheckOutcome(odds, 0, request.reason, repeated=True)
     outcome = CheckOutcome(odds, await _die(manager), request.reason)
@@ -72,15 +77,19 @@ async def resolve_requested_check(manager: Any, event: Any) -> AsyncGenerator[st
     if not requests:
         return
     request = requests[0]
-    outcome = await _roll(manager, event, request)
+    npc_id = attitude_npc_id(manager.state.entity_states, request.npc_id)
+    outcome = await _roll(manager, event, request, npc_id)
     # Story adventures only narrate the result: their state changes never depended on dice.
     gated = rule_mode(manager.adventure) == "rpg"
+    strained = ""
     if gated:
-        apply_outcome(event, outcome, request.affects)
+        if npc_id and outcome.grade == NARROW:
+            strained = strain_attitude(manager.state, npc_id)
+        apply_outcome(event, outcome, request.affects, paid=bool(strained))
     event.skill_check_results = [_result(outcome, blocked=gated and not outcome.success)]
-    message = check_message(outcome)
-    await manager._save_chat_message("system", message)
-    yield sse_system(message)
+    for message in filter(None, (check_message(outcome), strained)):
+        await manager._save_chat_message("system", message)
+        yield sse_system(message)
 
 
 def check_reminder(event: Any) -> str:

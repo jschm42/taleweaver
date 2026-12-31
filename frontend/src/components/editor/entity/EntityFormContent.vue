@@ -10,6 +10,7 @@ import NpcProfileSection from './NpcProfileSection.vue'
 import NpcMovementSection from './NpcMovementSection.vue'
 import NpcRoutineSection from './NpcRoutineSection.vue'
 import NpcNotesSection from './NpcNotesSection.vue'
+import NpcAttitudeSection from './NpcAttitudeSection.vue'
 import NpcMemorySection from './NpcMemorySection.vue'
 import NpcInventorySection from './NpcInventorySection.vue'
 import NpcVisibilitySection from './NpcVisibilitySection.vue'
@@ -74,6 +75,7 @@ const tabs = computed(() => [
       <ProtagonistTraitsSection />
       <NpcProfileSection />
       <NpcNotesSection />
+      <NpcAttitudeSection />
       <NpcMemorySection />
       <NpcVisibilitySection />
       <div v-if="ef.type === 'object'" class="space-y-6">

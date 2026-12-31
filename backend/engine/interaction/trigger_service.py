@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from backend.core.config import settings
+from backend.engine.attitudes.core import ATTITUDES_KEY, apply_attitude_ops
 from backend.engine.audio.audio_state import apply_audio_ops, read_audio_state
 from backend.engine.characters.hero_profile import script_avatar_data
 from backend.engine.checks.hero import hero_attributes
@@ -117,6 +118,7 @@ class TriggerService:
             respawn=session_overrides.get(RESPAWN_KEY),
             travel=session_overrides.get(TRAVEL_KEY),
             npc_memory=session_overrides.get(NPC_MEMORY_STATE_KEY),
+            attitudes=session_overrides.get(ATTITUDES_KEY),
             conversations=session_overrides.get(CONVERSATIONS_STATE_KEY),
             routines=session_overrides.get(ROUTINES_STATE_KEY),
             checks=checks_view(
@@ -310,6 +312,7 @@ class TriggerService:
             or changeset.party_ops
             or changeset.respawn_point is not None
             or changeset.npc_memory_ops
+            or changeset.attitude_ops
             or changeset.conversation_ops
             or changeset.routine_ops
             or changeset.exit_access_ops
@@ -346,6 +349,7 @@ class TriggerService:
         apply_party_ops(cur_states, changeset.party_ops)
         apply_respawn_point(cur_states, changeset.respawn_point)
         apply_npc_memory_ops(cur_states, changeset.npc_memory_ops)
+        apply_attitude_ops(cur_states, changeset.attitude_ops)
         apply_conversation_ops(cur_states, changeset.conversation_ops)
         apply_routine_ops(cur_states, changeset.routine_ops)
         apply_exit_access_ops(cur_states, changeset.exit_access_ops)

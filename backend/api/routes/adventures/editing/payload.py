@@ -21,6 +21,7 @@ from backend.api.routes.adventures.session_items import backfill_avatar_items_fr
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.core.global_settings import apply_global_settings
+from backend.engine.attitudes.core import authored_attitude
 from backend.engine.characters.character import TRIGGER_LIMITS
 from backend.engine.characters.character_view import CharacterAvatar
 from backend.engine.characters.presets import find_preset
@@ -197,6 +198,7 @@ def _entity_extras(entity: WorldEntity, _data: dict[str, Any]) -> dict[str, Any]
             "stats": {"hp": entity.hp, "mana": entity.mana, "stamina": entity.stamina},
             **_text_fields(dict(entity.metadata_json or {}), _NPC_METADATA_FIELDS),
             "memory_slots": memory_slots(entity.metadata_json),
+            "attitude": authored_attitude(entity.metadata_json),
             **conversation_fields(entity.metadata_json),
             **routine_fields(entity.metadata_json),
         }

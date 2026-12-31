@@ -7,7 +7,7 @@
 import { computed, type Component } from 'vue'
 import { Dices, Package, HeartPulse, ScrollText, Award, Info, TriangleAlert } from 'lucide-vue-next'
 import { renderFormattedHtml } from '@/composables/useComicTurns'
-import { cleanSystemContent, systemNoteKind, type SystemNoteKind } from './systemMessages'
+import { cleanSystemContent, systemNoteKind, withoutReactionRoll, type SystemNoteKind } from './systemMessages'
 import DiceBadge from './dice/DiceBadge.vue'
 import { parseDiceRoll, stripDiceEmoji } from './dice/diceRolls'
 
@@ -25,7 +25,7 @@ const NOTE_ICONS: Record<SystemNoteKind, Component> = {
   info: Info,
 }
 
-const content = computed(() => cleanSystemContent(props.msg))
+const content = computed(() => withoutReactionRoll(cleanSystemContent(props.msg)))
 const roll = computed(() => parseDiceRoll(content.value))
 const kind = computed<SystemNoteKind>(() => (roll.value ? 'dice' : systemNoteKind(content.value)))
 // Multi-line or long text (e.g. the opening scene) does not fit the one-line pill shape.

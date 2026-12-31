@@ -1,6 +1,6 @@
 # Dice checks and NPC reactions (rpg mode)
 
-Status: W1 and W2 are built. W3 to W5 are planned (see [ROADMAP.md](../../ROADMAP.md), Phase W).
+Status: W1 to W3 are built. W4 and W5 are planned (see [ROADMAP.md](../../ROADMAP.md), Phase W).
 
 The dice decide in three places: risky free-text actions, risky answers in choice dialogs, and how an NPC reacts. The engine rolls and enforces the result. The language model only recognises that a roll is needed and narrates what came out of it.
 
@@ -23,7 +23,7 @@ A 20 always succeeds and a 1 always fails, so a chance is between 5 and 95 %. Th
 | --- | --- | --- |
 | `critical` | rolled 20 | goal reached, something small goes better |
 | `success` | target reached | goal reached |
-| `narrow` | missed by at most 3 | goal reached at a price (default: 10 stamina; nothing for charisma until W3) |
+| `narrow` | missed by at most 3 | goal reached at a price (default: one step of the NPC's attitude, else 10 stamina; nothing for charisma without such an NPC) |
 | `failure` | missed by more | goal not reached |
 | `fumble` | rolled 1 | goal not reached, and it makes things a little worse |
 
@@ -65,11 +65,33 @@ Story mode uses the same levels but keeps its state changes. Chat mode and comba
 
 `tw.checks.roll(stat, difficulty, reason, bonuses)` rolls a visible check inside a script; `tw.checks.chance(...)` returns the chance without rolling.
 
-## 4. Attitude and reactions (W3, planned)
+## 4. Attitude and reactions (`backend/engine/attitudes/`)
 
-Every NPC with an attitude has a lasting value towards the hero: hostile (-2), wary (-1), neutral (0), friendly (+1), devoted (+2). It is on the NPC card and in the prompt of both passes, for present NPCs only. Each step moves a check on that NPC by 2.
+An NPC with `attitude` in its metadata (`hostile` -2, `wary` -1, `neutral` 0, `friendly` 1, `devoted` 2) keeps a lasting attitude towards the hero. NPCs without it have none until a script gives them one. Feature module `npc_attitude`, rule mode rpg only.
 
-The NPC's own roll is 2d6 + attitude: up to 3 openly hostile and attitude -1; 4-5 dismissive; 6-8 matter-of-fact; 9-10 forthcoming; from 11 helps on its own and attitude +1. It is rolled only at the first meeting (charisma from 14: +1, up to 7: -1) and after a provocation (-2) or favour (+2) the author left open. The result is a direction for the narrator; a fight only starts when the author allows it.
+**State:** `entity_states["__attitudes__"]` = `{NPC_ID: {name, value, met, spent}}`. `seed_attitudes` copies the start values at session start and, for NPCs that join later (dynamic scenes, new regions), before Pass 1. Everything else reads the record only.
+
+**Where it counts**
+- Checks aimed at the NPC (`npc_id` in Pass 1's request, `npc` or the speaker in a dialog): each step is a bonus of 2.
+- A narrow success on that NPC costs one step of attitude instead of stamina, until it is hostile.
+- `NPC ATTITUDE` in the CURRENT STATE of both passes, for present NPCs only.
+- The NPC's card and hover card (`attitude: {value, label}`).
+
+**Reaction roll** (`reaction.py`, `turn/attitude_flow.py`): 2d6 + attitude, at most one per message.
+
+| Total | Reaction | Attitude |
+| --- | --- | --- |
+| up to 3 | openly hostile | -1 |
+| 4-5 | dismissive | |
+| 6-8 | matter-of-fact | |
+| 9-10 | forthcoming | |
+| from 11 | helpful | +1 |
+
+It is rolled at the first meeting (the player turns to the NPC; charisma from 14: +1, up to 7: -1) and when Pass 1 reports a provocation (-2) or a real favour (+2) in `npc_reactions`. Each kind counts once per NPC, chapter and scene. It is not rolled where something is authored: an `on_interact` trigger, an open choice, a fight, an NPC that attacks on sight, a recruited companion, or a check on the same NPC in this message.
+
+The result is a one-time direction for the narrator. It never starts a fight; an author who wants one lets the NPC's attack rule read the attitude (`attack_guard: tw.npcs.get("BROM").attitude <= -2`). The player sees the reaction and a changed attitude; the 2d6 stand in the system log only (`[2d6]` line).
+
+**Scripts:** `tw.npcs.get("BROM").attitude`, `.attitude_label`, `.change_attitude(-1, reason="...")`, `.react(modifier=0, reason="...")`, recorded in `ScriptChangeset.attitude_ops` and replayed with `apply_attitude_ops`.
 
 ## 5. Conversation goals and checks on places (W4, planned)
 
@@ -77,4 +99,4 @@ An NPC can have goals ("reveals the secret passage") with a description, level, 
 
 ## 6. Tools (W5, planned)
 
-Editor (attitude and conversation on the NPC page, a check list on scene, object and exit, with the preselected hero's chance), validator warnings (main path behind a one-time check, failure without a consequence, checks outside rpg mode), World-Builder and blueprint support with the rule to use dice sparingly.
+Editor (conversation goals on the NPC page, a check list on scene, object and exit, with the preselected hero's chance), validator warnings (main path behind a one-time check, failure without a consequence, checks outside rpg mode), World-Builder and blueprint support with the rule to use dice sparingly.

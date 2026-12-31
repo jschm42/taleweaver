@@ -19,6 +19,12 @@ from backend.api.routes.adventures.session_items import (
 )
 from backend.core.config import settings
 from backend.core.tts_preferences import TTS_AUTO_SPEAK_KEY, resolve_tts_preferences
+from backend.engine.attitudes.core import (
+    ATTITUDES_KEY,
+    apply_attitude_ops,
+    attitudes_enabled,
+    seed_attitudes,
+)
 from backend.engine.audio.audio_state import apply_audio_ops
 from backend.engine.characters.hero_choice import UnknownHeroError
 from backend.engine.characters.hero_kit import kit_overrides, roster_item_ids
@@ -253,6 +259,7 @@ def _run_init_scripts(
         respawn=entity_states.get(RESPAWN_KEY),
         travel=entity_states.get(TRAVEL_KEY),
         npc_memory=entity_states.get(NPC_MEMORY_STATE_KEY),
+        attitudes=entity_states.get(ATTITUDES_KEY),
         conversations=entity_states.get(CONVERSATIONS_STATE_KEY),
         routines=entity_states.get(ROUTINES_STATE_KEY),
         story_flags={},
@@ -285,6 +292,7 @@ def _run_init_scripts(
     apply_party_ops(entity_states, changes.party_ops)
     apply_respawn_point(entity_states, changes.respawn_point)
     apply_npc_memory_ops(entity_states, changes.npc_memory_ops)
+    apply_attitude_ops(entity_states, changes.attitude_ops)
     apply_conversation_ops(entity_states, changes.conversation_ops)
     apply_routine_ops(entity_states, changes.routine_ops)
     apply_exit_access_ops(entity_states, changes.exit_access_ops)
@@ -508,6 +516,8 @@ async def start_session(
     )
     entity_states[HERO_STATE_KEY] = hero_state(hero_id, avatar, hero_teaser)
     seed_starting_party(entity_states, template_entities, first_scene_id)
+    if attitudes_enabled(adventure):
+        seed_attitudes(entity_states, template_entities)
     # A session that starts at a fast travel point has it unlocked from the start.
     start_scenes = await _template_rows(db, WorldScene, template_id)
     unlock_on_visit(entity_states, next((s for s in start_scenes if s.id == first_scene_id), None))

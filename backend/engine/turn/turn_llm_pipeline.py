@@ -11,6 +11,8 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from backend.core import prompts
 from backend.core.llm_logger import log_structured_event
+from backend.engine.attitudes.core import attitudes_enabled, seed_attitudes
+from backend.engine.attitudes.prompt import attitude_prompt_block
 from backend.engine.conversations.relations import relations_prompt_block
 from backend.engine.features.content import flags_from_models
 from backend.engine.features.rules import are_routines_enabled, disabled_feature_ids
@@ -212,6 +214,12 @@ class TurnLlmContextBuilder:
             flag_modified(self.manager.state, "entity_states")
             await self.manager.db.flush()
 
+    def _seed_attitudes(self, all_entities: list[WorldEntity]) -> None:
+        """Start attitudes of NPCs that joined the session later (dynamic scenes, new regions)."""
+        states = dict(self.manager.state.entity_states or {})
+        if attitudes_enabled(self.manager.adventure) and seed_attitudes(states, all_entities):
+            self.manager.state.entity_states = states
+
     def _remembered_off_scene_npcs(self, all_entities: list[WorldEntity]) -> list[WorldEntity]:
         entity_states = self.manager.state.entity_states or {}
         return [
@@ -321,6 +329,10 @@ class TurnLlmContextBuilder:
             narration_state_block += npc_memory_prompt_block(
                 state.entity_states, visible, for_mechanics=False
             )
+        if attitudes_enabled(adventure):
+            seen_by = (state.entity_states, visible)
+            mechanics_state_block += attitude_prompt_block(*seen_by, for_mechanics=True)
+            narration_state_block += attitude_prompt_block(*seen_by, for_mechanics=False)
         # How the present NPCs see each other, so their talk has direction.
         narration_state_block += relations_prompt_block(visible, state.entity_states)
         narration_state_block += self._routines_block(world, visible, scene_labels, user_msg)
@@ -373,6 +385,7 @@ class TurnLlmContextBuilder:
         world = await self._load_world()
         visible, hidden = self._partition_scene_entities(world.all_entities)
         await self._remember_scene_npcs(visible)
+        self._seed_attitudes(world.all_entities)
         global_unlock_rules_prompt_block = build_unlock_rules_prompt_block(
             world.all_entities,
             world.all_exits,

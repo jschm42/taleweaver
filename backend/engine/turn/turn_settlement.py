@@ -16,6 +16,7 @@ from backend.engine.conversations.npc_conversation_flow import (
 from backend.engine.interaction.handover_flow import apply_item_handovers, handover_recipients
 from backend.engine.interaction.interaction_targets import interacted_entity_ids
 from backend.engine.rules.rule_engine import GameOverError
+from backend.engine.turn.attitude_flow import settle_reactions
 from backend.engine.turn.interaction_hooks import fire_interact_triggers
 from backend.engine.turn.npc_routine_flow import prepare_routines
 from backend.engine.turn.open_turn import mark_applying
@@ -133,6 +134,9 @@ async def settle_logic_pass(
         yield event
     async for event in _advance_progress(manager, script_runner, game_event):
         yield event
+
+    for message in await settle_reactions(manager, script_runner, game_event, interacted_ids):
+        yield message
 
     # Daily routines: who comes, who has to go, and everyone elsewhere is in place.
     routine_notes.extend(await prepare_routines(manager, interacted_ids))

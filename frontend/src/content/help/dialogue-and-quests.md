@@ -34,6 +34,12 @@ joins the story as something your hero says. With auto-speak
 on, the question is read in that character's voice and your answer in your hero's. Answering
 early cuts the question short. Panels nobody speaks for, such as a control panel, are not read.
 
+## How characters feel about you
+
+In adventures with the rule mode RPG some characters show their attitude on their card: hostile,
+wary, neutral, friendly or devoted. The better it is, the higher your chance when you try to
+persuade them. Insults and favours can change it, and a narrow success may cost some goodwill.
+
 ## Listening
 
 When an adventure enables NPC conversations, characters talk to each other on their own and

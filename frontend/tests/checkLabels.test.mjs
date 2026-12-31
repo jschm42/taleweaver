@@ -19,6 +19,7 @@ async function load(path, name) {
 
 const { checkDetails, checkSum, checkTitle } = await load('../src/utils/checkLabels.ts', 'checkLabels')
 const { parseDiceRoll } = await load('../src/components/game/immersive/dice/diceRolls.ts', 'checkDiceRolls')
+const { withoutReactionRoll } = await load('../src/components/game/immersive/systemMessages.ts', 'checkSystemMessages')
 
 const check = {
   stat: 'charisma', difficulty: 'very_hard', target: 28, attribute: 14, bonus: -2,
@@ -42,4 +43,8 @@ test('the dice note reads the engine message of every grade', () => {
       .map((roll) => [roll.value, roll.outcome]),
     [[20, 'success'], [12, 'success'], [5, 'success'], [3, 'failure'], [1, 'failure']],
   )
+})
+
+test('the story hides the dice of an NPC reaction', () => {
+  assert.equal(withoutReactionRoll('**Brom** reacts: dismissive.\n[2d6] 1 + 3 + 0 = 4'), '**Brom** reacts: dismissive.')
 })

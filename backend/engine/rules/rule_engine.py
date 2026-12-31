@@ -175,6 +175,9 @@ class SkillCheckRequest(BaseModel):
     help_id: Optional[str] = Field(
         None, description="ID of one carried item or known talent that clearly helps, else null."
     )
+    npc_id: Optional[str] = Field(
+        None, description="ID of the character the attempt is aimed at, else null."
+    )
 
 
 class SkillCheckResult(BaseModel):
@@ -257,6 +260,14 @@ class NpcMemoryUpdate(BaseModel):
         "", description="Short topic slug, e.g. player_name, deal, treatment; reuse to update."
     )
     text: str = Field("", description="One short English sentence; empty forgets the key.")
+
+
+class NpcReactionReport(BaseModel):
+    """What the protagonist did to a character listed under NPC ATTITUDE."""
+
+    npc_id: str
+    kind: Literal["provocation", "favour"]
+    reason: str = Field("", description="What happened, in a few words.")
 
 
 class AdventureGeneratorToolIntent(BaseModel):
@@ -447,6 +458,14 @@ class GameEvent(BaseModel):
         description=(
             "Lasting facts a character listed under NPC MEMORY (CURRENT STATE) will remember "
             "about the protagonist. Usually null."
+        ),
+    )
+
+    npc_reactions: Optional[list[NpcReactionReport]] = Field(
+        None,
+        description=(
+            "A clear provocation or real favour towards a character listed under NPC ATTITUDE "
+            "(CURRENT STATE). Usually null."
         ),
     )
 

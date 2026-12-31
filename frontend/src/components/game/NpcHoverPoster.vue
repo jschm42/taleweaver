@@ -7,6 +7,7 @@
  * ignores the pointer, so a click cannot toggle it).
  */
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import AttitudeTag from '@/components/game/AttitudeTag.vue'
 import StatBar from '@/components/game/StatBar.vue'
 import { getImageUrl, getItemIcon } from '@/utils/game_icons'
 import { formatEntityRefs } from '@/utils/entityRefs'
@@ -76,6 +77,7 @@ onUnmounted(() => {
           <div v-if="props.entity.role" class="text-[11px] font-bold uppercase tracking-[0.16em] text-amber-300/90 mt-0.5">
             {{ props.entity.role }}
           </div>
+          <AttitudeTag v-if="props.entity.attitude && !isDefeated()" :attitude="props.entity.attitude" />
         </div>
 
         <div class="grid grid-cols-2 gap-x-3 gap-y-1">

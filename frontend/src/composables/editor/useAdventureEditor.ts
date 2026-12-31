@@ -1252,6 +1252,7 @@ function loadEntityEditor(type: string, id: string, currentName: string, current
     on_recruit_failure_text: selectedNpc?.on_recruit_failure_text || metadata?.on_recruit_failure_text || '',
     reveal_guard_expression: selectedNpc?.reveal_guard_expression || metadata?.reveal_guard_expression || '',
     memory_slots: Number(selectedNpc?.memory_slots ?? metadata?.memory_slots ?? 0) || 0,
+    attitude: selectedNpc?.attitude ?? '',
     ...(selectedNpc ? conversationFormFromNpc(selectedNpc, metadata) : conversationFormDefaults()),
     ...(selectedNpc ? routineFormFromNpc(selectedNpc, metadata) : routineFormDefaults()),
     on_interact_script: selectedNpc?.on_interact_script || selectedObject?.on_interact_script || metadata?.on_interact_script || '',
@@ -1414,6 +1415,7 @@ async function saveEntityText(data: any) {
           on_interact_text: data.on_interact_text || undefined,
           metadata_json: {
             ...(Number(data.memory_slots) > 0 ? { memory_slots: Number(data.memory_slots) } : {}),
+            ...(typeof data.attitude === 'number' ? { attitude: data.attitude } : {}),
             ...conversationSavePayload(data),
             ...routineSavePayload(data),
           },
@@ -1667,6 +1669,7 @@ async function saveEntityText(data: any) {
       on_recruit_failure_text: editEntityContext.value.type === 'npc' ? data.on_recruit_failure_text : undefined,
       reveal_guard_expression: editEntityContext.value.type === 'npc' ? data.reveal_guard_expression : undefined,
       memory_slots: editEntityContext.value.type === 'npc' ? Number(data.memory_slots) || 0 : undefined,
+      attitude: editEntityContext.value.type === 'npc' ? data.attitude : undefined,
       ...(editEntityContext.value.type === 'npc' ? { ...conversationSavePayload(data), ...routineSavePayload(data) } : {}),
       on_interact_script: ['npc', 'object'].includes(editEntityContext.value.type) ? data.on_interact_script : undefined,
       on_interact_text: ['npc', 'object'].includes(editEntityContext.value.type) ? data.on_interact_text : undefined,

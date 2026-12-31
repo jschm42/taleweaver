@@ -42,6 +42,7 @@ from backend.api.routes.adventures.editing.entity_update.protagonist import (
     update_protagonist_scripts,
 )
 from backend.api.routes.adventures.editing.section_crud import patched_section_id
+from backend.engine.attitudes.core import store_attitude
 from backend.engine.audio.audio_library import track_id_or_none
 from backend.engine.conversations.npc_fields import CONVERSATION_FIELDS, store_conversation_fields
 from backend.engine.rules.exit_access import normalize_access
@@ -263,9 +264,12 @@ def _patch_npc_fields(ent: WorldEntity, updates: dict[str, Any]) -> None:
     if "notes" in updates:
         ent.notes = str(updates["notes"]).strip() or None
     set_metadata(ent, NPC_SCRIPT_FIELDS, updates)
-    if "memory_slots" in updates:
+    if "memory_slots" in updates or "attitude" in updates:
         metadata_json = dict(ent.metadata_json or {})
-        store_memory_slots(metadata_json, updates["memory_slots"])
+        store_memory_slots(
+            metadata_json, updates.get("memory_slots", metadata_json.get("memory_slots"))
+        )
+        store_attitude(metadata_json, updates.get("attitude", metadata_json.get("attitude")))
         ent.metadata_json = metadata_json
         flag_modified(ent, "metadata_json")
     if any(key in updates for key in CONVERSATION_FIELDS):

@@ -195,7 +195,8 @@ FIX_PATCH_FIELD_RULES = """- Allowed `target_type` values: scene, object, npc, e
       on_recruit_success_script, on_recruit_success_text, on_recruit_failure_script,
       on_recruit_failure_text (companions with a Recruit action only), memory_slots (0-8;
       how many facts about the protagonist the character remembers, 0 = off; only for
-      recurring characters the player talks to, never enemies), relations (full list of
+      recurring characters the player talks to, never enemies), attitude (hostile|wary|neutral|
+      friendly|devoted: start attitude towards the protagonist, rule mode rpg only), relations (full list of
       {npc_id, kind: FRIEND|FAMILY|PARTNER|ALLY|COLLEAGUE|SUPERIOR|SUBORDINATE|RIVAL|ENEMY,
       note}), chatty (false keeps the NPC out of NPC chatter), conversation_topics (full list
       of {id, topic, with_npc_id, must_convey, guard_expression, repeatable, on_heard_script,

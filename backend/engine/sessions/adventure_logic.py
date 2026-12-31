@@ -5,6 +5,7 @@ from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from backend.engine.attitudes.core import mark_attitudes
 from backend.engine.audio.voice_casting import PROTAGONIST_VOICE_KEY, cast_adventure_voices
 from backend.engine.interaction.map_engine import MapEngine
 from backend.engine.party.party_view import mark_active_companion, mark_recruitable_npcs
@@ -400,6 +401,7 @@ class AdventureLogic:
             entities.append({**ent, "inventory": inventory})
         mark_active_companion(entities, overrides)
         mark_recruitable_npcs(entities, overrides)
+        mark_attitudes(entities, overrides)
         mark_scene_quest_items(entities)
         status_catalog = get_status_catalog(None, overrides)
         elapsed_ticks = get_elapsed_ticks(state)

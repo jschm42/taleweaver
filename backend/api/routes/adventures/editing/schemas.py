@@ -121,6 +121,8 @@ class EntityUpdateRequest(BaseModel):
     on_recruit_failure_text: Optional[str] = None
     reveal_guard_expression: Optional[str] = None
     memory_slots: Optional[int] = Field(default=None, ge=0, le=8)
+    # Attitude towards the hero: -2..2 or its word; "" removes it (engine/attitudes/core.py)
+    attitude: Optional[int | str] = None
     # NPC conversations (engine/conversations/npc_fields.py)
     relations: Optional[list[dict[str, Any]]] = None
     chatty: Optional[bool] = None
