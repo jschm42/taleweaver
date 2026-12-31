@@ -7,7 +7,7 @@ World-Builder drawer.
 | Stage | Issue | State |
 | --- | --- | --- |
 | Column, page context, conversation | #210 | built |
-| Context levels and token estimate | #211 | server side built, switch planned |
+| Context levels and token estimate | #211 | built |
 | Before/after cards, undo, confirmed deletes | #213 | planned |
 | Prompt suggestions per page | #212 | planned |
 | New scenes, exits and quests | #214 | planned |
@@ -59,6 +59,13 @@ bookkeeping):
 | Neighbours (content of a scene, scenes of an exit) | shortened | in full |
 | Unsaved input of the page | yes | yes |
 | Every place that uses the open or named elements (`assistant_references.py`) | yes | yes |
+
+**Whole adventure** is a switch above the input. It starts off whenever the editor opens, so the
+large context is never left on by accident. The line below it shows the size of the next message for
+both levels: `POST .../editor/assistant/estimate` builds the real prompt of the page for each level
+and measures it like the token budget (`estimate_tokens`, characters / 4, no model call); the client
+adds the conversation. It is measured again when the page changes and after applying
+(`useContextEstimate.ts`).
 
 The model may not rewrite a field it only sees shortened. The answer comes from the complex model
 through the provider chain of the AI fixes: `answer`, up to three `proposals`, `history_summary`,

@@ -69,6 +69,11 @@ test('proposals come along in the history with their state', () => {
   assert.match(text, /"goal":"Hide"/)
 })
 
+test('the token estimate counts the summary and the open messages only', () => {
+  const messages = [message('1', 'user', { text: 'x'.repeat(4000) }), message('2', 'user', { text: 'y'.repeat(40) })]
+  assert.equal(chat.historyTokens({ messages, summary: 's'.repeat(40), summarized: 1 }), 20)
+})
+
 test('trimming keeps the newest messages and the summary position', () => {
   const messages = Array.from({ length: 90 }, (_, i) => message(String(i), 'user'))
   const result = chat.trimmed({ messages, summary: 's', summarized: 20 })

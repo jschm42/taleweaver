@@ -270,6 +270,8 @@ async def test_weapon_cost_consumption_mana_vs_stamina(setup_test_db, monkeypatc
                 "weapon_cost_value": 10,
             },
         }
+        # Enough HP that a lucky goblin cannot end the fight before the second attack.
+        avatar.hp = avatar.max_hp = 1000
         await db.commit()
 
         manager = GameTurnManager(db, "session-combat", user)

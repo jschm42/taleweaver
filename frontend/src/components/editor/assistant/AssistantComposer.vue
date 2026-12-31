@@ -34,6 +34,7 @@ defineExpose({ focus })
 
 <template>
   <div ref="root" class="space-y-2 border-t border-wb-line p-3">
+    <slot />
     <UiField label="Your message" :hint="hint">
       <UiTextarea
         v-model="text"

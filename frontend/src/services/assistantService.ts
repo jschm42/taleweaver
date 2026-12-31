@@ -5,17 +5,22 @@ export const ASSISTANT_MESSAGE_MAX = 4000
 
 export type ContextLevel = 'page' | 'adventure'
 
+/** Estimated prompt tokens per message for each context level, without the conversation. */
+export type AssistantEstimate = Record<ContextLevel, number>
+
+export interface AssistantPagePayload {
+  page: string
+  label: string
+  target_type?: string
+  target_id?: string
+  values: Record<string, unknown>
+}
+
 export interface AssistantRequest {
   message: string
   history: { role: 'user' | 'assistant'; text: string }[]
   history_summary: string
-  page: {
-    page: string
-    label: string
-    target_type?: string
-    target_id?: string
-    values: Record<string, unknown>
-  }
+  page: AssistantPagePayload
   context_level: ContextLevel
 }
 
@@ -48,6 +53,10 @@ const base = (adventureId: string): string =>
 export const assistantService = {
   ask(adventureId: string, request: AssistantRequest, signal?: AbortSignal): Promise<AssistantReply> {
     return postJson(base(adventureId), request, 'The assistant could not answer.', signal)
+  },
+
+  estimate(adventureId: string, page: AssistantPagePayload, signal?: AbortSignal): Promise<AssistantEstimate> {
+    return postJson(`${base(adventureId)}/estimate`, { page }, 'The token estimate is not available.', signal)
   },
 
   apply(adventureId: string, proposal: FixProposal): Promise<AssistantApplyResult> {

@@ -1,7 +1,7 @@
 /** State of the assistant column: the conversation of one adventure, sending and applying. */
 import { computed, nextTick, onScopeDispose, ref, toRaw, watch, type Ref } from 'vue'
 import type { FixProposal } from '@/services/adventureService'
-import { assistantService } from '@/services/assistantService'
+import { assistantService, type AssistantPagePayload, type ContextLevel } from '@/services/assistantService'
 import { useToast } from '@/composables/useToast'
 import { useConfirm } from '@/composables/useDialogs'
 import type { AssistantPages } from '@/composables/editor/assistant/assistantPages'
@@ -11,6 +11,7 @@ import {
   emptyConversation,
   historyEntries,
   historyMessages,
+  historyTokens,
   loadConversation,
   storeConversation,
   type AssistantMessage,
@@ -31,11 +32,14 @@ export function useAssistantChat(
   const conversation = ref<Conversation>(loadConversation(adventureId.value))
   const input = ref('')
   const sending = ref(false)
+  /** Starts small every time the editor opens, so the large context is never left on by accident. */
+  const level = ref<ContextLevel>('page')
   /** `<message id>:<position>` of the proposal being applied. */
   const applying = ref<string | null>(null)
   let request: AbortController | null = null
 
   const messages = computed(() => conversation.value.messages)
+  const conversationTokens = computed(() => historyTokens(conversation.value))
   const canSend = computed(() => input.value.trim().length > 0 && !sending.value)
 
   watch(adventureId, (id) => {
@@ -51,8 +55,18 @@ export function useAssistantChat(
     store()
   }
 
-  async function ask(text: string, signal: AbortSignal): Promise<void> {
+  function pagePayload(): AssistantPagePayload {
     const page = pages.current.value
+    return {
+      page: page.page,
+      label: page.label.slice(0, 200),
+      target_type: page.targetType,
+      target_id: page.targetId,
+      values: valuesToSend(pages.unsaved()),
+    }
+  }
+
+  async function ask(text: string, signal: AbortSignal): Promise<void> {
     const history = historyMessages(conversation.value)
     add({ role: 'user', text })
     const reply = await assistantService.ask(
@@ -61,14 +75,8 @@ export function useAssistantChat(
         message: text,
         history: historyEntries(history),
         history_summary: conversation.value.summary,
-        page: {
-          page: page.page,
-          label: page.label.slice(0, 200),
-          target_type: page.targetType,
-          target_id: page.targetId,
-          values: valuesToSend(pages.unsaved()),
-        },
-        context_level: 'page',
+        page: pagePayload(),
+        context_level: level.value,
       },
       signal,
     )
@@ -180,7 +188,7 @@ export function useAssistantChat(
     }
   }
 
-  return { messages, input, sending, applying, canSend, send, stop, retry, clear, apply }
+  return { messages, input, level, conversationTokens, pagePayload, sending, applying, canSend, send, stop, retry, clear, apply }
 }
 
 export type AssistantChat = ReturnType<typeof useAssistantChat>

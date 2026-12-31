@@ -4,9 +4,11 @@ import { MessagesSquare, Trash2, X } from 'lucide-vue-next'
 import { useEditor } from '@/composables/editor/editorContext'
 import type { AssistantPages } from '@/composables/editor/assistant/assistantPages'
 import { useAssistantChat } from '@/composables/editor/assistant/useAssistantChat'
+import { useContextEstimate } from '@/composables/editor/assistant/useContextEstimate'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useTouchInput } from '@/composables/useViewport'
 import AssistantComposer from '@/components/editor/assistant/AssistantComposer.vue'
+import AssistantContextSwitch from '@/components/editor/assistant/AssistantContextSwitch.vue'
 import AssistantMessageItem from '@/components/editor/assistant/AssistantMessageItem.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiSpinner from '@/components/ui/UiSpinner.vue'
@@ -22,13 +24,18 @@ const editor = useEditor()
 // Silent: the page stays mounted and keeps what is typed into it.
 const refresh = (): Promise<unknown> => Promise.all([editor.fetchAdventure({ silent: true }), editor.fetchDebugInfo()])
 const chat = useAssistantChat(toRef(() => editor.adventureId), props.pages, refresh)
-const { messages, input, sending, applying, canSend } = chat
+const { messages, input, level, conversationTokens, sending, applying, canSend } = chat
 
 const docked = useMediaQuery('(min-width: 1280px)')
 const touch = useTouchInput()
 const composer = ref<InstanceType<typeof AssistantComposer> | null>(null)
 const list = ref<HTMLElement | null>(null)
 const page = computed(() => props.pages.current.value)
+const estimate = useContextEstimate(
+  toRef(() => editor.adventureId),
+  chat.pagePayload,
+  () => (open.value ? [page.value.page, page.value.targetId, editor.debugData?.scenes?.length, applying.value].join(':') : null),
+)
 
 // Dialogs leave the docked column free (see UiModal).
 watch(
@@ -97,6 +104,8 @@ defineExpose({ focus: () => composer.value?.focus() })
       <UiSpinner v-if="sending" size="sm" label="The assistant is thinking" />
     </div>
 
-    <AssistantComposer ref="composer" v-model="input" :sending="sending" :can-send="canSend" @send="chat.send()" @stop="chat.stop()" />
+    <AssistantComposer ref="composer" v-model="input" :sending="sending" :can-send="canSend" @send="chat.send()" @stop="chat.stop()">
+      <AssistantContextSwitch v-model="level" :estimate="estimate" :conversation="conversationTokens" />
+    </AssistantComposer>
   </aside>
 </template>
