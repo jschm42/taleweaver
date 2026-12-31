@@ -311,6 +311,18 @@ portable: yes
 states: OFF, ON
 ```
 
+### Switch states on any item type
+
+Every item type except `CONSTRUCTABLE` recipes can carry switch states by setting `type:` explicitly alongside `states:` (in the editor, open **Advanced properties → Switch states** on the item's General tab; switch scripts live on its **Triggers** tab). Clicking a portable item still takes it; right-clicking it in the scene, backpack or equipment slot offers **Switch / Flip**.
+
+```text
+[Item: LANTERN] Brass Lantern
+type: TOOL
+in: LIVING_ROOM
+states: UNLIT=Unlit, LIT=Lit
+initial: UNLIT
+```
+
 ### A hidden item revealed by searching
 
 ```text

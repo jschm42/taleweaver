@@ -95,7 +95,7 @@ fields are rejected (no silent typos).
   `on_open_exit_*`, `on_exit_used_*`, `on_unlock_success_*`, `on_unlock_failure_*`.
   A code/item/rule lock needs a lock description (set `description` in the same or an earlier update,
   or `lock_description` on `create_exit`).
-- **object**: `item_type` (`CONTAINER`, `SWITCH`, `CONTAINER_SWITCH`, ...), `locked` (locks a container/container-switch, or take-locks a regular item so it is visible/inspectable in the scene or container but cannot be picked up until unlocked), `quest_item` (`true`: the player can never give it to an NPC or companion and the GM cannot take it away; scripts still can), scripts such as `on_interact_*`, `on_pickup_*`, `on_read_*`, `unlock_expression`,
+- **object**: `item_type` (`CONTAINER`, `SWITCH`, `CONTAINER_SWITCH`, ...; any non-`CONSTRUCTABLE` type can also carry switch fields `switch_states`, `switch_initial_state`, `switch_transitions`, `switch_outcomes`, `on_success_script`, `on_failure_script`), `locked` (locks a container/container-switch, or take-locks a regular item so it is visible/inspectable in the scene or container but cannot be picked up until unlocked), `quest_item` (`true`: the player can never give it to an NPC or companion and the GM cannot take it away; scripts still can), scripts such as `on_interact_*`, `on_pickup_*`, `on_read_*`, `unlock_expression`,
   container `on_unlock_success_*`, `on_items_added_script/_text`, `inventory` (container contents),
   switch fields, `is_hidden`, `reveal_rule` (`"script"` = only scripts may reveal it),
   `current_scene_id`, ...

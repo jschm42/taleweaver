@@ -277,6 +277,7 @@ class TurnLlmContextBuilder:
             ),
             "status_catalog": status_catalog,
             "day_phase": session_day_phase(state, adventure),
+            "entity_states": state.entity_states,
         }
         mechanics_state_block = MemoryManager.build_state_block(
             self.manager.avatar,

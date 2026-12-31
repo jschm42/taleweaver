@@ -1,4 +1,5 @@
 import type { CompanionSheet } from '@/types'
+import { hasSwitchConfig, isDedicatedSwitch } from '@/components/game/immersive/switchState'
 export type UiPanelCommand = 'map' | 'sheet' | 'quests'
 
 export type SpecialGameCommand =
@@ -61,10 +62,7 @@ const isPortableEntity = (entity: any): boolean => {
   return entity.is_portable !== false
 }
 
-const isSwitchEntity = (entity: any): boolean => {
-  if (!entity) return false
-  return String(entity.item_type || '').toUpperCase() === 'SWITCH'
-}
+const isLockedContainer = (entity: any): boolean => isContainerEntity(entity) && Boolean(entity?.locked)
 
 const isStationaryEntity = (entity: any): boolean => {
   if (!entity) return false
@@ -170,7 +168,7 @@ export const gameCommandService = {
       entity?.entity_type === 'OBJECT' &&
       entity?.is_portable !== false &&
       !isContainerEntity(entity) &&
-      !isSwitchEntity(entity) &&
+      !isDedicatedSwitch(entity) &&
       !isItemTakeLocked(entity)
     )
   },
@@ -237,9 +235,10 @@ export const gameCommandService = {
         items.push({ label: 'Read', action: `${OPEN_TEXT_LOG_PREFIX}${entity.id || entity.name}` })
       }
 
-      if (isSwitchEntity(entity)) {
+      if (hasSwitchConfig(entity) && !isLockedContainer(entity)) {
         items.push({ label: 'Switch / Flip', action: `${FLIP_SWITCH_PREFIX}${entity.id || entity.name}` })
-      } else {
+      }
+      if (!isDedicatedSwitch(entity)) {
         items.push({ label: 'Combine', action: `${COMBINE_WITH_PREFIX}${entity.id || entity.name}` })
       }
     }
@@ -283,7 +282,7 @@ export const gameCommandService = {
       items.push({ label: 'Read', action: `${OPEN_TEXT_LOG_PREFIX}${item.id || item.name}` })
     }
 
-    if (isSwitchEntity(item)) {
+    if (hasSwitchConfig(item) && !isLockedContainer(item)) {
       items.push({ label: 'Switch / Flip', action: `${FLIP_SWITCH_PREFIX}${item.id || item.name}` })
     }
 

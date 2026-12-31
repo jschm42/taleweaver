@@ -302,11 +302,16 @@ Interactive elements, items, containers, and state machines.
 | `unlock_code` | `string \| null` | Secret code or combination required to open the container. |
 | `unlock_item` | `string \| null` | Item ID required to unlock the container. |
 | `unlock_rule` | `string \| null` | Narrative condition or requirement to open the container. |
-| `switch_state` | `string \| null` | Current active state for `SWITCH` objects (e.g., `"OFF"`). |
-| `switch_states` | `array \| null` | State IDs of `SWITCH` objects (e.g., `["OFF", "HALF-OPEN", "ON"]`). Each ID is 1-15 characters: upper-case letters, digits, `_` or `-`. Scripts, transitions and gates use the IDs. |
+| `switch_state` | `string \| null` | Current active state for items with switch states (e.g., `"OFF"`). |
+| `switch_states` | `array \| null` | State IDs of `SWITCH`, `CONTAINER_SWITCH`, or any other non-`CONSTRUCTABLE` item with toggleable states (e.g., `["OFF", "HALF-OPEN", "ON"]`). Each ID is 1-15 characters: upper-case letters, digits, `_` or `-`. Scripts, transitions and gates use the IDs. |
 | `switch_state_labels` | `object` | Optional in-game text per state ID, max. 20 characters (e.g., `{"HALF-OPEN": "Half open"}`). States without a label show their ID. *(since 1.3.1)* |
+| `switch_disabled_states` | `array` | Optional state IDs that start disabled (visible but not clickable) until a script enables them. |
+| `switch_status_text` | `string` | Optional hint shown inside the switch panel (max. 300 characters). |
+| `switch_transitions` | `array` | Transition definitions with optional gates, messages and scripts. |
+| `switch_outcomes` | `array` | State-based effects (`unlock_exit`, `unlock_container`, `unlock_item`, `lock_item`, `story_flag`). |
+| `on_success_script` / `on_failure_script` | `string` | Optional scripts run when a switch transition succeeds or fails. |
 | `switch_actions` | `array \| null` | Action definitions triggered upon state transitions. |
-| `metadata_json.switch` | `object` | Switch of an item that is **not** a `SWITCH` / `CONTAINER_SWITCH` (e.g. a `WEARABLE` lamp): `{states, state_labels, initial_state, disabled_states, status_text, transitions, on_success_script, on_failure_script}`. Kept on import, export and clone for every item type. The editor does not show it, but keeps it when the item is saved; only turning a switch into another type removes it. |
+| `metadata_json.switch` | `object` | Runtime storage of the switch block on any non-`CONSTRUCTABLE` item: `{states, state_labels, initial_state, disabled_states, status_text, transitions, outcomes, on_success_script, on_failure_script}`. Exported as top-level `switch_*` fields (legacy manifests with nested `metadata_json.switch` remain importable). Configurable in the editor under **Switch** (for `SWITCH` / `CONTAINER_SWITCH`) or **Advanced properties → Switch states** (for all other non-`CONSTRUCTABLE` items). |
 | `combination_ingredients`| `array` | `CONSTRUCTABLE` recipes: all item IDs that must be combined (at least 2). |
 | `result_item_ids` | `array` | `CONSTRUCTABLE` recipes: IDs of the regular items that crafting reveals (at least 1, any item type except `CONSTRUCTABLE`). Results always start hidden. *(since 1.3.1)* |
 | `kept_ingredients` | `array` | `CONSTRUCTABLE` recipes: ingredient IDs that are not consumed by crafting. *(since 1.3.1)* |

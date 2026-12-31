@@ -67,3 +67,33 @@ def long_state_labels(raw: Any) -> list[str]:
         for state, label in _label_pairs(raw)
         if len(str(label or "").strip()) > STATE_LABEL_MAX
     ]
+
+
+def _non_empty_list(value: Any) -> bool:
+    return isinstance(value, list) and any(str(item or "").strip() for item in value)
+
+
+def has_switch_config(entity: Any) -> bool:
+    """Whether an entity (ORM row or dict) carries switch states.
+
+    Dedicated ``SWITCH`` and ``CONTAINER_SWITCH`` items always count; any other item type
+    counts when it has configured switch states. ``CONSTRUCTABLE`` recipes never do.
+    """
+    if not entity:
+        return False
+    is_dict = isinstance(entity, dict)
+    item_type = str(
+        (entity.get("item_type") if is_dict else getattr(entity, "item_type", "")) or ""
+    ).upper()
+    if item_type == "CONSTRUCTABLE":
+        return False
+    if item_type in {"SWITCH", "CONTAINER_SWITCH"}:
+        return True
+    metadata = entity.get("metadata_json") if is_dict else getattr(entity, "metadata_json", None)
+    meta = metadata if isinstance(metadata, dict) else {}
+    nested = meta.get("switch")
+    if isinstance(nested, dict) and _non_empty_list(nested.get("states")):
+        return True
+    if _non_empty_list(meta.get("switch_states")):
+        return True
+    return is_dict and _non_empty_list(entity.get("switch_states"))

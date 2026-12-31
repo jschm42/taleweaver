@@ -10,7 +10,10 @@ from backend.api.routes.adventures.editing.common import (
 )
 from backend.api.routes.adventures.editing.entity_update.item import hide_recipe_results
 from backend.api.routes.adventures.editing.entity_update.item_holders import take_new_items
-from backend.api.routes.adventures.editing.entity_update.item_metadata import validated_switch
+from backend.api.routes.adventures.editing.entity_update.item_metadata import (
+    _SWITCH_FLAT_KEYS,
+    validated_switch,
+)
 from backend.api.routes.adventures.editing.schemas import ITEM_STAT_MODIFIERS, EntityCreateRequest
 from backend.engine.interaction.location_context import normalize_npc_type
 from backend.engine.media.image_prompt_context import clean_appearance
@@ -39,6 +42,22 @@ def _apply_consumable_text_field(
         if errors:
             raise HTTPException(status_code=400, detail=f"{field} has invalid syntax ({errors[0]})")
     metadata_json[field] = cleaned
+
+
+def _apply_item_switch_create_metadata(
+    metadata_json: dict[str, object], item_type: str | None
+) -> None:
+    """Validates a switch block on non-CONSTRUCTABLE items and strips it from recipes."""
+    if item_type == "CONSTRUCTABLE":
+        for key in ("switch", "on_success_script", "on_failure_script", *_SWITCH_FLAT_KEYS):
+            metadata_json.pop(key, None)
+        return
+    raw_switch = metadata_json.get("switch")
+    if item_type in {"SWITCH", "CONTAINER_SWITCH"} or (isinstance(raw_switch, dict) and raw_switch):
+        switch_dict = raw_switch if isinstance(raw_switch, dict) else {}
+        metadata_json["switch"] = validated_switch(dict(switch_dict))
+        for key in _SWITCH_FLAT_KEYS:
+            metadata_json.pop(key, None)
 
 
 def _apply_consumable_create_metadata(
@@ -110,8 +129,7 @@ async def create_template_entity(
     if item_type == "CONSTRUCTABLE":
         metadata_json[RESULT_FIELD] = normalize_ids(payload.result_item_ids)
         metadata_json[KEPT_FIELD] = normalize_ids(payload.kept_ingredients)
-    if item_type in {"SWITCH", "CONTAINER_SWITCH"}:
-        metadata_json["switch"] = validated_switch(dict(metadata_json.get("switch") or {}))
+    _apply_item_switch_create_metadata(metadata_json, item_type)
     if item_type == "CONSUMABLE":
         _apply_consumable_create_metadata(metadata_json, payload)
 

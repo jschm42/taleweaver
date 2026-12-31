@@ -17,7 +17,7 @@ const PICKUP_MODES = [
   { value: 'turn', label: 'Full turn (characters and rules may react)' },
 ]
 
-const isSwitch = computed(() => ['SWITCH', 'CONTAINER_SWITCH'].includes(ef.currentItemType))
+const isSwitch = computed(() => ef.hasSwitchStates)
 const hasCarryTriggers = computed(() => !ef.isRecipe && ef.currentItemType !== 'SWITCH')
 const isEquipment = computed(() => ef.currentItemType === 'WEARABLE' || ef.currentItemType === 'WEAPON')
 const showsPickupMode = computed(

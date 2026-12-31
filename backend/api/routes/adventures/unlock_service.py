@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.engine.interaction.switch_service import SwitchService
-from backend.engine.interaction.switch_states import state_label
+from backend.engine.interaction.switch_states import has_switch_config, state_label
 from backend.engine.interaction.trigger_service import TriggerService
 from backend.engine.turn.turn_manager import GameTurnManager
 from backend.models.avatar import Avatar
@@ -233,7 +233,16 @@ async def resolve_switch_flip(
     db: AsyncSession, state: SessionState, entity_id: str, requested_state: str
 ) -> SwitchFlip:
     """Validates the requested target state and finds the matching transition (HTTP 4xx otherwise)."""
-    entity = await load_session_object(db, state, entity_id, "SWITCH", "Switch not found.")
+    res = await db.execute(
+        select(WorldEntity).where(
+            WorldEntity.session_id == state.session_id,
+            WorldEntity.id == entity_id,
+            WorldEntity.entity_type == "OBJECT",
+        )
+    )
+    entity = res.scalars().first()
+    if entity is None or not has_switch_config(entity):
+        raise HTTPException(status_code=404, detail="Switch not found.")
     config = SwitchService.resolve_switch_config(entity)
     allowed_states = [
         str(s).strip().upper() for s in (config.get("states") or []) if str(s).strip()

@@ -166,38 +166,39 @@ class WorldObjectSchema(WorldBaseSchema):
     )
     switch_states: list[str] = Field(
         default_factory=list,
-        description="Only for SWITCH and CONTAINER_SWITCH objects: ordered state IDs used by scripts and transitions, e.g. ['OFF','ON']. Each ID: 1-15 characters, upper-case letters, digits, '_' or '-'.",
+        description="For SWITCH, CONTAINER_SWITCH, and optionally any other non-CONSTRUCTABLE object with toggleable states (e.g. a lantern, phone, or handcuffs): ordered state IDs used by scripts and transitions, e.g. ['OFF','ON']. Each ID: 1-15 characters, upper-case letters, digits, '_' or '-'.",
     )
     switch_state_labels: list[SwitchStateLabelSchema] = Field(
         default_factory=list,
-        description="Only for SWITCH and CONTAINER_SWITCH objects: optional in-game text per state ID (max 20 characters each). States without a label show their ID. Use [] if the IDs read well.",
+        description="For SWITCH, CONTAINER_SWITCH, or any non-CONSTRUCTABLE object with switch_states: optional in-game text per state ID (max 20 characters each). States without a label show their ID. Use [] if the IDs read well.",
     )
     switch_initial_state: Optional[str] = Field(
-        default="", description="Only for SWITCH and CONTAINER_SWITCH objects: initial state value."
+        default="",
+        description="For SWITCH, CONTAINER_SWITCH, or any non-CONSTRUCTABLE object with switch_states: initial state value.",
     )
     switch_disabled_states: list[str] = Field(
         default_factory=list,
-        description="Only for SWITCH and CONTAINER_SWITCH objects: state IDs that start disabled (shown locked, not clickable) until a script calls tw.switches.enable_state(id, state). Use [] if all states are available.",
+        description="For SWITCH, CONTAINER_SWITCH, or any non-CONSTRUCTABLE object with switch_states: state IDs that start disabled (shown locked, not clickable) until a script calls tw.switches.enable_state(id, state). Use [] if all states are available.",
     )
     switch_status_text: Optional[str] = Field(
         default="",
-        description="Only for SWITCH and CONTAINER_SWITCH objects: optional hint shown inside the switch panel, e.g. 'No power. Insert a fuse first.' Scripts update it via set_status_text/clear_status_text. Use empty string for none.",
+        description="For SWITCH, CONTAINER_SWITCH, or any non-CONSTRUCTABLE object with switch_states: optional hint shown inside the switch panel, e.g. 'No power. Insert a fuse first.' Scripts update it via set_status_text/clear_status_text. Use empty string for none.",
     )
     switch_transitions: list[SwitchTransitionSchema] = Field(
         default_factory=list,
-        description="Only for SWITCH and CONTAINER_SWITCH objects: deterministic transitions with optional gates and fail_message.",
+        description="For SWITCH, CONTAINER_SWITCH, or any non-CONSTRUCTABLE object with switch_states: deterministic transitions with optional gates and fail_message.",
     )
     switch_outcomes: list[SwitchOutcomeSchema] = Field(
         default_factory=list,
-        description="Only for SWITCH and CONTAINER_SWITCH objects: state-based effects (unlock_exit, unlock_container, unlock_item, lock_item, story_flag).",
+        description="For SWITCH, CONTAINER_SWITCH, or any non-CONSTRUCTABLE object with switch_states: state-based effects (unlock_exit, unlock_container, unlock_item, lock_item, story_flag).",
     )
     on_success_script: Optional[str] = Field(
         default="",
-        description="Only for SWITCH and CONTAINER_SWITCH objects: optional script executed when a transition succeeds. Use empty string for none.",
+        description="For SWITCH, CONTAINER_SWITCH, or any non-CONSTRUCTABLE object with switch_states: optional script executed when a transition succeeds. Use empty string for none.",
     )
     on_failure_script: Optional[str] = Field(
         default="",
-        description="Only for SWITCH and CONTAINER_SWITCH objects: optional script executed when a transition fails. Use empty string for none.",
+        description="For SWITCH, CONTAINER_SWITCH, or any non-CONSTRUCTABLE object with switch_states: optional script executed when a transition fails. Use empty string for none.",
     )
     source_asset_id: Optional[str] = Field(
         None, description="Optional source object ID to reuse an old item image."

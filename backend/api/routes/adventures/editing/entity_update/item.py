@@ -103,9 +103,7 @@ def _update_metadata(
     item_metadata.update_constructable(metadata_json, payload, item_type == "CONSTRUCTABLE")
     item_metadata.update_item_events(metadata_json, payload)
     item_metadata.update_pickup_trigger(metadata_json, payload)
-    item_metadata.update_switch(
-        metadata_json, payload, item_type in SWITCH_ITEM_TYPES, previous_type in SWITCH_ITEM_TYPES
-    )
+    item_metadata.update_switch(metadata_json, payload, item_type)
     item_metadata.update_consumable(metadata_json, payload, item_type == "CONSUMABLE")
     item_metadata.update_weapon(metadata_json, payload, item_type == "WEAPON")
     item_metadata.update_quest_item(metadata_json, payload)

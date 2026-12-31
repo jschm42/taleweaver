@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import select
 
 from backend.engine.interaction.switch_service import SwitchService
+from backend.engine.interaction.switch_states import has_switch_config
 from backend.engine.party.party_state import read_party
 from backend.engine.rules.rule_engine import GameEvent
 from backend.engine.turn.guardrails.base import inventory_ids_upper
@@ -42,11 +43,12 @@ class WorldRulesMixin:
             select(WorldEntity).where(
                 WorldEntity.session_id == self.game_id,
                 WorldEntity.entity_type == "OBJECT",
-                WorldEntity.item_type.in_(["SWITCH", "CONTAINER_SWITCH"]),
             )
         )
         flags: set[str] = set()
         for switch in res.scalars().all():
+            if not has_switch_config(switch):
+                continue
             flags |= _switch_flag_keys(switch.metadata_json or {})
         return flags
 
@@ -59,7 +61,7 @@ class WorldRulesMixin:
         switch = res.scalars().first()
         return (
             switch
-            if switch and str(switch.item_type or "").upper() in {"SWITCH", "CONTAINER_SWITCH"}
+            if switch and switch.entity_type == "OBJECT" and has_switch_config(switch)
             else None
         )
 

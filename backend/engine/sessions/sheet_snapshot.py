@@ -18,6 +18,7 @@ from backend.engine.characters.presets import find_preset
 from backend.engine.characters.roster import load_roster
 from backend.engine.characters.sheet import GHOST_HERO_ID
 from backend.engine.conversations.settings import chatter_sheet_fields
+from backend.engine.interaction.switch_states import has_switch_config
 from backend.engine.party.companion_sheet import build_companion_sheet
 from backend.engine.rules.game_clock import get_elapsed_ticks
 from backend.engine.rules.item_logic import get_item_slot, normalize_equipment_keys
@@ -151,10 +152,18 @@ def _expand(item: Any, entity_lookup: dict[str, Any]) -> Any:
 
 
 def _with_switch_state(item: dict, entity_states: dict) -> dict:
-    """Carried switches show their live session state, not the one copied at pickup."""
+    """Carried and equipped switches show live session state, not the snapshot at pickup."""
     override = entity_states.get(str(item.get("id") or ""))
-    if isinstance(override, dict) and override.get("switch_state"):
+    if not isinstance(override, dict):
+        return item
+    if override.get("switch_state"):
         item["switch_state"] = override["switch_state"]
+    if not has_switch_config(item):
+        return item
+    if isinstance(override.get("disabled_switch_states"), list):
+        item["disabled_switch_states"] = override["disabled_switch_states"]
+    if "switch_status_text" in override:
+        item["switch_status_text"] = str(override.get("switch_status_text") or "")
     return item
 
 
@@ -169,11 +178,18 @@ def _sync_inventory(
     ]
 
 
-def _sync_equipment(avatar: Avatar, entity_lookup: dict, image_map: dict) -> dict[str, Any]:
+def _sync_equipment(
+    avatar: Avatar, entity_lookup: dict, image_map: dict, entity_states: dict | None = None
+) -> dict[str, Any]:
+    states = entity_states or {}
     synced: dict[str, Any] = {}
     for slot, raw_item in normalize_equipment_keys(avatar.equipment).items():
         item = _expand(raw_item, entity_lookup) if raw_item else raw_item
-        synced[slot] = _sheet_item(item, image_map) if isinstance(item, dict) and item else item
+        synced[slot] = (
+            _with_switch_state(_sheet_item(item, image_map), states)
+            if isinstance(item, dict) and item
+            else item
+        )
     return synced
 
 
@@ -304,7 +320,8 @@ async def build_sheet_snapshot(
     image_map = await _entity_image_map(db, state, asset_snapshot)
     entity_lookup = await _item_entities(db, avatar, state.session_id)
     current_scene = await _current_scene(db, state)
-    inventory = _sync_inventory(avatar, entity_lookup, image_map, dict(state.entity_states or {}))
+    entity_states = dict(state.entity_states or {})
+    inventory = _sync_inventory(avatar, entity_lookup, image_map, entity_states)
     await mark_carried_quest_items(db, state.session_id, inventory)
     time_system = state.time_system or ctx.get("time_system", "relative")
     time_config = state.time_config or ctx.get("time_config")
@@ -326,7 +343,7 @@ async def build_sheet_snapshot(
         # Shown on the hero's hover card instead of the description when set.
         "teaser": hero_teaser(state.entity_states),
         "inventory": inventory,
-        "equipment": _sync_equipment(avatar, entity_lookup, image_map),
+        "equipment": _sync_equipment(avatar, entity_lookup, image_map, entity_states),
         # The hero dialog's switch to the active companion (None without one).
         "companion": await build_companion_sheet(db, state, image_map),
         "in_game_time": state.in_game_time,
