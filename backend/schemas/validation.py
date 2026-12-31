@@ -51,9 +51,14 @@ FixTargetType = Literal[
     "protagonist",
     "adventure",
     "sequence",
-    # World-Builder only: create a new entity (target_id is the new id).
+    # Editor assistant only: create an entity (target_id is the new id) or delete an element.
     "new_npc",
     "new_object",
+    "delete_scene",
+    "delete_exit",
+    "delete_npc",
+    "delete_object",
+    "delete_quest",
 ]
 
 

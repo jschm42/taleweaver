@@ -8,7 +8,7 @@ World-Builder drawer.
 | --- | --- | --- |
 | Column, page context, conversation | #210 | built |
 | Context levels and token estimate | #211 | built |
-| Before/after cards, undo, confirmed deletes | #213 | planned |
+| Before/after cards, undo, confirmed deletes | #213 | built |
 | Prompt suggestions per page | #212 | planned |
 | New scenes, exits and quests | #214 | planned |
 
@@ -85,13 +85,39 @@ A new editor form registers itself with these two calls. Registered today: chara
 scenes (texts, scripts, checks, dynamic zone), exits, playable characters, chapters, quests,
 regions, cut-scenes, scripts, the init script and all adventure settings.
 
-## 6. Applying
+## 6. Proposal cards
 
-`POST /adventures/{template_id}/editor/assistant/apply` with the proposal; no model call. The editor
-then reloads silently and each registered form gets its unsaved values back, except the fields the
-proposal changed. Forms that keep their values over a reload (`survivesReload`) take over exactly
-the changed fields. Unsaved combat and companion settings of a character cannot be put back; the
-author is asked first.
+* Each card shows the title, the summary and every changed field **before and after**: a line diff
+  for scripts, guards and lists, else both texts (`AssistantFieldChange.vue`). The server adds the
+  stored values (`previous`, `assistant_proposals.py`).
+* Every field can be left out; a new element only as a whole, and with it the patches that complete
+  it (`assistantProposals.ts`). Only the selected part is sent and stays on the card.
+* **Deletions** (`delete_scene`, `delete_exit`, `delete_npc`, `delete_object`, `delete_quest`) are
+  always a card of their own with one patch; the server refuses anything else. The card lists the
+  places that still name the element, and the author confirms in a dialog. They run through the
+  editor's delete endpoints (`ai_fix_delete.py`).
 
-Possible today: edit fields of scenes, exits, characters, items, playable characters, chapters and
-the adventure, including inline scripts and guards; create characters and items.
+### Applying
+
+`POST .../editor/assistant/apply` with the proposal; no model call. The structural validation runs
+before and after, and the card shows only the findings the change caused (`new_findings.py`, shared
+with the change sets). The editor then reloads silently and each registered form gets its unsaved
+values back, except the fields the proposal changed. Forms that keep their values over a reload
+(`survivesReload`) take over exactly the changed fields. Unsaved combat and companion settings of a
+character cannot be put back; the author is asked first.
+
+### Undo
+
+Applying stores the difference of the database rows in `editor_changes` (`assistant_changes.py`,
+`engine/adventures/template_state.py`, `json_changes.py`): every changed value with its path, before
+and after; list items are found by their id. `POST .../assistant/changes/{id}/undo` puts the old
+values back, recreates deleted rows and removes created ones. It works while every changed value is
+still what the proposal made of it; otherwise it answers 409, names the place and changes nothing.
+Edits elsewhere, also in another chapter or field of the same element, do not matter. The newest 50
+changes per adventure are kept.
+
+## 7. What can be changed
+
+Edit fields of scenes, exits, characters, items, playable characters, chapters and the adventure,
+including inline scripts and guards; create characters and items; delete scenes, exits, characters,
+items and quests.

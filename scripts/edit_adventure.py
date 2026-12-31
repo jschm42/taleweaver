@@ -42,8 +42,8 @@ from backend.api.routes.adventures.editing.change_set import (
     ChangeSetError,
     DeferredCommitSession,
     apply_change_set,
-    structural_findings,
 )
+from backend.api.routes.adventures.editing.new_findings import structural_findings
 from backend.api.routes.adventures.editing.payload import _build_adventure_editor_assets
 from backend.core.database import AsyncSessionLocal
 from backend.models.adventure_template import AdventureTemplate

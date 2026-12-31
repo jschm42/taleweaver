@@ -5,7 +5,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
-from backend.schemas.validation import FixProposal
+from backend.schemas.validation import FixProposal, FixProposalEntityPatch, ValidationFinding
 
 ASSISTANT_MESSAGE_MAX = 4000
 ASSISTANT_REPLY_MAX = 12000
@@ -73,9 +73,25 @@ class AssistantEstimate(BaseModel):
     adventure: int
 
 
+class AssistantPatch(FixProposalEntityPatch):
+    """A patch with what the author needs to judge it."""
+
+    target_name: str = ""
+    previous: dict[str, Any] = Field(
+        default_factory=dict, description="Stored value of every changed field; null when empty."
+    )
+    used_by: list[str] = Field(
+        default_factory=list, description="Deletions only: the places that name the element."
+    )
+
+
+class AssistantProposal(FixProposal):
+    patches: list[AssistantPatch] = Field(default_factory=list)  # type: ignore[assignment]
+
+
 class AssistantResponse(BaseModel):
     answer: str = ""
-    proposals: list[FixProposal] = Field(
+    proposals: list[AssistantProposal] = Field(
         default_factory=list, description="Up to 3 change proposals; empty for a plain answer."
     )
     history_summary: str = Field("", description="Summary that replaces the oldest messages.")
@@ -99,3 +115,12 @@ class AssistantApplyResponse(BaseModel):
         description="List of '<target_type>:<target_id>' identifiers that were modified.",
     )
     message: Optional[str] = None
+    change_id: Optional[str] = Field(None, description="Names the change for the undo.")
+    new_findings: list[ValidationFinding] = Field(
+        default_factory=list, description="Structural findings the change introduced."
+    )
+
+
+class AssistantUndoResponse(BaseModel):
+    title: str
+    new_findings: list[ValidationFinding] = Field(default_factory=list)

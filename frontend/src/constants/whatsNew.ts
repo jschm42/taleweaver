@@ -25,7 +25,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
       },
       {
         label: 'Questions and changes',
-        text: 'Ask, for example, which quests use an item or why a door never opens. When you describe a change, you get a proposal that takes effect only when you apply it.',
+        text: 'Ask, for example, which quests use an item or why a door never opens. When you describe a change, you get a card with every field before and after. Leave out what you do not want, apply the rest, and undo it with one click.',
       },
       {
         label: 'Small by default',

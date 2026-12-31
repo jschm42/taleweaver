@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import DOMPurify from 'dompurify'
 import { RotateCcw } from 'lucide-vue-next'
+import type { AssistantProposal as Proposal } from '@/services/assistantService'
 import type { AssistantMessage } from '@/composables/editor/assistant/assistantConversation'
 import { renderMarkdown } from '@/utils/markdown'
 import AssistantProposal from '@/components/editor/assistant/AssistantProposal.vue'
@@ -11,12 +12,12 @@ import UiNotice from '@/components/ui/UiNotice.vue'
 /** One message of the conversation, with its proposals. */
 const props = defineProps<{
   message: AssistantMessage
-  /** `<message id>:<position>` of the proposal being applied. */
-  applying: string | null
+  /** `<message id>:<position>` of the proposal being applied or undone. */
+  busy: string | null
   canRetry: boolean
 }>()
 
-const emit = defineEmits<{ apply: [index: number]; retry: [] }>()
+const emit = defineEmits<{ apply: [index: number, selection: Proposal]; undo: [index: number]; retry: [] }>()
 
 // No images: an answer must not make the browser load an address the model wrote.
 const html = computed(() => DOMPurify.sanitize(renderMarkdown(props.message.text).html, { FORBID_TAGS: ['img', 'style'] }))
@@ -37,10 +38,11 @@ const html = computed(() => DOMPurify.sanitize(renderMarkdown(props.message.text
       v-for="(proposal, index) in message.proposals ?? []"
       :key="index"
       :proposal="proposal"
-      :applied="message.applied?.includes(index) ?? false"
-      :applying="applying === `${message.id}:${index}`"
-      :disabled="applying !== null"
-      @apply="emit('apply', index)"
+      :applied="message.changes?.[index]"
+      :busy="busy === `${message.id}:${index}`"
+      :disabled="busy !== null"
+      @apply="emit('apply', index, $event)"
+      @undo="emit('undo', index)"
     />
   </div>
 </template>

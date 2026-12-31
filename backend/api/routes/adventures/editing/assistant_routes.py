@@ -7,12 +7,17 @@ pipeline: the same provider chain, sanitizer (allowlists + length limits) and pa
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.adventures.editing.ai_fix_apply import _apply_patches, _apply_result
 from backend.api.routes.adventures.editing.ai_fix_context import _summarize_world_for_fix
+from backend.api.routes.adventures.editing.ai_fix_delete import (
+    SEPARATE_MESSAGE,
+    apply_delete_patch,
+    is_delete_type,
+)
 from backend.api.routes.adventures.editing.ai_fix_limits import format_length_limits
 from backend.api.routes.adventures.editing.ai_fix_llm import (
     _AllProvidersFailedError,
@@ -20,18 +25,23 @@ from backend.api.routes.adventures.editing.ai_fix_llm import (
     _summarize_outcomes,
 )
 from backend.api.routes.adventures.editing.ai_fix_sanitize import sanitize_proposals
+from backend.api.routes.adventures.editing.assistant_changes import record_change, undo_change
 from backend.api.routes.adventures.editing.assistant_context import build_context
 from backend.api.routes.adventures.editing.assistant_history import (
     format_messages,
     shorten_history,
 )
+from backend.api.routes.adventures.editing.assistant_proposals import describe_proposals
+from backend.api.routes.adventures.editing.assistant_world import WorldRow, world_rows
 from backend.api.routes.adventures.editing.common import _get_owned_adventure_or_404
+from backend.api.routes.adventures.editing.new_findings import finding_signatures, new_findings
 from backend.api.routes.adventures.editing.payload import _build_adventure_editor_assets
 from backend.api.routes.adventures.schemas import AISuggestFixProposal
 from backend.core.assistant_prompts import ASSISTANT_SYSTEM_PROMPT
 from backend.core.auth import get_current_user
 from backend.core.config import settings
 from backend.core.database import get_db
+from backend.engine.adventures.template_state import read_template_state
 from backend.engine.turn.prompt_token_budget import estimate_tokens
 from backend.models.user import User
 from backend.schemas.assistant import (
@@ -42,6 +52,7 @@ from backend.schemas.assistant import (
     AssistantEstimateRequest,
     AssistantRequest,
     AssistantResponse,
+    AssistantUndoResponse,
     ContextLevel,
 )
 
@@ -89,13 +100,17 @@ def _failure_message(exc: Exception, template_id: str) -> str:
 
 
 def _fill_reply(
-    response: AssistantResponse, wrapper: Any, world: dict[str, Any], template_id: str
+    response: AssistantResponse,
+    wrapper: Any,
+    world: dict[str, Any],
+    rows: list[WorldRow],
+    template_id: str,
 ) -> None:
     """Take over the model's answer and the proposals that pass the checks."""
     response.answer = str(getattr(wrapper, "answer", "") or "").strip()[:ASSISTANT_REPLY_MAX]
     raw_proposals = list(getattr(wrapper, "proposals", None) or [])[:_MAX_PROPOSALS]
     sanitized = sanitize_proposals(raw_proposals, world, allow_create=True)
-    response.proposals = sanitized.proposals
+    response.proposals = describe_proposals(sanitized.proposals, rows)
     if sanitized.rejected:
         logger.warning(
             "Assistant proposals for %s: kept %d of %d, rejected: %s",
@@ -142,7 +157,7 @@ async def ask_assistant(
     except Exception as exc:
         response.error = _failure_message(exc, template_id)
         return response
-    _fill_reply(response, wrapper, world, template_id)
+    _fill_reply(response, wrapper, world, world_rows(assets), template_id)
     return response
 
 
@@ -182,16 +197,51 @@ async def apply_assistant_proposal(
         return AssistantApplyResponse(
             status="no_op", message="The selected proposal contained no patches to apply."
         )
-
-    applied_tags, failed_resolution = await _apply_patches(
-        db, template_id, adv, patches, allow_create=True
-    )
-    if applied_tags:
-        await db.commit()
+    known = await finding_signatures(db, template_id)
+    before = await read_template_state(db, template_id)
+    if any(is_delete_type(p.target_type) for p in patches):
+        if len(patches) > 1:
+            raise HTTPException(status_code=400, detail=SEPARATE_MESSAGE.capitalize() + ".")
+        applied_tags = [await apply_delete_patch(db, template_id, patches[0], current_user)]
+        failed_resolution = False
     else:
-        await db.rollback()
+        applied_tags, failed_resolution = await _apply_patches(
+            db, template_id, adv, patches, allow_create=True
+        )
 
     status, message = _apply_result(len(applied_tags), len(patches), failed_resolution)
-    if failed_resolution and not applied_tags:
-        message = _STALE_MESSAGE
-    return AssistantApplyResponse(status=status, applied_targets=applied_tags, message=message)
+    if not applied_tags:
+        await db.rollback()
+        return AssistantApplyResponse(
+            status=status, message=_STALE_MESSAGE if failed_resolution else message
+        )
+    change_id = await record_change(db, template_id, payload.proposal.title, before)
+    await db.commit()
+    return AssistantApplyResponse(
+        status=status,
+        applied_targets=applied_tags,
+        message=message,
+        change_id=change_id,
+        new_findings=await new_findings(db, template_id, known),
+    )
+
+
+@router.post(
+    "/{template_id}/editor/assistant/changes/{change_id}/undo",
+    response_model=AssistantUndoResponse,
+)
+async def undo_assistant_change(
+    template_id: str,
+    change_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Take an applied proposal back; 409 when one of its values was changed again since."""
+    await _get_owned_adventure_or_404(db, template_id, current_user.id)
+    known = await finding_signatures(db, template_id)
+    change = await undo_change(db, template_id, change_id)
+    title = change.title
+    await db.commit()
+    return AssistantUndoResponse(
+        title=title, new_findings=await new_findings(db, template_id, known)
+    )
