@@ -61,6 +61,10 @@ from backend.core.openrouter_route_report import route_payload
 from backend.core.security import encryption_util
 from backend.core.turn_key_preflight import missing_turn_keys
 from backend.engine.audio.browser_tts import is_browser_provider
+from backend.engine.audio.elevenlabs_voice_settings import (
+    VOICE_SETTINGS_KEY,
+    ElevenLabsVoiceSettings,
+)
 from backend.engine.audio.openai_compatible_tts import OPENAI_COMPATIBLE_PROVIDER
 from backend.engine.audio.retired_voices import current_voice_id
 from backend.engine.audio.tts_engine import TTSEngine, TTSModelSwitchSuggestionError
@@ -637,6 +641,10 @@ class TTSSettingsPayload(BaseModel):
     voice_list: list[str] = Field(default_factory=list)
     voice_catalog: list[dict[str, Optional[str]]] = None
     speech_rate: float = 1.0
+    # ElevenLabs voice parameters, shared by both slots.
+    elevenlabs_voice_settings: ElevenLabsVoiceSettings = Field(
+        default_factory=ElevenLabsVoiceSettings
+    )
     # Spoken character lines use their own setup while this is on.
     use_separate_dialogue: bool = False
     dialogue: Optional[TTSSlotPayload] = None
@@ -1262,6 +1270,7 @@ async def _test_keyed_tts_provider(
                 str(tts_settings.get("selected_model", "gemini-3.8-flash-tts") or "").strip(),
                 str(tts_settings.get("selected_model", "gemini-3.8-flash-tts") or "").strip(),
             ),
+            elevenlabs_voice_settings=tts_settings.get(VOICE_SETTINGS_KEY),
         )
         if not audio_url:
             return {"status": "error", "message": "Failed to generate test audio."}

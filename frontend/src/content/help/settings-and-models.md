@@ -41,6 +41,8 @@ action bar) follows your chosen skin.
 - Speech voices, models and providers are server-wide: an administrator configures them in
   **Administration → Speech** (the Game Master narration and the spoken dialogue lines can use
   different setups). Players choose which passages are read aloud in the **Text to Speech** tab.
+  With ElevenLabs, the same page has voice parameters such as stability and similarity. They apply
+  to all voices.
 - Browsers block audio until you have interacted with the page once; a click on the page
   unlocks sound. Speech pauses automatically during combat.
 - Speech output needs a text-to-speech provider configured on the server; if it is off, the

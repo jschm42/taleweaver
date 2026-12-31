@@ -12,6 +12,10 @@ from backend.core.comfyui import ComfySettings
 from backend.core.llm_timeouts import LLM_PASSES
 from backend.core.tts_voices import GOOGLE_TTS_VOICE_CATALOG, GOOGLE_TTS_VOICE_LIST
 from backend.engine.audio.browser_tts import normalize_browser_voices
+from backend.engine.audio.elevenlabs_voice_settings import (
+    VOICE_SETTINGS_KEY,
+    normalize_voice_settings,
+)
 from backend.engine.audio.retired_voices import current_voice_id
 from backend.engine.audio.tts_slots import TTS_SLOT_FIELDS
 
@@ -292,6 +296,8 @@ def _tts_fallback() -> dict[str, Any]:
         # Speech starts on its own for players when TTS is configured (they can switch it off).
         "auto_speak": True,
         "speech_rate": 1.0,
+        # Shared by both slots.
+        VOICE_SETTINGS_KEY: normalize_voice_settings(None),
     }
 
 
@@ -370,6 +376,7 @@ def normalize_tts_settings(tts_settings: Optional[dict]) -> dict:
     normalized["voice_list"] = fallback["voice_list"]
     normalized["voice_catalog"] = fallback["voice_catalog"]
     normalized.setdefault("speech_rate", fallback["speech_rate"])
+    normalized[VOICE_SETTINGS_KEY] = normalize_voice_settings(normalized.get(VOICE_SETTINGS_KEY))
     return normalized
 
 

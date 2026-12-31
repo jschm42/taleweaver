@@ -15,6 +15,10 @@ from backend.core.database import get_db
 from backend.core.error_diagnostics import diagnose_provider_error
 from backend.core.global_settings import read_server_settings
 from backend.engine.audio.browser_tts import NO_SERVER_AUDIO_DETAIL, is_browser_provider
+from backend.engine.audio.elevenlabs_voice_settings import (
+    VOICE_SETTINGS_KEY,
+    normalize_voice_settings,
+)
 from backend.engine.audio.openai_compatible_tts import (
     OPENAI_COMPATIBLE_PROVIDER,
     SpeechEndpoint,
@@ -74,6 +78,7 @@ class ResolvedTTSConfig:
     speech_endpoint: Optional[SpeechEndpoint] = None
     # Voice-list id -> {provider: voice} (see engine/audio/voice_provider_map.py).
     voice_map: dict[str, dict[str, str]] = field(default_factory=dict)
+    elevenlabs_voice_settings: dict[str, Any] = field(default_factory=dict)
 
 
 def _coerce_bool(value: Any, default: bool) -> bool:
@@ -155,6 +160,7 @@ def _config_from_profile(
         model=model,
         speech_endpoint=endpoint,
         voice_map=effective_voice_map(settings_user.voice_provider_map),
+        elevenlabs_voice_settings=normalize_voice_settings(profile.get(VOICE_SETTINGS_KEY)),
     )
 
 
@@ -354,6 +360,7 @@ async def generate_tts(
             language=payload.language,
             use_streaming=config.use_streaming,
             speech_endpoint=speaker.speech_endpoint,
+            elevenlabs_voice_settings=config.elevenlabs_voice_settings,
         )
     except TTSTimeoutError as exc:
         # The message says what timed out (connection or audio) and what to try.
@@ -405,6 +412,7 @@ async def _server_tts_test(config: ResolvedTTSConfig) -> dict[str, Any]:
             api_key=config.api_key,
             model_name=config.model,
             speech_endpoint=config.speech_endpoint,
+            elevenlabs_voice_settings=config.elevenlabs_voice_settings,
         )
     except (
         TTSModelSwitchSuggestionError,
