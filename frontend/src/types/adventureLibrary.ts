@@ -22,6 +22,8 @@ export interface AdventureCatalogEntry {
   format_version?: string | null
   age_rating?: number | null
   content_warnings?: string[]
+  /** Short note on the corner ribbon of the card, e.g. "In development". */
+  banner_text?: string | null
   files: string[]
 }
 

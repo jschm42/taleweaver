@@ -187,6 +187,11 @@
   opacity: 0.95;
 }
 
+/* Keeps the chips on the left of a card clear of its corner banner (CornerBanner.vue). */
+.corner-banner-clearance {
+  padding-right: 2.75rem;
+}
+
 .tale-title {
   font-family: 'Cinzel', 'Newsreader', serif;
   font-weight: 700;

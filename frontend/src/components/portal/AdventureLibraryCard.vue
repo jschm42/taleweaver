@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import type { AdventureLibraryItem } from '@/types/adventureLibrary'
 import { ShieldCheck } from 'lucide-vue-next'
+import CornerBanner from './CornerBanner.vue'
 import {
   AUTHOR_RATING_NOTE,
   formatAgeRating,
@@ -149,6 +150,9 @@ function onCardClick() {
       </div>
       <div class="tale-card__shade absolute inset-0"></div>
     </div>
+
+    <!-- Left corner: the badges occupy the right one -->
+    <CornerBanner v-if="entry.banner_text" :text="entry.banner_text" side="left" />
 
     <!-- Top row: selection and deprecated badge -->
     <div class="relative z-10 flex items-start justify-between gap-2 p-2">

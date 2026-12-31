@@ -105,6 +105,7 @@ _FINAL_FIELDS: tuple[tuple[str, Any], ...] = (
     ("license", None),
     ("license_url", None),
     ("trailer_url", None),
+    ("banner_text", None),
 )
 
 # Template flags: (attribute, default used only when the template holds no value yet).

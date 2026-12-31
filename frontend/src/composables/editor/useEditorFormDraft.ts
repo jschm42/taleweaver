@@ -22,6 +22,7 @@ export const FORM_LIMITS: Record<string, number> = {
   license: 100,
   license_url: 500,
   trailer_url: 500,
+  banner_text: 20,
   teaser: 300,
   plot: 5000,
   rules: 5000,

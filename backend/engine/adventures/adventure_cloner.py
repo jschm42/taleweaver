@@ -282,6 +282,7 @@ def _create_cloned_template_entity(
         license=original.license,
         license_url=original.license_url,
         trailer_url=original.trailer_url,
+        banner_text=original.banner_text,
         age_rating=original.age_rating,
         content_warnings=(
             deepcopy(original.content_warnings) if original.content_warnings is not None else None

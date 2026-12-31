@@ -160,6 +160,7 @@ If you maintain `library.json` by hand or with your own tooling, use `schema: 1`
 | `format_version` | top-level `version` | Optional manifest schema version (e.g. `1.6.0`); below `1.3.1` counts as deprecated. |
 | `age_rating` | `adventure.age_rating` | `0`, `6`, `12`, `16`, `18`, or omitted/`null` (unrated). Must match `adventure.adv`. |
 | `content_warnings` | `adventure.content_warnings` | Canonical warning IDs (`mild_humor`, `suggestive_themes`, `fantasy_violence`, `mild_horror`, `horror`, `strong_language`, `substance_use`, `graphic_violence`, `sexual_content`). |
+| `banner_text` | `adventure.banner_text` | Optional short note (max. 20 characters) on the corner ribbon of the card, e.g. `In development`. |
 | `files` | `adventure.adv` + `assets/**` | **Required.** Every file downloaded when installing the adventure. |
 
 See [Adventure Library Format and Sources](specs/adventure_library_format.md#2-libraryjson-schema-1) for the complete schema reference.

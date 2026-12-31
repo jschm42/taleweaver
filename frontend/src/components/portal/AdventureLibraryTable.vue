@@ -247,6 +247,12 @@ function getModeBadge(mode?: string): { label: string; class: string; icon: any 
                   </span>
                   <FamilyRatingBadge :age-rating="template.age_rating" :content-warnings="template.content_warnings" />
                   <span
+                    v-if="template.banner_text"
+                    class="text-[10px] px-1.5 py-0.5 rounded bg-red-600 text-white font-black uppercase tracking-wide whitespace-nowrap"
+                  >
+                    {{ template.banner_text }}
+                  </span>
+                  <span
                     v-if="template.is_deprecated && !template.is_legacy_format && template.can_start !== false"
                     class="text-[10px] px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 font-black uppercase tracking-widest"
                     title="Made with an older adventure format (below 1.3.1). It can still be played; crafting recipes from older versions may not work."

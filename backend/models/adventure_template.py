@@ -4,6 +4,7 @@ import uuid6
 from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, validates
 
+from backend.core.banner_text import normalize_banner_text
 from backend.core.trailer_link import normalize_trailer_url
 from backend.models.base import Base, TimestampMixin
 
@@ -187,6 +188,8 @@ class AdventureTemplate(Base, TimestampMixin):
     license_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     # YouTube video shown as the Trailer button on the adventure's card.
     trailer_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    # Short note on the corner ribbon of the card, e.g. "In development".
+    banner_text: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     age_rating: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
     content_warnings: Mapped[Optional[list[str]]] = mapped_column(JSON, nullable=True)
     # The author's own content rules, injected with the age rating into every LLM text for players.
@@ -196,6 +199,11 @@ class AdventureTemplate(Base, TimestampMixin):
     def _clean_trailer_url(self, _key: str, value: Any) -> Optional[str]:
         """Imported packages may name any address; only YouTube videos are kept."""
         return normalize_trailer_url(value)
+
+    @validates("banner_text")
+    def _clean_banner_text(self, _key: str, value: Any) -> Optional[str]:
+        """Imported packages may hold any text; the ribbon has room for one short line."""
+        return normalize_banner_text(value)
 
     @property
     def scripts(self) -> list[dict[str, Any]]:
