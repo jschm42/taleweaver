@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from backend.api.routes.adventures.dialog_service import DialogChoiceResolver
 from backend.engine.scripting.dialog import client_dialog, pending_dialog
-from backend.engine.scripting.dialog_line import dialog_line
+from backend.engine.scripting.dialog_line import choice_text, dialog_line
 from backend.models.chat import ChatMessage
 from tests.conftest import TestSessionLocal
 from tests.test_script_dialog import _manager
@@ -29,6 +29,23 @@ ASK = "tw.dialog.choose('Which wire?', ['Red', 'Blue'], on_choice='on_bomb_wire'
 )
 def test_dialog_line(speaker, prompt, expected):
     assert dialog_line({"speaker": speaker, "prompt": prompt}) == expected
+
+
+@pytest.mark.parametrize(
+    ("speaker", "label", "expected"),
+    [
+        ("Evelyn", "Nobody.", '"Nobody."'),
+        ("Evelyn", '"Nobody."', '"Nobody."'),
+        ("Evelyn", 'What is "The Well"?', "\"What is 'The Well'?\""),
+        ("Evelyn", "I'll take it. [250 Gold]", '"I\'ll take it." [250 Gold]'),
+        ("Evelyn", "[Leave]", "[Leave]"),
+        ("Evelyn", 'You nod. "Fine."', 'You nod. "Fine."'),
+        ("Evelyn", "Run `ls`", "Run `ls`"),
+        (None, "Red", "Red"),
+    ],
+)
+def test_choice_text(speaker, label, expected):
+    assert choice_text({"speaker": speaker, "prompt": "Well?"}, label) == expected
 
 
 async def _open(db, script: str):
@@ -57,7 +74,7 @@ async def test_answer_saves_the_shown_line_before_the_choice():
         # Assert
         chat = await _chat(db)
         assert shown == 'Evelyn: "Which wire?"'
-        assert chat.index(shown) < chat.index("[Choice] Red")
+        assert chat.index(shown) < chat.index('[Choice] "Red"')
         assert result["messages"][0] == shown
 
 

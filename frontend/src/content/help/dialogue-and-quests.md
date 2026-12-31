@@ -25,7 +25,8 @@ until you pick an answer or option; the choice is then applied by the engine. Cl
 cancelling is not possible while a choice is open — pick the option you want (or the one that
 fits your character best).
 
-When a character asks, their words appear in a speech bubble above the options. With auto-speak
+When a character asks, their words appear in a speech bubble above the options, and your answer
+joins the story as something your hero says. With auto-speak
 on, the question is read in that character's voice and your answer in your hero's. Answering
 early cuts the question short. Panels nobody speaks for, such as a control panel, are not read.
 
