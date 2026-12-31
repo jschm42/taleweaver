@@ -60,17 +60,27 @@ class AssistantRequest(BaseModel):
     history_summary: str = Field("", max_length=ASSISTANT_SUMMARY_MAX)
     page: Optional[AssistantPage] = None
     context_level: ContextLevel = "page"
+    suggested: bool = Field(
+        False, description="The message is one of the editor's (English) suggestions."
+    )
 
 
-class AssistantEstimateRequest(BaseModel):
+class AssistantPageInfoRequest(BaseModel):
     page: Optional[AssistantPage] = None
 
 
-class AssistantEstimate(BaseModel):
-    """Estimated prompt tokens per message, without the conversation."""
+class AssistantTokens(BaseModel):
+    """Estimated prompt tokens per message for each context level, without the conversation."""
 
     page: int
     adventure: int
+
+
+class AssistantPageInfo(BaseModel):
+    tokens: AssistantTokens
+    findings: list[ValidationFinding] = Field(
+        default_factory=list, description="Structural findings that concern the open page."
+    )
 
 
 class AssistantPatch(FixProposalEntityPatch):

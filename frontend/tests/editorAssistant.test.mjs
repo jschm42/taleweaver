@@ -17,6 +17,7 @@ after(() => temporary.forEach((file) => unlinkSync(file)))
 const drafts = await load('composables/editor/assistant/assistantDrafts')
 const chat = await load('composables/editor/assistant/assistantConversation')
 const cards = await load('composables/editor/assistant/assistantProposals')
+const { suggestionsFor, findingMessage } = await load('composables/editor/assistant/assistantSuggestions')
 const { renderMarkdown } = await load('utils/markdown')
 
 const message = (id, role, extra = {}) => ({ id, role, text: `text ${id}`, ...extra })
@@ -120,4 +121,27 @@ test('without the new element its follow-up patch is left out too', () => {
 test('a deletion stays in the selection without fields', () => {
   const { patches } = cards.selectedProposal(proposalOf({ target_type: 'delete_npc', target_id: 'MIRA' }), new Set())
   assert.equal(patches.length, 1)
+})
+
+test('suggestions fit the state of the element', () => {
+  const labels = (element) => suggestionsFor('scene', element, []).map((entry) => entry.label)
+  assert.ok(labels({ decorative_objects: [] }).includes('Furnish this room'))
+  assert.ok(!labels({ decorative_objects: ['lamp'] }).includes('Furnish this room'))
+})
+
+test('findings come first and every page has three to five suggestions', () => {
+  const findings = [{ severity: 'error', code: 'x', message: 'The exit to the cellar has no label at all, please add one.' }]
+  const [first] = suggestionsFor('exit', {}, findings)
+  assert.match(first.label, /^Fix: .*…$/)
+  assert.match(first.message, /please add one\.$/)
+  const filled = Object.fromEntries(
+    ['goal', 'relations', 'on_interact_script', 'conversation_topics', 'decorative_objects', 'walkthrough', 'gm_brief', 'is_locked', 'on_start_sequence_text', 'on_exit_used_text', 'teaser', 'premise'].map((key) => [key, 'x']),
+  )
+  for (const page of ['npc', 'object', 'scene', 'hero', 'chapter', 'quest', 'region', 'script', 'cutscene', 'world', 'validation', 'tone']) {
+    for (const element of [{}, filled]) {
+      const count = suggestionsFor(page, element, []).length
+      assert.ok(count >= 3 && count <= 5, `${page}: ${count}`)
+    }
+  }
+  assert.match(findingMessage(['a', 'b']), /- a\n- b/)
 })

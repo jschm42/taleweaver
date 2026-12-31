@@ -6,7 +6,13 @@ export const ASSISTANT_MESSAGE_MAX = 4000
 export type ContextLevel = 'page' | 'adventure'
 
 /** Estimated prompt tokens per message for each context level, without the conversation. */
-export type AssistantEstimate = Record<ContextLevel, number>
+export type AssistantTokens = Record<ContextLevel, number>
+
+export interface AssistantPageInfo {
+  tokens: AssistantTokens
+  /** Structural findings that concern the open page. */
+  findings: ValidationFinding[]
+}
 
 export interface AssistantPagePayload {
   page: string
@@ -22,6 +28,8 @@ export interface AssistantRequest {
   history_summary: string
   page: AssistantPagePayload
   context_level: ContextLevel
+  /** The message is one of the editor's suggestions, which are always English. */
+  suggested: boolean
 }
 
 export interface AssistantPatch extends FixProposalEntityPatch {
@@ -76,8 +84,8 @@ export const assistantService = {
     return postJson(base(adventureId), request, 'The assistant could not answer.', signal)
   },
 
-  estimate(adventureId: string, page: AssistantPagePayload, signal?: AbortSignal): Promise<AssistantEstimate> {
-    return postJson(`${base(adventureId)}/estimate`, { page }, 'The token estimate is not available.', signal)
+  pageInfo(adventureId: string, page: AssistantPagePayload, signal?: AbortSignal): Promise<AssistantPageInfo> {
+    return postJson(`${base(adventureId)}/page-info`, { page }, 'The page could not be checked.', signal)
   },
 
   apply(adventureId: string, proposal: AssistantProposal): Promise<AssistantApplyResult> {

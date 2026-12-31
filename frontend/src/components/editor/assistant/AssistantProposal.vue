@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Check, Trash2, Undo2 } from 'lucide-vue-next'
+import { Check, Sparkles, Trash2, Undo2 } from 'lucide-vue-next'
 import type { AssistantProposal } from '@/services/assistantService'
 import type { AppliedChange } from '@/composables/editor/assistant/assistantConversation'
 import { patchChanges, selectedProposal } from '@/composables/editor/assistant/assistantProposals'
@@ -19,7 +19,7 @@ const props = defineProps<{
   disabled: boolean
 }>()
 
-const emit = defineEmits<{ apply: [selection: AssistantProposal]; undo: [] }>()
+const emit = defineEmits<{ apply: [selection: AssistantProposal]; undo: []; fix: [findings: string[]] }>()
 
 const excluded = ref<ReadonlySet<string>>(new Set())
 // After applying, the card holds only the selected part.
@@ -52,6 +52,7 @@ function toggle(key: string): void {
         <ul class="space-y-1">
           <li v-for="finding in applied.findings" :key="finding" class="break-words">{{ finding }}</li>
         </ul>
+        <UiButton class="mt-2 max-sm:h-10" size="sm" variant="ai" :icon="Sparkles" :disabled="disabled" @click="emit('fix', applied.findings)">Suggest a fix</UiButton>
       </UiNotice>
       <UiButton v-if="applied.id" class="max-sm:h-10" size="sm" :icon="Undo2" :loading="busy" :disabled="disabled" @click="emit('undo')">Undo</UiButton>
     </template>

@@ -14,6 +14,8 @@ export interface AssistantMessage {
   proposals?: AssistantProposal[]
   /** The applied proposals by position. */
   changes?: Record<number, AppliedChange>
+  /** Picked from the editor's suggestions. */
+  suggested?: boolean
   /** The request failed; the text explains why. */
   failed?: boolean
 }

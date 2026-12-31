@@ -9,7 +9,7 @@ World-Builder drawer.
 | Column, page context, conversation | #210 | built |
 | Context levels and token estimate | #211 | built |
 | Before/after cards, undo, confirmed deletes | #213 | built |
-| Prompt suggestions per page | #212 | planned |
+| Prompt suggestions per page | #212 | built |
 | New scenes, exits and quests | #214 | planned |
 
 ## 1. Principles
@@ -62,16 +62,31 @@ bookkeeping):
 
 **Whole adventure** is a switch above the input. It starts off whenever the editor opens, so the
 large context is never left on by accident. The line below it shows the size of the next message for
-both levels: `POST .../editor/assistant/estimate` builds the real prompt of the page for each level
+both levels: `POST .../editor/assistant/page-info` builds the real prompt of the page for each level
 and measures it like the token budget (`estimate_tokens`, characters / 4, no model call); the client
 adds the conversation. It is measured again when the page changes and after applying
-(`useContextEstimate.ts`).
+(`usePageInfo.ts`).
 
 The model may not rewrite a field it only sees shortened. The answer comes from the complex model
 through the provider chain of the AI fixes: `answer`, up to three `proposals`, `history_summary`,
 `summarized_messages`, `error` (HTTP status 200, so that a retry is possible).
 
-## 5. Page registry
+## 5. Suggestions
+
+Up to four suggested messages stand under the input while it is empty (`assistantSuggestions.ts`),
+without a model call:
+
+1. **Fix: ...** for up to two structural findings of the open element. `page-info` returns them
+   (`assistant_findings.py`: the location or the message names the element; Overview and Validation
+   show the most severe findings of the adventure).
+2. A fixed catalog per page type. Entries can depend on the element: "Furnish this room" only shows
+   for a scene without decorations, "Give this character a goal" only without one.
+
+A click sends the message. Suggestions are English, so the request carries `suggested: true` and the
+assistant answers in the language of the author's own messages. Findings that an applied proposal
+caused have a **Suggest a fix** button on its card.
+
+## 6. Page registry
 
 `composables/editor/assistant/`:
 
@@ -81,11 +96,11 @@ through the provider chain of the AI fixes: `answer`, up to three `proposals`, `
 * `useAssistantFormDraft({ kind, draft, saved })` registers its values. Only changed fields are sent
   (`assistantDrafts.ts`).
 
-A new editor form registers itself with these two calls. Registered today: characters, items,
+A new editor form registers itself with these two calls and gets an entry in the suggestion catalog. Registered today: characters, items,
 scenes (texts, scripts, checks, dynamic zone), exits, playable characters, chapters, quests,
 regions, cut-scenes, scripts, the init script and all adventure settings.
 
-## 6. Proposal cards
+## 7. Proposal cards
 
 * Each card shows the title, the summary and every changed field **before and after**: a line diff
   for scripts, guards and lists, else both texts (`AssistantFieldChange.vue`). The server adds the
@@ -116,7 +131,7 @@ still what the proposal made of it; otherwise it answers 409, names the place an
 Edits elsewhere, also in another chapter or field of the same element, do not matter. The newest 50
 changes per adventure are kept.
 
-## 7. What can be changed
+## 8. What can be changed
 
 Edit fields of scenes, exits, characters, items, playable characters, chapters and the adventure,
 including inline scripts and guards; create characters and items; delete scenes, exits, characters,

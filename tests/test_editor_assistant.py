@@ -102,7 +102,7 @@ async def test_suggest_returns_at_most_three_proposals(client, setup_test_db, mo
     assert {"proposals", "answer"} <= set(captured["schema_keys"])
 
 
-async def test_estimate_measures_both_context_levels_without_a_model(
+async def test_page_info_measures_both_context_levels_without_a_model(
     client, setup_test_db, monkeypatch
 ):
     # Arrange
@@ -110,7 +110,7 @@ async def test_estimate_measures_both_context_levels_without_a_model(
     captured: dict = {}
     _patch_llm(monkeypatch, {"answer": "unused"}, captured)
     page = {"page": "npc", "target_type": "npc", "target_id": "OLD_LIBRARIAN"}
-    url = f"/api/adventures/{tpl_id}/editor/assistant/estimate"
+    url = f"/api/adventures/{tpl_id}/editor/assistant/page-info"
     headers = _auth_headers("wb_user_est")
 
     # Act
@@ -121,12 +121,13 @@ async def test_estimate_measures_both_context_levels_without_a_model(
 
     # Assert
     assert plain.status_code == 200, plain.text
-    assert plain.json()["page"] > 0 and plain.json()["adventure"] > 0
-    assert typed.json()["page"] - plain.json()["page"] >= 1000
+    before, after = plain.json()["tokens"], typed.json()["tokens"]
+    assert before["page"] > 0 and before["adventure"] > 0
+    assert after["page"] - before["page"] >= 1000
     assert captured == {}
 
 
-async def test_estimate_is_only_for_the_owner(client, setup_test_db):
+async def test_page_info_is_only_for_the_owner(client, setup_test_db):
     # Arrange
     tpl_id = await _seed_user_with_adventure("wb_user_est_owner")
     async with TestSessionLocal() as db:
@@ -135,13 +136,34 @@ async def test_estimate_is_only_for_the_owner(client, setup_test_db):
 
     # Act
     resp = await client.post(
-        f"/api/adventures/{tpl_id}/editor/assistant/estimate",
+        f"/api/adventures/{tpl_id}/editor/assistant/page-info",
         headers=_auth_headers("wb_user_est_other"),
         json={},
     )
 
     # Assert
     assert resp.status_code in (403, 404)
+
+
+async def test_a_suggestion_is_answered_in_the_authors_language(client, setup_test_db, monkeypatch):
+    # Arrange
+    tpl_id = await _seed_user_with_adventure("wb_user_chip")
+    prompts: list[str] = []
+    for suggested in (False, True):
+        captured: dict = {}
+        _patch_llm(monkeypatch, {"answer": "ok"}, captured)
+
+        # Act
+        await client.post(
+            f"/api/adventures/{tpl_id}/editor/assistant",
+            headers=_auth_headers("wb_user_chip"),
+            json={"message": "Furnish this room.", "suggested": suggested},
+        )
+        prompts.append(captured["user_prompt"])
+
+    # Assert
+    assert "English suggestions" not in prompts[0]
+    assert "English suggestions" in prompts[1]
 
 
 async def test_plain_answer_has_no_proposals(client, setup_test_db, monkeypatch):

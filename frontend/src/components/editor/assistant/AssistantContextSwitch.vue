@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { AssistantEstimate, ContextLevel } from '@/services/assistantService'
+import type { AssistantTokens, ContextLevel } from '@/services/assistantService'
 import { formatTokens } from '@/composables/regionBuilder/regionBuilderForm'
 import UiToggle from '@/components/ui/UiToggle.vue'
 
 /** Chooses how much of the adventure the assistant reads, with the estimated size of the next message. */
 const level = defineModel<ContextLevel>({ required: true })
 const props = defineProps<{
-  estimate: AssistantEstimate | null
+  estimate: AssistantTokens | null
   /** Tokens of the conversation that goes along. */
   conversation: number
 }>()

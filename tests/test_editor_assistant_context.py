@@ -7,9 +7,11 @@ import pytest
 from backend.api.routes.adventures.editing import assistant_history
 from backend.api.routes.adventures.editing.ai_fix_context import _summarize_world_for_fix
 from backend.api.routes.adventures.editing.assistant_context import build_context, mentioned_rows
+from backend.api.routes.adventures.editing.assistant_findings import page_findings
 from backend.api.routes.adventures.editing.assistant_references import find_references
 from backend.api.routes.adventures.editing.assistant_world import find_row, world_rows
 from backend.schemas.assistant import AssistantMessage, AssistantPage
+from backend.schemas.validation import ValidationFinding
 
 _LONG_TEXT = "The shore is cold. " * 60
 
@@ -141,6 +143,28 @@ def test_mentions_need_whole_words(payload):
 
     # Assert
     assert found == []
+
+
+def _finding(severity: str, message: str, location: str | None = None) -> ValidationFinding:
+    return ValidationFinding(severity=severity, code="x", message=message, location=location)
+
+
+def test_page_findings_belong_to_the_open_element_errors_first():
+    # Arrange
+    findings = [
+        _finding("warn", "Has no voice.", "entity:MIRA"),
+        _finding("error", "Scene 'HALL' names 'MIRA'.", "scene:HALL"),
+        _finding("error", "Somebody else.", "entity:MIRANDA"),
+    ]
+    npc_page = AssistantPage(page="npc", target_type="npc", target_id="MIRA")
+
+    # Act
+    own = page_findings(findings, npc_page)
+
+    # Assert
+    assert [f.location for f in own] == ["scene:HALL", "entity:MIRA"]
+    assert page_findings(findings, AssistantPage(page="tone")) == []
+    assert len(page_findings(findings, AssistantPage(page="validation"))) == 3
 
 
 def _history(count: int, size: int) -> list[AssistantMessage]:

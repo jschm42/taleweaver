@@ -6,8 +6,10 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from backend.api.routes.adventures.editing.ai_fix_limits import (
+    DECORATIVE_OBJECTS_COUNT,
     READABLE_DESCRIPTION_MAX,
     format_length_limits,
+    length_violations,
 )
 from backend.api.routes.adventures.editing.ai_fix_sanitize import sanitize_proposals
 from backend.main import app
@@ -157,3 +159,12 @@ async def test_apply_fix_rejects_overlong_adventure_field(client, setup_test_db)
 
     assert resp.status_code == 400
     assert "adventure.teaser" in resp.json()["detail"]
+
+
+def test_too_many_decorative_objects_are_a_violation():
+    full = [f"prop {n}" for n in range(DECORATIVE_OBJECTS_COUNT)]
+
+    assert length_violations("scene", {"decorative_objects": full}) == []
+    assert length_violations("scene", {"decorative_objects": [*full, "one more"]}) == [
+        "scene.decorative_objects has 8 entries (max 7)"
+    ]
