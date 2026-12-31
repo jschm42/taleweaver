@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.adventure_format import validate_manifest_version
 from backend.core.adventure_identity import manifest_origin_id
+from backend.core.banner_text import manifest_banner_text
 from backend.core.config import settings
 from backend.core.content_rating import (
     AgeRatingPolicyError,
@@ -309,6 +310,7 @@ class AdventureTemplateImporter:
                     license=resolved_license,
                     license_url=resolved_license_url,
                     trailer_url=adv_data.get("trailer_url") or manifest_data.get("trailer_url"),
+                    banner_text=manifest_banner_text(manifest_data),
                     age_rating=manifest_age_rating(manifest_data),
                     content_warnings=manifest_content_warnings(manifest_data),
                     content_guidelines=manifest_content_guidelines(manifest_data),
@@ -719,6 +721,7 @@ class AdventureTemplateImporter:
             license=old_adv.get("license"),
             license_url=_resolve_license_url(old_adv.get("license_url"), old_adv.get("license")),
             trailer_url=old_adv.get("trailer_url"),
+            banner_text=manifest_banner_text(data),
             age_rating=manifest_age_rating(data),
             content_warnings=manifest_content_warnings(data),
             content_guidelines=manifest_content_guidelines(data),
@@ -979,6 +982,7 @@ class AdventureTemplateImporter:
                 adv_meta.get("license") or manifest.get("license"),
             ),
             trailer_url=adv_meta.get("trailer_url") or manifest.get("trailer_url"),
+            banner_text=manifest_banner_text(payload),
             age_rating=manifest_age_rating(payload),
             content_warnings=manifest_content_warnings(payload),
             content_guidelines=manifest_content_guidelines(payload),

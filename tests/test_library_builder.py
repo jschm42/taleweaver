@@ -90,6 +90,7 @@ def _write_adz(
 def test_build_generates_valid_library_and_maps_fields(tmp_path: Path):
     # Arrange
     manifest = _make_manifest(content_warnings=["mild_horror"])
+    manifest["adventure"]["banner_text"] = "In development"
     assets = {
         "assets/scenes/clearing.jpg": b"scene-bytes",
         "assets/cover.jpg": b"cover-bytes",
@@ -121,6 +122,7 @@ def test_build_generates_valid_library_and_maps_fields(tmp_path: Path):
     assert entry.cover == "assets/cover.jpg"
     assert entry.age_rating == 12
     assert entry.content_warnings == ["mild_horror"]
+    assert entry.banner_text == "In development"
     assert entry.files == ["adventure.adv", "assets/cover.jpg", "assets/scenes/clearing.jpg"]
     assert entry.size_bytes == expected_size
 

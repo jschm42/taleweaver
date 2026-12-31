@@ -5,6 +5,7 @@ import { X, Play, AlertTriangle } from 'lucide-vue-next'
 import LicenseInfoPopup from '@/components/common/LicenseInfoPopup.vue'
 import AdventureCardMenu, { type AdventureCardAction } from './AdventureCardMenu.vue'
 import TaleCardArtwork from './TaleCardArtwork.vue'
+import CornerBanner from './CornerBanner.vue'
 import FamilyRatingBadge from './FamilyRatingBadge.vue'
 import TrailerLink from './TrailerLink.vue'
 import { useCardTilt } from '@/composables/useCardTilt'
@@ -120,11 +121,12 @@ function primaryAction(event: MouseEvent): void {
     @pointerleave="onLeave"
   >
     <TaleCardArtwork :image-url="props.template.image_url" :accent="accent" />
+    <CornerBanner v-if="props.template.banner_text" :text="props.template.banner_text" />
 
     <!-- Top row: status badges + options -->
     <!-- z-20: its menu and popups overlap the bottom block, which must stay underneath -->
     <div class="relative z-20 flex items-start justify-between gap-2 p-2 sm:p-3">
-      <div class="flex flex-col gap-1.5 items-start min-w-0">
+      <div class="flex flex-col gap-1.5 items-start min-w-0" :class="{ 'corner-banner-clearance': props.template.banner_text }">
         <span
           v-if="toneLabel"
           class="tale-chip tale-hover-fade px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[11px] font-bold tracking-wide flex items-center gap-1.5 max-w-full"

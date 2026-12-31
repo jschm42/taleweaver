@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { BookOpen, Dices, MessageCircle } from 'lucide-vue-next'
 import { useEditor } from '@/composables/editor/editorContext'
-import { formFieldError } from '@/composables/editor/useEditorFormDraft'
+import { FORM_LIMITS, formFieldError } from '@/composables/editor/useEditorFormDraft'
 import OverviewCover from '@/components/editor/overview/OverviewCover.vue'
 import FormTextField from '@/components/editor/overview/FormTextField.vue'
 import UiCard from '@/components/ui/UiCard.vue'
@@ -11,7 +11,7 @@ import UiInput from '@/components/ui/UiInput.vue'
 import UiRadioCards from '@/components/ui/UiRadioCards.vue'
 import type { RadioCardOption } from '@/components/ui/UiRadioCards.vue'
 
-/** Title, version, teaser, trailer, play style and cover of the adventure. */
+/** Title, version, teaser, trailer, corner banner, play style and cover of the adventure. */
 const editor = useEditor()
 const form = computed(() => editor.form as Record<string, unknown>)
 
@@ -56,6 +56,20 @@ function setText(field: string, value: string | number | null): void {
             maxlength="500"
             placeholder="e.g. https://youtu.be/..."
             @update:model-value="(v) => setText('trailer_url', v)"
+          />
+        </UiField>
+        <UiField
+          label="Corner banner"
+          hint="Short note across the corner of the portal card, e.g. In development. Leave empty for no banner."
+          :error="formFieldError(form, 'banner_text')"
+          :count="text('banner_text').length"
+          :max-length="FORM_LIMITS.banner_text"
+        >
+          <UiInput
+            :model-value="text('banner_text')"
+            :maxlength="FORM_LIMITS.banner_text"
+            placeholder="e.g. In development"
+            @update:model-value="(v) => setText('banner_text', v)"
           />
         </UiField>
         <div class="space-y-2">

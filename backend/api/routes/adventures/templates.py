@@ -569,6 +569,7 @@ async def list_templates(
                 license=template.license,
                 license_url=template.license_url,
                 trailer_url=template.trailer_url,
+                banner_text=template.banner_text,
                 age_rating=template.age_rating,
                 content_warnings=list(template.content_warnings or []),
                 image_url=template.image_url,

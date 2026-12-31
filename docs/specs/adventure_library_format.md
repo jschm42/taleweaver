@@ -69,6 +69,7 @@ validation, conflict detection). The download of one adventure is capped by
 | `deprecated` | no | Marks an entry as no longer up to standard; still installable, listed after the current ones. |
 | `age_rating` | no | Content age rating (`0`, `6`, `12`, `16`, or `18`; omitted/`null` means unrated). Filtered against the server's `max_age_rating` and `allow_unrated` settings. |
 | `content_warnings` | no | Optional list of content warning tags (`mild_humor`, `suggestive_themes`, `fantasy_violence`, `mild_horror`, `horror`, `strong_language`, `substance_use`, `graphic_violence`, `sexual_content`). |
+| `banner_text` | no | Short note (max. 20 characters) shown as a ribbon across the corner of the card, e.g. `In development`. |
 | `files` | yes | Every file of the entry: `adventure.adv` (required) and paths below `assets/`. No absolute paths, `..`, `.`, empty segments, backslashes or `:?#%`. |
 
 Unknown fields are ignored, so newer indexes stay readable by older servers.

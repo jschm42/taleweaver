@@ -7,6 +7,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from backend.core.adventure_format import is_deprecated_version
+from backend.core.banner_text import normalize_banner_text
 from backend.core.content_rating import normalize_age_rating, normalize_content_warnings
 from backend.services.library_core.paths import ASSETS_DIR, SLUG_PATTERN, is_package_path
 from backend.services.library_core.versions import (
@@ -59,6 +60,8 @@ class LibraryEntry(BaseModel):
     format_version: str | None = Field(default=None, max_length=32)
     age_rating: int | None = None
     content_warnings: list[str] = Field(default_factory=list)
+    # Short note on the corner ribbon of the card, e.g. "In development".
+    banner_text: str | None = None
     files: list[str] = Field(min_length=1)
 
     @field_validator("age_rating", mode="before")
@@ -70,6 +73,11 @@ class LibraryEntry(BaseModel):
     @classmethod
     def _clean_content_warnings(cls, value: Any) -> list[str]:
         return normalize_content_warnings(value, strict=False)
+
+    @field_validator("banner_text", mode="before")
+    @classmethod
+    def _clean_banner_text(cls, value: Any) -> str | None:
+        return normalize_banner_text(value)
 
     @model_validator(mode="after")
     def _old_format_is_deprecated(self) -> LibraryEntry:

@@ -694,6 +694,8 @@ export interface AdventureTemplateSummary {
   license_url?: string | null
   /** YouTube video opened by the card's Trailer button. */
   trailer_url?: string | null
+  /** Short note on the corner ribbon of the card, e.g. "In development". */
+  banner_text?: string | null
   age_rating?: number | null
   content_warnings?: string[]
   image_url: string | null

@@ -727,6 +727,7 @@ const form = ref({
   license: '',
   license_url: '',
   trailer_url: '',
+  banner_text: '',
   age_rating: null as number | null,
   content_warnings: [] as string[],
   content_guidelines: '',
@@ -833,6 +834,7 @@ async function saveField() {
     license: 100,
     license_url: 500,
     trailer_url: 500,
+    banner_text: 20,
     teaser: 300,
     plot: 5000,
     rules: 5000,
@@ -927,6 +929,7 @@ async function fetchAdventure(options?: { silent?: boolean }) {
     form.value.license = data.license || ''
     form.value.license_url = data.license_url || ''
     form.value.trailer_url = data.trailer_url || ''
+    form.value.banner_text = data.banner_text || ''
     form.value.age_rating = data.age_rating ?? null
     form.value.content_warnings = Array.isArray(data.content_warnings) ? [...data.content_warnings] : []
     form.value.content_guidelines = data.content_guidelines || ''

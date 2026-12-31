@@ -15,6 +15,7 @@ export interface Adventure {
   license?: string
   license_url?: string
   trailer_url?: string | null
+  banner_text?: string | null
   age_rating?: number | null
   content_warnings?: string[]
   content_guidelines?: string | null

@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend.core.adventure_format import is_deprecated_version, validate_manifest_version
 from backend.core.adventure_identity import manifest_origin_id
+from backend.core.banner_text import manifest_banner_text
 from backend.core.config import settings
 from backend.core.content_rating import manifest_age_rating, manifest_content_warnings
 from backend.engine.adventures.adventure_import_support import check_adz_limits
@@ -147,6 +148,8 @@ def _build_entry(slug_dir: Path, deprecated_ids: set[str], report: CheckReport) 
         entry["age_rating"] = age
     if warns := manifest_content_warnings(manifest):
         entry["content_warnings"] = warns
+    if banner := manifest_banner_text(manifest):
+        entry["banner_text"] = banner
 
     cover = str(adv.get("image_url") or "").strip()
     if cover and is_safe_member_path(cover) and cover in files:
@@ -391,6 +394,8 @@ def _check_entry(entry: LibraryEntry, slug_dir: Path, root: Path, report: CheckR
         report.errors.append(f"{entry.slug}: age_rating {entry.age_rating!r} mismatches manifest")
     if manifest_content_warnings(manifest) != entry.content_warnings:
         report.warnings.append(f"{entry.slug}: content_warnings differ from manifest")
+    if manifest_banner_text(manifest) != entry.banner_text:
+        report.warnings.append(f"{entry.slug}: banner_text differs from manifest")
     if not entry.format_version and parse_format_version(raw_bytes[:HEADER_BYTES]) is None:
         report.warnings.append(f"{entry.slug}: format_version omitted and unreadable in header")
     if entry.size_bytes != total:
