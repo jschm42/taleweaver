@@ -16,7 +16,12 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from backend.engine.rules.rule_engine import GameOverError
 from backend.engine.scripting.dialog import pending_dialog, store_pending_dialog
-from backend.engine.scripting.dialog_tree import chosen_response, node_dialog, record_step
+from backend.engine.scripting.dialog_tree import (
+    chosen_response,
+    next_node_after,
+    node_dialog,
+    record_step,
+)
 from backend.engine.scripting.runner import SCRIPT_ERROR_PREFIX
 from backend.engine.turn.respawn_flow import end_or_respawn
 
@@ -30,18 +35,22 @@ class DialogTreeStep:
         self.manager = manager
         self._ended = False
 
-    async def run(self, dialog: dict[str, Any], option: dict[str, Any]) -> tuple[list[Any], bool]:
-        """Runs the step; returns (messages, adventure_ended)."""
+    async def run(
+        self, dialog: dict[str, Any], option: dict[str, Any], check: dict[str, Any] | None = None
+    ) -> tuple[list[Any], bool]:
+        """Runs the step; returns (messages, adventure_ended). ``check``: the rolled result."""
         response = chosen_response(dialog, option["index"])
         path = record_step(dialog, option["index"])
-        choice = {**option, "dialog_id": dialog["id"], "node": dialog["node"]}
+        choice = {**option, "dialog_id": dialog["id"], "node": dialog["node"], "check": check}
+        if check:
+            path[-1]["grade"] = check["grade"]
         choice["action"] = response["action"]
         scope = {"dialog_choice": choice, "dialog_path": path}
         try:
             messages = await self._run_response(dialog, response, scope)
             if self._ended or self._dialog_opened():
                 return messages, False
-            next_node = response["next_node"]
+            next_node = next_node_after(response, check)
             if next_node and await self._show_node(dialog, next_node, path):
                 return messages, False
             handler = dialog.get("end_handler")
@@ -53,6 +62,9 @@ class DialogTreeStep:
     async def _run_response(
         self, dialog: dict[str, Any], response: dict[str, Any], scope: dict[str, Any]
     ) -> list[Any]:
+        check = scope["dialog_choice"]["check"]
+        if check and not check["success"]:
+            return await self._run_code(response.get("fail_script") or "", scope, "fail")
         messages = await self._run_code(response["script"], scope, "response")
         if response["action"] and not self._ended:
             handler = dialog.get("action_handler")

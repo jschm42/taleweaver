@@ -56,6 +56,7 @@ import DebugModal from '@/components/game/DebugModal.vue'
 import { api } from '@/composables/useApi'
 import { useRegionExpansion } from '@/composables/useRegionExpansion'
 import { configState, refreshConfig } from '@/store/config'
+import { useCheckRoll } from '@/composables/useCheckRoll'
 import { useGameSocket } from '@/composables/useGameSocket'
 import { useNotifications } from '@/composables/useNotifications'
 import { useGameAutoSpeak } from '@/composables/useGameAutoSpeak'
@@ -543,6 +544,9 @@ useListeningShortcut(listening, () => listenAvailable.value && status.value === 
   && !isTurnInputBlocked.value && !combat.value?.active)
 const dialogChoiceError = ref('')
 
+// The die of a risky answer rolls before the story and its speech go on.
+const { roll: dialogRoll, showRoll: showDialogRoll, finishRoll: finishDialogRoll } = useCheckRoll()
+
 /** Sends the player's answer to a script-opened choice dialog, then reloads the story. */
 const handleDialogChoice = async (index: number): Promise<void> => {
   const dialog = pendingDialog.value
@@ -558,10 +562,12 @@ const handleDialogChoice = async (index: number): Promise<void> => {
   try {
     const result = await api.chooseDialogOption(props.id, dialog.id, index, language.value)
     continueStory = Boolean(result?.continue_story)
+    if (result?.check) await showDialogRoll(result.check)
   } catch (error: any) {
     dialogChoiceError.value = error?.message || 'Your choice could not be applied.'
   } finally {
     await refreshSession(true)
+    dialogRoll.value = null
     dialogChoiceBusy.value = false
   }
   if (continueStory) await continueStoryAfterSpeech()
@@ -2243,7 +2249,9 @@ usePlayAgentAutoLoop()
           :dialog="pendingDialog"
           :busy="dialogChoiceBusy"
           :error-message="dialogChoiceError"
+          :roll="dialogRoll"
           @choose="handleDialogChoice"
+          @rolled="finishDialogRoll"
         />
         <LockUnlockPanel
           :open="showUnlockModal"

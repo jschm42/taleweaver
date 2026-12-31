@@ -442,10 +442,37 @@ export interface CombatState {
   log?: CombatLogEntry[]
 }
 
+/** What a dice check asks for and how likely it is (`engine/checks/core.py`). */
+export interface CheckOdds {
+  stat: string
+  difficulty: string
+  target: number
+  attribute: number
+  bonus: number
+  bonuses: { label: string; value: number }[]
+  /** Chance of a full success in percent; `narrow_chance` comes on top. */
+  chance: number
+  narrow_chance: number
+}
+
+export type CheckGrade = 'critical' | 'success' | 'narrow' | 'failure' | 'fumble'
+
+/** A rolled dice check. */
+export interface CheckResult extends CheckOdds {
+  roll: number
+  total: number
+  grade: CheckGrade
+  success: boolean
+}
+
 /** One answer of a script-opened choice dialog; `index` is the author-defined option position. */
 export interface DialogOption {
   index: number
   label: string
+  /** The dice decide whether this answer works. */
+  check?: CheckOdds
+  /** The check failed and nothing changed since: not available right now. */
+  locked?: boolean
 }
 
 /** Choice dialog opened by a script (`tw.dialog.choose`) that awaits the player's answer. */

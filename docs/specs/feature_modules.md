@@ -10,6 +10,7 @@ catalog lives in `backend/engine/features/catalog.py`:
 
 | Id | Feature | Content that makes `auto` on |
 | --- | --- | --- |
+| `checks` | [Dice checks](dice_checks.md) the Game Master asks for (checks written by the author always roll) | rule mode rpg or story |
 | `npc_memory` | NPC memory | an NPC with `memory_slots` above 0 |
 | `npc_conversations` | NPC conversations | the `npc_conversations` switch, or NPCs with relations or topics |
 | `cutscenes` | Cut-scenes | at least one cut-scene |

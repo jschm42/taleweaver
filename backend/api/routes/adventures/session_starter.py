@@ -49,6 +49,7 @@ from backend.engine.rules.npc_memory import NPC_MEMORY_STATE_KEY, apply_npc_memo
 from backend.engine.rules.npc_routines import ROUTINES_STATE_KEY, apply_routine_ops
 from backend.engine.rules.respawn import RESPAWN_KEY, apply_respawn_point
 from backend.engine.rules.scene_image_variants import apply_scene_image_ops
+from backend.engine.scripting.check_proxy import apply_check_ops
 from backend.engine.scripting.context import GameContext
 from backend.engine.scripting.dialog import store_pending_dialog
 from backend.engine.scripting.gm_directions import store_gm_directions
@@ -291,6 +292,7 @@ def _run_init_scripts(
     apply_travel_ops(entity_states, changes.travel_ops)
     store_skip_narration(entity_states, changes.skip_narration)
     apply_cutscene_ops(entity_states, changes.cutscene_ops)
+    apply_check_ops(entity_states, changes.check_ops)
     # tw.time calls of the init script (start time, pace, pause, timers); see _build_session_state.
     clock_start = SimpleNamespace(in_game_time=0)
     if apply_changeset_clock(clock_start, entity_states, changes.clock_ops):

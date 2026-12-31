@@ -143,7 +143,9 @@ def test_to_game_event_keeps_aliases_and_nested_models() -> None:
         {
             "removed_items": ["KEY"],
             "extra_time": 10,
-            "requested_skill_checks": [{"stat": "strength", "difficulty": "medium", "reason": "Lift"}],
+            "requested_skill_checks": [
+                {"stat": "strength", "difficulty": "medium", "reason": "Lift"}
+            ],
         }
     )
 

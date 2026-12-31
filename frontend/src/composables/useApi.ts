@@ -41,6 +41,7 @@ import type {
   TravelOptions,
   RegionSummary,
   Cutscene,
+  CheckResult,
 } from '@/types'
 import { authState } from '@/store/auth'
 import { configState } from '@/store/config'
@@ -742,7 +743,7 @@ export const api = {
 
 
   /** Answers the choice dialog a script opened (tw.dialog.choose) and runs its handler. */
-  chooseDialogOption(gameId: string, dialogId: string, index: number, language?: string): Promise<{ status: string; messages: string[]; continue_story?: boolean }> {
+  chooseDialogOption(gameId: string, dialogId: string, index: number, language?: string): Promise<{ status: string; messages: string[]; continue_story?: boolean; check?: CheckResult | null }> {
     return request(`/adventures/${gameId}/dialog/choice`, {
       method: 'POST',
       body: JSON.stringify({ dialog_id: dialogId, index, language: language || undefined }),

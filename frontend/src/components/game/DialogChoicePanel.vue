@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
-import type { PendingDialog } from '@/types'
+import CheckOddsLine from '@/components/game/checks/CheckOddsLine.vue'
+import CheckRoll from '@/components/game/checks/CheckRoll.vue'
+import type { CheckResult, PendingDialog } from '@/types'
 import { renderChoiceHtml } from '@/utils/codeMarkup'
 
 /**
@@ -13,10 +15,13 @@ const props = defineProps<{
   dialog: PendingDialog | null
   busy?: boolean
   errorMessage?: string
+  /** The dice decided: shown before the story goes on. */
+  roll?: CheckResult | null
 }>()
 
 const emit = defineEmits<{
   choose: [index: number]
+  rolled: []
 }>()
 
 const focusedIndex = ref(0)
@@ -44,6 +49,13 @@ watch(
 )
 
 watch(
+  () => props.roll,
+  roll => {
+    if (roll) scrollIntoView()
+  }
+)
+
+watch(
   () => props.busy,
   isBusy => {
     if (!isBusy) {
@@ -53,7 +65,7 @@ watch(
 )
 
 const choose = (index: number): void => {
-  if (props.busy) return
+  if (props.busy || props.dialog?.options.find(option => option.index === index)?.locked) return
   selectedOptionIndex.value = index
   emit('choose', index)
 }
@@ -122,11 +134,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown, { capture
             v-for="(option, idx) in dialog.options"
             :key="option.index"
             type="button"
-            :disabled="busy"
+            :disabled="busy || option.locked"
             class="tw-choice-option"
             :class="{
               'is-selected': busy && selectedOptionIndex === option.index,
-              'is-locked-out': busy && selectedOptionIndex !== option.index,
+              'is-locked-out': option.locked || (busy && selectedOptionIndex !== option.index),
               'is-focused': !busy && focusedIndex === idx
             }"
             @click="choose(option.index)"
@@ -137,16 +149,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown, { capture
               class="tw-choice-label flex-1 min-w-0"
               v-html="renderChoiceHtml(option.label)"
             ></span>
+            <CheckOddsLine v-if="option.check" :check="option.check" :locked="option.locked" />
             <i
-              v-if="busy && selectedOptionIndex === option.index"
+              v-if="busy && !roll && selectedOptionIndex === option.index"
               class="ra ra-hourglass text-xs animate-spin opacity-80 text-accent"
             ></i>
           </button>
         </div>
 
+        <CheckRoll v-if="roll" :check="roll" @done="emit('rolled')" />
+
         <p v-if="errorMessage" class="tw-choice-error">{{ errorMessage }}</p>
 
-        <p class="tw-choice-hint">
+        <p v-if="!roll" class="tw-choice-hint">
           Press <kbd>1</kbd>–<kbd>{{ dialog.options.length }}</kbd> or use <kbd>↑ ↓</kbd> and
           <kbd>Enter</kbd>
         </p>

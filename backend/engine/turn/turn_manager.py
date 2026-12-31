@@ -152,6 +152,8 @@ from backend.engine.scripting.narration_skip import (
 )
 from backend.engine.rules.game_clock import apply_changeset_clock, clock_view
 from backend.engine.interaction.script_item_apply import insert_cloned_entities
+from backend.engine.checks.hero import hero_attributes
+from backend.engine.scripting.check_proxy import apply_check_ops, checks_view
 from backend.engine.scripting.dialog import store_pending_dialog
 from backend.engine.scripting.gm_directions import (
     store_gm_directions,
@@ -3116,6 +3118,9 @@ class GameTurnManager:
             npc_memory=session_overrides.get(NPC_MEMORY_STATE_KEY),
             conversations=session_overrides.get(CONVERSATIONS_STATE_KEY),
             routines=session_overrides.get(ROUTINES_STATE_KEY),
+            checks=checks_view(
+                hero_attributes(self.adventure, self.state, self.avatar), session_overrides
+            ),
             story_flags=story_flags,
             is_debug_enabled=is_debug,
             llm_asker=make_script_llm_asker(
@@ -3346,6 +3351,7 @@ class GameTurnManager:
         apply_audio_ops(entity_states, changeset.audio_ops)
         store_skip_narration(entity_states, changeset.skip_narration)
         apply_cutscene_ops(entity_states, changeset.cutscene_ops)
+        apply_check_ops(entity_states, changeset.check_ops)
         self.state.entity_states = entity_states
         flag_modified(self.state, "entity_states")
 

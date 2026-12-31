@@ -59,16 +59,17 @@ def _known(event: Any, affects: Iterable[Any] | None) -> set[str] | None:
     return named & reported_ids(event) or None
 
 
+def _harmless(update: Any) -> Any | None:
+    fields = update.model_dump(include=set(_HARMLESS_UPDATE_FIELDS), exclude_none=True)
+    return type(update).model_validate(fields) if len(fields) > 1 else None
+
+
 def _strip_updates(event: Any, affected: set[str] | None) -> None:
-    kept = []
-    for update in event.updated_entities or []:
-        if affected is None or _ids(update) & affected:
-            harmless = update.model_dump(include=set(_HARMLESS_UPDATE_FIELDS), exclude_none=True)
-            if len(harmless) < 2:
-                continue
-            update = type(update).model_validate(harmless)
-        kept.append(update)
-    event.updated_entities = kept or None
+    updates = [
+        _harmless(update) if affected is None or _ids(update) & affected else update
+        for update in event.updated_entities or []
+    ]
+    event.updated_entities = [update for update in updates if update] or None
 
 
 def block_gains(event: Any, affects: Iterable[Any] | None) -> None:
@@ -78,8 +79,8 @@ def block_gains(event: Any, affects: Iterable[Any] | None) -> None:
         setattr(event, field, _without(getattr(event, field), affected))
     # Locking a door behind oneself is no gain; opening one is.
     exits = event.updated_exits or []
-    locked = [e for e in exits if e.is_locked]
-    event.updated_exits = [*locked, *(_without([e for e in exits if not e.is_locked], affected) or [])] or None  # fmt: skip
+    opened = _without([e for e in exits if not e.is_locked], affected) or []
+    event.updated_exits = [*(e for e in exits if e.is_locked), *opened] or None
     _strip_updates(event, affected)
     if affected is None or str(event.new_scene_id or "").strip().upper() in affected:
         event.new_scene_id = None
@@ -95,10 +96,24 @@ def block_gains(event: Any, affects: Iterable[Any] | None) -> None:
     event.game_completed = False
 
 
+def _costs_stamina(outcome: CheckOutcome) -> bool:
+    """Talking does not tire anybody out; everything else does."""
+    return outcome.grade == NARROW and outcome.odds.stat != "charisma"
+
+
+def pay_narrow_price(avatar: Any, outcome: CheckOutcome) -> list[str]:
+    """Takes the default price of a narrow success outside a turn; returns the notes about it."""
+    cost = min(NARROW_STAMINA_COST, avatar.stamina or 0) if _costs_stamina(outcome) else 0
+    if not cost:
+        return []
+    avatar.stamina -= cost
+    return [f"It was a close call: -{cost} stamina."]
+
+
 def apply_outcome(event: Any, outcome: CheckOutcome, affects: Iterable[Any] | None) -> None:
     """What the grade means for the reported changes and the draft of the narration."""
     if outcome.success:
-        if outcome.grade == NARROW and outcome.odds.stat != "charisma":
+        if _costs_stamina(outcome):
             event.stamina_change = min(event.stamina_change, -NARROW_STAMINA_COST)
         return
     block_gains(event, affects)

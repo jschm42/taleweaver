@@ -29,6 +29,7 @@ The **TaleWeaver Scripting Engine** provides a secure, sandboxed environment for
    - [tw.quests](#twquests)
    - [tw.awards](#twawards)
    - [tw.dice](#twdice)
+   - [tw.checks](#twchecks-dice-checks)
    - [tw.dialog (Choice Dialogs)](#twdialog-choice-dialogs)
    - [tw.dialog.tree (Nested NPC Dialogues)](#twdialogtree-nested-npc-dialogues)
    - [tw.cutscene (Cut-scenes)](#twcutscene-cut-scenes)
@@ -918,12 +919,37 @@ Provides deterministic, seeded random number generation:
 - `tw.dice.d20() -> int`: Convenience for a 20-sided die roll (1 to 20).
 - `tw.dice.random() -> float`: Returns a pseudo-random float between `0.0` and `1.0`.
 
+The player does not see these rolls. For a roll that is part of the story use `tw.checks`.
+
+### `tw.checks` (Dice Checks)
+A check the player sees in the story feed: d20 + the hero's attribute (equipment and status effects included) against a fixed level: `"easy"` 16, `"medium"` 20, `"hard"` 24, `"very_hard"` 28. Rules, grades and chances: [dice checks](specs/dice_checks.md).
+
+- `tw.checks.roll(stat, difficulty="medium", reason="", bonuses=None) -> dict`: rolls at once and returns the result:
+  - `success`: `True` when the goal is reached, also for a narrow success.
+  - `partial` (missed by at most 3: reached, but at a price), `critical` (rolled a 20), `fumble` (rolled a 1).
+  - `grade` (`"critical"`, `"success"`, `"narrow"`, `"failure"`, `"fumble"`), `roll`, `total`, `target`, `chance`.
+- `tw.checks.chance(stat, difficulty="medium", bonuses=None) -> int`: the chance of a full success in percent, without rolling.
+- `stat`: `"strength"`, `"dexterity"`, `"intelligence"`, `"wisdom"` or `"charisma"`.
+- `bonuses`: list of `{"label": "...", "value": 2 or -2, "if": "<guard expression>"}`; `if` is optional. Each counts as one step of 2, all together at most 6.
+
+The script decides what a result means, also the price of a narrow success. To let the player weigh the risk first, put the check on a dialog option instead.
+
+```python
+lock = tw.checks.roll("dexterity", "hard", reason="Pick the lock",
+                      bonuses=[{"label": "Lockpicks", "value": 2, "if": "tw.player.has_item('LOCKPICKS')"}])
+if lock["success"]:
+    tw.exits.unlock("GATE", "COURTYARD")
+if lock["partial"]:
+    tw.player.remove_item("LOCKPICKS")
+```
+
 ### `tw.dialog` (Choice Dialogs)
 Shows the player a multiple-choice dialog for NPC conversations, riddles and dilemmas. Only scripts (including soft rule scripts) can open a dialog; the LLM never sees this API.
 
 - `tw.dialog.choose(prompt, options, on_choice, speaker=None, narrate=False) -> bool` (alias `tw.dialog.ask`)
   - `prompt`: the question or situation shown above the options (up to 2,000 characters). Supports fenced code blocks (` ```python ... ``` `), inline code (`` `...` ``), `**bold**`, and preserves line breaks and leading indentation.
   - `options`: up to 8 entries, each a label string (up to 500 characters) or `{"label": "...", "visible_if": "<guard expression>"}`. Supports fenced code blocks, inline code, `**bold**`, and multi-line indentation. Hidden options keep their position, so indices stay stable.
+  - An option may carry a **dice check**: `{"label": "...", "check": {"stat": "charisma", "difficulty": "medium", "bonuses": [...]}}` (`stat`, `difficulty` and `bonuses` as in [`tw.checks`](#twchecks-dice-checks)). The player sees attribute, level and chance next to the answer, and the d20 rolls after the choice. The handler reads the result from `dialog_choice.get("check")` (`None` for an option without a check). Further keys: `reason` (what is attempted, default: the label), `retry` (`True`: may be tried again at once; otherwise a failed answer is locked until the inventory, the chapter or the attributes changed), `partial_cost` (`False`: no default price of 10 stamina for a narrow success). Keep one answer without a check, so that the player is never forced to gamble.
   - `on_choice`: name of the handler function (a string, or the function itself). **The handler must be defined in the global `init_script` or in a [scene](#scene-helpers-helpers_script) or [sequence](#sequence-helpers) helper block.**
   - `speaker`: optional name of the character who asks. With a speaker the prompt becomes that character's own speech panel in the story feed, above the options, and is read aloud in their voice when the player has auto-speech on. The option the player picks is then read in the protagonist's voice, so write options as the hero would say them (notes in square brackets, e.g. `[250 Gold]`, are not read). Text around `"quoted speech"` in the prompt is shown as narration. Without a speaker the prompt stays in the choice panel and nothing is read, which suits control panels, riddles on a wall and dilemmas.
   - `narrate`: when `True`, the small model narrates the outcome after the handler ran. The handler's notices (e.g. "Mom moved to ...") are binding facts; its `tw.story.narrate` / `tw.npcs.say` lines count as already read, so the narration continues after them instead of retelling them. It also receives the current character and goal of the visible NPCs in the player's scene (including changes the handler just made, e.g. `npc.character = "Very angry"`) and any pending `tw.story.direct(...)` directions, which this narration then uses up. Default `False`: only the handler's own messages appear, which is instant and deterministic; directions then wait for the next turn's narration.
@@ -932,7 +958,7 @@ Shows the player a multiple-choice dialog for NPC conversations, riddles and dil
 **How it works.** Scripts run to completion inside one request, so `choose()` does not wait for the answer. It stores a *pending dialog* in the session state (`entity_states["__pending_dialog__"]`) and the client shows a choice panel at the end of the story feed that cannot be dismissed. Free-text input is rejected (HTTP 409) until the player answers. The answer goes to `POST /adventures/{game_id}/dialog/choice`, which:
 
 1. writes the speaker's line (if there is a `speaker`) as `Speaker: "prompt"` and the choice as `[Choice] "<label>"` (without a speaker: `[Choice] <label>`) to the chat (so the GM keeps continuity),
-2. calls `<on_choice>(index)` with the **position of the chosen option in `options`**, plus a `dialog_choice` dict (`index`, `label`, `dialog_id`) in scope,
+2. calls `<on_choice>(index)` with the **position of the chosen option in `options`**, plus a `dialog_choice` dict (`index`, `label`, `dialog_id`, `check`) in scope,
 3. applies the handler's changeset (variables, items, HP, game over, sequence advance, …), completes sidequests, awards and sequences whose hard rules now hold, checks the win/loss guards and runs the post-turn checks (special unlocks, NPC attacks),
 4. optionally narrates the outcome (`narrate=True`).
 
@@ -952,6 +978,7 @@ RPG-style conversations as a tree of nodes. The NPC says a node's `npc_text`; ea
     - `once`: `True` hides the response after it was picked once in this conversation (e.g. a question that is answered).
     - `script`: inline code that runs when the response is picked, e.g. `"tw.vars.set('knows_about_mine', True)"`.
     - `action`: a string passed to the `on_action` handler, e.g. `"START_QUEST_STAR_SILVER"`. Use it to keep the logic of many responses in one function.
+    - `check`: a dice check like on a `choose` option. A success leads to `next_node` and runs `script` and `action`; a failure leads to `fail_node` (without one the conversation ends) and runs `fail_script` instead. `partial_node` is an optional own node for a narrow success.
     - `next_node: None` (or a missing `next_node`) ends the conversation.
   - `on_end`: handler called as `on_end(path)` when the conversation ends. `path` is the list of visited steps, each `{"node": "<node ID>", "response": <index>, "text": "<response text>", "action": "..." (if any)}`.
   - `on_action`: handler called as `on_action(action)` after the response's `script`.
@@ -962,7 +989,7 @@ RPG-style conversations as a tree of nodes. The NPC says a node's `npc_text`; ea
 **How it works.** The whole tree is stored with the pending dialog, and the client shows one node at a time like a `tw.dialog.choose` with a speaker: the `npc_text` as the NPC's speech panel, the responses below it (the player cannot type until the conversation is over). Each answer goes to `POST /adventures/{game_id}/dialog/choice`, which:
 
 1. writes the NPC's line to the story feed as `Speaker: "npc_text"` and the answer as `[Choice] "<text>"`,
-2. runs the response's `script`, then `on_action(action)`; both get `dialog_choice` (`index`, `label`, `node`, `action`, `dialog_id`) and `dialog_path` in scope,
+2. runs the response's `script`, then `on_action(action)`; both get `dialog_choice` (`index`, `label`, `node`, `action`, `dialog_id`, `check`) and `dialog_path` in scope,
 3. shows `next_node` with the responses whose `condition` holds,
 4. ends the conversation when `next_node` is `None` or the next node has no visible response, and then calls `on_end(path)`.
 

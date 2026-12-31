@@ -41,3 +41,32 @@ def check_message(outcome: CheckOutcome) -> str:
         f"{head}\nRoll: {outcome.die} {_signed(odds.attribute)}{bonus} = **{outcome.total}** "
         f"(vs {odds.target}) -> **{GRADE_LABELS[outcome.grade]}**"
     )
+
+
+_GRADE_DIRECTIONS = {
+    "critical": (
+        "a brilliant success. The goal is reached and something small goes better than hoped "
+        "(mood, style, a good impression; no extra items or rewards)."
+    ),
+    "success": "a success. The goal is reached.",
+    "narrow": (
+        "only just a success. The goal is reached, but it costs something: effort, noise, time "
+        "or a small complication. Show that price."
+    ),
+    "failure": (
+        "a FAILURE. The goal is NOT reached. Show what goes wrong and leave room for another way. "
+        "Do not narrate even a partial success."
+    ),
+    "fumble": (
+        "a FUMBLE. The goal is NOT reached and the attempt visibly makes things a little worse "
+        "(embarrassment, noise, attention). Do not invent injuries, losses or deaths."
+    ),
+}
+
+
+def check_direction(attempt: str, grade: str) -> str:
+    """How the narrator has to tell the result."""
+    return (
+        f"'{attempt}' is {_GRADE_DIRECTIONS[grade]} "
+        "This was decided by the dice; never mention dice, numbers or attributes."
+    )

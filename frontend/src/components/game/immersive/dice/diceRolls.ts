@@ -2,7 +2,7 @@
  * Detects die rolls in engine system messages so they can be shown with a die graphic.
  *
  * Formats (backend): `/roll` → "🎲 **ROLL d6**: **4**" (backend/engine/dice_command.py),
- * skill checks → "Roll: 14 + 2 = **16** (vs DC 12) -> **SUCCESS**",
+ * checks → "Roll: 5 + 14 + 2 (Papers +2) = **21** (vs 24) -> **NARROW SUCCESS**",
  * attacks → "To-Hit: 14 + 3 = **17** ... -> **HIT**", special attacks → "STR roll: 14 + 3 = ...".
  */
 
@@ -27,10 +27,10 @@ const ROLL_PATTERNS: RollPattern[] = [
 ]
 
 function outcomeOf(content: string): RollOutcome {
-  if (/\*\*(SUCCESS|HIT)\*\*/i.test(content)) {
+  if (/\*\*((CRITICAL |NARROW )?SUCCESS|HIT)\*\*/i.test(content)) {
     return 'success'
   }
-  if (/\*\*(FAILURE|MISS)\*\*/i.test(content)) {
+  if (/\*\*(FAILURE|FUMBLE|MISS)\*\*/i.test(content)) {
     return 'failure'
   }
   return null

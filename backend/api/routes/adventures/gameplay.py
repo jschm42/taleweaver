@@ -64,6 +64,7 @@ from backend.core.prompts import (
 )
 from backend.core.turn_key_preflight import ensure_turn_providers_available
 from backend.engine.adventures.adventure_updates import is_legacy_session
+from backend.engine.checks.dialog_checks import open_dialog_view
 from backend.engine.cutscenes.snapshot import cutscene_snapshot
 from backend.engine.interaction.exit_access_flow import closed_on_way
 from backend.engine.interaction.session_exits import (
@@ -72,7 +73,6 @@ from backend.engine.interaction.session_exits import (
 from backend.engine.interaction.trigger_service import TriggerService
 from backend.engine.rules.travel_time import advance_travel_time, travel_minutes_of, travel_note
 from backend.engine.rules.walkthrough_unlocks import walkthrough_payload, walkthrough_status
-from backend.engine.scripting.dialog import client_dialog, pending_dialog
 from backend.engine.scripting.llm_proxy import LlmAsker
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.audio_snapshot import build_audio_snapshot
@@ -236,7 +236,7 @@ async def get_chat_history(
         full_world=full_world_debug,
         pending_dialog=None
         if session_status in {"completed", "game_over"}
-        else client_dialog(pending_dialog(state.entity_states)),
+        else open_dialog_view(adventure, state, avatar),
         audio=await build_audio_snapshot(db, state, adventure, current_user),
         cutscene=cutscene_snapshot(state, adventure),
     )
