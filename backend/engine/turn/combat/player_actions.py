@@ -127,6 +127,16 @@ class CombatPlayerMixin:
         weapon = await self._player_weapon_profile(weapon_hint)
         if weapon is None:
             return action_error(f"You have no equipped weapon '{weapon_hint}'.")
+        depleted_notes: list[str] = []
+        if weapon.get("id") and getattr(self, "manager", None) is not None:
+            from backend.engine.interaction.item_resource_flow import check_and_spend_item_resource
+
+            res_spend = await check_and_spend_item_resource(self.manager, weapon)
+            if not res_spend["allowed"]:
+                return action_error(
+                    str(res_spend["message"] or f"{weapon['name']} has no charges left.")
+                )
+            depleted_notes = [str(m) for m in res_spend["extra_messages"] if str(m).strip()]
         cost_error = self._pay_player_cost(weapon["cost_type"], int(weapon["cost"]), weapon["name"])
         if cost_error:
             return action_error(cost_error)
@@ -153,6 +163,8 @@ class CombatPlayerMixin:
         data["effects"].extend(on_hit)
         text = attack_log_text(self.avatar.name, roll, target_ac, weapon["name"], target["name"])
         text += on_hit_suffix(on_hit)
+        if depleted_notes:
+            text += " " + " ".join(depleted_notes)
         return action_result(text, "player_action", data)
 
     def _find_player_special(self, action_id: str) -> tuple[dict[str, Any] | None, str | None]:

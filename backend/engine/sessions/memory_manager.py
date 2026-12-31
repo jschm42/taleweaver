@@ -8,6 +8,7 @@ from backend.engine.interaction import location_context
 from backend.engine.interaction.switch_service import SwitchService
 from backend.engine.interaction.switch_states import has_switch_config, state_label
 from backend.engine.rules.ability_prompt import ABILITY_FULL, sheet_stats
+from backend.engine.rules.item_resources import effective_resource_view, format_resource_prompt
 from backend.engine.rules.stat_aggregator import calculate_total_stats
 from backend.engine.rules.status_effect_runtime import effect_label_of
 from backend.engine.time.adapter import TimeFormatAdapter
@@ -46,6 +47,18 @@ def _switch_prompt_fields(
     if states:
         fields["switch_states"] = states
     return fields
+
+
+def _resource_prompt_fields(
+    item: dict[str, Any], entity_states: dict[str, Any] | None, include_item_resources: bool
+) -> dict[str, Any]:
+    """Short resource summary (e.g. ``'Fuel 3/5'``) for carried/equipped items with resources."""
+    if not include_item_resources:
+        return {}
+    view = effective_resource_view(item, entity_states)
+    if view is None:
+        return {}
+    return {"resource": format_resource_prompt(view)}
 
 
 class MemoryManager:
@@ -94,6 +107,7 @@ class MemoryManager:
         item: object,
         entity_states: Optional[dict[str, Any]] = None,
         include_switch_states: bool = False,
+        include_item_resources: bool = True,
     ) -> object:
         if not isinstance(item, dict):
             return item
@@ -110,6 +124,7 @@ class MemoryManager:
                 continue
             projected[key] = value
         projected.update(_switch_prompt_fields(item, entity_states, include_switch_states))
+        projected.update(_resource_prompt_fields(item, entity_states, include_item_resources))
         return (
             projected
             if projected
@@ -121,6 +136,7 @@ class MemoryManager:
         equipment: object,
         entity_states: Optional[dict[str, Any]] = None,
         include_switch_states: bool = False,
+        include_item_resources: bool = True,
     ) -> dict:
         if not isinstance(equipment, dict):
             return {}
@@ -133,6 +149,7 @@ class MemoryManager:
                     item,
                     entity_states=entity_states,
                     include_switch_states=include_switch_states,
+                    include_item_resources=include_item_resources,
                 )
             elif isinstance(item, str) and item.strip():
                 projected_eq[slot] = {"name": item.strip()}
@@ -206,6 +223,7 @@ class MemoryManager:
         ability_detail: str = ABILITY_FULL,
         entity_states: Optional[dict[str, Any]] = None,
         include_switch_states: bool = False,
+        include_item_resources: bool = True,
     ) -> dict:
         projected_effects = [
             (
@@ -229,12 +247,14 @@ class MemoryManager:
                 avatar.equipment,
                 entity_states=entity_states,
                 include_switch_states=include_switch_states,
+                include_item_resources=include_item_resources,
             ),
             "inventory": [
                 MemoryManager._project_inventory_item(
                     i,
                     entity_states=entity_states,
                     include_switch_states=include_switch_states,
+                    include_item_resources=include_item_resources,
                 )
                 for i in (avatar.inventory or [])
             ],
@@ -260,6 +280,7 @@ class MemoryManager:
         ability_detail: str = ABILITY_FULL,
         day_phase: Optional[str] = None,
         entity_states: Optional[dict[str, Any]] = None,
+        include_item_resources: bool = True,
     ) -> str:
         """
         Builds the volatile CURRENT STATE block (time, location, NPCs, character sheet).
@@ -284,6 +305,7 @@ class MemoryManager:
                     ability_detail=ability_detail,
                     entity_states=entity_states,
                     include_switch_states=(location_detail_level == "concise"),
+                    include_item_resources=include_item_resources,
                 )
             ),
         )

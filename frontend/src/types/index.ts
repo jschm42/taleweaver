@@ -202,6 +202,14 @@ export interface InventoryItem {
   id?: string
   image_url?: string | null
   item_type?: string
+  resource?: {
+    label: string
+    current: number
+    max: number
+    cost_per_use: number
+    empty_message?: string
+    is_empty?: boolean
+  } | null
   hp?: number
   max_hp?: number
   stamina?: number

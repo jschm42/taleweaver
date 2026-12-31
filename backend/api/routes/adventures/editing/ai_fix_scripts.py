@@ -41,7 +41,12 @@ ITEM_EVENT_FIELDS = _hooks(
 OBJECT_SCRIPT_FIELDS = (
     "unlock_expression",
     *_hooks(
-        "on_unlock_success", "on_unlock_failure", "on_items_added", "on_items_removed", "on_read"
+        "on_unlock_success",
+        "on_unlock_failure",
+        "on_items_added",
+        "on_items_removed",
+        "on_read",
+        "on_depleted",
     ),
     "craft_guard_expression",
     *_hooks("on_craft_success", "on_craft_failure"),

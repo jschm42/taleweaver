@@ -139,6 +139,9 @@ function emptyEditForm() {
     switch_disabled_states: [] as string[],
     switch_transitions_json: '[]',
     action_guards: {} as Record<string, { expression: string; fail_message: string }>,
+    resource: null as { label: string; max: number; current: number; cost_per_use: number; empty_message: string } | null,
+    on_depleted_script: '',
+    on_depleted_text: '',
     tags: [] as string[],
     on_success_script: '',
     on_failure_script: '',
@@ -327,6 +330,9 @@ function openCreateNpc(targetSceneId?: string) {
     switch_disabled_states: [],
     switch_transitions_json: JSON.stringify([], null, 2),
     action_guards: {},
+    resource: null,
+    on_depleted_script: '',
+    on_depleted_text: '',
     tags: [],
     on_success_script: '',
     on_failure_script: '',
@@ -418,6 +424,9 @@ function handleItemTypeSelected(itemType: string, isFixed = false, preselectedSl
     switch_initial_state: '',
     switch_transitions_json: '[]',
     action_guards: {} as Record<string, { expression: string; fail_message: string }>,
+    resource: null as { label: string; max: number; current: number; cost_per_use: number; empty_message: string } | null,
+    on_depleted_script: '',
+    on_depleted_text: '',
     tags: [] as string[],
     on_success_script: '',
     on_failure_script: '',
@@ -1215,6 +1224,9 @@ function loadEntityEditor(type: string, id: string, currentName: string, current
     switch_status_text: String(selectedObject?.switch_status_text ?? metadata?.switch?.status_text ?? ''),
     switch_transitions_json: JSON.stringify(selectedObject?.switch_transitions || metadata?.switch?.transitions || metadata?.switch_transitions || [], null, 2),
     action_guards: { ...(selectedObject?.action_guards || metadata?.action_guards || {}) },
+    resource: selectedObject?.resource || metadata?.resource || null,
+    on_depleted_script: selectedObject?.on_depleted_script || metadata?.on_depleted_script || '',
+    on_depleted_text: selectedObject?.on_depleted_text || metadata?.on_depleted_text || '',
     tags: Array.isArray(selectedObject?.tags) ? [...selectedObject.tags] : Array.isArray(metadata?.tags) ? [...metadata.tags] : [],
     on_success_script: selectedObject?.on_success_script || metadata?.switch?.on_success_script || metadata?.on_success_script || '',
     on_failure_script: selectedObject?.on_failure_script || metadata?.switch?.on_failure_script || metadata?.on_failure_script || '',
@@ -1545,6 +1557,15 @@ async function saveEntityText(data: any) {
         if (itemType !== 'CONSTRUCTABLE' && data.action_guards && Object.keys(data.action_guards).length > 0) {
           createPayload.action_guards = data.action_guards
         }
+        if (itemType !== 'CONSTRUCTABLE' && data.resource) {
+          createPayload.resource = data.resource
+        }
+        if (itemType !== 'CONSTRUCTABLE' && data.on_depleted_script) {
+          createPayload.on_depleted_script = data.on_depleted_script
+        }
+        if (itemType !== 'CONSTRUCTABLE' && data.on_depleted_text) {
+          createPayload.on_depleted_text = data.on_depleted_text
+        }
         if (Array.isArray(data.tags) && data.tags.length > 0) {
           createPayload.tags = data.tags
         }
@@ -1660,6 +1681,9 @@ async function saveEntityText(data: any) {
       switch_status_text: editEntityContext.value.type === 'object' ? data.switch_status_text : undefined,
       switch_transitions: editEntityContext.value.type === 'object' ? data.switch_transitions : undefined,
       action_guards: editEntityContext.value.type === 'object' ? (data.action_guards || {}) : undefined,
+      resource: editEntityContext.value.type === 'object' ? (data.resource || null) : undefined,
+      on_depleted_script: editEntityContext.value.type === 'object' ? data.on_depleted_script : undefined,
+      on_depleted_text: editEntityContext.value.type === 'object' ? data.on_depleted_text : undefined,
       tags: editEntityContext.value.type === 'object' ? (Array.isArray(data.tags) ? data.tags : []) : undefined,
       on_success_script: editEntityContext.value.type === 'object' ? data.on_success_script : undefined,
       on_failure_script: editEntityContext.value.type === 'object' ? data.on_failure_script : undefined,

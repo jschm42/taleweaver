@@ -46,6 +46,10 @@ class EntityUpdateRequest(BaseModel):
     action_guards: Optional[dict[str, dict[str, Any]]] = None
     # Items: optional lower-case labels for scripts, editor filters, and shops.
     tags: Optional[list[str]] = None
+    # Items: optional single resource {label, max, current, cost_per_use, empty_message}.
+    resource: Optional[dict[str, Any]] = None
+    on_depleted_script: Optional[str] = None
+    on_depleted_text: Optional[str] = None
     # Exits: the target scene is known from the start.
     revealed: Optional[bool] = None
     # Exits: False makes it a solo passage (the companion stays behind).
@@ -294,6 +298,9 @@ class EntityCreateRequest(BaseModel):
     on_consume_text: Optional[str] = None
     action_guards: Optional[dict[str, dict[str, Any]]] = None
     tags: Optional[list[str]] = None
+    resource: Optional[dict[str, Any]] = None
+    on_depleted_script: Optional[str] = None
+    on_depleted_text: Optional[str] = None
 
 
 class QuestCreateRequest(BaseModel):

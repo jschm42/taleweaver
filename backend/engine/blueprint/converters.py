@@ -448,3 +448,53 @@ def action_guard(raw: str) -> dict[str, str]:
             continue
         raise ValueError(f"unknown action guard option '{opt}'")
     return {"action": action, "expression": expression, "fail_message": fail_message}
+
+
+def item_resource(raw: str) -> dict[str, Any]:
+    """``Charges: 3/5 | cost: 1 | empty: Out of charges.`` -> normalized resource dict."""
+    from backend.engine.rules.item_resources import normalize_item_resource
+
+    parts = [part.strip() for part in str(raw or "").split("|")]
+    head = parts[0] if parts else ""
+    if not head:
+        raise ValueError("resource requires a value such as '5' or 'Fuel: 3/5'")
+    label = "Charges"
+    amount_part = head
+    if ":" in head:
+        raw_label, _, amount_part = head.partition(":")
+        label = raw_label.strip() or "Charges"
+    amount_part = amount_part.strip()
+    if "/" in amount_part:
+        raw_cur, _, raw_max = amount_part.partition("/")
+        current = integer(raw_cur.strip())
+        max_val = integer(raw_max.strip())
+    else:
+        max_val = integer(amount_part)
+        current = max_val
+    cost_per_use = 1
+    empty_message = ""
+    for opt in parts[1:]:
+        if not opt:
+            continue
+        key, sep, value = opt.partition(":")
+        if not sep:
+            raise ValueError(f"unknown resource option '{opt}'")
+        k = key.strip().lower()
+        if k in ("cost", "cost_per_use"):
+            cost_per_use = integer(value.strip())
+        elif k in ("empty", "empty_message", "fail"):
+            empty_message = value.strip()
+        else:
+            raise ValueError(f"unknown resource option '{opt}'")
+    normalized = normalize_item_resource(
+        {
+            "label": label,
+            "max": max_val,
+            "current": current,
+            "cost_per_use": cost_per_use,
+            "empty_message": empty_message,
+        }
+    )
+    if normalized is None:
+        raise ValueError("resource max must be at least 1")
+    return normalized

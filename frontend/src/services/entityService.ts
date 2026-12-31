@@ -96,6 +96,9 @@ export interface EntityEditData {
   switch_initial_state?: string | null
   switch_transitions?: any[] | null
   action_guards?: Record<string, { expression: string; fail_message?: string }> | null
+  resource?: { label: string; max: number; current: number; cost_per_use: number; empty_message?: string } | null
+  on_depleted_script?: string | null
+  on_depleted_text?: string | null
   tags?: string[] | null
   effects?: Record<string, any> | null
   stat_modifier_strength?: number | null
@@ -267,6 +270,11 @@ export interface EntityCreateData {
   reveal_guard_expression?: string
   on_interact_script?: string
   on_interact_text?: string
+  action_guards?: Record<string, { expression: string; fail_message?: string }> | null
+  resource?: { label: string; max: number; current: number; cost_per_use: number; empty_message?: string } | null
+  on_depleted_script?: string | null
+  on_depleted_text?: string | null
+  tags?: string[] | null
 }
 
 export interface QuestCreateData {

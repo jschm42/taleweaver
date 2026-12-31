@@ -5,6 +5,7 @@
 import type { InventoryItem } from '@/types'
 import { getItemIcon, getTypeColor, getImageUrl } from '@/utils/game_icons'
 import { isInteractable, isReadableItem, useBrokenImages } from './sheetItems'
+import { formatResourceShort, isResourceEmpty } from './itemResource'
 
 const SLOT_COUNT = 24
 
@@ -74,6 +75,14 @@ const itemAt = (idx: number): any => props.items[idx - 1]
             v-else
             :class="['ra text-2xl sm:text-3xl transition-transform group-hover:scale-110', getItemIcon(itemAt(idx).item_type), getTypeColor(itemAt(idx).item_type)]"
           ></i>
+
+          <div
+            v-if="formatResourceShort(itemAt(idx))"
+            class="absolute bottom-1 left-1 z-20 px-1 rounded text-[8px] sm:text-[9px] font-mono font-bold leading-tight border"
+            :class="isResourceEmpty(itemAt(idx)) ? 'bg-rose-950/90 text-rose-300 border-rose-500/60' : 'bg-black/80 text-amber-200 border-amber-500/40'"
+          >
+            {{ formatResourceShort(itemAt(idx)) }}
+          </div>
 
           <div v-if="props.isDebug" class="absolute bottom-1 right-1 px-1 bg-black/75 rounded text-[7px] font-mono text-amber-300 opacity-70">
             {{ itemAt(idx).id || itemAt(idx).key }}

@@ -8,6 +8,7 @@ import type { InventoryItem } from '@/types'
 import type { EquipmentSheet } from './types'
 import { getItemIcon, getTypeColor, getImageUrl } from '@/utils/game_icons'
 import { useBrokenImages } from './sheetItems'
+import { formatResourceFull, formatResourceShort, isResourceEmpty } from './itemResource'
 import { slotNameFits } from '@/utils/equipmentSlots'
 
 const props = defineProps<{
@@ -189,7 +190,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div
-            class="tw-card w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 border-2 flex items-center justify-center overflow-hidden transition-all shadow-xl cursor-pointer"
+            class="tw-card relative w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 border-2 flex items-center justify-center overflow-hidden transition-all shadow-xl cursor-pointer"
             :class="equipment[slot] ? 'tw-dialog-slot-filled scale-105 z-10' : 'opacity-70 hover:opacity-100 hover:border-amber-400/60'"
             @click="selectedSlot = slot"
             @contextmenu.prevent="contextSlot(slot, $event)"
@@ -203,6 +204,13 @@ onBeforeUnmount(() => {
                 />
               </div>
               <i v-else :class="['ra text-base sm:text-xl', getItemIcon(equipment[slot]!.item_type), getTypeColor(equipment[slot]!.item_type)]"></i>
+              <span
+                v-if="formatResourceShort(equipment[slot]!)"
+                class="absolute bottom-0.5 left-0.5 px-1 rounded text-[8px] font-mono font-bold leading-tight border"
+                :class="isResourceEmpty(equipment[slot]!) ? 'bg-rose-950/90 text-rose-300 border-rose-500/60' : 'bg-black/80 text-amber-200 border-amber-500/40'"
+              >
+                {{ formatResourceShort(equipment[slot]!) }}
+              </span>
             </template>
 
             <i v-else :class="['ra text-sm sm:text-base tw-muted opacity-50 group-hover/slot:opacity-80 transition-opacity', slotInfo.icon]"></i>
@@ -274,6 +282,13 @@ onBeforeUnmount(() => {
                 <div class="text-xs font-bold text-white truncate">{{ equipment[selectedSlot]!.name }}</div>
                 <div class="flex flex-wrap gap-1 mt-1">
                   <span
+                    v-if="formatResourceFull(equipment[selectedSlot]!)"
+                    class="text-[9px] px-1.5 py-0.5 rounded border font-mono"
+                    :class="isResourceEmpty(equipment[selectedSlot]!) ? 'bg-rose-950/60 border-rose-500/50 text-rose-300' : 'bg-black/40 border-amber-500/40 text-amber-200'"
+                  >
+                    {{ formatResourceFull(equipment[selectedSlot]!) }}
+                  </span>
+                  <span
                     v-for="badge in getItemStatsBadges(equipment[selectedSlot]!)"
                     :key="badge"
                     class="text-[9px] px-1.5 py-0.5 rounded bg-black/40 border border-white/10 text-amber-300 font-mono"
@@ -325,6 +340,13 @@ onBeforeUnmount(() => {
                     {{ item.name }}
                   </div>
                   <div class="flex flex-wrap gap-1 mt-0.5">
+                    <span
+                      v-if="formatResourceFull(item)"
+                      class="text-[9px] px-1.5 py-0.5 rounded border font-mono"
+                      :class="isResourceEmpty(item) ? 'bg-rose-950/60 border-rose-500/50 text-rose-300' : 'bg-black/40 border-amber-500/40 text-amber-200'"
+                    >
+                      {{ formatResourceFull(item) }}
+                    </span>
                     <span
                       v-for="badge in getItemStatsBadges(item)"
                       :key="badge"

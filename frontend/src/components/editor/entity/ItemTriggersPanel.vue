@@ -122,5 +122,20 @@ const showsPickupMode = computed(
         min-height="120px"
       />
     </UiSection>
+
+    <UiSection
+      v-if="ef.resourceEnabled"
+      title="Resource depletion"
+      description="Runs once when the item resource drops to 0 (from above 0)."
+    >
+      <TriggerScriptField
+        v-model:script="ef.localForm.on_depleted_script"
+        v-model:text="ef.localForm.on_depleted_text"
+        label="On depleted"
+        help="Runs when charges, ammo, fuel, or durability reach 0."
+        context="on_depleted"
+        min-height="120px"
+      />
+    </UiSection>
   </div>
 </template>
