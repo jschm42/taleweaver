@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from backend.engine.turn.guardrails.action_guards import ActionGuardMixin
 from backend.engine.turn.guardrails.base import GuardrailBase
 from backend.engine.turn.guardrails.containers import ContainerGuardMixin
 from backend.engine.turn.guardrails.crafting import CraftingGuardMixin
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
 
 
 class TurnGuardrailsManager(
+    ActionGuardMixin,
     InspectGuardMixin,
     ContainerGuardMixin,
     ExitGuardMixin,

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from backend.engine.interaction.action_guard_flow import split_guarded_items
 from backend.engine.scripting.item_transfer import ref_id
 
 PUT_USAGE = "Usage: /container_put_items <container> | <item>[, <item> ...]"
@@ -67,6 +68,17 @@ def _capacity_error(container: Any, contents: list[Any], picked_count: int) -> s
     return None
 
 
+async def _resolve_open_container(handler: Any, container_hint: str) -> tuple[Any, str | None]:
+    container, inventory_container, _idx = await handler._resolve_container_target(container_hint)
+    if container is None:
+        reason = "Items can only be put into containers that stand in the scene."
+        missing = f"No container named '{container_hint}' was found."
+        return None, reason if inventory_container else missing
+    if handler._is_container_locked(container, None):
+        return None, f"{container.name} is locked."
+    return container, None
+
+
 async def put_items_into_container(handler: Any, args: str) -> list[tuple[str, str]]:
     """Stores inventory items in a scene container; returns (role, text) events to stream."""
     container_hint, _, item_part = (part.strip() for part in args.partition("|"))
@@ -74,17 +86,17 @@ async def put_items_into_container(handler: Any, args: str) -> list[tuple[str, s
     if not container_hint or not refs:
         return [("system", PUT_USAGE)]
 
-    container, inventory_container, _idx = await handler._resolve_container_target(container_hint)
+    container, err = await _resolve_open_container(handler, container_hint)
     if container is None:
-        reason = "Items can only be put into containers that stand in the scene."
-        missing = f"No container named '{container_hint}' was found."
-        return [("system", reason if inventory_container else missing)]
-    if handler._is_container_locked(container, None):
-        return [("system", f"{container.name} is locked.")]
+        return [("system", err or f"No container named '{container_hint}' was found.")]
 
     picked, missing = pick_items(list(handler.avatar.inventory or []), refs, str(container.id))
     if not picked:
         return [("system", f"You don't carry {', '.join(missing)}.")]
+
+    picked, guard_refusals = await split_guarded_items(handler.manager, picked, "transfer")
+    if not picked:
+        return [await _say(handler, "system", msg) for msg in guard_refusals]
 
     contents = await handler._get_container_inventory(container, None)
     cap_err = _capacity_error(container, contents, len(picked))
@@ -94,6 +106,8 @@ async def put_items_into_container(handler: Any, args: str) -> list[tuple[str, s
     await _store(handler, container, picked)
     names = ", ".join(str(e.get("name") or ref_id(e)) if isinstance(e, dict) else e for e in picked)
     events = [await _say(handler, "system", f"You put {names} into {container.name}.")]
+    for msg in guard_refusals:
+        events.append(await _say(handler, "system", msg))
     if missing:
         events.append(await _say(handler, "system", f"You don't carry {', '.join(missing)}."))
     return [*events, *await _run_trigger(handler, container, picked)]

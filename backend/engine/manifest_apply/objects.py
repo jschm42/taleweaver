@@ -20,6 +20,7 @@ from backend.engine.manifest_apply.visuals import (
     uses_advanced_model,
 )
 from backend.engine.media.image_prompt_context import build_object_image_prompt, clean_appearance
+from backend.engine.rules.action_guards import ACTION_GUARDS_KEY, normalize_action_guards
 from backend.engine.rules.status_effects import (
     CONSUMABLE_STATUS_FIELDS,
     extract_consumable_status_fields,
@@ -264,6 +265,50 @@ _TYPE_METADATA: dict[str, Callable[[dict[str, Any], dict[str, Any]], None]] = {
 }
 
 
+_SWITCH_METADATA_KEYS = (
+    "switch",
+    "switch_states",
+    "switch_state_labels",
+    "switch_initial_state",
+    "switch_disabled_states",
+    "switch_status_text",
+    "switch_transitions",
+    "switch_outcomes",
+    "on_success_script",
+    "on_failure_script",
+)
+
+
+def _apply_optional_switch_metadata(
+    item_type: str, obj: dict[str, Any], metadata: dict[str, Any]
+) -> None:
+    if item_type == "CONSTRUCTABLE":
+        for key in _SWITCH_METADATA_KEYS:
+            metadata.pop(key, None)
+        return
+    if item_type in {"SWITCH", "CONTAINER_SWITCH"}:
+        return
+    raw_states = obj.get("switch_states")
+    if isinstance(raw_states, list) and any(str(s or "").strip() for s in raw_states):
+        _build_switch_block(obj, metadata)
+
+
+def _apply_action_guards_metadata(
+    item_type: str, obj: dict[str, Any], metadata: dict[str, Any]
+) -> None:
+    if item_type == "CONSTRUCTABLE":
+        metadata.pop(ACTION_GUARDS_KEY, None)
+        return
+    raw_guards = obj.get(ACTION_GUARDS_KEY)
+    if raw_guards is None:
+        raw_guards = metadata.get(ACTION_GUARDS_KEY)
+    guards = normalize_action_guards(raw_guards)
+    if guards:
+        metadata[ACTION_GUARDS_KEY] = guards
+    else:
+        metadata.pop(ACTION_GUARDS_KEY, None)
+
+
 def object_metadata(obj: dict[str, Any], numbers: dict[str, Optional[int]]) -> dict[str, Any]:
     metadata = dict(obj.get("metadata_json") or {})
     _merge_fields(obj, metadata, _BASE_SCRIPT_FIELDS)
@@ -277,25 +322,9 @@ def object_metadata(obj: dict[str, Any], numbers: dict[str, Optional[int]]) -> d
     elif obj.get("locked") is not None or metadata.get("locked") is not None:
         raw_locked = obj.get("locked") if obj.get("locked") is not None else metadata.get("locked")
         metadata["locked"] = bool(raw_locked)
-    if item_type == "CONSTRUCTABLE":
-        for key in (
-            "switch",
-            "switch_states",
-            "switch_state_labels",
-            "switch_initial_state",
-            "switch_disabled_states",
-            "switch_status_text",
-            "switch_transitions",
-            "switch_outcomes",
-            "on_success_script",
-            "on_failure_script",
-        ):
-            metadata.pop(key, None)
-    elif item_type not in {"SWITCH", "CONTAINER_SWITCH"}:
-        raw_states = obj.get("switch_states")
-        if isinstance(raw_states, list) and any(str(s or "").strip() for s in raw_states):
-            _build_switch_block(obj, metadata)
+    _apply_optional_switch_metadata(item_type, obj, metadata)
     _quest_item_metadata(obj, metadata)
+    _apply_action_guards_metadata(item_type, obj, metadata)
     if checks := normalize_checks(obj.get("checks") or metadata.get("checks")):
         metadata["checks"] = checks
     return metadata

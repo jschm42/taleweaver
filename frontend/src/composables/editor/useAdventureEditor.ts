@@ -138,6 +138,7 @@ function emptyEditForm() {
     switch_initial_state: '',
     switch_disabled_states: [] as string[],
     switch_transitions_json: '[]',
+    action_guards: {} as Record<string, { expression: string; fail_message: string }>,
     on_success_script: '',
     on_failure_script: '',
     effects_hp: 0,
@@ -324,6 +325,7 @@ function openCreateNpc(targetSceneId?: string) {
     switch_initial_state: 'OFF',
     switch_disabled_states: [],
     switch_transitions_json: JSON.stringify([], null, 2),
+    action_guards: {},
     on_success_script: '',
     on_failure_script: '',
     effects_hp: 0,
@@ -413,6 +415,7 @@ function handleItemTypeSelected(itemType: string, isFixed = false, preselectedSl
     switch_state_labels: {},
     switch_initial_state: '',
     switch_transitions_json: '[]',
+    action_guards: {} as Record<string, { expression: string; fail_message: string }>,
     on_success_script: '',
     on_failure_script: '',
     effects_hp: 0,
@@ -1208,6 +1211,7 @@ function loadEntityEditor(type: string, id: string, currentName: string, current
       : [],
     switch_status_text: String(selectedObject?.switch_status_text ?? metadata?.switch?.status_text ?? ''),
     switch_transitions_json: JSON.stringify(selectedObject?.switch_transitions || metadata?.switch?.transitions || metadata?.switch_transitions || [], null, 2),
+    action_guards: { ...(selectedObject?.action_guards || metadata?.action_guards || {}) },
     on_success_script: selectedObject?.on_success_script || metadata?.switch?.on_success_script || metadata?.on_success_script || '',
     on_failure_script: selectedObject?.on_failure_script || metadata?.switch?.on_failure_script || metadata?.on_failure_script || '',
     effects_hp: selectedObject?.effects?.hp || metadata?.effects?.hp || 0,
@@ -1534,6 +1538,9 @@ async function saveEntityText(data: any) {
             effects: data.effects || {},
           }
         }
+        if (itemType !== 'CONSTRUCTABLE' && data.action_guards && Object.keys(data.action_guards).length > 0) {
+          createPayload.action_guards = data.action_guards
+        }
         await entityService.createEntity(props.adventureId, createPayload)
       }
 
@@ -1645,6 +1652,7 @@ async function saveEntityText(data: any) {
       switch_disabled_states: editEntityContext.value.type === 'object' ? data.switch_disabled_states : undefined,
       switch_status_text: editEntityContext.value.type === 'object' ? data.switch_status_text : undefined,
       switch_transitions: editEntityContext.value.type === 'object' ? data.switch_transitions : undefined,
+      action_guards: editEntityContext.value.type === 'object' ? (data.action_guards || {}) : undefined,
       on_success_script: editEntityContext.value.type === 'object' ? data.on_success_script : undefined,
       on_failure_script: editEntityContext.value.type === 'object' ? data.on_failure_script : undefined,
       effects: editEntityContext.value.type === 'object' ? data.effects : undefined,

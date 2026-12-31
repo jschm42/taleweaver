@@ -1132,6 +1132,15 @@ class GameTurnManager:
             # /inspect and /search name their target: the visibility guard needs no LLM call.
             if user_msg.lower().startswith(("/inspect", "/search")):
                 guard_msg = user_msg
+            if user_msg.lower().startswith(("/equip ", "/unequip ")):
+                from backend.engine.interaction.action_guard_flow import check_equip_slash_guards
+
+                guard_error = await check_equip_slash_guards(self, user_msg)
+                if guard_error is not None:
+                    await self._save_chat_message("system", guard_error)
+                    yield f"event: system\ndata: {json.dumps({'role': 'system', 'content': guard_error})}\n\n"
+                    yield f"event: final\ndata: {json.dumps({'content': guard_error, 'messages': [guard_error]})}\n\n"
+                    return
             response = CommandParser.parse_command(
                 self.avatar,
                 user_msg,

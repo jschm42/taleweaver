@@ -42,6 +42,8 @@ class EntityUpdateRequest(BaseModel):
     locked: Optional[bool] = None
     # Items: a quest item can never be given to NPCs or taken away by the Game Master.
     quest_item: Optional[bool] = None
+    # Items: optional pre-action condition guards {action: {expression, fail_message}}.
+    action_guards: Optional[dict[str, dict[str, Any]]] = None
     # Exits: the target scene is known from the start.
     revealed: Optional[bool] = None
     # Exits: False makes it a solo passage (the companion stays behind).
@@ -288,6 +290,7 @@ class EntityCreateRequest(BaseModel):
     cure_tags: Optional[list[str]] = None
     on_consume_script: Optional[str] = None
     on_consume_text: Optional[str] = None
+    action_guards: Optional[dict[str, dict[str, Any]]] = None
 
 
 class QuestCreateRequest(BaseModel):

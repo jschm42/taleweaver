@@ -27,6 +27,7 @@ from typing import Any, Optional
 from sqlalchemy import func, select
 from sqlalchemy.orm.attributes import flag_modified
 
+from backend.engine.interaction.action_guard_flow import split_guarded_items
 from backend.engine.interaction.container_put import pick_items, split_item_refs
 from backend.engine.rules.quest_items import quest_item_refusal, split_quest_items
 from backend.engine.scripting.dialog import pending_dialog
@@ -156,11 +157,15 @@ async def _try_recruit_with_gift(
 async def _giftable_items(
     manager: Any, refs: list[str], npc_id: str
 ) -> tuple[list[Any], list[str], str]:
-    """(carried items to hand over, refs not carried, refusal line for kept quest items)."""
+    """(carried items to hand over, refs not carried, refusal line for kept/guarded items)."""
     picked, missing = pick_items(list(manager.avatar.inventory or []), refs, npc_id)
     picked, kept = await split_quest_items(manager.db, manager.state.session_id, picked)
-    refusal = quest_item_refusal([_item_label(e) for e in kept]) if kept else ""
-    return picked, missing, refusal
+    refusals: list[str] = []
+    if kept:
+        refusals.append(quest_item_refusal([_item_label(e) for e in kept]))
+    picked, guard_refusals = await split_guarded_items(manager, picked, "transfer")
+    refusals.extend(guard_refusals)
+    return picked, missing, " ".join(refusals)
 
 
 async def hand_over_and_trigger(

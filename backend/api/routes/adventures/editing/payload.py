@@ -30,6 +30,7 @@ from backend.engine.characters.storage import protagonist_block
 from backend.engine.conversations.npc_fields import conversation_fields
 from backend.engine.interaction.location_context import normalize_npc_type
 from backend.engine.media.media_engine import MediaEngine
+from backend.engine.rules.action_guards import action_guards_of
 from backend.engine.rules.npc_memory import memory_slots
 from backend.engine.rules.npc_routines import routine_fields
 from backend.engine.rules.scene_image_variants import map_variants
@@ -184,6 +185,7 @@ def _object_extras(entity: WorldEntity) -> dict[str, Any]:
         },
         "locked": locked,
         "quest_item": metadata_json.get("quest_item") is True,
+        "action_guards": action_guards_of(entity),
         "min_items": metadata_json.get("min_items"),
         "max_items": metadata_json.get("max_items"),
         **_switch_fields(metadata_json),

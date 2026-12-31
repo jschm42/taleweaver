@@ -80,6 +80,12 @@ async def run_guardrail_chain(
         for message in messages:
             await manager._save_chat_message("system", message)
             yield sse_system(message)
+        if method_name == "_enforce_no_dynamic_item_generation":
+            guard_msgs = await manager.guardrails._enforce_item_action_guards(game_event)
+            rule_violations.extend(guard_msgs)
+            for msg in guard_msgs:
+                await manager._save_chat_message("system", msg)
+                yield sse_system(msg)
 
     await manager.store_held_messages()
     await manager._enforce_quest_and_award_guardrails(game_event)

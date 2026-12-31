@@ -15,6 +15,23 @@ from backend.engine.world.switch_schemas import (
 from backend.engine.world.world_check_schema import AuthoredCheckSchema
 
 
+class ActionGuardSchema(WorldBaseSchema):
+    action: Literal["equip", "unequip", "use", "pickup", "drop", "transfer"] = Field(
+        ...,
+        description="Item action guarded by the expression.",
+    )
+    expression: str = Field(
+        ...,
+        description="Python boolean expression evaluated with tw before the action runs.",
+    )
+    fail_message: str = Field(
+        default="",
+        description="Optional message shown to the player when the guard blocks the action.",
+    )
+
+    model_config = {"extra": "forbid"}
+
+
 class WorldObjectSchema(WorldBaseSchema):
     id: str = Field(..., description="Unique slug for the object, e.g., GOLDEN_KEY")
     name: str = Field(..., description="Human-readable name")
@@ -332,6 +349,10 @@ class WorldObjectSchema(WorldBaseSchema):
     on_craft_failure_text: Optional[str] = Field(
         default="",
         description="Only for CONSTRUCTABLE recipes: optional text shown instead of the default message when the craft guard blocks. Use empty string for none.",
+    )
+    action_guards: list[ActionGuardSchema] = Field(
+        default_factory=list,
+        description="Optional pre-action guards (for any non-CONSTRUCTABLE item) that allow or block equip, unequip, use, pickup, drop or transfer.",
     )
 
     model_config = {"extra": "forbid"}

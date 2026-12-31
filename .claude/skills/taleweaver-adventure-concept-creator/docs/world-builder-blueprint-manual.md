@@ -323,6 +323,22 @@ states: UNLIT=Unlit, LIT=Lit
 initial: UNLIT
 ```
 
+### Guarding item actions by condition
+
+Any non-`CONSTRUCTABLE` item can block `equip`, `unequip`, `use`, `pickup`, `drop` or `transfer` until a sandboxed Python condition holds (in the editor, open **Advanced properties → Action guards**). Scripts always bypass action guards.
+
+```text
+[Item: IRON_HANDCUFFS] Iron Handcuffs
+type: WEARABLE
+in: CELL
+slots: Hands
+states: LOCKED=Locked, UNLOCKED=Unlocked
+initial: LOCKED
+transition: LOCKED -> UNLOCKED | item: SHACKLE_KEY | fail: The cuffs are locked tight.
+action_guard: unequip | tw.switches.get('IRON_HANDCUFFS') == 'UNLOCKED' | fail: You cannot slip the locked handcuffs off.
+action_guard: drop | not tw.player.has_equipped('IRON_HANDCUFFS') | fail: Unlock and remove the handcuffs first.
+```
+
 ### A hidden item revealed by searching
 
 ```text

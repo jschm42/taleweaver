@@ -415,3 +415,36 @@ def dynamic_entity_types(raw: str) -> list[str]:
                 f"unknown allowed entity type '{item}' (expected {', '.join(_DYNAMIC_ENTITY_TYPES)})"
             )
     return list(dict.fromkeys(items))
+
+
+def action_guard(raw: str) -> dict[str, str]:
+    """``unequip | tw.switches.get('HANDCUFFS') == 'UNLOCKED' | fail: Locked tight.``."""
+    from backend.engine.rules.action_guards import normalize_action_name
+    from backend.engine.scripting.sandbox import SafeAstInterpreter
+
+    parts = [part.strip() for part in raw.split("|")]
+    if len(parts) < 2 or not parts[0] or not parts[1]:
+        raise ValueError(
+            "expected 'action | expression [| fail: message]', "
+            "e.g. 'unequip | tw.vars.get(\"unlocked\") | fail: Locked!'"
+        )
+    action = normalize_action_name(parts[0])
+    if action is None:
+        raise ValueError(
+            f"unknown action guard target '{parts[0]}' "
+            "(use equip, unequip, use, pickup, drop or transfer)"
+        )
+    expression = parts[1]
+    errors = SafeAstInterpreter.check_expression_syntax(expression)
+    if errors:
+        raise ValueError(f"invalid guard expression '{expression}': {errors[0]}")
+    fail_message = ""
+    for opt in parts[2:]:
+        if not opt:
+            continue
+        key, sep, value = opt.partition(":")
+        if sep and key.strip().lower() in ("fail", "message", "fail_message"):
+            fail_message = value.strip()
+            continue
+        raise ValueError(f"unknown action guard option '{opt}'")
+    return {"action": action, "expression": expression, "fail_message": fail_message}

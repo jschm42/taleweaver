@@ -186,6 +186,9 @@ FIX_PATCH_FIELD_RULES = """- Allowed `target_type` values: scene, object, npc, e
       other item it is take-locked (visible, cannot be picked up until unlocked by a script)
     - object `quest_item` (true/false, every item type except CONSTRUCTABLE): the story needs
       it, so the player can never give it to an NPC and the Game Master cannot take it away
+    - object `action_guards` (dict `{action: {expression, fail_message}}`, every item type except
+      CONSTRUCTABLE): action in equip/unequip/use/pickup/drop/transfer; expression must be true
+      before the action runs (scripts bypass guards)
     - object (READABLE only): text_log_content, text_log_format, on_read_script, on_read_text
     - object (WEAPON/WEARABLE only): on_equip_script, on_equip_text, on_unequip_script,
       on_unequip_text

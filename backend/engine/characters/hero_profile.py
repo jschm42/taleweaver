@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from backend.engine.characters.sheet import ATTRIBUTES
+from backend.engine.rules.item_logic import normalize_equipment_keys
 
 _PROFILE_FIELDS = ("role", "description", "goal", "character", "appearance")
 
@@ -33,6 +34,7 @@ def script_avatar_data(avatar: Any) -> dict[str, Any]:
         "max_stamina": getattr(avatar, "max_stamina", 0) or 0,
         "xp": getattr(avatar, "exp", 0) or 0,
         "inventory": list(getattr(avatar, "inventory", None) or []),
+        "equipment": normalize_equipment_keys(getattr(avatar, "equipment", None) or {}),
         "status_effects": list(getattr(avatar, "status_effects", None) or []),
         "tags": [str(tag) for tag in (stats.get("tags") or [])],
         "talents": _talents(stats),

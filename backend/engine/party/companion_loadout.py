@@ -15,6 +15,7 @@ from typing import Any
 
 from sqlalchemy.orm.attributes import flag_modified
 
+from backend.engine.interaction.action_guard_flow import check_item_action_guard
 from backend.engine.party.companion_inventory import reachable_companion
 from backend.engine.party.equipment import (
     can_wear_equipment,
@@ -64,6 +65,44 @@ async def _equipping_companion(manager: Any) -> tuple[Any, str]:
     return row, ""
 
 
+def _resolve_equip_choice(
+    row: Any,
+    states: dict[str, Any],
+    items: list[dict[str, Any]],
+    item_ref: str,
+    slot_ref: str,
+) -> tuple[dict[str, Any] | None, str, str | None]:
+    item = _match(items, item_ref)
+    if item is None:
+        return None, "", f"{row.name} doesn't carry {item_ref.strip()}."
+    if not is_equippable(item):
+        return None, "", f"{item['name']} cannot be equipped."
+    slot = choose_slot(item, slot_ref.strip(), read_equipment(states, row.id))
+    if not slot:
+        return None, "", f"Unknown slot '{slot_ref.strip()}'."
+    return item, slot, None
+
+
+async def _check_companion_equip_guards(
+    manager: Any,
+    states: dict[str, Any],
+    row_id: Any,
+    items: list[dict[str, Any]],
+    item: dict[str, Any],
+    slot: str,
+) -> str | None:
+    existing_id = read_equipment(states, row_id).get(slot)
+    if existing_id:
+        old_item = _match(items, existing_id) or {"id": existing_id, "name": existing_id}
+        ok, reason = await check_item_action_guard(manager, old_item, "unequip")
+        if not ok:
+            return reason or f"{old_item['name']} cannot be unequipped right now."
+    ok, reason = await check_item_action_guard(manager, item, "equip")
+    if not ok:
+        return reason or f"{item['name']} cannot be equipped right now."
+    return None
+
+
 async def equip_companion(manager: Any, args: str) -> Events:
     item_ref, _, slot_ref = (args or "").partition("|")
     if not item_ref.strip():
@@ -73,14 +112,12 @@ async def equip_companion(manager: Any, args: str) -> Events:
         return [("system", refusal)]
     states = dict(manager.state.entity_states or {})
     items = await held_items(manager.db, manager.state.session_id, held_entries(states, row), {})
-    item = _match(items, item_ref)
+    item, slot, choice_err = _resolve_equip_choice(row, states, items, item_ref, slot_ref)
     if item is None:
-        return [("system", f"{row.name} doesn't carry {item_ref.strip()}.")]
-    if not is_equippable(item):
-        return [("system", f"{item['name']} cannot be equipped.")]
-    slot = choose_slot(item, slot_ref.strip(), read_equipment(states, row.id))
-    if not slot:
-        return [("system", f"Unknown slot '{slot_ref.strip()}'.")]
+        return [("system", choice_err or "Cannot equip that item.")]
+    guard_err = await _check_companion_equip_guards(manager, states, row.id, items, item, slot)
+    if guard_err:
+        return [("system", guard_err)]
     equip_item(states, row.id, str(item["id"]), slot)
     _store_states(manager, states)
     return await _say(manager, f"{row.name} equips {item['name']} ({slot}).")
@@ -94,6 +131,14 @@ async def unequip_companion(manager: Any, args: str) -> Events:
     if row is None:
         return [("system", refusal or "You have no companion.")]
     states = dict(manager.state.entity_states or {})
+    existing_id = read_equipment(states, row.id).get(slot)
+    if not existing_id:
+        return [("system", f"{row.name} has nothing equipped in {slot}.")]
+    ok, reason = await check_item_action_guard(
+        manager, {"id": existing_id, "name": existing_id}, "unequip"
+    )
+    if not ok:
+        return [("system", reason or f"{existing_id} cannot be unequipped right now.")]
     item_id = unequip_slot(states, row.id, slot)
     if not item_id:
         return [("system", f"{row.name} has nothing equipped in {slot}.")]

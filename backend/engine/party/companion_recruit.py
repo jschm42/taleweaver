@@ -22,6 +22,7 @@ from typing import Any, Optional
 
 from sqlalchemy.orm.attributes import flag_modified
 
+from backend.engine.interaction.action_guard_flow import check_item_action_guard
 from backend.engine.interaction.container_put import pick_items
 from backend.engine.interaction.npc_give import GiveOutcome
 from backend.engine.party.companion_config import (
@@ -68,6 +69,11 @@ def _offered_entry(manager: Any, item_ref: str, npc_id: str) -> Optional[Any]:
 
 async def recruit_with_item(manager: Any, npc: WorldEntity, item_id: str) -> GiveOutcome:
     """Recruits ``npc`` directly with ``item_id`` (e.g. from ``/give`` or Pass 1 handover)."""
+    offered = _offered_entry(manager, item_id, str(npc.id))
+    if offered is not None:
+        ok, reason = await check_item_action_guard(manager, offered, "transfer")
+        if not ok:
+            return GiveOutcome([await _say(manager, reason or "Item cannot be given.")])
     return await _success(manager, npc, item_id)
 
 
@@ -85,19 +91,28 @@ def matching_recruit_item_id(
     return config.recruit_item_id if any(str(i).upper() == wanted for i in item_ids) else None
 
 
-async def recruit_companion_command(manager: Any, args: str) -> GiveOutcome:
-    """Runs ``/recruit``; returns the events and, after a plain success, the reaction prompt."""
-    npc_hint, _, item_ref = (part.strip() for part in (args or "").partition("|"))
+async def _resolve_recruit_target(
+    manager: Any, npc_hint: str
+) -> tuple[WorldEntity | None, Optional[CompanionConfig], bool, str]:
     if not npc_hint:
-        return GiveOutcome([("system", RECRUIT_USAGE)])
+        return None, None, False, RECRUIT_USAGE
     npc = await manager._find_scene_npc_by_hint(npc_hint)
     if npc is None:
-        return GiveOutcome([("system", f"There is nobody called '{npc_hint}' here.")])
+        return None, None, False, f"There is nobody called '{npc_hint}' here."
     config = companion_config(npc.metadata_json)
     returning = is_returning(manager.state.entity_states, str(npc.id))
     refusal = _refusal(manager, npc, config, returning)
     if refusal:
-        return GiveOutcome([("system", refusal)])
+        return None, None, False, refusal
+    return npc, config, returning, ""
+
+
+async def recruit_companion_command(manager: Any, args: str) -> GiveOutcome:
+    """Runs ``/recruit``; returns the events and, after a plain success, the reaction prompt."""
+    npc_hint, _, item_ref = (part.strip() for part in (args or "").partition("|"))
+    npc, config, returning, err = await _resolve_recruit_target(manager, npc_hint)
+    if npc is None or config is None:
+        return GiveOutcome([("system", err)])
     if returning:
         return await _rejoin(manager, npc)
 
@@ -105,6 +120,10 @@ async def recruit_companion_command(manager: Any, args: str) -> GiveOutcome:
     offered_id = ref_id(offered) if offered is not None else ""
     if config.recruit_mode == RECRUIT_ITEM and offered_id != config.recruit_item_id:
         return GiveOutcome(await _failure(manager, npc, offered_id or item_ref))
+    if config.recruit_mode == RECRUIT_ITEM and offered is not None:
+        ok, reason = await check_item_action_guard(manager, offered, "transfer")
+        if not ok:
+            return GiveOutcome([await _say(manager, reason or "Item cannot be given.")])
     return await _success(manager, npc, offered_id if config.recruit_mode == RECRUIT_ITEM else "")
 
 

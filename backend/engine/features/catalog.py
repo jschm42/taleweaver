@@ -15,6 +15,7 @@ from backend.engine.conversations.settings import (
     normalize_conversation_settings,
 )
 from backend.engine.cutscenes.library import normalize_cutscenes
+from backend.engine.rules.action_guards import has_action_guards
 from backend.engine.rules.exit_access import normalize_access
 from backend.engine.rules.npc_memory import MEMORY_SLOTS_KEY, memory_slots
 from backend.engine.rules.npc_routines import ROUTINE_KEY, normalize_routine
@@ -33,6 +34,7 @@ class FeatureContent:
     scenes: Iterable[Data]
     npcs: Iterable[Data]
     exits: Iterable[Data] = ()
+    objects: Iterable[Data] = ()
 
 
 @dataclass(frozen=True)
@@ -109,6 +111,10 @@ def _rolls_checks(content: FeatureContent) -> bool:
     return content.adventure.get("rule_enforcement_mode") != "chat"
 
 
+def _has_action_guards(content: FeatureContent) -> bool:
+    return any(has_action_guards(obj) for obj in content.objects)
+
+
 FEATURE_MODULES: tuple[FeatureModule, ...] = (
     FeatureModule(
         "checks",
@@ -180,6 +186,12 @@ FEATURE_MODULES: tuple[FeatureModule, ...] = (
         "Clock & time",
         "Game clock, time-based rules and time overrides.",
         _has_clock,
+    ),
+    FeatureModule(
+        "item_action_guards",
+        "Item action guards",
+        "Conditions that allow or block equipping, unequipping, using, picking up, dropping or transferring an item.",
+        _has_action_guards,
     ),
 )
 
