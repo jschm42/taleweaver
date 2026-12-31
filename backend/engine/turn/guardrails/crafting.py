@@ -22,6 +22,7 @@ from backend.engine.rules.crafting_recipes import (
     recipe_kept,
     recipe_results,
 )
+from backend.engine.rules.item_payload import entity_to_item_dict
 from backend.engine.rules.rule_engine import GameEvent, InventoryItem
 from backend.engine.turn.guardrails.base import item_id_upper
 from backend.models.world_entity import WorldEntity
@@ -177,15 +178,15 @@ class CraftingGuardMixin:
         event.new_inventory_items = event.new_inventory_items or []
         if any(i.id == res.id for i in event.new_inventory_items):
             return
-        event.new_inventory_items.append(
-            InventoryItem(
-                id=res.id,
-                name=res.name or "Unknown Item",
-                description=res.description,
-                item_type=res.item_type,
-                image_url=res.image_url,
-            )
+        crafted = InventoryItem(
+            id=res.id,
+            name=res.name or "Unknown Item",
+            description=res.description,
+            item_type=res.item_type,
+            image_url=res.image_url,
         )
+        crafted.bind_known_entry(entity_to_item_dict(res))
+        event.new_inventory_items.append(crafted)
 
     async def _craft(
         self, event: GameEvent, recipe: WorldEntity, needed: set[str], cs: CraftingState
