@@ -408,6 +408,8 @@ Inspects and modifies the avatar's state:
 - `tw.player.xp` *(int)*: The protagonist's experience points, including changes made earlier in the same script.
 - `tw.player.add_xp(amount: int)` (also `modify_xp(delta)`): Gives the protagonist `amount` XP; a negative amount takes XP away (never below 0). The player sees `You gain 25 XP (Script).`
 - `tw.player.has_item(item_id: str) -> bool` (alias `tw.player.has(item_id)`): Returns `True` if `item_id` is in the inventory (case-insensitive).
+- `tw.player.items_with_tag(tag: str) -> list[dict]`: Carried items matching `tag` (case- and space-normalized; falls back to world object metadata when the inventory entry has none).
+- `tw.player.has_item_with_tag(tag: str) -> bool`: Returns `True` when the protagonist carries at least one item matching `tag`.
 - `tw.player.take_item(item_id: str) -> bool`: Moves an existing world item into the inventory, wherever it is (scene, container, NPC inventory). The entry keeps the item's world data (name, description, image, effects). Returns `False` for an unknown ID.
 - `tw.player.drop_item(item_id: str, scene_id: str = None) -> bool`: Drops a carried item into a scene (default: the protagonist's scene).
 - `tw.player.transfer_item(item_id: str, target_id: str) -> bool`: Hands a carried item to an NPC or puts it into a container. This also works for quest items (`quest_item: true`) and items with `action_guards`, which scripts always bypass; use it for hand-in quests or scripted curses.
@@ -426,7 +428,7 @@ Inspects and modifies the avatar's state:
   - `tw.player.talents` *(list[dict])*: Unlocked talents as `{id, name}`. `tw.player.has_talent(id_or_name: str) -> bool`.
   - Example (`on_interact` of a sealed door): `if tw.player.has_tag('mage'): tw.exits.unlock('HALL', 'VAULT')`.
   - Texts: `{hero}` and `{hero_role}` in the plot, rules, win/loss conditions, quests, the intro text and cut-scene titles and passages are replaced with the chosen hero's name and role when the session starts (cut-scenes when they are shown).
-- **`tw.inventory` shortcut**: Shorthand namespace delegating to `tw.player` (`tw.inventory.has(item_id)` / `has_item`, `take` / `take_item`, `drop` / `drop_item`, `transfer` / `transfer_item`, `remove` / `remove_item`, `give` / `give_item` / `add` / `add_item`, `items`, `item_ids`, `all()`, `count()`, `'ITEM_ID' in tw.inventory`).
+- **`tw.inventory` shortcut**: Shorthand namespace delegating to `tw.player` (`tw.inventory.has(item_id)` / `has_item`, `with_tag(tag)`, `has_with_tag(tag)`, `take` / `take_item`, `drop` / `drop_item`, `transfer` / `transfer_item`, `remove` / `remove_item`, `give` / `give_item` / `add` / `add_item`, `items`, `item_ids`, `all()`, `count()`, `'ITEM_ID' in tw.inventory`).
 - To move the protagonist to another scene, use `tw.scene.teleport(scene_id)` (see [`tw.scene`](#twscene)).
 
 ### `tw.scene`
@@ -561,6 +563,7 @@ Manages world objects and inventory items. Every world item is held by exactly *
 **Querying items**
 - `tw.objects.contents(holder_id: str) -> list[ObjectProxy]`: The items held by `"player"`, an NPC or a container.
 - `tw.objects.location(item_id: str) -> dict`: Where an item is: `{"type": "player"|"npc"|"container"|"scene"|"destroyed"|"unknown", "id": "<holder or scene ID>"}`.
+- `tw.objects.by_tag(tag: str) -> list[ObjectProxy]` (alias `with_tag`): All non-destroyed world items carrying `tag` (case- and space-normalized).
 
 **Creating, destroying, hiding, and locking items**
 - `tw.objects.clone(item_id: str, scene_id: str = None, hidden: bool = None) -> ObjectProxy | None`: Creates a copy of the item with a new ID (`<ID>_1`, `<ID>_2`, ...; cloning a clone counts on from the original). The copy has the original's name, description, image, type, effects and scripts. Without `scene_id` it lies where the original lies when that is a scene, otherwise in the protagonist's scene; `"current"` puts it in the protagonist's scene. It keeps the original's hidden flag unless `hidden` is given. A cloned container starts empty. At most 20 clones per script run; returns `None` for an unknown ID. The copy is a new entity of the current game only (the adventure template is not changed) and is usable right away in the same script.
@@ -569,7 +572,7 @@ Manages world objects and inventory items. Every world item is held by exactly *
 - `tw.objects.lock(item_id: str) -> bool` / `tw.objects.unlock(item_id: str) -> bool` / `tw.objects.is_locked(item_id: str) -> bool`: Locks or unlocks an item or container, or checks whether it is currently locked. For `CONTAINER` and `CONTAINER_SWITCH` entities, locking prevents opening the container until unlocked. For all other item types, locking makes the item **take-locked**: it remains visible and inspectable in the scene or inside an open container (marked with a lock icon), but the player cannot pick it up until unlocked via `tw.objects.unlock(item_id)` or a switch outcome (`unlock_item`). Moving an item directly into the player's inventory via script (`tw.player.take_item(item_id)` or `tw.objects.add_to_player(item_id)`) automatically unlocks it.
 
 **`ObjectProxy`** (`tw.objects.get(item_id)`):
-- `.clone(scene_id=None, hidden=None)`, `.destroy()`, `.is_destroyed`, `.hide()`, `.reveal()`, `.is_hidden`, `.lock()`, `.unlock()`, `.is_locked`, `.location`
+- `.clone(scene_id=None, hidden=None)`, `.destroy()`, `.is_destroyed`, `.hide()`, `.reveal()`, `.is_hidden`, `.lock()`, `.unlock()`, `.is_locked`, `.location`, `.tags` *(list[str], lower-case copy)*, `.has_tag(tag: str) -> bool`
 - `.move_to(target)`, `.give_to_player()`, `.put_into(container_id)`, `.move_to_scene(scene_id)`, `.give_to_npc(npc_id)`
 - For containers (`CONTAINER` and `CONTAINER_SWITCH`): `.items` *(list[ObjectProxy])*, `.item_ids` *(list[str])*, `.contains(item_id)`, `.put_item(item_id)`, `.take_item(item_id, to="player")`, `.min_items` *(int | None)*, `.max_items` *(int | None)*, `.is_full` *(bool)*, `.has_min_items` *(bool)*
 - For switch items (`SWITCH`, `CONTAINER_SWITCH`, or any non-`CONSTRUCTABLE` item with switch states): `.state`, `.switch_state`, `.get_state()`, `.set_state()`, `.is_state()`, `.flip()`, `.toggle()`, `.disabled_states`, `.is_state_enabled(state)`, `.is_state_disabled(state)`, `.enable_state(*states)`, `.disable_state(*states)`, `.set_state_enabled(state, enabled)`, `.status_text`, `.set_status_text(text)`, and `.clear_status_text()`.

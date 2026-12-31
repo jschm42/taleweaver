@@ -42,6 +42,8 @@ of the allowlist below.
 - `"action_guards": {"unequip": {"expression": "...", "fail_message": "..."}}` blocks
   equip/unequip/use/pickup/drop/transfer on any non-CONSTRUCTABLE item while the boolean
   expression is false (scripts bypass guards; empty dict clears them).
+- `"tags": ["food", "stolen"]` sets normalized lower-case item tags (up to 12) for scripts,
+  editor filters, and shops (not sent to the Game Master; empty list clears them).
 - NPC hooks: on_defeat (the NPC is defeated), on_protagonist_enters_scene (the protagonist
   enters the NPC's scene), on_interact (the protagonist talks to or interacts with it),
   on_receive_item (the protagonist gives it items; `received_item_ids` is in scope),

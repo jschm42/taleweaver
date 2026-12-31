@@ -1,11 +1,33 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useEditor } from '@/composables/editor/editorContext'
 import { useEntityFormContext } from '@/composables/editor/entityFormContext'
+import { cleanItemTags, collectItemTags } from '@/components/editor/items/itemList'
 import UiField from '@/components/ui/UiField.vue'
 import UiInput from '@/components/ui/UiInput.vue'
+import UiMultiCombobox from '@/components/ui/UiMultiCombobox.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiToggle from '@/components/ui/UiToggle.vue'
 
 const ef = useEntityFormContext()
+const editor = useEditor()
+
+const knownItemTags = computed(() =>
+  collectItemTags([
+    ...(editor.editorObjects || []),
+    ...(editor.editorSwitches || []),
+    ...(editor.editorContainers || []),
+    ...(editor.editorTextLogs || []),
+    ...(editor.editorConstructables || []),
+  ]),
+)
+
+const itemTags = computed<string[]>({
+  get: () => cleanItemTags(ef.localForm.tags),
+  set: (value: string[]) => {
+    ef.localForm.tags = cleanItemTags(value)
+  },
+})
 
 const ITEM_TYPES = [
   { value: 'DEFAULT', label: 'Default' },
@@ -42,6 +64,13 @@ const typeLabel = (type: unknown): string =>
         <p v-else class="wb-hint pb-2">Wearables are always portable.</p>
       </div>
     </div>
+
+    <UiField
+      label="Tags"
+      hint="Lower-case labels for scripts, filters, and shops (e.g. food, stolen). Up to 12 tags; not sent to the Game Master."
+    >
+      <UiMultiCombobox v-model="itemTags" :options="knownItemTags" placeholder="Add tags..." />
+    </UiField>
 
     <UiToggle
       v-if="!['CONTAINER', 'CONTAINER_SWITCH', 'SWITCH', 'CONSTRUCTABLE'].includes(ef.currentItemType)"

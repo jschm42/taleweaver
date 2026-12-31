@@ -13,7 +13,7 @@ import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import PlaceFilterBar from '@/components/editor/filters/PlaceFilterBar.vue'
 import { groupsByScene, placeKey, sectionMapOf, usePlaceFilter } from '@/components/editor/filters/placeFilter'
-import { itemTypeOptions, matchesItem } from '@/components/editor/items/itemList'
+import { itemTagOptions, itemTagsOf, itemTypeOptions, matchesItem } from '@/components/editor/items/itemList'
 import { holderFilterOptions, isHeldBy } from '@/components/editor/items/itemHolders'
 import ItemTable from '@/components/editor/items/ItemTable.vue'
 import ItemTileSection from '@/components/editor/items/ItemTileSection.vue'
@@ -154,15 +154,18 @@ const placeFilter = usePlaceFilter({
 })
 
 const { holders } = useItemHolders()
-const { search, filters, view, size, clear: clearSearch } = useListState('items', props.adventureId || '', ['type', 'holder'])
+const { search, filters, view, size, clear: clearSearch } = useListState('items', props.adventureId || '', ['type', 'holder', 'tag'])
 
 const allItems = computed(() => [...worldItems.value, ...(props.editorConstructables || [])])
 const typeOptions = computed(() => itemTypeOptions(allItems.value))
 // A remembered type whose last item is gone counts as "all types".
 const activeType = computed(() => (typeOptions.value.some((o) => o.value === filters.type) ? filters.type : ''))
+const tagOptions = computed(() => itemTagOptions(allItems.value))
+// A remembered tag whose last item is gone counts as "all tags".
+const activeTag = computed(() => (tagOptions.value.some((o) => o.value === filters.tag) ? filters.tag : ''))
 const holderOptions = computed(() => holderFilterOptions(holders.value, worldItems.value.map((item) => String(item.id))))
 const activeHolder = computed(() => (holderOptions.value.some((o) => o.value === filters.holder) ? filters.holder : ''))
-const isSearching = computed(() => Boolean(search.value.trim() || activeType.value || activeHolder.value))
+const isSearching = computed(() => Boolean(search.value.trim() || activeType.value || activeTag.value || activeHolder.value))
 const sceneNames = computed(() => new Map((props.editorScenes || []).map((s) => [placeKey(s.id), s.name || s.label || s.id])))
 
 function sceneName(sceneId: string | null | undefined): string {
@@ -192,7 +195,7 @@ interface ItemGroup {
 
 function group(kind: string, title: string, items: any[], accentClass: string, badges: ItemGroup['badges']): ItemGroup {
   const inWorld = kind !== 'constructable'
-  const shown = items.filter((item) => matchesItem(item, search.value.trim(), activeType.value) && passesPlaceAndHolder(item, inWorld))
+  const shown = items.filter((item) => matchesItem(item, search.value.trim(), activeType.value, activeTag.value) && passesPlaceAndHolder(item, inWorld))
   return { kind, title, items, shown, accentClass, inWorld, badges }
 }
 
@@ -210,6 +213,7 @@ function marksOf(obj: any): string[] {
     ...(obj.is_hidden && obj.item_type !== 'CONSTRUCTABLE' ? ['Hidden'] : []),
     ...(isContainerLocked(obj) || isItemLocked(obj) ? ['Locked'] : []),
     ...(hasScript(obj) ? ['Scripts'] : []),
+    ...itemTagsOf(obj).map((tag) => `#${tag}`),
   ]
 }
 
@@ -230,10 +234,13 @@ function showsStatsDot(kind: string, obj: any): boolean {
     <section v-if="allItems.length" class="space-y-8 animate-page-in">
       <PlaceFilterBar :filter="placeFilter" :shown="shownItems.length" :total="allItems.length" noun="items" :extra-active="isSearching" @clear="clearSearch">
         <UiField label="Search" class="w-full sm:w-64">
-          <UiInput v-model="search" type="search" size="sm" placeholder="ID, name or type" />
+          <UiInput v-model="search" type="search" size="sm" placeholder="ID, name, type or tag" />
         </UiField>
         <UiField label="Type" class="w-full sm:w-48">
           <UiSelect :model-value="activeType" :options="typeOptions" size="sm" @update:model-value="filters.type = String($event ?? '')" />
+        </UiField>
+        <UiField v-if="tagOptions.length > 1" label="Tag" class="w-full sm:w-44">
+          <UiSelect :model-value="activeTag" :options="tagOptions" size="sm" @update:model-value="filters.tag = String($event ?? '')" />
         </UiField>
         <UiField label="Held by" class="w-full sm:w-64">
           <UiSelect :model-value="activeHolder" :options="holderOptions" size="sm" @update:model-value="filters.holder = String($event ?? '')" />

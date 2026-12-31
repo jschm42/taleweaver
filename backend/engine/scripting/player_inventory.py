@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any, Optional
 
+from backend.engine.rules.item_tags import has_item_tag, normalize_item_tag
 from backend.engine.scripting.item_transfer import ref_id
 
 if TYPE_CHECKING:
@@ -88,6 +89,28 @@ class PlayerInventoryMixin:
         """Alias for ``has_item()``."""
         return self.has_item(item_id)
 
+    def _entry_has_tag(self, entry: dict[str, Any], wanted: str) -> bool:
+        if has_item_tag(entry, wanted):
+            return True
+        if "tags" in entry or isinstance(entry.get("metadata_json"), dict):
+            return False
+        mover = self._mover
+        if mover is None:
+            return False
+        data = mover._objects._entities.get(mover.item_id(ref_id(entry)) or "")
+        return bool(data and has_item_tag(data, wanted))
+
+    def items_with_tag(self, tag: str) -> list[dict[str, Any]]:
+        """Carried items carrying ``tag`` (falling back to world object data when needed)."""
+        wanted = normalize_item_tag(tag)
+        if not wanted:
+            return []
+        return [entry for entry in self.inventory if self._entry_has_tag(entry, wanted)]
+
+    def has_item_with_tag(self, tag: str) -> bool:
+        """True when the protagonist carries at least one item with ``tag``."""
+        return bool(self.items_with_tag(tag))
+
     def remove_item(self, item_id: str) -> None:
         self._take_entry(item_id)
 
@@ -123,6 +146,14 @@ class InventoryProxy:
     def has_item(self, item_id: str) -> bool:
         """Alias for ``has()``."""
         return self._player.has_item(item_id)
+
+    def with_tag(self, tag: str) -> list[dict[str, Any]]:
+        """Carried items carrying ``tag`` (case- and space-normalized)."""
+        return self._player.items_with_tag(tag)
+
+    def has_with_tag(self, tag: str) -> bool:
+        """True when the protagonist carries at least one item with ``tag``."""
+        return self._player.has_item_with_tag(tag)
 
     def take(self, item_id: str) -> bool:
         """Moves an existing world item into the protagonist's inventory."""

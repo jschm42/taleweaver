@@ -284,7 +284,7 @@ async def clone_editor_entity(
         inventory=[
             item if isinstance(item, str) else dict(item) for item in (source.inventory or [])
         ],
-        metadata_json=dict(source.metadata_json or {}),
+        metadata_json=deepcopy(source.metadata_json or {}),
     )
     db.add(clone)
     await db.commit()

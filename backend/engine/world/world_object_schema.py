@@ -354,5 +354,9 @@ class WorldObjectSchema(WorldBaseSchema):
         default_factory=list,
         description="Optional pre-action guards (for any non-CONSTRUCTABLE item) that allow or block equip, unequip, use, pickup, drop or transfer.",
     )
+    tags: list[str] = Field(
+        default_factory=list,
+        description="Optional lower-case item tags for scripts, editor filters, and shops (e.g. ['food', 'stolen']). Up to 12 tags, 1-32 chars each.",
+    )
 
     model_config = {"extra": "forbid"}

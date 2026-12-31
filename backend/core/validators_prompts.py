@@ -189,6 +189,8 @@ FIX_PATCH_FIELD_RULES = """- Allowed `target_type` values: scene, object, npc, e
     - object `action_guards` (dict `{action: {expression, fail_message}}`, every item type except
       CONSTRUCTABLE): action in equip/unequip/use/pickup/drop/transfer; expression must be true
       before the action runs (scripts bypass guards)
+    - object `tags` (list of up to 12 lower-case strings matching `[a-z0-9_-]{1,32}`): optional
+      labels for scripts, editor filters, and shops (never sent to the Game Master)
     - object (READABLE only): text_log_content, text_log_format, on_read_script, on_read_text
     - object (WEAPON/WEARABLE only): on_equip_script, on_equip_text, on_unequip_script,
       on_unequip_text

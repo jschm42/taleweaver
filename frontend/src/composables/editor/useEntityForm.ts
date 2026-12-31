@@ -16,6 +16,7 @@ import {
 import { DICE_PATTERN, readWeaponConfig, type WeaponConfig } from '@/utils/weaponConfig'
 import { AMOUNT_PATTERN } from '@/utils/specialAttacks'
 import type { TtsVoiceList } from '@/types'
+import { cleanItemTags } from '@/components/editor/items/itemList'
 import { useItemActionGuardsForm } from '@/composables/editor/useItemActionGuardsForm'
 import { useItemSwitchForm } from '@/composables/editor/useItemSwitchForm'
 import { entityService } from '@/services/entityService'
@@ -44,6 +45,7 @@ export type EntityFormProps = {
     is_portable: boolean
     locked: boolean
     quest_item?: boolean
+    tags?: string[]
     code_to_unlock: string
     item_to_unlock: string
     inventory_input: string[]
@@ -635,6 +637,7 @@ function handleSave() {
     wearable_slots: parsedWearableSlots,
     ...buildSwitchPayload(),
     action_guards: buildActionGuardsPayload(),
+    tags: cleanItemTags(localForm.value.tags),
     effects: parsedEffects,
     stat_modifier_strength: toModifier(localForm.value.stat_modifier_strength),
     stat_modifier_dexterity: toModifier(localForm.value.stat_modifier_dexterity),

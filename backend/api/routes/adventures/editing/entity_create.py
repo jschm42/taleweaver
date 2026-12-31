@@ -23,6 +23,7 @@ from backend.engine.rules.action_guards import (
     normalize_action_guards,
 )
 from backend.engine.rules.crafting_recipes import KEPT_FIELD, RESULT_FIELD, normalize_ids
+from backend.engine.rules.item_tags import ITEM_TAGS_KEY, store_item_tags
 from backend.engine.rules.status_effects import (
     normalize_consumable_apply_list,
     normalize_id_list,
@@ -162,6 +163,10 @@ async def create_template_entity(
         metadata_json[KEPT_FIELD] = normalize_ids(payload.kept_ingredients)
     _apply_item_switch_create_metadata(metadata_json, item_type)
     _apply_item_action_guards_create(metadata_json, payload, item_type)
+    if payload.entity_type == "OBJECT":
+        raw_tags = payload.tags if payload.tags is not None else metadata_json.get(ITEM_TAGS_KEY)
+        if raw_tags is not None:
+            store_item_tags(metadata_json, raw_tags)
     if item_type == "CONSUMABLE":
         _apply_consumable_create_metadata(metadata_json, payload)
 
