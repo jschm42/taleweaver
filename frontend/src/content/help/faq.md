@@ -11,7 +11,7 @@ related: [settings-and-models, playing, interface, auto-play]
 ## Sessions and progress
 
 **Can I leave in the middle of an adventure?**
-Yes. Use `/exit` or the exit button in the header. The session is saved; resume it from
+Yes. Use `/exit` or the exit button in the header (on phones and tablets: **More** `…`, then **Leave Game**). The session is saved; resume it from
 **Sessions** or the **Continue** row in the library.
 
 **Can I undo a turn?**

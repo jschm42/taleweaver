@@ -26,6 +26,8 @@ import SceneImageViewer from './immersive/SceneImageViewer.vue'
 import HoverRevealHeader from './immersive/HoverRevealHeader.vue'
 import SpeechControls from './immersive/SpeechControls.vue'
 import ImmersiveStoryFeed from './immersive/ImmersiveStoryFeed.vue'
+import SessionMenuHead from './immersive/SessionMenuHead.vue'
+import { useSessionMenu } from '@/composables/useSessionMenu'
 import ImmersiveActionBar from './immersive/ImmersiveActionBar.vue'
 import ImmersiveInputBar from './immersive/ImmersiveInputBar.vue'
 import TalentMenu from '@/components/game/TalentMenu.vue'
@@ -301,6 +303,15 @@ function handleTraverseExit(exit: any) {
   emit('traverseExit', exit)
 }
 
+const sessionMenuItems = useSessionMenu({
+  hasSceneImage: () => Boolean(activeSceneImageUrl.value),
+  viewSceneImage: () => {
+    showSceneImage.value = true
+  },
+  openSettings: () => emit('openSettings', 'memory'),
+  exitSession: () => emit('exitSession'),
+})
+
 // Input Bar Template Ref
 const inputBarRef = ref<InstanceType<typeof ImmersiveInputBar> | null>(null)
 
@@ -556,6 +567,7 @@ defineExpose({
           :agent-active="!!props.sheet?.agent_active"
           :can-rest="!!props.sheet?.can_rest && !props.inputLocked"
           :can-start-agent="props.status === 'connected' && !props.inputLocked"
+          :session-items="sessionMenuItems"
           @open-quests="emit('openQuests')"
           @open-map="emit('openMap')"
           @open-sheet="emit('openSheet')"
@@ -567,7 +579,20 @@ defineExpose({
           @open-play-agent="startPlayAgent"
           @select-suggestion="handleSuggestionSelect"
           @shuffle-suggestions="handleSuggestionShuffle"
-        />
+        >
+          <template #more-head>
+            <SessionMenuHead
+              :scene-name="props.currentSceneName || props.sheet?.current_scene"
+              :active-sequence="props.activeSequence"
+              :game-time="props.gameTime"
+              :exp="props.exp"
+            >
+              <template #audio>
+                <slot name="header-audio" />
+              </template>
+            </SessionMenuHead>
+          </template>
+        </ImmersiveActionBar>
       </div>
 
       <ImmersiveInputBar

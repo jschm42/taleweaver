@@ -33,12 +33,14 @@ not finished before the phone layout was looked at.
 
 7. Nothing may depend on hover, right-click or a key alone. Offer a tap or a long press, and word
    hints for touch where they mention the mouse or a key.
+   Touch is not only phones: tablets get the wide layout and have no mouse either. A new action in
+   the play view's header also needs an entry in `composables/useSessionMenu.ts` (**More** menu).
 8. Main touch targets are about 40 px or larger. Text fields use at least 16 px text on phones,
    otherwise mobile browsers zoom in on focus.
 
 ## Before finishing
 
-9. Check the changed screens at 360 x 700; play view, fight and duel changes also sideways, and
+9. Check the changed screens at 360 x 700 and, for touch, as a tablet (800 x 1280); play view, fight and duel changes also sideways, and
    screens with a text field also with the keyboard height. Then check that the desktop layout
    (1280 px) is unchanged.
 10. Report which sizes you checked. Do not claim a visual result you did not look at.

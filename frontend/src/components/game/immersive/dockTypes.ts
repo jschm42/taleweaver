@@ -17,13 +17,13 @@ export interface DockItem {
   action: () => void
 }
 
-/** Cards that stay in the bottom bar on phones; the others move into the More menu. */
-const PHONE_DOCK_IDS = ['quests', 'map', 'hero', 'log']
+/** Cards that stay in the bottom bar on phones and upright tablets; the others move into the More menu. */
+const SHORT_DOCK_IDS = ['quests', 'map', 'hero', 'log']
 
-export function splitDockItems(items: DockItem[], isCompact: boolean): { bar: DockItem[]; more: DockItem[] } {
-  if (!isCompact) return { bar: items, more: [] }
+export function splitDockItems(items: DockItem[], isShort: boolean): { bar: DockItem[]; more: DockItem[] } {
+  if (!isShort) return { bar: items, more: [] }
   return {
-    bar: items.filter((item) => PHONE_DOCK_IDS.includes(item.id)),
-    more: items.filter((item) => !PHONE_DOCK_IDS.includes(item.id)),
+    bar: items.filter((item) => SHORT_DOCK_IDS.includes(item.id)),
+    more: items.filter((item) => !SHORT_DOCK_IDS.includes(item.id)),
   }
 }

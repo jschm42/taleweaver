@@ -10,7 +10,8 @@ related: [interface, auto-play, faq]
 
 ## In-game settings
 
-Open the settings from the header bar or with the gear button in the play view. The dialog
+Open the settings from the header bar in the play view, on phones and tablets with the
+**More** button (`…`) in the action bar. The dialog
 has five tabs; changes apply when you save.
 
 | Tab | What you can change |
