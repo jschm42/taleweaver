@@ -67,9 +67,9 @@ export function useAssistantChat(
     }
   }
 
-  async function ask(text: string, signal: AbortSignal): Promise<void> {
+  async function ask(text: string, suggested: boolean, signal: AbortSignal): Promise<void> {
     const history = historyMessages(conversation.value)
-    add({ role: 'user', text })
+    add({ role: 'user', text, suggested })
     const reply = await assistantService.ask(
       adventureId.value,
       {
@@ -78,6 +78,7 @@ export function useAssistantChat(
         history_summary: conversation.value.summary,
         page: pagePayload(),
         context_level: level.value,
+        suggested,
       },
       signal,
     )
@@ -89,14 +90,13 @@ export function useAssistantChat(
     if (reply.error) add({ role: 'assistant', text: reply.error, failed: true })
   }
 
-  async function send(text = input.value.trim()): Promise<void> {
+  async function sendText(text: string, suggested: boolean): Promise<void> {
     if (!text || sending.value) return
-    input.value = ''
     sending.value = true
     const controller = new AbortController()
     request = controller
     try {
-      await ask(text, controller.signal)
+      await ask(text, suggested, controller.signal)
     } catch (error) {
       if (!controller.signal.aborted) {
         add({ role: 'assistant', text: errorText(error, 'The assistant could not answer.'), failed: true })
@@ -108,6 +108,16 @@ export function useAssistantChat(
       }
     }
   }
+
+  async function send(): Promise<void> {
+    if (!canSend.value) return
+    const text = input.value.trim()
+    input.value = ''
+    await sendText(text, false)
+  }
+
+  /** Sends one of the editor's suggestions; what is typed stays in the input. */
+  const sendSuggestion = (text: string): Promise<void> => sendText(text, true)
 
   /** Stops waiting and gives the question back for editing. */
   function stop(): void {
@@ -129,7 +139,7 @@ export function useAssistantChat(
     const question = list[index - 1]
     if (sending.value || question?.role !== 'user') return
     list.splice(index - 1, 2)
-    void send(question.text)
+    void sendText(question.text, question.suggested ?? false)
   }
 
   function clear(): void {
@@ -222,7 +232,7 @@ export function useAssistantChat(
     }, 'The change could not be undone.')
   }
 
-  return { messages, input, level, conversationTokens, pagePayload, sending, busy, canSend, send, stop, retry, clear, apply, undo }
+  return { messages, input, level, conversationTokens, pagePayload, sending, busy, canSend, send, sendSuggestion, stop, retry, clear, apply, undo }
 }
 
 export type AssistantChat = ReturnType<typeof useAssistantChat>

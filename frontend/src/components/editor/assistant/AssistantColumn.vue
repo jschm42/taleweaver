@@ -4,12 +4,15 @@ import { MessagesSquare, Trash2, X } from 'lucide-vue-next'
 import { useEditor } from '@/composables/editor/editorContext'
 import type { AssistantPages } from '@/composables/editor/assistant/assistantPages'
 import { useAssistantChat } from '@/composables/editor/assistant/useAssistantChat'
-import { useContextEstimate } from '@/composables/editor/assistant/useContextEstimate'
+import { findingMessage, suggestionsFor } from '@/composables/editor/assistant/assistantSuggestions'
+import { elementOf } from '@/composables/editor/assistant/editorPageInfo'
+import { usePageInfo } from '@/composables/editor/assistant/usePageInfo'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useTouchInput } from '@/composables/useViewport'
 import AssistantComposer from '@/components/editor/assistant/AssistantComposer.vue'
 import AssistantContextSwitch from '@/components/editor/assistant/AssistantContextSwitch.vue'
 import AssistantMessageItem from '@/components/editor/assistant/AssistantMessageItem.vue'
+import AssistantSuggestions from '@/components/editor/assistant/AssistantSuggestions.vue'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiSpinner from '@/components/ui/UiSpinner.vue'
 
@@ -31,11 +34,16 @@ const touch = useTouchInput()
 const composer = ref<InstanceType<typeof AssistantComposer> | null>(null)
 const list = ref<HTMLElement | null>(null)
 const page = computed(() => props.pages.current.value)
-const estimate = useContextEstimate(
+const info = usePageInfo(
   toRef(() => editor.adventureId),
   chat.pagePayload,
   () => (open.value ? [page.value.page, page.value.targetId, editor.debugData?.scenes?.length, busy.value].join(':') : null),
 )
+const suggestions = computed(() => suggestionsFor(
+  page.value.page,
+  { ...elementOf(editor, page.value), ...props.pages.unsaved() },
+  info.value?.findings ?? [],
+))
 
 // Dialogs leave the docked column free (see UiModal).
 watch(
@@ -100,13 +108,17 @@ defineExpose({ focus: () => composer.value?.focus() })
         :can-retry="!sending && index === messages.length - 1 && messages[index - 1]?.role === 'user'"
         @apply="(position, selection) => chat.apply(message, position, selection)"
         @undo="chat.undo(message, $event)"
+        @fix="chat.sendSuggestion(findingMessage($event))"
         @retry="chat.retry(message)"
       />
       <UiSpinner v-if="sending" size="sm" label="The assistant is thinking" />
     </div>
 
     <AssistantComposer ref="composer" v-model="input" :sending="sending" :can-send="canSend" @send="chat.send()" @stop="chat.stop()">
-      <AssistantContextSwitch v-model="level" :estimate="estimate" :conversation="conversationTokens" />
+      <AssistantContextSwitch v-model="level" :estimate="info?.tokens ?? null" :conversation="conversationTokens" />
+      <template #suggestions>
+        <AssistantSuggestions v-if="!sending && !input" :suggestions="suggestions" @pick="chat.sendSuggestion($event.message)" />
+      </template>
     </AssistantComposer>
   </aside>
 </template>

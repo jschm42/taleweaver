@@ -5,7 +5,7 @@
  */
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import type { EditorContext } from '@/composables/editor/editorContext'
-import type { AssistantPage } from '@/composables/editor/assistant/assistantPages'
+import type { AssistantPage, AssistantTargetType } from '@/composables/editor/assistant/assistantPages'
 
 interface PageEntry {
   label: string
@@ -65,4 +65,20 @@ export function routePage(editor: EditorContext, route: RouteLocationNormalizedL
   const key = String(editor.activeTab)
   const entry = ASSISTANT_PAGES[key]
   return { page: key, label: entry?.label ?? key, targetType: entry?.settings ? 'adventure' : undefined }
+}
+
+const ELEMENT_LISTS: Partial<Record<AssistantTargetType, (editor: EditorContext) => unknown>> = {
+  scene: (editor) => editor.debugData?.scenes,
+  exit: (editor) => editor.debugData?.exits,
+  npc: (editor) => editor.debugData?.npcs,
+  object: (editor) => editor.debugData?.objects,
+  sequence: (editor) => editor.debugData?.adventure?.sequences,
+  protagonist: (editor) => editor.debugData?.adventure?.character_presets,
+}
+
+/** Stored values of the element a page shows; the adventure's own fields for everything else. */
+export function elementOf(editor: EditorContext, page: AssistantPage): Record<string, unknown> {
+  const rows = page.targetType && ELEMENT_LISTS[page.targetType]?.(editor)
+  if (!Array.isArray(rows)) return editor.debugData?.adventure ?? {}
+  return (rows as Named[]).find((row) => String(row.id) === page.targetId) as Record<string, unknown> ?? {}
 }

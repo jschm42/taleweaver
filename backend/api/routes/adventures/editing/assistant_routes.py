@@ -27,6 +27,7 @@ from backend.api.routes.adventures.editing.ai_fix_llm import (
 from backend.api.routes.adventures.editing.ai_fix_sanitize import sanitize_proposals
 from backend.api.routes.adventures.editing.assistant_changes import record_change, undo_change
 from backend.api.routes.adventures.editing.assistant_context import build_context
+from backend.api.routes.adventures.editing.assistant_findings import page_findings
 from backend.api.routes.adventures.editing.assistant_history import (
     format_messages,
     shorten_history,
@@ -41,6 +42,7 @@ from backend.core.assistant_prompts import ASSISTANT_SYSTEM_PROMPT
 from backend.core.auth import get_current_user
 from backend.core.config import settings
 from backend.core.database import get_db
+from backend.core.world_validator import validate_adventure
 from backend.engine.adventures.template_state import read_template_state
 from backend.engine.turn.prompt_token_budget import estimate_tokens
 from backend.models.user import User
@@ -48,10 +50,11 @@ from backend.schemas.assistant import (
     ASSISTANT_REPLY_MAX,
     AssistantApplyRequest,
     AssistantApplyResponse,
-    AssistantEstimate,
-    AssistantEstimateRequest,
+    AssistantPageInfo,
+    AssistantPageInfoRequest,
     AssistantRequest,
     AssistantResponse,
+    AssistantTokens,
     AssistantUndoResponse,
     ContextLevel,
 )
@@ -63,6 +66,10 @@ _MAX_PROPOSALS = 3
 _TIMEOUT_MESSAGE = "The AI service did not respond in time. Please retry in a moment."
 _UNAVAILABLE_MESSAGE = "The AI service is currently unavailable. Please retry in a moment."
 _STALE_MESSAGE = "The proposal references elements that no longer exist. Please ask again."
+_SUGGESTED_NOTE = (
+    "The newest message was picked from the editor's list of English suggestions. Answer in the "
+    "language of the author's own earlier messages, or in English when there are none.\n"
+)
 _SYSTEM_PROMPT = ASSISTANT_SYSTEM_PROMPT + format_length_limits()
 
 
@@ -80,6 +87,8 @@ def _user_prompt(context: str, payload: AssistantRequest, summary: str, covered:
     recent = payload.history[covered:]
     if recent:
         parts.append(f"=== CONVERSATION ===\n{format_messages(recent)}\n")
+    if payload.suggested:
+        parts.append(_SUGGESTED_NOTE)
     parts.append(
         f"=== NEWEST MESSAGE OF THE AUTHOR ===\n{payload.message.strip()}\n\n"
         "Return ONLY the JSON object with the keys 'answer' and 'proposals'."
@@ -161,14 +170,14 @@ async def ask_assistant(
     return response
 
 
-@router.post("/{template_id}/editor/assistant/estimate", response_model=AssistantEstimate)
-async def estimate_assistant_context(
+@router.post("/{template_id}/editor/assistant/page-info", response_model=AssistantPageInfo)
+async def describe_page(
     template_id: str,
-    payload: AssistantEstimateRequest,
+    payload: AssistantPageInfoRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Measure the prompt of both context levels for the open page (no LLM call)."""
+    """Prompt size of both context levels and the findings of the open page (no LLM call)."""
     await _get_owned_adventure_or_404(db, template_id, current_user.id)
     assets = await _build_adventure_editor_assets(template_id, db)
     world = _summarize_world_for_fix(assets)
@@ -177,7 +186,10 @@ async def estimate_assistant_context(
         context = build_context(assets, world, page=payload.page, message="", level=level)
         return estimate_tokens(_SYSTEM_PROMPT + context)
 
-    return AssistantEstimate(page=tokens("page"), adventure=tokens("adventure"))
+    return AssistantPageInfo(
+        tokens=AssistantTokens(page=tokens("page"), adventure=tokens("adventure")),
+        findings=page_findings(validate_adventure(assets), payload.page),
+    )
 
 
 @router.post(

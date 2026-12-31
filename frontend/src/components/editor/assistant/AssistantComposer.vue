@@ -46,9 +46,13 @@ defineExpose({ focus })
         @keydown="onKeydown"
       />
     </UiField>
-    <div class="flex justify-end">
-      <UiButton v-if="sending" class="max-sm:h-10" :icon="Square" @click="emit('stop')">Stop</UiButton>
-      <UiButton v-else class="max-sm:h-10" variant="ai" :icon="Send" :disabled="!canSend" @click="emit('send')">Send</UiButton>
+    <!-- One row on phones, where the keyboard leaves little room. -->
+    <div class="flex items-center gap-2 sm:block sm:space-y-2">
+      <div class="min-w-0 flex-1"><slot name="suggestions" /></div>
+      <div class="flex shrink-0 justify-end">
+        <UiButton v-if="sending" class="max-sm:h-10" :icon="Square" @click="emit('stop')">Stop</UiButton>
+        <UiButton v-else class="max-sm:h-10" variant="ai" :icon="Send" :disabled="!canSend" @click="emit('send')">Send</UiButton>
+      </div>
     </div>
   </div>
 </template>

@@ -20,7 +20,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # docs/specs/editor_assistant.md, section 6.
+    # docs/specs/editor_assistant.md, section 7.
     op.create_table(
         "editor_changes",
         sa.Column("id", sa.String(length=36), nullable=False),

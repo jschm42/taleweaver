@@ -17,7 +17,7 @@ const props = defineProps<{
   canRetry: boolean
 }>()
 
-const emit = defineEmits<{ apply: [index: number, selection: Proposal]; undo: [index: number]; retry: [] }>()
+const emit = defineEmits<{ apply: [index: number, selection: Proposal]; undo: [index: number]; fix: [findings: string[]]; retry: [] }>()
 
 // No images: an answer must not make the browser load an address the model wrote.
 const html = computed(() => DOMPurify.sanitize(renderMarkdown(props.message.text).html, { FORBID_TAGS: ['img', 'style'] }))
@@ -43,6 +43,7 @@ const html = computed(() => DOMPurify.sanitize(renderMarkdown(props.message.text
       :disabled="busy !== null"
       @apply="emit('apply', index, $event)"
       @undo="emit('undo', index)"
+      @fix="emit('fix', $event)"
     />
   </div>
 </template>
