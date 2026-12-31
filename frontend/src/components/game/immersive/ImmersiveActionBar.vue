@@ -28,7 +28,7 @@ import { HUB_SHORTCUTS, type HubTabId } from '@/composables/useGameHub'
 import DockIdeasPopup from './DockIdeasPopup.vue'
 import DockMoreMenu from './DockMoreMenu.vue'
 import { splitDockItems, type DockItem } from './dockTypes'
-import { useCompactDock } from '@/composables/useViewport'
+import { useShortDock } from '@/composables/useViewport'
 import FooterClock from './FooterClock.vue'
 import FooterXp from './FooterXp.vue'
 import type { GameTimeView } from './gameClockTime'
@@ -61,6 +61,8 @@ const props = defineProps<{
   canStartAgent?: boolean
   /** The adventure's clock runs, so the hero can rest or wait. */
   canRest?: boolean
+  /** The header's actions for the More menu, on devices without a mouse (see useSessionMenu). */
+  sessionItems?: DockItem[]
 }>()
 
 const emit = defineEmits<{
@@ -203,10 +205,11 @@ const allItems = computed<DockItem[]>(() => {
   return items
 })
 
-// Phones show the most used cards and a More button; everything else moves into its menu.
-const isCompact = useCompactDock()
-const dockItems = computed((): DockItem[] => splitDockItems(allItems.value, isCompact.value).bar)
-const moreItems = computed((): DockItem[] => splitDockItems(allItems.value, isCompact.value).more)
+// Phones and upright tablets show the most used cards; everything else moves into the More menu.
+const isShort = useShortDock()
+const dockItems = computed((): DockItem[] => splitDockItems(allItems.value, isShort.value).bar)
+const moreItems = computed((): DockItem[] => splitDockItems(allItems.value, isShort.value).more)
+const hasMore = computed((): boolean => moreItems.value.length + (props.sessionItems?.length ?? 0) > 0)
 const moreHasNews = computed((): boolean => moreItems.value.some((item) => item.dot || item.badge))
 const showMoreMenu = ref(false)
 const moreWrapperRef = ref<HTMLElement | null>(null)
@@ -216,12 +219,13 @@ function onMoreSelect(item: DockItem): void {
   item.action()
 }
 
-const ideasIndex = computed((): number => dockItems.value.length)
+const moreIndex = computed((): number => dockItems.value.length)
+const ideasIndex = computed((): number => moreIndex.value + (hasMore.value ? 1 : 0))
 const ideasCount = computed((): number => Math.min(props.promptSuggestions?.length || 0, 5))
 
 // Dock magnification over all cards (the Ideas card is the last one).
 const dockRef = ref<HTMLElement | null>(null)
-const dock = useDockMagnification(dockRef, () => dockItems.value.length + 1, {
+const dock = useDockMagnification(dockRef, () => ideasIndex.value + 1, {
   maxScale: 1.72,
   radiusFactor: 2.1,
 })
@@ -256,7 +260,7 @@ function cardScale(idx: number): number {
  * `--arc` is a unitless factor multiplied by `--dock-base` in CSS so it scales at every resolution.
  */
 function itemStyle(idx: number, tint: string): Record<string, string | number> {
-  const total = dockItems.value.length + 1
+  const total = ideasIndex.value + 1
   const offset = idx - (total - 1) / 2
   const absOffset = Math.abs(offset)
   return {
@@ -412,8 +416,15 @@ onBeforeUnmount(() => {
         <span v-if="item.dot" class="dock-dot" aria-hidden="true"></span>
       </div>
 
-      <!-- Phones: the remaining cards -->
-      <div v-if="moreItems.length" ref="moreWrapperRef" class="dock-item dock-item--popup" :style="itemStyle(ideasIndex, '#94a3b8')">
+      <!-- Phones and tablets: the remaining cards and the header's actions -->
+      <div
+        v-if="hasMore"
+        ref="moreWrapperRef"
+        data-dock-item
+        class="dock-item dock-item--popup"
+        :class="{ 'is-selected': isCardSelected(moreIndex), 'is-neighbor': isCardNeighbor(moreIndex) }"
+        :style="itemStyle(moreIndex, '#94a3b8')"
+      >
         <button
           type="button"
           class="dock-card"
@@ -426,8 +437,15 @@ onBeforeUnmount(() => {
           <span class="dock-face"><Ellipsis class="dock-icon" /></span>
           <span v-if="moreHasNews" class="dock-news" aria-hidden="true"></span>
         </button>
+        <span v-if="!showMoreMenu" class="dock-label" aria-hidden="true">
+          <span class="dock-label-gem"></span>
+          <span>More</span>
+          <span class="dock-label-gem"></span>
+        </span>
         <Transition name="popup-slide">
-          <DockMoreMenu v-if="showMoreMenu" :items="moreItems" @select="onMoreSelect" />
+          <DockMoreMenu v-if="showMoreMenu" :items="moreItems" :session-items="props.sessionItems ?? []" @select="onMoreSelect">
+            <slot name="more-head" />
+          </DockMoreMenu>
         </Transition>
       </div>
 

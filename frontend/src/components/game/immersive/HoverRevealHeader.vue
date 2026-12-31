@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * HoverRevealHeader — Keeps the game header out of the way until it is needed.
- * Unpinned, it is hidden and slides in over the stage when the pointer reaches the top edge
- * (or the handle is tapped on touch devices). Pinned, it is part of the layout again.
+ * Unpinned, it is hidden and slides in over the stage when the pointer reaches the top edge.
+ * Without a mouse it stays hidden: its actions are in the dock's More menu (useSessionMenu).
+ * Pinned, it is part of the layout again.
  * While hidden, a mouse approaching the top edge lights up a glow line and the handle, so the
  * player sees that a menu waits there.
  */
@@ -20,7 +21,7 @@ const root = ref<HTMLElement | null>(null)
 const isRevealed = ref(false)
 let hideTimer: ReturnType<typeof setTimeout> | null = null
 
-const isVisible = computed(() => isGameHeaderPinned.value || isRevealed.value)
+const isVisible = computed(() => isGameHeaderPinned.value || (isRevealed.value && !isTouch.value))
 
 // --- Proximity hint: 0 (far) .. 1 (at the edge), plus the pointer's x for the glow ---
 const nearness = ref(0)
@@ -75,11 +76,6 @@ function reveal(): void {
   isRevealed.value = true
 }
 
-/** A tap also fires mouseenter and focusin; on touch only the handle opens the header. */
-function revealUnlessTouch(): void {
-  if (!isTouch.value) reveal()
-}
-
 function scheduleHide(): void {
   clearHideTimer()
   hideTimer = setTimeout(() => {
@@ -88,12 +84,11 @@ function scheduleHide(): void {
 }
 
 function handleFocusOut(event: FocusEvent): void {
-  if (isTouch.value) return
   if (root.value?.contains(event.relatedTarget as Node | null)) return
   scheduleHide()
 }
 
-// Touch devices have no mouseleave: a tap outside hides the revealed header.
+// A touch screen beside a mouse has no mouseleave: a tap outside hides the revealed header.
 function handlePointerDownOutside(event: PointerEvent): void {
   if (root.value?.contains(event.target as Node | null)) return
   isRevealed.value = false
@@ -118,9 +113,9 @@ onBeforeUnmount(() => {
   <div
     ref="root"
     class="relative z-40 shrink-0"
-    @mouseenter="revealUnlessTouch"
+    @mouseenter="reveal"
     @mouseleave="scheduleHide"
-    @focusin="revealUnlessTouch"
+    @focusin="reveal"
     @focusout="handleFocusOut"
   >
     <!-- Pinned: in the layout. Revealed by hover: floats over the stage so nothing jumps. -->
@@ -140,7 +135,7 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <div v-else :style="hintStyle">
+    <div v-else-if="!isTouch" :style="hintStyle">
       <!-- Invisible hover strip along the top edge. -->
       <div class="absolute inset-x-0 top-0 h-3" aria-hidden="true"></div>
       <!-- Proximity hint: a glow line along the edge, brightest above the pointer. -->
