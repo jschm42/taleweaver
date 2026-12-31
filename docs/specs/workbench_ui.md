@@ -306,7 +306,8 @@ actions. They share `composables/editor/useListState.ts`.
 
 Validation moves to a pinned entry at the bottom of the sidebar with its status badge.
 The World-Builder prompt leaves the top of every page and becomes an AI panel: an `ai`
-button in the page header and the shortcut `Ctrl+K` open it as a drawer (decision D3).
+button in the page header and the shortcut `Ctrl+K` open it as a drawer (decision D3). Since then the assistant column replaced the drawer, see
+[editor_assistant.md](editor_assistant.md).
 
 ### 5.3 Admin navigation
 
@@ -431,5 +432,5 @@ regress while the rest is still in progress.
 | :--- | :--- | :--- |
 | D1 | Workbench body font | **Decided:** self-hosted Inter (`@fontsource/inter`, fallback `ui-sans-serif`). Acme/Cinzel only for page titles and adventure names. |
 | D2 | Entity editing: drawer, modal or full page | **Decided:** full detail page with its own route (see 6.2). |
-| D3 | Place of the World-Builder prompt | **Decided:** AI drawer opened from the page header and `Ctrl+K`, prefilled with the current page's context. |
+| D3 | Place of the World-Builder prompt | **Decided:** AI drawer opened from the page header and `Ctrl+K`, prefilled with the current page's context. Replaced by the assistant column ([editor_assistant.md](editor_assistant.md)). |
 | D4 | Light theme | Open. Recommendation: not now; tokens are set up so a light theme is only a second value set. |

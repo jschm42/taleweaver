@@ -344,7 +344,7 @@ sources = [
     "backend/engine/manifest_apply/*",
     "backend/core/world_validation/*",
     "backend/core/world_validator.py",
-    "backend/core/world_builder_prompts.py",
+    "backend/core/assistant_prompts.py",
     "backend/core/validators_prompts.py",
     "backend/core/dialog_validator.py",
     "backend/core/helpers_validator.py",

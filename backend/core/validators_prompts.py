@@ -134,7 +134,7 @@ Identify any of the issues listed in your system instructions. Return ONLY the J
 
 
 # Shared by every prompt that asks the LLM for applicable patch proposals
-# (AI fix suggestions and World-Builder instructions), so the patch schema and
+# (AI fix suggestions and the editor assistant), so the patch schema and
 # the field allowlist cannot drift apart.
 FIX_PATCH_SCHEMA_BLOCK = """PATCH MODEL
 For each option, emit a JSON object matching this exact schema:

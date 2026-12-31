@@ -588,7 +588,7 @@ per-section generation only helps authors who have not published yet.
 | 1 | World generation | `world_schemas.py` (`WorldSectionSchema`, `section_id`, `travel_minutes`, `travel_label`, `fast_travel_allowed`, manifest `sections`), `core/prompts.py`, `world_prompt_builder.py`, `world_scripting_prompt.py` (`tw.game.set_fast_travel`) |
 | 2 | Blueprint | `field_specs.py`, `parser.py` (kind `Section`), `converters.py`, `prompt.py` |
 | 3 | Import/export | `manifest_apply/` (new `sections.py`, `scenes.py` for exit fields), `adventure_exporter.py`, `manifest_export.py`, cloner, session import/export |
-| 4 | Editor / AI fix | `world_builder_prompts.py`, `validators_prompts.py` (`FIX_PATCH_FIELD_RULES`), `ai_fix_*` allowlists, `editing/schemas.py`, `entity_update/scene_exit.py` |
+| 4 | Editor / AI fix | `assistant_prompts.py`, `validators_prompts.py` (`FIX_PATCH_FIELD_RULES`), `ai_fix_*` allowlists, `editing/schemas.py`, `entity_update/scene_exit.py` |
 | 5 | Validators | new `core/world_validation/sections.py`: unknown `section_id`, built section without scenes, built section without a fast travel point (warning), `fast_travel_unlock: script` without any script that unlocks the point (warning), section unreachable, gateway exit without travel time (warning), negative travel time |
 | 6 | Docs and skills | `docs/world-builder-syntax.md`, `world-builder-blueprint-manual.md`, `scripting_engine.md`, `specs/adventure_format.md`, `play-agent.md`, `README.md`, `.claude/rules/architecture.md`, skills `taleweaver-adventure-concept-creator`, `taleweaver-adventure-editor`, `taleweaver-inspector`; then `scripts/bundle_skill.py` |
 | 7 | Autocomplete | `twScriptApiDefinitions.ts` |

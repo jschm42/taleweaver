@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { Plus, ScrollText, Sparkles } from 'lucide-vue-next'
 import { useEditor } from '@/composables/editor/editorContext'
+import { useAssistantFormDraft, useAssistantPage } from '@/composables/editor/assistant/assistantPages'
 import { chapterOptions } from '@/composables/editor/useChapters'
 import { useEntityReferences } from '@/composables/editor/useEntityReferences'
 import { useSideQuests, type Quest } from '@/composables/editor/useSideQuests'
@@ -27,6 +28,23 @@ const references = useEntityReferences(editor)
 const dialogOpen = ref(false)
 const isNew = ref(false)
 const draft = ref<Quest>(list.blankQuest())
+
+const saved = computed(() => {
+  const quest = isNew.value ? null : list.quests.value.find((entry) => entry.id === draft.value.id)
+  return quest ? list.editableCopy(quest) : null
+})
+useAssistantPage(() => dialogOpen.value ? {
+  page: 'quest',
+  label: `Quest: ${draft.value.title || 'new quest'}`,
+  targetType: 'quest',
+  targetId: String(draft.value.id || ''),
+} : null)
+useAssistantFormDraft({
+  kind: () => 'quest',
+  draft: () => (dialogOpen.value ? draft.value : null),
+  saved: () => saved.value,
+  survivesReload: true,
+})
 
 function openNew(): void {
   isNew.value = true

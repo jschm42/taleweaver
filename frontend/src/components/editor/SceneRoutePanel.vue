@@ -24,6 +24,7 @@ import SceneFurnishingPanel from '@/components/editor/scenes/SceneFurnishingPane
 import SceneImageVariants from '@/components/editor/scenes/SceneImageVariants.vue'
 import SceneAudioSelect from '@/components/editor/SceneAudioSelect.vue'
 import DynamicZoneFields, { type DynamicZoneForm } from '@/components/editor/DynamicZoneFields.vue'
+import { useAssistantDraft } from '@/composables/editor/assistant/assistantPages'
 import SceneRespawnToggle from '@/components/editor/SceneRespawnToggle.vue'
 import SceneSectionSelect from '@/components/editor/SceneSectionSelect.vue'
 import SceneChecksSection from '@/components/editor/checks/SceneChecksSection.vue'
@@ -391,6 +392,14 @@ function onSceneDynamicDraftChange(val: DynamicZoneForm | null) {
   isSceneDynamicDirty.value = true
 }
 
+useAssistantDraft({
+  kind: () => 'scene',
+  unsaved: () => (isSceneDynamicDirty.value ? { dynamic_zone: sceneDynamicDraft.value } : {}),
+  restore: (values) => {
+    if ('dynamic_zone' in values) onSceneDynamicDraftChange(values.dynamic_zone as DynamicZoneForm | null)
+  },
+})
+
 const isSceneDynamicInvalid = computed(() =>
   Boolean(sceneDynamicDraft.value && !String(sceneDynamicDraft.value.theme || '').trim()),
 )
@@ -599,6 +608,7 @@ function editRouteEntity(type: 'npc' | 'object', entity: any) {
           <InlineEditableField
             :value="routeSceneDetails?.label || routeSceneDetails?.name || routeSceneDetails?.id || sceneId"
             type="text"
+            scene-field="label"
             :maxlength="100"
             required
             :is-saving="localIsSavingText || isSavingText"
@@ -617,6 +627,7 @@ function editRouteEntity(type: 'npc' | 'object', entity: any) {
             ref="sceneDescFieldRef"
             :value="routeSceneDetails?.description || ''"
             type="textarea"
+            scene-field="description"
             :maxlength="1000"
             required
             :use-references="true"

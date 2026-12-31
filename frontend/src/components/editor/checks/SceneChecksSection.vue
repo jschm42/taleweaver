@@ -2,6 +2,7 @@
 /** The scene's dice checks with their own save, like the other parts of the scene page. */
 import { computed, ref, watch } from 'vue'
 import { entityService } from '@/services/entityService'
+import { useAssistantDraft } from '@/composables/editor/assistant/assistantPages'
 import { useToast } from '@/composables/useToast'
 import UiButton from '@/components/ui/UiButton.vue'
 import AuthoredChecksField from './AuthoredChecksField.vue'
@@ -17,6 +18,14 @@ const isDirty = computed(() => JSON.stringify(draft.value) !== JSON.stringify(ch
 
 watch(() => JSON.stringify(props.scene.checks), () => {
   draft.value = checksForm(props.scene.checks)
+})
+
+useAssistantDraft({
+  kind: () => 'scene',
+  unsaved: () => (isDirty.value ? { checks: checksPayload(draft.value) } : {}),
+  restore: (values) => {
+    if ('checks' in values) draft.value = checksForm(values.checks as StoredCheck[])
+  },
 })
 
 async function save(): Promise<void> {

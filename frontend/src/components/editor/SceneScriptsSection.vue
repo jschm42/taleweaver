@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Code2, Save } from 'lucide-vue-next'
+import { useAssistantFormDraft } from '@/composables/editor/assistant/assistantPages'
 import ScriptEditor from '@/components/editor/ScriptEditor.vue'
 import { entityService } from '@/services/entityService'
 import { notificationService } from '@/services/notificationService'
@@ -46,6 +47,7 @@ watch(savedValues, (values) => {
 const changedFields = computed(() =>
   FIELDS.filter((f) => draft.value[f].trim() !== savedValues.value[f].trim()),
 )
+useAssistantFormDraft({ kind: () => 'scene', draft: () => draft.value, saved: () => savedValues.value })
 const isDirty = computed(() => changedFields.value.length > 0)
 
 async function save() {

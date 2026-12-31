@@ -5,6 +5,8 @@ import { checksForm, checksPayload } from '@/components/editor/checks/checkTypes
 import { accessForm, accessPayload } from '@/components/editor/exitAccessTypes'
 import ExitTravelFields from '@/components/editor/ExitTravelFields.vue'
 import { ref, watch, computed } from 'vue'
+import { cloneValue } from '@/composables/useDraft'
+import { useAssistantFormDraft } from '@/composables/editor/assistant/assistantPages'
 import {
   entityService,
   type EntityEditData,
@@ -95,6 +97,13 @@ watch(
   },
   { immediate: true }
 )
+
+// The form as it was last filled, to tell the assistant what is not saved yet.
+const filledForm = ref(cloneValue(exitEditForm.value))
+watch(routeExitDetails, () => {
+  filledForm.value = cloneValue(exitEditForm.value)
+})
+useAssistantFormDraft({ kind: () => 'exit', draft: () => exitEditForm.value, saved: () => filledForm.value })
 
 const itemReferenceOptions = computed(() => {
   const source = props.referenceOptions || []

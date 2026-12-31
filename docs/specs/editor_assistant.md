@@ -1,0 +1,90 @@
+# Editor assistant
+
+AI assistant of the adventure editor (roadmap Phase A, milestone 7). It answers questions about the
+adventure and proposes changes, in a column beside every editor page. It replaced the one-shot
+World-Builder drawer.
+
+| Stage | Issue | State |
+| --- | --- | --- |
+| Column, page context, conversation | #210 | built |
+| Context levels and token estimate | #211 | server side built, switch planned |
+| Before/after cards, undo, confirmed deletes | #213 | planned |
+| Prompt suggestions per page | #212 | planned |
+| New scenes, exits and quests | #214 | planned |
+
+## 1. Principles
+
+1. **Nothing changes by itself.** The model only proposes; the author applies.
+2. **Same guardrails as the AI validator.** Proposals are the patches of the AI fix pipeline: field
+   allowlists, length limits and the script syntax check (`ai_fix_sanitize.py`, `ai_fix_apply.py`).
+3. **Unsaved input is safe.** The assistant sees it, and applying a proposal does not lose it.
+4. **Few tokens by default.** The page and what belongs to it, not the whole adventure.
+5. **Facts come from code.** Where an element is used is searched, not guessed by the model.
+
+## 2. Column
+
+* `components/editor/assistant/AssistantColumn.vue`, in the `aside` slot of `WorkbenchShell`. Opened
+  with `Ctrl+K`, the sidebar button or (below `lg`) the button in the top bar.
+* From 1280 px on it is docked at the right (22 rem). It sets `--wb-aside-width`, so `UiModal` and
+  the toasts leave it free: chapter, quest and script dialogs can be discussed while they are open.
+  `data-focus-companion` keeps the dialog's focus trap from taking its keys.
+* Below 1280 px it lies over the page, on phones over the full width. Esc closes it.
+* Enter sends (not on touch keyboards), Shift+Enter starts a line, **Stop** gives the question back.
+
+## 3. Conversation
+
+* One conversation per adventure, in the browser (`tw_editor_assistant_<adventure id>`, newest 80
+  messages). The server stores nothing.
+* The client sends the open messages and the summary so far. Above 12,000 characters or 24 messages
+  the small model merges all but the newest six into the summary (`assistant_history.py`); the
+  client keeps it and does not send those messages again. A failed summary changes nothing.
+* Earlier proposals go along with their values and whether they were applied, so "make it shorter"
+  works. Failed exchanges stay out.
+* Answers are Markdown, sanitized and without images, so that a text inside an imported adventure
+  cannot make the browser load an address.
+
+## 4. What the assistant sees
+
+`POST /adventures/{template_id}/editor/assistant` takes `message`, `history`, `history_summary`,
+`page` and `context_level`; only the owner may ask. `assistant_context.py` builds the context from
+the editor payload (`assistant_world.py`: every element as one row, without images, empty fields and
+bookkeeping):
+
+| Part | `page` (default) | `adventure` |
+| --- | --- | --- |
+| Title, language, tone, rule mode, teaser, premise | short | all fields in full |
+| Regions, scenes, characters, items, chapters, quests | id, name, place | in full |
+| Element of the open page | in full | in full |
+| Elements named in the message (up to 4) and those the open element refers to (up to 6) | in full | in full |
+| Neighbours (content of a scene, scenes of an exit) | shortened | in full |
+| Unsaved input of the page | yes | yes |
+| Every place that uses the open or named elements (`assistant_references.py`) | yes | yes |
+
+The model may not rewrite a field it only sees shortened. The answer comes from the complex model
+through the provider chain of the AI fixes: `answer`, up to three `proposals`, `history_summary`,
+`summarized_messages`, `error` (HTTP status 200, so that a retry is possible).
+
+## 5. Page registry
+
+`composables/editor/assistant/`:
+
+* `editorPageInfo.ts` lists every editor page. Pages with `settings` edit the adventure's own fields.
+* `useAssistantPage(() => ({ page, label, targetType, targetId }))` registers the element of a form;
+  the innermost registration counts, so an open dialog wins over its page. `null` while closed.
+* `useAssistantFormDraft({ kind, draft, saved })` registers its values. Only changed fields are sent
+  (`assistantDrafts.ts`).
+
+A new editor form registers itself with these two calls. Registered today: characters, items,
+scenes (texts, scripts, checks, dynamic zone), exits, playable characters, chapters, quests,
+regions, cut-scenes, scripts, the init script and all adventure settings.
+
+## 6. Applying
+
+`POST /adventures/{template_id}/editor/assistant/apply` with the proposal; no model call. The editor
+then reloads silently and each registered form gets its unsaved values back, except the fields the
+proposal changed. Forms that keep their values over a reload (`survivesReload`) take over exactly
+the changed fields. Unsaved combat and companion settings of a character cannot be put back; the
+author is asked first.
+
+Possible today: edit fields of scenes, exits, characters, items, playable characters, chapters and
+the adventure, including inline scripts and guards; create characters and items.

@@ -131,5 +131,6 @@ def script_summary(row: dict[str, Any], fields: tuple[str, ...]) -> dict[str, st
     for field in fields:
         value = str(row.get(field) or metadata_json.get(field) or "").strip()
         if value:
-            summary[field] = value[:_SUMMARY_SCRIPT_LIMIT]
+            shortened = len(value) > _SUMMARY_SCRIPT_LIMIT
+            summary[field] = value[:_SUMMARY_SCRIPT_LIMIT] + ("..." if shortened else "")
     return summary
