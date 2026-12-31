@@ -16,6 +16,18 @@ journal dock. Hovering or focusing a card enlarges it and shows its tooltip and 
 
 ![Play view](/help/gameplay.jpg)
 
+### On a phone
+
+- The characters stand in a row above the story. Swipe the row to see everyone, and tap a
+  character to talk, greet or inspect. Items open their menu when you hold them.
+- The action bar keeps **Quests**, **Map**, **Hero**, **Log** and **Prompt Ideas**. The
+  **More** button (`…`) opens the remaining pages and actions, for example Hints, Memories, Rest and Auto-Play.
+- Tap the small handle at the top edge to show the header with the settings and the exit; tap
+  outside of it to close it again.
+- While the keyboard is open, the character row and the action bar step aside for the story.
+- Fights and TaleClash duels use the whole screen. The scroll button opens the battle log or
+  the Chronicle. Turned sideways, your cards stand beside the arena.
+
 ## Journal pages
 
 Every page opens in the same full-screen journal. Click a page in the list, press its key, or

@@ -163,11 +163,13 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
       if (globalMouseUpListener) {
         window.removeEventListener('mouseup', globalMouseUpListener)
         window.removeEventListener('touchend', globalMouseUpListener)
+        window.removeEventListener('touchcancel', globalMouseUpListener)
         globalMouseUpListener = null
       }
     }
     window.addEventListener('mouseup', globalMouseUpListener)
     window.addEventListener('touchend', globalMouseUpListener)
+    window.addEventListener('touchcancel', globalMouseUpListener)
   }
 
   function handleGlobalKeydown(e: KeyboardEvent) {
@@ -209,6 +211,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     if (globalMouseUpListener) {
       window.removeEventListener('mouseup', globalMouseUpListener)
       window.removeEventListener('touchend', globalMouseUpListener)
+        window.removeEventListener('touchcancel', globalMouseUpListener)
       globalMouseUpListener = null
     }
     if (voiceErrorTimer) clearTimeout(voiceErrorTimer)

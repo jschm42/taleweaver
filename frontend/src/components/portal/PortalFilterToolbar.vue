@@ -60,14 +60,14 @@ const emit = defineEmits<{
       </div>
 
       <!-- Controls Row on mobile / Desktop Right Controls -->
-      <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 lg:gap-3">
+      <div class="grid grid-cols-2 sm:flex items-center gap-2 lg:gap-3">
         
         <!-- Type Filter (Dropdown or Buttons) -->
         <div class="relative flex-1 sm:flex-none">
           <select
             :value="props.selectedType"
             @change="$emit('update:selected-type', ($event.target as HTMLSelectElement).value as RuleTypeFilter)"
-            class="w-full sm:w-auto appearance-none pl-3 pr-8 py-2 rounded-xl bg-black/40 border text-xs font-semibold focus:outline-none focus:border-aether-primary/50 transition-all cursor-pointer"
+            class="w-full sm:w-auto appearance-none pl-3 pr-8 py-2 rounded-xl bg-black/40 border text-sm sm:text-xs font-semibold focus:outline-none focus:border-aether-primary/50 transition-all cursor-pointer"
             :class="props.selectedType !== 'all' ? 'border-cyan-500/50 text-cyan-300 bg-cyan-950/20' : 'border-white/10 text-slate-300 hover:border-white/20'"
             title="Filter by game mode"
             aria-label="Filter by game mode"
@@ -87,7 +87,7 @@ const emit = defineEmits<{
           <select
             :value="props.selectedTone"
             @change="$emit('update:selected-tone', ($event.target as HTMLSelectElement).value)"
-            class="w-full sm:w-auto appearance-none pl-3 pr-8 py-2 rounded-xl bg-black/40 border text-xs font-semibold focus:outline-none focus:border-aether-primary/50 transition-all cursor-pointer"
+            class="w-full sm:w-auto appearance-none pl-3 pr-8 py-2 rounded-xl bg-black/40 border text-sm sm:text-xs font-semibold focus:outline-none focus:border-aether-primary/50 transition-all cursor-pointer"
             :class="props.selectedTone !== 'all' ? 'border-amber-500/50 text-amber-300 bg-amber-950/20' : 'border-white/10 text-slate-300 hover:border-white/20'"
             title="Filter by narrative tone"
             aria-label="Filter by narrative tone"
@@ -111,7 +111,7 @@ const emit = defineEmits<{
           <select
             :value="props.selectedStyle"
             @change="$emit('update:selected-style', ($event.target as HTMLSelectElement).value)"
-            class="w-full sm:w-auto appearance-none pl-3 pr-8 py-2 rounded-xl bg-black/40 border text-xs font-semibold focus:outline-none focus:border-aether-primary/50 transition-all cursor-pointer"
+            class="w-full sm:w-auto appearance-none pl-3 pr-8 py-2 rounded-xl bg-black/40 border text-sm sm:text-xs font-semibold focus:outline-none focus:border-aether-primary/50 transition-all cursor-pointer"
             :class="props.selectedStyle !== 'all' ? 'border-purple-500/50 text-purple-300 bg-purple-950/20' : 'border-white/10 text-slate-300 hover:border-white/20'"
             title="Filter by visual style"
             aria-label="Filter by visual style"
@@ -131,7 +131,7 @@ const emit = defineEmits<{
         </div>
 
         <!-- View Mode Switcher (Grid vs Table) -->
-        <div class="flex items-center rounded-xl bg-black/50 border border-white/10 p-0.5 shrink-0">
+        <div class="flex items-center rounded-xl bg-black/50 border border-white/10 p-0.5 shrink-0 max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center">
           <button
             @click="$emit('update:view-mode', 'grid')"
             class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5"

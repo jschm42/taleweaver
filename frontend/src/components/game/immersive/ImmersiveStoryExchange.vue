@@ -19,6 +19,7 @@ import ImmersiveSystemNote from './ImmersiveSystemNote.vue'
 import { isDebugMessage, isScriptReport, isTurnErrorMessage } from './systemMessages'
 import type { ChatMessage } from '@/types'
 import { Volume2, VolumeX } from 'lucide-vue-next'
+import { useTouchInput } from '@/composables/useViewport'
 import { vDropCap } from '@/skins/vDropCap'
 
 const props = defineProps<{
@@ -122,6 +123,25 @@ function getEntityForHover(nameOrEntity: any) {
   const resolved = resolveNpc(name, props.entities, props.npcMetadata)
   if (resolved) return resolved
   return { name, entity_type: 'NPC', description: 'A character in this adventure.' }
+}
+
+const isTouch = useTouchInput()
+
+function openSpeakerMenu(speaker: string, event: MouseEvent): void {
+  const npc = resolveNpc(speaker, props.entities, props.npcMetadata) || { name: speaker, entity_type: 'NPC' }
+  emit('npcContextmenu', npc, event)
+}
+
+function onSpeakerClick(dlg: DialogueSegment, event: MouseEvent): void {
+  if (dlg.isPlayer) {
+    emit('openSheet')
+    return
+  }
+  if (isTouch.value) {
+    openSpeakerMenu(dlg.speaker, event)
+    return
+  }
+  emit('npcClick', dlg.speaker)
 }
 </script>
 
@@ -267,8 +287,8 @@ function getEntityForHover(nameOrEntity: any) {
               @mouseenter="emit('npcHover', getEntityForHover(dlg.speakerEntity || dlg.speaker), $event)"
               @mousemove="emit('npcHover', getEntityForHover(dlg.speakerEntity || dlg.speaker), $event)"
               @mouseleave="emit('npcLeave')"
-              @contextmenu.prevent="emit('npcContextmenu', resolveNpc(dlg.speaker, props.entities, props.npcMetadata) || { name: dlg.speaker, entity_type: 'NPC' }, $event)"
-              @click="dlg.isPlayer ? emit('openSheet') : emit('npcClick', dlg.speaker)"
+              @contextmenu.prevent="openSpeakerMenu(dlg.speaker, $event)"
+              @click="onSpeakerClick(dlg, $event)"
             >
               {{ dlg.speaker }}
             </span>

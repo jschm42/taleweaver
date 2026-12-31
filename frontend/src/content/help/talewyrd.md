@@ -25,6 +25,8 @@ the opponent's **Vitality** from 20 to 0 to win. Each side of the board has **th
 - The starter decks are ready to play. In **My cards** and **My decks** you can browse the
   card library, design your own cards and decks, and import or export them as `.cardz` and
   `.deckz` files.
+- On a phone, tap the info button on a hand card (or hold the card) to read its rules, and use
+  the scroll button above your hand to open the Chronicle.
 - The complete rules are always available in the lobby's **Rules** tab.
 
 ## A turn in short

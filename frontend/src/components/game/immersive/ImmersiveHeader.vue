@@ -10,6 +10,7 @@
  */
 import { ref, computed } from 'vue'
 import { formatEntityRefs, resolveEntityRefsText } from '@/utils/entityRefs'
+import { useTouchInput } from '@/composables/useViewport'
 import { configState } from '@/store/config'
 import { audioService } from '@/services/audioService'
 import GameClockWidget from '@/components/game/GameClockWidget.vue'
@@ -53,6 +54,7 @@ const emit = defineEmits<{
 
 const { language } = useGameSocket()
 
+const isTouch = useTouchInput()
 const showSequenceTooltip = ref(false)
 
 const autoSpeechActive = computed(() => configState.isTtsEnabled && audioService.autoSpeechEnabled.value)
@@ -99,32 +101,33 @@ const sequenceOrder = computed(() => {
 </script>
 
 <template>
-  <header class="relative z-20 flex items-center justify-between px-4 py-3 sm:px-6 sm:py-3.5 bg-slate-950/75 backdrop-blur-md border-b border-slate-800/80 shadow-2xl shrink-0">
+  <header class="relative z-20 flex max-sm:flex-col items-stretch sm:items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-3.5 bg-slate-950/75 backdrop-blur-md border-b border-slate-800/80 shadow-2xl shrink-0">
     <!-- Left: Scene & Sequence Title & Back / Chronicles -->
     <div class="flex items-center gap-3 min-w-0">
       <button
         type="button"
         @click="emit('openChronicles')"
-        class="flex items-center justify-center w-9 h-9 rounded-xl bg-slate-900/80 border border-slate-700/60 text-slate-300 hover:text-white hover:border-amber-400/50 hover:bg-amber-500/10 transition-all shadow-lg active:scale-95 shrink-0 cursor-pointer"
+        class="hidden sm:flex items-center justify-center w-9 h-9 rounded-xl bg-slate-900/80 border border-slate-700/60 text-slate-300 hover:text-white hover:border-amber-400/50 hover:bg-amber-500/10 transition-all shadow-lg active:scale-95 shrink-0 cursor-pointer"
         title="Chronicles & Timeline"
       >
         <History class="w-4 h-4" />
       </button>
 
       <div class="flex flex-col min-w-0">
-        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-wrap sm:flex-nowrap">
+        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <!-- Active Sequence Badge with Hover Tooltip -->
           <div
             v-if="sequenceTitle"
             class="relative inline-flex items-center shrink-0"
-            @mouseenter="showSequenceTooltip = true"
+            @mouseenter="showSequenceTooltip = !isTouch"
             @mouseleave="showSequenceTooltip = false"
+            @click="showSequenceTooltip = isTouch && !showSequenceTooltip"
           >
             <div
               class="flex items-center px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500/20 via-amber-500/15 to-amber-600/10 border border-amber-500/40 hover:border-amber-400 hover:bg-amber-500/25 transition-all duration-200 cursor-help shadow-sm group select-none"
               :class="{ 'border-amber-400/90 bg-amber-500/30 ring-1 ring-amber-400/30': showSequenceTooltip }"
             >
-              <span class="text-xs sm:text-sm font-black text-amber-200 uppercase tracking-wide truncate max-w-[8rem] sm:max-w-[14rem] md:max-w-[20rem] comic-title">
+              <span class="text-xs sm:text-sm font-black text-amber-200 uppercase tracking-wide truncate max-w-[42vw] sm:max-w-[14rem] md:max-w-[20rem] comic-title">
                 {{ sequenceTitle }}
               </span>
             </div>
@@ -176,7 +179,7 @@ const sequenceOrder = computed(() => {
             {{ props.sceneName || 'Unknown Location' }}
           </h2>
         </div>
-        <div class="flex items-center gap-2 text-[11px] text-slate-400 truncate opacity-80 font-medium">
+        <div class="hidden sm:flex items-center gap-2 text-[11px] text-slate-400 truncate opacity-80 font-medium">
           <span v-if="props.adventureTitle" class="truncate">{{ props.adventureTitle }}</span>
           <span v-if="props.adventureTitle && (props.copyright || props.creator)" class="text-slate-600 select-none">•</span>
           <span v-if="props.copyright || props.creator" class="text-[10px] text-slate-500 tracking-wide truncate">
@@ -197,7 +200,7 @@ const sequenceOrder = computed(() => {
     </div>
 
     <!-- Right: Status & Audio Controls -->
-    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+    <div class="flex items-center justify-end gap-2 sm:gap-3 shrink-0">
       <!-- Debug Mode Active Indicator -->
       <button
         v-if="props.debugMode"
@@ -211,7 +214,7 @@ const sequenceOrder = computed(() => {
       </button>
 
       <!-- Clock and XP: on wide screens they sit beside the dock cards (FooterClock, FooterXp). -->
-      <div class="flex items-center gap-2 sm:gap-3 lg:hidden">
+      <div class="flex items-center gap-2 sm:gap-3 lg:hidden max-sm:mr-auto">
         <GameClockWidget :game-time="props.gameTime || null" :clock-tick="props.clockTick || false" />
         <div
           class="hidden sm:flex items-center gap-1.5 h-9 px-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-black tracking-wider shadow-sm shrink-0"

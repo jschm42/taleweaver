@@ -14,7 +14,7 @@ const emit = defineEmits<{ endTurn: []; concede: [] }>()
 </script>
 
 <template>
-  <div class="flex w-[104px] shrink-0 flex-col items-stretch justify-center gap-3 lg:w-[132px]">
+  <div class="tw-duel-turn-controls flex w-[104px] shrink-0 flex-col items-stretch justify-center gap-3 lg:w-[132px]">
     <button
       type="button"
       class="tw-duel-end-turn"

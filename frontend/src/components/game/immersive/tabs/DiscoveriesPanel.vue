@@ -98,7 +98,7 @@ async function takeAll() {
       </button>
     </div>
     <p v-if="!props.compact" class="tw-muted text-xs leading-relaxed">
-      Click an object to look at it, right-click for more actions, or use the hand to pick it up.
+      Click an object to look at it, right-click or hold for more actions, or use the hand to pick it up.
     </p>
 
     <div class="grid" :class="props.compact ? 'grid-cols-3 gap-2' : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3'">

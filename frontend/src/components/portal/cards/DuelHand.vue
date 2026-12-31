@@ -77,7 +77,7 @@ function inspect(card: CardDefinition): void {
     <div
       v-for="(card, idx) in hand"
       :key="`${card.id}-${idx}`"
-      class="w-[120px] sm:w-[132px] aspect-[2/3] shrink-0 tw-duel-hand-card relative overflow-hidden transition-all"
+      class="w-[132px] aspect-[2/3] shrink-0 tw-duel-hand-card relative overflow-hidden transition-all"
       :class="[
         selectedIndex === idx
           ? 'border-2 border-emerald-400 -translate-y-1 ring-2 ring-emerald-400/60'
@@ -110,7 +110,7 @@ function inspect(card: CardDefinition): void {
         />
         <div class="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent px-2 pb-2 pt-12">
           <span class="text-xs font-bold text-white leading-tight truncate">{{ card.name }}</span>
-          <p class="text-[10px] text-slate-300 leading-snug line-clamp-2">
+          <p class="text-[10px] text-slate-300 leading-snug line-clamp-2 tw-duel-hand-rules">
             <CardRulesText :card="card" />
           </p>
           <div class="flex items-center justify-between text-[11px] pt-1 mt-0.5 border-t border-white/15">
@@ -125,10 +125,10 @@ function inspect(card: CardDefinition): void {
       </button>
       <div class="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-1 bg-gradient-to-b from-slate-950/85 via-slate-950/40 to-transparent px-2 pt-1.5 pb-4">
         <div class="pointer-events-auto flex items-center gap-1 min-w-0">
-          <span class="text-[10px] font-semibold uppercase text-slate-200">{{ card.kind }}</span>
+          <span class="text-[10px] font-semibold uppercase text-slate-200 tw-duel-hand-kind">{{ card.kind }}</span>
           <button
             type="button"
-            class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-slate-950/75 text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+            class="tw-duel-hand-info inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-slate-950/75 text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
             aria-label="Inspect card details"
             title="Inspect card details"
             @click.stop="inspect(card)"

@@ -129,13 +129,13 @@ onBeforeUnmount(() => {
     >
       <header class="tw-combat-header relative flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 sm:px-6">
         <h2 class="tw-combat-title flex items-center gap-2 text-sm font-black sm:text-base">
-          <Sparkles class="h-4 w-4" aria-hidden="true" /> TaleClash
+          <Sparkles class="h-4 w-4" aria-hidden="true" /> <span class="tw-combat-toggle-label">TaleClash</span>
         </h2>
         <span class="tw-combat-pill">
           <span class="opacity-70">Round</span>
           <span>{{ duel.match.round_number }}</span>
         </span>
-        <span class="tw-combat-pill" :class="isPlayerTurn ? 'tw-combat-pill--player' : 'tw-combat-pill--enemy'">
+        <span class="tw-combat-pill tw-combat-turn" :class="isPlayerTurn ? 'tw-combat-pill--player' : 'tw-combat-pill--enemy'">
           {{ turnLabel }}
         </span>
         <div class="flex-1" />
@@ -143,6 +143,7 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="tw-dialog-icon-button tw-combat-toggle gap-1 px-2.5 py-1 text-xs font-bold"
+          aria-label="Auto-TTS"
           :aria-pressed="autoTts"
           :title="configState.isTtsEnabled ? 'Toggle automatic speech (Auto-TTS)' : 'TTS is disabled in Admin console → Speech'"
           @click="autoTts = !autoTts"
@@ -150,15 +151,16 @@ onBeforeUnmount(() => {
           <MessageSquareQuote
             class="h-3.5 w-3.5"
             :class="audioService.isGenerating.value || audioService.isPlaying.value ? 'animate-pulse' : ''"
-          /> Auto-TTS
+          /> <span class="tw-combat-toggle-label">Auto-TTS</span>
         </button>
         <button
           type="button"
           class="tw-dialog-icon-button tw-combat-toggle gap-1 px-2.5 py-1 text-xs font-bold"
+          aria-label="Fast"
           :aria-pressed="fast"
           @click="fast = !fast"
         >
-          <FastForward class="h-3.5 w-3.5" /> Fast
+          <FastForward class="h-3.5 w-3.5" /> <span class="tw-combat-toggle-label">Fast</span>
         </button>
         <button
           v-if="canUseBrowserFullscreen"
@@ -181,7 +183,7 @@ onBeforeUnmount(() => {
         </button>
       </header>
 
-      <div class="relative flex min-h-0 flex-1 flex-col p-2 sm:p-3">
+      <div class="relative flex min-h-0 flex-1 flex-col p-1 sm:p-3">
         <CardDuelBoard
           :key="duel.id"
           :duel="duel"

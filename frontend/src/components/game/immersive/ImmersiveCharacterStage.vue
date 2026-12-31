@@ -13,6 +13,8 @@
  * The active companion (`is_companion`) stands as a smaller card right of the protagonist: a
  * narrower side column in row 1 that widens the stage instead of shrinking the other cards.
  * From eight characters on (two columns) it simply takes the cell next to the protagonist.
+ * On phones the cards stand in one horizontal strip above the story, so the text gets the full
+ * width; on touch screens a tap on an NPC opens its action menu (the desktop's right-click).
  * NPCs the player can recruit (`is_recruitable`) get a softly pulsing companion-colored glow and a
  * small "Ally?" tag (src/skins/base.css).
  */
@@ -23,6 +25,7 @@ import { STAT_POPUP_STAGGER_MS, useStatChangePopups } from './useStatChangePopup
 import { STAGE_TWO_COLUMN_MIN, useStageDensity } from './useStageDensity'
 import { isDefeated, isStageCompanion, orderStageCast } from './stageCastOrder'
 import type { StageDensity } from './useStageDensity'
+import { usePhoneLayout, useTouchInput } from '@/composables/useViewport'
 import { normalizeStatusList, statusBadgeTitle } from '@/utils/statusEffects'
 
 const props = defineProps<{
@@ -37,6 +40,9 @@ const emit = defineEmits<{
   npcLeave: []
   npcContextmenu: [npc: any, event: MouseEvent]
 }>()
+
+const isStrip = usePhoneLayout()
+const isTouch = useTouchInput()
 
 const stageContainerRef = ref<HTMLElement | null>(null)
 const { popups: statPopups, hitCards } = useStatChangePopups(() => props.npcs)
@@ -201,14 +207,17 @@ function isSideCompanion(npc: any): boolean {
 
 /** The companion card is half as wide, so it uses the mini layout (small name, no role). */
 function cardDensity(npc: any): StageDensity {
-  return isSideCompanion(npc) ? 'mini' : density.value
+  return isStrip.value || isSideCompanion(npc) ? 'mini' : density.value
 }
 
 const gridStyle = computed(() =>
-  sideRatio.value ? { gridTemplateColumns: `minmax(0, 1fr) minmax(0, ${sideRatio.value}fr)` } : {}
+  sideRatio.value && !isStrip.value ? { gridTemplateColumns: `minmax(0, 1fr) minmax(0, ${sideRatio.value}fr)` } : {}
 )
 
 function cardStyleFor(npc: any): CSSProperties {
+  if (isStrip.value) {
+    return {}
+  }
   if (!sideRatio.value) {
     return cardStyle.value
   }
@@ -246,38 +255,49 @@ function cardTitle(npc: any): string | undefined {
   }
   return isRecruitable(npc) ? `${npc.name} · could join your party (right-click: Recruit)` : undefined
 }
+
+function onCardClick(npc: any, event: MouseEvent): void {
+  if (isTouch.value && npc.id !== 'PLAYER') {
+    emit('npcContextmenu', npc, event)
+    return
+  }
+  emit('npcClick', npc)
+}
 </script>
 
 <template>
   <aside
     ref="stageContainerRef"
-    class="tw-stage flex flex-col gap-2 shrink-0 overflow-y-auto py-1 max-h-full"
-    :class="columns === 2
+    class="tw-stage flex shrink-0"
+    :class="isStrip
+      ? 'tw-stage--strip w-full overflow-x-auto pb-2'
+      : ['flex-col gap-2 overflow-y-auto py-1 max-h-full', columns === 2
       ? 'w-[6.5rem] sm:w-[8rem] md:w-[9.5rem] lg:w-[11.5rem]'
       : sideRatio
         ? 'w-[6.5rem] sm:w-[8.9rem] md:w-[11.3rem] lg:w-[13.7rem]'
-        : 'w-16 sm:w-[5.6rem] md:w-[7.2rem] lg:w-[8.8rem]'"
+        : 'w-16 sm:w-[5.6rem] md:w-[7.2rem] lg:w-[8.8rem]']"
   >
     <TransitionGroup
       :name="stageReady ? 'tw-npc' : 'tw-npc-initial'"
       tag="div"
-      class="grid gap-2 w-full content-start"
-      :class="columns === 2 ? 'grid-cols-2' : 'grid-cols-1'"
+      class="gap-2"
+      :class="isStrip ? 'flex' : ['grid w-full content-start', columns === 2 ? 'grid-cols-2' : 'grid-cols-1']"
       :style="gridStyle"
     >
       <div
         v-for="npc in orderedNpcs"
         :key="npc.id"
         :data-npc-id="npc.id"
-        class="relative group flex flex-col items-center bg-slate-950 border-2 transition-all duration-300 shrink-0 w-full overflow-hidden cursor-pointer shadow-[0_6px_20px_rgba(0,0,0,0.7)] active:scale-98"
+        class="relative group flex flex-col items-center bg-slate-950 border-2 transition-all duration-300 shrink-0 overflow-hidden cursor-pointer shadow-[0_6px_20px_rgba(0,0,0,0.7)] active:scale-98"
         :style="cardStyleFor(npc)"
         :class="[
+          isStrip ? 'w-14 h-[4.75rem]' : 'w-full',
           cardDensity(npc) === 'mini' ? 'rounded-lg' : 'rounded-xl',
           { 'tw-npc-arrived': hasJustArrived(npc), 'tw-npc-hit': hitCards.has(String(npc.id)) },
           cardBorderClass(npc)
         ]"
         :title="cardTitle(npc)"
-        @click="emit('npcClick', npc)"
+        @click="onCardClick(npc, $event)"
         @mouseenter="emit('npcHover', npc, $event)"
         @mousemove="emit('npcHover', npc, $event)"
         @mouseleave="emit('npcLeave')"

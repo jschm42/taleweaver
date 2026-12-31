@@ -196,14 +196,14 @@
 }
 
 /* ── Mobile View: Compact Permanently Visible Button Row ───────────────── */
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 480px) {
   .dock-item {
     width: var(--dock-base);
     height: var(--dock-base);
   }
 
   .dock-item::before,
-  .dock-label,
+  .dock-item .dock-label,
   .dock-art {
     display: none;
   }

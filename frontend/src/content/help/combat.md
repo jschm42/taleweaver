@@ -21,7 +21,8 @@ script involves them.
 
 During combat the regular chat is limited to combat actions: **Attack**, **Run**, **Rest** and
 `/consume <item>`, plus special abilities. The dialog shows the initiative order, the
-fighter cards with health and status, the enemy's target intent and the combat log.
+fighter cards with health and status, the enemy's target intent and the combat log. On a
+phone the scroll button in the header opens the log.
 
 - **Attack** — pick a target and an attack card. The engine rolls the attack against the
   target's armour and rolls damage. Stronger hits and criticals show up in the arena and the

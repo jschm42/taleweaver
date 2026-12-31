@@ -11,7 +11,7 @@ related: [playing, interface, character-and-inventory]
 ## Talking to characters
 
 Plain text is spoken by your hero, so "I ask the blacksmith about the sigil" is already a
-conversation. You can also right-click a character and pick **Talk** or **Greet**, or type
+conversation. You can also right-click a character (tap it on a phone) and pick **Talk** or **Greet**, or type
 `/say <text>` or `/greet <npc>`.
 
 Characters have memory and relationships. They remember what you told them, what you did,

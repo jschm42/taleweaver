@@ -3,6 +3,7 @@ import { computed, toRef } from 'vue'
 import { Footprints } from 'lucide-vue-next'
 import type { CharacterSheet, CombatState, InventoryItem } from '@/types'
 import { getImageUrl, getItemIcon, getTypeColor, hasRenderableImagePath } from '@/utils/game_icons'
+import { useCompactDock } from '@/composables/useViewport'
 import { useCombatLoadout } from './useCombatLoadout'
 
 const props = defineProps<{
@@ -21,6 +22,7 @@ const emit = defineEmits<{
 }>()
 
 const { resources, weapon } = useCombatLoadout(toRef(props, 'combat'), toRef(props, 'playerSheet'))
+const isCompact = useCompactDock()
 const restHighlighted = computed(() => resources.value.stamina < weapon.value.cost)
 
 function consumableTooltip(item: InventoryItem): Record<string, unknown> {
@@ -29,8 +31,8 @@ function consumableTooltip(item: InventoryItem): Record<string, unknown> {
 </script>
 
 <template>
-  <div class="flex flex-col sm:flex-row gap-3 items-stretch">
-    <div class="tw-item-tray flex-1 min-w-0" role="toolbar" aria-label="Items">
+  <div class="flex items-stretch" :class="isCompact ? 'gap-2' : 'flex-col sm:flex-row gap-3'">
+    <div class="tw-item-tray flex-1 min-w-0" :class="{ 'is-compact': isCompact }" role="toolbar" aria-label="Items">
       <span class="tw-combat-eyebrow shrink-0 self-center [writing-mode:vertical-rl] rotate-180 hidden sm:block">Items</span>
       <button
         v-for="item in consumables"
@@ -52,19 +54,20 @@ function consumableTooltip(item: InventoryItem): Record<string, unknown> {
       <span v-if="consumables.length === 0" class="text-xs italic self-center opacity-60">No usable items.</span>
     </div>
 
-    <div class="grid grid-cols-2 sm:grid-cols-1 sm:w-40 gap-2 content-center">
+    <div class="grid grid-cols-2 gap-2 content-center" :class="{ 'sm:grid-cols-1 sm:w-40': !isCompact }">
       <button
         type="button"
         class="tw-dialog-button tw-dialog-button--ghost !py-2.5"
-        :class="{ 'tw-combat-rest-hint': restHighlighted }"
+        :class="{ 'tw-combat-rest-hint': restHighlighted, '!px-3': isCompact }"
         :disabled="locked"
         @click="emit('rest')"
       >
-        <i class="ra ra-hourglass"></i> Rest <span class="text-[10px] font-mono opacity-70 normal-case">+40 STA</span>
+        <i class="ra ra-hourglass"></i> Rest <span v-if="!isCompact" class="text-[10px] font-mono opacity-70 normal-case">+40 STA</span>
       </button>
       <button
         type="button"
         class="tw-dialog-button tw-dialog-button--ghost !py-2.5"
+        :class="{ '!px-3': isCompact }"
         :disabled="locked"
         @click="emit('run')"
       >

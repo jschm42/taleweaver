@@ -8,12 +8,14 @@
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ChevronDown, Pin, PinOff } from 'lucide-vue-next'
+import { useTouchInput } from '@/composables/useViewport'
 import { isGameHeaderPinned, toggleGameHeaderPin } from '@/store/layout'
 
 const HIDE_DELAY_MS = 350
 /** Distance from the top edge (px) at which the hidden header starts to announce itself. */
 const NEAR_RANGE_PX = 140
 
+const isTouch = useTouchInput()
 const root = ref<HTMLElement | null>(null)
 const isRevealed = ref(false)
 let hideTimer: ReturnType<typeof setTimeout> | null = null
@@ -73,6 +75,11 @@ function reveal(): void {
   isRevealed.value = true
 }
 
+/** A tap also fires mouseenter and focusin; on touch only the handle opens the header. */
+function revealUnlessTouch(): void {
+  if (!isTouch.value) reveal()
+}
+
 function scheduleHide(): void {
   clearHideTimer()
   hideTimer = setTimeout(() => {
@@ -81,6 +88,7 @@ function scheduleHide(): void {
 }
 
 function handleFocusOut(event: FocusEvent): void {
+  if (isTouch.value) return
   if (root.value?.contains(event.relatedTarget as Node | null)) return
   scheduleHide()
 }
@@ -110,9 +118,9 @@ onBeforeUnmount(() => {
   <div
     ref="root"
     class="relative z-40 shrink-0"
-    @mouseenter="reveal"
+    @mouseenter="revealUnlessTouch"
     @mouseleave="scheduleHide"
-    @focusin="reveal"
+    @focusin="revealUnlessTouch"
     @focusout="handleFocusOut"
   >
     <!-- Pinned: in the layout. Revealed by hover: floats over the stage so nothing jumps. -->
@@ -120,7 +128,7 @@ onBeforeUnmount(() => {
       <slot />
       <button
         type="button"
-        class="absolute left-1/2 top-full -translate-x-1/2 flex items-center gap-1.5 rounded-b-lg border border-t-0 border-slate-700/60 bg-slate-950/80 px-3 py-0.5 text-[10px] font-bold uppercase tracking-widest backdrop-blur-md transition-colors"
+        class="header-pin absolute left-1/2 top-full -translate-x-1/2 flex items-center gap-1.5 rounded-b-lg border border-t-0 border-slate-700/60 bg-slate-950/80 px-3 py-0.5 text-[10px] font-bold uppercase tracking-widest backdrop-blur-md transition-colors"
         :class="isGameHeaderPinned ? 'text-amber-300 hover:text-amber-200' : 'text-slate-400 hover:text-slate-100'"
         :title="isGameHeaderPinned ? 'Unpin: show the header only on hover' : 'Pin the header so it stays visible'"
         :aria-pressed="isGameHeaderPinned"
@@ -192,6 +200,14 @@ onBeforeUnmount(() => {
   background: rgba(2, 6, 23, 0.7);
   box-shadow: 0 4px calc(var(--near, 0) * 16px) color-mix(in srgb, var(--tw-accent, #f59e0b) calc(var(--near, 0) * 45%), transparent);
   transition: transform 0.15s ease, opacity 0.15s ease, color 0.15s ease;
+}
+
+/* A finger needs more than the visible handle. */
+.header-hint-handle::after,
+.header-pin::after {
+  content: '';
+  position: absolute;
+  inset: 0 -0.75rem -0.75rem;
 }
 
 .header-hint-handle:hover {

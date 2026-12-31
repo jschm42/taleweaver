@@ -44,14 +44,14 @@ function handleLogout() {
 </script>
 
 <template>
-  <header v-if="authState.isAuthenticated && !isHiddenForFocus" class="h-12 bg-[#050b14] border-b border-white/5 px-6 my-1 flex items-center justify-between z-[100] relative">
+  <header v-if="authState.isAuthenticated && !isHiddenForFocus" class="h-12 bg-[#050b14] border-b border-white/5 px-3 sm:px-6 my-1 flex items-center justify-between z-[100] relative">
     <!-- Left: Branding -->
-    <div class="flex items-center gap-3">
+    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
       <!-- Mobile Sidebar Toggle -->
       <button
         v-if="route.name === 'portal'"
         @click="openMobileSidebar"
-        class="lg:hidden w-8 h-8 rounded-lg bg-slate-800/60 border border-slate-700/50 hover:bg-emerald-500/10 hover:border-emerald-500/40 transition-all flex items-center justify-center cursor-pointer shadow-lg group/sidebar-btn"
+        class="lg:hidden shrink-0 w-10 h-10 rounded-lg bg-slate-800/60 border border-slate-700/50 hover:bg-emerald-500/10 hover:border-emerald-500/40 transition-all flex items-center justify-center cursor-pointer shadow-lg group/sidebar-btn"
         title="Open menu"
         aria-label="Open menu"
       >
@@ -62,25 +62,25 @@ function handleLogout() {
 
       <router-link 
         to="/"
-        class="flex items-center gap-3 select-none cursor-pointer group/logo decoration-none"
+        class="flex items-center gap-1 sm:gap-3 min-w-0 select-none cursor-pointer group/logo decoration-none"
         title="Return to Portal"
       >
-        <div class="w-12 h-12 flex items-center justify-center">
+        <div class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 flex items-center justify-center">
           <img 
             src="@/assets/svg/app-logo.svg" 
-            class="w-10 h-10 drop-shadow-[0_0_8px_rgba(78,222,163,0.4)] group-hover/logo:drop-shadow-[0_0_12px_rgba(78,222,163,0.7)] transition-all" 
+            class="w-9 h-9 sm:w-10 sm:h-10 drop-shadow-[0_0_8px_rgba(78,222,163,0.4)] group-hover/logo:drop-shadow-[0_0_12px_rgba(78,222,163,0.7)] transition-all" 
             alt="Logo" 
           />
         </div>
         <div class="flex items-baseline gap-2">
           <span class="text-sm font-black text-white font-display tracking-tight">TaleWeaver</span>
-          <span class="text-[10px] font-bold text-slate-600 uppercase tracking-[0.2em]">v{{ configState.appVersion }}</span>
+          <span class="hidden sm:inline text-[10px] font-bold text-slate-600 uppercase tracking-[0.2em]">v{{ configState.appVersion }}</span>
         </div>
       </router-link>
     </div>
 
     <!-- Right: Setup assistant + User Profile -->
-    <div class="flex items-center gap-3">
+    <div class="flex items-center gap-1 sm:gap-3 shrink-0">
       <SetupWizardNavButton />
     <div class="relative">
       <button 
@@ -90,7 +90,7 @@ function handleLogout() {
         <span class="text-[12px] font-black text-slate-400 group-hover:text-white uppercase tracking-widest hidden sm:block">
           {{ authState.user?.username }}
         </span>
-        <div class="w-12 h-12 rounded-full bg-white/5 border border-white/10 overflow-hidden shadow-inner p-0.5">
+        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/5 border border-white/10 overflow-hidden shadow-inner p-0.5">
           <img 
             :src="userAvatar" 
             class="w-full h-full rounded-full object-cover" 

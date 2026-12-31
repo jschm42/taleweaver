@@ -1,4 +1,5 @@
 import { computed, ref, watch, type Ref } from 'vue'
+import { useTouchInput } from '@/composables/useViewport'
 import { gameCommandService } from '@/services/gameCommandService'
 import { isConsumableEntity, normalizeHoverEntity } from '@/services/hoverEntityService'
 import { sheetTalents, talentAcceptsEntity, talentCommand, talentCostLabel, talentUsesLeft } from '@/utils/talents'
@@ -80,13 +81,18 @@ export function useGameInteractionState(options: UseGameInteractionStateOptions)
 
   const isConsumableHover = computed(() => isConsumableEntity(hoveredEntity.value))
 
+  // A tap also fires mouseenter: the hover card would cover the menu or dialog it opened.
+  const isTouch = useTouchInput()
+
   const handleHover = (ent: any, event: MouseEvent) => {
+    if (isTouch.value) return
     tooltipImageFailed.value = false
     hoveredEntity.value = normalizeHoverEntity(ent)
     mousePos.value = { x: event.clientX, y: event.clientY }
   }
 
   const handleChatNpcHover = (name: string, event: MouseEvent) => {
+    if (isTouch.value) return
     const normalizedName = String(name || '').trim().toLowerCase()
     if (!normalizedName) return
 
