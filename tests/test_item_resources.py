@@ -381,6 +381,14 @@ async def test_weapon_attack_spends_resource_and_blocks_without_stamina_cost(
             "enemies": [{"id": "GOBLIN", "name": "Goblin", "hp": 30, "ac": 10, "engaged": True}],
         }
 
+        # Too tired to shoot: neither the bolt nor the stamina is spent
+        full_stamina, avatar.stamina = avatar.stamina, 4
+        tired = await harness._player_attack(combat, "GOBLIN")
+        assert "Not enough stamina" in tired["error"]
+        assert RESOURCE_CURRENT_STATE_KEY not in (state.entity_states or {}).get("CROSSBOW", {})
+        assert avatar.stamina == 4
+        avatar.stamina = full_stamina
+
         # Attack 1: spends last bolt and stamina, appends depletion text
         res1 = await harness._player_attack(combat, "GOBLIN")
         assert "error" not in res1

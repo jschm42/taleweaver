@@ -106,15 +106,34 @@ class CombatPlayerMixin:
         # Attacking a bystander pulls its group (and anyone who helps everybody) in too.
         self._rally_allies(combat, enemy)
 
-    def _pay_player_cost(self, cost_type: str, cost: int, label: str) -> str | None:
+    def _player_cost_error(self, weapon: dict[str, Any]) -> str | None:
+        cost_type, cost = weapon["cost_type"], int(weapon["cost"])
         current = int(getattr(self.avatar, cost_type) or 0)
-        if current < cost:
-            return (
-                f"Not enough {cost_type} to attack with {label}! You have {current} {cost_type}, "
-                f"but attacks require {cost}. Use Rest to recover."
-            )
-        setattr(self.avatar, cost_type, max(0, current - cost))
-        return None
+        if current >= cost:
+            return None
+        return (
+            f"Not enough {cost_type} to attack with {weapon['name']}! You have {current} "
+            f"{cost_type}, but attacks require {cost}. Use Rest to recover."
+        )
+
+    async def _pay_attack_costs(self, weapon: dict[str, Any]) -> tuple[str | None, list[str]]:
+        """Pays stamina/mana and the weapon's resource, or neither: ``(error, depletion notes)``."""
+        cost_error = self._player_cost_error(weapon)
+        if cost_error:
+            return cost_error, []
+        notes: list[str] = []
+        if weapon.get("id") and getattr(self, "manager", None) is not None:
+            from backend.engine.interaction.item_resource_flow import check_and_spend_item_resource
+
+            spend = await check_and_spend_item_resource(self.manager, weapon)
+            if not spend["allowed"]:
+                return str(spend["message"] or f"{weapon['name']} has no charges left."), []
+            notes = [str(m) for m in spend["extra_messages"] if str(m).strip()]
+        # Read again: a depletion script may have changed stamina or mana.
+        cost_type = weapon["cost_type"]
+        current = int(getattr(self.avatar, cost_type) or 0)
+        setattr(self.avatar, cost_type, max(0, current - int(weapon["cost"])))
+        return None, notes
 
     async def _player_attack(self, combat: dict[str, Any], arg: str) -> dict[str, Any]:
         if not bool(getattr(self.adventure, "can_damage_npcs", True)):
@@ -127,17 +146,7 @@ class CombatPlayerMixin:
         weapon = await self._player_weapon_profile(weapon_hint)
         if weapon is None:
             return action_error(f"You have no equipped weapon '{weapon_hint}'.")
-        depleted_notes: list[str] = []
-        if weapon.get("id") and getattr(self, "manager", None) is not None:
-            from backend.engine.interaction.item_resource_flow import check_and_spend_item_resource
-
-            res_spend = await check_and_spend_item_resource(self.manager, weapon)
-            if not res_spend["allowed"]:
-                return action_error(
-                    str(res_spend["message"] or f"{weapon['name']} has no charges left.")
-                )
-            depleted_notes = [str(m) for m in res_spend["extra_messages"] if str(m).strip()]
-        cost_error = self._pay_player_cost(weapon["cost_type"], int(weapon["cost"]), weapon["name"])
+        cost_error, depleted_notes = await self._pay_attack_costs(weapon)
         if cost_error:
             return action_error(cost_error)
         self._engage(combat, target)
