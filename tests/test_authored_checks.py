@@ -1,12 +1,15 @@
 """Checks an author places on characters, objects, scenes and exits."""
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
 from backend.api.routes.adventures.editing.ai_fix_patches import _patch_npc_fields
 from backend.core.script_validator import check_scripts_and_guards
+from backend.core.world_validator import validate_adventure
 from backend.engine.adventures.adventure_exporter import AdventureExporter
+from backend.engine.agent.agent_logic import build_player_perception_context
 from backend.engine.blueprint import analyze_blueprint
 from backend.engine.blueprint.merge import apply_blueprint
 from backend.engine.checks.authored import (
@@ -174,6 +177,36 @@ async def test_import_and_export_keep_the_checks(setup_test_db):
     assert [o["checks"] for o in (scene, exported["exits"][0])] == [checks, checks]
     assert [(o.get("metadata_json") or o)["checks"] for o in (npc, dial)] == [checks, checks]
     assert (npc.get("metadata_json") or npc)["red_lines"] == ["No"]
+
+
+def _warnings(check, mode="rpg", **adventure):
+    npc = {"id": "BROM", "name": "Brom", "entity_type": "NPC", "metadata_json": {"checks": [check]}}
+    payload = {"adventure": {"rule_enforcement_mode": mode, **adventure}, "npcs": [npc]}
+    codes = {"checks_need_rpg", "check_without_consequence", "check_blocks_main_path"}
+    return {f.code for f in validate_adventure(payload)} & codes
+
+
+def test_the_validator_warns_about_checks_that_do_not_hold_up():
+    check = {"attempt": "Ask", "on_success_script": "tw.flags.set('known', True)"}
+    chapter = {"sequences": [{"id": "A", "guard_expression": "tw.flags.get('known') == True"}]}
+    assert _warnings(check) == set()
+    assert _warnings(check, mode="story") == {"checks_need_rpg"}
+    assert _warnings({**check, "retry": True}) == {"check_without_consequence"}
+    assert _warnings({**check, "retry": True, "outcomes": {"failure": "Pain"}}) == set()
+    assert _warnings(check, **chapter) == {"check_blocks_main_path"}
+    other_way = {"scripts": [{"id": "S", "code": 'tw.flags.set("known", True)'}]}
+    assert _warnings(check, **chapter, **other_way) == set()
+
+
+def test_the_play_agent_sees_the_attitude():
+    npc = WorldEntity(id="BROM", name="Brom", description="A dwarf.", entity_type="NPC")
+    state = SimpleNamespace(
+        current_scene_id=None, entity_states={"__attitudes__": {"BROM": {"value": -1}}}
+    )
+    text = build_player_perception_context(
+        SimpleNamespace(title="T", description=""), state, SimpleNamespace(entities=[npc])
+    )
+    assert "Brom (wary towards you): A dwarf." in text
 
 
 async def _session(db, check=None, **metadata):

@@ -26,6 +26,7 @@ import SceneAudioSelect from '@/components/editor/SceneAudioSelect.vue'
 import DynamicZoneFields, { type DynamicZoneForm } from '@/components/editor/DynamicZoneFields.vue'
 import SceneRespawnToggle from '@/components/editor/SceneRespawnToggle.vue'
 import SceneSectionSelect from '@/components/editor/SceneSectionSelect.vue'
+import SceneChecksSection from '@/components/editor/checks/SceneChecksSection.vue'
 import SceneFastTravelToggle from '@/components/editor/SceneFastTravelToggle.vue'
 import { sectionsOf } from '@/services/sectionService'
 import { exitRoute } from '@/components/editor/exitRoute'
@@ -574,6 +575,15 @@ function editRouteEntity(type: 'npc' | 'object', entity: any) {
         v-if="routeSceneDetails"
         v-show="activeSceneTab === 'advanced'"
         :key="String(routeSceneDetails.id)"
+        :adventure-id="adventureId"
+        :scene="routeSceneDetails"
+        @refresh="emit('refresh')"
+      />
+
+      <SceneChecksSection
+        v-if="routeSceneDetails"
+        v-show="activeSceneTab === 'advanced'"
+        :key="`checks-${routeSceneDetails.id}`"
         :adventure-id="adventureId"
         :scene="routeSceneDetails"
         @refresh="emit('refresh')"

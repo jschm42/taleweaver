@@ -208,7 +208,7 @@ red_line: Lets anyone through the gate at night
 
 `red_line` (repeatable, NPC only) names something the character never does, whatever the player says.
 
-Use checks sparingly and never put the only way forward behind one: the dice may fail. A check never opens a lock by itself; let `on_success` do that. Details: [dice_checks.md](specs/dice_checks.md).
+Use checks sparingly and never put the only way forward behind one: the dice may fail. A check never opens a lock by itself; let `on_success` do that. The validator warns when a chapter waits for a flag that only one check sets (`check_blocks_main_path`), when a repeatable check costs nothing (`check_without_consequence`) and when the rule mode is not RPG (`checks_need_rpg`). In the World-Editor the goals and red lines are on the character's **Conversations** tab. Details: [dice_checks.md](specs/dice_checks.md).
 
 #### NPC memory
 

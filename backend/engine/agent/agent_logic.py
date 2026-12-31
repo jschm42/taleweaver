@@ -40,6 +40,7 @@ from backend.engine.agent.agent_world_view import (
     load_room_entities,
     opened_container_ids,
 )
+from backend.engine.attitudes.core import LABELS, attitude_of
 from backend.engine.interaction.fast_travel_plan import load_travel_plan
 from backend.engine.turn.turn_context_helpers import (
     find_active_sequence,
@@ -122,7 +123,14 @@ def _resolve_current_scene(ctx: Any, state: Any) -> Any:
     return next((s for s in ctx.all_scenes if s.id == cur_id), None)
 
 
-def _format_npcs_context(entities: list[Any]) -> str:
+def _npc_line(npc: Any, state: Any) -> str:
+    """One present character, with the attitude the player sees on its card."""
+    attitude = attitude_of(getattr(state, "entity_states", None), getattr(npc, "id", ""))
+    mood = f" ({LABELS[attitude]} towards you)" if attitude is not None else ""
+    return f"- {npc.name}{mood}: {npc.description or 'Present in the scene.'}"
+
+
+def _format_npcs_context(entities: list[Any], state: Any) -> str:
     visible_npcs = [
         e
         for e in entities
@@ -130,11 +138,7 @@ def _format_npcs_context(entities: list[Any]) -> str:
     ]
     if not visible_npcs:
         return "PRESENT CHARACTERS (NPCs): None"
-    lines = [
-        f"- {npc.name}: {npc.description or 'Present in the scene.'}"
-        for npc in visible_npcs
-        if getattr(npc, "name", None)
-    ]
+    lines = [_npc_line(npc, state) for npc in visible_npcs if getattr(npc, "name", None)]
     return "PRESENT CHARACTERS (NPCs):\n" + "\n".join(lines)
 
 
@@ -165,7 +169,7 @@ def build_player_perception_context(
             parts.append(f"SCENE DESCRIPTION: {current_scene.description}")
 
     entities = getattr(ctx, "entities", []) or []
-    parts.append(_format_npcs_context(entities))
+    parts.append(_format_npcs_context(entities, state))
 
     if exits_text:
         parts.append(exits_text)

@@ -1,3 +1,4 @@
+import type { AuthoredCheck } from '@/components/editor/checks/checkTypes'
 import type { ConversationTopic, NpcRelation } from '@/components/editor/entity/npcConversationTypes'
 import type { RoutineWindow } from '@/components/editor/entity/npcRoutineTypes'
 import type { ExitAccess } from '@/components/editor/exitAccessTypes'
@@ -69,6 +70,9 @@ export interface EntityEditData {
   travel_label?: string
   /** Exits: opening hours and "NPC present" rule; {} = always open. */
   access?: ExitAccess
+  /** Dice checks of a scene, exit, character or item; [] removes them. */
+  checks?: AuthoredCheck[]
+  red_lines?: string[]
   code_to_unlock?: string
   item_to_unlock?: string
   rule_to_unlock?: string

@@ -3,6 +3,8 @@ import { computed } from 'vue'
 import { useEntityFormContext } from '@/composables/editor/entityFormContext'
 import EntityImagePreview from '@/components/editor/EntityImagePreview.vue'
 import UiTabs from '@/components/ui/UiTabs.vue'
+import AuthoredChecksField from '@/components/editor/checks/AuthoredChecksField.vue'
+import NpcTalkGoalsSection from '@/components/editor/checks/NpcTalkGoalsSection.vue'
 import EntityIdField from './EntityIdField.vue'
 import EntityStatsSection from './EntityStatsSection.vue'
 import ProtagonistTraitsSection from './ProtagonistTraitsSection.vue'
@@ -119,11 +121,18 @@ const tabs = computed(() => [
       <NpcCompanionPanel />
     </div>
 
-    <div v-if="ef.type === 'npc'" v-show="ef.activeTab === 'conversations'">
+    <div v-if="ef.type === 'npc'" v-show="ef.activeTab === 'conversations'" class="space-y-6">
+      <NpcTalkGoalsSection />
       <NpcConversationsPanel />
     </div>
 
     <div v-show="ef.activeTab === 'advanced'" class="space-y-6">
+      <AuthoredChecksField
+        v-if="ef.type === 'object'"
+        v-model="ef.localForm.checks"
+        description="Risky things to try with this item. Never make one the only way forward."
+        attempt-placeholder="e.g. Decipher the inscription"
+      />
       <p class="wb-body text-wb-muted">Scripts and narration cues that run on interaction. Leave empty when not needed.</p>
       <ItemTriggersPanel v-if="ef.type === 'object'" />
       <SceneTriggersPanel v-else-if="ef.type === 'scene'" />

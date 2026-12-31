@@ -5,6 +5,7 @@
  */
 
 import { conversationFormDefaults, conversationFormFromNpc, conversationSavePayload } from '@/components/editor/entity/npcConversationTypes'
+import { checkFormFields, checkSavePayload } from '@/components/editor/checks/checkTypes'
 import { routineFormDefaults, routineFormFromNpc, routineSavePayload } from '@/components/editor/entity/npcRoutineTypes'
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -1255,6 +1256,7 @@ function loadEntityEditor(type: string, id: string, currentName: string, current
     attitude: selectedNpc?.attitude ?? '',
     ...(selectedNpc ? conversationFormFromNpc(selectedNpc, metadata) : conversationFormDefaults()),
     ...(selectedNpc ? routineFormFromNpc(selectedNpc, metadata) : routineFormDefaults()),
+    ...checkFormFields((selectedNpc ?? selectedObject)?.metadata_json),
     on_interact_script: selectedNpc?.on_interact_script || selectedObject?.on_interact_script || metadata?.on_interact_script || '',
     on_interact_text: selectedNpc?.on_interact_text || selectedObject?.on_interact_text || metadata?.on_interact_text || '',
     unlock_expression: selectedObject?.unlock_expression || metadata?.unlock_expression || '',
@@ -1418,6 +1420,7 @@ async function saveEntityText(data: any) {
             ...(typeof data.attitude === 'number' ? { attitude: data.attitude } : {}),
             ...conversationSavePayload(data),
             ...routineSavePayload(data),
+            ...checkSavePayload(data, true),
           },
         })
       } else {
@@ -1460,6 +1463,7 @@ async function saveEntityText(data: any) {
           on_unequip_script: data.on_unequip_script || undefined,
           on_unequip_text: data.on_unequip_text || undefined,
         }
+        if (data.checks?.length) createPayload.metadata_json = checkSavePayload(data, false)
         if (data.locked) {
           createPayload.metadata_json = {
             ...(createPayload.metadata_json || {}),
@@ -1671,6 +1675,7 @@ async function saveEntityText(data: any) {
       memory_slots: editEntityContext.value.type === 'npc' ? Number(data.memory_slots) || 0 : undefined,
       attitude: editEntityContext.value.type === 'npc' ? data.attitude : undefined,
       ...(editEntityContext.value.type === 'npc' ? { ...conversationSavePayload(data), ...routineSavePayload(data) } : {}),
+      ...(['npc', 'object'].includes(editEntityContext.value.type) ? checkSavePayload(data, editEntityContext.value.type === 'npc') : {}),
       on_interact_script: ['npc', 'object'].includes(editEntityContext.value.type) ? data.on_interact_script : undefined,
       on_interact_text: ['npc', 'object'].includes(editEntityContext.value.type) ? data.on_interact_text : undefined,
       on_enter_scene_script: editEntityContext.value.type === 'scene' ? data.on_enter_scene_script : undefined,
