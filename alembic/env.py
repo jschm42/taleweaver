@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
@@ -29,7 +30,9 @@ from backend.models.base import Base
 
 config = context.config
 
-if config.config_file_name is not None:
+# Inside the running app logging is already set up; the ini file would raise the root level to WARN
+# and hide every info line of the server log.
+if config.config_file_name is not None and not logging.getLogger().handlers:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 
