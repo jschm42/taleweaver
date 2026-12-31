@@ -122,8 +122,8 @@ everything you **add or change**; do not restyle untouched code in the same task
     fixes files, so mind unrelated rewrites. Run `npm test` when you touched
     logic. When a folder is fully migrated, add it to `MIGRATED` in
     `scripts/check_workbench_ui.mjs`.
-22. For visible changes, check the page at 1280 px and at 768 px width, and report what you
-    checked. Do not claim a visual result you did not look at.
+22. For visible changes, check the page at 1280 px, at 768 px and at phone width (360 px, see
+    [mobile-ui.md](mobile-ui.md)), and report what you checked. Do not claim a visual result you did not look at.
 23. User-facing texts, labels and help are in English and match `docs/`; update in-app help
     and docs in the same task (`AGENTS.md`, rule 4).
 
