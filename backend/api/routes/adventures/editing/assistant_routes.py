@@ -32,13 +32,17 @@ from backend.core.assistant_prompts import ASSISTANT_SYSTEM_PROMPT
 from backend.core.auth import get_current_user
 from backend.core.config import settings
 from backend.core.database import get_db
+from backend.engine.turn.prompt_token_budget import estimate_tokens
 from backend.models.user import User
 from backend.schemas.assistant import (
     ASSISTANT_REPLY_MAX,
     AssistantApplyRequest,
     AssistantApplyResponse,
+    AssistantEstimate,
+    AssistantEstimateRequest,
     AssistantRequest,
     AssistantResponse,
+    ContextLevel,
 )
 
 logger = logging.getLogger(__name__)
@@ -140,6 +144,25 @@ async def ask_assistant(
         return response
     _fill_reply(response, wrapper, world, template_id)
     return response
+
+
+@router.post("/{template_id}/editor/assistant/estimate", response_model=AssistantEstimate)
+async def estimate_assistant_context(
+    template_id: str,
+    payload: AssistantEstimateRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Measure the prompt of both context levels for the open page (no LLM call)."""
+    await _get_owned_adventure_or_404(db, template_id, current_user.id)
+    assets = await _build_adventure_editor_assets(template_id, db)
+    world = _summarize_world_for_fix(assets)
+
+    def tokens(level: ContextLevel) -> int:
+        context = build_context(assets, world, page=payload.page, message="", level=level)
+        return estimate_tokens(_SYSTEM_PROMPT + context)
+
+    return AssistantEstimate(page=tokens("page"), adventure=tokens("adventure"))
 
 
 @router.post(

@@ -28,6 +28,10 @@ export const WHATS_NEW: WhatsNewEntry[] = [
         text: 'Ask, for example, which quests use an item or why a door never opens. When you describe a change, you get a proposal that takes effect only when you apply it.',
       },
       {
+        label: 'Small by default',
+        text: 'The assistant reads the page and what belongs to it. Switch on the whole adventure for questions about everything; the estimated tokens stand next to the switch.',
+      },
+      {
         label: 'One conversation per adventure',
         text: 'It stays while you switch pages and is stored in this browser only.',
       },

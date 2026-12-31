@@ -62,6 +62,17 @@ class AssistantRequest(BaseModel):
     context_level: ContextLevel = "page"
 
 
+class AssistantEstimateRequest(BaseModel):
+    page: Optional[AssistantPage] = None
+
+
+class AssistantEstimate(BaseModel):
+    """Estimated prompt tokens per message, without the conversation."""
+
+    page: int
+    adventure: int
+
+
 class AssistantResponse(BaseModel):
     answer: str = ""
     proposals: list[FixProposal] = Field(

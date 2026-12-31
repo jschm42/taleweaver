@@ -102,6 +102,48 @@ async def test_suggest_returns_at_most_three_proposals(client, setup_test_db, mo
     assert {"proposals", "answer"} <= set(captured["schema_keys"])
 
 
+async def test_estimate_measures_both_context_levels_without_a_model(
+    client, setup_test_db, monkeypatch
+):
+    # Arrange
+    tpl_id = await _seed_user_with_adventure("wb_user_est")
+    captured: dict = {}
+    _patch_llm(monkeypatch, {"answer": "unused"}, captured)
+    page = {"page": "npc", "target_type": "npc", "target_id": "OLD_LIBRARIAN"}
+    url = f"/api/adventures/{tpl_id}/editor/assistant/estimate"
+    headers = _auth_headers("wb_user_est")
+
+    # Act
+    plain = await client.post(url, headers=headers, json={"page": page})
+    typed = await client.post(
+        url, headers=headers, json={"page": {**page, "values": {"goal": "x" * 4000}}}
+    )
+
+    # Assert
+    assert plain.status_code == 200, plain.text
+    assert plain.json()["page"] > 0 and plain.json()["adventure"] > 0
+    assert typed.json()["page"] - plain.json()["page"] >= 1000
+    assert captured == {}
+
+
+async def test_estimate_is_only_for_the_owner(client, setup_test_db):
+    # Arrange
+    tpl_id = await _seed_user_with_adventure("wb_user_est_owner")
+    async with TestSessionLocal() as db:
+        db.add(User(username="wb_user_est_other", hashed_password="x", role="admin"))
+        await db.commit()
+
+    # Act
+    resp = await client.post(
+        f"/api/adventures/{tpl_id}/editor/assistant/estimate",
+        headers=_auth_headers("wb_user_est_other"),
+        json={},
+    )
+
+    # Assert
+    assert resp.status_code in (403, 404)
+
+
 async def test_plain_answer_has_no_proposals(client, setup_test_db, monkeypatch):
     # Arrange
     tpl_id = await _seed_user_with_adventure("wb_user_2")

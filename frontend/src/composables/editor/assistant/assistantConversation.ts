@@ -59,6 +59,12 @@ export function historyEntries(messages: AssistantMessage[]): HistoryEntry[] {
   return messages.map((message) => ({ role: message.role, text: historyText(message) }))
 }
 
+/** Estimated tokens of the conversation that goes along with the next message (chars / 4, as on the server). */
+export function historyTokens(conversation: Conversation): number {
+  const texts = historyEntries(historyMessages(conversation)).map((entry) => entry.text)
+  return Math.ceil([conversation.summary, ...texts].join('').length / 4)
+}
+
 /** Takes over the server's summary, which covers the first `count` entries of `sent`. */
 export function applySummary(
   conversation: Conversation,
