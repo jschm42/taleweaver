@@ -26,13 +26,13 @@
     },
     {
       "path": "docs/world-builder-blueprint-manual.md",
-      "sha256": "61af967ed247da771f6e9379d30603c5aeee984cb0d838d83f7600f9dd2a5921",
-      "size": 47662
+      "sha256": "9c4f70a1feae237825b367793cc51cb1524b4101bbcae140b0cfadf97d68bfee",
+      "size": 47695
     },
     {
       "path": "docs/world-builder-syntax.md",
-      "sha256": "3b37dfcecd6b5c45b5d40687114f7de9b0d62cb29a03a883a2e06009a2a4d55f",
-      "size": 56047
+      "sha256": "5bb4547d3238b7625734e0ff4e85a3cdba78ec438d218e745485ce21567a6fea",
+      "size": 56073
     },
     {
       "path": "package.json",

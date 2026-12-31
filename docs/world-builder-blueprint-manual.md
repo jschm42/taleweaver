@@ -353,7 +353,7 @@ heal: 5
 
 ### Item resources (charges, fuel, ammo, durability)
 
-Any non-`CONSTRUCTABLE` item can carry one resource pool. Multi-use consumables stay in the backpack until empty; weapons spend before stamina/mana; non-initial switch flips spend `cost_per_use` while returning to the initial state is free.
+Any non-`CONSTRUCTABLE` item can carry one resource pool. Multi-use consumables stay in the backpack until empty; a weapon attack spends its cost only when stamina/mana suffice too; non-initial switch flips spend `cost_per_use` while returning to the initial state is free.
 
 ```text
 [Item: BRASS_LANTERN] Brass Lantern
