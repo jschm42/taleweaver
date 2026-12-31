@@ -510,8 +510,11 @@ export type FixTargetType =
   | 'adventure'
   | 'sequence'
   // Editor assistant only: creates an element with the id in target_id, or deletes one.
+  | 'new_scene'
+  | 'new_exit'
   | 'new_npc'
   | 'new_object'
+  | 'new_quest'
   | 'delete_scene'
   | 'delete_exit'
   | 'delete_npc'

@@ -10,7 +10,7 @@ World-Builder drawer.
 | Context levels and token estimate | #211 | built |
 | Before/after cards, undo, confirmed deletes | #213 | built |
 | Prompt suggestions per page | #212 | built |
-| New scenes, exits and quests | #214 | planned |
+| New scenes, exits and quests | #214 | built |
 
 ## 1. Principles
 
@@ -134,5 +134,27 @@ changes per adventure are kept.
 ## 8. What can be changed
 
 Edit fields of scenes, exits, characters, items, playable characters, chapters and the adventure,
-including inline scripts and guards; create characters and items; delete scenes, exits, characters,
+including inline scripts and guards; create scenes, exits, characters, items and quests; delete scenes, exits, characters,
 items and quests.
+
+### Creating elements
+
+"Create an apartment for this character in the tower" becomes one proposal: `new_scene`, `new_exit`
+from the tower, and an `npc` patch that moves the character. `ai_fix_create_rules.py` decides what may
+be created, `ai_fix_create.py` applies it with the code of the editor's create endpoints
+(`world_create.py`, `entity_create.py`, `create_template_quest`).
+
+- The server sorts the patches: scenes, items, characters, exits, quests, then changes of existing
+  elements. Later ones may refer to earlier ones; each proposal only knows its own creations.
+- `new_exit` has its route `FROM->TO` as id and is bidirectional unless the proposal says otherwise.
+  A second exit on the same route and a lock without a lock description are refused.
+- A new scene without `section_id` joins the region of the scene it is connected to. Planned regions
+  are refused: they are built with the Region Builder, and a single scene would mark them as built.
+- `new_quest` accepts the hard rules, the guard, the chapter and the region; unknown ids are refused.
+- One creation that cannot work drops the whole proposal, with the reason. Applying is all or nothing.
+- On the card a new element is left out as a whole. Everything that needs it is left out too.
+- A new scene the player cannot reach shows up in the findings after applying.
+- Undo answers 409 when something that stays is in the new scene, leads there or starts there.
+
+Not possible: new chapters, regions, cut-scenes, awards and global scripts, and changes of existing
+quests.

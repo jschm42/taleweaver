@@ -298,6 +298,13 @@ class QuestCreateRequest(BaseModel):
     impact: str = ""
     exp_reward: int = 0
     is_main: bool = False
+    # Hard rules, the chapter the quest belongs to and its region (all optional).
+    required_item_id: Optional[str] = None
+    required_scene_id: Optional[str] = None
+    required_defeated_npc_id: Optional[str] = None
+    guard_expression: Optional[str] = None
+    sequence_id: Optional[str] = None
+    section_id: Optional[str] = Field(default=None, max_length=50)
 
 
 class AwardCreateRequest(BaseModel):

@@ -51,9 +51,12 @@ FixTargetType = Literal[
     "protagonist",
     "adventure",
     "sequence",
-    # Editor assistant only: create an entity (target_id is the new id) or delete an element.
+    # Editor assistant only: create an element (target_id is the new id, for an exit FROM->TO) or delete an element.
+    "new_scene",
+    "new_exit",
     "new_npc",
     "new_object",
+    "new_quest",
     "delete_scene",
     "delete_exit",
     "delete_npc",

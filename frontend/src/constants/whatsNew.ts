@@ -28,6 +28,10 @@ export const WHATS_NEW: WhatsNewEntry[] = [
         text: 'Ask, for example, which quests use an item or why a door never opens. When you describe a change, you get a card with every field before and after. Leave out what you do not want, apply the rest, and undo it with one click.',
       },
       {
+        label: 'New places and quests',
+        text: 'Ask for “an apartment for this character” and you get the scene, the exit that leads there and the character in it as one proposal. Items, characters and side quests work the same way.',
+      },
+      {
         label: 'Suggestions for the page',
         text: 'Below the input you find messages that fit the page, such as “Furnish this room”, and fixes for its validation findings.',
       },
