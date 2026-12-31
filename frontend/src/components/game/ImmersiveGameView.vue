@@ -408,7 +408,7 @@ defineExpose({
 
     <!-- 3. MAIN INTERACTIVE STAGE AREA -->
     <!-- No row gap: the stage's scrollbar gutter and the feed's left padding already separate it from the story; the right panels keep their own margin. -->
-    <div class="relative z-10 flex-grow min-h-0 flex flex-row p-2 sm:p-3 lg:p-4 xl:p-6 overflow-hidden">
+    <div class="relative z-10 flex-grow min-h-0 flex flex-col sm:flex-row p-2 sm:p-3 lg:p-4 xl:p-6 overflow-hidden">
       <!-- 3A. LEFT / CHARACTER STAGE -->
       <ImmersiveCharacterStage
         :npcs="npcs"
@@ -572,6 +572,7 @@ defineExpose({
 
       <ImmersiveInputBar
         ref="inputBarRef"
+        class="tw-input-bar"
         :can-send-input="canSendChat"
         :is-evaluating="isEvaluating"
         :status-text="props.statusText"
@@ -689,7 +690,7 @@ defineExpose({
 }
 
 /* Mobile viewports and touch devices keep the compact action button row permanently visible. */
-@media (max-width: 767px), (hover: none) {
+@media (max-width: 767px), (hover: none), (pointer: coarse) {
   .tw-action-reveal {
     grid-template-rows: 1fr;
     opacity: 1;
@@ -701,6 +702,38 @@ defineExpose({
 
   .tw-action-reveal:hover:not(.is-pinned) :deep(.dock-item) {
     animation: none;
+  }
+}
+
+/* On-screen keyboard open (the viewport shrinks with it): leave the room to the story and the input. */
+@media (max-width: 639px) and (max-height: 480px) {
+  .tw-action-reveal,
+  :deep(.tw-stage--strip) {
+    display: none;
+  }
+}
+
+/* Phones held sideways: buttons and input share one row, so the story keeps some height. */
+@media (min-width: 640px) and (max-height: 480px) {
+  .tw-footer {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .tw-footer > .tw-action-reveal {
+    flex: none;
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  .tw-footer > .tw-action-reveal > * {
+    overflow: visible;
+  }
+
+  .tw-footer > .tw-input-bar {
+    flex: 1;
+    min-width: 0;
+    padding: 0.4rem 0.5rem 0.4rem 0;
   }
 }
 </style>

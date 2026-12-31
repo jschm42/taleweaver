@@ -211,7 +211,7 @@ onBeforeUnmount(() => {
       </div>
 
       <span class="tw-muted text-xxs mt-3">
-        Click slot to equip or unequip items · Right-click for options
+        Click slot to equip or unequip items · Right-click or hold for options
       </span>
     </div>
 
@@ -297,7 +297,7 @@ onBeforeUnmount(() => {
         <div class="flex-grow flex flex-col min-h-0">
           <div class="text-[10px] font-bold uppercase tracking-wider tw-muted mb-2 flex items-center justify-between">
             <span class="flex items-center gap-1">
-              <i class="ra ra-backpack text-xs"></i>
+              <i class="ra ra-ammo-bag text-xs"></i>
               Available in Backpack
             </span>
             <span class="text-xxs">({{ matchingInventoryItems.length }})</span>

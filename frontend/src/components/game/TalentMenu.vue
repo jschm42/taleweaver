@@ -119,7 +119,7 @@ onBeforeUnmount(() => {
       :disabled="disabled"
       aria-label="Talents"
       title="Talents"
-      class="talent-trigger flex items-center justify-center w-9 h-9 rounded-lg border border-violet-500/30 bg-violet-950/30 text-violet-300 transition-all active:scale-95"
+      class="talent-trigger flex items-center justify-center w-10 h-10 sm:w-9 sm:h-9 rounded-lg border border-violet-500/30 bg-violet-950/30 text-violet-300 transition-all active:scale-95"
       :class="[disabled ? 'opacity-40 cursor-not-allowed' : 'hover:bg-violet-900/40 hover:text-violet-100 cursor-pointer', open ? 'ring-1 ring-violet-400/60' : '']"
       @click="open ? close() : (open = true)"
     >
@@ -128,7 +128,7 @@ onBeforeUnmount(() => {
 
     <div
       v-if="open"
-      class="absolute bottom-full left-0 mb-2 w-80 max-h-96 overflow-hidden bg-slate-900/95 backdrop-blur-xl border border-violet-500/30 rounded-2xl shadow-2xl z-[150] flex flex-col"
+      class="absolute bottom-full left-0 mb-2 w-80 max-w-[calc(100vw-1rem)] max-h-[min(24rem,60dvh)] overflow-hidden bg-slate-900/95 backdrop-blur-xl border border-violet-500/30 rounded-2xl shadow-2xl z-[150] flex flex-col"
       role="menu"
     >
       <div class="px-3 py-2 border-b border-slate-800 bg-slate-950/60 flex items-center justify-between">

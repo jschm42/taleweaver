@@ -37,7 +37,7 @@ const MAX_COL_GAP = 40
 /** Space between the two card rows; holds the path names. */
 const ROW_GAP = 22
 const MAX_CARD_H = 360
-const MIN_CARD_H = 96
+const MIN_CARD_H = 72
 const CREST_H = 70
 /** Width of the dice columns, height of the dice rows on narrow boards. */
 const DICE_COLUMN_W = 56

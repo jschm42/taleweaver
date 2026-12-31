@@ -73,12 +73,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
     <div v-if="open" ref="panelRef" class="tw-prompt relative w-full max-w-2xl shrink-0" aria-live="polite">
       <section class="tw-narration space-y-3">
         <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2 min-w-0">
+          <div class="flex flex-wrap items-center gap-x-2 min-w-0">
           <span v-if="Boolean(label && label.trim())" class="tw-narration-label !flex shrink-0 items-center gap-1.5">
             <slot name="label-icon" />
             {{ label }}
           </span>
-            <h3 class="tw-prompt-title truncate">{{ title }}</h3>
+            <h3 class="tw-prompt-title sm:truncate">{{ title }}</h3>
           </div>
           <button type="button" class="tw-prompt-close ml-auto shrink-0" :disabled="busy" title="Close (Esc)" @click="close">
             <X class="w-4 h-4" />

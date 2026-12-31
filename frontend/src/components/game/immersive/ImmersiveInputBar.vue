@@ -9,6 +9,7 @@ import { ref, computed, watch, nextTick, toRef } from 'vue'
 import CommandPopup from '@/components/game/CommandPopup.vue'
 import { getFilteredCommands } from '@/utils/commands'
 import { getArgumentCandidates } from '@/utils/commandAutocomplete'
+import { usePhoneLayout } from '@/composables/useViewport'
 import { useVoiceInput } from '@/composables/useVoiceInput'
 import { Mic, SendHorizontal, AlertTriangle, RotateCcw, Ear } from 'lucide-vue-next'
 import { LISTEN_COMMAND, LISTEN_SHORTCUT_LABEL } from '@/composables/useListeningMode'
@@ -38,6 +39,7 @@ const emit = defineEmits<{
   cancelTurnError: []
 }>()
 
+const isPhone = usePhoneLayout()
 const inputText = ref('')
 const inputEl = ref<HTMLInputElement | null>(null)
 const history = ref<string[]>(JSON.parse(sessionStorage.getItem('tw_chat_history') || '[]'))
@@ -78,6 +80,7 @@ const inputPlaceholder = computed(() => {
   if (props.listeningActive) return `Listening to the characters here... (${LISTEN_SHORTCUT_LABEL} or the ear button to stop)`
   if (props.agentActive) return 'Tell the Play-Agent what to do next...'
   if (props.isEvaluating) return props.statusText || 'GM is deciding...'
+  if (isPhone.value) return 'What do you do next?'
   return props.listenAvailable
     ? 'What do you do next? (TAB for /say, / for commands, Enter to listen)'
     : 'What do you do next? (TAB for /say, / for commands)'
@@ -309,7 +312,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="p-3 sm:p-4">
+  <div class="p-2 sm:p-4">
     <!-- Turn Error / Retry Banner -->
     <div
       v-if="props.turnError"
@@ -371,7 +374,7 @@ defineExpose({
     </div>
 
     <!-- Input Box & Actions -->
-    <div class="relative flex items-center gap-2">
+    <div class="relative flex items-center gap-1.5 sm:gap-2">
       <!-- Extra leading controls, e.g. the Talents menu -->
       <slot name="leading" />
       <!-- Command auto-completion popup -->
@@ -389,7 +392,9 @@ defineExpose({
         type="button"
         :disabled="!props.canSendInput || isTranscribing"
         @mousedown="handleMicButtonMousedown"
-        class="flex items-center justify-center w-11 h-11 rounded-xl bg-slate-900 border border-slate-700/80 hover:border-amber-400/60 hover:bg-amber-500/10 text-slate-300 hover:text-amber-300 transition-all shadow-md active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer"
+        @touchstart="handleMicButtonMousedown"
+        @contextmenu.prevent
+        class="flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-slate-900 border border-slate-700/80 hover:border-amber-400/60 hover:bg-amber-500/10 text-slate-300 hover:text-amber-300 transition-all shadow-md active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer"
         :title="micButtonTitle"
       >
         <span
@@ -400,14 +405,16 @@ defineExpose({
       </button>
 
       <!-- Main Input Field -->
-      <div class="relative flex-1">
+      <div class="relative flex-1 min-w-0">
         <input
           ref="inputEl"
           v-model="inputText"
           type="text"
+          autocomplete="off"
+          enterkeyhint="send"
           :disabled="!props.canSendInput"
           :placeholder="inputPlaceholder"
-          class="w-full bg-slate-900/90 border-2 border-slate-700/70 focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20 rounded-xl py-2.5 pl-4 pr-10 text-sm sm:text-base text-slate-100 placeholder-slate-500 outline-none transition-all disabled:opacity-50 font-medium"
+          class="w-full bg-slate-900/90 border-2 border-slate-700/70 focus:border-amber-400/80 focus:ring-2 focus:ring-amber-400/20 rounded-xl py-2 sm:py-2.5 pl-3 sm:pl-4 pr-10 text-base text-slate-100 placeholder-slate-500 outline-none transition-all disabled:opacity-50 font-medium"
           @keydown.tab.prevent.stop="insertSayCommand"
           @keydown="handleKeydown"
         />
@@ -433,7 +440,7 @@ defineExpose({
         :aria-label="props.listeningActive ? 'Stop listening' : 'Start listening'"
         :title="listenButtonTitle"
         @click="emit('toggleListening')"
-        class="flex items-center justify-center w-11 h-11 rounded-xl border transition-all shadow-md active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer"
+        class="flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-xl border transition-all shadow-md active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer"
         :class="props.listeningActive
           ? 'bg-sky-500 border-sky-300 text-slate-950 hover:bg-sky-400 animate-pulse'
           : 'bg-slate-900 border-slate-700/80 text-slate-300 hover:border-sky-400/60 hover:bg-sky-500/10 hover:text-sky-300'"

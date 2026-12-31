@@ -120,7 +120,7 @@ const unlockedSpecialCount = computed(() => {
 
 const companionTabs = computed<TabDefinition[]>(() => [
   { id: 'hero', icon: 'ra-double-team', label: 'Companion', shortLabel: 'Profile', count: '' },
-  { id: 'inventory', icon: 'ra-backpack', label: 'Inventory', shortLabel: 'Bag', count: `${companionItems.value.length}/24` },
+  { id: 'inventory', icon: 'ra-ammo-bag', label: 'Inventory', shortLabel: 'Bag', count: `${companionItems.value.length}/24` },
   ...(companionCanEquip.value
     ? [{ id: 'equipment', icon: 'ra-vest', label: 'Equipped', shortLabel: 'Gear', count: `${companionEquippedCount.value}/${EQUIPMENT_SLOT_KEYS.length}` } as TabDefinition]
     : []),
@@ -156,7 +156,7 @@ function companionCommand(cmd: string): void {
 
 const heroTabs = computed<TabDefinition[]>(() => [
   { id: 'hero', icon: 'ra-player', label: 'Hero', shortLabel: 'Hero', count: '' },
-  { id: 'inventory', icon: 'ra-backpack', label: 'Inventory', shortLabel: 'Bag', count: `${inventoryList.value.length}/24` },
+  { id: 'inventory', icon: 'ra-ammo-bag', label: 'Inventory', shortLabel: 'Bag', count: `${inventoryList.value.length}/24` },
   { id: 'equipment', icon: 'ra-vest', label: 'Equipped', shortLabel: 'Gear', count: `${equippedCount.value}/${EQUIPMENT_SLOT_KEYS.length}` },
   {
     id: 'ailments',
@@ -355,11 +355,11 @@ onBeforeUnmount(() => {
                 type="button"
                 role="tab"
                 :aria-selected="activeTab === tab.id"
-                class="tw-tab !px-1.5 sm:!px-3"
+                class="tw-tab max-sm:flex-col max-sm:!gap-0.5 max-sm:!text-[0.65rem] max-sm:!tracking-normal !px-1 sm:!px-3"
                 :class="{ 'tw-tab--active': activeTab === tab.id }"
                 @click="activeTab = tab.id"
               >
-                <i :class="['ra text-xs sm:text-base', tab.icon]"></i>
+                <i :class="['ra text-base', tab.icon]"></i>
                 <span class="hidden md:inline truncate">{{ tab.label }}</span>
                 <span class="md:hidden truncate">{{ tab.shortLabel }}</span>
                 <span v-if="tab.count" class="tw-tab-count hidden sm:inline-block">{{ tab.count }}</span>
@@ -395,7 +395,7 @@ onBeforeUnmount(() => {
                 v-else
                 :items="companionItems"
                 :is-debug="isDebug"
-                :hint="`Right-click an item to take it from ${companion.name}. To hand something over, right-click it in your own inventory.`"
+                :hint="`Right-click or hold an item to take it from ${companion.name}. To hand something over, do the same in your own inventory.`"
                 @item-hover="(item, event) => emit('itemHover', item, event)"
                 @item-leave="emit('itemLeave')"
                 @item-contextmenu="(item, event) => emit('itemContextmenu', item, event)"

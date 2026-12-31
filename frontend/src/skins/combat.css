@@ -621,3 +621,140 @@ button.tw-initiative-slot:hover .tw-initiative-portrait,
     transition: none;
   }
 }
+
+/* ---------- Phones, upright or sideways: one header row, small cards, the stage takes the rest ---------- */
+@media (max-width: 639px), (max-height: 480px) {
+  .tw-combat .tw-combat-header {
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+    padding: 0.25rem 0.5rem;
+  }
+
+  .tw-combat .tw-combat-toggle-label {
+    display: none;
+  }
+
+  .tw-combat .tw-combat-header .tw-dialog-icon-button {
+    flex: 0 0 auto;
+    width: 2rem;
+    height: 2.25rem;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .tw-combat .tw-combat-header .tw-combat-pill {
+    flex: 0 0 auto;
+    padding-inline: 0.45rem;
+    font-size: 0.6875rem;
+    letter-spacing: 0.03em;
+  }
+
+  .tw-combat .tw-combat-header .tw-combat-title > :is(i, svg) {
+    display: none;
+  }
+
+  .tw-combat-stage.is-compact .tw-arena-canvas {
+    min-height: 0;
+  }
+
+  .tw-combat .tw-combat-header .tw-combat-turn {
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Its full width also near the right edge: a flat bubble covers less of the stage. */
+  .tw-combat .tw-combat-bubble {
+    width: max-content;
+    font-size: 0.875rem;
+  }
+
+  .tw-combat-log-sheet {
+    border-radius: var(--tw-panel-radius);
+    background: var(--tw-overlay-bg);
+  }
+
+  .tw-combat .tw-combat-order {
+    padding: 0.35rem 0.25rem 0;
+  }
+
+  .tw-combat .tw-initiative-slot {
+    width: 3.25rem;
+  }
+
+  .tw-combat .tw-initiative-portrait {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .tw-combat .tw-ability-hand {
+    gap: 0.5rem;
+    padding: 0.5rem 0.5rem 0.375rem;
+  }
+
+  .tw-combat .tw-ability-card {
+    width: 7rem;
+    height: 10.75rem;
+  }
+
+  .tw-combat .tw-ability-name {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.125rem;
+  }
+
+  .tw-combat .tw-ability-name > .truncate {
+    max-width: 100%;
+  }
+
+  .tw-combat .tw-ability-art {
+    flex-basis: 0;
+  }
+
+  .tw-combat .tw-ability-type {
+    display: none;
+  }
+
+  .tw-item-tray.is-compact .tw-item-tile {
+    width: 4.25rem;
+    gap: 0.125rem;
+    padding: 0.2rem;
+  }
+
+  .tw-item-tray.is-compact .tw-item-tile-art {
+    width: 2rem;
+    height: 2rem;
+  }
+}
+
+/* A phone held sideways: the hand stands beside the stage instead of below it. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .tw-combat-stage.is-compact {
+    flex-direction: row;
+  }
+
+  .tw-combat-stage.is-compact .tw-initiative {
+    flex-direction: column;
+    max-height: 100%;
+    overflow: hidden auto;
+  }
+
+  .tw-combat-stage.is-compact .tw-initiative-arrow {
+    display: none;
+  }
+
+  .tw-combat-stage.is-compact .tw-ability-hand {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    justify-content: center;
+    width: 16rem;
+    overflow: hidden auto;
+  }
+
+  .tw-combat-stage.is-compact .tw-ability-divider {
+    display: none;
+  }
+}

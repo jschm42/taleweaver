@@ -8,7 +8,7 @@
  * neighbours part and scale smoothly. The ornamental in-game clock sits left of the cards and
  * the experience counter right of them on wide screens.
  */
-import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import {
   Scroll,
   Map as MapIcon,
@@ -17,8 +17,7 @@ import {
   BrainCircuit,
   Terminal,
   Sparkles,
-  RefreshCw,
-  X,
+  Ellipsis,
   HelpCircle,
   Bot,
   MoonStar,
@@ -26,6 +25,10 @@ import {
 import { useDockMagnification } from '@/composables/useDockMagnification'
 import { getImageUrl, getOriginalImageUrl } from '@/utils/game_icons'
 import { HUB_SHORTCUTS, type HubTabId } from '@/composables/useGameHub'
+import DockIdeasPopup from './DockIdeasPopup.vue'
+import DockMoreMenu from './DockMoreMenu.vue'
+import { splitDockItems, type DockItem } from './dockTypes'
+import { useCompactDock } from '@/composables/useViewport'
 import FooterClock from './FooterClock.vue'
 import FooterXp from './FooterXp.vue'
 import type { GameTimeView } from './gameClockTime'
@@ -100,24 +103,7 @@ function withKey(title: string, tab: HubTabId, extra?: string): string {
   return extra ? `${title} (${key}, ${extra})` : `${title} (${key})`
 }
 
-interface DockItem {
-  id: string
-  label: string
-  title: string
-  icon: Component
-  /** Card artwork; without it the card shows the icon large (e.g. Debug). */
-  art?: string
-  /** The artwork is a character portrait: keep the head in view when cropping. */
-  portrait?: boolean
-  /** Signature hue of the card, blended with the theme's ink and gilded frame. */
-  tint: string
-  badge?: number
-  glow?: boolean
-  dot?: boolean
-  action: () => void
-}
-
-const dockItems = computed<DockItem[]>(() => {
+const allItems = computed<DockItem[]>(() => {
   const items: DockItem[] = [
     {
       id: 'quests',
@@ -217,6 +203,19 @@ const dockItems = computed<DockItem[]>(() => {
   return items
 })
 
+// Phones show the most used cards and a More button; everything else moves into its menu.
+const isCompact = useCompactDock()
+const dockItems = computed((): DockItem[] => splitDockItems(allItems.value, isCompact.value).bar)
+const moreItems = computed((): DockItem[] => splitDockItems(allItems.value, isCompact.value).more)
+const moreHasNews = computed((): boolean => moreItems.value.some((item) => item.dot || item.badge))
+const showMoreMenu = ref(false)
+const moreWrapperRef = ref<HTMLElement | null>(null)
+
+function onMoreSelect(item: DockItem): void {
+  showMoreMenu.value = false
+  item.action()
+}
+
 const ideasIndex = computed((): number => dockItems.value.length)
 const ideasCount = computed((): number => Math.min(props.promptSuggestions?.length || 0, 5))
 
@@ -301,6 +300,7 @@ function toggleIdeasPopup(): void {
 }
 
 function openIdeasPopup(): void {
+  showMoreMenu.value = false
   showIdeasPopup.value = true
   if (!props.promptSuggestions?.length) {
     handleShuffleClick()
@@ -331,12 +331,23 @@ function handleOutsideClick(event: MouseEvent): void {
   }
 }
 
+function handleOutsideMore(event: MouseEvent): void {
+  if (moreWrapperRef.value?.contains(event.target as Node | null)) return
+  showMoreMenu.value = false
+}
+
+watch(showMoreMenu, (open) => {
+  if (open) document.addEventListener('mousedown', handleOutsideMore)
+  else document.removeEventListener('mousedown', handleOutsideMore)
+})
+
 function handleSelectSuggestion(suggestion: string): void {
   emit('selectSuggestion', suggestion)
   closeIdeasPopup()
 }
 
 onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', handleOutsideMore)
   document.removeEventListener('mousedown', handleOutsideClick)
   if (bounceTimer !== null) window.clearTimeout(bounceTimer)
 })
@@ -401,6 +412,25 @@ onBeforeUnmount(() => {
         <span v-if="item.dot" class="dock-dot" aria-hidden="true"></span>
       </div>
 
+      <!-- Phones: the remaining cards -->
+      <div v-if="moreItems.length" ref="moreWrapperRef" class="dock-item dock-item--popup" :style="itemStyle(ideasIndex, '#94a3b8')">
+        <button
+          type="button"
+          class="dock-card"
+          aria-haspopup="menu"
+          aria-label="More"
+          title="More"
+          :aria-expanded="showMoreMenu"
+          @click="showMoreMenu = !showMoreMenu"
+        >
+          <span class="dock-face"><Ellipsis class="dock-icon" /></span>
+          <span v-if="moreHasNews" class="dock-news" aria-hidden="true"></span>
+        </button>
+        <Transition name="popup-slide">
+          <DockMoreMenu v-if="showMoreMenu" :items="moreItems" @select="onMoreSelect" />
+        </Transition>
+      </div>
+
       <span class="dock-divider" aria-hidden="true">
         <span class="dock-divider-gem"></span>
       </span>
@@ -409,7 +439,7 @@ onBeforeUnmount(() => {
       <div
         ref="ideasWrapperRef"
         data-dock-item
-        class="dock-item"
+        class="dock-item dock-item--popup"
         :class="{
           'is-selected': isCardSelected(ideasIndex),
           'is-neighbor': isCardNeighbor(ideasIndex),
@@ -444,58 +474,15 @@ onBeforeUnmount(() => {
           <span class="dock-label-gem"></span>
         </span>
 
-        <!-- Animated Ideas Popup -->
         <Transition name="popup-slide">
-          <div
+          <DockIdeasPopup
             v-if="showIdeasPopup"
-            class="ideas-popup rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-amber-500/35 shadow-[0_14px_42px_rgba(0,0,0,0.82)] p-3.5 z-50 flex flex-col gap-2.5"
-          >
-            <!-- Popup Header -->
-            <div class="flex items-center justify-between pb-2 border-b border-slate-800/90">
-              <div class="flex items-center gap-1.5">
-                <Sparkles class="w-4 h-4 text-amber-400" />
-                <span class="text-xs font-black uppercase tracking-wider text-amber-200">Action Ideas</span>
-              </div>
-              <div class="flex items-center gap-1">
-                <button
-                  type="button"
-                  @click="handleShuffleClick"
-                  class="p-1 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-amber-500/10 transition-colors cursor-pointer"
-                  title="Regenerate Ideas (/shuffle)"
-                >
-                  <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': isShuffling }" />
-                </button>
-                <button
-                  type="button"
-                  @click="closeIdeasPopup"
-                  class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-                  title="Close"
-                >
-                  <X class="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            <!-- Suggestions List -->
-            <div v-if="props.promptSuggestions?.length" class="ideas-popup-list flex flex-col gap-1.5 overflow-y-auto custom-scrollbar">
-              <button
-                v-for="(suggestion, sIdx) in props.promptSuggestions.slice(0, 5)"
-                :key="sIdx"
-                type="button"
-                @click="handleSelectSuggestion(suggestion)"
-                class="w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-950/65 hover:bg-amber-500/15 border border-slate-800/80 hover:border-amber-400/50 text-slate-200 hover:text-amber-200 text-xs font-semibold transition-all group/item active:scale-[0.98] cursor-pointer"
-              >
-                <span class="w-1.5 h-1.5 rounded-full bg-amber-400/60 group-hover/item:bg-amber-400 shrink-0 transition-colors"></span>
-                <span class="flex-1 leading-snug">{{ suggestion }}</span>
-              </button>
-            </div>
-
-            <!-- Empty / Loading State -->
-            <div v-else class="py-5 text-center text-slate-400 text-xs flex flex-col items-center gap-2">
-              <Sparkles class="w-5 h-5 text-amber-400/80 animate-spin" />
-              <span class="font-medium">Generating situation-aware ideas...</span>
-            </div>
-          </div>
+            :suggestions="props.promptSuggestions"
+            :is-shuffling="isShuffling"
+            @shuffle="handleShuffleClick"
+            @close="closeIdeasPopup"
+            @select="handleSelectSuggestion"
+          />
         </Transition>
       </div>
     </div>
@@ -581,7 +568,7 @@ onBeforeUnmount(() => {
 }
 
 /* Mobile view: compact, permanently visible horizontal row of action buttons. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 480px) {
   .dock-row {
     padding: 0.35rem 0.5rem 0.15rem;
   }
@@ -594,7 +581,7 @@ onBeforeUnmount(() => {
     padding: 0.3rem 0.55rem;
   }
 
-  .dock-shelf::before {
+  .dock-row .dock-shelf::before {
     inset: 0;
     border-radius: 0.85rem;
   }
@@ -612,6 +599,33 @@ onBeforeUnmount(() => {
     width: 4px;
     height: 4px;
   }
+}
+
+/* Phones: six finger-sized buttons; their popups open over the whole bar. */
+@media (max-width: 639px) {
+  .dock-shelf {
+    --dock-base: 44px;
+    width: 100%;
+    justify-content: space-between;
+    gap: 0;
+  }
+}
+
+@media (max-width: 639px), (max-height: 480px) {
+  .dock-item.dock-item--popup {
+    position: static;
+  }
+}
+
+.dock-news {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: #fbbf24;
+  box-shadow: 0 0 0 1.5px #090a0f;
 }
 
 /* The sculpted obsidian-and-brass cradle the cards stand in. */
@@ -709,26 +723,6 @@ onBeforeUnmount(() => {
   100% { transform: translateY(var(--drop, 0)) rotate(var(--rot, 0deg)); }
 }
 
-/* ── Ideas popup (scalable across small & short viewports) ─────────────── */
-.ideas-popup {
-  position: absolute;
-  bottom: calc(100% + var(--dock-base) * 0.55);
-  right: 0;
-  width: clamp(16.5rem, 78vw, 24rem);
-  max-width: calc(100vw - 1.5rem);
-}
-
-.ideas-popup-list {
-  max-height: min(16rem, 42dvh);
-}
-
-@media (max-width: 639px) {
-  .ideas-popup {
-    right: -0.5rem;
-    width: min(22rem, calc(100vw - 1.25rem));
-  }
-}
-
 .popup-slide-enter-active,
 .popup-slide-leave-active {
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -738,14 +732,6 @@ onBeforeUnmount(() => {
 .popup-slide-leave-to {
   opacity: 0;
   transform: translateY(10px) scale(0.96);
-}
-
-.custom-scrollbar::-webkit-scrollbar {
-  width: 5px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 4px;
 }
 </style>
 

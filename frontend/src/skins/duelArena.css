@@ -629,3 +629,38 @@ button.tw-duel-die:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Phones: smaller hand cards (the rules text is in the card details) and turn buttons. */
+@media (max-width: 639px), (max-height: 480px) {
+  .tw-duel .tw-duel-hand-card {
+    width: 84px;
+  }
+
+  .tw-duel .tw-duel-hand-rules,
+  .tw-duel .tw-duel-hand-kind {
+    display: none;
+  }
+
+  .tw-duel .tw-duel-hand-info {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .tw-duel .tw-duel-turn-controls {
+    width: 76px;
+    gap: 8px;
+  }
+
+  .tw-duel .tw-duel-end-turn {
+    min-height: 76px;
+    font-size: 0.95rem;
+  }
+}
+
+/* A phone held sideways: hints, hand and turn buttons stand beside the board. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .tw-duel .tw-combat-stage.is-compact .tw-duel-tray {
+    width: 15rem;
+    justify-content: flex-end;
+  }
+}

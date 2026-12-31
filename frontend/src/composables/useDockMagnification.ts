@@ -141,7 +141,7 @@ export function useDockMagnification(
   }
 
   const isCompactMobile = (): boolean =>
-    typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches
+    typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px), (max-height: 480px)').matches
 
   function onPointerEnter(event: PointerEvent): void {
     if (reducedMotion || event.pointerType === 'touch' || isCompactMobile()) return

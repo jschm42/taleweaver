@@ -49,9 +49,9 @@ const hasSwitches = computed(() => !props.docked && props.sceneSwitches.length >
 <template>
   <div
     v-if="hasSectionTabs || hasSwitches"
-    class="relative z-30 shrink-0 mb-3 flex items-center gap-2 overflow-x-auto overflow-y-visible pt-1 pb-1 pl-2 sm:pl-3.5 no-scrollbar"
+    class="relative z-30 shrink-0 mb-1.5 sm:mb-3 flex items-center gap-1.5 sm:gap-2 overflow-x-auto overflow-y-visible pt-1 pb-1 pl-1 sm:pl-3.5 no-scrollbar"
   >
-    <div v-if="hasSectionTabs" role="tablist" aria-label="Story sections" class="flex items-center gap-2">
+    <div v-if="hasSectionTabs" role="tablist" aria-label="Story sections" class="flex items-center gap-1.5 sm:gap-2">
       <button
         v-for="tab in tabs"
         :key="tab.id"
@@ -59,7 +59,7 @@ const hasSwitches = computed(() => !props.docked && props.sceneSwitches.length >
         role="tab"
         :aria-selected="activeTab === tab.id"
         :aria-label="tab.unseen ? `${tab.label}, ${tab.unseen} new` : tab.label"
-        class="tw-tab"
+        class="tw-tab max-sm:!gap-1.5 max-sm:!px-2.5"
         :class="{ 'tw-tab--active': activeTab === tab.id }"
         @click="activeTab = tab.id"
       >

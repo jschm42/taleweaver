@@ -63,6 +63,9 @@ Welcome to the TaleWeaver workspace! This file is the entry point for every codi
    - **Settings lookup**: `t2i_settings` and `encrypted_api_keys` are stored globally on `ServerSettings` (`backend/models/server_settings.py`), not on `User` rows. When calling `MediaEngine` from a script outside FastAPI `get_current_user`, call `await apply_global_settings(db, user)` (`backend/core/global_settings.py`) before reading `user.t2i_settings` or `user.encrypted_api_keys`.
    - If `t2i_settings` or API keys are still not configured after applying global settings, stop and inform the user instead of falling back to an external generator.
 
+7. **UI Changes Include Mobile (Mandatory)**:
+   - Every visible frontend change must also work on phones, upright and sideways, and with touch input. Check it at 360 x 700 px before concluding and report the sizes you checked. Rules: [mobile-ui.md](.claude/rules/mobile-ui.md).
+
 ---
 
 ## 1. Workspace Rules (`.claude/rules/`)
@@ -72,6 +75,7 @@ Specific project rules are located in `.claude/rules/` and triggered contextuall
 * [architecture.md](.claude/rules/architecture.md) (`trigger: model_decision`) — Complete architectural breakdown of the Game Turn Loop (Pass 1, Pass 1.5, Pass 2), World Manifest (`adventure.adv`/`.adz`), state mutations, and scripting engine.
 * [typescript.md](.claude/rules/typescript.md) (`trigger: glob`, `**/*.ts, **/*.tsx`) — TypeScript code formatting, naming conventions, and strict typing.
 * [frontend-ui.md](.claude/rules/frontend-ui.md) (`trigger: glob`, `frontend/src/**/*.vue, *.css`) — Workbench UI rules for Admin, Editor/World-Builder, creation and setup wizard: design tokens, shared `Ui*` components, layout, one save model, feedback. Concept: [docs/specs/workbench_ui.md](docs/specs/workbench_ui.md).
+* [mobile-ui.md](.claude/rules/mobile-ui.md) (`trigger: glob`, `frontend/src/**/*.vue, *.css`) — Every visible UI change must also work on phones (reference Samsung S23): breakpoints, touch input, and the screen sizes to check before finishing.
 * [python.md](.claude/rules/python.md) (`trigger: glob`, `**/*.py`) — Python conventions, type hinting, error handling, and Alembic migrations.
 * [testing.md](.claude/rules/testing.md) (`trigger: glob`, `tests/**/*.py`) — AAA pattern, mocking requirements, and mandatory adventure lifecycle verification.
 * [gameplay-guardrails.md](.claude/rules/gameplay-guardrails.md) (`trigger: model_decision`) — No language-keyword gating, server-side visibility authority, fail-safe behavior, and state-based Pass 1.5 enforcement.

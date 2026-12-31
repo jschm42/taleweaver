@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref } from 'vue'
-import { RotateCcw, Trophy } from 'lucide-vue-next'
+import { RotateCcw, ScrollText, Trophy } from 'lucide-vue-next'
 import type {
   CardDefinition,
   DuelAction,
@@ -12,6 +12,7 @@ import type {
 import { useAbilityPanel } from '@/composables/useAbilityPanel'
 import { useConfirm } from '@/composables/useDialogs'
 import { useDuelMove } from '@/composables/useDuelMove'
+import { useCompactDock } from '@/composables/useViewport'
 import { useDuelPreview } from '@/composables/useDuelPreview'
 import { arenaFloor } from '@/utils/arenaFloor'
 import { canAttackOnPath, hasMovesLeft, stanceAction, type FighterAbility } from '@/utils/duelActions'
@@ -62,6 +63,9 @@ const revealedCount = ref(0)
 const selectedDieIndex = ref<number | null>(null)
 const starChoice = ref<number>(6)
 const chronicleCollapsed = ref(readChronicleCollapsed())
+/** On phones the chronicle opens over the board, so the board gets the whole screen. */
+const isCompact = useCompactDock()
+const chronicleSheetOpen = ref(false)
 const { preview: hoverInfo, previewFighter, previewSeal } = useDuelPreview()
 const inspected = ref<{ card: CardDefinition; fighter: FighterInstance | null } | null>(null)
 
@@ -170,6 +174,10 @@ function readChronicleCollapsed(): boolean {
 }
 
 function toggleChronicle(): void {
+  if (isCompact.value) {
+    chronicleSheetOpen.value = !chronicleSheetOpen.value
+    return
+  }
   chronicleCollapsed.value = !chronicleCollapsed.value
   try {
     window.localStorage.setItem(CHRONICLE_STORAGE_KEY, chronicleCollapsed.value ? '1' : '0')
@@ -302,12 +310,14 @@ async function concede(): Promise<void> {
 <template>
   <div
     class="relative flex-1 min-h-0 grid grid-cols-1 gap-3"
-    :class="chronicleCollapsed ? 'md:grid-cols-[minmax(0,1fr)_44px]' : 'md:grid-cols-[minmax(0,1fr)_340px]'"
+    :class="isCompact ? 'grid-rows-1' : chronicleCollapsed ? 'md:grid-cols-[minmax(0,1fr)_44px]' : 'md:grid-cols-[minmax(0,1fr)_340px]'"
   >
     <!-- Left tabletop stage -->
     <div
-      class="tw-combat-stage relative min-h-[500px] overflow-hidden flex flex-col"
+      class="tw-combat-stage relative overflow-hidden flex flex-col"
       :class="{
+        'min-h-0 is-compact': isCompact,
+        'min-h-[500px]': !isCompact,
         'is-victory': outcomeShown && match.winner === 'player',
         'is-defeat': outcomeShown && match.winner !== 'player',
         'is-low-health': lowHealth,
@@ -317,7 +327,7 @@ async function concede(): Promise<void> {
       <div class="tw-combat-vignette absolute inset-0 pointer-events-none" aria-hidden="true" />
 
       <!-- PixiJS arena -->
-      <div class="relative flex-1 min-h-[340px]">
+      <div class="relative flex-1" :class="isCompact ? 'min-h-0 min-w-0' : 'min-h-[340px]'">
         <TalewyrdArena
           :duel="duel"
           :targets="movePlaces"
@@ -414,71 +424,84 @@ async function concede(): Promise<void> {
         </Transition>
       </div>
 
-      <!-- Always there, so the board keeps its size: what to do next, or the choices for a die -->
-      <div class="tw-duel-bar relative flex min-h-[46px] shrink-0 items-center gap-1.5 overflow-x-auto whitespace-nowrap px-3 py-1.5 text-xs">
-        <DuelMoveBar
-          v-if="pendingMove && moveStep"
-          :move="pendingMove"
-          :step="moveStep"
-          :locked="locked"
-          @confirm="move.confirm()"
-          @cancel="move.cancel()"
-        />
-        <template v-else-if="selectedDie">
-          <select
-            v-if="selectedDie.is_star"
-            v-model.number="starChoice"
-            aria-label="Choose Star die value"
-            class="tw-duel-field px-2 py-1 text-xs"
-          >
-            <option v-for="v in starValueOptions" :key="v" :value="v">Star = {{ v }}</option>
-          </select>
+      <div class="tw-duel-tray relative flex min-w-0 shrink-0 flex-col">
+        <!-- Always there, so the board keeps its size: what to do next, or the choices for a die -->
+        <div class="tw-duel-bar relative flex min-h-[46px] shrink-0 items-center gap-1.5 overflow-x-auto whitespace-nowrap px-3 py-1.5 text-xs">
+          <DuelMoveBar
+            v-if="pendingMove && moveStep"
+            :move="pendingMove"
+            :step="moveStep"
+            :locked="locked"
+            @confirm="move.confirm()"
+            @cancel="move.cancel()"
+          />
+          <template v-else-if="selectedDie">
+            <select
+              v-if="selectedDie.is_star"
+              v-model.number="starChoice"
+              aria-label="Choose Star die value"
+              class="tw-duel-field px-2 py-1 text-xs"
+            >
+              <option v-for="v in starValueOptions" :key="v" :value="v">Star = {{ v }}</option>
+            </select>
+            <button
+              type="button"
+              class="tw-duel-button tw-duel-tone-gold px-2 py-1 text-xs font-semibold"
+              :disabled="!canTrade"
+              @click="tradeDieForEmber"
+            >
+              {{ canTrade ? '+1 Ember' : '+1 Ember (used this turn)' }}
+            </button>
+            <button
+              type="button"
+              class="inline-flex items-center gap-1 tw-duel-button tw-duel-tone-info px-2 py-1 text-xs font-semibold"
+              :disabled="!canReroll"
+              @click="rerollDie"
+            >
+              <RotateCcw class="w-3.5 h-3.5" /> Reroll (1)
+            </button>
+            <span class="pl-1">{{ hint }}</span>
+          </template>
+          <!-- It may take two lines on narrow boards. -->
+          <span v-else-if="hint" class="whitespace-normal pr-1 leading-tight">{{ hint }}</span>
           <button
+            v-if="isCompact"
             type="button"
-            class="tw-duel-button tw-duel-tone-gold px-2 py-1 text-xs font-semibold"
-            :disabled="!canTrade"
-            @click="tradeDieForEmber"
+            class="tw-duel-button sticky right-0 ml-auto inline-flex h-9 w-9 shrink-0 items-center justify-center"
+            aria-label="Open chronicle"
+            @click="toggleChronicle"
           >
-            {{ canTrade ? '+1 Ember' : '+1 Ember (used this turn)' }}
+            <ScrollText class="h-4 w-4" aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            class="inline-flex items-center gap-1 tw-duel-button tw-duel-tone-info px-2 py-1 text-xs font-semibold"
-            :disabled="!canReroll"
-            @click="rerollDie"
-          >
-            <RotateCcw class="w-3.5 h-3.5" /> Reroll (1)
-          </button>
-          <span class="pl-1">{{ hint }}</span>
-        </template>
-        <!-- It may take two lines on narrow boards. -->
-        <span v-else-if="hint" class="whitespace-normal pr-1 leading-tight">{{ hint }}</span>
-      </div>
+        </div>
 
-      <!-- Hand and turn controls -->
-      <div class="tw-duel-bar relative flex shrink-0 gap-3 px-3 py-2">
-        <DuelHand
-          :hand="match.you.hand"
-          :playable="playable"
-          :locked="locked"
-          :selected-index="pendingMove?.handIndex ?? null"
-          :piles="pileSizes"
-          @select="selectHandCard"
-          @inspect="inspected = { card: $event, fighter: null }"
-        />
-        <DuelTurnControls
-          :my-turn="isMyTurn"
-          :locked="locked"
-          :can-concede="!isFinished && !busy"
-          :nothing-left="nothingLeft"
-          @end-turn="endTurn"
-          @concede="concede"
-        />
+        <!-- Hand and turn controls -->
+        <div class="tw-duel-bar relative flex shrink-0 gap-3 px-3 py-2">
+          <DuelHand
+            :hand="match.you.hand"
+            :playable="playable"
+            :locked="locked"
+            :selected-index="pendingMove?.handIndex ?? null"
+            :piles="pileSizes"
+            @select="selectHandCard"
+            @inspect="inspected = { card: $event, fighter: null }"
+          />
+          <DuelTurnControls
+            :my-turn="isMyTurn"
+            :locked="locked"
+            :can-concede="!isFinished && !busy"
+            :nothing-left="nothingLeft"
+            @end-turn="endTurn"
+            @concede="concede"
+          />
+        </div>
       </div>
     </div>
 
     <DuelChronicle
-      :collapsed="chronicleCollapsed"
+      v-if="!isCompact || chronicleSheetOpen"
+      :class="{ 'absolute inset-0 z-30': isCompact }"
+      :collapsed="!isCompact && chronicleCollapsed"
       :entries="visibleLogs"
       :opponent-name="duel.opponent_name"
       :opponent-voice="duel.opponent_voice"

@@ -70,3 +70,10 @@ test('each pile starts in the upper left corner of its own portrait', () => {
   assert.ok(player.y >= 373 - portrait.h && player.y < 373)
   assert.ok(opponent.x < portrait.w && player.x < portrait.w)
 })
+
+test('a small phone screen still holds all six cards between the hero strips', () => {
+  const [w, h] = [344, 410]
+  const layout = boardLayout(w, h)
+  assert.ok(layout.rows.opponent - layout.card.h / 2 >= layout.portrait.h)
+  assert.ok(layout.rows.player + layout.card.h / 2 <= h - layout.portrait.h)
+})

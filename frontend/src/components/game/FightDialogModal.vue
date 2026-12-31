@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { FastForward, Maximize2, Minimize2 } from 'lucide-vue-next'
+import { FastForward, Maximize2, Minimize2, ScrollText } from 'lucide-vue-next'
 import type { CharacterSheet, CombatEnemyState, CombatState, InventoryItem } from '@/types'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
+import { useCompactDock } from '@/composables/useViewport'
 import { useDialogSkin } from '@/skins/dialogSkin'
 import { audioDuck } from '@/store/audioPreferences'
 import { audioService } from '@/services/audioService'
@@ -73,6 +74,9 @@ const arenaReady = ref(false)
 const panel = ref<HTMLElement | null>(null)
 const selectedTargetId = ref<string | null>(null)
 const fast = ref(readFastPreference())
+/** On phones the log and the bystanders open over the stage, so the cards get the whole screen. */
+const isCompact = useCompactDock()
+const logOpen = ref(false)
 const prefersReducedMotion = ref(false)
 const isBrowserFullscreen = ref(false)
 const canUseBrowserFullscreen = typeof document !== 'undefined' && !!document.fullscreenEnabled
@@ -323,17 +327,17 @@ onBeforeUnmount(() => {
         aria-label="Combat"
         @pointerdown.passive="audioService.unlock()"
       >
-        <header class="tw-combat-header relative shrink-0 px-4 sm:px-6 py-3 border-b flex flex-wrap items-center gap-x-4 gap-y-2">
+        <header class="tw-combat-header relative shrink-0 px-4 sm:px-6 py-3 border-b flex flex-wrap items-center gap-x-4 gap-y-2" :class="{ 'is-compact': isCompact }">
           <!-- Takes the focus on opening, so a key still pressed for the chat triggers no attack. -->
           <h2 tabindex="-1" data-autofocus class="tw-combat-title outline-none text-sm sm:text-base font-black flex items-center gap-2">
-            <i class="ra ra-crossed-swords"></i> Battle
+            <i class="ra ra-crossed-swords"></i> <span :class="{ 'sr-only': isCompact }">Battle</span>
           </h2>
           <span class="tw-combat-pill">
             <span class="opacity-70">Round</span>
             <span>{{ turnOrder?.round ?? combat.round }}</span>
           </span>
           <span
-            class="tw-combat-pill"
+            class="tw-combat-pill tw-combat-turn"
             :class="isPlayerTurn && !isResolving ? 'tw-combat-pill--player' : 'tw-combat-pill--enemy'"
           >{{ turnLabel }}</span>
           <div class="flex-1"></div>
@@ -342,10 +346,22 @@ onBeforeUnmount(() => {
             type="button"
             class="tw-dialog-icon-button tw-combat-toggle gap-1.5 px-2.5 py-1 text-xs font-bold"
             :aria-pressed="fast"
+            aria-label="Fast"
             title="Speed up battle animations"
             @click="toggleFast"
           >
-            <FastForward class="w-3.5 h-3.5" /> Fast
+            <FastForward class="w-3.5 h-3.5" /> <span v-if="!isCompact">Fast</span>
+          </button>
+          <button
+            v-if="isCompact"
+            type="button"
+            class="tw-dialog-icon-button tw-combat-toggle w-7 h-7"
+            aria-label="Battle log"
+            :aria-expanded="logOpen"
+            :aria-pressed="logOpen"
+            @click="logOpen = !logOpen"
+          >
+            <ScrollText class="w-3.5 h-3.5" />
           </button>
           <button
             v-if="canUseBrowserFullscreen"
@@ -361,10 +377,10 @@ onBeforeUnmount(() => {
           </button>
         </header>
 
-        <div class="relative flex-1 min-h-0 grid grid-cols-1 md:grid-cols-[1fr_340px] gap-3 p-2 sm:p-4">
+        <div class="relative flex-1 min-h-0 grid gap-3" :class="isCompact ? 'grid-cols-1 grid-rows-1 p-1' : 'grid-cols-1 md:grid-cols-[1fr_340px] p-2 sm:p-4'">
           <div
-            class="tw-combat-stage relative min-h-[420px] overflow-hidden flex flex-col"
-            :class="{ [`is-${outcomeKind}`]: outcomeShown, 'is-low-health': lowHealth }"
+            class="tw-combat-stage relative overflow-hidden flex flex-col"
+            :class="{ 'min-h-0 is-compact': isCompact, 'min-h-[420px]': !isCompact, [`is-${outcomeKind}`]: outcomeShown, 'is-low-health': lowHealth }"
           >
             <!-- The current scene sets the stage behind the cards. -->
             <div
@@ -378,7 +394,7 @@ onBeforeUnmount(() => {
             <div class="tw-combat-vignette absolute inset-0 pointer-events-none" aria-hidden="true"></div>
 
             <!-- Acting order of this round; clicking an enemy portrait picks it as target. -->
-            <div class="relative shrink-0 flex justify-center px-3 pt-3">
+            <div class="tw-combat-order relative shrink-0 flex justify-center px-3 pt-3">
               <InitiativeTrack
                 v-if="turnOrder"
                 :combat="combat"
@@ -389,7 +405,7 @@ onBeforeUnmount(() => {
               />
             </div>
 
-            <div class="relative flex-1 min-h-[220px]">
+            <div class="relative flex-1" :class="isCompact ? 'min-h-0 min-w-0' : 'min-h-[220px]'">
               <CombatArena
                 :combat="combat"
                 :selected-target-id="selectedTargetId"
@@ -400,7 +416,7 @@ onBeforeUnmount(() => {
                 @playing="arenaPlaying = $event"
                 @hover="onArenaHover"
               />
-              <p v-if="combat.active && fighterCount > 1" class="absolute bottom-1 inset-x-0 text-center text-[11px] opacity-70 pointer-events-none">
+              <p v-if="combat.active && fighterCount > 1 && !isCompact" class="absolute bottom-1 inset-x-0 text-center text-[11px] opacity-70 pointer-events-none">
                 Click a card in the enemy stack or a portrait in the initiative order to choose your target.
               </p>
 
@@ -445,7 +461,11 @@ onBeforeUnmount(() => {
             />
           </div>
 
-          <div class="flex flex-col gap-3 min-h-0 max-h-[40vh] md:max-h-none">
+          <div
+            v-if="!isCompact || logOpen"
+            class="flex flex-col gap-3 min-h-0"
+            :class="isCompact ? 'tw-combat-log-sheet absolute inset-1 z-30 p-2' : 'max-h-[40vh] md:max-h-none'"
+          >
             <CombatBystanders
               v-if="combat.active && bystanders.length > 0"
               :bystanders="bystanders"
@@ -458,8 +478,8 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <footer v-if="!outcomeShown || isDebug" class="tw-combat-footer relative shrink-0 border-t p-3 sm:px-4 space-y-3">
-          <div v-if="isDebug" class="flex items-center gap-2 pb-2 border-b border-rose-500/20">
+        <footer v-if="!outcomeShown || isDebug" class="tw-combat-footer relative shrink-0 border-t" :class="isCompact ? 'px-2 py-1.5 space-y-1.5' : 'p-3 sm:px-4 space-y-3'">
+          <div v-if="isDebug" class="flex items-center gap-2 border-b border-rose-500/20" :class="isCompact ? 'pb-1' : 'pb-2'">
             <span class="text-[10px] font-black text-rose-400 uppercase tracking-widest mr-1">Debug</span>
             <button class="px-3 py-1 rounded bg-rose-900/40 border border-rose-500/30 text-rose-200 text-xs font-bold hover:bg-rose-800/60" @click="emit('debugWin')">Win fight</button>
             <button class="px-3 py-1 rounded bg-slate-800 border border-slate-600 text-slate-300 text-xs font-bold hover:bg-slate-700" @click="emit('debugLoose')">Lose fight</button>

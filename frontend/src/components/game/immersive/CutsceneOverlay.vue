@@ -10,6 +10,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useCutsceneSlides } from '@/composables/useCutsceneSlides'
+import { useTouchInput } from '@/composables/useViewport'
 import type { Cutscene } from '@/types'
 
 const props = defineProps<{
@@ -20,6 +21,8 @@ const props = defineProps<{
   skin?: string
   skinStyle?: Record<string, string>
 }>()
+
+const isTouch = useTouchInput()
 
 const emit = defineEmits<{ finished: [] }>()
 
@@ -140,7 +143,7 @@ onBeforeUnmount(() => {
 
       <!-- Skip hint with hold progress ring -->
       <div class="absolute right-4 bottom-4 sm:right-6 sm:bottom-6 flex items-center gap-2 pointer-events-none">
-        <span class="tw-overlay-muted text-[11px] sm:text-xs">Hold Space or mouse to skip · Esc ends</span>
+        <span class="tw-overlay-muted text-[11px] sm:text-xs">{{ isTouch ? 'Hold to skip' : 'Hold Space or mouse to skip · Esc ends' }}</span>
         <svg class="w-6 h-6 -rotate-90" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="10" class="cutscene-ring-track" fill="none" stroke-width="2" />
           <circle

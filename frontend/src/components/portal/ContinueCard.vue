@@ -38,7 +38,7 @@ const teaserText = computed(() => (props.teaser || '').replace(/\\n/g, '\n'))
     <div class="absolute inset-0" :style="{ background: `radial-gradient(ellipse at 100% 100%, rgb(${accent.rgb} / 0.18), transparent 60%)` }"></div>
     <div class="tale-card__frame absolute inset-0"><div class="tale-card__frame-bl"></div></div>
 
-    <div class="relative z-10 flex gap-4 p-4" :class="wide ? 'sm:gap-6 sm:p-5' : ''">
+    <div class="relative z-10 flex gap-3 p-4 sm:gap-4" :class="wide ? 'sm:gap-6 sm:p-5' : ''">
       <div
         class="continue-cover relative aspect-[2/3] shrink-0 overflow-hidden rounded-lg"
         :class="wide ? 'w-28 sm:w-40' : 'w-28 sm:w-32'"
@@ -79,16 +79,16 @@ const teaserText = computed(() => (props.teaser || '').replace(/\\n/g, '\n'))
           <ProgressRing :value="session.progress || 0" :size="34" />
           <button
             type="button"
-            class="tale-action tale-action--solid flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all sm:text-sm"
+            class="tale-action tale-action--solid flex items-center justify-center gap-2 rounded-xl px-2 lg:px-4 py-2 text-xs font-bold uppercase tracking-normal lg:tracking-wider transition-all sm:text-sm"
             :disabled="isStartingSession"
             @click="emit('resume', session.game_id)"
           >
-            <Play class="h-4 w-4 fill-current" />Continue
+            <Play class="hidden h-4 w-4 shrink-0 fill-current lg:block" />Continue
           </button>
           <button
             v-if="templateId"
             type="button"
-            class="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-slate-300 transition-all hover:bg-white/10 hover:text-white disabled:opacity-50"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-slate-300 transition-all hover:bg-white/10 hover:text-white disabled:opacity-50"
             :disabled="isStartingSession"
             :title="`New journey in ${session.adventure_title}`"
             :aria-label="`New journey in ${session.adventure_title}`"

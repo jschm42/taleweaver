@@ -334,7 +334,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="relative w-full h-full min-h-[260px]">
+  <div class="relative tw-arena-canvas w-full h-full min-h-[260px]">
     <div ref="host" class="absolute inset-0" aria-label="Combat arena" role="img"></div>
     <Transition name="tw-combat-bubble">
       <div

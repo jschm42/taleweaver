@@ -337,18 +337,34 @@
     flex-direction: row;
     width: auto;
     overflow-x: auto;
-    padding: 1rem 1rem 0;
-  }
-
-  .tw-hero-source {
-    flex: 1 0 11rem;
-    min-height: 0;
+    flex-shrink: 0;
+    gap: 0.5rem;
     padding: 0.75rem 1rem;
   }
 
+  .tw-hero-source {
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.35rem;
+    min-width: 0;
+    min-height: 0;
+    padding: 0.6rem 0.5rem;
+  }
+
+  /* Short buttons: the heroes below matter more than the hints. */
+  .tw-hero-source .tw-hero-source-title {
+    font-size: 0.85rem;
+    text-align: center;
+  }
+
+  .tw-hero-source .tw-muted {
+    display: none;
+  }
+
   .tw-hero-source-icon {
-    width: 1.5rem;
-    height: 1.5rem;
+    width: 1.25rem;
+    height: 1.25rem;
   }
 }
 

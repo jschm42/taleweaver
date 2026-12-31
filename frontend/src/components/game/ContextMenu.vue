@@ -18,6 +18,8 @@ const emit = defineEmits<{
   select: [item: MenuItem]
 }>()
 
+const EDGE_GAP = 8
+
 const menuRef = ref<HTMLElement | null>(null)
 
 const menuStyle = computed(() => {
@@ -38,8 +40,8 @@ const menuStyle = computed(() => {
   }
 
   return {
-    left: `${left}px`,
-    top: `${top}px`,
+    left: `${Math.max(EDGE_GAP, left)}px`,
+    top: `${Math.max(EDGE_GAP, top)}px`,
     width: `${width}px`
   }
 })

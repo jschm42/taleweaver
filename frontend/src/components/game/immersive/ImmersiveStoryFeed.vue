@@ -281,7 +281,7 @@ const feedItems = computed<FeedItem[]>(() => {
   <div class="story-feed flex-1 flex flex-col justify-between min-h-0 relative overflow-hidden">
     <div
       ref="storyContainerRef"
-      class="comic-story-container tw-feed flex-1 overflow-y-auto tw-scroll p-2 sm:p-4 sm:pl-3.5 flex flex-col min-h-0 relative"
+      class="comic-story-container tw-feed flex-1 overflow-y-auto tw-scroll py-1 px-1 sm:p-4 sm:pl-3.5 flex flex-col min-h-0 relative"
       :class="{ 'pb-12 sm:pb-12': hasPager }"
     >
       <!-- Empty State -->
@@ -389,7 +389,7 @@ const feedItems = computed<FeedItem[]>(() => {
           type="button"
           :disabled="!canGoBack || isLoadingOlder"
           @click="showPrevious"
-          class="tw-pager-button p-1 rounded disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+          class="tw-pager-button p-1 max-sm:p-2 rounded disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
           title="Previous scene"
         >
           <ChevronLeft class="w-3.5 h-3.5" />
@@ -399,7 +399,7 @@ const feedItems = computed<FeedItem[]>(() => {
           type="button"
           :disabled="isLatestSegment"
           @click="showSegment(activeIndex + 1)"
-          class="tw-pager-button p-1 rounded disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+          class="tw-pager-button p-1 max-sm:p-2 rounded disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
           title="Next scene"
         >
           <ChevronRight class="w-3.5 h-3.5" />
@@ -472,7 +472,7 @@ const feedItems = computed<FeedItem[]>(() => {
 }
 
 /* Touch devices cannot hover: always show the pager there */
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   .story-feed-pager {
     opacity: 1;
     transform: none;
