@@ -18,12 +18,10 @@ from backend.engine.characters.presets import find_preset
 from backend.engine.characters.roster import load_roster
 from backend.engine.characters.sheet import GHOST_HERO_ID
 from backend.engine.conversations.settings import chatter_sheet_fields
-from backend.engine.interaction.switch_states import has_switch_config
 from backend.engine.party.companion_sheet import build_companion_sheet
 from backend.engine.rules.game_clock import get_elapsed_ticks
 from backend.engine.rules.item_logic import get_item_slot, normalize_equipment_keys
-from backend.engine.rules.item_payload import as_int, entity_to_item_dict
-from backend.engine.rules.item_resources import effective_resource_view
+from backend.engine.rules.item_payload import as_int, entity_to_item_dict, with_live_item_state
 from backend.engine.rules.quest_items import mark_carried_quest_items
 from backend.engine.rules.rest_time import can_rest
 from backend.engine.rules.status_effect_presenter import enrich_status_effects_for_ui
@@ -153,22 +151,8 @@ def _expand(item: Any, entity_lookup: dict[str, Any]) -> Any:
 
 
 def _with_switch_state(item: dict, entity_states: dict) -> dict:
-    """Carried and equipped items show live session switch and resource state."""
-    resource_view = effective_resource_view(item, entity_states)
-    if resource_view is not None:
-        item["resource"] = resource_view
-    override = entity_states.get(str(item.get("id") or ""))
-    if not isinstance(override, dict):
-        return item
-    if override.get("switch_state"):
-        item["switch_state"] = override["switch_state"]
-    if not has_switch_config(item):
-        return item
-    if isinstance(override.get("disabled_switch_states"), list):
-        item["disabled_switch_states"] = override["disabled_switch_states"]
-    if "switch_status_text" in override:
-        item["switch_status_text"] = str(override.get("switch_status_text") or "")
-    return item
+    """Carried and equipped items show live session switch, resource, and clone origin state."""
+    return with_live_item_state(item, entity_states)
 
 
 def _sync_inventory(

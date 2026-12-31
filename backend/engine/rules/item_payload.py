@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from backend.engine.interaction.switch_states import has_switch_config
 from backend.engine.rules.item_logic import get_item_slot
+from backend.engine.rules.item_resources import effective_resource_view
 
 _STAT_KEYS = ("strength", "dexterity", "intelligence", "wisdom", "charisma", "armor_class")
 _STAT_MODIFIERS = tuple(f"stat_modifier_{key}" for key in _STAT_KEYS)
@@ -60,3 +62,44 @@ def entity_to_item_dict(entity: Any) -> dict[str, Any]:
         "weapon_cost_type": _as_str(metadata.get("weapon_cost_type")),
         "weapon_cost_value": as_int(metadata.get("weapon_cost_value")),
     }
+
+
+def resolve_cloned_from(item_id: str, entity_states: dict[str, Any]) -> Optional[str]:
+    """Follows ``cloned_from`` links in ``entity_states`` to the original entity ID."""
+    seen: set[str] = set()
+    current = item_id
+    origin: Optional[str] = None
+    while current and current not in seen:
+        seen.add(current)
+        override = entity_states.get(current)
+        parent = (
+            str(override.get("cloned_from") or "").strip() if isinstance(override, dict) else ""
+        )
+        if not parent:
+            break
+        origin = parent
+        current = parent
+    return origin
+
+
+def with_live_item_state(item: dict[str, Any], entity_states: dict[str, Any]) -> dict[str, Any]:
+    """Carried and equipped items show live session switch, resource, and clone origin state."""
+    resource_view = effective_resource_view(item, entity_states)
+    if resource_view is not None:
+        item["resource"] = resource_view
+    item_id = str(item.get("id") or "")
+    origin = resolve_cloned_from(item_id, entity_states)
+    if origin:
+        item["cloned_from"] = origin
+    override = entity_states.get(item_id)
+    if not isinstance(override, dict):
+        return item
+    if override.get("switch_state"):
+        item["switch_state"] = override["switch_state"]
+    if not has_switch_config(item):
+        return item
+    if isinstance(override.get("disabled_switch_states"), list):
+        item["disabled_switch_states"] = override["disabled_switch_states"]
+    if "switch_status_text" in override:
+        item["switch_status_text"] = str(override.get("switch_status_text") or "")
+    return item

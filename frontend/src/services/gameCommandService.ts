@@ -30,6 +30,8 @@ export const OPEN_COMPANION_SHEET_PREFIX = '[OPEN_COMPANION_SHEET] '
 export const GIVE_TO_PREFIX = '[GIVE_TO] '
 /** Opens the Recruit dialog of a companion NPC that wants an item (recruit_mode ITEM). */
 export const RECRUIT_PREFIX = '[RECRUIT] '
+/** Context menu action that opens the quantity drop modal for a grouped item (GameView). */
+export const DROP_GROUP_PREFIX = '[DROP_GROUP] '
 
 export const isContainerEntity = (entity: any): boolean => {
   if (!entity) return false
@@ -287,7 +289,18 @@ export const gameCommandService = {
     }
 
     items.push({ label: 'Combine', action: `${COMBINE_WITH_PREFIX}${item.id || item.name}` })
-    items.push({ label: 'Drop', action: `/drop ${item.name}` })
+    items.push({ label: 'Drop', action: `/drop ${item.id || item.name}` })
+    if (
+      Number(item?.group_count) > 1
+      && !isEquipped
+      && Array.isArray(item?.group_item_ids)
+      && item.group_item_ids.length > 1
+    ) {
+      items.push({
+        label: `Drop multiple (${item.group_count})…`,
+        action: `${DROP_GROUP_PREFIX}${JSON.stringify({ name: item.name || item.id, ids: item.group_item_ids })}`,
+      })
+    }
     // Quest items stay with the protagonist (the server refuses the handover too).
     if (companion?.present && !companion.is_defeated && !isEquipped && !item.quest_item) {
       items.push({ label: `Give to ${companion.name}`, action: `/companion_give ${item.id || item.name}` })

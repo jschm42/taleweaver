@@ -196,7 +196,7 @@ class TurnInteractionsManager:
 
     async def _resolve_traversal_exit(self, exit_ref: str) -> WorldExit | None:
         """Resolves an exit by DB id or 'FROM::TO' scene composite key."""
-        from sqlalchemy import and_, func, or_
+        from sqlalchemy import or_
 
         if "::" in exit_ref:
             parts = exit_ref.split("::", 1)
@@ -279,7 +279,7 @@ class TurnInteractionsManager:
         world_exit: WorldExit,
     ) -> list[str]:
         """Fires on_leave_scene, on_open_exit, and on_exit_used triggers."""
-        from sqlalchemy import and_, or_
+        from sqlalchemy import or_
 
         messages: list[str] = []
         old_sc_res = await self.db.execute(
@@ -343,7 +343,7 @@ class TurnInteractionsManager:
         """Performs scene exit traversal and triggers an LLM narration pass for the new scene."""
         import json
 
-        from sqlalchemy import and_, func, or_
+        from sqlalchemy import or_
 
         current_scene_id = str(self.state.current_scene_id or "").strip()
         world_exit = await self._resolve_traversal_exit(exit_ref)
@@ -1264,85 +1264,16 @@ class TurnInteractionsManager:
         elif response.startswith("[TRIGGER_WALKTHROUGH_REVEAL]"):
             response = await reveal_current_walkthrough(self)
 
-        if response.startswith("[TRIGGER_DROP]"):
-            item_name = response[14:].strip()
-            if not item_name:
-                response = "Usage: /drop <item name>"
-            else:
-                # Find item in inventory
-                item_idx = -1
-                for idx, item in enumerate(self.avatar.inventory or []):
-                    if isinstance(item, dict) and item.get("name", "").lower() == item_name.lower():
-                        item_idx = idx
-                        break
+        if response.startswith("[TRIGGER_DROP_ITEMS]") or response.startswith("[TRIGGER_DROP]"):
+            from backend.engine.interaction.item_drop import drop_inventory_items
 
-                if item_idx == -1:
-                    response = f"You don't have '{item_name}' in your inventory."
-                else:
-                    candidate_drop = self.avatar.inventory[item_idx]
-                    drop_ok, drop_reason = await check_item_action_guard(
-                        self.manager, candidate_drop, "drop"
-                    )
-                    if not drop_ok:
-                        response = drop_reason or f"{candidate_drop.get('name')} cannot be dropped."
-                        item_idx = -1
-                if item_idx != -1:
-                    new_inventory = list(self.avatar.inventory)
-                    dropped_item = new_inventory.pop(item_idx)
-                    self.avatar.inventory = new_inventory
-
-                    # Spawn in scene
-                    await self._spawn_scene_item(dropped_item)
-                    response = f"You dropped {dropped_item.get('name')}."
-
-                    drop_meta = dict(dropped_item.get("metadata_json") or {})
-                    dropped_id = dropped_item.get("id")
-                    adv_id = (
-                        getattr(self.manager.adventure, "id", None)
-                        if hasattr(self.manager, "adventure") and self.manager.adventure
-                        else (
-                            getattr(self.avatar, "template_id", None)
-                            or getattr(self.state, "template_id", None)
-                        )
-                    )
-                    if (
-                        dropped_id
-                        and adv_id
-                        and (
-                            not drop_meta.get("on_drop_script")
-                            and not drop_meta.get("on_drop_text")
-                        )
-                    ):
-                        ent_res = await self.db.execute(
-                            select(WorldEntity)
-                            .where(
-                                func.upper(WorldEntity.id) == str(dropped_id).strip().upper(),
-                                or_(
-                                    WorldEntity.session_id == self.game_id,
-                                    and_(
-                                        WorldEntity.template_id == adv_id,
-                                        WorldEntity.session_id.is_(None),
-                                    ),
-                                ),
-                            )
-                            .order_by(WorldEntity.session_id.desc().nulls_last())
-                        )
-                        db_ent = ent_res.scalars().first()
-                        if db_ent and db_ent.metadata_json:
-                            for k, v in db_ent.metadata_json.items():
-                                if k not in drop_meta:
-                                    drop_meta[k] = v
-
-                    if drop_meta.get("on_drop_script") and dropped_id:
-                        script_msgs = await self.manager._execute_inline_script(
-                            drop_meta["on_drop_script"], "on_drop", str(dropped_id)
-                        )
-                        for sm in script_msgs:
-                            role = getattr(sm, "role", "system")
-                            yield f"event: {role}\ndata: {json.dumps({'role': role, 'content': str(sm)})}\n\n"
-                    if drop_meta.get("on_drop_text"):
-                        await self._save_chat_message("system", drop_meta["on_drop_text"])
-                        yield f"event: system\ndata: {json.dumps({'role': 'system', 'content': drop_meta['on_drop_text']})}\n\n"
+            is_multi = response.startswith("[TRIGGER_DROP_ITEMS]")
+            prefix_len = 20 if is_multi else 14
+            response, drop_events = await drop_inventory_items(
+                self, response[prefix_len:].strip(), multi=is_multi
+            )
+            for role, content in drop_events:
+                yield f"event: {role}\ndata: {json.dumps({'role': role, 'content': content})}\n\n"
 
         if response.startswith("[TRIGGER_OPEN]"):
             container_hint = response.replace("[TRIGGER_OPEN]", "").strip()

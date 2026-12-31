@@ -24,6 +24,7 @@ from backend.engine.party.equipment import (
 from backend.engine.party.follow import companion_scene_id, is_out_of_action, session_npc
 from backend.engine.party.held_items import held_entries, held_items
 from backend.engine.party.party_state import read_party
+from backend.engine.rules.item_payload import with_live_item_state
 from backend.models.session_state import SessionState
 from backend.models.world_entity import WorldEntity
 
@@ -77,7 +78,10 @@ async def build_companion_sheet(
     states = dict(state.entity_states or {})
     config = companion_config(row.metadata_json if isinstance(row.metadata_json, dict) else {})
     default_tactics = config.tactics if config else TACTICS[0]
-    items = await held_items(db, state.session_id, held_entries(states, row), image_map)
+    items = [
+        with_live_item_state(item, states)
+        for item in await held_items(db, state.session_id, held_entries(states, row), image_map)
+    ]
     by_id = {str(item.get("id", "")).upper(): item for item in items}
     can_equip = can_wear_equipment(row.npc_type)
     equipped = carried_equipment(states, row.id, set(by_id), row.npc_type)

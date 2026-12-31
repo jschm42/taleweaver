@@ -15,6 +15,7 @@ import SheetEquipmentPanel from './sheet/SheetEquipmentPanel.vue'
 import SheetStatusPanel from './sheet/SheetStatusPanel.vue'
 import SheetCompanionPanel from './sheet/SheetCompanionPanel.vue'
 import SheetCompanionAbilities from './sheet/SheetCompanionAbilities.vue'
+import { groupInventoryItems } from './sheet/itemGrouping'
 import type { EquipmentSheet } from './sheet/types'
 import { isEquippable, isReadableItem } from './sheet/sheetItems'
 import { hasSwitchConfig } from '@/components/game/immersive/switchState'
@@ -121,7 +122,7 @@ const unlockedSpecialCount = computed(() => {
 
 const companionTabs = computed<TabDefinition[]>(() => [
   { id: 'hero', icon: 'ra-double-team', label: 'Companion', shortLabel: 'Profile', count: '' },
-  { id: 'inventory', icon: 'ra-ammo-bag', label: 'Inventory', shortLabel: 'Bag', count: `${companionItems.value.length}/24` },
+  { id: 'inventory', icon: 'ra-ammo-bag', label: 'Inventory', shortLabel: 'Bag', count: `${groupInventoryItems(companionItems.value).length}/24` },
   ...(companionCanEquip.value
     ? [{ id: 'equipment', icon: 'ra-vest', label: 'Equipped', shortLabel: 'Gear', count: `${companionEquippedCount.value}/${EQUIPMENT_SLOT_KEYS.length}` } as TabDefinition]
     : []),
@@ -157,7 +158,7 @@ function companionCommand(cmd: string): void {
 
 const heroTabs = computed<TabDefinition[]>(() => [
   { id: 'hero', icon: 'ra-player', label: 'Hero', shortLabel: 'Hero', count: '' },
-  { id: 'inventory', icon: 'ra-ammo-bag', label: 'Inventory', shortLabel: 'Bag', count: `${inventoryList.value.length}/24` },
+  { id: 'inventory', icon: 'ra-ammo-bag', label: 'Inventory', shortLabel: 'Bag', count: `${groupInventoryItems(inventoryList.value).length}/24` },
   { id: 'equipment', icon: 'ra-vest', label: 'Equipped', shortLabel: 'Gear', count: `${equippedCount.value}/${EQUIPMENT_SLOT_KEYS.length}` },
   {
     id: 'ailments',
