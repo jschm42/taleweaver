@@ -2,10 +2,12 @@
 /**
  * SheetInventoryPanel — Backpack grid of the character sheet.
  */
+import { computed } from 'vue'
 import type { InventoryItem } from '@/types'
 import { getItemIcon, getTypeColor, getImageUrl } from '@/utils/game_icons'
 import { isInteractable, isReadableItem, useBrokenImages } from './sheetItems'
 import { formatResourceShort, isResourceEmpty } from './itemResource'
+import { groupInventoryItems, type InventoryGroup } from './itemGrouping'
 
 const SLOT_COUNT = 24
 
@@ -25,7 +27,19 @@ const emit = defineEmits<{
 
 const { showImage, handleImageError } = useBrokenImages()
 
-const itemAt = (idx: number): any => props.items[idx - 1]
+const groups = computed<InventoryGroup<InventoryItem>[]>(() => groupInventoryItems(props.items ?? []))
+
+const groupAt = (idx: number): InventoryGroup<InventoryItem> | undefined => groups.value[idx - 1]
+const itemAt = (idx: number): any => groupAt(idx)?.item
+
+function buildContextItem(group: InventoryGroup<InventoryItem>) {
+  return {
+    ...group.item,
+    entity_type: 'ITEM',
+    group_count: group.count,
+    group_item_ids: group.items.map((entry) => String(entry?.id || '').trim()).filter(Boolean),
+  }
+}
 </script>
 
 <template>
@@ -33,7 +47,8 @@ const itemAt = (idx: number): any => props.items[idx - 1]
     <div class="flex items-center justify-between gap-2 mb-3 sm:mb-4 shrink-0">
       <h4 class="tw-panel-title tw-muted">Backpack Contents</h4>
       <div class="tw-muted text-xxs sm:text-xs font-mono font-bold">
-        <span class="tw-dialog-eyebrow">{{ props.items.length }}</span> / {{ SLOT_COUNT }} slots used
+        <span class="tw-dialog-eyebrow">{{ groups.length }}</span> / {{ SLOT_COUNT }} slots used
+        <span v-if="props.items.length !== groups.length" class="opacity-75">({{ props.items.length }} items)</span>
       </div>
     </div>
 
@@ -50,7 +65,7 @@ const itemAt = (idx: number): any => props.items[idx - 1]
         @click="itemAt(idx) && emit('activate', itemAt(idx))"
         @mouseenter="itemAt(idx) && emit('itemHover', { ...itemAt(idx), entity_type: 'ITEM' }, $event)"
         @mouseleave="emit('itemLeave')"
-        @contextmenu.prevent="itemAt(idx) && emit('itemContextmenu', { ...itemAt(idx), entity_type: 'ITEM' }, $event)"
+        @contextmenu.prevent="groupAt(idx) && emit('itemContextmenu', buildContextItem(groupAt(idx)!), $event)"
       >
         <template v-if="itemAt(idx)">
           <!-- READ/NOTE tag -->
@@ -62,7 +77,15 @@ const itemAt = (idx: number): any => props.items[idx - 1]
             {{ Boolean(itemAt(idx).is_read) ? 'READ' : 'NOTE' }}
           </div>
 
-          <span v-if="itemAt(idx).quest_item" class="tw-quest-tag absolute top-1 right-1 z-20">Quest</span>
+          <div v-if="itemAt(idx).quest_item || (groupAt(idx)?.count ?? 1) > 1" class="absolute top-1 right-1 z-20 flex items-center gap-1">
+            <span v-if="itemAt(idx).quest_item" class="tw-quest-tag">Quest</span>
+            <span
+              v-if="(groupAt(idx)?.count ?? 1) > 1"
+              class="px-1 rounded bg-slate-950/90 text-slate-100 border border-white/25 text-[8px] sm:text-[9px] font-mono font-bold leading-tight"
+            >
+              ×{{ groupAt(idx)!.count }}
+            </span>
+          </div>
 
           <div v-if="showImage(itemAt(idx).image_url)" class="w-full h-full p-1.5 sm:p-2">
             <img

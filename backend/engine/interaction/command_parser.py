@@ -70,6 +70,7 @@ def _format_stat_change_message(gained: dict[str, int], lost: dict[str, int]) ->
 # Commands that forward their arguments to the turn engine as "<TAG> <args>".
 _ARG_TRIGGERS = {
     "/drop": "[TRIGGER_DROP]",
+    "/drop_items": "[TRIGGER_DROP_ITEMS]",
     "/combine": "[TRIGGER_COMBINE]",
     "/craft": "[TRIGGER_CRAFT]",
     "/use": "[TRIGGER_COMBINE]",

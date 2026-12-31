@@ -74,11 +74,12 @@ async def insert_cloned_entities(
             skipped = _PLACEMENT_KEYS | _FRESH_NPC_KEYS
         db.add(WorldEntity(**columns))
         inherited = {k: v for k, v in (states.get(source.id) or {}).items() if k not in skipped}
+        origin_id = str((states.get(source.id) or {}).get("cloned_from") or source.id)
         states[clone["new_id"]] = {
             **inherited,
             "current_scene_id": clone["current_scene_id"],
             "is_hidden": bool(clone["is_hidden"]),
-            "cloned_from": source.id,
+            "cloned_from": origin_id,
         }
     await db.flush()
     state.entity_states = states

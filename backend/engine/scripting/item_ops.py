@@ -276,13 +276,14 @@ class ItemMover:
         if source is None or len(self._changeset.cloned_entities) >= MAX_CLONES_PER_SCRIPT:
             return None
         data = self._objects._entities[source]
-        new_id = self._clone_id(str(data.get("cloned_from") or source))
+        origin = str(data.get("cloned_from") or source)
+        new_id = self._clone_id(origin)
         placement = self._clone_scene(source, scene_id)
         is_hidden = bool(data.get("is_hidden")) if hidden is None else bool(hidden)
         self._objects._entities[new_id] = {
             **data,
             "id": new_id,
-            "cloned_from": source,
+            "cloned_from": origin,
             "inventory": [],
             "current_scene_id": placement,
             "is_hidden": is_hidden,

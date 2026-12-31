@@ -78,7 +78,8 @@ import { audioService } from '@/services/audioService'
 import { waitForSpeechToFinish } from '@/services/speechWait'
 import { useListeningMode, useListeningShortcut } from '@/composables/useListeningMode'
 import { type GameSettings } from '@/services/gameViewService'
-import { GIVE_TO_PREFIX, OPEN_COMPANION_SHEET_PREFIX, RECRUIT_PREFIX, gameCommandService } from '@/services/gameCommandService'
+import { DROP_GROUP_PREFIX, GIVE_TO_PREFIX, OPEN_COMPANION_SHEET_PREFIX, RECRUIT_PREFIX, gameCommandService } from '@/services/gameCommandService'
+import DropQuantityModal from '@/components/game/DropQuantityModal.vue'
 import { gameActionService } from '@/services/gameActionService'
 import type { SessionCheckpoint } from '@/types'
 import type { SheetTabId } from '@/components/game/sheet/types'
@@ -653,6 +654,15 @@ const TEXT_LOG_OPEN_PREFIX = '[OPEN_TEXT_LOG] '
 const PREFILL_SAY_TO_PREFIX = '[PREFILL_SAY_TO] '
 const FLIP_SWITCH_PREFIX = '[FLIP_SWITCH] '
 const COMBINE_WITH_PREFIX = '[COMBINE_WITH] '
+const dropGroupState = ref<{ open: boolean; name: string; ids: string[] }>({ open: false, name: '', ids: [] })
+
+const confirmDropGroup = async (count: number) => {
+  const chosen = dropGroupState.value.ids.slice(0, Math.max(1, count))
+  dropGroupState.value = { open: false, name: '', ids: [] }
+  if (!chosen.length) return
+  sheetDirty.value = true
+  await gameActionService.sendIfUnlocked(isActionInputBlocked.value, sendMessage, `/drop_items ${chosen.join(', ')}`)
+}
 
 /** Opens the combine workbench with the item (inventory or scene) matching the hint on it. */
 const openCombinePanel = (hint: string): boolean => {
@@ -1978,6 +1988,17 @@ const {
     if (action.startsWith(GIVE_TO_PREFIX)) {
       return openGivePanel(action.replace(GIVE_TO_PREFIX, '').trim())
     }
+    if (action.startsWith(DROP_GROUP_PREFIX)) {
+      try {
+        const parsed = JSON.parse(action.replace(DROP_GROUP_PREFIX, '').trim())
+        if (parsed && Array.isArray(parsed.ids) && parsed.ids.length > 0) {
+          dropGroupState.value = { open: true, name: String(parsed.name || 'Item'), ids: parsed.ids }
+          return true
+        }
+      } catch {
+        return false
+      }
+    }
 
     if (!action.startsWith(CONTAINER_OPEN_PREFIX)) {
       if (!action.startsWith(TEXT_LOG_OPEN_PREFIX)) {
@@ -2610,6 +2631,14 @@ usePlayAgentAutoLoop()
         @select="handleMenuSelect"
       />
     </Teleport>
+
+    <DropQuantityModal
+      :open="dropGroupState.open"
+      :item-name="dropGroupState.name"
+      :max-count="dropGroupState.ids.length"
+      @close="dropGroupState = { open: false, name: '', ids: [] }"
+      @confirm="confirmDropGroup"
+    />
 
     <!-- RESUMING/LOADING OVERLAY -->
     <Teleport to="body">

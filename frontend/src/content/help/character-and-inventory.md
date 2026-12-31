@@ -49,7 +49,9 @@ rarity glow are usually important or valuable. Some items cannot be picked up, e
 removed, used or given away until a story condition is met; the game tells you why when you try.
 Items with limited **charges, fuel, ammo, or durability** show a counter badge (for example `3/5`)
 in the backpack and on equipment slots, and turn red at `0/5`. Multi-use consumables stay in your
-backpack until the counter reaches zero.
+backpack until the counter reaches zero. Identical items in your backpack (same origin, switch
+state, and remaining resource) group into a single tile with a `×N` count; actions act on one
+item, while **Drop multiple**, **Give**, and **Put In** let you pick how many to move.
 
 ## The companion page
 

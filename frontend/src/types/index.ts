@@ -200,6 +200,7 @@ export interface CharacterSheet {
 export interface InventoryItem {
   name: string
   id?: string
+  cloned_from?: string | null
   image_url?: string | null
   item_type?: string
   resource?: {
