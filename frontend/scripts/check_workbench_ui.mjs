@@ -52,7 +52,7 @@ export const MIGRATED = [
   'src/components/editor/ScenesTab.vue',
   'src/composables/regionBuilder',
   'src/components/editor/EditorModals.vue',
-  'src/components/editor/WorldBuilderDrawer.vue',
+  'src/components/editor/assistant',
   'src/components/editor/editorNavigation.ts',
   'src/composables/editor',
   // Entity form (phase 4)

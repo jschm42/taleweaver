@@ -36,6 +36,10 @@ export function useFocusTrap(
     if (openTraps.at(-1) !== trap) {
       return
     }
+    // The assistant column stays usable beside a dialog; its keys are its own.
+    if (event.target instanceof Element && event.target.closest('[data-focus-companion]')) {
+      return
+    }
     if (event.key === 'Escape') {
       event.stopPropagation()
       options.onEscape()

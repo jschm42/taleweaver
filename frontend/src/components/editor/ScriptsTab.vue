@@ -15,6 +15,7 @@ import {
 } from 'lucide-vue-next'
 import ScriptEditor from '@/components/editor/ScriptEditor.vue'
 import InitScriptPanel from '@/components/editor/InitScriptPanel.vue'
+import { useAssistantFormDraft, useAssistantPage } from '@/composables/editor/assistant/assistantPages'
 import EditorIdInput from '@/components/editor/EditorIdInput.vue'
 import {
   EDITOR_ID_PREFIXES,
@@ -155,6 +156,19 @@ const modalScript = ref({
 
 // on_time_reached uses the target field for the elapsed in-game time instead of an ID.
 const isTimeTrigger = computed(() => modalScript.value.trigger === 'on_time_reached')
+
+useAssistantPage(() => showModal.value ? {
+  page: 'script',
+  label: `Script: ${modalScript.value.name || modalScript.value.id}`,
+  targetType: 'script',
+  targetId: modalScript.value.id,
+} : null)
+useAssistantFormDraft({
+  kind: () => 'script',
+  draft: () => (showModal.value ? modalScript.value : null),
+  saved: () => scripts.value.find((s) => s.id === modalScript.value.id),
+  survivesReload: true,
+})
 
 function openAddModal() {
   isNewScript.value = true

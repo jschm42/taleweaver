@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ChevronDown, ChevronUp, Save, Sigma } from 'lucide-vue-next'
+import { useAssistantDraft } from '@/composables/editor/assistant/assistantPages'
 import ScriptEditor from '@/components/editor/ScriptEditor.vue'
 
 /**
@@ -24,6 +25,13 @@ watch(() => props.initScript, (value) => {
 })
 
 const isDirty = computed(() => draft.value.trim() !== String(props.initScript || '').trim())
+useAssistantDraft({
+  kind: () => 'adventure',
+  unsaved: () => (isDirty.value ? { init_script: draft.value } : {}),
+  restore: (values) => {
+    if (typeof values.init_script === 'string') draft.value = values.init_script
+  },
+})
 const functionCount = computed(() => (draft.value.match(/^def\s+\w+/gm) || []).length)
 </script>
 

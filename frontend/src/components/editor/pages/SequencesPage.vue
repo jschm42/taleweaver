@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { BookOpen, Plus } from 'lucide-vue-next'
 import { useEditor } from '@/composables/editor/editorContext'
+import { useAssistantFormDraft, useAssistantPage } from '@/composables/editor/assistant/assistantPages'
 import { MAX_CHAPTERS, useChapters, type Chapter, type ProgressionMode } from '@/composables/editor/useChapters'
 import { useConfirm } from '@/composables/useDialogs'
 import ChapterCard from '@/components/editor/chapters/ChapterCard.vue'
@@ -34,6 +35,22 @@ const progression = computed({
 const dialogOpen = ref(false)
 const isNew = ref(false)
 const draft = ref<Chapter>(list.newChapter())
+const saved = computed(() => {
+  const chapter = isNew.value ? null : list.chapters.value.find((entry) => entry.id === draft.value.id)
+  return chapter ? list.editableCopy(chapter) : null
+})
+useAssistantPage(() => dialogOpen.value ? {
+  page: 'chapter',
+  label: `Chapter: ${draft.value.title || draft.value.id}`,
+  targetType: 'sequence',
+  targetId: String(draft.value.id || ''),
+} : null)
+useAssistantFormDraft({
+  kind: () => 'sequence',
+  draft: () => (dialogOpen.value ? draft.value : null),
+  saved: () => saved.value,
+  survivesReload: true,
+})
 const references = computed(() => [...list.items.value, ...list.scenes.value, ...list.npcs.value])
 const takenIds = computed(() => list.chapters.value.map((s) => String(s.id || '')))
 const full = computed(() => list.chapters.value.length >= MAX_CHAPTERS)

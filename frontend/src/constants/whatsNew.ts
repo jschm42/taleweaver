@@ -14,6 +14,26 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'editor-assistant-2026-12',
+    version: '0.9.0-beta',
+    title: 'An assistant in the editor',
+    summary: 'This affects you if you write adventures. The assistant replaces the World-Builder panel of the editor.',
+    points: [
+      {
+        label: 'Beside every page',
+        text: 'Open it with Ctrl+K or the Assistant button. It knows the page you are on, including what you have not saved yet.',
+      },
+      {
+        label: 'Questions and changes',
+        text: 'Ask, for example, which quests use an item or why a door never opens. When you describe a change, you get a proposal that takes effect only when you apply it.',
+      },
+      {
+        label: 'One conversation per adventure',
+        text: 'It stays while you switch pages and is stored in this browser only.',
+      },
+    ],
+  },
+  {
     id: 'dice-checks-2026-12',
     version: '0.9.0-beta',
     title: 'The dice now decide',

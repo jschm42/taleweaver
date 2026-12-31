@@ -1,4 +1,4 @@
-"""World-Builder proposals that create new NPCs and objects (new_npc / new_object)."""
+"""Assistant proposals that create new NPCs and objects (new_npc / new_object)."""
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -9,7 +9,7 @@ from backend.main import app
 from backend.models.world_entity import WorldEntity
 from tests.conftest import TestSessionLocal
 from tests.test_ai_fix_endpoint import _auth_headers
-from tests.test_world_builder_instruct import _patch_llm, _seed_user_with_adventure
+from tests.test_editor_assistant import _patch_llm, _seed_user_with_adventure
 
 
 @pytest.fixture
@@ -55,9 +55,9 @@ async def _suggest(client, monkeypatch, username: str, proposal: dict) -> dict:
     tpl_id = await _seed_user_with_adventure(username)
     _patch_llm(monkeypatch, {"proposals": [proposal]}, {})
     resp = await client.post(
-        f"/api/adventures/{tpl_id}/editor/world-builder/suggest",
+        f"/api/adventures/{tpl_id}/editor/assistant",
         headers=_auth_headers(username),
-        json={"instruction": "Add a grumpy fisherman."},
+        json={"message": "Add a grumpy fisherman."},
     )
     assert resp.status_code == 200, resp.text
     return resp.json()
@@ -101,7 +101,7 @@ async def test_apply_creates_the_npc_and_configures_it(client, setup_test_db):
 
     # Act
     resp = await client.post(
-        f"/api/adventures/{tpl_id}/editor/world-builder/apply",
+        f"/api/adventures/{tpl_id}/editor/assistant/apply",
         headers=_auth_headers("wbc_user_4"),
         json={"proposal": _create_npc_proposal()},
     )
@@ -193,7 +193,7 @@ async def test_apply_creates_an_object_with_script_and_visibility(client, setup_
 
     # Act
     resp = await client.post(
-        f"/api/adventures/{tpl_id}/editor/world-builder/apply",
+        f"/api/adventures/{tpl_id}/editor/assistant/apply",
         headers=_auth_headers("wbc_user_5"),
         json={"proposal": proposal},
     )

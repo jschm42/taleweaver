@@ -80,7 +80,8 @@ everything you **add or change**; do not restyle untouched code in the same task
 13. Short tasks and confirmations: `UiModal`. Editing an entity (scene, character, item,
     exit): a full detail page with its own route, breadcrumb, tabs in the URL and one
     component per tab, never a modal. `UiDrawer` only for side panels that keep the page
-    visible, such as the World-Builder AI panel (`Ctrl+K`).
+    visible. The AI assistant (`Ctrl+K`) is a column of the shell; a new editor form registers
+    itself with `useAssistantPage` / `useAssistantFormDraft` (`docs/specs/editor_assistant.md`).
 
 ## 4. Saving and feedback
 

@@ -614,7 +614,7 @@ Each phase reports every item as updated / not affected:
 2. Blueprint (`field_specs.py`, `parser.py`, `converters.py`, `prompt.py`).
 3. Manifest import/export (`manifest_apply/roster_apply.py`, `adventure_importer.py`,
    `adventure_import_support.py`, `adventure_exporter.py`, `entity_bundle.py`), round-trip test.
-4. Editor AI fix (`world_builder_prompts.py`, `validators_prompts.py`, `ai_fix_*.py`).
+4. Editor AI fix (`assistant_prompts.py`, `validators_prompts.py`, `ai_fix_*.py`).
 5. Validators (`core/world_validation/`, `script_validator.py`).
 6. Docs: `adventure_format.md` (2.2), `entity_bundle_format.md`, `scripting_engine.md`,
    `world-builder-syntax.md`, `world-builder-blueprint-manual.md`, affected skills, then

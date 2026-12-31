@@ -10,6 +10,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Globe2, Plus, Sparkles } from 'lucide-vue-next'
 import { useEditor } from '@/composables/editor/editorContext'
+import { useAssistantFormDraft, useAssistantPage } from '@/composables/editor/assistant/assistantPages'
 import { useRegionBuildPoll } from '@/composables/editor/useRegionBuildPoll'
 import { useConfirm, usePrompt } from '@/composables/useDialogs'
 import { useDraft } from '@/composables/useDraft'
@@ -65,6 +66,18 @@ const mapLayout = computed(() => layoutOf(editor.debugData?.adventure))
 const sections = computed(() => draft.value.sections)
 const scenes = computed(() => (editor.editorScenes || []) as { id: string; label?: string; name?: string; section_id?: string | null; image_url?: string | null; image_variants?: SceneImageVariants | null; decorative_objects?: string[] | null }[])
 const selected = computed(() => sections.value.find((s) => s.id === selectedId.value) || null)
+useAssistantPage(() => selected.value ? {
+  page: 'region',
+  label: `Region: ${selected.value.label || selected.value.id}`,
+  targetType: 'section',
+  targetId: selected.value.id,
+} : null)
+useAssistantFormDraft({
+  kind: () => 'section',
+  draft: () => selected.value,
+  saved: () => sectionsOf(editor.debugData?.adventure).find((s) => s.id === selectedId.value),
+  survivesReload: true,
+})
 const links = computed(() => regionLinks(sections.value, scenes.value, editor.debugData?.exits || []))
 const counts = computed(() => Object.fromEntries(sections.value.map((s) => [s.id, sceneCount(scenes.value, s.id)])))
 const labels = computed(() => Object.fromEntries(sections.value.map((s) => [s.id, s.label])))

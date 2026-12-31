@@ -1,25 +1,29 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Sparkles, Square } from 'lucide-vue-next'
+import { MessagesSquare, Square } from 'lucide-vue-next'
 import { provideEditor } from '@/composables/editor/editorContext'
+import { provideAssistantPages } from '@/composables/editor/assistant/assistantPages'
+import { routePage } from '@/composables/editor/assistant/editorPageInfo'
 import { useEditorFormDraft } from '@/composables/editor/useEditorFormDraft'
+import { cloneValue } from '@/composables/useDraft'
 import { EDITOR_PAGES, useEditorNavigation } from '@/components/editor/editorNavigation'
 import EditorModals from '@/components/editor/EditorModals.vue'
 import EntityDetailPage from '@/components/editor/pages/EntityDetailPage.vue'
 import CharacterDetailPage from '@/components/editor/pages/CharacterDetailPage.vue'
 import RegionBuilderPage from '@/components/editor/pages/RegionBuilderPage.vue'
 import { collectScriptEntities, SCRIPT_ENTITIES } from '@/components/editor/scripting/scriptEntities'
-import WorldBuilderDrawer from '@/components/editor/WorldBuilderDrawer.vue'
+import AssistantColumn from '@/components/editor/assistant/AssistantColumn.vue'
 import WorkbenchNav from '@/components/workbench/WorkbenchNav.vue'
 import WorkbenchShell from '@/components/workbench/WorkbenchShell.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiNotice from '@/components/ui/UiNotice.vue'
 import UiSaveBar from '@/components/ui/UiSaveBar.vue'
 import UiSpinner from '@/components/ui/UiSpinner.vue'
 
 /**
- * Adventure editor: Workbench shell, grouped navigation and the World-Builder panel. State and
+ * Adventure editor: Workbench shell, grouped navigation and the AI assistant. State and
  * actions live in useAdventureEditor (provided to the pages through the editor context).
  */
 const props = defineProps<{
@@ -41,9 +45,16 @@ provide(
   ),
 )
 const { groups, validation } = useEditorNavigation(editor)
-const worldBuilderOpen = ref(false)
+const assistantOpen = ref(false)
+const assistant = ref<InstanceType<typeof AssistantColumn> | null>(null)
 // Adventure settings: edited on several pages, saved together through the save bar.
 const formDraft = useEditorFormDraft(editor)
+const assistantPages = provideAssistantPages(() => routePage(editor, route))
+assistantPages.addDraft({
+  kind: () => 'adventure',
+  unsaved: () => Object.fromEntries(formDraft.changedFields.value.map((key) => [key, cloneValue((editor.form as Record<string, unknown>)[key])])),
+  restore: (values) => Object.assign(editor.form, values),
+})
 
 const WIDE_PAGES = new Set(['map', 'scenes', 'scripts', 'triggers', 'validation'])
 const isEntityPage = computed(() => route.name === 'adventure-editor-entity')
@@ -101,8 +112,13 @@ watch(
 function handleShortcut(event: KeyboardEvent): void {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault()
-    worldBuilderOpen.value = true
+    openAssistant()
   }
+}
+
+function openAssistant(): void {
+  if (assistantOpen.value) assistant.value?.focus()
+  assistantOpen.value = true
 }
 
 onMounted(() => window.addEventListener('keydown', handleShortcut))
@@ -122,11 +138,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleShortcut))
       <WorkbenchNav :groups="groups" :active="activeNav" @select="selectPage" />
     </template>
 
-    <template #footer>
+    <template #bar-actions>
+      <UiIconButton :icon="MessagesSquare" variant="ai" label="Open the assistant" class="max-sm:h-10 max-sm:w-10" @click="openAssistant" />
+    </template>
+
+    <template #footer="{ closeMenu }">
       <div class="space-y-2">
         <WorkbenchNav :groups="[validation]" :active="editor.activeTab" @select="selectPage" />
-        <UiButton variant="ai" size="sm" :icon="Sparkles" block title="Open the World-Builder (Ctrl+K)" @click="worldBuilderOpen = true">
-          World-Builder
+        <UiButton variant="ai" size="sm" :icon="MessagesSquare" block title="Open the assistant (Ctrl+K)" @click="closeMenu(); openAssistant()">
+          Assistant
         </UiButton>
         <UiButton v-if="editor.isGenerating" variant="danger" size="sm" :icon="Square" block @click="editor.stopAllGenerations">
           Stop generation
@@ -154,11 +174,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleShortcut))
     />
 
     <EditorModals />
-    <WorldBuilderDrawer
-      v-model:open="worldBuilderOpen"
-      :template-id="adventureId"
-      @notify="editor.addNotification"
-      @applied="editor.refreshData"
-    />
+
+    <template #aside>
+      <AssistantColumn ref="assistant" v-model:open="assistantOpen" :pages="assistantPages" />
+    </template>
   </WorkbenchShell>
 </template>

@@ -11,6 +11,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ChevronLeft, ChevronRight, Download, SearchX, Upload } from 'lucide-vue-next'
 import { api } from '@/composables/useApi'
 import { useEditor } from '@/composables/editor/editorContext'
+import { useAssistantFormDraft, useAssistantPage } from '@/composables/editor/assistant/assistantPages'
 import { useConfirm } from '@/composables/useDialogs'
 import { useDraft } from '@/composables/useDraft'
 import { useToast } from '@/composables/useToast'
@@ -53,6 +54,13 @@ const hasRules = computed(() => editor.form.rule_enforcement_mode !== 'chat')
 
 const { draft, isDirty, changedCount, isSaving, reset, commit } = useDraft<AdventureCharacter | null>(() => saved.value)
 useUnsavedGuard(isDirty)
+useAssistantPage(() => ({
+  page: 'hero',
+  label: `Playable character: ${draft.value?.name || heroId.value}`,
+  targetType: 'protagonist',
+  targetId: heroId.value,
+}))
+useAssistantFormDraft({ kind: () => 'protagonist', draft: () => draft.value, saved: () => saved.value, survivesReload: true })
 
 /** The combat editors saved: their lists are the stored ones now. */
 watch(
