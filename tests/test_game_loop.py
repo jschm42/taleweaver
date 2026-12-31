@@ -491,7 +491,7 @@ async def test_game_loop_skill_check_trigger(setup_test_db, monkeypatch):
             new_status_effects=[],
             new_inventory_items=[],
             requested_skill_checks=[
-                SkillCheckRequest(stat="strength", dc=12, reason="Opening the heavy door")
+                SkillCheckRequest(stat="strength", reason="Opening the heavy door")
             ],
         )
         mock_llm_instance.aexecute_complex_task = AsyncMock(return_value=mock_event)
@@ -510,10 +510,7 @@ async def test_game_loop_skill_check_trigger(setup_test_db, monkeypatch):
         )
 
         # Mock dice roll to ensure predictable outcome
-        monkeypatch.setattr(
-            "backend.engine.turn.turn_manager.roll_skill_check",
-            lambda *args, **kwargs: {"d20": 15, "modifier": 0, "total": 15, "success": True},
-        )
+        monkeypatch.setattr("backend.engine.checks.state.random.randint", lambda *_args: 15)
 
         # Act
         manager = GameTurnManager(db, "session-1", user)

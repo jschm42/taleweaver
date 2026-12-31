@@ -143,7 +143,7 @@ def test_to_game_event_keeps_aliases_and_nested_models() -> None:
         {
             "removed_items": ["KEY"],
             "extra_time": 10,
-            "requested_skill_checks": [{"stat": "strength", "dc": 12, "reason": "Lift"}],
+            "requested_skill_checks": [{"stat": "strength", "difficulty": "medium", "reason": "Lift"}],
         }
     )
 
@@ -193,7 +193,7 @@ def test_outcome_json_drops_planning_fields() -> None:
     # Arrange
     event = GameEvent(
         narrative_description="Draft",
-        requested_skill_checks=[SkillCheckRequest(stat="dexterity", dc=10, reason="Climb")],
+        requested_skill_checks=[SkillCheckRequest(stat="dexterity", reason="Climb")],
         hp_change=-3,
     )
 

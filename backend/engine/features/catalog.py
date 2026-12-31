@@ -99,7 +99,19 @@ def _has_clock(content: FeatureContent) -> bool:
     return content.adventure.get("clock_enabled") is True
 
 
+def _rolls_checks(content: FeatureContent) -> bool:
+    return content.adventure.get("rule_enforcement_mode") != "chat"
+
+
 FEATURE_MODULES: tuple[FeatureModule, ...] = (
+    FeatureModule(
+        "checks",
+        "Dice checks",
+        "The Game Master asks for a roll when the player tries something risky. Checks the "
+        "author wrote always roll.",
+        _rolls_checks,
+        pass1_fields=frozenset({"requested_skill_checks"}),
+    ),
     FeatureModule(
         "npc_memory",
         "NPC memory",

@@ -2,6 +2,7 @@ from typing import Annotated, Any, Literal, Optional
 
 from pydantic import AliasChoices, BaseModel, BeforeValidator, ConfigDict, Field
 
+from backend.engine.checks.core import normalize_level, normalize_stat
 from backend.engine.rules.status_effect_runtime import apply_status_effect
 from backend.engine.rules.status_effect_stepper import (
     LEGACY_STATUS_TICKS,
@@ -47,6 +48,15 @@ def _coerce_note_texts(value: Any) -> Any:
 
 
 NoteTexts = Annotated[list[str], BeforeValidator(_coerce_note_texts)]
+
+# A model's near miss ("Very Hard", "DEX") must not cost the player the whole turn.
+CheckStat = Annotated[
+    Literal["strength", "dexterity", "intelligence", "wisdom", "charisma"],
+    BeforeValidator(normalize_stat),
+]
+CheckLevel = Annotated[
+    Literal["easy", "medium", "hard", "very_hard"], BeforeValidator(normalize_level)
+]
 
 
 class InventoryItem(BaseModel):
@@ -152,9 +162,19 @@ class AttackResult(BaseModel):
 class SkillCheckRequest(BaseModel):
     """Requested by the GM during the mechanics pass."""
 
-    stat: str  # strength, dexterity, intelligence, wisdom, charisma, armor_class
-    dc: int
-    reason: str
+    stat: CheckStat
+    difficulty: CheckLevel = "medium"
+    reason: str = Field("", description="What is attempted, in a few words.")
+    affects: Optional[list[str]] = Field(
+        None,
+        description=(
+            "IDs (exit target scenes, items, scenes, entities, soft rules) whose change in this "
+            "answer only happens on a success. Null: everything the player gains."
+        ),
+    )
+    help_id: Optional[str] = Field(
+        None, description="ID of one carried item or known talent that clearly helps, else null."
+    )
 
 
 class SkillCheckResult(BaseModel):
@@ -167,6 +187,13 @@ class SkillCheckResult(BaseModel):
     total: int
     success: bool
     reason: str
+    difficulty: str = "medium"
+    bonus: int = 0
+    grade: str = "success"
+    # Nothing changed since the same attempt failed: the old result stands.
+    repeated: bool = False
+    # What depended on this check was taken out of the event.
+    blocked: bool = False
 
 
 class AdventureGenerationRequest(BaseModel):

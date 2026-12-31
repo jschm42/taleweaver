@@ -8,6 +8,7 @@ from backend.core.narration_styles import narration_style_reminder
 from backend.core.voice_tags import vocal_tag_reminder
 from backend.engine.conversations.npc_conversation_flow import conversation_reminder
 from backend.engine.scripting.gm_directions import format_gm_directions, take_gm_directions
+from backend.engine.turn.check_flow import check_reminder
 from backend.engine.turn.dialog_narration import open_choice_reminder
 from backend.engine.turn.silent_protagonist import silent_protagonist_reminder
 from backend.engine.turn.turn_prompt_layout import (
@@ -63,6 +64,10 @@ async def build_turn_context(
             + "; ".join(rule_violations)
         )
     draft_narration, outcome_json = build_outcome_json(game_event)
+
+    check_note = check_reminder(game_event)
+    if check_note:
+        extra_reminders = [check_note, *extra_reminders]
 
     exits_task = ""
     if exits_wanted:
