@@ -314,7 +314,25 @@ class SwitchFlipRunner:
             await self.fail(self.flip.fail_message or err or "Guard condition not met.")
 
     async def succeed(self, state: SessionState, message: str) -> dict:
+        from backend.engine.interaction.item_resource_flow import check_and_spend_item_resource
+
         flip = self.flip
+        allowed_states = [
+            str(s).strip().upper() for s in (flip.config.get("states") or []) if str(s).strip()
+        ]
+        initial_state = (
+            str(flip.config.get("initial_state") or (allowed_states[0] if allowed_states else ""))
+            .strip()
+            .upper()
+        )
+        if flip.target_state != initial_state:
+            spend = await check_and_spend_item_resource(self.manager, flip.entity)
+            if not spend["allowed"]:
+                await self.fail(spend["message"] or f"{flip.entity.name} has no charges left.")
+            # Reload session_states so the spent resource_current override is preserved.
+            flip.session_states = dict(state.entity_states or {})
+            flip.entry = dict(flip.session_states.get(flip.entity.id) or {})
+
         flip.entry["switch_state"] = flip.target_state
         flip.session_states[flip.entity.id] = flip.entry
         state.entity_states = flip.session_states

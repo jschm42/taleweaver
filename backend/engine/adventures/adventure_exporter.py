@@ -69,6 +69,9 @@ _OBJECT_ENTITY_KEYS = {
     "metadata_json",
     "action_guards",
     "tags",
+    "resource",
+    "on_depleted_script",
+    "on_depleted_text",
     "hp_change",
     "stamina_change",
     "mana_change",
@@ -355,6 +358,32 @@ def _export_item_tags(filtered: dict[str, Any], metadata: dict[str, Any]) -> Non
         filtered.pop("tags", None)
 
 
+def _export_item_resource(
+    filtered: dict[str, Any], metadata: dict[str, Any], item_type: str
+) -> None:
+    from backend.engine.rules.item_resources import normalize_item_resource
+
+    raw_res = metadata.pop("resource", None)
+    dep_script = metadata.pop("on_depleted_script", None)
+    dep_text = metadata.pop("on_depleted_text", None)
+    if item_type == "CONSTRUCTABLE":
+        filtered.pop("resource", None)
+        filtered.pop("on_depleted_script", None)
+        filtered.pop("on_depleted_text", None)
+        return
+    clean_res = normalize_item_resource(
+        raw_res if raw_res is not None else filtered.get("resource")
+    )
+    if clean_res is not None:
+        filtered["resource"] = clean_res
+    else:
+        filtered.pop("resource", None)
+    if dep_script:
+        filtered["on_depleted_script"] = dep_script
+    if dep_text:
+        filtered["on_depleted_text"] = dep_text
+
+
 def _normalize_exported_object_metadata(filtered: dict[str, Any]) -> None:
     if not isinstance(filtered.get("metadata_json"), dict):
         return
@@ -387,6 +416,7 @@ def _normalize_exported_object_metadata(filtered: dict[str, Any]) -> None:
     if item_type != "CONSTRUCTABLE" and raw_guards:
         filtered["action_guards"] = raw_guards
     _export_item_tags(filtered, metadata)
+    _export_item_resource(filtered, metadata, item_type)
 
     if item_type == "CONSTRUCTABLE":
         for recipe_key in ("result_item_ids", "kept_ingredients"):

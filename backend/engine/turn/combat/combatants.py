@@ -153,7 +153,7 @@ class CombatCombatantMixin:
         if not _valid_dice(meta.get("damage_dice")) and _valid_dice(item.get("damage_dice")):
             meta["damage_dice"] = item["damage_dice"]
         profile = _weapon_profile(item.get("name", "Weapon"), meta, "1d8")
-        return {**profile, "id": item.get("id"), "slot": slot}
+        return {**profile, "id": item.get("id"), "slot": slot, "metadata_json": meta}
 
     async def _player_weapon_profiles(self) -> list[dict[str, Any]]:
         """Every weapon the protagonist can attack with; Bare Fists when nothing is held."""

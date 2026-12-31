@@ -184,11 +184,16 @@ async def import_entity_bundle(
     )
     _drop_missing_references(values, ids, warnings)
     if entity_type == "OBJECT" and isinstance(values.get("metadata_json"), dict):
+        from backend.engine.rules.item_resources import ITEM_RESOURCE_KEY, store_item_resource
         from backend.engine.rules.item_tags import ITEM_TAGS_KEY, store_item_tags
 
         meta = dict(values["metadata_json"])
         if ITEM_TAGS_KEY in meta:
             store_item_tags(meta, meta.get(ITEM_TAGS_KEY))
+        if ITEM_RESOURCE_KEY in meta:
+            store_item_resource(
+                meta, meta.get(ITEM_RESOURCE_KEY), str(values.get("item_type") or "")
+            )
         values["metadata_json"] = meta
 
     entity = WorldEntity(

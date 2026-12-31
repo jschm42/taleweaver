@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from backend.engine.interaction.action_guard_flow import check_item_action_guard
+from backend.engine.interaction.item_resource_flow import check_and_spend_item_resource
 from backend.engine.rules.consumable_pipeline import (
     format_consume_summary,
     resolve_consumable_effects,
@@ -41,6 +42,32 @@ def _find_inventory_consumable(
     return None, None
 
 
+async def _check_consume_preconditions(
+    manager: Any, item: dict[str, Any], item_name: str
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """Runs action guard and resource spend; returns ``(res_spend, blocked_result)``."""
+    allowed, guard_reason = await check_item_action_guard(manager, item, "use")
+    if not allowed:
+        return None, {
+            "found": True,
+            "blocked": True,
+            "message": guard_reason or f"{item.get('name') or item_name} cannot be used right now.",
+            "extra_messages": [],
+            "deltas": {},
+        }
+    res_spend = await check_and_spend_item_resource(manager, item)
+    if not res_spend["allowed"]:
+        return None, {
+            "found": True,
+            "blocked": True,
+            "message": res_spend["message"]
+            or f"{item.get('name') or item_name} has no charges left.",
+            "extra_messages": [],
+            "deltas": {},
+        }
+    return res_spend, None
+
+
 async def execute_protagonist_consume(
     manager: Any,
     item_name: str,
@@ -59,12 +86,12 @@ async def execute_protagonist_consume(
             "deltas": {},
         }
 
-    allowed, guard_reason = await check_item_action_guard(manager, item, "use")
-    if not allowed:
-        return {
+    res_spend, blocked = await _check_consume_preconditions(manager, item, item_name)
+    if blocked is not None or res_spend is None:
+        return blocked or {
             "found": True,
             "blocked": True,
-            "message": guard_reason or f"{item.get('name') or item_name} cannot be used right now.",
+            "message": f"{item.get('name') or item_name} cannot be used right now.",
             "extra_messages": [],
             "deltas": {},
         }
@@ -79,9 +106,11 @@ async def execute_protagonist_consume(
         avatar, item, catalog=catalog, elapsed_ticks=elapsed, rng=rng
     )
 
-    new_inv = [row for i, row in enumerate(list(avatar.inventory or [])) if i != item_idx]
-    avatar.inventory = new_inv
-    _mark_modified(avatar, "inventory")
+    keep_item = bool(res_spend["has_resource"] and int(res_spend["new_current"] or 0) > 0)
+    if not keep_item:
+        new_inv = [row for i, row in enumerate(list(avatar.inventory or [])) if i != item_idx]
+        avatar.inventory = new_inv
+        _mark_modified(avatar, "inventory")
     if result["status_changed"]:
         _mark_modified(avatar, "status_effects")
 
@@ -91,6 +120,7 @@ async def execute_protagonist_consume(
     extra_messages: list[Any] = []
     extra_messages.extend(await apply_status_cure_hooks(manager, result["cured_scripts"]))
     extra_messages.extend(await apply_status_apply_hooks(manager, avatar, result["applied_infos"]))
+    extra_messages.extend(res_spend["extra_messages"])
 
     on_consume_script = result.get("on_consume_script")
     if on_consume_script:
@@ -117,6 +147,9 @@ async def execute_protagonist_consume(
         str(item.get("name") or item_name),
         result,
     )
+    if keep_item and isinstance(res_spend.get("view"), dict):
+        v = res_spend["view"]
+        summary = f"{summary} ({v['label']}: {v['current']}/{v['max']} left)"
     return {
         "found": True,
         "message": summary,

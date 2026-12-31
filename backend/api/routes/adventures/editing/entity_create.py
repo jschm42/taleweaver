@@ -23,6 +23,7 @@ from backend.engine.rules.action_guards import (
     normalize_action_guards,
 )
 from backend.engine.rules.crafting_recipes import KEPT_FIELD, RESULT_FIELD, normalize_ids
+from backend.engine.rules.item_resources import ITEM_RESOURCE_KEY, store_item_resource
 from backend.engine.rules.item_tags import ITEM_TAGS_KEY, store_item_tags
 from backend.engine.rules.status_effects import (
     normalize_consumable_apply_list,
@@ -90,6 +91,25 @@ def _apply_item_switch_create_metadata(
         metadata_json["switch"] = validated_switch(dict(switch_dict))
         for key in _SWITCH_FLAT_KEYS:
             metadata_json.pop(key, None)
+
+
+def _apply_item_resource_create(
+    metadata_json: dict[str, object], payload: EntityCreateRequest, item_type: str | None
+) -> None:
+    if item_type == "CONSTRUCTABLE":
+        metadata_json.pop(ITEM_RESOURCE_KEY, None)
+        metadata_json.pop("on_depleted_script", None)
+        metadata_json.pop("on_depleted_text", None)
+        return
+    raw_res = (
+        payload.resource if payload.resource is not None else metadata_json.get(ITEM_RESOURCE_KEY)
+    )
+    if raw_res is not None:
+        store_item_resource(metadata_json, raw_res, str(item_type or ""))
+    _apply_consumable_text_field(
+        metadata_json, "on_depleted_script", payload.on_depleted_script, validate_script=True
+    )
+    _apply_consumable_text_field(metadata_json, "on_depleted_text", payload.on_depleted_text)
 
 
 def _apply_consumable_create_metadata(
@@ -167,6 +187,7 @@ async def create_template_entity(
         raw_tags = payload.tags if payload.tags is not None else metadata_json.get(ITEM_TAGS_KEY)
         if raw_tags is not None:
             store_item_tags(metadata_json, raw_tags)
+        _apply_item_resource_create(metadata_json, payload, item_type)
     if item_type == "CONSUMABLE":
         _apply_consumable_create_metadata(metadata_json, payload)
 

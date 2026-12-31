@@ -3495,6 +3495,12 @@ class GameTurnManager:
         )
         system_messages.extend(seq_msgs)
 
+        if changeset.depleted_item_ids:
+            from backend.engine.interaction.item_resource_flow import apply_changeset_depletions
+
+            for dep_msg in await apply_changeset_depletions(self, changeset.depleted_item_ids):
+                system_messages.append(dep_msg)
+
         # Last, so the save state holds everything this script changed.
         for save_msg in await SessionCheckpointService.save_from_script(
             self.db, self.state.session_id, changeset.save_requests

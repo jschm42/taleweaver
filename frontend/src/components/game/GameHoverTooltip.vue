@@ -4,6 +4,7 @@ import StatBar from '@/components/game/StatBar.vue'
 import NpcHoverPoster from '@/components/game/NpcHoverPoster.vue'
 import { getImageUrl, getItemIcon, hasRenderableImagePath } from '@/utils/game_icons'
 import { hasNonZero } from '@/services/hoverEntityService'
+import { formatResourceFull, isResourceEmpty } from '@/components/game/sheet/itemResource'
 import { formatEntityRefs } from '@/utils/entityRefs'
 import { DoorClosed, DoorClosedLocked } from 'lucide-vue-next'
 
@@ -55,10 +56,14 @@ const hasWeaponDetails = computed(() => {
   return false
 })
 
+const resourceLabel = computed(() => formatResourceFull(props.hoveredEntity))
+const resourceEmpty = computed(() => isResourceEmpty(props.hoveredEntity))
+
 const hasObjectDetails = computed(() => {
   const entity = props.hoveredEntity
   if (!entity) return false
   if (entity.slot) return true
+  if (resourceLabel.value) return true
   if (hasWeaponDetails.value) return true
 
   if (props.isConsumableHover) {
@@ -244,6 +249,18 @@ const isEntityLocked = computed(() => !!props.hoveredEntity?.is_locked)
                 <div v-if="props.hoveredEntity.slot" class="col-span-2 text-slate-400 text-xxs font-bold uppercase tracking-wider flex items-center gap-1.5 pb-1 border-b border-slate-800/60 mb-0.5">
                   <i class="ra ra-vest text-amber-400/80"></i>
                   Equipped: <span class="text-amber-200">{{ props.hoveredEntity.slot.replace('_', ' ') }}</span>
+                </div>
+
+                <div
+                  v-if="resourceLabel"
+                  class="col-span-2 flex items-center justify-between px-2 py-1 rounded border"
+                  :class="resourceEmpty ? 'bg-rose-950/50 border-rose-500/40 text-rose-300' : 'bg-amber-950/30 border-amber-500/30 text-amber-200'"
+                >
+                  <span class="flex items-center gap-1.5">
+                    <i class="ra ra-battery-pack text-[11px]"></i>
+                    Resource
+                  </span>
+                  <span class="font-mono text-xs">{{ resourceLabel }}</span>
                 </div>
 
                 <template v-if="hasWeaponDetails">

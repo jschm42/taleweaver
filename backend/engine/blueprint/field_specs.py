@@ -38,6 +38,7 @@ from backend.engine.blueprint.converters import (
     ident,
     ident_list,
     integer,
+    item_resource,
     main_attack,
     movement,
     one_way,
@@ -489,6 +490,7 @@ ITEM_KEYS: dict[str, FieldSpec] = {
     "outcome": FieldSpec("switch_outcomes", switch_outcome, "outcome", repeat=True),
     "action_guard": FieldSpec("action_guards", action_guard, "action_guard", repeat=True),
     "tags": FieldSpec("tags", hero_tags),
+    "resource": FieldSpec("resource", item_resource),
 }
 for _key, _target in (
     ("on_pickup", "on_pickup"),
@@ -504,6 +506,7 @@ for _key, _target in (
     ("on_read", "on_read"),
     ("on_craft", "on_craft_success"),
     ("on_craft_fail", "on_craft_failure"),
+    ("on_depleted", "on_depleted"),
 ):
     _hook(ITEM_KEYS, _key, _target)
 for _switch_key, _switch_target in (

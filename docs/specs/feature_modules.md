@@ -22,6 +22,7 @@ catalog lives in `backend/engine/features/catalog.py`:
 | `exit_access` | [Opening hours](exit_opening_hours.md) (hours need the clock, "NPC present" does not) | an exit with `access` |
 | `scene_variants` | [Day and night images](scene_image_variants.md) (the time of day needs the clock) | a scene with `image_variants` |
 | `item_action_guards` | Item action guards (allow or block `equip`, `unequip`, `use`, `pickup`, `drop`, `transfer` by condition) | any non-`CONSTRUCTABLE` item with `action_guards` |
+| `item_resources` | Item resources (charges, ammunition, fuel, durability pools and `on_depleted` hooks) | any non-`CONSTRUCTABLE` item with `resource` |
 
 ## Switch states
 

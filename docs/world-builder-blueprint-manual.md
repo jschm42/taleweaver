@@ -351,6 +351,18 @@ tags: food, stale bread
 heal: 5
 ```
 
+### Item resources (charges, fuel, ammo, durability)
+
+Any non-`CONSTRUCTABLE` item can carry one resource pool. Multi-use consumables stay in the backpack until empty; weapons spend before stamina/mana; non-initial switch flips spend `cost_per_use` while returning to the initial state is free.
+
+```text
+[Item: BRASS_LANTERN] Brass Lantern
+in: CELL
+type: TOOL
+resource: Oil: 3/5 | cost: 1 | empty: The lantern sputters out of oil.
+on_depleted_text: Your lantern finally runs dry.
+```
+
 ### A hidden item revealed by searching
 
 ```text

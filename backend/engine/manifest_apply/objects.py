@@ -21,6 +21,7 @@ from backend.engine.manifest_apply.visuals import (
 )
 from backend.engine.media.image_prompt_context import build_object_image_prompt, clean_appearance
 from backend.engine.rules.action_guards import ACTION_GUARDS_KEY, normalize_action_guards
+from backend.engine.rules.item_resources import ITEM_RESOURCE_KEY, store_item_resource
 from backend.engine.rules.item_tags import ITEM_TAGS_KEY, store_item_tags
 from backend.engine.rules.status_effects import (
     CONSUMABLE_STATUS_FIELDS,
@@ -59,7 +60,7 @@ EFFECT_KEYS: dict[str, tuple[str, ...]] = {
 _BASE_SCRIPT_FIELDS = (
     "on_pickup_script", "on_pickup_text", "on_drop_script", "on_drop_text",
     "on_equip_script", "on_equip_text", "on_unequip_script", "on_unequip_text",
-    "on_interact_script", "on_interact_text",
+    "on_interact_script", "on_interact_text", "on_depleted_script", "on_depleted_text",
 )  # fmt: skip
 _CONTAINER_SCRIPT_FIELDS = (
     "on_unlock_success_script", "on_unlock_success_text", "on_unlock_failure_script", "on_unlock_failure_text",
@@ -317,6 +318,20 @@ def _apply_item_tags_metadata(obj: dict[str, Any], metadata: dict[str, Any]) -> 
     store_item_tags(metadata, raw_tags)
 
 
+def _apply_item_resource_metadata(
+    item_type: str, obj: dict[str, Any], metadata: dict[str, Any]
+) -> None:
+    if item_type == "CONSTRUCTABLE":
+        metadata.pop(ITEM_RESOURCE_KEY, None)
+        metadata.pop("on_depleted_script", None)
+        metadata.pop("on_depleted_text", None)
+        return
+    raw_res = obj.get(ITEM_RESOURCE_KEY)
+    if raw_res is None:
+        raw_res = metadata.get(ITEM_RESOURCE_KEY)
+    store_item_resource(metadata, raw_res, item_type)
+
+
 def object_metadata(obj: dict[str, Any], numbers: dict[str, Optional[int]]) -> dict[str, Any]:
     metadata = dict(obj.get("metadata_json") or {})
     _merge_fields(obj, metadata, _BASE_SCRIPT_FIELDS)
@@ -334,6 +349,7 @@ def object_metadata(obj: dict[str, Any], numbers: dict[str, Optional[int]]) -> d
     _quest_item_metadata(obj, metadata)
     _apply_action_guards_metadata(item_type, obj, metadata)
     _apply_item_tags_metadata(obj, metadata)
+    _apply_item_resource_metadata(item_type, obj, metadata)
     if checks := normalize_checks(obj.get("checks") or metadata.get("checks")):
         metadata["checks"] = checks
     return metadata

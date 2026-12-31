@@ -27,6 +27,7 @@ from backend.engine.rules.action_guards import (
     normalize_action_guards,
 )
 from backend.engine.rules.crafting_recipes import KEPT_FIELD, RESULT_FIELD, normalize_ids
+from backend.engine.rules.item_resources import ITEM_RESOURCE_KEY, store_item_resource
 from backend.engine.rules.item_tags import ITEM_TAGS_KEY, store_item_tags
 from backend.engine.rules.status_effects import (
     CONSUMABLE_SCRIPT_FIELDS,
@@ -76,6 +77,8 @@ _ITEM_EVENT_FIELDS = (
     "on_unequip_text",
     "on_interact_script",
     "on_interact_text",
+    "on_depleted_script",
+    "on_depleted_text",
 )
 _SWITCH_FLAT_KEYS = (
     "switch_states",
@@ -446,3 +449,17 @@ def update_item_tags(metadata_json: dict[str, Any], payload: EntityUpdateRequest
     if not given(payload, ITEM_TAGS_KEY):
         return
     store_item_tags(metadata_json, payload.tags)
+
+
+def update_item_resource(
+    metadata_json: dict[str, Any], payload: EntityUpdateRequest, item_type: str
+) -> None:
+    """Normalizes and stores an optional item resource (removed on CONSTRUCTABLE)."""
+    if str(item_type or "").upper() == "CONSTRUCTABLE":
+        metadata_json.pop(ITEM_RESOURCE_KEY, None)
+        metadata_json.pop("on_depleted_script", None)
+        metadata_json.pop("on_depleted_text", None)
+        return
+    if not given(payload, ITEM_RESOURCE_KEY):
+        return
+    store_item_resource(metadata_json, payload.resource, item_type)

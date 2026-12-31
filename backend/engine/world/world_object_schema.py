@@ -15,6 +15,30 @@ from backend.engine.world.switch_schemas import (
 from backend.engine.world.world_check_schema import AuthoredCheckSchema
 
 
+class ItemResourceSchema(WorldBaseSchema):
+    label: str = Field(
+        default="Charges",
+        description="Short player-facing label for the resource, e.g. 'Charges', 'Ammo', 'Fuel', 'Durability'.",
+    )
+    max: int = Field(..., ge=1, le=9999, description="Maximum resource value (>= 1).")
+    current: int | None = Field(
+        default=None,
+        ge=0,
+        le=9999,
+        description="Starting value (defaults to max when omitted).",
+    )
+    cost_per_use: int = Field(
+        default=1,
+        ge=0,
+        le=9999,
+        description="Units spent each time the item is used (consume, attack, or switching on).",
+    )
+    empty_message: str = Field(
+        default="",
+        description="Optional message shown when the item has too few units left to use.",
+    )
+
+
 class ActionGuardSchema(WorldBaseSchema):
     action: Literal["equip", "unequip", "use", "pickup", "drop", "transfer"] = Field(
         ...,
@@ -357,6 +381,18 @@ class WorldObjectSchema(WorldBaseSchema):
     tags: list[str] = Field(
         default_factory=list,
         description="Optional lower-case item tags for scripts, editor filters, and shops (e.g. ['food', 'stolen']). Up to 12 tags, 1-32 chars each.",
+    )
+    resource: ItemResourceSchema | None = Field(
+        default=None,
+        description="Optional single resource (charges, ammo, fuel, durability) for any non-CONSTRUCTABLE item.",
+    )
+    on_depleted_script: str = Field(
+        default="",
+        description="Optional script executed once when this item's resource drops from > 0 to 0.",
+    )
+    on_depleted_text: str = Field(
+        default="",
+        description="Optional system message shown when this item's resource reaches 0.",
     )
 
     model_config = {"extra": "forbid"}

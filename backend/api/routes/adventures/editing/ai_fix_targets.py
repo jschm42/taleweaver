@@ -118,6 +118,7 @@ _FIX_OBJECT_FIELDS = frozenset(
         "quest_item",
         "action_guards",
         "tags",
+        "resource",
         "code_to_unlock",
         "item_to_unlock",
         "rule_to_unlock",

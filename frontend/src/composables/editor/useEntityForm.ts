@@ -18,6 +18,7 @@ import { AMOUNT_PATTERN } from '@/utils/specialAttacks'
 import type { TtsVoiceList } from '@/types'
 import { cleanItemTags } from '@/components/editor/items/itemList'
 import { useItemActionGuardsForm } from '@/composables/editor/useItemActionGuardsForm'
+import { useItemResourceForm, type ItemResourceConfig } from '@/composables/editor/useItemResourceForm'
 import { useItemSwitchForm } from '@/composables/editor/useItemSwitchForm'
 import { entityService } from '@/services/entityService'
 
@@ -103,6 +104,9 @@ export type EntityFormProps = {
     on_read_script?: string
     weapon_config?: WeaponConfig
     on_read_text?: string
+    resource?: ItemResourceConfig | null
+    on_depleted_script?: string
+    on_depleted_text?: string
     apply_status_effects?: any[]
     cure_status_effects?: string[]
     cure_categories?: string[]
@@ -189,6 +193,8 @@ const localForm = ref<LocalEntityForm>({
   on_craft_failure_text: '',
   on_read_script: '',
   on_read_text: '',
+  on_depleted_script: '',
+  on_depleted_text: '',
   on_leave_scene_script: '',
   on_leave_scene_text: '',
   helpers_script: '',
@@ -266,9 +272,23 @@ const {
   buildActionGuardsPayload,
 } = useItemActionGuardsForm(localForm, currentItemType)
 
+const {
+  resourceEnabled,
+  resourceLabel,
+  resourceMax,
+  resourceCurrent,
+  resourceCostPerUse,
+  resourceEmptyMessage,
+  resourceSummary,
+  syncResourceFromForm,
+  setResourceEnabled,
+  buildResourcePayload,
+} = useItemResourceForm(localForm, currentItemType)
+
 function syncFromForm() {
   syncSwitchFromForm()
   syncActionGuardsFromForm()
+  syncResourceFromForm()
 }
 
 // Initial sync
@@ -637,6 +657,7 @@ function handleSave() {
     wearable_slots: parsedWearableSlots,
     ...buildSwitchPayload(),
     action_guards: buildActionGuardsPayload(),
+    resource: buildResourcePayload(),
     tags: cleanItemTags(localForm.value.tags),
     effects: parsedEffects,
     stat_modifier_strength: toModifier(localForm.value.stat_modifier_strength),
@@ -677,6 +698,8 @@ function handleSave() {
     on_craft_failure_text: String(localForm.value.on_craft_failure_text || '').trim(),
     on_read_script: String(localForm.value.on_read_script || '').trim(),
     on_read_text: String(localForm.value.on_read_text || '').trim(),
+    on_depleted_script: String(localForm.value.on_depleted_script || '').trim(),
+    on_depleted_text: String(localForm.value.on_depleted_text || '').trim(),
     on_leave_scene_script: String(localForm.value.on_leave_scene_script || '').trim(),
     on_leave_scene_text: String(localForm.value.on_leave_scene_text || '').trim(),
     helpers_script: String(localForm.value.helpers_script || '').trim(),
@@ -842,6 +865,14 @@ const textLogPreviewClass = computed(() => {
     getActionGuard,
     setActionGuardField,
     clearActionGuard,
+    resourceEnabled,
+    resourceLabel,
+    resourceMax,
+    resourceCurrent,
+    resourceCostPerUse,
+    resourceEmptyMessage,
+    resourceSummary,
+    setResourceEnabled,
     removeState,
     updateStateValue,
     startAddTransition,

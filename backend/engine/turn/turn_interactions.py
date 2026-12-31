@@ -1064,6 +1064,15 @@ class TurnInteractionsManager:
                 )
                 return fail_msg or f"{switch_entity.name} does not move."
 
+        if target_state != configured_current:
+            from backend.engine.interaction.item_resource_flow import check_and_spend_item_resource
+
+            spend = await check_and_spend_item_resource(self.manager, switch_entity)
+            if not spend["allowed"]:
+                return spend["message"] or f"{switch_entity.name} has no charges left."
+            session_states = dict(self.state.entity_states or {})
+            entry = dict(session_states.get(switch_entity.id) or {})
+
         entry["switch_state"] = target_state
         session_states[switch_entity.id] = entry
         self.state.entity_states = session_states

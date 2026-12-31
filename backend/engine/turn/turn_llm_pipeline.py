@@ -15,7 +15,11 @@ from backend.engine.attitudes.core import attitudes_enabled, seed_attitudes
 from backend.engine.attitudes.prompt import attitude_prompt_block
 from backend.engine.conversations.relations import relations_prompt_block
 from backend.engine.features.content import flags_from_models
-from backend.engine.features.rules import are_routines_enabled, disabled_feature_ids
+from backend.engine.features.rules import (
+    are_item_resources_enabled,
+    are_routines_enabled,
+    disabled_feature_ids,
+)
 from backend.engine.features.settings import disabled_pass1_fields, feature_enabled
 from backend.engine.interaction.exit_access_flow import mark_closed_exits
 from backend.engine.interaction.llm_intents import MechanicsIntent, mechanics_intent_for
@@ -278,6 +282,7 @@ class TurnLlmContextBuilder:
             "status_catalog": status_catalog,
             "day_phase": session_day_phase(state, adventure),
             "entity_states": state.entity_states,
+            "include_item_resources": are_item_resources_enabled(adventure),
         }
         mechanics_state_block = MemoryManager.build_state_block(
             self.manager.avatar,

@@ -31,6 +31,7 @@ from backend.engine.conversations.npc_fields import conversation_fields
 from backend.engine.interaction.location_context import normalize_npc_type
 from backend.engine.media.media_engine import MediaEngine
 from backend.engine.rules.action_guards import action_guards_of
+from backend.engine.rules.item_resources import item_resource_of
 from backend.engine.rules.item_tags import item_tags_of
 from backend.engine.rules.npc_memory import memory_slots
 from backend.engine.rules.npc_routines import routine_fields
@@ -87,6 +88,8 @@ _OBJECT_METADATA_FIELDS = (
     "on_unequip_text",
     "on_consume_script",
     "on_consume_text",
+    "on_depleted_script",
+    "on_depleted_text",
 )
 # NPC trigger fields live in metadata_json; the editor form reads them flat. Without them the
 # form opened empty and saving the NPC wiped its scripts.
@@ -188,6 +191,7 @@ def _object_extras(entity: WorldEntity) -> dict[str, Any]:
         "quest_item": metadata_json.get("quest_item") is True,
         "action_guards": action_guards_of(entity),
         "tags": item_tags_of(entity),
+        "resource": item_resource_of(entity),
         "min_items": metadata_json.get("min_items"),
         "max_items": metadata_json.get("max_items"),
         **_switch_fields(metadata_json),

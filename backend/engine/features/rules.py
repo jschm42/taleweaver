@@ -64,6 +64,11 @@ def are_action_guards_enabled(adventure: Any) -> bool:
     return feature_state(getattr(adventure, "features", None), "item_action_guards") != OFF
 
 
+def are_item_resources_enabled(adventure: Any) -> bool:
+    """Item resources apply unless the module is switched off."""
+    return feature_state(getattr(adventure, "features", None), "item_resources") != OFF
+
+
 def rule_mode(adventure: Any) -> str:
     """Normalized rule mode: ``rpg``, ``story`` or ``chat``."""
     raw = str(getattr(adventure, "rule_enforcement_mode", "") or "").strip().lower()

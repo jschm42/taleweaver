@@ -25,6 +25,10 @@ from backend.engine.scripting.gm_directions import clean_direction, queue_direct
 from backend.engine.scripting.image_proxy import ImageGenerator, ImageProxy
 from backend.engine.scripting.item_ops import ItemMover
 from backend.engine.scripting.item_proxies import ItemHolderMixin, ItemManagerMixin, ItemOpsMixin
+from backend.engine.scripting.item_resource_proxy import (
+    ItemResourceManagerMixin,
+    ItemResourceMixin,
+)
 from backend.engine.scripting.item_tags_proxy import ItemTagLookupMixin, ItemTagsMixin
 from backend.engine.scripting.item_transfer import inventory_entry, take_from_inventory
 from backend.engine.scripting.llm_proxy import JsonProxy, LlmAsker, LlmProxy
@@ -177,6 +181,8 @@ class ScriptChangeset:
     cutscene_ops: list[str] = field(default_factory=list)
     # tw.checks operations, replayed by check_proxy.apply_check_ops.
     check_ops: list[dict[str, Any]] = field(default_factory=list)
+    # Item IDs whose resource dropped from > 0 to 0 in this script run.
+    depleted_item_ids: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if not isinstance(self.narrative_messages, _TrackingList):
@@ -249,6 +255,7 @@ class ScriptChangeset:
             or self.skip_narration
             or self.cutscene_ops
             or self.check_ops
+            or self.depleted_item_ids
         )
 
 
@@ -887,7 +894,7 @@ class NPCProxy(
             self.kill()
 
 
-class ObjectProxy(EntityProxy, ItemOpsMixin, ItemHolderMixin, ItemTagsMixin):
+class ObjectProxy(EntityProxy, ItemOpsMixin, ItemHolderMixin, ItemTagsMixin, ItemResourceMixin):
     """Safe proxy for world objects, switches, and containers."""
 
     @property
@@ -1274,7 +1281,9 @@ class NPCManagerProxy(
     mover: Optional[ItemMover] = None
 
 
-class ObjectManagerProxy(ItemManagerMixin, ItemTagLookupMixin, EntityManagerProxy):
+class ObjectManagerProxy(
+    ItemManagerMixin, ItemTagLookupMixin, ItemResourceManagerMixin, EntityManagerProxy
+):
     """``tw.objects`` / ``tw.items``: entity access plus clone, destroy and item transfers."""
 
 
