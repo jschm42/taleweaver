@@ -55,7 +55,9 @@ def test_turn_content_flags_come_from_the_adventure_and_the_world() -> None:
         all_scenes=[SimpleNamespace(is_fast_travel_point=True, image_variants=None)],
         all_entities=[
             SimpleNamespace(entity_type="NPC", metadata_json={"memory_slots": 1}),
-            SimpleNamespace(entity_type="OBJECT", metadata_json={"memory_slots": 3}),
+            SimpleNamespace(
+                entity_type="OBJECT", item_type="WEAPON", metadata_json={"resource": {"max": 3}}
+            ),
         ],
         all_exits=[SimpleNamespace(access={"open_hours": [["08:00", "18:00"]]})],
     )
@@ -64,4 +66,6 @@ def test_turn_content_flags_come_from_the_adventure_and_the_world() -> None:
 
     assert flags["audio"] and flags["fast_travel"] and flags["npc_memory"]
     assert flags["exit_access"] is True
+    assert flags["item_resources"] is True
+    assert flags["item_action_guards"] is False
     assert flags["cutscenes"] is False
