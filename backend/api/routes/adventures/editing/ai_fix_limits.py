@@ -10,6 +10,7 @@ from typing import Any, Optional
 READABLE_DESCRIPTION_MAX = 200
 TEXT_LOG_CONTENT_MAX = 1000
 DECORATIVE_OBJECT_MAX = 100
+DECORATIVE_OBJECTS_COUNT = 7
 
 _FIELD_LIMITS: dict[tuple[str, str], int] = {
     ("object", "text_log_content"): TEXT_LOG_CONTENT_MAX,
@@ -36,12 +37,19 @@ def max_length(target_type: str, field: str, item_type: Optional[str] = None) ->
 def _decor_violation(target_type: str, value: Any) -> list[str]:
     if not isinstance(value, list):
         return []
+    violations: list[str] = []
     longest = max((len(str(v).strip()) for v in value), default=0)
-    if longest <= DECORATIVE_OBJECT_MAX:
-        return []
-    return [
-        f"{target_type}.decorative_objects entry is {longest} chars (max {DECORATIVE_OBJECT_MAX})"
-    ]
+    if longest > DECORATIVE_OBJECT_MAX:
+        violations.append(
+            f"{target_type}.decorative_objects entry is {longest} chars "
+            f"(max {DECORATIVE_OBJECT_MAX})"
+        )
+    if len(value) > DECORATIVE_OBJECTS_COUNT:
+        violations.append(
+            f"{target_type}.decorative_objects has {len(value)} entries "
+            f"(max {DECORATIVE_OBJECTS_COUNT})"
+        )
+    return violations
 
 
 def length_violations(
@@ -66,6 +74,8 @@ def format_length_limits() -> str:
     lines += [
         f"    - object.description of READABLE objects: {READABLE_DESCRIPTION_MAX}",
         f"    - each scene.decorative_objects entry: {DECORATIVE_OBJECT_MAX}",
+        f"    - scene.decorative_objects: at most {DECORATIVE_OBJECTS_COUNT} entries in total, "
+        "kept ones included; replace weaker entries when the list is full",
     ]
     return (
         "\nFIELD LENGTH LIMITS (characters, hard limits; proposals exceeding them are discarded)\n"

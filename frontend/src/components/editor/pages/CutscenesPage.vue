@@ -8,6 +8,7 @@
 import { computed, ref, watch } from 'vue'
 import { Clapperboard, Plus } from 'lucide-vue-next'
 import { useEditor } from '@/composables/editor/editorContext'
+import { useAssistantFormDraft, useAssistantPage } from '@/composables/editor/assistant/assistantPages'
 import { useConfirm, usePrompt } from '@/composables/useDialogs'
 import { useDraft } from '@/composables/useDraft'
 import { useToast } from '@/composables/useToast'
@@ -58,6 +59,18 @@ const preview = ref<Cutscene | null>(null)
 
 const cutscenes = computed(() => draft.value.cutscenes)
 const selected = computed(() => cutscenes.value[selectedIndex.value] ?? null)
+useAssistantPage(() => selected.value ? {
+  page: 'cutscene',
+  label: `Cut-scene: ${selected.value.title || selected.value.id}`,
+  targetType: 'cutscene',
+  targetId: selected.value.id,
+} : null)
+useAssistantFormDraft({
+  kind: () => 'cutscene',
+  draft: () => selected.value,
+  saved: () => cutscenesOf(adventure.value).find((c) => c.id === selected.value?.id),
+  survivesReload: true,
+})
 const styleNames = computed(() =>
   ((editor.imageStylesCatalog || []) as { name?: string, id?: string }[]).map((s) => s.name || s.id || '').filter(Boolean),
 )

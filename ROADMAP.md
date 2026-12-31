@@ -46,7 +46,7 @@ Gate: the registry is in place, and every new feature is built as a module.
 
 [Milestone](https://github.com/jschm42/taleweaver/milestone/7) · right after Phase T. It only touches the editor, not the turn pipeline.
 
-A collapsible assistant column in every editor dialog. It knows the page and its content, can take in the whole adventure, answers questions, suggests prompts and proposes changes like the AI validator. It replaces the one-shot World-Builder drawer (Ctrl+K).
+A collapsible assistant column in every editor dialog. It knows the page and its content, can take in the whole adventure, answers questions, suggests prompts and proposes changes like the AI validator. It replaces the one-shot World-Builder drawer (Ctrl+K). Spec: [docs/specs/editor_assistant.md](docs/specs/editor_assistant.md).
 
 | Issue | Feature |
 | --- | --- |

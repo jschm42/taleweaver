@@ -82,9 +82,10 @@ export function renderInline(text: string): string {
 
   rendered = rendered
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+    .replace(/(^|\W)__([^_]+)__(?!\w)/g, '$1<strong>$2</strong>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
-    .replace(/(^|[^_])_([^_\n]+)_/g, '$1<em>$2</em>')
+    // Ids such as OLD_BRASS_KEY keep their underscores.
+    .replace(/(^|\W)_([^_\n]+)_(?!\w)/g, '$1<em>$2</em>')
 
   return rendered.replace(/\uE000(\d+)\uE001/g, (_match, index: string) => codeSpans[Number(index)] ?? '')
 }

@@ -14,7 +14,7 @@ const TONE: Record<ToastTone, { icon: Component; className: string }> = {
 </script>
 
 <template>
-  <div class="pointer-events-none fixed bottom-4 right-4 z-[250] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 font-wb" aria-live="polite">
+  <div class="pointer-events-none fixed bottom-4 right-[calc(1rem+var(--wb-aside-width,0px))] z-[250] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 font-wb" aria-live="polite">
     <TransitionGroup
       enter-active-class="transition duration-200 ease-out"
       enter-from-class="opacity-0 translate-y-2"

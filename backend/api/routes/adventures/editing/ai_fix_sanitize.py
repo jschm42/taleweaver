@@ -9,11 +9,19 @@ empty result.
 from dataclasses import dataclass, field
 from typing import Any, Optional, get_args
 
-from backend.api.routes.adventures.editing.ai_fix_create import (
+from backend.api.routes.adventures.editing.ai_fix_create import normalize_creations
+from backend.api.routes.adventures.editing.ai_fix_create_rules import (
+    KnownWorld,
+    apply_position,
     creation_problems,
     is_allowed_create_field,
     is_create_type,
     limits_type,
+)
+from backend.api.routes.adventures.editing.ai_fix_delete import (
+    SEPARATE_MESSAGE,
+    deleted_kind,
+    is_delete_type,
 )
 from backend.api.routes.adventures.editing.ai_fix_limits import length_violations
 from backend.api.routes.adventures.editing.ai_fix_scripts import script_violations
@@ -64,6 +72,10 @@ def _object_item_types(summary: dict[str, Any]) -> dict[str, str]:
     return item_types
 
 
+def _type_of(p_dict: dict[str, Any]) -> str:
+    return str(p_dict.get("target_type") or "").strip()
+
+
 @dataclass
 class SanitizedProposals:
     proposals: list[FixProposal]
@@ -80,6 +92,7 @@ class _Sanitizer:
         self._item_types = _object_item_types(summary)
         self._allow_create = allow_create
         self._create_failed = False
+        self._world = KnownWorld.of(summary)
         self.rejected: list[str] = []
 
     def _reject(self, reasons: list[str]) -> None:
@@ -107,17 +120,36 @@ class _Sanitizer:
         if not is_create_type(target_type):
             return False
         problems = (
-            creation_problems(target_type, str(target_id or ""), updates, self._summary)
+            creation_problems(target_type, str(target_id or ""), updates, self._world)
             if self._allow_create
-            else [f"{target_type} (creating entities)"]
+            else [f"{target_type} (creating elements)"]
         )
         self._reject(problems)
         self._create_failed = self._create_failed or bool(problems)
+        if not problems:
+            self._world.add(target_type, str(target_id), updates)
         return bool(problems)
+
+    def _clean_deletion(
+        self, target_type: str, p_dict: dict[str, Any]
+    ) -> Optional[FixProposalEntityPatch]:
+        target_id = str(p_dict.get("target_id") or "").strip()
+        rows = self._summary.get(f"{deleted_kind(target_type)}s") or []
+        known = {str(row.get("id") or "").upper(): str(row.get("id")) for row in rows}
+        if not self._allow_create or target_id.upper() not in known:
+            self._reject([f"{target_type} '{target_id}'"])
+            return None
+        return FixProposalEntityPatch(
+            target_type=target_type,  # type: ignore[arg-type]
+            target_id=known[target_id.upper()],
+            description=str(p_dict.get("description") or "").strip()[:280],
+        )
 
     def _clean_patch(self, p_dict: dict[str, Any]) -> Optional[FixProposalEntityPatch]:
         target_type = str(p_dict.get("target_type") or "").strip()
         field_updates = p_dict.get("field_updates") or {}
+        if is_delete_type(target_type):
+            return self._clean_deletion(target_type, p_dict)
         if target_type not in _PATCH_TARGET_TYPES or not isinstance(field_updates, dict):
             self._reject([target_type or "?"])
             return None
@@ -148,8 +180,16 @@ class _Sanitizer:
             # A shortened or repaired value would change the fix's meaning, so drop the option.
             self._reject(invalid)
             return None
+        if len(raw_patches) > 1 and any(is_delete_type(_type_of(d)) for d in raw_patches):
+            self._reject([SEPARATE_MESSAGE])
+            return None
         self._create_failed = False
-        patches = [p for p in (self._clean_patch(d) for d in raw_patches) if p]
+        # Each proposal must work alone, so it only knows its own creations.
+        self._world = KnownWorld.of(self._summary)
+        ordered = sorted(
+            normalize_creations(raw_patches, self._world), key=lambda d: apply_position(_type_of(d))
+        )
+        patches = [p for p in (self._clean_patch(d) for d in ordered) if p]
         if not patches or self._create_failed:
             # Later patches may build on a creation, so a failed one drops the whole option.
             return None
@@ -167,7 +207,7 @@ def sanitize_proposals(
 ) -> SanitizedProposals:
     """Clean raw LLM proposals against the allowlists and length limits of the world.
 
-    ``allow_create`` admits ``new_npc`` / ``new_object`` patches (World-Builder only).
+    ``allow_create`` admits patches that create or delete elements (editor assistant only).
     """
     sanitizer = _Sanitizer(summary, allow_create)
     proposals = [p for p in (sanitizer.clean_proposal(raw) for raw in raw_proposals) if p]

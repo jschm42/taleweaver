@@ -23,8 +23,13 @@ export function provideEditor(props: AdventureEditorProps): EditorContext {
   return editor
 }
 
+/** The editor state, or null for components that are also used elsewhere. */
+export function useOptionalEditor(): EditorContext | null {
+  return inject(EDITOR_CONTEXT, null)
+}
+
 export function useEditor(): EditorContext {
-  const editor = inject(EDITOR_CONTEXT, null)
+  const editor = useOptionalEditor()
   if (!editor) {
     throw new Error('useEditor() is only available inside AdventureEditorView.')
   }

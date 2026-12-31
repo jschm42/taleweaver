@@ -173,7 +173,7 @@ async function handleRecovered(token: string, recoveredUsername: string) {
 </script>
 
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-[#02060c] relative overflow-hidden">
+  <div class="relative h-full overflow-hidden bg-[#02060c]">
     <BackgroundSlideshow :images="AUTH_BACKGROUNDS" />
     <BackgroundMusic v-if="!musicDisabled" :src="backgroundMusic" />
 
@@ -181,147 +181,150 @@ async function handleRecovered(token: string, recoveredUsername: string) {
     <div class="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-aether-primary/10 rounded-full blur-[120px]" :class="{ 'animate-pulse': !reducedEffects }"></div>
     <div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-purple-500/10 rounded-full blur-[120px]" :class="{ 'animate-pulse': !reducedEffects }" style="animation-delay: 2s"></div>
 
-    <div class="w-full max-w-md p-8 z-10">
-      <div class="text-center mb-12">
-        <div class="inline-block mb-8">
-          <img src="@/assets/svg/app-logo.svg" class="w-40 h-40 drop-shadow-[0_0_20px_rgba(78,222,163,0.4)]" alt="Logo" />
-        </div>
-        <h1 class="text-5xl font-black text-white font-display tracking-tighter mb-2">TaleWeaver</h1>
-        <p class="text-aether-primary/40 text-xxs font-bold uppercase tracking-[0.4em]">Chronicle Intelligence<span v-if="isAppVersionKnown()"> v{{ configState.appVersion }}</span></p>
-        <div
-          class="mt-6 inline-flex items-center gap-2 px-3 py-1.5 rounded-full border bg-black/40 text-xxs font-bold uppercase tracking-widest transition-colors"
-          :class="{
-            'border-aether-primary/30 text-aether-primary': backendStatus === 'online',
-            'border-amber-400/30 text-amber-300': backendStatus === 'offline',
-            'border-white/10 text-slate-400': backendStatus === 'checking',
-          }"
-          role="status"
-          aria-live="polite"
-          title="The login page checks the backend every few seconds."
-        >
-          <span
-            class="w-2 h-2 rounded-full"
+    <!-- The page itself never scrolls (App.vue), so the form scrolls over the fixed background. -->
+    <div class="relative z-10 flex h-full overflow-y-auto">
+      <div class="m-auto w-full max-w-md px-6 py-8 sm:p-8">
+        <div class="text-center mb-8 sm:mb-12">
+          <div class="inline-block mb-4 sm:mb-8">
+            <img src="@/assets/svg/app-logo.svg" class="h-24 w-24 sm:h-40 sm:w-40 drop-shadow-[0_0_20px_rgba(78,222,163,0.4)]" alt="Logo" />
+          </div>
+          <h1 class="text-5xl font-black text-white font-display tracking-tighter mb-2">TaleWeaver</h1>
+          <p class="text-aether-primary/40 text-xxs font-bold uppercase tracking-[0.4em]">Chronicle Intelligence<span v-if="isAppVersionKnown()"> v{{ configState.appVersion }}</span></p>
+          <div
+            class="mt-6 inline-flex items-center gap-2 px-3 py-1.5 rounded-full border bg-black/40 text-xxs font-bold uppercase tracking-widest transition-colors"
             :class="{
-              'bg-aether-primary': backendStatus === 'online',
-              'bg-amber-400 animate-pulse': backendStatus === 'offline',
-              'bg-slate-400 animate-pulse': backendStatus === 'checking',
+              'border-aether-primary/30 text-aether-primary': backendStatus === 'online',
+              'border-amber-400/30 text-amber-300': backendStatus === 'offline',
+              'border-white/10 text-slate-400': backendStatus === 'checking',
             }"
-          ></span>
-          {{ backendStatusLabels[backendStatus] }}
-        </div>
-      </div>
-
-      <RecoveryCodeForm
-        v-if="isRecovering"
-        :initial-username="username"
-        @recovered="handleRecovered"
-        @cancel="isRecovering = false"
-      />
-
-      <form v-else-if="passwordLoginEnabled" @submit.prevent="handleLogin" class="space-y-6">
-        <div class="space-y-2">
-          <label class="text-xxs font-black text-slate-500 uppercase tracking-widest ml-1">Username</label>
-          <div class="relative">
-            <i class="ra ra-person absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
-            <input 
-              v-model="username"
-              type="text" 
-              required
-              class="w-full bg-black/50 border border-white/10 rounded-xl py-3.5 pl-12 pr-4 text-white focus:outline-none focus:border-aether-primary/50 focus:ring-1 focus:ring-aether-primary/20 transition-all"
-              placeholder="Your chronicles name..."
-            />
+            role="status"
+            aria-live="polite"
+            title="The login page checks the backend every few seconds."
+          >
+            <span
+              class="w-2 h-2 rounded-full"
+              :class="{
+                'bg-aether-primary': backendStatus === 'online',
+                'bg-amber-400 animate-pulse': backendStatus === 'offline',
+                'bg-slate-400 animate-pulse': backendStatus === 'checking',
+              }"
+            ></span>
+            {{ backendStatusLabels[backendStatus] }}
           </div>
         </div>
 
-        <div class="space-y-2">
-          <label class="text-xxs font-black text-slate-500 uppercase tracking-widest ml-1">Password</label>
-          <div class="relative">
-            <i class="ra ra-hood absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
-            <input 
-              v-model="password"
-              :type="showPassword ? 'text' : 'password'" 
-              required
-              class="w-full bg-black/50 border border-white/10 rounded-xl py-3.5 pl-12 pr-4 text-white focus:outline-none focus:border-aether-primary/50 focus:ring-1 focus:ring-aether-primary/20 transition-all"
-              placeholder="Your password..."
-            />
+        <RecoveryCodeForm
+          v-if="isRecovering"
+          :initial-username="username"
+          @recovered="handleRecovered"
+          @cancel="isRecovering = false"
+        />
+
+        <form v-else-if="passwordLoginEnabled" @submit.prevent="handleLogin" class="space-y-6">
+          <div class="space-y-2">
+            <label class="text-xxs font-black text-slate-500 uppercase tracking-widest ml-1">Username</label>
+            <div class="relative">
+              <i class="ra ra-person absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
+              <input 
+                v-model="username"
+                type="text" 
+                required
+                class="w-full bg-black/50 border border-white/10 rounded-xl py-3.5 pl-12 pr-4 text-white focus:outline-none focus:border-aether-primary/50 focus:ring-1 focus:ring-aether-primary/20 transition-all"
+                placeholder="Your chronicles name..."
+              />
+            </div>
           </div>
+
+          <div class="space-y-2">
+            <label class="text-xxs font-black text-slate-500 uppercase tracking-widest ml-1">Password</label>
+            <div class="relative">
+              <i class="ra ra-hood absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
+              <input 
+                v-model="password"
+                :type="showPassword ? 'text' : 'password'" 
+                required
+                class="w-full bg-black/50 border border-white/10 rounded-xl py-3.5 pl-12 pr-4 text-white focus:outline-none focus:border-aether-primary/50 focus:ring-1 focus:ring-aether-primary/20 transition-all"
+                placeholder="Your password..."
+              />
+            </div>
+          </div>
+
+          <!-- Remember Me & Show Password Checkboxes -->
+          <div class="flex items-center justify-between px-1 text-xxs font-bold uppercase tracking-wider text-slate-400 select-none">
+            <label class="flex items-center gap-2 cursor-pointer hover:text-aether-primary transition-colors">
+              <input 
+                v-model="rememberMe" 
+                type="checkbox" 
+                class="rounded border-white/10 bg-white/5 text-aether-primary focus:ring-0 focus:ring-offset-0 accent-aether-primary h-4 w-4 cursor-pointer"
+              />
+              Remember Me
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer hover:text-aether-primary transition-colors">
+              <input 
+                v-model="showPassword" 
+                type="checkbox" 
+                class="rounded border-white/10 bg-white/5 text-aether-primary focus:ring-0 focus:ring-offset-0 accent-aether-primary h-4 w-4 cursor-pointer"
+              />
+              Show Password
+            </label>
+          </div>
+
+          <div v-if="error" class="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold text-center animate-shake">
+            {{ error }}
+          </div>
+
+          <button 
+            type="submit" 
+            :disabled="isLoggingIn || backendStatus !== 'online'"
+            class="btn-primary w-full !py-4 flex items-center justify-center gap-3 shadow-ambient-emerald/20 disabled:opacity-50"
+          >
+            <i v-if="isLoggingIn" class="ra ra-cycle animate-spin"></i>
+            <span v-else-if="backendStatus !== 'online'">Waiting for Engine...</span>
+            <span v-else>Begin Journey</span>
+          </button>
+
+          <button
+            type="button"
+            class="w-full text-xxs font-black uppercase tracking-widest text-slate-500 hover:text-aether-primary transition-colors"
+            @click="isRecovering = true; error = ''"
+          >
+            Forgot your password?
+          </button>
+
+          <button
+            type="button"
+            class="w-full text-xxs font-black uppercase tracking-widest text-slate-500 hover:text-aether-primary transition-colors"
+            @click="router.push('/register')"
+          >
+            No account yet? Create one
+          </button>
+
+          <button
+            v-if="oidcEnabled"
+            type="button"
+            class="w-full mt-2 border border-white/10 rounded-xl py-3 text-xs font-black uppercase tracking-widest text-slate-300 hover:text-white hover:border-aether-primary/40 transition-all"
+            @click="startOidcLogin"
+          >
+            Sign in with SSO
+          </button>
+        </form>
+
+        <div v-else class="space-y-4">
+          <div class="p-4 rounded-xl bg-white/5 border border-white/10 text-slate-300 text-sm text-center">
+            Password login is disabled for this server.
+          </div>
+          <button
+            v-if="oidcEnabled"
+            type="button"
+            class="btn-primary w-full !py-4"
+            @click="startOidcLogin"
+          >
+            Sign in with SSO
+          </button>
         </div>
 
-        <!-- Remember Me & Show Password Checkboxes -->
-        <div class="flex items-center justify-between px-1 text-xxs font-bold uppercase tracking-wider text-slate-400 select-none">
-          <label class="flex items-center gap-2 cursor-pointer hover:text-aether-primary transition-colors">
-            <input 
-              v-model="rememberMe" 
-              type="checkbox" 
-              class="rounded border-white/10 bg-white/5 text-aether-primary focus:ring-0 focus:ring-offset-0 accent-aether-primary h-4 w-4 cursor-pointer"
-            />
-            Remember Me
-          </label>
-          <label class="flex items-center gap-2 cursor-pointer hover:text-aether-primary transition-colors">
-            <input 
-              v-model="showPassword" 
-              type="checkbox" 
-              class="rounded border-white/10 bg-white/5 text-aether-primary focus:ring-0 focus:ring-offset-0 accent-aether-primary h-4 w-4 cursor-pointer"
-            />
-            Show Password
-          </label>
-        </div>
-
-        <div v-if="error" class="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold text-center animate-shake">
-          {{ error }}
-        </div>
-
-        <button 
-          type="submit" 
-          :disabled="isLoggingIn || backendStatus !== 'online'"
-          class="btn-primary w-full !py-4 flex items-center justify-center gap-3 shadow-ambient-emerald/20 disabled:opacity-50"
-        >
-          <i v-if="isLoggingIn" class="ra ra-cycle animate-spin"></i>
-          <span v-else-if="backendStatus !== 'online'">Waiting for Engine...</span>
-          <span v-else>Begin Journey</span>
-        </button>
-
-        <button
-          type="button"
-          class="w-full text-xxs font-black uppercase tracking-widest text-slate-500 hover:text-aether-primary transition-colors"
-          @click="isRecovering = true; error = ''"
-        >
-          Forgot your password?
-        </button>
-
-        <button
-          type="button"
-          class="w-full text-xxs font-black uppercase tracking-widest text-slate-500 hover:text-aether-primary transition-colors"
-          @click="router.push('/register')"
-        >
-          No account yet? Create one
-        </button>
-
-        <button
-          v-if="oidcEnabled"
-          type="button"
-          class="w-full mt-2 border border-white/10 rounded-xl py-3 text-xs font-black uppercase tracking-widest text-slate-300 hover:text-white hover:border-aether-primary/40 transition-all"
-          @click="startOidcLogin"
-        >
-          Sign in with SSO
-        </button>
-      </form>
-
-      <div v-else class="space-y-4">
-        <div class="p-4 rounded-xl bg-white/5 border border-white/10 text-slate-300 text-sm text-center">
-          Password login is disabled for this server.
-        </div>
-        <button
-          v-if="oidcEnabled"
-          type="button"
-          class="btn-primary w-full !py-4"
-          @click="startOidcLogin"
-        >
-          Sign in with SSO
-        </button>
+        <AuthFooter />
       </div>
-
-      <AuthFooter />
     </div>
   </div>
 </template>

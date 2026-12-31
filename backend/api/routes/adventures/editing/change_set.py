@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.adventures.editing.ai_fix_scripts import script_violations
 from backend.api.routes.adventures.editing.entity_update.routes import update_editor_entity
-from backend.api.routes.adventures.editing.payload import _build_adventure_editor_assets
+from backend.api.routes.adventures.editing.new_findings import finding_signatures, new_findings
 from backend.api.routes.adventures.editing.schemas import (
     AwardCreateRequest,
     EntityCreateRequest,
@@ -47,7 +47,6 @@ from backend.api.routes.adventures.editing.story_crud import (
     save_editor_script,
     save_editor_status_effect,
 )
-from backend.api.routes.adventures.editing.validation import _finding_signature
 from backend.api.routes.adventures.editing.world_crud import (
     create_editor_entity,
     create_editor_exit,
@@ -68,7 +67,6 @@ from backend.api.routes.adventures.editor_npc_companion import (
 from backend.api.routes.adventures.schemas import AdventureTemplateUpdate
 from backend.api.routes.adventures.templates import update_adventure
 from backend.core.global_settings import apply_global_settings
-from backend.core.world_validator import validate_adventure
 from backend.engine.scripting.sandbox import SafeAstInterpreter
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User
@@ -325,10 +323,6 @@ def _resolve_files(value: Any, base_dir: Path) -> Any:
     return value
 
 
-async def structural_findings(db: AsyncSession, template_id: str) -> list[ValidationFinding]:
-    return validate_adventure(await _build_adventure_editor_assets(template_id, db))
-
-
 async def _run_operation(ctx: _OpContext, index: int, operation: Any) -> str:
     if not isinstance(operation, dict) or "op" not in operation:
         raise ChangeSetError(f"Operation #{index} needs an 'op' key.")
@@ -364,11 +358,10 @@ async def apply_change_set(
     if owner is None:
         raise ChangeSetError(f"Adventure '{template_id}' not found or it has no owner.")
 
-    baseline = {_finding_signature(f) for f in await structural_findings(db, template_id)}
+    known = await finding_signatures(db, template_id)
     ctx = _OpContext(db=db, template_id=template_id, user=owner, base_dir=base_dir, refs={})
     result = ChangeSetResult(refs=ctx.refs)
     for index, operation in enumerate(operations, start=1):
         result.applied.append(await _run_operation(ctx, index, operation))
-    after = await structural_findings(db, template_id)
-    result.new_findings = [f for f in after if _finding_signature(f) not in baseline]
+    result.new_findings = await new_findings(db, template_id, known)
     return result

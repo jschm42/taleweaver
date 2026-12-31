@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue'
 import { Save } from 'lucide-vue-next'
 import { provideEntityForm } from '@/composables/editor/entityFormContext'
+import { useOptionalEditor } from '@/composables/editor/editorContext'
+import { useEntityAssistant } from '@/composables/editor/assistant/useEntityAssistant'
 import { useToast } from '@/composables/useToast'
 import { provideEntitySubforms } from '@/components/editor/entity/entitySubforms'
 import type { EntityFormEmits, EntityFormProps } from '@/composables/editor/useEntityForm'
@@ -19,6 +21,7 @@ const emit = defineEmits<EntityFormEmits>()
 const ef = provideEntityForm(props, emit)
 // Combat and companion settings save through their own endpoints; "Save changes" saves them first.
 const subforms = provideEntitySubforms()
+useEntityAssistant(ef, useOptionalEditor(), () => subforms.dirtyCount.value > 0)
 const toast = useToast()
 const savingParts = ref(false)
 const busy = computed(() => ef.props.isSaving || savingParts.value)

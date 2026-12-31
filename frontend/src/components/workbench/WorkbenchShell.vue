@@ -5,7 +5,8 @@ import UiIconButton from '@/components/ui/UiIconButton.vue'
 
 /**
  * Frame of every Workbench page: sidebar (title, navigation, footer) and a scrolling
- * content column. Below `lg` the sidebar becomes a menu that opens over the content.
+ * content column, plus an optional column on the right (`aside`). Below `lg` the sidebar becomes
+ * a menu that opens over the content; `bar-actions` puts buttons into its top bar.
  */
 const props = withDefaults(
   defineProps<{
@@ -23,6 +24,9 @@ const emit = defineEmits<{ back: [] }>()
 
 const menuOpen = ref(false)
 const contentEl = ref<HTMLElement | null>(null)
+const closeMenu = (): void => {
+  menuOpen.value = false
+}
 
 watch(
   () => props.pageKey,
@@ -53,7 +57,7 @@ watch(
         <slot name="nav" />
       </div>
       <div v-if="$slots.footer" class="border-t border-wb-line px-3 py-3">
-        <slot name="footer" />
+        <slot name="footer" :close-menu="closeMenu" />
       </div>
     </aside>
     <div v-if="menuOpen" class="fixed inset-0 z-30 bg-black/50 lg:hidden" aria-hidden="true" @click="menuOpen = false" />
@@ -61,11 +65,13 @@ watch(
     <div ref="contentEl" class="flex-1 min-w-0 overflow-y-auto">
       <div class="lg:hidden sticky top-0 z-20 flex items-center gap-2 border-b border-wb-line bg-wb-surface px-3 py-2">
         <UiIconButton :icon="Menu" label="Open menu" size="sm" @click="menuOpen = true" />
-        <p class="wb-subheading truncate">{{ title }}</p>
+        <p class="wb-subheading min-w-0 flex-1 truncate">{{ title }}</p>
+        <slot name="bar-actions" />
       </div>
       <main :class="['mx-auto px-4 py-6 sm:px-6 xl:px-8 xl:py-8 space-y-6', wide ? 'max-w-7xl' : 'max-w-5xl']">
         <slot />
       </main>
     </div>
+    <slot name="aside" />
   </div>
 </template>

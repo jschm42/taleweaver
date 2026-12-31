@@ -104,7 +104,7 @@ Every tool, resource, and prompt belongs to one of seven feature groups. Disable
 | `generate_adventures` | Adventure & region generation | Off | **Consumes LLM quota.** Story suggestions, World-Builder, Region Builder, and AI validation/fixes. |
 | `generate_media` | Visuals & audio rendering | Off | **Consumes Media quota.** Server-side `MediaEngine` images, uploads, audio rendering, and thumbnails. |
 | `play_adventures` | Gameplay & playtesting | Off | **Consumes LLM quota.** Start sessions, play turns, answer choice dialogs, and step the Play-Agent. |
-| `diagnostics` | System diagnostics & telemetry | On | SQLite/storage stats and LLM pipeline latency percentiles. |
+| `diagnostics` | System diagnostics & telemetry | On | SQLite/storage stats, LLM pipeline latency percentiles, and temporary playtest setting overrides. |
 
 ### Safety Toggles (Advanced)
 
@@ -132,7 +132,7 @@ For tokens intended strictly for debugging or blueprint authoring, choose **Cust
 
 ## Available MCP Surface
 
-### Tools (33)
+### Tools (36)
 
 #### `read_adventures` — Library & Adventure Inspection
 | Tool | Purpose |
@@ -195,11 +195,14 @@ For tokens intended strictly for debugging or blueprint authoring, choose **Cust
 
 `get_player_view` is read-only and lives under `read_sessions`.
 
-#### `diagnostics` — System Health & LLM Telemetry
+#### `diagnostics` — System Health, LLM Telemetry & Playtest Overrides
 | Tool | Purpose |
 |---|---|
 | `get_db_status` | Inspect SQLite journal mode, DB/WAL/SHM sizes, table record counts, and `data/` disk usage. |
 | `get_llm_telemetry` | Compute LLM turn pipeline and request/response latency percentiles (`min`, `p50`, `p90`, `p95`, `max`, `avg`). |
+| `begin_playtest_override` | Snapshot previous settings and temporarily override Auto-Speak / Auto-TTS (`auto_speak` / `auto_tts`, default `false`) for `ttl_seconds` (default `3600`, max `86400`), optionally targeting an existing `session_id`. |
+| `get_playtest_override` | Return active override status, overridden targets, and `remaining_ttl_seconds` (auto-restores and clears if TTL expired). |
+| `end_playtest_override` | Roll back every snapshotted setting to its exact pre-override value and remove the override record (idempotent if none active). |
 
 ### Live Resources (7 Static + 2 Templates)
 
@@ -229,4 +232,9 @@ Exposed when `read_adventures` (and `read_sessions` for session state) is enable
 - **Always dry-run adventure edits first:** Call `get_adventure_summary` and `list_change_set_operations`, then run `apply_adventure_changes` with `commit=false` (the default). Inspect `new_findings` and re-run with `commit=true` only when no unintended errors are introduced. Inline script code must be supplied directly in change sets (`{"$file": ...}` disk reads are disabled over MCP).
 - **Poll asynchronous jobs cleanly:** Generation calls (`generate_adventure`, `generate_region`, `generate_adventure_visuals`, `render_audio_track`) return immediately with IDs (`template_id`/`session_id` or `job_id`). Poll `get_generation_status`, `get_visual_job_status`, or `get_audio_job_status` until completion.
 - **Server-side settings & audit logging:** Every tool call runs under the token's acting user with global server provider/media settings applied (`apply_global_settings`) and emits a structured `mcp.tool_call` audit log entry.
+- **Automated playtest overrides (suppressing Auto-Speak / Auto-TTS cleanly):** Before a playtest run, call `begin_playtest_override` (optionally passing `ttl_seconds` and/or an existing `session_id`, and optional `overrides` from the allowlist `{"auto_speak", "auto_tts"}`). TaleWeaver persists a pre-override snapshot atomically in `data/playtest_overrides.json` and suppresses:
+  1. `ServerSettings.tts_settings` (`enabled` and `auto_speak`), so `GET /api/settings` and TTS endpoints see Auto-Speak/TTS disabled server-wide without permanently editing server config;
+  2. `User.game_settings["tts_preferences"]` (`enabled` and voice channels `gm`, `protagonist`, `npcs`, `system`, `readables`), so new sessions started via `session_starter` inherit disabled Auto-Speak flags;
+  3. `SessionState.entity_states["__tts_auto_speak__"]` when `session_id` is supplied, suppressing Auto-Speak on an already-running session.
+  Poll `get_playtest_override` to inspect status and `remaining_ttl_seconds`, and always call `end_playtest_override` in teardown (`finally`) to restore every modified field to its exact pre-override value (or rely on TTL auto-expiry on the next status/override read).
 - **Explicitly excluded operations:** Host setup and maintenance utilities (`generate_keys.py`, `reset_admin.py`, `freeze_catalogs.py`, `convert_assets.py`, `bundle_skill.py`), arbitrary filesystem reads/writes, and raw SQL execution are never exposed over MCP.

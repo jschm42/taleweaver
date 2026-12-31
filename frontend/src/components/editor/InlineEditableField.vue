@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, nextTick } from 'vue'
 import { Save, X } from 'lucide-vue-next'
+import { useAssistantDraft } from '@/composables/editor/assistant/assistantPages'
 import ReferenceTextarea from '@/components/editor/ReferenceTextarea.vue'
 
 const props = withDefaults(defineProps<{
@@ -22,6 +23,8 @@ const props = withDefaults(defineProps<{
   inputClass?: string
   editId?: string
   activeEditId?: string | null
+  /** Field name of a scene, so that the assistant sees text that is not saved yet. */
+  sceneField?: string
 }>(), {
   type: 'text',
   placeholder: '',
@@ -71,6 +74,17 @@ function cancelEdit() {
   isEditing.value = false
   tempValue.value = ''
 }
+
+useAssistantDraft({
+  kind: () => (props.sceneField ? 'scene' : null),
+  unsaved: () =>
+    props.sceneField && isEditing.value && tempValue.value !== props.value ? { [props.sceneField]: tempValue.value } : {},
+  // The input survives a reload; only text that a proposal rewrote is closed.
+  restore: () => {},
+  takeOver: (fields) => {
+    if (props.sceneField && fields.includes(props.sceneField)) cancelEdit()
+  },
+})
 
 function handleSave() {
   if (props.required && !String(tempValue.value).trim()) {

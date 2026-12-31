@@ -1,4 +1,4 @@
-"""World-Builder proposals that attach scripts, trigger texts and guards, and its language rules."""
+"""Assistant proposals that attach scripts, trigger texts and guards, and its language rules."""
 
 import re
 
@@ -9,15 +9,15 @@ from sqlalchemy import select
 from backend.api.routes.adventures.editing.ai_fix_context import _summarize_world_for_fix
 from backend.api.routes.adventures.editing.ai_fix_targets import _allowed_fields_for
 from backend.api.routes.adventures.editing.common import _get_template_avatar
+from backend.core.assistant_prompts import ASSISTANT_SYSTEM_PROMPT
 from backend.core.validators_prompts import FIX_PATCH_FIELD_RULES
-from backend.core.world_builder_prompts import WORLD_BUILDER_INSTRUCTION_SYSTEM_PROMPT
 from backend.main import app
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 from tests.conftest import TestSessionLocal
 from tests.test_ai_fix_endpoint import _auth_headers
-from tests.test_world_builder_instruct import _patch_llm, _seed_user_with_adventure
+from tests.test_editor_assistant import _patch_llm, _seed_user_with_adventure
 
 _PATCH_TARGETS = ("scene", "object", "npc", "exit", "protagonist", "adventure", "sequence")
 
@@ -52,7 +52,7 @@ def _script_proposal(target_type: str, target_id: str, field_updates: dict) -> d
 async def _apply(client, username: str, proposal: dict) -> tuple[str, dict]:
     tpl_id = await _seed_user_with_adventure(username)
     resp = await client.post(
-        f"/api/adventures/{tpl_id}/editor/world-builder/apply",
+        f"/api/adventures/{tpl_id}/editor/assistant/apply",
         headers=_auth_headers(username),
         json={"proposal": proposal},
     )
@@ -84,7 +84,7 @@ def test_prompt_lists_every_allowlisted_field(target_type):
 
 def test_prompt_asks_for_english_proposals_and_explains_scripts():
     # Arrange
-    prompt = WORLD_BUILDER_INSTRUCTION_SYSTEM_PROMPT
+    prompt = ASSISTANT_SYSTEM_PROMPT
 
     # Act / Assert
     assert "author's language" not in prompt
@@ -104,9 +104,9 @@ async def test_suggest_drops_a_proposal_with_invalid_script(client, setup_test_d
 
     # Act
     resp = await client.post(
-        f"/api/adventures/{tpl_id}/editor/world-builder/suggest",
+        f"/api/adventures/{tpl_id}/editor/assistant",
         headers=_auth_headers("wbs_user_1"),
-        json={"instruction": "Remember when the safe is taken."},
+        json={"message": "Remember when the safe is taken."},
     )
 
     # Assert
@@ -124,9 +124,9 @@ async def test_suggest_drops_a_proposal_with_invalid_guard(client, setup_test_db
 
     # Act
     resp = await client.post(
-        f"/api/adventures/{tpl_id}/editor/world-builder/suggest",
+        f"/api/adventures/{tpl_id}/editor/assistant",
         headers=_auth_headers("wbs_user_2"),
-        json={"instruction": "Guard the safe."},
+        json={"message": "Guard the safe."},
     )
 
     # Assert
@@ -224,7 +224,7 @@ async def test_apply_stores_protagonist_hooks_in_avatar_stats(client, setup_test
 
     # Act
     resp = await client.post(
-        f"/api/adventures/{tpl_id}/editor/world-builder/apply",
+        f"/api/adventures/{tpl_id}/editor/assistant/apply",
         headers=_auth_headers("wbs_user_7"),
         json={"proposal": proposal},
     )

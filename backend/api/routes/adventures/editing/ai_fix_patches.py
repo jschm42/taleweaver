@@ -10,6 +10,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from backend.api.routes.adventures.editing.ai_fix_limits import (
     DECORATIVE_OBJECT_MAX,
+    DECORATIVE_OBJECTS_COUNT,
     READABLE_DESCRIPTION_MAX,
     TEXT_LOG_CONTENT_MAX,
     length_violations,
@@ -62,7 +63,6 @@ logger = logging.getLogger(__name__)
 _LOCK_FIELDS = ("code_to_unlock", "item_to_unlock", "rule_to_unlock")
 _VITALS = {"hp": "max_hp", "mana": "max_mana", "stamina": "max_stamina"}
 _TEXT_LOG_FORMATS = {"DOCUMENT", "SCROLL", "BOOK", "SIGN"}
-_MAX_DECORATIVE_OBJECTS = 7
 # Optional gates where an empty string means "remove", not "missing value".
 _CLEARABLE_SEQUENCE_FIELDS = frozenset(
     {
@@ -154,7 +154,7 @@ def _decorative_objects(values: Any) -> Optional[list[str]]:
             )
         if s:
             decor.append(s)
-    return decor[:_MAX_DECORATIVE_OBJECTS] or None
+    return decor[:DECORATIVE_OBJECTS_COUNT] or None
 
 
 async def _patch_scene(

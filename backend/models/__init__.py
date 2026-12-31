@@ -6,6 +6,7 @@ from .avatar import Avatar
 from .base import Base
 from .card_duel import CardDuel
 from .chat import ChatMessage
+from .editor_change import EditorChange
 from .external_identity import ExternalIdentity
 from .game_session import GameSession
 from .mcp_token import McpToken
@@ -32,6 +33,7 @@ __all__ = [
     "Base",
     "CardDuel",
     "ChatMessage",
+    "EditorChange",
     "ExternalIdentity",
     "GameSession",
     "McpToken",

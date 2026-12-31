@@ -22,8 +22,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.routes.adventures.editing.common import _get_owned_adventure_or_404
+from backend.api.routes.adventures.editing.new_findings import structural_findings
 from backend.api.routes.adventures.editing.section_builder_models import SectionGenerateRequest
 from backend.api.routes.adventures.editing.section_crud import store_sections
+from backend.api.routes.adventures.editing.validation import _finding_signature
 from backend.core import database
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
@@ -93,11 +95,7 @@ async def _store_notes(
 
 
 async def _findings(db: AsyncSession, template_id: str) -> dict[Any, Any]:
-    """Signatures of the adventure's validation findings (lazy import: the editor router
-    imports this module, and the change-set module imports the editor endpoints)."""
-    from backend.api.routes.adventures.editing.change_set import structural_findings
-    from backend.api.routes.adventures.editing.validation import _finding_signature
-
+    """The adventure's validation findings by signature."""
     return {_finding_signature(f): f for f in await structural_findings(db, template_id)}
 
 

@@ -7,6 +7,7 @@ import UiIconButton from '@/components/ui/UiIconButton.vue'
 /**
  * Dialog for short tasks and questions. Teleported to <body>, traps focus, closes on Esc
  * and (unless `persistent`) on a backdrop click. For entity editing use a full page.
+ * A docked side column (`--wb-aside-width`, the editor's assistant) stays uncovered.
  */
 const open = defineModel<boolean>('open', { default: false })
 
@@ -53,7 +54,7 @@ useFocusTrap(panel, toRef(() => open.value), { onEscape: requestClose })
       leave-active-class="transition duration-100 ease-in"
       leave-to-class="opacity-0"
     >
-      <div v-if="open" :class="['fixed inset-0 flex items-center justify-center p-4 font-wb', aboveFullscreen ? 'z-[10000]' : 'z-[200]']">
+      <div v-if="open" :class="['fixed inset-y-0 left-0 right-[var(--wb-aside-width,0px)] flex items-center justify-center p-4 font-wb', aboveFullscreen ? 'z-[10000]' : 'z-[200]']">
         <div class="absolute inset-0 bg-black/60" aria-hidden="true" @click="requestClose" />
         <div
           ref="panel"

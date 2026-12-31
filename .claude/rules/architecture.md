@@ -138,6 +138,12 @@ graph TD
 
 ---
 
+## Editor Assistant
+
+The assistant column of the adventure editor (spec `docs/specs/editor_assistant.md`): `POST /{template_id}/editor/assistant` answers questions and returns AI fix patches as proposals, `/editor/assistant/apply` applies one (it may create scenes, exits, NPCs, objects and quests, `ai_fix_create_rules.py` / `ai_fix_create.py`), `/editor/assistant/changes/{id}/undo` takes it back (`assistant_changes.py`, table `editor_changes`, row differences from `engine/adventures/template_state.py` / `json_changes.py`) (`editing/assistant_routes.py`; context `assistant_context.py`, rows `assistant_world.py`, usage search `assistant_references.py`, history summary `assistant_history.py`, prompt `core/assistant_prompts.py`). The conversation lives in the browser. Editor forms register their element and unsaved values with `composables/editor/assistant/assistantPages.ts`; applying puts unsaved input back. A new adventure field or element that authors ask about must reach `assistant_world.py` (`_ADVENTURE_FIELDS`, `_ADVENTURE_ROW_KEYS`).
+
+---
+
 ## 3. Session State & Entity Overrides
 
 * **Template Immutability**: `AdventureTemplate`, `WorldScene`, and `WorldEntity` templates remain unchanged during play. A world row (`WorldScene`, `WorldEntity`, `WorldExit`) belongs to a template **or** to a session: session rows carry `template_id = None` (also imported ones), and code that deletes or exports a template's rows filters `session_id IS NULL`.

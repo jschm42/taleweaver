@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,27 +33,31 @@ from backend.engine.rules.status_effects import (
     normalize_status_effect_def,
 )
 from backend.engine.scripting import SafeAstInterpreter
+from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Editor"])
 
 
-@router.post("/{template_id}/editor/quest")
-async def create_editor_quest(
-    template_id: str,
-    payload: QuestCreateRequest,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> dict:
-    adv = await _get_owned_adventure_or_404(db, template_id, current_user.id)
+_QUEST_LINK_FIELDS = (
+    "required_item_id",
+    "required_scene_id",
+    "required_defeated_npc_id",
+    "guard_expression",
+    "sequence_id",
+    "section_id",
+)
 
+
+def create_template_quest(adv: AdventureTemplate, payload: QuestCreateRequest) -> dict[str, Any]:
+    """Validates and adds a quest (HTTP 4xx on bad input or a used id). Does not commit."""
     quest_id = _sanitize_editor_id(payload.id, "id")
     quests = list(adv.quests or [])
     if any(str(q.get("id") or "") == quest_id for q in quests):
         raise HTTPException(status_code=409, detail="quest id already exists")
 
-    quest = {
+    quest: dict[str, Any] = {
         "id": quest_id,
         "title": str(payload.title or "").strip(),
         "description": str(payload.description or "").strip(),
@@ -64,9 +69,21 @@ async def create_editor_quest(
     }
     if not quest["title"]:
         raise HTTPException(status_code=400, detail="title is required")
+    links = {f: str(getattr(payload, f) or "").strip() for f in _QUEST_LINK_FIELDS}
+    quest.update({field: value for field, value in links.items() if value})
+    adv.quests = [*quests, quest]
+    return quest
 
-    quests.append(quest)
-    adv.quests = quests
+
+@router.post("/{template_id}/editor/quest")
+async def create_editor_quest(
+    template_id: str,
+    payload: QuestCreateRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    adv = await _get_owned_adventure_or_404(db, template_id, current_user.id)
+    quest = create_template_quest(adv, payload)
     await db.commit()
     return {"status": "success", "quest": quest}
 

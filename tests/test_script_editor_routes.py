@@ -7,7 +7,7 @@ from backend.main import app
 from backend.models.user import User
 from tests.conftest import TestSessionLocal
 from tests.test_ai_fix_endpoint import _auth_headers
-from tests.test_world_builder_instruct import _seed_user_with_adventure
+from tests.test_editor_assistant import _seed_user_with_adventure
 
 
 @pytest.fixture
