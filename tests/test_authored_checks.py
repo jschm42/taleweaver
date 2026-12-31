@@ -28,7 +28,10 @@ from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 from tests.conftest import TestSessionLocal
 from tests.test_check_turn import _turn
 from tests.test_combat_encounters import SESSION_ID, _seed
-from tests.test_npc_reaction_turn import game  # noqa: F401 - fixture
+from tests.test_npc_reaction_turn import game as reaction_game
+
+# What Pass 1 answers and the prompts of both passes.
+game = reaction_game
 
 PASSAGE = {
     "id": "passage",
@@ -61,9 +64,14 @@ def test_an_empty_list_removes_the_checks():
 def test_a_check_is_found_by_its_key_or_unique_id():
     scene = WorldScene(id="CRYPT", label="Crypt", checks=[{"id": "A", "attempt": "Read it"}])
     way = WorldExit(
-        from_scene_id="CRYPT", to_scene_id="HALL", label="Gap", checks=[{"id": "A", "attempt": "Jump"}]
+        from_scene_id="CRYPT",
+        to_scene_id="HALL",
+        label="Gap",
+        checks=[{"id": "A", "attempt": "Jump"}],
     )
-    npc = WorldEntity(id="BROM", name="Brom", entity_type="NPC", metadata_json={"checks": [PASSAGE]})
+    npc = WorldEntity(
+        id="BROM", name="Brom", entity_type="NPC", metadata_json={"checks": [PASSAGE]}
+    )
     placed = checks_in_reach(scene, [way], [npc])
     assert [p.key for p in placed] == ["CRYPT.A", "CRYPT_TO_HALL.A", "BROM.PASSAGE"]
     assert find_check(placed, "passage").npc_id == "BROM"
@@ -182,9 +190,8 @@ async def _session(db, check=None, **metadata):
     return user
 
 
-
 @pytest.mark.asyncio
-async def test_a_success_reveals_the_secret_once(setup_test_db, game):  # noqa: F811
+async def test_a_success_reveals_the_secret_once(setup_test_db, game):
     async with TestSessionLocal() as db:
         user = await _session(db, red_lines=["Leaves his post"])
         game.event = {"requested_skill_checks": ASKED}
@@ -208,7 +215,7 @@ async def test_a_success_reveals_the_secret_once(setup_test_db, game):  # noqa: 
 
 
 @pytest.mark.asyncio
-async def test_a_fumble_keeps_the_secret(setup_test_db, game):  # noqa: F811
+async def test_a_fumble_keeps_the_secret(setup_test_db, game):
     async with TestSessionLocal() as db:
         user = await _session(db)
         game.event = {"requested_skill_checks": ASKED}
@@ -220,7 +227,7 @@ async def test_a_fumble_keeps_the_secret(setup_test_db, game):  # noqa: F811
 
 
 @pytest.mark.asyncio
-async def test_an_unmet_condition_hides_the_check(setup_test_db, game):  # noqa: F811
+async def test_an_unmet_condition_hides_the_check(setup_test_db, game):
     async with TestSessionLocal() as db:
         guard = "tw.vars.get('trusted') == True"
         user = await _session(db, check={**PASSAGE, "guard_expression": guard})
@@ -231,9 +238,7 @@ async def test_an_unmet_condition_hides_the_check(setup_test_db, game):  # noqa:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("check_id", "rolled"), [("BROM.PASSAGE", True), (None, False)])
-async def test_with_the_module_off_only_authored_checks_roll(
-    setup_test_db, game, check_id, rolled  # noqa: F811
-):
+async def test_with_the_module_off_only_authored_checks_roll(setup_test_db, game, check_id, rolled):
     async with TestSessionLocal() as db:
         user = await _session(db)
         adventure = await db.get(AdventureTemplate, "adv-enc")
