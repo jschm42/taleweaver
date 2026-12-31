@@ -76,7 +76,11 @@ async def prepare_tts_stream(
         looks_like_voice_id(payload.voice_override),
     )
     pending = PendingStream(
-        text=text, voice_id=voice_id, model_id=config.model, api_key=str(config.api_key)
+        text=text,
+        voice_id=voice_id,
+        model_id=config.model,
+        api_key=str(config.api_key),
+        voice_settings=config.elevenlabs_voice_settings,
     )
     token = await asyncio.to_thread(store_pending_stream, pending)
     return {"token": token}
@@ -90,7 +94,11 @@ async def stream_tts(token: str):
         raise HTTPException(status_code=404, detail="Unknown or expired speech stream.")
     try:
         chunks = await open_elevenlabs_stream(
-            pending.text, pending.voice_id, pending.api_key, pending.model_id
+            pending.text,
+            pending.voice_id,
+            pending.api_key,
+            pending.model_id,
+            pending.voice_settings,
         )
     except TTSRateLimitError as exc:
         raise _rate_limit_http_exception(exc) from exc

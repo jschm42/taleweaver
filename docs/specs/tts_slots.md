@@ -18,7 +18,25 @@ is off, so turning it back on restores them.
 `custom_openai_instructions`, `browser_voice`, `browser_character_voices`, `use_vocal_tags`,
 `use_streaming`. Server-wide values are not part of a slot: API keys (per key policy), the
 OpenAI-compatible speech server URL (`custom_openai_url`), and the playback switches `enabled`,
-`auto_speak` and `speech_rate` (top level).
+`auto_speak`, `speech_rate` and `elevenlabs_voice_settings` (top level).
+
+## ElevenLabs voice parameters
+
+`elevenlabs_voice_settings` holds one set for the whole server; both slots and every character use
+it (`backend/engine/audio/elevenlabs_voice_settings.py`). Admins set it in Admin → Speech, on a card
+that appears while a slot uses ElevenLabs. `request_voice_settings` sends only what the model
+supports:
+
+| Parameter | Range | Default | Sent to |
+| --- | --- | --- | --- |
+| `stability` | 0–1 | 0.5 | all models; rounded to 0, 0.5 or 1 for `eleven_v3` |
+| `similarity_boost` | 0–1 | 0.75 | all models |
+| `clone_strength` | 0–1 or `null` | `null` (ElevenLabs decides) | `eleven_v4*`; has an effect only on professional clones |
+| `style` | 0–1 | 0 | models other than v3 and v4, when changed |
+| `speed` | 0.7–1.2 | 1 | models other than v3 and v4, when changed |
+| `use_speaker_boost` | on / off | on | models other than v3 and v4, when changed |
+
+These values replace the settings stored with the voice in the ElevenLabs account for the request.
 
 ## Admin (Admin → Speech)
 

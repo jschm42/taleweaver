@@ -4,6 +4,7 @@ import { audioService } from '@/services/audioService'
 import { catalogService } from '@/services/catalogService'
 import { refreshConfig } from '@/store/config'
 import { invalidateProviderModels } from '@/store/providerModels'
+import { ELEVENLABS_VOICE_DEFAULTS } from '@/utils/elevenLabsVoiceSettings'
 
 /**
  * SettingsService manages all admin configuration:
@@ -141,6 +142,8 @@ class SettingsService {
     voice_catalog: [] as Array<{ name: string; gender?: string; description?: string }>,
     selected_voice: 'Puck',
     speech_rate: 1.0,
+    /** ElevenLabs voice parameters, shared by both speech slots. */
+    elevenlabs_voice_settings: { ...ELEVENLABS_VOICE_DEFAULTS },
     /** Spoken character lines use the dialogue setup while this is on. */
     use_separate_dialogue: false,
     dialogue: {
@@ -209,6 +212,7 @@ class SettingsService {
           auto_speak: ttsSettings.auto_speak !== false,
           use_separate_dialogue: ttsSettings.use_separate_dialogue === true,
           dialogue: { ...this.ttsForm.value.dialogue, ...(ttsSettings.dialogue ?? {}) },
+          elevenlabs_voice_settings: { ...ELEVENLABS_VOICE_DEFAULTS, ...(ttsSettings.elevenlabs_voice_settings ?? {}) },
         }
 
         // Sync with audio service

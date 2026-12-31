@@ -1,7 +1,7 @@
 import asyncio
 import json
 import logging
-from typing import Optional
+from typing import Any, Optional
 
 import httpx
 
@@ -83,6 +83,7 @@ class TTSEngine:
         language: Optional[str] = None,
         use_streaming: bool = False,
         speech_endpoint: Optional[SpeechEndpoint] = None,
+        elevenlabs_voice_settings: Optional[dict[str, Any]] = None,
         **_unused_kwargs: object,
     ) -> Optional[str]:
         """
@@ -124,6 +125,7 @@ class TTSEngine:
                 adventure_id=adventure_id,
                 session_id=safe_session_id,
                 model_id=sanitized_model,
+                voice_settings=elevenlabs_voice_settings,
             )
 
         if not use_vocal_tags:
@@ -151,6 +153,7 @@ class TTSEngine:
         adventure_id: Optional[str] = None,
         session_id: Optional[str] = None,
         model_id: str = "eleven_v4",
+        voice_settings: Optional[dict[str, Any]] = None,
     ) -> Optional[str]:
         """A whole ElevenLabs clip as a file (downloads, fallback playback); see elevenlabs_stream."""
         if not voice_id:
@@ -159,7 +162,7 @@ class TTSEngine:
         logger.debug("[TTS] ElevenLabs input (model=%s, voice_id=%s): %s", model_id, voice_id, text)
 
         await _wait_for_tts_request_slot()
-        audio = await synthesize_elevenlabs_bytes(text, voice_id, api_key, model_id)
+        audio = await synthesize_elevenlabs_bytes(text, voice_id, api_key, model_id, voice_settings)
         if not audio:
             logger.error("ElevenLabs TTS returned zero audio bytes.")
             return None

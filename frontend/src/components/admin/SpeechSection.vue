@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ArrowRight, Volume2 } from 'lucide-vue-next'
+import { computed } from 'vue'
 import { cloneValue, useDraft } from '@/composables/useDraft'
 import TtsSlotFields from './TtsSlotFields.vue'
+import ElevenLabsVoiceSettingsCard from './ElevenLabsVoiceSettingsCard.vue'
 import PageHeader from '@/components/workbench/PageHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCard from '@/components/ui/UiCard.vue'
@@ -10,6 +12,7 @@ import UiNotice from '@/components/ui/UiNotice.vue'
 import UiSaveBar from '@/components/ui/UiSaveBar.vue'
 import UiToggle from '@/components/ui/UiToggle.vue'
 import TestResultNote from './TestResultNote.vue'
+import { elevenLabsModels } from '@/utils/elevenLabsVoiceSettings'
 
 const props = defineProps<{
   ttsForm: any
@@ -25,6 +28,7 @@ const emit = defineEmits<{
 }>()
 
 const { draft: localForm, isDirty, changedCount, reset } = useDraft(() => props.ttsForm)
+const activeElevenLabsModels = computed(() => elevenLabsModels(localForm.value))
 </script>
 
 <template>
@@ -100,6 +104,12 @@ const { draft: localForm, isDirty, changedCount, reset } = useDraft(() => props.
           </template>
         </div>
       </UiCard>
+
+      <ElevenLabsVoiceSettingsCard
+        v-if="activeElevenLabsModels.length > 0 && localForm.elevenlabs_voice_settings"
+        v-model="localForm.elevenlabs_voice_settings"
+        :models="activeElevenLabsModels"
+      />
 
       <UiCard title="Playback">
         <div class="space-y-5">

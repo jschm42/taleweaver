@@ -15,7 +15,7 @@ import os
 import secrets
 import time
 from dataclasses import asdict, dataclass
-from typing import Final, Optional
+from typing import Any, Final, Optional
 
 from backend.core.security import encryption_util
 from backend.utils.path_security import safe_data_path
@@ -32,6 +32,7 @@ class PendingStream:
     voice_id: str
     model_id: str
     api_key: str
+    voice_settings: Optional[dict[str, Any]] = None
 
 
 def _token_path(token: str) -> str:
