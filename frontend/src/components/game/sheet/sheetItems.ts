@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { hasSwitchConfig } from '@/components/game/immersive/switchState'
 
 /** Inventory items the sheet treats as readable notes/books. */
 export function isReadableItem(item: any): boolean {
@@ -16,10 +17,11 @@ export function isEquippable(item: any): boolean {
   return !!item?.slot || (Array.isArray(item?.wearable_slots) && item.wearable_slots.length > 0)
 }
 
-/** Items a click does something with (read, open, consume, equip). */
+/** Items a click does something with (read, open, consume, equip, flip). */
 export function isInteractable(item: any): boolean {
   if (!item) return false
   if (isReadableItem(item)) return true
+  if (hasSwitchConfig(item)) return true
   const itemType = String(item.item_type || '').toUpperCase()
   if (itemType === 'CONTAINER' || itemType === 'CONSUMABLE') return true
   return isEquippable(item)

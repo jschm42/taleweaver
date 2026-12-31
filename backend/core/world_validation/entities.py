@@ -20,6 +20,7 @@ from backend.engine.combat.npc_attack import ATTACK_DICE_RX, normalize_main_atta
 from backend.engine.interaction.switch_states import (
     STATE_ID_MAX,
     STATE_LABEL_MAX,
+    has_switch_config,
     invalid_state_ids,
     long_state_labels,
 )
@@ -140,15 +141,43 @@ def check_container_inventory(ctx: ValidationContext) -> list[ValidationFinding]
     return findings
 
 
+def _switch_validation_fields(entity: dict[str, Any]) -> tuple[Any, str, Any]:
+    meta = entity.get("metadata_json")
+    meta_dict = meta if isinstance(meta, dict) else {}
+    nested = meta_dict.get("switch")
+    nested_dict = nested if isinstance(nested, dict) else {}
+    states = entity.get("switch_states")
+    if not isinstance(states, list):
+        states = nested_dict.get("states") or meta_dict.get("switch_states")
+    initial = (
+        entity.get("switch_initial_state")
+        or nested_dict.get("initial_state")
+        or meta_dict.get("switch_initial_state")
+        or ""
+    )
+    labels = (
+        entity.get("switch_state_labels")
+        or nested_dict.get("state_labels")
+        or meta_dict.get("switch_state_labels")
+    )
+    return states, str(initial).strip(), labels
+
+
+def _is_validated_switch(entity: dict[str, Any]) -> bool:
+    kind = item_type(entity)
+    if kind == "CONSTRUCTABLE":
+        return False
+    return kind in {"SWITCH", "CONTAINER_SWITCH"} or has_switch_config(entity)
+
+
 def check_switch_state_consistency(ctx: ValidationContext) -> list[ValidationFinding]:
     findings: list[ValidationFinding] = []
     for entity in ctx.entities:
-        if item_type(entity) not in {"SWITCH", "CONTAINER_SWITCH"}:
+        if not _is_validated_switch(entity):
             continue
         eid = entity_id(entity) or "?"
-        states = entity.get("switch_states")
+        states, initial, _labels = _switch_validation_fields(entity)
         # An empty initial state is the serializer's "not set" value, not a bad state.
-        initial = str(entity.get("switch_initial_state") or "").strip()
         if not isinstance(states, list) or len(states) < 2:
             findings.append(
                 finding(
@@ -175,7 +204,8 @@ def check_switch_state_consistency(ctx: ValidationContext) -> list[ValidationFin
 
 
 def _switch_state_findings(eid: str, entity: dict[str, Any]) -> list[ValidationFinding]:
-    states = [str(s) for s in entity.get("switch_states") or []]
+    raw_states, _initial, labels = _switch_validation_fields(entity)
+    states = [str(s) for s in raw_states or []]
     messages = [
         (
             "switch_invalid_state_id",
@@ -190,7 +220,7 @@ def _switch_state_findings(eid: str, entity: dict[str, Any]) -> list[ValidationF
             f"Switch '{eid}' label of state '{state}' is longer than {STATE_LABEL_MAX} "
             "characters and will be shortened.",
         )
-        for state in long_state_labels(entity.get("switch_state_labels"))
+        for state in long_state_labels(labels)
     ]
     return [
         finding("warn", code, message, location=f"entity:{eid}", entity_id=eid)
@@ -202,7 +232,7 @@ def check_switch_state_ids(ctx: ValidationContext) -> list[ValidationFinding]:
     """State IDs are script keys (A-Z, 0-9, _ and -, max 15); labels are max 20 characters."""
     findings: list[ValidationFinding] = []
     for entity in ctx.entities:
-        if item_type(entity) in {"SWITCH", "CONTAINER_SWITCH"}:
+        if _is_validated_switch(entity):
             findings += _switch_state_findings(entity_id(entity) or "?", entity)
     return findings
 

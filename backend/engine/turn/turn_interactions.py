@@ -60,7 +60,7 @@ from backend.engine.interaction.map_engine import MapEngine
 from backend.engine.interaction.switch_service import SwitchService
 from backend.engine.interaction.trigger_service import TriggerService
 from backend.engine.sessions.scene_entry import enter_scene
-from backend.engine.interaction.switch_states import state_label
+from backend.engine.interaction.switch_states import has_switch_config, state_label
 from backend.models.chat import ChatMessage
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 
@@ -712,18 +712,7 @@ class TurnInteractionsManager:
 
     @staticmethod
     def _is_switch_entity(entity: WorldEntity | dict[str, Any] | None) -> bool:
-        if not entity:
-            return False
-        if isinstance(entity, dict):
-            item_type = str(entity.get("item_type") or "").upper()
-            metadata_json = entity.get("metadata_json")
-        else:
-            item_type = str(getattr(entity, "item_type", "") or "").upper()
-            metadata_json = getattr(entity, "metadata_json", None)
-
-        if item_type in {"SWITCH", "CONTAINER_SWITCH"}:
-            return True
-        return isinstance(metadata_json, dict) and isinstance(metadata_json.get("switch"), dict)
+        return has_switch_config(entity)
 
     def _is_item_take_locked(self, item_or_ent: Any) -> bool:
         if not item_or_ent:
@@ -785,12 +774,30 @@ class TurnInteractionsManager:
         code = parts[2].strip() if len(parts) >= 3 else None
         return target, state, code
 
+    @staticmethod
+    def _is_carried_or_equipped(avatar: Any, entity_id: str) -> bool:
+        if avatar is None:
+            return False
+        wanted = str(entity_id or "").strip().upper()
+        if not wanted:
+            return False
+        items = list(getattr(avatar, "inventory", None) or []) + list(
+            (getattr(avatar, "equipment", None) or {}).values()
+        )
+        for item in items:
+            raw = item.get("id") if isinstance(item, dict) else item
+            if str(raw or "").strip().upper() == wanted:
+                return True
+        return False
+
     def _switch_in_reach(self, ent: WorldEntity, states: Any) -> bool:
-        """A visible switch in the current scene, or a portable one the player carries."""
+        """A visible switch in the current scene, or a portable/equipped one the player carries."""
         override = states.get(ent.id, {}) if isinstance(states, dict) else {}
         if bool(override.get("is_hidden", ent.is_hidden)):
             return False
         if bool(override.get("is_in_inventory", ent.is_in_inventory)):
+            return True
+        if TurnInteractionsManager._is_carried_or_equipped(getattr(self, "avatar", None), ent.id):
             return True
         current_scene_id = override.get("current_scene_id", ent.current_scene_id)
         return current_scene_id == self.state.current_scene_id
@@ -1015,7 +1022,7 @@ class TurnInteractionsManager:
         sw_meta = dict(switch_entity.metadata_json or {})
         raw_min = sw_meta.get("min_items")
         if (
-            str(switch_entity.item_type or "").upper() == "CONTAINER_SWITCH"
+            str(switch_entity.item_type or "").upper() in {"CONTAINER", "CONTAINER_SWITCH"}
             and isinstance(raw_min, (int, float))
             and int(raw_min) > 0
             and target_state != configured_current

@@ -197,7 +197,8 @@ def _list_or_empty(value: Any) -> list:
     return value if isinstance(value, list) else []
 
 
-def _switch_metadata(obj: dict[str, Any], metadata: dict[str, Any]) -> None:
+def _build_switch_block(obj: dict[str, Any], metadata: dict[str, Any]) -> None:
+    """Stores normalized switch configuration without altering discovery visibility."""
     states = normalize_switch_states(obj.get("switch_states"))
     initial = normalize_state_id(obj.get("switch_initial_state") or states[0])
     raw_disabled = obj.get("switch_disabled_states") or metadata.get("switch_disabled_states") or []
@@ -222,6 +223,10 @@ def _switch_metadata(obj: dict[str, Any], metadata: dict[str, Any]) -> None:
         **scripts,
     }
     metadata.update({key: value for key, value in scripts.items() if value})
+
+
+def _switch_metadata(obj: dict[str, Any], metadata: dict[str, Any]) -> None:
+    _build_switch_block(obj, metadata)
     metadata.setdefault(
         "discovery_visibility",
         {"mentioned_in_scene": True, "listed_in_discoveries": False, "lootable": False},
@@ -272,6 +277,24 @@ def object_metadata(obj: dict[str, Any], numbers: dict[str, Optional[int]]) -> d
     elif obj.get("locked") is not None or metadata.get("locked") is not None:
         raw_locked = obj.get("locked") if obj.get("locked") is not None else metadata.get("locked")
         metadata["locked"] = bool(raw_locked)
+    if item_type == "CONSTRUCTABLE":
+        for key in (
+            "switch",
+            "switch_states",
+            "switch_state_labels",
+            "switch_initial_state",
+            "switch_disabled_states",
+            "switch_status_text",
+            "switch_transitions",
+            "switch_outcomes",
+            "on_success_script",
+            "on_failure_script",
+        ):
+            metadata.pop(key, None)
+    elif item_type not in {"SWITCH", "CONTAINER_SWITCH"}:
+        raw_states = obj.get("switch_states")
+        if isinstance(raw_states, list) and any(str(s or "").strip() for s in raw_states):
+            _build_switch_block(obj, metadata)
     _quest_item_metadata(obj, metadata)
     if checks := normalize_checks(obj.get("checks") or metadata.get("checks")):
         metadata["checks"] = checks

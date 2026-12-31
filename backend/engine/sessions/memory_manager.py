@@ -5,6 +5,8 @@ from typing import Any, Optional
 from backend.core import prompts
 from backend.core.content_rules import content_rules_block
 from backend.engine.interaction import location_context
+from backend.engine.interaction.switch_service import SwitchService
+from backend.engine.interaction.switch_states import has_switch_config, state_label
 from backend.engine.rules.ability_prompt import ABILITY_FULL, sheet_stats
 from backend.engine.rules.stat_aggregator import calculate_total_stats
 from backend.engine.rules.status_effect_runtime import effect_label_of
@@ -12,6 +14,38 @@ from backend.engine.time.adapter import TimeFormatAdapter
 from backend.models.avatar import Avatar
 
 logger = logging.getLogger(__name__)
+
+
+def _state_with_label(switch_cfg: dict[str, Any], state: str) -> str:
+    label = state_label(switch_cfg, state)
+    return state if label == state else f'{state} "{label}"'
+
+
+def _switch_prompt_fields(
+    item: dict[str, Any], entity_states: dict[str, Any] | None, include_switch_states: bool
+) -> dict[str, Any]:
+    """Current state (and valid state IDs for Pass 1) for carried/equipped switch items."""
+    if not has_switch_config(item):
+        return {}
+    switch_cfg = SwitchService.resolve_switch_config(item)
+    states = [str(s).strip().upper() for s in (switch_cfg.get("states") or []) if str(s).strip()]
+    override = (entity_states or {}).get(str(item.get("id") or ""))
+    live_state = override.get("switch_state") if isinstance(override, dict) else None
+    raw_state = (
+        live_state
+        or item.get("switch_state")
+        or switch_cfg.get("initial_state")
+        or (states[0] if states else "")
+    )
+    current = str(raw_state or "").strip().upper()
+    if not current:
+        return {}
+    if not include_switch_states:
+        return {"switch_state": _state_with_label(switch_cfg, current)}
+    fields: dict[str, Any] = {"switch_state": current}
+    if states:
+        fields["switch_states"] = states
+    return fields
 
 
 class MemoryManager:
@@ -56,7 +90,11 @@ class MemoryManager:
         return {k: v for k, v in data.items() if MemoryManager._is_meaningful(v)}
 
     @staticmethod
-    def _project_inventory_item(item: object) -> object:
+    def _project_inventory_item(
+        item: object,
+        entity_states: Optional[dict[str, Any]] = None,
+        include_switch_states: bool = False,
+    ) -> object:
         if not isinstance(item, dict):
             return item
         projected = {}
@@ -71,6 +109,7 @@ class MemoryManager:
             ) and value == 0:
                 continue
             projected[key] = value
+        projected.update(_switch_prompt_fields(item, entity_states, include_switch_states))
         return (
             projected
             if projected
@@ -78,7 +117,11 @@ class MemoryManager:
         )
 
     @staticmethod
-    def _project_equipment(equipment: object) -> dict:
+    def _project_equipment(
+        equipment: object,
+        entity_states: Optional[dict[str, Any]] = None,
+        include_switch_states: bool = False,
+    ) -> dict:
         if not isinstance(equipment, dict):
             return {}
         projected_eq: dict[str, Any] = {}
@@ -86,7 +129,11 @@ class MemoryManager:
             if not item:
                 continue
             if isinstance(item, dict):
-                projected_eq[slot] = MemoryManager._project_inventory_item(item)
+                projected_eq[slot] = MemoryManager._project_inventory_item(
+                    item,
+                    entity_states=entity_states,
+                    include_switch_states=include_switch_states,
+                )
             elif isinstance(item, str) and item.strip():
                 projected_eq[slot] = {"name": item.strip()}
         return projected_eq
@@ -157,6 +204,8 @@ class MemoryManager:
         avatar: Avatar,
         status_catalog: Optional[dict[str, dict[str, Any]]] = None,
         ability_detail: str = ABILITY_FULL,
+        entity_states: Optional[dict[str, Any]] = None,
+        include_switch_states: bool = False,
     ) -> dict:
         projected_effects = [
             (
@@ -176,9 +225,18 @@ class MemoryManager:
             "stats": sheet_stats(
                 calculate_total_stats(avatar, status_catalog=status_catalog), ability_detail
             ),
-            "equipment": MemoryManager._project_equipment(avatar.equipment),
+            "equipment": MemoryManager._project_equipment(
+                avatar.equipment,
+                entity_states=entity_states,
+                include_switch_states=include_switch_states,
+            ),
             "inventory": [
-                MemoryManager._project_inventory_item(i) for i in (avatar.inventory or [])
+                MemoryManager._project_inventory_item(
+                    i,
+                    entity_states=entity_states,
+                    include_switch_states=include_switch_states,
+                )
+                for i in (avatar.inventory or [])
             ],
             "status_effects": projected_effects,
         }
@@ -201,6 +259,7 @@ class MemoryManager:
         status_catalog: Optional[dict[str, dict[str, Any]]] = None,
         ability_detail: str = ABILITY_FULL,
         day_phase: Optional[str] = None,
+        entity_states: Optional[dict[str, Any]] = None,
     ) -> str:
         """
         Builds the volatile CURRENT STATE block (time, location, NPCs, character sheet).
@@ -220,7 +279,11 @@ class MemoryManager:
             ),
             sheet_json=MemoryManager._compact_json(
                 MemoryManager.build_character_sheet(
-                    avatar, status_catalog=status_catalog, ability_detail=ability_detail
+                    avatar,
+                    status_catalog=status_catalog,
+                    ability_detail=ability_detail,
+                    entity_states=entity_states,
+                    include_switch_states=(location_detail_level == "concise"),
                 )
             ),
         )

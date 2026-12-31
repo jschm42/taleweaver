@@ -70,7 +70,7 @@ async def test_unrelated_edit_keeps_the_switch(item_type: str) -> None:
     item = _item(item_type)
 
     # Act
-    await _update(item, item_type=item_type, spatial_position="On a shelf", **DIALOG_SWITCH_FIELDS)
+    await _update(item, item_type=item_type, spatial_position="On a shelf")
 
     # Assert
     assert item.metadata_json["switch"] == SWITCH
@@ -82,19 +82,30 @@ async def test_change_between_other_types_keeps_the_switch() -> None:
     item = _item("WEARABLE")
 
     # Act
-    await _update(item, item_type="DEFAULT", **DIALOG_SWITCH_FIELDS)
+    await _update(item, item_type="DEFAULT")
 
     # Assert
     assert item.metadata_json["switch"] == SWITCH
 
 
 @pytest.mark.parametrize("item_type", ["SWITCH", "CONTAINER_SWITCH"])
-async def test_switch_turned_into_item_drops_its_switch(item_type: str) -> None:
+async def test_switch_turned_into_recipe_drops_its_switch(item_type: str) -> None:
     # Arrange
     item = _item(item_type)
 
     # Act
-    await _update(item, item_type="WEARABLE", **DIALOG_SWITCH_FIELDS)
+    await _update(item, item_type="CONSTRUCTABLE", **DIALOG_SWITCH_FIELDS)
+
+    # Assert
+    assert not {"switch", *SCRIPTS} & item.metadata_json.keys()
+
+
+async def test_disabling_switch_states_on_wearable_drops_its_switch() -> None:
+    # Arrange
+    item = _item("WEARABLE")
+
+    # Act
+    await _update(item, item_type="WEARABLE", switch_states=[])
 
     # Assert
     assert not {"switch", *SCRIPTS} & item.metadata_json.keys()

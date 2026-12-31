@@ -567,7 +567,7 @@ Manages world objects and inventory items. Every world item is held by exactly *
 - `.clone(scene_id=None, hidden=None)`, `.destroy()`, `.is_destroyed`, `.hide()`, `.reveal()`, `.is_hidden`, `.lock()`, `.unlock()`, `.is_locked`, `.location`
 - `.move_to(target)`, `.give_to_player()`, `.put_into(container_id)`, `.move_to_scene(scene_id)`, `.give_to_npc(npc_id)`
 - For containers (`CONTAINER` and `CONTAINER_SWITCH`): `.items` *(list[ObjectProxy])*, `.item_ids` *(list[str])*, `.contains(item_id)`, `.put_item(item_id)`, `.take_item(item_id, to="player")`, `.min_items` *(int | None)*, `.max_items` *(int | None)*, `.is_full` *(bool)*, `.has_min_items` *(bool)*
-- For switch items (`SWITCH` and `CONTAINER_SWITCH`): `.state`, `.switch_state`, `.get_state()`, `.set_state()`, `.is_state()`, `.flip()`, `.toggle()`, `.disabled_states`, `.is_state_enabled(state)`, `.is_state_disabled(state)`, `.enable_state(*states)`, `.disable_state(*states)`, `.set_state_enabled(state, enabled)`, `.status_text`, `.set_status_text(text)`, and `.clear_status_text()`.
+- For switch items (`SWITCH`, `CONTAINER_SWITCH`, or any non-`CONSTRUCTABLE` item with switch states): `.state`, `.switch_state`, `.get_state()`, `.set_state()`, `.is_state()`, `.flip()`, `.toggle()`, `.disabled_states`, `.is_state_enabled(state)`, `.is_state_disabled(state)`, `.enable_state(*states)`, `.disable_state(*states)`, `.set_state_enabled(state, enabled)`, `.status_text`, `.set_status_text(text)`, and `.clear_status_text()`.
 
 ```python
 # Potion dispenser: copy a hidden template potion and hand the copy over

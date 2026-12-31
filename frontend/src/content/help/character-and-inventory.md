@@ -37,6 +37,8 @@ for its context menu:
 - **Consume** — use potions, food and other consumables.
 - **Open** — open a container you carry (bags, boxes) and move things in or out.
 - **Read** — read books, letters, notes and signs in a text panel.
+- **Switch / Flip** — toggle items with switch states (such as a lantern, phone, remote or
+  handcuffs) from the scene, backpack or an equipment slot.
 - **Combine** — combine two items into something new, for example a key part or a tool.
 - **Give to companion** — hand an item to your active companion. Quest items stay with the
   hero.

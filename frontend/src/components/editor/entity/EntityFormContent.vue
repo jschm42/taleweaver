@@ -24,6 +24,7 @@ import ItemRecipeSection from './ItemRecipeSection.vue'
 import ItemSwitchSection from './ItemSwitchSection.vue'
 import ItemContainerSection from './ItemContainerSection.vue'
 import ItemReadableSection from './ItemReadableSection.vue'
+import ItemAdvancedPropertiesSection from './ItemAdvancedPropertiesSection.vue'
 import EntityDescriptionSection from './EntityDescriptionSection.vue'
 import NpcCombatPanel from './NpcCombatPanel.vue'
 import NpcCompanionPanel from './NpcCompanionPanel.vue'
@@ -55,7 +56,7 @@ const tabs = computed(() => [
   { id: 'simple' as const, label: 'General' },
   ...(ef.type === 'object' && ef.currentItemType === 'CONSUMABLE' ? [{ id: 'effects' as const, label: 'Effects' }] : []),
   ...(ef.type === 'npc' ? NPC_TABS : []),
-  { id: 'advanced' as const, label: ef.type === 'scene' ? 'Triggers' : 'Advanced' },
+  { id: 'advanced' as const, label: ef.type === 'scene' || ef.type === 'object' ? 'Triggers' : 'Advanced' },
 ])
 </script>
 
@@ -88,6 +89,7 @@ const tabs = computed(() => [
         <ItemSwitchSection />
         <ItemContainerSection />
         <ItemReadableSection />
+        <ItemAdvancedPropertiesSection />
       </div>
       <EntityDescriptionSection />
     </div>

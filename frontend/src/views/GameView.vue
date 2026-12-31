@@ -30,6 +30,7 @@ import { useRecruitPanel } from '@/composables/useRecruitPanel'
 import { useRestPanel } from '@/composables/useRestPanel'
 import LockUnlockPanel from '@/components/game/prompts/LockUnlockPanel.vue'
 import SwitchStatePanel from '@/components/game/prompts/SwitchStatePanel.vue'
+import { hasSwitchConfig, isDedicatedSwitch } from '@/components/game/immersive/switchState'
 import DialogChoicePanel from '@/components/game/DialogChoicePanel.vue'
 import SwitchUnlockPanel from '@/components/game/prompts/SwitchUnlockPanel.vue'
 import TextLogPanel from '@/components/game/prompts/TextLogPanel.vue'
@@ -601,7 +602,7 @@ const handleEntityClick = async (entity: any) => {
       await handlePlayerInput(command)
     }
   } else {
-    if (isSwitchEntity(entity)) {
+    if (isDedicatedSwitch(entity)) {
       openSwitchStateModal(entity)
       return
     }
@@ -673,9 +674,18 @@ const handleCombineSubmit = async (itemIds: string[]): Promise<void> => {
   await sendMessage(`/craft ${itemIds.join(' | ')}`)
 }
 
-const isSwitchEntity = (entity: any): boolean => {
-  if (!entity) return false
-  return String(entity.item_type || '').toUpperCase() === 'SWITCH'
+const isSwitchEntity = (entity: any): boolean => isDedicatedSwitch(entity)
+
+const updateLocalSwitchState = (entityId: string, nextState: string): void => {
+  const target = entityId.toLowerCase()
+  const match = (e: any) => String(e?.id || '').toLowerCase() === target
+  const sceneEntity = (entities.value || []).find(match)
+  if (sceneEntity) sceneEntity.switch_state = nextState
+  const invItem = (sheet.value?.inventory || []).find(match)
+  if (invItem) invItem.switch_state = nextState
+  for (const eqItem of Object.values(sheet.value?.equipment || {})) {
+    if (eqItem && match(eqItem)) (eqItem as any).switch_state = nextState
+  }
 }
 
 const resolveSwitchTransitions = (entity: any): { transitions: any[]; initialState: string } => {
@@ -768,9 +778,8 @@ const handleSwitchFlipCodeSubmit = async (code: string) => {
   switchUnlockError.value = ''
   try {
     const result = await api.flipSwitchWithCode(props.id, entityId, switchUnlockTargetState.value, code)
-    // Update the local entity state immediately so the UI reflects the change
-    const override = (entities.value || []).find((e: any) => String(e.id || '').toLowerCase() === entityId.toLowerCase())
-    if (override) override.switch_state = result.switch_state
+    // Update the local entity, inventory, and equipped state immediately
+    updateLocalSwitchState(entityId, result.switch_state)
     addNotification(`${switchUnlockModalEntity.value.name || 'Switch'} flipped to ${result.switch_state}.`, 'success')
     showSwitchUnlockModal.value = false
     switchUnlockModalEntity.value = null
@@ -794,8 +803,7 @@ const handleSwitchFlipItemSubmit = async (itemId: string) => {
   switchUnlockError.value = ''
   try {
     const result = await api.flipSwitchWithItem(props.id, entityId, switchUnlockTargetState.value, itemId)
-    const override = (entities.value || []).find((e: any) => String(e.id || '').toLowerCase() === entityId.toLowerCase())
-    if (override) override.switch_state = result.switch_state
+    updateLocalSwitchState(entityId, result.switch_state)
     addNotification(`${switchUnlockModalEntity.value.name || 'Switch'} flipped to ${result.switch_state}.`, 'success')
     showSwitchUnlockModal.value = false
     switchUnlockModalEntity.value = null
@@ -1436,11 +1444,17 @@ const handleSwitchFlipByHint = (hint: string): boolean => {
   if (!normalized) return false
 
   const matches = (entry: any) => {
-    if (!isSwitchEntity(entry)) return false
+    if (!hasSwitchConfig(entry)) return false
     return [entry.id, entry.name].some(value => String(value || '').toLowerCase() === normalized)
   }
-  // Portable switches can also be flipped from the inventory.
-  const targetSwitch = [...(items.value || []), ...(entities.value || []), ...(inventoryItems.value || [])].find(matches)
+  // Portable and equipped items with switch states can be flipped from the inventory or equipment slots.
+  const equippedItems = Object.values(sheet.value?.equipment || {}).filter(Boolean)
+  const targetSwitch = [
+    ...(items.value || []),
+    ...(entities.value || []),
+    ...(inventoryItems.value || []),
+    ...equippedItems,
+  ].find(matches)
   if (!targetSwitch) return false
 
   closeSheetForInlinePrompt()
@@ -1558,21 +1572,20 @@ const runContainerAction = async (
 }
 
 const handleContainerTakeAll = async () => {
-  const isContainerSwitch = String(activeContainerEntity.value?.item_type || '').toUpperCase() === 'CONTAINER_SWITCH'
-  await runContainerAction((id) => `/container_take_all ${id}`, isContainerSwitch)
+  const keepOpen = hasSwitchConfig(activeContainerEntity.value)
+  await runContainerAction((id) => `/container_take_all ${id}`, keepOpen)
 }
 
 const handleContainerTakeItem = async (item: any) => {
   const itemRef = String(item?.id || item?.name || '').trim()
   if (!itemRef) return
-  const isContainerSwitch = String(activeContainerEntity.value?.item_type || '').toUpperCase() === 'CONTAINER_SWITCH'
-  const keepOpen = isContainerSwitch || (activeContainer.value?.items || []).length > 1
+  const keepOpen = hasSwitchConfig(activeContainerEntity.value) || (activeContainer.value?.items || []).length > 1
   await runContainerAction((id) => `/container_take_item ${id} | ${itemRef}`, keepOpen)
 }
 
 const handleContainerDropToScene = async () => {
-  const isContainerSwitch = String(activeContainerEntity.value?.item_type || '').toUpperCase() === 'CONTAINER_SWITCH'
-  await runContainerAction((id) => `/container_drop_scene ${id}`, isContainerSwitch)
+  const keepOpen = hasSwitchConfig(activeContainerEntity.value)
+  await runContainerAction((id) => `/container_drop_scene ${id}`, keepOpen)
 }
 
 const handleContainerPutItems = async (itemIds: string[]) => {

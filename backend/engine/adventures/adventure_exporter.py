@@ -76,9 +76,14 @@ _OBJECT_ENTITY_KEYS = {
     "item_to_unlock",
     "rule_to_unlock",
     "switch_states",
+    "switch_state_labels",
     "switch_initial_state",
+    "switch_disabled_states",
+    "switch_status_text",
     "switch_transitions",
     "switch_outcomes",
+    "on_success_script",
+    "on_failure_script",
     "on_pickup_script",
     "on_pickup_text",
     "on_drop_script",
@@ -246,7 +251,13 @@ _FLAT_SWITCH_KEYS = (
 def _extract_item_switch_metadata(
     metadata: dict[str, Any], filtered: dict[str, Any], item_type: str
 ) -> None:
-    if item_type in {"SWITCH", "CONTAINER_SWITCH"}:
+    if item_type == "CONSTRUCTABLE":
+        for key in (*_FLAT_SWITCH_KEYS, "switch", "on_success_script", "on_failure_script"):
+            metadata.pop(key, None)
+        return
+    nested_switch = metadata.get("switch")
+    has_nested_states = isinstance(nested_switch, dict) and bool(nested_switch.get("states"))
+    if item_type in {"SWITCH", "CONTAINER_SWITCH"} or has_nested_states:
         switch_config = metadata.pop("switch", {})
         if not isinstance(switch_config, dict):
             switch_config = {}
@@ -273,12 +284,11 @@ def _extract_item_switch_metadata(
         filtered["on_failure_script"] = (
             switch_config.get("on_failure_script") or metadata.pop("on_failure_script", "") or ""
         )
+        for flat_key in _FLAT_SWITCH_KEYS:
+            metadata.pop(flat_key, None)
         return
     for flat_key in _FLAT_SWITCH_KEYS:
         metadata.pop(flat_key, None)
-    if isinstance(metadata.get("switch"), dict) and metadata["switch"]:
-        # The engine flips items of any type that carry a switch: export it as stored.
-        return
     for key in ("switch", "on_success_script", "on_failure_script"):
         metadata.pop(key, None)
 

@@ -17,6 +17,7 @@ import SheetCompanionPanel from './sheet/SheetCompanionPanel.vue'
 import SheetCompanionAbilities from './sheet/SheetCompanionAbilities.vue'
 import type { EquipmentSheet } from './sheet/types'
 import { isEquippable, isReadableItem } from './sheet/sheetItems'
+import { hasSwitchConfig } from '@/components/game/immersive/switchState'
 import { EQUIPMENT_SLOT_KEYS } from '@/utils/equipmentSlots'
 import { resolveSheetItemSlot } from './sheet/optimisticEquipment'
 import type { SheetTabId } from './sheet/types'
@@ -215,6 +216,10 @@ const handleInventoryClick = (item: any) => {
     const targetSlot = resolveItemSlot(item)
     stateChanged.value = true
     emit('equip', item.name, targetSlot)
+    return
+  }
+  if (hasSwitchConfig(item)) {
+    emit('flipSwitch', item)
     return
   }
   // Everything else is looked at, which also fires the item's on_interact triggers.

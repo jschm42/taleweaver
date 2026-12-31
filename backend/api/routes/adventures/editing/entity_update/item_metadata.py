@@ -294,18 +294,28 @@ def _merged_switch(metadata_json: dict[str, Any], payload: EntityUpdateRequest) 
 def update_switch(
     metadata_json: dict[str, Any],
     payload: EntityUpdateRequest,
-    active: bool,
-    was_switch: bool = False,
+    item_type: str,
 ) -> None:
-    """Edits the switch of a switch item.
+    """Edits switch states on any item type except ``CONSTRUCTABLE`` recipes.
 
-    Other item types may carry a ``switch`` block too (the engine flips them). The editor
-    cannot edit it there, so the switch fields its form sends along are ignored and the
-    block stays; only turning a switch into another type removes it.
+    - ``CONSTRUCTABLE``: always removes any switch block.
+    - ``SWITCH`` / ``CONTAINER_SWITCH``: validates and saves whenever any switch field is sent.
+    - Other item types: sending an empty ``switch_states`` clears the switch; sending a non-empty
+      ``switch_states`` validates and saves it; partial edits to other fields leave an existing
+      switch block untouched.
     """
-    if not active and was_switch:
+    normalized_type = str(item_type or "").strip().upper()
+    has_switch_field = any(given(payload, f) for f in _SWITCH_FIELDS)
+    if normalized_type == "CONSTRUCTABLE":
         _drop(metadata_json, ("switch", *_SWITCH_FIELDS))
-    elif active and any(given(payload, f) for f in _SWITCH_FIELDS):
+    elif normalized_type in {"SWITCH", "CONTAINER_SWITCH"}:
+        if has_switch_field:
+            metadata_json["switch"] = validated_switch(_merged_switch(metadata_json, payload))
+    elif given(payload, "switch_states") and not payload.switch_states:
+        _drop(metadata_json, ("switch", *_SWITCH_FIELDS))
+    elif given(payload, "switch_states") or (
+        isinstance(metadata_json.get("switch"), dict) and has_switch_field
+    ):
         metadata_json["switch"] = validated_switch(_merged_switch(metadata_json, payload))
     # Clean up flat switch keys that were previously written as pollution
     _drop(metadata_json, _SWITCH_FLAT_KEYS)

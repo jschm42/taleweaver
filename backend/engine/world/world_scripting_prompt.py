@@ -224,7 +224,7 @@ TW_API_REFERENCE = (
     "panel) | switch proxies from get() or tw.switch(id): id, state, switch_state, states, "
     "initial_state, flip(), toggle(), disabled_states, enable_state(*states), disable_state(*states), "
     "set_state_enabled(state, enabled), is_state_enabled(state), status_text (read/write), "
-    "set_status_text(text), clear_status_text(). All of this also works on CONTAINER_SWITCH items.\n"
+    "set_status_text(text), clear_status_text(). All of this also works on CONTAINER_SWITCH items and any non-CONSTRUCTABLE item with switch states.\n"
     "- tw.vars: get(key, default), set(key, value)  (persistent story flags)\n"
     "- tw.story: narrate(text), narrate_raw(text), direct(text, after=None, after_args=None)  (soft hint for the GM's next narration; after='fn' runs that init_script function once it is done), skip_narration() (no GM narration next pass, e.g. while audio plays), system_message(text), reject_action(reason)\n"
     "- tw.memories.add(description, scope='global'|'local', emotion='positive'|'negative'|'neutral', npc_id=None)\n"

@@ -16,6 +16,7 @@ import {
 import { DICE_PATTERN, readWeaponConfig, type WeaponConfig } from '@/utils/weaponConfig'
 import { AMOUNT_PATTERN } from '@/utils/specialAttacks'
 import type { TtsVoiceList } from '@/types'
+import { useItemSwitchForm } from '@/composables/editor/useItemSwitchForm'
 import { entityService } from '@/services/entityService'
 
 export type EntityFormProps = {
@@ -149,31 +150,10 @@ watch(
   { immediate: true },
 )
 watch(activeTab, (tab) => emit('update:tab', tab))
-const editingTransitionIndex = ref<number | null>(null)
-const showTransitionGuards = ref<boolean>(false)
-const showTransitionScripts = ref<boolean>(false)
 const showContainerGuard = ref<boolean>(false)
 const showContainerTriggers = ref<boolean>(false)
 const showConstructableGuard = ref<boolean>(false)
 const showConstructableTriggers = ref<boolean>(false)
-
-function hasActiveGuards(t: any): boolean {
-  if (!t || !t.gates) return false
-  return Boolean(
-    (t.gates.item && String(t.gates.item).trim()) ||
-    (t.gates.code && String(t.gates.code).trim()) ||
-    (t.gates.rule && String(t.gates.rule).trim()) ||
-    (t.gates.expression && String(t.gates.expression).trim())
-  )
-}
-
-function hasActiveScripts(t: any): boolean {
-  if (!t) return false
-  return Boolean(
-    (t.on_success_script && String(t.on_success_script).trim()) ||
-    (t.on_failure_script && String(t.on_failure_script).trim())
-  )
-}
 
 /** Working copy of the form: the fields of `initialForm` plus the per-type extras set below. */
 type LocalEntityForm = Omit<EntityFormProps['initialForm'], 'reveal_rule'> & {
@@ -243,170 +223,42 @@ const localForm = ref<LocalEntityForm>({
   on_failure_script: '',
   ...props.initialForm
 })
-const switchStates = ref<string[]>([])
-const switchStateLabels = ref<Record<string, string>>({})
-const switchDisabledStates = ref<string[]>([])
-const switchTransitions = ref<any[]>([])
+const currentItemType = computed(() => String(localForm.value.item_type || '').toUpperCase())
+const {
+  switchEnabled,
+  isDedicatedSwitch,
+  canHaveSwitch,
+  hasSwitchStates,
+  switchStates,
+  switchStateLabels,
+  switchDisabledStates,
+  switchTransitions,
+  editingTransitionIndex,
+  showTransitionGuards,
+  showTransitionScripts,
+  hasActiveGuards,
+  hasActiveScripts,
+  switchInvalid,
+  syncSwitchFromForm,
+  setSwitchEnabled,
+  addState,
+  removeState,
+  updateStateValue,
+  startAddTransition,
+  toggleEditTransition,
+  removeTransition,
+  buildSwitchPayload,
+} = useItemSwitchForm(localForm, currentItemType, () => ({
+  onSuccess: props.initialForm?.on_success_script || (props.context as any)?.on_success_script || '',
+  onFailure: props.initialForm?.on_failure_script || (props.context as any)?.on_failure_script || '',
+}))
 
 function syncFromForm() {
-  let states: string[] = []
-  try {
-    const parsed = JSON.parse(localForm.value.switch_states_json || '[]')
-    states = Array.isArray(parsed) ? parsed.map((s: any) => String(s).toUpperCase()) : []
-  } catch {
-    states = []
-  }
-  if (states.length === 0) {
-    states = ['OFF', 'ON']
-  }
-  switchStates.value = states
-  const labels = localForm.value.switch_state_labels || {}
-  switchStateLabels.value = Object.fromEntries(
-    Object.entries(labels).filter(([state, label]) => states.includes(state.toUpperCase()) && String(label).trim())
-  )
-  const rawDisabled = Array.isArray(localForm.value.switch_disabled_states)
-    ? localForm.value.switch_disabled_states
-    : []
-  switchDisabledStates.value = rawDisabled
-    .map((s: any) => String(s || '').trim().toUpperCase())
-    .filter((s: string) => s && states.includes(s))
-
-  const initial = String(localForm.value.switch_initial_state || '').trim().toUpperCase()
-  if (!initial || !states.includes(initial)) {
-    localForm.value.switch_initial_state = states[0] || ''
-  }
-
-  let transitions: any[]
-  try {
-    const parsed = JSON.parse(localForm.value.switch_transitions_json || '[]')
-    transitions = Array.isArray(parsed) ? parsed : []
-  } catch {
-    transitions = []
-  }
-  
-  switchTransitions.value = transitions.map((t: any) => ({
-    from: String(t.from || t.from_state || '').toUpperCase(),
-    to: String(t.to || t.to_state || '').toUpperCase(),
-    gates: {
-      item: t.gates?.item || t.required_item || '',
-      code: t.gates?.code || t.code || '',
-      rule: t.gates?.rule || t.required_rule || '',
-      expression: t.gates?.expression || t.gates?.condition || '',
-    },
-    fail_message: t.fail_message || '',
-    success_message: t.success_message || '',
-    on_success_script: t.on_success_script || '',
-    on_failure_script: t.on_failure_script || '',
-  }))
-
-  editingTransitionIndex.value = null
-  showTransitionGuards.value = false
-  showTransitionScripts.value = false
-
-  localForm.value.on_success_script = props.initialForm?.on_success_script || (props.context as any)?.on_success_script || ''
-  localForm.value.on_failure_script = props.initialForm?.on_failure_script || (props.context as any)?.on_failure_script || ''
+  syncSwitchFromForm()
 }
 
 // Initial sync
 syncFromForm()
-
-function addState() {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
-  let newName = 'STATE_A'
-  for (let i = 0; i < chars.length; i++) {
-    const candidate = `STATE_${chars[i]}`
-    if (!switchStates.value.includes(candidate)) {
-      newName = candidate
-      break
-    }
-  }
-  switchStates.value.push(newName)
-}
-
-function removeState(index: number) {
-  const removed = switchStates.value[index]
-  switchStates.value.splice(index, 1)
-  switchStateLabels.value = Object.fromEntries(
-    Object.entries(switchStateLabels.value).filter(([state]) => state !== removed)
-  )
-  switchDisabledStates.value = switchDisabledStates.value.filter(s => s !== removed)
-  
-  if (localForm.value.switch_initial_state === removed) {
-    localForm.value.switch_initial_state = switchStates.value[0] || ''
-  }
-  
-  switchTransitions.value = switchTransitions.value.filter(
-    t => t.from !== removed && t.to !== removed
-  )
-
-  if (editingTransitionIndex.value !== null && editingTransitionIndex.value >= switchTransitions.value.length) {
-    editingTransitionIndex.value = null
-  }
-}
-
-// State IDs are script keys: A-Z, 0-9, "_" and "-", at most 15 characters.
-function updateStateValue(index: number, val: string) {
-  const oldVal = switchStates.value[index]
-  const cleanVal = val.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 15)
-  switchStates.value[index] = cleanVal
-  if (oldVal in switchStateLabels.value) {
-    const { [oldVal]: label, ...rest } = switchStateLabels.value
-    switchStateLabels.value = cleanVal ? { ...rest, [cleanVal]: label } : rest
-  }
-  if (switchDisabledStates.value.includes(oldVal)) {
-    switchDisabledStates.value = switchDisabledStates.value
-      .map(s => (s === oldVal ? cleanVal : s))
-      .filter(Boolean)
-  }
-  
-  if (localForm.value.switch_initial_state === oldVal) {
-    localForm.value.switch_initial_state = cleanVal
-  }
-  
-  switchTransitions.value.forEach(t => {
-    if (t.from === oldVal) t.from = cleanVal
-    if (t.to === oldVal) t.to = cleanVal
-  })
-}
-
-function startAddTransition() {
-  switchTransitions.value.push({
-    from: '',
-    to: switchStates.value[0] || '',
-    gates: {
-      item: '',
-      code: '',
-      rule: '',
-      expression: '',
-    },
-    fail_message: '',
-    success_message: '',
-    on_success_script: '',
-    on_failure_script: '',
-  })
-  editingTransitionIndex.value = switchTransitions.value.length - 1
-  showTransitionGuards.value = false
-  showTransitionScripts.value = false
-}
-
-function toggleEditTransition(index: number) {
-  if (editingTransitionIndex.value === index) {
-    editingTransitionIndex.value = null
-  } else {
-    editingTransitionIndex.value = index
-    showTransitionGuards.value = false
-    showTransitionScripts.value = false
-  }
-}
-
-function removeTransition(index: number) {
-  switchTransitions.value.splice(index, 1)
-  if (editingTransitionIndex.value === index) {
-    editingTransitionIndex.value = null
-  } else if (editingTransitionIndex.value !== null && editingTransitionIndex.value > index) {
-    editingTransitionIndex.value--
-  }
-}
 
 const itemReferenceOptions = computed(() => {
   const source = props.referenceOptions || []
@@ -486,8 +338,6 @@ const entityImageUrl = computed(() => {
   return match?.imageUrl || null
 })
 
-const currentItemType = computed(() => String(localForm.value.item_type || '').toUpperCase())
-
 const entityIdPrefix = computed(() => {
   if (props.context?.type === 'scene') return EDITOR_ID_PREFIXES.SCENE
   if (props.context?.type === 'npc') return EDITOR_ID_PREFIXES.NPC
@@ -542,19 +392,10 @@ const isFormInvalid = computed(() => {
     : 0
   const resultsCount = (localForm.value.result_item_ids_input || []).filter(Boolean).length
   const combinationInvalid = currentItemType.value === 'CONSTRUCTABLE' && (ingredientsCount < 2 || resultsCount < 1)
-  const uniqueStates = new Set(switchStates.value.map(s => s.trim().toUpperCase()))
-  const switchInvalid = ['SWITCH', 'CONTAINER_SWITCH'].includes(currentItemType.value) && (
-    switchStates.value.length < 2 ||
-    uniqueStates.size !== switchStates.value.length ||
-    switchStates.value.some(s => !s.trim()) ||
-    !(localForm.value.switch_initial_state || '').trim() ||
-    !uniqueStates.has(String(localForm.value.switch_initial_state).trim().toUpperCase()) ||
-    switchTransitions.value.some(t => !t.to || !uniqueStates.has(t.to) || (t.from && !uniqueStates.has(t.from)))
-  )
   const minCap = Number(localForm.value.min_items || 0)
   const maxCap = Number(localForm.value.max_items || 0)
   const capacityInvalid = ['CONTAINER', 'CONTAINER_SWITCH'].includes(currentItemType.value) && minCap > 0 && maxCap > 0 && minCap > maxCap
-  return nameInvalid || descInvalid || personaInvalid || teaserInvalid || idInvalid || combinationInvalid || switchInvalid || capacityInvalid || weaponInvalid.value
+  return nameInvalid || descInvalid || personaInvalid || teaserInvalid || idInvalid || combinationInvalid || switchInvalid.value || capacityInvalid || weaponInvalid.value
 })
 
 const weaponInvalid = computed(() => {
@@ -701,12 +542,6 @@ watch(() => localForm.value.item_type, (newType) => {
   const type = String(newType || '').toUpperCase()
   if (type === 'SWITCH' || type === 'CONTAINER_SWITCH') {
     localForm.value.is_portable = false
-    if (switchStates.value.length === 0) {
-      switchStates.value = ['OFF', 'ON']
-    }
-    if (!localForm.value.switch_initial_state) {
-      localForm.value.switch_initial_state = switchStates.value[0] || 'OFF'
-    }
   } else if (type === 'WEARABLE') {
     localForm.value.is_portable = true
   } else if (props.isCreateEntityMode) {
@@ -745,8 +580,6 @@ function handleSave() {
 
   let parsedInventory: any[] = []
   let parsedWearableSlots: string[] = []
-  let parsedSwitchStates: string[] = []
-  let parsedSwitchTransitions: any[] = []
   let parsedEffects: Record<string, any> = {}
   let parsedIngredients: string[] = []
 
@@ -760,50 +593,6 @@ function handleSave() {
     parsedWearableSlots = Array.isArray(localForm.value.wearable_slots_input)
       ? localForm.value.wearable_slots_input
       : []
-
-    if (['SWITCH', 'CONTAINER_SWITCH'].includes(currentItemType.value)) {
-      parsedSwitchStates = switchStates.value
-        .map(s => s.trim().toUpperCase())
-        .filter(Boolean)
-
-      parsedSwitchTransitions = switchTransitions.value.map(t => {
-        const gates: Record<string, string> = {}
-        if (t.gates?.item) gates.item = t.gates.item.trim().toUpperCase()
-        if (t.gates?.code) gates.code = t.gates.code.trim()
-        if (t.gates?.rule) gates.rule = t.gates.rule.trim()
-        if (t.gates?.expression) {
-          gates.expression = t.gates.expression.trim()
-          gates.condition = t.gates.expression.trim()
-        }
-
-        const transition: Record<string, any> = {
-          to: t.to.trim().toUpperCase(),
-          gates,
-        }
-        if (t.from && String(t.from).trim()) {
-          transition.from = String(t.from).trim().toUpperCase()
-        }
-        if (t.fail_message?.trim()) {
-          transition.fail_message = t.fail_message.trim()
-        }
-        if (t.success_message?.trim()) {
-          transition.success_message = t.success_message.trim()
-        }
-        if (t.on_success_script?.trim()) {
-          transition.on_success_script = t.on_success_script.trim()
-        }
-        if (t.on_failure_script?.trim()) {
-          transition.on_failure_script = t.on_failure_script.trim()
-        }
-        return transition
-      })
-
-      let initial = String(localForm.value.switch_initial_state || '').trim().toUpperCase()
-      if (!parsedSwitchStates.includes(initial)) {
-        initial = parsedSwitchStates[0] || 'OFF'
-      }
-      localForm.value.switch_initial_state = initial
-    }
 
     parsedEffects = {
       hp: Number(localForm.value.effects_hp || 0),
@@ -832,17 +621,7 @@ function handleSave() {
     npc_type: String(localForm.value.npc_type || 'HUMANOID').trim().toUpperCase(),
     inventory: parsedInventory,
     wearable_slots: parsedWearableSlots,
-    switch_states: parsedSwitchStates,
-    switch_state_labels: Object.fromEntries(
-      Object.entries(switchStateLabels.value)
-        .filter(([state, label]) => parsedSwitchStates.includes(state) && label.trim())
-        .map(([state, label]) => [state, label.trim().slice(0, 20)])
-    ),
-    switch_disabled_states: switchDisabledStates.value.filter((state) => parsedSwitchStates.includes(state)),
-    switch_status_text: String(localForm.value.switch_status_text || '').trim().slice(0, 300),
-    switch_transitions: parsedSwitchTransitions,
-    on_success_script: String(localForm.value.on_success_script || '').trim(),
-    on_failure_script: String(localForm.value.on_failure_script || '').trim(),
+    ...buildSwitchPayload(),
     effects: parsedEffects,
     stat_modifier_strength: toModifier(localForm.value.stat_modifier_strength),
     stat_modifier_dexterity: toModifier(localForm.value.stat_modifier_dexterity),
@@ -1031,11 +810,16 @@ const textLogPreviewClass = computed(() => {
     hasActiveGuards,
     hasActiveScripts,
     localForm,
+    switchEnabled,
+    isDedicatedSwitch,
+    canHaveSwitch,
+    hasSwitchStates,
     switchStates,
     switchStateLabels,
     switchDisabledStates,
     switchTransitions,
     syncFromForm,
+    setSwitchEnabled,
     addState,
     removeState,
     updateStateValue,
