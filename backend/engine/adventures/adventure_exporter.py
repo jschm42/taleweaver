@@ -68,6 +68,7 @@ _OBJECT_ENTITY_KEYS = {
     "inventory",
     "metadata_json",
     "action_guards",
+    "tags",
     "hp_change",
     "stamina_change",
     "mana_change",
@@ -343,6 +344,17 @@ def _export_consumable_metadata(
             filtered[status_key] = val
 
 
+def _export_item_tags(filtered: dict[str, Any], metadata: dict[str, Any]) -> None:
+    from backend.engine.rules.item_tags import normalize_item_tags
+
+    raw_tags = metadata.pop("tags", None)
+    clean_tags = normalize_item_tags(raw_tags if raw_tags is not None else filtered.get("tags"))
+    if clean_tags:
+        filtered["tags"] = clean_tags
+    else:
+        filtered.pop("tags", None)
+
+
 def _normalize_exported_object_metadata(filtered: dict[str, Any]) -> None:
     if not isinstance(filtered.get("metadata_json"), dict):
         return
@@ -374,6 +386,7 @@ def _normalize_exported_object_metadata(filtered: dict[str, Any]) -> None:
     raw_guards = metadata.pop("action_guards", None)
     if item_type != "CONSTRUCTABLE" and raw_guards:
         filtered["action_guards"] = raw_guards
+    _export_item_tags(filtered, metadata)
 
     if item_type == "CONSTRUCTABLE":
         for recipe_key in ("result_item_ids", "kept_ingredients"):

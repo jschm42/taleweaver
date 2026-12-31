@@ -108,6 +108,7 @@ def _update_metadata(
     item_metadata.update_weapon(metadata_json, payload, item_type == "WEAPON")
     item_metadata.update_quest_item(metadata_json, payload)
     item_metadata.update_action_guards(metadata_json, payload, item_type)
+    item_metadata.update_item_tags(metadata_json, payload)
     store_authored_checks(metadata_json, {"checks": payload.checks})
     item.metadata_json = metadata_json
     flag_modified(item, "metadata_json")

@@ -96,6 +96,7 @@ export interface EntityEditData {
   switch_initial_state?: string | null
   switch_transitions?: any[] | null
   action_guards?: Record<string, { expression: string; fail_message?: string }> | null
+  tags?: string[] | null
   effects?: Record<string, any> | null
   stat_modifier_strength?: number | null
   stat_modifier_dexterity?: number | null

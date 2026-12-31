@@ -339,6 +339,18 @@ action_guard: unequip | tw.switches.get('IRON_HANDCUFFS') == 'UNLOCKED' | fail: 
 action_guard: drop | not tw.player.has_equipped('IRON_HANDCUFFS') | fail: Unlock and remove the handcuffs first.
 ```
 
+### Tagging items for scripts and filters
+
+Any item (including recipes) accepts up to 12 lower-case tags (spaces become hyphens). Tags are never sent to the Game Master by default, so they add no token cost.
+
+```text
+[Item: STALE_LOAF] Stale Bread Loaf
+type: CONSUMABLE
+in: CELL
+tags: food, stale bread
+heal: 5
+```
+
 ### A hidden item revealed by searching
 
 ```text

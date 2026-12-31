@@ -54,6 +54,7 @@ from backend.engine.rules.action_guards import (
 )
 from backend.engine.rules.exit_access import normalize_access
 from backend.engine.rules.fast_travel import normalize_unlock_mode
+from backend.engine.rules.item_tags import ITEM_TAGS_KEY, store_item_tags
 from backend.engine.rules.npc_memory import store_memory_slots
 from backend.engine.rules.npc_routines import ROUTINE_KEY, STAY_KEY, store_routine_fields
 from backend.engine.rules.travel_time import normalize_travel_label, normalize_travel_minutes
@@ -350,6 +351,8 @@ def _patch_object_fields(ent: WorldEntity, updates: dict[str, Any]) -> None:
                 metadata_json[ACTION_GUARDS_KEY] = guards
             else:
                 metadata_json.pop(ACTION_GUARDS_KEY, None)
+    if ITEM_TAGS_KEY in updates:
+        store_item_tags(metadata_json, updates[ITEM_TAGS_KEY])
     store_authored_checks(metadata_json, {"checks": updates.get("checks")})
     ent.metadata_json = metadata_json
     flag_modified(ent, "metadata_json")

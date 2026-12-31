@@ -27,6 +27,7 @@ from backend.engine.rules.action_guards import (
     normalize_action_guards,
 )
 from backend.engine.rules.crafting_recipes import KEPT_FIELD, RESULT_FIELD, normalize_ids
+from backend.engine.rules.item_tags import ITEM_TAGS_KEY, store_item_tags
 from backend.engine.rules.status_effects import (
     CONSUMABLE_SCRIPT_FIELDS,
     CONSUMABLE_STATUS_FIELDS,
@@ -438,3 +439,10 @@ def update_action_guards(
         metadata_json[ACTION_GUARDS_KEY] = guards
         return
     metadata_json.pop(ACTION_GUARDS_KEY, None)
+
+
+def update_item_tags(metadata_json: dict[str, Any], payload: EntityUpdateRequest) -> None:
+    """Normalizes and stores item tags (empty list clears the key)."""
+    if not given(payload, ITEM_TAGS_KEY):
+        return
+    store_item_tags(metadata_json, payload.tags)

@@ -44,6 +44,8 @@ class EntityUpdateRequest(BaseModel):
     quest_item: Optional[bool] = None
     # Items: optional pre-action condition guards {action: {expression, fail_message}}.
     action_guards: Optional[dict[str, dict[str, Any]]] = None
+    # Items: optional lower-case labels for scripts, editor filters, and shops.
+    tags: Optional[list[str]] = None
     # Exits: the target scene is known from the start.
     revealed: Optional[bool] = None
     # Exits: False makes it a solo passage (the companion stays behind).
@@ -291,6 +293,7 @@ class EntityCreateRequest(BaseModel):
     on_consume_script: Optional[str] = None
     on_consume_text: Optional[str] = None
     action_guards: Optional[dict[str, dict[str, Any]]] = None
+    tags: Optional[list[str]] = None
 
 
 class QuestCreateRequest(BaseModel):

@@ -53,6 +53,7 @@ from backend.engine.blueprint.converters import (
     weapon_effects,
 )
 from backend.engine.blueprint.field_spec_base import FieldSpec
+from backend.engine.blueprint.hero_converters import hero_tags
 from backend.engine.blueprint.hero_field_specs import (
     HERO_KEYS,
     HERO_PROFILE_KEYS,
@@ -487,6 +488,7 @@ ITEM_KEYS: dict[str, FieldSpec] = {
     "transition": FieldSpec("switch_transitions", switch_transition, "transition", repeat=True),
     "outcome": FieldSpec("switch_outcomes", switch_outcome, "outcome", repeat=True),
     "action_guard": FieldSpec("action_guards", action_guard, "action_guard", repeat=True),
+    "tags": FieldSpec("tags", hero_tags),
 }
 for _key, _target in (
     ("on_pickup", "on_pickup"),

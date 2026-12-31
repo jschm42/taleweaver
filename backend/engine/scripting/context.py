@@ -25,6 +25,7 @@ from backend.engine.scripting.gm_directions import clean_direction, queue_direct
 from backend.engine.scripting.image_proxy import ImageGenerator, ImageProxy
 from backend.engine.scripting.item_ops import ItemMover
 from backend.engine.scripting.item_proxies import ItemHolderMixin, ItemManagerMixin, ItemOpsMixin
+from backend.engine.scripting.item_tags_proxy import ItemTagLookupMixin, ItemTagsMixin
 from backend.engine.scripting.item_transfer import inventory_entry, take_from_inventory
 from backend.engine.scripting.llm_proxy import JsonProxy, LlmAsker, LlmProxy
 from backend.engine.scripting.npc_attitude_proxy import NPCAttitudeManagerMixin, NPCAttitudeMixin
@@ -886,7 +887,7 @@ class NPCProxy(
             self.kill()
 
 
-class ObjectProxy(EntityProxy, ItemOpsMixin, ItemHolderMixin):
+class ObjectProxy(EntityProxy, ItemOpsMixin, ItemHolderMixin, ItemTagsMixin):
     """Safe proxy for world objects, switches, and containers."""
 
     @property
@@ -1273,7 +1274,7 @@ class NPCManagerProxy(
     mover: Optional[ItemMover] = None
 
 
-class ObjectManagerProxy(ItemManagerMixin, EntityManagerProxy):
+class ObjectManagerProxy(ItemManagerMixin, ItemTagLookupMixin, EntityManagerProxy):
     """``tw.objects`` / ``tw.items``: entity access plus clone, destroy and item transfers."""
 
 

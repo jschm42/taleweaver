@@ -233,6 +233,7 @@ sources = [
     "backend/api/routes/adventures/session_items.py",
     "backend/api/routes/adventures/unlock_service.py",
     "backend/engine/rules/item_logic.py",
+    "backend/engine/rules/item_tags.py",
     "backend/engine/rules/action_guards.py",
     "backend/engine/rules/crafting_recipes.py",
     "backend/engine/rules/quest_items.py",
