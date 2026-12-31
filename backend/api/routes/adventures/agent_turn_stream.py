@@ -32,6 +32,7 @@ from backend.engine.agent.agent_memory import apply_memory_updates
 from backend.engine.agent.agent_settings import build_agent_snapshot
 from backend.engine.agent.agent_travel import next_travel_step
 from backend.engine.scripting.dialog import pending_dialog
+from backend.engine.scripting.dialog_line import choice_text
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.turn.turn_manager import GameTurnManager
 from backend.engine.turn.turn_transaction import reload_after_wait
@@ -225,7 +226,8 @@ async def _agent_dialog_events(
     """Answers an open choice dialog instead of playing a free-text turn."""
     thoughts, option = await decide_dialog_option(manager, dialog)
     yield _sse("thought", {"content": thoughts})
-    yield _sse("player_action", {"content": f"{CHOICE_MESSAGE_PREFIX} {option['label']}"})
+    answer = choice_text(dialog, option["label"])
+    yield _sse("player_action", {"content": f"{CHOICE_MESSAGE_PREFIX} {answer}"})
     AgentService.reset_failures(manager.state)
     try:
         result = await DialogChoiceResolver(manager).resolve(dialog["id"], option["index"], None)

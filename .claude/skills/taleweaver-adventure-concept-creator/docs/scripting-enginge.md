@@ -931,7 +931,7 @@ Shows the player a multiple-choice dialog for NPC conversations, riddles and dil
 
 **How it works.** Scripts run to completion inside one request, so `choose()` does not wait for the answer. It stores a *pending dialog* in the session state (`entity_states["__pending_dialog__"]`) and the client shows a choice panel at the end of the story feed that cannot be dismissed. Free-text input is rejected (HTTP 409) until the player answers. The answer goes to `POST /adventures/{game_id}/dialog/choice`, which:
 
-1. writes the speaker's line (if there is a `speaker`) as `Speaker: "prompt"` and the choice as `[Choice] <label>` to the chat (so the GM keeps continuity),
+1. writes the speaker's line (if there is a `speaker`) as `Speaker: "prompt"` and the choice as `[Choice] "<label>"` (without a speaker: `[Choice] <label>`) to the chat (so the GM keeps continuity),
 2. calls `<on_choice>(index)` with the **position of the chosen option in `options`**, plus a `dialog_choice` dict (`index`, `label`, `dialog_id`) in scope,
 3. applies the handler's changeset (variables, items, HP, game over, sequence advance, …), completes sidequests, awards and sequences whose hard rules now hold, checks the win/loss guards and runs the post-turn checks (special unlocks, NPC attacks),
 4. optionally narrates the outcome (`narrate=True`).
@@ -961,7 +961,7 @@ RPG-style conversations as a tree of nodes. The NPC says a node's `npc_text`; ea
 
 **How it works.** The whole tree is stored with the pending dialog, and the client shows one node at a time like a `tw.dialog.choose` with a speaker: the `npc_text` as the NPC's speech panel, the responses below it (the player cannot type until the conversation is over). Each answer goes to `POST /adventures/{game_id}/dialog/choice`, which:
 
-1. writes the NPC's line to the story feed as `Speaker: "npc_text"` and the answer as `[Choice] <text>`,
+1. writes the NPC's line to the story feed as `Speaker: "npc_text"` and the answer as `[Choice] "<text>"`,
 2. runs the response's `script`, then `on_action(action)`; both get `dialog_choice` (`index`, `label`, `node`, `action`, `dialog_id`) and `dialog_path` in scope,
 3. shows `next_node` with the responses whose `condition` holds,
 4. ends the conversation when `next_node` is `None` or the next node has no visible response, and then calls `on_end(path)`.

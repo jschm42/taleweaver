@@ -127,7 +127,7 @@ async def test_tree_walk_runs_scripts_hides_once_and_calls_on_end():
         assert _vars(manager)["asked_mine"] is True
         assert _vars(manager)["goran_path"] == ["root:1", "root:2"]
         rows = (await db.execute(select(ChatMessage.content))).scalars().all()
-        assert "[Choice] Rumours about the mine?" in rows
+        assert '[Choice] "Rumours about the mine?"' in rows
 
 
 @pytest.mark.asyncio

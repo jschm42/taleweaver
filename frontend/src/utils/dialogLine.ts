@@ -39,6 +39,13 @@ export function choiceSpeech(label: string): string {
     .trim()
 }
 
+/** What the protagonist said, for a saved answer to a speaker (`[Choice] "..."`); else null. */
+export function spokenChoice(content: string): string | null {
+  const text = content.trim()
+  if (!text.startsWith(`${CHOICE_PREFIX} "`)) return null
+  return choiceSpeech(text.slice(CHOICE_PREFIX.length)) || null
+}
+
 /**
  * The option the Play-Agent just picked for a speaker's line: the newest message is its choice,
  * right behind the line it answers. Saved messages (with an id) are history, not a new choice.

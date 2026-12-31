@@ -7,6 +7,7 @@ import { extractCodePlaceholders } from '@/utils/codeMarkup'
 import { extractStoryImages, STORY_IMAGE_ATTRS, STORY_IMAGE_TAGS } from '@/utils/storyImages'
 import { attachCueToSpeech } from './comicTagOnlyLines'
 import { uniqueShortNameMatch } from '@/utils/speakerNames'
+import { spokenChoice } from '@/utils/dialogLine'
 import { canBeSpeakerName } from '@/utils/speakerLabel'
 
 export type { ComicExchange, ComicTurn, DialogueSegment } from './comicPages'
@@ -102,6 +103,9 @@ export function parseUserMessage(
 } {
   if (!msg || !msg.content) return { isDialogue: false, speechText: '' }
   const raw = msg.content.trim()
+
+  const choice = spokenChoice(raw)
+  if (choice) return { isDialogue: true, speechText: choice }
 
   if (raw.toLowerCase().startsWith('/say to ')) {
     const after = raw.slice(8).trim()

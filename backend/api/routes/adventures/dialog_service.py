@@ -25,7 +25,7 @@ from backend.engine.scripting.dialog import (
     find_option,
     pending_dialog,
 )
-from backend.engine.scripting.dialog_line import dialog_line
+from backend.engine.scripting.dialog_line import choice_text, dialog_line
 from backend.engine.scripting.dialog_tree import is_tree
 from backend.engine.scripting.gm_directions import pending_gm_directions, take_gm_directions
 from backend.engine.scripting.runner import SCRIPT_ERROR_PREFIX
@@ -92,7 +92,8 @@ class DialogChoiceResolver:
         self._clear_dialog()
         tree_step = DialogTreeStep(self.manager) if is_tree(dialog) else None
         npc_line = await self._save_speaker_line(dialog)
-        await self.manager._save_chat_message("user", f"{CHOICE_MESSAGE_PREFIX} {option['label']}")
+        answer = choice_text(dialog, option["label"])
+        await self.manager._save_chat_message("user", f"{CHOICE_MESSAGE_PREFIX} {answer}")
         if tree_step:
             messages, ended = await tree_step.run(dialog, option)
         else:
