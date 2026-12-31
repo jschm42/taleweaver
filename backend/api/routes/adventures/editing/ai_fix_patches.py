@@ -44,6 +44,7 @@ from backend.api.routes.adventures.editing.entity_update.protagonist import (
 from backend.api.routes.adventures.editing.section_crud import patched_section_id
 from backend.engine.attitudes.core import store_attitude
 from backend.engine.audio.audio_library import track_id_or_none
+from backend.engine.checks.authored import normalize_checks, store_authored_checks
 from backend.engine.conversations.npc_fields import CONVERSATION_FIELDS, store_conversation_fields
 from backend.engine.rules.exit_access import normalize_access
 from backend.engine.rules.fast_travel import normalize_unlock_mode
@@ -200,13 +201,14 @@ _TRAVEL_NORMALIZERS = {
     "travel_minutes": normalize_travel_minutes,
     "travel_label": normalize_travel_label,
     "access": normalize_access,
+    "checks": normalize_checks,
     "is_fast_travel_point": lambda value: value is True,
     "fast_travel_unlock": normalize_unlock_mode,
 }
 
 
 def _patch_travel_fields(row: Any, updates: dict[str, Any]) -> None:
-    """Travel time and opening hours of an exit, fast travel point of a scene (normalized)."""
+    """Travel time, opening hours and dice checks of an exit or scene (normalized)."""
     for key, normalize in _TRAVEL_NORMALIZERS.items():
         if key in updates and hasattr(row, key):
             setattr(row, key, normalize(updates[key]))
@@ -264,12 +266,13 @@ def _patch_npc_fields(ent: WorldEntity, updates: dict[str, Any]) -> None:
     if "notes" in updates:
         ent.notes = str(updates["notes"]).strip() or None
     set_metadata(ent, NPC_SCRIPT_FIELDS, updates)
-    if "memory_slots" in updates or "attitude" in updates:
+    if updates.keys() & {"memory_slots", "attitude", "checks", "red_lines"}:
         metadata_json = dict(ent.metadata_json or {})
         store_memory_slots(
             metadata_json, updates.get("memory_slots", metadata_json.get("memory_slots"))
         )
         store_attitude(metadata_json, updates.get("attitude", metadata_json.get("attitude")))
+        store_authored_checks(metadata_json, updates)
         ent.metadata_json = metadata_json
         flag_modified(ent, "metadata_json")
     if any(key in updates for key in CONVERSATION_FIELDS):
@@ -327,6 +330,7 @@ def _patch_object_fields(ent: WorldEntity, updates: dict[str, Any]) -> None:
             metadata_json["quest_item"] = True
         else:
             metadata_json.pop("quest_item", None)
+    store_authored_checks(metadata_json, {"checks": updates.get("checks")})
     ent.metadata_json = metadata_json
     flag_modified(ent, "metadata_json")
     set_metadata(ent, OBJECT_SCRIPT_FIELDS, updates)

@@ -20,6 +20,7 @@ from backend.api.routes.adventures.editing.entity_update.item_holders import (
 )
 from backend.api.routes.adventures.editing.schemas import ITEM_STAT_MODIFIERS, EntityUpdateRequest
 from backend.engine.characters.roster_items import remove_roster_item
+from backend.engine.checks.authored import store_authored_checks
 from backend.engine.rules.crafting_recipes import is_recipe, recipe_results
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.world_entity import WorldEntity
@@ -108,6 +109,7 @@ def _update_metadata(
     item_metadata.update_consumable(metadata_json, payload, item_type == "CONSUMABLE")
     item_metadata.update_weapon(metadata_json, payload, item_type == "WEAPON")
     item_metadata.update_quest_item(metadata_json, payload)
+    store_authored_checks(metadata_json, {"checks": payload.checks})
     item.metadata_json = metadata_json
     flag_modified(item, "metadata_json")
 

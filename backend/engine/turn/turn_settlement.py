@@ -17,6 +17,7 @@ from backend.engine.interaction.handover_flow import apply_item_handovers, hando
 from backend.engine.interaction.interaction_targets import interacted_entity_ids
 from backend.engine.rules.rule_engine import GameOverError
 from backend.engine.turn.attitude_flow import settle_reactions
+from backend.engine.turn.authored_check_flow import run_check_scripts
 from backend.engine.turn.interaction_hooks import fire_interact_triggers
 from backend.engine.turn.npc_routine_flow import prepare_routines
 from backend.engine.turn.open_turn import mark_applying
@@ -116,6 +117,9 @@ async def settle_logic_pass(
     """Streams the messages of all reactions; ``routine_notes`` receives narration reminders."""
     # From here on scripts run: a retry of this turn must not run them again.
     mark_applying(manager.state)
+    # The author's reaction to a check of this message, before anything reads its outcome.
+    for message in await run_check_scripts(manager, game_event):
+        yield message
     # Item handovers Pass 1 reported (given_items): move the items, fire receive triggers.
     # Before the interaction triggers: the handover is the interaction with the recipient,
     # so its receive trigger (e.g. a choice dialog) is not pre-empted by on_interact.

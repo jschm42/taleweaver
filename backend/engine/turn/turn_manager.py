@@ -13,6 +13,8 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
+from backend.engine.checks.authored import PlacedCheck
+from backend.engine.checks.core import CheckOutcome
 from backend.engine.attitudes.core import ATTITUDES_KEY, apply_attitude_ops
 from backend.engine.sessions.scene_images import load_scene_image_picker
 from backend.engine.cutscenes.snapshot import cutscene_snapshot
@@ -417,6 +419,9 @@ class GameTurnManager:
         self._llm_context_builder = TurnLlmContextBuilder(self)
         self.combat = TurnCombatManager(self)
         self.pending_npc_attacks: list[str] = []
+        # Authored checks open to the player, and the one this message rolled (authored_check_flow).
+        self.open_checks: list[PlacedCheck] = []
+        self.rolled_check: tuple[PlacedCheck, CheckOutcome] | None = None
         self.pending_dynamic_visuals: list[PendingDynamicVisuals] = []
         self.guardrails = TurnGuardrailsManager(self)
         self.interactions = TurnInteractionsManager(self)

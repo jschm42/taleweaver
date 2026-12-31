@@ -1,6 +1,6 @@
 # Dice checks and NPC reactions (rpg mode)
 
-Status: W1 to W3 are built. W4 and W5 are planned (see [ROADMAP.md](../../ROADMAP.md), Phase W).
+Status: W1 to W4 are built. W5 is planned (see [ROADMAP.md](../../ROADMAP.md), Phase W).
 
 The dice decide in three places: risky free-text actions, risky answers in choice dialogs, and how an NPC reacts. The engine rolls and enforces the result. The language model only recognises that a roll is needed and narrates what came out of it.
 
@@ -93,10 +93,28 @@ The result is a one-time direction for the narrator. It never starts a fight; an
 
 **Scripts:** `tw.npcs.get("BROM").attitude`, `.attitude_label`, `.change_attitude(-1, reason="...")`, `.react(modifier=0, reason="...")`, recorded in `ScriptChangeset.attitude_ops` and replayed with `apply_attitude_ops`.
 
-## 5. Conversation goals and checks on places (W4, planned)
+## 5. Conversation goals and checks on places (`backend/engine/checks/authored.py`)
 
-An NPC can have goals ("reveals the secret passage") with a description, level, condition and an outcome per grade. Pass 1 only reports which goal the player pursues. The secret text enters the prompt after a success only. Red lines are things the NPC never does; no roll helps. Scenes, objects and exits can carry the same checks; an author's check wins over the level Pass 1 chose.
+An author can place checks on a character, object, scene or exit. On a character they are conversation goals: what the player may talk it into. All use one shape, up to 8 per owner:
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `attempt` | Name and what the player tries ("Get Brom to talk about the passage"). |
+| `stat`, `difficulty`, `bonuses` | As in section 3. Without a stat: charisma. |
+| `guard_expression` | The check only exists while it is true. |
+| `secret` | What a success reveals. No prompt holds it before. |
+| `outcomes` | One stage direction per grade (`critical`, `success`, `narrow`, `failure`, `fumble`). |
+| `on_success_script`, `on_failure_script` | Inline scripts with `check` (the result, e.g. `check["grade"]`) in scope. |
+| `retry` | May be repeated although nothing changed. |
+
+Stored in `metadata_json["checks"]` of an entity and in the columns `WorldScene.checks` / `WorldExit.checks`. `metadata_json["red_lines"]` of a character lists what it never does; both passes see it and there is no roll.
+
+**In a turn** (`backend/engine/turn/authored_check_flow.py`): the CURRENT STATE of Pass 1 lists the open checks of the scene, its exits, the visible characters and objects and the carried items as `OWNER.ID: attempt` (an exit is `FROM_TO_TARGET`), without level or secret. Pass 1 only answers with `check_id`; attribute, level and bonuses are the author's. A check aimed at a character also counts its attitude. The scripts run first in the settlement phase, so a script may open a lock; the die itself never does. A success is kept in `__checks__["solved"]`: the check is not offered again and its secret stays known while the owner is present. A repeated failure without a new situation runs nothing.
+
+Rule mode rpg only. With the module `checks` off, authored checks still roll, those the Game Master comes up with do not.
+
+**Authoring:** AI fix and change sets (`checks`, `red_lines`), the blueprint keys `check` and `red_line`, the World-Builder schema, `.adv` import and export. Scripts and conditions are syntax-checked. The editor form follows with W5.
 
 ## 6. Tools (W5, planned)
 
-Editor (conversation goals on the NPC page, a check list on scene, object and exit, with the preselected hero's chance), validator warnings (main path behind a one-time check, failure without a consequence, checks outside rpg mode), World-Builder and blueprint support with the rule to use dice sparingly.
+Editor (conversation goals on the NPC page, a check list on scene, object and exit, with the preselected hero's chance), validator warnings (main path behind a one-time check, failure without a consequence, checks outside rpg mode), the same chances for the Play-Agent.

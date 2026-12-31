@@ -44,6 +44,7 @@ from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.memory_manager import MemoryManager
 from backend.engine.sessions.session_day_phase import session_day_phase
 from backend.engine.time.adapter import gm_time_scale_note
+from backend.engine.turn.authored_check_flow import authored_check_blocks
 from backend.engine.turn.gm_context import build_gm_static_context
 from backend.engine.turn.npc_routine_flow import follows_routine
 from backend.engine.turn.turn_context_helpers import (
@@ -406,11 +407,19 @@ class TurnLlmContextBuilder:
         active_sequence = AdventureLogic.resolve_active_sequence(adventure, self.manager.state)
         if not has_open_soft_rules(active_sequence, self.manager.state.entity_states):
             pass1_disabled.add("triggered_soft_rule_ids")
-        pass1_model = mechanics_intent_for(frozenset(pass1_disabled))
         disabled = disabled_feature_ids(adventure, flags)
         mechanics_state_block, narration_state_block = self._build_state_blocks(
             world, visible, hidden, global_unlock_rules_prompt_block, user_msg, npc_memory_on
         )
+        authored = await authored_check_blocks(
+            self.manager, world.current_scene, world.exits, visible, world.all_entities
+        )
+        mechanics_state_block += authored[0]
+        narration_state_block += authored[1]
+        if self.manager.open_checks:
+            # Checks an author wrote always roll, also with the module switched off.
+            pass1_disabled.discard("requested_skill_checks")
+        pass1_model = mechanics_intent_for(frozenset(pass1_disabled))
         narration_static_prompt = static_prompt
         if language:
             logger.info(

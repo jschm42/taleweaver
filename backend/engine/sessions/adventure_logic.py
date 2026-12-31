@@ -7,6 +7,7 @@ from sqlalchemy.orm import selectinload
 
 from backend.engine.attitudes.core import mark_attitudes
 from backend.engine.audio.voice_casting import PROTAGONIST_VOICE_KEY, cast_adventure_voices
+from backend.engine.checks.authored import CHECKS_FIELD, RED_LINES_FIELD
 from backend.engine.interaction.map_engine import MapEngine
 from backend.engine.party.party_view import mark_active_companion, mark_recruitable_npcs
 from backend.engine.rules.container_contents import contained_item_ids
@@ -56,6 +57,16 @@ def _listed_in_discoveries(ent: dict[str, Any]) -> bool:
     if isinstance(listed, bool):
         return listed
     return str(ent.get("item_type") or "").upper() != "SWITCH"
+
+
+def _client_entity(*args: Any) -> dict[str, Any]:
+    """The merged entity without the author's dice checks: they hold secrets."""
+    entity = _merge_session_entity(*args)
+    metadata = entity.get("metadata_json")
+    if isinstance(metadata, dict):
+        hidden = (CHECKS_FIELD, RED_LINES_FIELD)
+        entity["metadata_json"] = {k: v for k, v in metadata.items() if k not in hidden}
+    return entity
 
 
 def _merge_session_entity(
@@ -379,7 +390,7 @@ class AdventureLogic:
             str(k).strip().upper(): v for k, v in overrides.items() if isinstance(v, dict)
         }
         merged_entities = [
-            _merge_session_entity(
+            _client_entity(
                 {c.name: getattr(e, c.name) for c in e.__table__.columns}, overrides, normalized
             )
             for e in ent_res.scalars().all()

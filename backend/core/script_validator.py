@@ -13,6 +13,7 @@ from typing import Any, Optional
 
 from backend.core.dialog_validator import check_dialog_handlers
 from backend.core.helpers_validator import check_helper_blocks, helper_blocks
+from backend.engine.checks.authored import normalize_checks
 from backend.engine.scripting.sandbox import SafeAstInterpreter
 from backend.schemas.validation import ValidationFinding
 
@@ -409,6 +410,33 @@ def _check_conversation_topics(entities: list[dict[str, Any]]) -> list[Validatio
     return findings
 
 
+def _check_authored_checks(owners: list[tuple[str, Any]]) -> list[ValidationFinding]:
+    """Scripts and conditions of the dice checks on scenes, exits, NPCs and objects."""
+    findings: list[ValidationFinding] = []
+    for loc, owner in owners:
+        meta = owner.get("metadata_json")
+        raw = owner.get("checks") or (meta.get("checks") if isinstance(meta, dict) else None)
+        for check in normalize_checks(raw) or []:
+            extra = {"check_id": check["id"]}
+            for field in ("on_success_script", "on_failure_script"):
+                findings.extend(_validate_script_code(check[field], f"check {field}", loc, extra))
+            guards = [check["guard_expression"], *(b.get("if") for b in check["bonuses"])]
+            for guard in guards:
+                findings.extend(_validate_guard_expression(guard, "check condition", loc, extra))
+    return findings
+
+
+def _check_owners(scenes: Any, exits: Any, entities: Any) -> list[tuple[str, Any]]:
+    """Everything that can carry dice checks, with its finding location."""
+    kinds = (("scene", scenes), ("exit", exits), ("entity", entities))
+    return [
+        (f"{kind}:{owner.get('id') or owner.get('from_scene_id')}", owner)
+        for kind, rows in kinds
+        for owner in rows
+        if isinstance(owner, dict)
+    ]
+
+
 def _check_characters(adventure: dict[str, Any], protagonist: Any) -> list[ValidationFinding]:
     """The trigger scripts of every character (an older payload: its protagonist)."""
     from backend.core.world_validation.heroes import payload_characters
@@ -612,6 +640,7 @@ def check_scripts_and_guards(
     findings.extend(_check_exits(exs))
     findings.extend(_check_entities(ents))
     findings.extend(_check_conversation_topics(ents))
+    findings.extend(_check_authored_checks(_check_owners(scs, exs, ents)))
     findings.extend(_check_characters(adv, protagonist))
     findings.extend(_check_sequences(sequences))
     findings.extend(_check_quests(quests))

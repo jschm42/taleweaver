@@ -70,7 +70,7 @@ cluster_consistency: yes
 
 ### `[Exit: FROM -> TO] label`
 Use `->` for an exit (the AI decides the direction rules) or `<->` to force a two-way passage.
-`via`/`label`, `locked`, `revealed` (yes = the target scene is known from the start), `lock` (description), `code`, `key_item`, `rule` (soft narrative condition), `guard` (expression), `bidirectional`, `one_way`, `companions` (no = solo passage, the companion stays behind; `solo: yes` is the same), `travel` (travel time of a long way, e.g. `8h`, `2h 30m`, `1d`; alias `travel_time`), `travel_label` (description of the journey, e.g. `two days by ship`), `open_hours`, `open_days`, `open_with`, `closed_text` ([opening hours](#opening-hours)), `on_unlock`, `on_unlock_fail`, `on_open`, `on_use` (+ `_text` variants).
+`via`/`label`, `locked`, `revealed` (yes = the target scene is known from the start), `lock` (description), `code`, `key_item`, `rule` (soft narrative condition), `guard` (expression), `bidirectional`, `one_way`, `companions` (no = solo passage, the companion stays behind; `solo: yes` is the same), `travel` (travel time of a long way, e.g. `8h`, `2h 30m`, `1d`; alias `travel_time`), `travel_label` (description of the journey, e.g. `two days by ship`), `open_hours`, `open_days`, `open_with`, `closed_text` ([opening hours](#opening-hours)), `check` ([dice checks](#dice-checks)), `on_unlock`, `on_unlock_fail`, `on_open`, `on_use` (+ `_text` variants).
 Setting `code`, `key_item`, `rule` or `guard` implies `locked: yes`.
 
 #### Opening hours
@@ -131,7 +131,7 @@ Every exit has a label. Give it in the tag (`[Exit: HALL <-> CRYPT] a heavy oak 
 Write the label as the passage itself, not as the way: `an old rusty gate`, `a narrow spiral staircase`, not `Way to the Combat Lab` or `Back to the hall`. A two-way exit shows the same label in both scenes, and the game already adds the target. The World-Builder AI follows the same rule for the labels it writes.
 
 ### `[NPC: ID] Name`
-`in` (scene ID, or the zone ID of a dynamic exit, see [NPCs and items placed in a dynamic zone](#exit-from---to-label)), `depth` (only with `in: ZONE_ID`: room depth `1`–`10` or `max`), `position`, `type` (`HUMANOID`, `BEING`, `ANIMAL`, `MONSTER` — `HUMANOID` and `BEING` speak intelligible full sentences in narration and can deliver dynamic transition quotes; `ANIMAL` and `MONSTER` use non-verbal sounds and gestures only), `goal`, `character`, `appearance`, `notes`, `hp`, `mana`, `stamina`, `str`/`dex`/`int`/`wis`/`cha` (or the full stat names, 1-30, default 10), `ac` (armor class, default 10), `main_attack` (see below), `moves` (yes/no), `allowed_scenes`, `attackable`, `killable`, `hidden`, `reveal_guard` (Python condition; the hidden NPC appears once it is True, see [Hidden entities](#hidden-entities-and-reveal)), `inventory`, `weapon`, `armor` (both **deprecated**, see below), `attack` (`passive` / `on_sight`), `attack_when_holding` (item), `attack_after_scene`, `attack_after_defeat`, `attack_guard`, `special_chance`, `group` (combat group), `assist` (`group` / `anyone` / `never`), `companion` (yes = can travel with the protagonist), `in_party` (yes = in the party from the start), `tactics` (`balanced` / `offensive` / `defensive` / `support`), `banter` (`normal` / `quiet` / `chatty`), `downed_recovery` (share of max HP after being downed, e.g. `0.25` or `25`), `memory` (NPC memory slots 1-8, see [NPC memory](#npc-memory)), `attitude` (`hostile` / `wary` / `neutral` / `friendly` / `devoted`, see [NPC attitude](#npc-attitude)), `relation` (repeatable, `ID = kind | note`), `chatty` (no = stays out of NPC chatter), `topic` (repeatable conversation topic, see [NPC conversations](#npc-conversations)), `on_defeat`, `on_meet` (player enters the NPC's scene), `on_interact`, `on_receive_item` (the player gave the NPC items; `received_items` / `received_item_ids` in scope) (+ `_text` variants).
+`in` (scene ID, or the zone ID of a dynamic exit, see [NPCs and items placed in a dynamic zone](#exit-from---to-label)), `depth` (only with `in: ZONE_ID`: room depth `1`–`10` or `max`), `position`, `type` (`HUMANOID`, `BEING`, `ANIMAL`, `MONSTER` — `HUMANOID` and `BEING` speak intelligible full sentences in narration and can deliver dynamic transition quotes; `ANIMAL` and `MONSTER` use non-verbal sounds and gestures only), `goal`, `character`, `appearance`, `notes`, `hp`, `mana`, `stamina`, `str`/`dex`/`int`/`wis`/`cha` (or the full stat names, 1-30, default 10), `ac` (armor class, default 10), `main_attack` (see below), `moves` (yes/no), `allowed_scenes`, `attackable`, `killable`, `hidden`, `reveal_guard` (Python condition; the hidden NPC appears once it is True, see [Hidden entities](#hidden-entities-and-reveal)), `inventory`, `weapon`, `armor` (both **deprecated**, see below), `attack` (`passive` / `on_sight`), `attack_when_holding` (item), `attack_after_scene`, `attack_after_defeat`, `attack_guard`, `special_chance`, `group` (combat group), `assist` (`group` / `anyone` / `never`), `companion` (yes = can travel with the protagonist), `in_party` (yes = in the party from the start), `tactics` (`balanced` / `offensive` / `defensive` / `support`), `banter` (`normal` / `quiet` / `chatty`), `downed_recovery` (share of max HP after being downed, e.g. `0.25` or `25`), `memory` (NPC memory slots 1-8, see [NPC memory](#npc-memory)), `attitude` (`hostile` / `wary` / `neutral` / `friendly` / `devoted`, see [NPC attitude](#npc-attitude)), `check` (repeatable) and `red_line` (repeatable, see [Dice checks](#dice-checks)), `relation` (repeatable, `ID = kind | note`), `chatty` (no = stays out of NPC chatter), `topic` (repeatable conversation topic, see [NPC conversations](#npc-conversations)), `on_defeat`, `on_meet` (player enters the NPC's scene), `on_interact`, `on_receive_item` (the player gave the NPC items; `received_items` / `received_item_ids` in scope) (+ `_text` variants).
 
 **Main attack.** `main_attack: Name | dice | category | stat | cost: <resource> <n> | effects: <effects>` configures the NPC's standard attack without any item. Only the name is required; the other parts may come in any order: damage dice (default `1d6`), `melee` / `ranged` / `magic` (default melee), the attack-roll stat (`str`, `dex`, `int`, ...; default `dex`), `cost: stamina 5` (default free) and `effects:` in the weapon `hit_effects` format.
 
@@ -187,6 +187,28 @@ attitude: wary
 ```
 
 `attitude` says how the character feels about the protagonist at the start: `hostile`, `wary`, `neutral`, `friendly` or `devoted` (rule mode RPG only). It changes in play. Each step makes dice checks on this character easier or harder by 2. When the protagonist first turns to the character, insults it or does it a favour, the game rolls how it reacts, unless an `on_interact` trigger or a choice already decides that. A reaction never starts a fight; for that, give the character an `attack_guard` such as `tw.npcs.get("BROM").attitude <= -2`. Leave the key out for monsters and extras.
+
+#### Dice checks
+
+```text
+[NPC: BROM] Brom the Gatekeeper
+in: GATE
+check: Talk Brom into naming the secret way in | cha hard | id: secret_way | bonus: The captain's letter = 2 if tw.player.has_item('LETTER') | secret: A loose stone behind the altar opens the crypt. | fumble: Brom calls the guard. | on_success: tw.flags.set('knows_crypt', True)
+red_line: Lets anyone through the gate at night
+```
+
+`check` (repeatable; NPC, item, scene and exit; rule mode RPG only) is something the player may attempt in their own words. The first part says what they try, the other parts follow after `|` in any order:
+
+- attribute and level, e.g. `cha hard`: `easy`, `medium` (default), `hard`, `very hard`; without an attribute: charisma.
+- `id`, `guard` (the check exists while the condition is true), `retry` (may be repeated although nothing changed).
+- `bonus: label = number` or `bonus: label = number if <guard>` (repeatable, -4 to 4).
+- `secret`: what a success reveals. The Game Master learns it only then, so keep it out of the descriptions.
+- `critical`, `success`, `narrow`, `failure`, `fumble`: a short stage direction for that result.
+- `on_success`, `on_failure`: inline scripts; `check["grade"]` holds the result.
+
+`red_line` (repeatable, NPC only) names something the character never does, whatever the player says.
+
+Use checks sparingly and never put the only way forward behind one: the dice may fail. A check never opens a lock by itself; let `on_success` do that. Details: [dice_checks.md](specs/dice_checks.md).
 
 #### NPC memory
 

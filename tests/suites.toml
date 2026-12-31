@@ -143,6 +143,7 @@ tests = [
     "test_dice_command.py",
     "test_skill_check.py",
     "test_checks_core.py",
+    "test_authored_checks.py",
     "test_check_turn.py",
     "test_dialog_checks.py",
     "test_npc_reaction_turn.py",

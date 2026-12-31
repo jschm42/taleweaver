@@ -23,7 +23,7 @@ def _bonus(raw: Any) -> dict[str, Any] | None:
     if not checked:
         return None
     entry: dict[str, Any] = {"label": checked[0].label, "value": checked[0].value}
-    guard = str(raw.get("if") or "").strip()[:_MAX_GUARD]
+    guard = str(raw.get("if") or raw.get("condition") or "").strip()[:_MAX_GUARD]
     return {**entry, "if": guard} if guard else entry
 
 

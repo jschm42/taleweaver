@@ -15,6 +15,7 @@ from backend.core.content_rules import normalize_content_guidelines
 from backend.core.style_catalog import build_blueprint_image_styles, build_blueprint_tone
 from backend.engine.attitudes.core import LABELS
 from backend.engine.blueprint.access_converters import opening_days, opening_hours
+from backend.engine.blueprint.check_converters import authored_check
 from backend.engine.blueprint.conversation_converters import (
     conversation_topic,
     npc_relation,
@@ -67,6 +68,10 @@ from backend.engine.blueprint.section_converters import (
 # Stats a d20 roll can use (attack rolls, saves); "ac" is not one of them.
 _ROLL_STATS = ("strength", "dexterity", "intelligence", "wisdom", "charisma")
 _ROLL_STAT_ALIASES = {k: v for k, v in STAT_ALIASES.items() if v in _ROLL_STATS}
+
+
+# Dice checks placed on a character, item, scene or exit (rule mode rpg), one per line.
+_CHECK = FieldSpec("checks", authored_check, repeat=True)
 
 
 def _script(target: str) -> FieldSpec:
@@ -275,6 +280,7 @@ _DYNAMIC_COMMON_KEYS: dict[str, FieldSpec] = {
 
 SCENE_KEYS: dict[str, FieldSpec] = {
     "decor": FieldSpec("decorative_objects", text_list),
+    "check": _CHECK,
     # Track of the audio library ([Audio: ID]) that plays in this scene.
     "audio": _ref("audio_track_id"),
     "music": _ref("audio_track_id"),
@@ -298,6 +304,7 @@ _hook(SCENE_KEYS, "on_leave", "on_leave_scene")
 
 EXIT_KEYS: dict[str, FieldSpec] = {
     "via": FieldSpec("label"),
+    "check": _CHECK,
     "label": FieldSpec("label"),
     "locked": FieldSpec("is_locked", boolean),
     # The target scene is known from the start (name and image on the exit tile and map).
@@ -389,6 +396,9 @@ NPC_KEYS: dict[str, FieldSpec] = {
             aliases={str(value): label for value, label in LABELS.items()} | {"+1": "friendly"},
         ),
     ),
+    # What the player may talk it into, and what it never does.
+    "check": _CHECK,
+    "red_line": FieldSpec("red_lines", text, repeat=True),
     # NPC conversations: how this NPC sees others, opt-out of chatter, overheard topics.
     "relation": FieldSpec("relations", npc_relation, repeat=True),
     "chatty": FieldSpec("chatty", boolean),
@@ -442,6 +452,7 @@ ITEM_KEYS: dict[str, FieldSpec] = {
     "reveal": FieldSpec("reveal_rule"),
     "portable": FieldSpec("is_portable", boolean),
     "locked": FieldSpec("locked", boolean),
+    "check": _CHECK,
     "quest": FieldSpec("quest_item", boolean),
     "quest_item": FieldSpec("quest_item", boolean),
     "code": FieldSpec("code_to_unlock"),

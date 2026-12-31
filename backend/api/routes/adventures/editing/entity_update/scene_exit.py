@@ -19,6 +19,7 @@ from backend.api.routes.adventures.editing.entity_update.fields import (
 from backend.api.routes.adventures.editing.schemas import EntityUpdateRequest
 from backend.api.routes.adventures.editing.section_crud import resolve_target_section
 from backend.engine.audio.audio_library import track_id_or_none
+from backend.engine.checks.authored import normalize_checks
 from backend.engine.rules.exit_access import normalize_access
 from backend.engine.rules.fast_travel import normalize_unlock_mode
 from backend.engine.rules.travel_time import normalize_travel_label, normalize_travel_minutes
@@ -28,6 +29,7 @@ from backend.engine.world.dynamic_scene_schemas import (
 )
 from backend.engine.world.scene_fields import (
     SCENE_AUDIO_FIELDS,
+    SCENE_CHECK_FIELDS,
     SCENE_RESPAWN_FIELDS,
     SCENE_SCRIPT_FIELDS,
     SCENE_SECTION_FIELDS,
@@ -47,6 +49,7 @@ _EXIT_MANIFEST_FIELDS = (
     "travel_minutes",
     "travel_label",
     "access",
+    "checks",
     "lock_description",
     "code_to_unlock",
     "item_to_unlock",
@@ -131,6 +134,7 @@ def _sync_scene_manifest(adv: AdventureTemplate, scene: WorldScene) -> None:
         *SCENE_RESPAWN_FIELDS,
         *SCENE_SECTION_FIELDS,
         *SCENE_TRAVEL_FIELDS,
+        *SCENE_CHECK_FIELDS,
     )
     entry.update({f: getattr(scene, f) for f in fields})
     entry["dynamic_zone"] = scene.dynamic_zone
@@ -177,7 +181,7 @@ async def update_scene(
 def _update_scene_places(
     scene: WorldScene, adv: AdventureTemplate, payload: EntityUpdateRequest
 ) -> None:
-    """Revival point, region and fast travel point of a scene."""
+    """Revival point, region, fast travel point and dice checks of a scene."""
     if given(payload, "is_respawn_point"):
         scene.is_respawn_point = payload.is_respawn_point is True
     # Every scene keeps a region: an empty value leaves the current one.
@@ -187,6 +191,8 @@ def _update_scene_places(
         scene.is_fast_travel_point = payload.is_fast_travel_point is True
     if given(payload, "fast_travel_unlock"):
         scene.fast_travel_unlock = normalize_unlock_mode(payload.fast_travel_unlock)
+    if given(payload, "checks"):
+        scene.checks = normalize_checks(payload.checks)
 
 
 def _update_exit_lock(world_exit: WorldExit, payload: EntityUpdateRequest) -> None:
@@ -258,6 +264,8 @@ def _update_exit_flags(world_exit: WorldExit, payload: EntityUpdateRequest) -> N
         world_exit.travel_label = normalize_travel_label(payload.travel_label)
     if given(payload, "access"):
         world_exit.access = normalize_access(payload.access)
+    if given(payload, "checks"):
+        world_exit.checks = normalize_checks(payload.checks)
 
 
 async def update_exit(

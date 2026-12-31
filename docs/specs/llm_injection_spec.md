@@ -135,7 +135,7 @@ The LLM outputs structured JSON matching `MechanicsIntent`, which is `GameEvent`
 | `new_inventory_items` | Items moved into the protagonist's inventory. |
 | `new_status_effects` | Status conditions added to the character sheet. |
 | `new_scene_id` | Navigation: changes protagonist's current location. |
-| `requested_skill_checks` | One dice check with a fixed level (`stat`, `difficulty`, `reason`, `affects`, `help_id`); a failure blocks the changes that depend on it ([dice checks](dice_checks.md)). |
+| `requested_skill_checks` | One dice check with a fixed level (`stat`, `difficulty`, `reason`, `affects`, `help_id`, `check_id` of an authored check); a failure blocks the changes that depend on it ([dice checks](dice_checks.md)). |
 | `updated_entities` | State/stat updates for scene NPCs and objects. |
 | `moved_entities` | Repositions NPCs or objects across scenes. |
 | `updated_exits` | Changes exit lock states (`is_locked: false`). |
