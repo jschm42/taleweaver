@@ -7,6 +7,7 @@ from typing import Any
 
 from sqlalchemy import select
 
+from backend.engine.checks.authored import lock_left_to_script
 from backend.engine.rules.rule_engine import GameEvent, WorldEntityUpdate
 from backend.engine.turn.guardrails.locks import LockSpec
 from backend.models.world_entity import WorldEntity
@@ -188,6 +189,15 @@ class ContainerGuardMixin:
         )
         mentioned = any(tok and tok in lowered for tok in (cid.lower(), cname.lower()))
         if not being_unlocked and not mentioned:
+            return None
+        if lock_left_to_script(getattr(self.manager, "rolled_check", None), cid):
+            # No update at all: the narrator must not read "locked" about a lock the script opens.
+            kept = [
+                up
+                for up in event.updated_entities or []
+                if up.entity_id != cid or up.locked is not False
+            ]
+            event.updated_entities = kept or None
             return None
 
         spec = self._container_spec(
