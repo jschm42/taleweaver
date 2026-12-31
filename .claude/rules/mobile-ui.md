@@ -26,17 +26,19 @@ not finished before the phone layout was looked at.
    phones the main content gets the free space and side panels open on demand.
 5. New cards in the play view's action bar go into the **More** menu on phones unless they are
    needed all the time (`components/game/immersive/dockTypes.ts`).
+6. The document itself never scrolls (`App.vue`), so a page root scrolls itself:
+   `h-full overflow-y-auto`, never `min-h-screen`, which cuts off the lower part.
 
 ## Touch
 
-6. Nothing may depend on hover, right-click or a key alone. Offer a tap or a long press, and word
+7. Nothing may depend on hover, right-click or a key alone. Offer a tap or a long press, and word
    hints for touch where they mention the mouse or a key.
-7. Main touch targets are about 40 px or larger. Text fields use at least 16 px text on phones,
+8. Main touch targets are about 40 px or larger. Text fields use at least 16 px text on phones,
    otherwise mobile browsers zoom in on focus.
 
 ## Before finishing
 
-8. Check the changed screens at 360 x 700; play view, fight and duel changes also sideways, and
+9. Check the changed screens at 360 x 700; play view, fight and duel changes also sideways, and
    screens with a text field also with the keyboard height. Then check that the desktop layout
    (1280 px) is unchanged.
-9. Report which sizes you checked. Do not claim a visual result you did not look at.
+10. Report which sizes you checked. Do not claim a visual result you did not look at.
