@@ -7,6 +7,7 @@ Listing the fields once keeps them from silently dropping scripts or decorations
 from copy import deepcopy
 from typing import Any
 
+from backend.engine.checks.authored import normalize_checks
 from backend.engine.rules.fast_travel import normalize_unlock_mode
 from backend.engine.world.sections import section_id_or_none
 
@@ -25,6 +26,8 @@ SCENE_RESPAWN_FIELDS = ("is_respawn_point",)
 SCENE_SECTION_FIELDS = ("section_id",)
 # Fast travel point and how it is unlocked (engine/rules/fast_travel.py).
 SCENE_TRAVEL_FIELDS = ("is_fast_travel_point", "fast_travel_unlock")
+# Dice checks the author placed in the scene (engine/checks/authored.py).
+SCENE_CHECK_FIELDS = ("checks",)
 SCENE_CONTENT_FIELDS = (
     "id",
     "label",
@@ -36,6 +39,7 @@ SCENE_CONTENT_FIELDS = (
     *SCENE_RESPAWN_FIELDS,
     *SCENE_SECTION_FIELDS,
     *SCENE_TRAVEL_FIELDS,
+    *SCENE_CHECK_FIELDS,
 )
 
 
@@ -55,6 +59,7 @@ def scene_content_from_dict(data: dict[str, Any]) -> dict[str, Any]:
     content["description"] = data.get("description") or ""
     # Session exports written before the rename to audio.
     content["audio_track_id"] = data.get("audio_track_id") or data.get("music_track_id")
+    content["checks"] = normalize_checks(data.get("checks"))
     content["is_respawn_point"] = data.get("is_respawn_point") is True
     content["section_id"] = section_id_or_none(data.get("section_id"))
     content["is_fast_travel_point"] = data.get("is_fast_travel_point") is True

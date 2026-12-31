@@ -33,6 +33,8 @@ class WorldScene(Base, TimestampMixin):
     image_variants = Column(JSON, nullable=True)
     # Track of the adventure's audio library (AdventureTemplate.audio_tracks) for this scene.
     audio_track_id = Column(String(50), nullable=True)
+    # Dice checks the author placed here (engine/checks/authored.py).
+    checks = Column(JSON, nullable=True)
     decorative_objects = Column(JSON, nullable=True)  # Static, non-interactable background details
     on_enter_scene_script = Column(String(5000), nullable=True)
     on_enter_scene_text = Column(String(5000), nullable=True)
@@ -88,6 +90,8 @@ class WorldExit(Base, TimestampMixin):
     travel_label = Column(String(100), nullable=True)
     # Opening hours and "NPC present" (engine/rules/exit_access.py); None = always open.
     access = Column(JSON, nullable=True)
+    # Dice checks the author placed on the way (engine/checks/authored.py).
+    checks = Column(JSON, nullable=True)
     lock_description = Column(
         String(255), nullable=True
     )  # e.g. "The door is bolted from the other side."

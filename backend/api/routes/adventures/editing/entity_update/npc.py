@@ -19,6 +19,7 @@ from backend.api.routes.adventures.editing.entity_update.item_holders import (
 from backend.api.routes.adventures.editing.schemas import EntityUpdateRequest
 from backend.engine.attitudes.core import store_attitude
 from backend.engine.audio.elevenlabs_voices import storable_voice_or_none
+from backend.engine.checks.authored import store_authored_checks
 from backend.engine.conversations.npc_fields import CONVERSATION_FIELDS, store_conversation_fields
 from backend.engine.interaction.location_context import normalize_npc_type
 from backend.engine.rules.npc_memory import store_memory_slots
@@ -100,6 +101,7 @@ async def update_npc(
         store_memory_slots(metadata_json, payload.memory_slots)
     if given(payload, "attitude"):
         store_attitude(metadata_json, payload.attitude)
+    store_authored_checks(metadata_json, {"checks": payload.checks, "red_lines": payload.red_lines})
     store_conversation_fields(
         metadata_json, {key: getattr(payload, key) for key in CONVERSATION_FIELDS}
     )

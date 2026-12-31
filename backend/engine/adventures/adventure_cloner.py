@@ -322,6 +322,7 @@ async def _clone_scenes(db: AsyncSession, old_id: str, new_id: str) -> None:
                 s.image_variants, lambda url: rewrite_asset_url(url, old_id, new_id)
             ),
             decorative_objects=(deepcopy(s.decorative_objects) if s.decorative_objects else None),
+            checks=deepcopy(s.checks) if s.checks else None,
             on_enter_scene_script=s.on_enter_scene_script,
             on_enter_scene_text=s.on_enter_scene_text,
             on_leave_scene_script=s.on_leave_scene_script,
@@ -358,6 +359,7 @@ async def _clone_exits(db: AsyncSession, old_id: str, new_id: str) -> None:
             travel_minutes=e.travel_minutes,
             travel_label=e.travel_label,
             access=deepcopy(e.access) if e.access else None,
+            checks=deepcopy(e.checks) if e.checks else None,
             lock_description=e.lock_description,
             code_to_unlock=e.code_to_unlock,
             item_to_unlock=e.item_to_unlock,

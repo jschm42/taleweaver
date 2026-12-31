@@ -23,7 +23,7 @@ _COLLECTIONS = (
     ("scripts", "id"),
     ("awards", "key"),
 )
-_CODE_KEY = re.compile(r"(_script|_expression|^code)$")
+_CODE_KEY = re.compile(r"(_script|_expression|^code|^if)$")
 MAX_ID_LENGTH = 50
 
 

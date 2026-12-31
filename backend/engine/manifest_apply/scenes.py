@@ -7,6 +7,7 @@ from typing import Any, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.engine.audio.audio_library import track_id_or_none
+from backend.engine.checks.authored import normalize_checks
 from backend.engine.manifest_apply.assets import needs_image
 from backend.engine.manifest_apply.context import ApplyContext, generator_module
 from backend.engine.manifest_apply.visuals import (
@@ -137,6 +138,7 @@ async def persist_scenes(ctx: ApplyContext, scenes: list[dict[str, Any]]) -> Non
                 description=description,
                 image_url=image_url,
                 image_variants=_scene_variants(ctx, scene),
+                checks=normalize_checks(scene.get("checks")),
                 decorative_objects=clean_decorative_objects(scene.get("decorative_objects"))
                 or None,
                 dynamic_zone=norm_zone,
@@ -193,6 +195,7 @@ def persist_exits(db: AsyncSession, template_id: str, exits: list[dict[str, Any]
                 ),
                 travel_label=normalize_travel_label(exit_def.get("travel_label")),
                 access=normalize_access(exit_def.get("access")),
+                checks=normalize_checks(exit_def.get("checks")),
                 lock_description=exit_def.get("lock_description"),
                 code_to_unlock=code_to_unlock,
                 item_to_unlock=item_to_unlock,

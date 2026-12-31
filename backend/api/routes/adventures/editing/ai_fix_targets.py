@@ -65,6 +65,7 @@ _FIX_SCENE_FIELDS = frozenset(
         "section_id",
         "is_fast_travel_point",
         "fast_travel_unlock",
+        "checks",
         *SCENE_SCRIPT_FIELDS,
     }
 )
@@ -81,6 +82,7 @@ _FIX_EXIT_FIELDS = frozenset(
         "travel_minutes",
         "travel_label",
         "access",
+        "checks",
         *EXIT_SCRIPT_FIELDS,
     }
 )
@@ -97,6 +99,8 @@ _FIX_NPC_FIELDS = frozenset(
         "spatial_position",
         "memory_slots",
         "attitude",
+        "checks",
+        "red_lines",
         "routine",
         "stay_while_engaged",
         *CONVERSATION_FIELDS,

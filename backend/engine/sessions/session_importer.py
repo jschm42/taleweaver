@@ -11,6 +11,7 @@ import uuid6
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.engine.checks.authored import normalize_checks
 from backend.engine.media.image_prompt_context import clean_appearance
 from backend.engine.rules.exit_access import normalize_access
 from backend.engine.rules.item_logic import normalize_equipment_keys
@@ -127,6 +128,7 @@ def _add_world_scenes_and_exits(
             travel_minutes=normalize_travel_minutes(ex.get("travel_minutes")),
             travel_label=normalize_travel_label(ex.get("travel_label")),
             access=normalize_access(ex.get("access")),
+            checks=normalize_checks(ex.get("checks")),
             lock_description=ex.get("lock_description"),
             code_to_unlock=ex.get("code_to_unlock"),
             item_to_unlock=ex.get("item_to_unlock"),

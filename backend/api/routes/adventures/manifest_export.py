@@ -186,6 +186,7 @@ def serialize_exit(world_exit: Any) -> dict[str, Any]:
         "travel_minutes": world_exit.travel_minutes,
         "travel_label": world_exit.travel_label,
         "access": world_exit.access,
+        "checks": world_exit.checks,
         "lock_description": world_exit.lock_description,
         "code_to_unlock": world_exit.code_to_unlock,
         "item_to_unlock": world_exit.item_to_unlock,

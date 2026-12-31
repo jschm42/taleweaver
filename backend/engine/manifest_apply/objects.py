@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from backend.core.config import settings
+from backend.engine.checks.authored import normalize_checks
 from backend.engine.interaction.switch_states import normalize_state_id, normalize_state_labels
 from backend.engine.manifest_apply.assets import find_duplicate_image_url, needs_image
 from backend.engine.manifest_apply.avatar import StartingItems
@@ -272,6 +273,8 @@ def object_metadata(obj: dict[str, Any], numbers: dict[str, Optional[int]]) -> d
         raw_locked = obj.get("locked") if obj.get("locked") is not None else metadata.get("locked")
         metadata["locked"] = bool(raw_locked)
     _quest_item_metadata(obj, metadata)
+    if checks := normalize_checks(obj.get("checks") or metadata.get("checks")):
+        metadata["checks"] = checks
     return metadata
 
 

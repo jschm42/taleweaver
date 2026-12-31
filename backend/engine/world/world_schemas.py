@@ -29,6 +29,7 @@ from backend.engine.world.switch_schemas import (  # noqa: F401 - re-exported
     SwitchTransitionSchema,
 )
 from backend.engine.world.world_access_schema import ExitAccessSchema
+from backend.engine.world.world_check_schema import AuthoredCheckSchema
 from backend.engine.world.world_conversation_schema import (
     ConversationTopicSchema,
     NpcConversationsSchema,
@@ -76,6 +77,13 @@ class WorldSceneSchema(WorldBaseSchema):
     decorative_objects: list[str] = Field(
         default=[],
         description="A list of up to 7 simple, non-interactable decorative objects, furniture, or background features present in the scene (e.g. ['metal table', 'faint light fixture']). These are not interactable entities and won't have images/stats, but describe the room better.",
+    )
+    checks: Optional[list[AuthoredCheckSchema]] = Field(
+        None,
+        description=(
+            "Risky things to attempt in this scene with an open outcome (rule mode rpg), e.g. "
+            "climbing the cliff. Null for most scenes."
+        ),
     )
     on_enter_scene_script: Optional[str] = Field(
         default="",
@@ -193,6 +201,13 @@ class WorldExitSchema(WorldBaseSchema):
     travel_label: Optional[str] = Field(
         default="",
         description="Optional short description of the journey, e.g. 'two days by ship'.",
+    )
+    checks: Optional[list[AuthoredCheckSchema]] = Field(
+        None,
+        description=(
+            "Dice checks on the way (rule mode rpg), e.g. squeezing past the guard. A check never "
+            "opens a lock by itself; its on_success_script does. Null for most exits."
+        ),
     )
     access: Optional[ExitAccessSchema] = Field(
         None,
@@ -536,6 +551,17 @@ class WorldNPCSchema(WorldBaseSchema):
             "changes in play and makes persuading easier or harder. Only for characters the "
             "player talks to or has to win over; null for monsters and extras."
         ),
+    )
+    checks: Optional[list[AuthoredCheckSchema]] = Field(
+        None,
+        description=(
+            "Conversation goals (rule mode rpg): what the player may talk this character into "
+            "against its will, e.g. revealing a secret. One or two for key characters, else null."
+        ),
+    )
+    red_lines: Optional[list[str]] = Field(
+        None,
+        description="Things this character never does, whatever is said (English, short). Usually null.",
     )
     relations: Optional[list[NpcRelationSchema]] = Field(
         None,

@@ -123,6 +123,9 @@ class EntityUpdateRequest(BaseModel):
     memory_slots: Optional[int] = Field(default=None, ge=0, le=8)
     # Attitude towards the hero: -2..2 or its word; "" removes it (engine/attitudes/core.py)
     attitude: Optional[int | str] = None
+    # Dice checks of a scene, exit, NPC or object; [] removes them (engine/checks/authored.py)
+    checks: Optional[list[dict[str, Any]]] = None
+    red_lines: Optional[list[str]] = None
     # NPC conversations (engine/conversations/npc_fields.py)
     relations: Optional[list[dict[str, Any]]] = None
     chatty: Optional[bool] = None
@@ -224,6 +227,7 @@ class ExitCreateRequest(BaseModel):
     travel_label: Optional[str] = Field(default=None, max_length=100)
     # Exits: opening hours / NPC present (engine/rules/exit_access.py); {} = always open.
     access: Optional[dict[str, Any]] = None
+    checks: Optional[list[dict[str, Any]]] = None
     lock_description: Optional[str] = None
     code_to_unlock: Optional[str] = None
     item_to_unlock: Optional[str] = None

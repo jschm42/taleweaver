@@ -12,6 +12,7 @@ from backend.engine.world.switch_schemas import (
     SwitchStateLabelSchema,
     SwitchTransitionSchema,
 )
+from backend.engine.world.world_check_schema import AuthoredCheckSchema
 
 
 class WorldObjectSchema(WorldBaseSchema):
@@ -82,6 +83,13 @@ class WorldObjectSchema(WorldBaseSchema):
             "NPC or companion and the Game Master cannot take it away (scripts still can, e.g. "
             "tw.player.transfer_item for a hand-in). Use for MacGuffins and plot keys. Use null "
             "otherwise."
+        ),
+    )
+    checks: Optional[list[AuthoredCheckSchema]] = Field(
+        default=None,
+        description=(
+            "Dice checks on this object (rule mode rpg), e.g. deciphering an inscription. "
+            "Null for most objects."
         ),
     )
     min_items: Optional[int] = Field(

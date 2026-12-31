@@ -178,6 +178,9 @@ class SkillCheckRequest(BaseModel):
     npc_id: Optional[str] = Field(
         None, description="ID of the character the attempt is aimed at, else null."
     )
+    check_id: Optional[str] = Field(
+        None, description="ID from AUTHORED CHECKS when the attempt is one of them, else null."
+    )
 
 
 class SkillCheckResult(BaseModel):

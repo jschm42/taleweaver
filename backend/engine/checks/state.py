@@ -2,6 +2,7 @@
 
 * ``failed``: checks that failed, with a fingerprint of the hero's situation. While the
   fingerprint is the same, the same attempt has the same result and is not rolled again.
+* ``solved``: authored checks (``checks/authored.py``) the player has passed.
 * ``forced``: the die the next check shows (``/debug dice N``).
 """
 
@@ -96,4 +97,15 @@ def remember_failure(
         "situation": fingerprint,
     }
     record["failed"] = [*(record.get("failed") or []), entry][-MAX_REMEMBERED:]
+    _store(state, record)
+
+
+def solved_checks(entity_states: Any) -> list[str]:
+    """Keys of the authored checks the player has passed; they are not offered again."""
+    return list(_record(entity_states).get("solved") or [])
+
+
+def remember_success(state: Any, key: str) -> None:
+    record = _record(state.entity_states)
+    record["solved"] = [*(k for k in record.get("solved") or [] if k != key), key]
     _store(state, record)

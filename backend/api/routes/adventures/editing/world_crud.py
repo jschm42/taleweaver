@@ -30,6 +30,7 @@ from backend.api.routes.adventures.editing.schemas import (
 from backend.api.routes.adventures.editing.section_crud import resolve_target_section
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
+from backend.engine.checks.authored import normalize_checks
 from backend.engine.rules.exit_access import normalize_access
 from backend.engine.rules.travel_time import normalize_travel_label, normalize_travel_minutes
 from backend.engine.world.dynamic_scene_schemas import (
@@ -250,6 +251,7 @@ async def create_editor_exit(
         travel_minutes=normalize_travel_minutes(payload.travel_minutes),
         travel_label=normalize_travel_label(payload.travel_label),
         access=normalize_access(payload.access),
+        checks=normalize_checks(payload.checks),
         lock_description=lock_description or None,
         code_to_unlock=code or None,
         item_to_unlock=item or None,
@@ -277,6 +279,7 @@ async def create_editor_exit(
                 "travel_minutes": world_exit.travel_minutes,
                 "travel_label": world_exit.travel_label,
                 "access": world_exit.access,
+                "checks": world_exit.checks,
                 "lock_description": world_exit.lock_description,
                 "code_to_unlock": world_exit.code_to_unlock,
                 "item_to_unlock": world_exit.item_to_unlock,

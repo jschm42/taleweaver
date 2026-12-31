@@ -17,6 +17,7 @@ from backend.engine.audio.voice_casting import (
     cast_npc_voices,
     resolve_voice_setup,
 )
+from backend.engine.checks.authored import normalize_checks, normalize_red_lines
 from backend.engine.combat.npc_attack import npc_stat_columns
 from backend.engine.conversations.npc_fields import (
     CHATTY_KEY,
@@ -112,6 +113,8 @@ def npc_metadata(npc: dict[str, Any]) -> dict[str, Any]:
     # A start attitude (the generator writes a word) is stored as a number, if there is one.
     start = npc.get(ATTITUDE_FIELD)
     metadata[ATTITUDE_FIELD] = authored_attitude(npc if start is not None else stored)
+    metadata["checks"] = normalize_checks(npc.get("checks") or stored.get("checks"))
+    metadata["red_lines"] = normalize_red_lines(npc.get("red_lines") or stored.get("red_lines"))
     normalize_conversation_metadata(metadata)
     normalize_routine_metadata(metadata)
     return metadata
