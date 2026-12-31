@@ -16,6 +16,7 @@ import {
 import { DICE_PATTERN, readWeaponConfig, type WeaponConfig } from '@/utils/weaponConfig'
 import { AMOUNT_PATTERN } from '@/utils/specialAttacks'
 import type { TtsVoiceList } from '@/types'
+import { useItemActionGuardsForm } from '@/composables/editor/useItemActionGuardsForm'
 import { useItemSwitchForm } from '@/composables/editor/useItemSwitchForm'
 import { entityService } from '@/services/entityService'
 
@@ -253,8 +254,19 @@ const {
   onFailure: props.initialForm?.on_failure_script || (props.context as any)?.on_failure_script || '',
 }))
 
+const {
+  actionGuards,
+  configuredActionGuardCount,
+  syncActionGuardsFromForm,
+  getActionGuard,
+  setActionGuardField,
+  clearActionGuard,
+  buildActionGuardsPayload,
+} = useItemActionGuardsForm(localForm, currentItemType)
+
 function syncFromForm() {
   syncSwitchFromForm()
+  syncActionGuardsFromForm()
 }
 
 // Initial sync
@@ -622,6 +634,7 @@ function handleSave() {
     inventory: parsedInventory,
     wearable_slots: parsedWearableSlots,
     ...buildSwitchPayload(),
+    action_guards: buildActionGuardsPayload(),
     effects: parsedEffects,
     stat_modifier_strength: toModifier(localForm.value.stat_modifier_strength),
     stat_modifier_dexterity: toModifier(localForm.value.stat_modifier_dexterity),
@@ -821,6 +834,11 @@ const textLogPreviewClass = computed(() => {
     syncFromForm,
     setSwitchEnabled,
     addState,
+    actionGuards,
+    configuredActionGuardCount,
+    getActionGuard,
+    setActionGuardField,
+    clearActionGuard,
     removeState,
     updateStateValue,
     startAddTransition,

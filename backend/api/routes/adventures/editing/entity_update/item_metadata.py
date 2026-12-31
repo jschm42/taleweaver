@@ -21,6 +21,11 @@ from backend.engine.interaction.switch_states import (
     long_state_labels,
     normalize_state_labels,
 )
+from backend.engine.rules.action_guards import (
+    ACTION_GUARDS_KEY,
+    guard_syntax_errors,
+    normalize_action_guards,
+)
 from backend.engine.rules.crafting_recipes import KEPT_FIELD, RESULT_FIELD, normalize_ids
 from backend.engine.rules.status_effects import (
     CONSUMABLE_SCRIPT_FIELDS,
@@ -410,3 +415,26 @@ def update_quest_item(metadata_json: dict[str, Any], payload: EntityUpdateReques
         metadata_json["quest_item"] = True
         return
     metadata_json.pop("quest_item", None)
+
+
+def update_action_guards(
+    metadata_json: dict[str, Any], payload: EntityUpdateRequest, item_type: str
+) -> None:
+    """Validates and stores action guards on any non-CONSTRUCTABLE item."""
+    if str(item_type or "").upper() == "CONSTRUCTABLE":
+        metadata_json.pop(ACTION_GUARDS_KEY, None)
+        return
+    if not given(payload, ACTION_GUARDS_KEY):
+        return
+    guards = normalize_action_guards(payload.action_guards)
+    errors = guard_syntax_errors(guards)
+    if errors:
+        action, err = errors[0]
+        raise HTTPException(
+            status_code=400,
+            detail=f"action_guards.{action} has invalid syntax ({err})",
+        )
+    if guards:
+        metadata_json[ACTION_GUARDS_KEY] = guards
+        return
+    metadata_json.pop(ACTION_GUARDS_KEY, None)

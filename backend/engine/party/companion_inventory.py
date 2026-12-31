@@ -14,6 +14,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from backend.engine.interaction.action_guard_flow import (
+    check_item_action_guard,
+    split_guarded_items,
+)
 from backend.engine.interaction.container_put import pick_items, split_item_refs
 from backend.engine.party.follow import session_npc
 from backend.engine.party.orders import companion_refusal
@@ -45,38 +49,66 @@ async def reachable_companion(manager: Any) -> tuple[WorldEntity | None, str | N
     return (None, refusal) if refusal else (row, None)
 
 
-def _give(
-    mover: Any, avatar: Any, npc_id: str, refs: list[str], quest_ids: set[str]
-) -> tuple[list[str], list[str], list[str]]:
-    """Moves the named carried items to the companion: (moved, missing, kept quest items)."""
-    picked, missing = pick_items(list(avatar.inventory or []), refs, "")
+def _move_picked(mover: Any, npc_id: str, entries: list[Any]) -> tuple[list[str], list[str]]:
+    """Moves already-approved carried items to the companion: ``(moved, missing)``."""
     moved: list[str] = []
-    kept: list[str] = []
-    for entry in picked:
-        if ref_id(entry) in quest_ids:
-            kept.append(str(entry.get("name") if isinstance(entry, dict) else ref_id(entry)))
-            continue
+    missing: list[str] = []
+    for entry in entries:
         item_id = mover.item_id(ref_id(entry))
         if item_id and mover.to_npc(item_id, npc_id):
             moved.append(str(entry.get("name") if isinstance(entry, dict) else item_id))
             continue
         missing.append(ref_id(entry))
-    return moved, missing, kept
+    return moved, missing
 
 
-def _take(mover: Any, npc_id: str, refs: list[str]) -> tuple[list[str], list[str]]:
+async def _give_guarded(
+    manager: Any, mover: Any, npc_id: str, refs: list[str], quest_ids: set[str], context: Any
+) -> tuple[list[str], list[str], list[str]]:
+    picked, missing = pick_items(list(manager.avatar.inventory or []), refs, "")
+    kept: list[str] = []
+    candidates: list[Any] = []
+    for entry in picked:
+        if ref_id(entry) in quest_ids:
+            kept.append(str(entry.get("name") if isinstance(entry, dict) else ref_id(entry)))
+            continue
+        candidates.append(entry)
+    allowed, guard_refusals = await split_guarded_items(
+        manager, candidates, "transfer", context=context
+    )
+    moved, move_missing = _move_picked(mover, npc_id, allowed)
+    return (
+        moved,
+        [*missing, *move_missing],
+        [*([quest_item_refusal(kept)] if kept else []), *guard_refusals],
+    )
+
+
+async def _take_guarded(
+    manager: Any, mover: Any, npc_id: str, refs: list[str], context: Any
+) -> tuple[list[str], list[str], list[str]]:
     held = {proxy.id.upper(): proxy for proxy in mover.contents(npc_id)}
     by_name = {str(proxy.name).strip().lower(): proxy for proxy in held.values()}
     moved: list[str] = []
     missing: list[str] = []
+    refusals: list[str] = []
     for wanted in refs:
         proxy = held.get(wanted.strip().upper()) or by_name.get(wanted.strip().lower())
-        if proxy is None or mover.to_player(proxy.id) is None:
+        if proxy is None:
+            missing.append(wanted)
+            continue
+        ok, reason = await check_item_action_guard(
+            manager, {"id": proxy.id, "name": proxy.name}, "pickup", context=context
+        )
+        if not ok:
+            refusals.append(reason or f"{proxy.name} cannot be taken right now.")
+            continue
+        if mover.to_player(proxy.id) is None:
             missing.append(wanted)
             continue
         held.pop(proxy.id.upper(), None)
         moved.append(str(proxy.name))
-    return moved, missing
+    return moved, missing, refusals
 
 
 async def transfer_companion_items(manager: Any, direction: str, args: str) -> Events:
@@ -89,16 +121,16 @@ async def transfer_companion_items(manager: Any, direction: str, args: str) -> E
         return [("system", refusal or "You have no companion.")]
     context = await manager._build_script_context()
     mover = context.objects.mover
-    kept: list[str] = []
+    refusals: list[str] = []
     if direction == GIVE:
         carried = (ref_id(entry) for entry in manager.avatar.inventory or [])
         quest_ids = await quest_item_ids(manager.db, manager.state.session_id, carried)
-        moved, missing, kept = _give(mover, manager.avatar, row.id, refs, quest_ids)
+        moved, missing, refusals = await _give_guarded(
+            manager, mover, row.id, refs, quest_ids, context
+        )
     else:
-        moved, missing = _take(mover, row.id, refs)
-    events: Events = []
-    if kept:
-        events.append(("system", quest_item_refusal(kept)))
+        moved, missing, refusals = await _take_guarded(manager, mover, row.id, refs, context)
+    events: Events = [("system", msg) for msg in refusals]
     if moved:
         notices = await manager._apply_script_changeset(context.changeset)
         events.extend(("system", str(text)) for text in notices)

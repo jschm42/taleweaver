@@ -67,6 +67,7 @@ _OBJECT_ENTITY_KEYS = {
     "stat_modifier_armor_class",
     "inventory",
     "metadata_json",
+    "action_guards",
     "hp_change",
     "stamina_change",
     "mana_change",
@@ -370,6 +371,9 @@ def _normalize_exported_object_metadata(filtered: dict[str, Any]) -> None:
     _export_container_metadata(filtered, metadata, item_type in {"CONTAINER", "CONTAINER_SWITCH"})
     if metadata.pop("quest_item", None) is True:
         filtered["quest_item"] = True
+    raw_guards = metadata.pop("action_guards", None)
+    if item_type != "CONSTRUCTABLE" and raw_guards:
+        filtered["action_guards"] = raw_guards
 
     if item_type == "CONSTRUCTABLE":
         for recipe_key in ("result_item_ids", "kept_ingredients"):

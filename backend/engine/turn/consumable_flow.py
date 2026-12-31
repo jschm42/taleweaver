@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from backend.engine.interaction.action_guard_flow import check_item_action_guard
 from backend.engine.rules.consumable_pipeline import (
     format_consume_summary,
     resolve_consumable_effects,
@@ -54,6 +55,16 @@ async def execute_protagonist_consume(
         return {
             "found": False,
             "message": f"You do not have the consumable '{item_name}'.",
+            "extra_messages": [],
+            "deltas": {},
+        }
+
+    allowed, guard_reason = await check_item_action_guard(manager, item, "use")
+    if not allowed:
+        return {
+            "found": True,
+            "blocked": True,
+            "message": guard_reason or f"{item.get('name') or item_name} cannot be used right now.",
             "extra_messages": [],
             "deltas": {},
         }

@@ -299,6 +299,7 @@ Interactive elements, items, containers, and state machines.
 | `inventory` | `array` | Nested items contained inside `CONTAINER` objects. |
 | `is_locked` | `boolean` | Lock state for `CONTAINER` objects. |
 | `quest_item` | `boolean` | `true` marks an item the story depends on: the player can never give it to an NPC or companion, and the Game Master cannot take it away (scripts still can). Stored as `metadata_json.quest_item`; exported only when `true`. Shown with a gold frame and a *Quest* tag in-game. |
+| `action_guards` | `object` | Optional per-action Python guard expressions that allow or block player and GM item actions (`equip`, `unequip`, `use`, `pickup`, `drop`, `transfer`), mapped to `{expression, fail_message}`. Scripts always bypass guards; runtime script errors fail open with a warning log. Excluded on `CONSTRUCTABLE` recipes. Controlled by the `item_action_guards` feature module. |
 | `unlock_code` | `string \| null` | Secret code or combination required to open the container. |
 | `unlock_item` | `string \| null` | Item ID required to unlock the container. |
 | `unlock_rule` | `string \| null` | Narrative condition or requirement to open the container. |

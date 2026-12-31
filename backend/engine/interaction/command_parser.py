@@ -293,6 +293,49 @@ class CommandParser:
         return "\n".join(lines)
 
     @staticmethod
+    def resolve_equip_targets(
+        avatar: Avatar, item_name: str
+    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None, str | None]:
+        """Non-mutating lookup for ``/equip``: ``(item_to_equip, currently_equipped, slot)``."""
+        raw = (item_name or "").strip()
+        if not raw:
+            return None, None, None
+        preferred_slot: str | None = None
+        if " | " in raw:
+            raw, preferred_slot = [p.strip() for p in raw.split(" | ", 1)]
+        item_idx = _find_inventory_index(avatar, raw)
+        if item_idx == -1:
+            return None, None, None
+        item_to_equip = avatar.inventory[item_idx]
+        slot = _resolve_equip_slot(item_to_equip, preferred_slot=preferred_slot, avatar=avatar)
+        if not slot:
+            return item_to_equip, None, None
+        currently_equipped = (avatar.equipment or {}).get(slot)
+        return item_to_equip, currently_equipped, slot
+
+    @staticmethod
+    def resolve_unequip_target(
+        avatar: Avatar, slot_name: str
+    ) -> tuple[dict[str, Any] | None, str | None]:
+        """Non-mutating lookup for ``/unequip``: ``(currently_equipped, slot)``."""
+        target = (slot_name or "").strip().lower()
+        equipment = avatar.equipment or {}
+        if not target:
+            return None, None
+        match = next((s for s in equipment if s.lower() == target), None)
+        if not match:
+            for s, eq_item in equipment.items():
+                if isinstance(eq_item, dict) and (
+                    eq_item.get("name", "").lower() == target
+                    or str(eq_item.get("id", "")).lower() == target
+                ):
+                    match = s
+                    break
+        if not match:
+            return None, None
+        return equipment.get(match), match
+
+    @staticmethod
     def _handle_equip(avatar: Avatar, item_name: str) -> str:
         if not item_name:
             return "Usage: /equip <item name> [| <slot>]"

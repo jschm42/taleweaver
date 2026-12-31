@@ -116,6 +116,7 @@ _FIX_OBJECT_FIELDS = frozenset(
         "current_scene_id",
         "locked",
         "quest_item",
+        "action_guards",
         "code_to_unlock",
         "item_to_unlock",
         "rule_to_unlock",

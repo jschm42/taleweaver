@@ -25,6 +25,7 @@ from backend.engine.blueprint.converters import (
     ability_area,
     ability_cost,
     ability_damage,
+    action_guard,
     boolean,
     chapter_ref,
     choice,
@@ -485,6 +486,7 @@ ITEM_KEYS: dict[str, FieldSpec] = {
     "status_text": FieldSpec("switch_status_text"),
     "transition": FieldSpec("switch_transitions", switch_transition, "transition", repeat=True),
     "outcome": FieldSpec("switch_outcomes", switch_outcome, "outcome", repeat=True),
+    "action_guard": FieldSpec("action_guards", action_guard, "action_guard", repeat=True),
 }
 for _key, _target in (
     ("on_pickup", "on_pickup"),

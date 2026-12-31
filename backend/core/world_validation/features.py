@@ -11,7 +11,10 @@ from backend.schemas.validation import ValidationFinding
 def check_feature_switches(ctx: ValidationContext) -> list[ValidationFinding]:
     """Content of a switched-off module is kept but never used; say so instead of hiding it."""
     content = FeatureContent(
-        adventure=ctx.adventure, scenes=ctx.scenes, npcs=ctx.entities_of("NPC")
+        adventure=ctx.adventure,
+        scenes=ctx.scenes,
+        npcs=ctx.entities_of("NPC"),
+        objects=ctx.entities_of("OBJECT"),
     )
     findings: list[ValidationFinding] = []
     for module in FEATURE_MODULES:

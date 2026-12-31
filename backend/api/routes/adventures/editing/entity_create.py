@@ -17,6 +17,11 @@ from backend.api.routes.adventures.editing.entity_update.item_metadata import (
 from backend.api.routes.adventures.editing.schemas import ITEM_STAT_MODIFIERS, EntityCreateRequest
 from backend.engine.interaction.location_context import normalize_npc_type
 from backend.engine.media.image_prompt_context import clean_appearance
+from backend.engine.rules.action_guards import (
+    ACTION_GUARDS_KEY,
+    guard_syntax_errors,
+    normalize_action_guards,
+)
 from backend.engine.rules.crafting_recipes import KEPT_FIELD, RESULT_FIELD, normalize_ids
 from backend.engine.rules.status_effects import (
     normalize_consumable_apply_list,
@@ -42,6 +47,32 @@ def _apply_consumable_text_field(
         if errors:
             raise HTTPException(status_code=400, detail=f"{field} has invalid syntax ({errors[0]})")
     metadata_json[field] = cleaned
+
+
+def _apply_item_action_guards_create(
+    metadata_json: dict[str, object], payload: EntityCreateRequest, item_type: str | None
+) -> None:
+    if item_type == "CONSTRUCTABLE":
+        metadata_json.pop(ACTION_GUARDS_KEY, None)
+        return
+    raw = (
+        payload.action_guards
+        if payload.action_guards is not None
+        else metadata_json.get(ACTION_GUARDS_KEY)
+    )
+    if raw is None:
+        return
+    guards = normalize_action_guards(raw)
+    errors = guard_syntax_errors(guards)
+    if errors:
+        action, err = errors[0]
+        raise HTTPException(
+            status_code=400, detail=f"action_guards.{action} has invalid syntax ({err})"
+        )
+    if guards:
+        metadata_json[ACTION_GUARDS_KEY] = guards
+    else:
+        metadata_json.pop(ACTION_GUARDS_KEY, None)
 
 
 def _apply_item_switch_create_metadata(
@@ -130,6 +161,7 @@ async def create_template_entity(
         metadata_json[RESULT_FIELD] = normalize_ids(payload.result_item_ids)
         metadata_json[KEPT_FIELD] = normalize_ids(payload.kept_ingredients)
     _apply_item_switch_create_metadata(metadata_json, item_type)
+    _apply_item_action_guards_create(metadata_json, payload, item_type)
     if item_type == "CONSUMABLE":
         _apply_consumable_create_metadata(metadata_json, payload)
 

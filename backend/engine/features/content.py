@@ -21,10 +21,15 @@ def content_flags(
     scenes: Iterable[Mapping[str, Any]],
     npcs: Iterable[Mapping[str, Any]],
     exits: Iterable[Mapping[str, Any]] = (),
+    objects: Iterable[Mapping[str, Any]] = (),
 ) -> dict[str, bool]:
     """``{feature_id: has content}`` for every catalog module, from plain dicts."""
     content = FeatureContent(
-        adventure=adventure, scenes=list(scenes), npcs=list(npcs), exits=list(exits)
+        adventure=adventure,
+        scenes=list(scenes),
+        npcs=list(npcs),
+        exits=list(exits),
+        objects=list(objects),
     )
     return {module.id: module.has_content(content) for module in FEATURE_MODULES}
 
@@ -47,8 +52,13 @@ def flags_from_models(
     npc_views = [
         {"metadata_json": e.metadata_json or {}} for e in entities if e.entity_type == "NPC"
     ]
+    object_views = [
+        {"item_type": e.item_type, "metadata_json": e.metadata_json or {}}
+        for e in entities
+        if e.entity_type == "OBJECT"
+    ]
     exit_views = [{"access": e.access} for e in exits]
-    return content_flags(adventure_view, scene_views, npc_views, exit_views)
+    return content_flags(adventure_view, scene_views, npc_views, exit_views, object_views)
 
 
 async def template_content_flags(db: AsyncSession, adventure: Any) -> dict[str, bool]:
@@ -64,13 +74,12 @@ async def template_content_flags(db: AsyncSession, adventure: Any) -> dict[str, 
         .scalars()
         .all()
     )
-    npcs = (
+    entities = (
         (
             await db.execute(
                 select(WorldEntity).where(
                     WorldEntity.template_id == adventure.id,
                     WorldEntity.session_id.is_(None),
-                    WorldEntity.entity_type == "NPC",
                 )
             )
         )
@@ -88,4 +97,4 @@ async def template_content_flags(db: AsyncSession, adventure: Any) -> dict[str, 
         .scalars()
         .all()
     )
-    return flags_from_models(adventure, scenes, npcs, exits)
+    return flags_from_models(adventure, scenes, entities, exits)

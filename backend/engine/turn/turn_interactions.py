@@ -56,6 +56,10 @@ from backend.engine.interaction.scene_scripts import run_global_scene_scripts
 from backend.engine.debug_commands.debug_engine import DebugEngine
 from backend.engine.debug_commands.navigation_commands import DEBUG_GOTO_MARKER
 from backend.engine.debug_commands.time_commands import TIME_CHANGED_MARKER
+from backend.engine.interaction.action_guard_flow import (
+    check_item_action_guard,
+    split_guarded_items,
+)
 from backend.engine.interaction.map_engine import MapEngine
 from backend.engine.interaction.switch_service import SwitchService
 from backend.engine.interaction.trigger_service import TriggerService
@@ -1170,6 +1174,17 @@ class TurnInteractionsManager:
                 )
             )
 
+            guard_reason: str | None = None
+            if (
+                ent
+                and not already_in_inv
+                and not self._is_item_take_locked(ent)
+                and ent.is_portable
+            ):
+                guard_ok, reason = await check_item_action_guard(self.manager, ent, "pickup")
+                if not guard_ok:
+                    guard_reason = reason or f"{ent.name} cannot be picked up right now."
+
             if ent and already_in_inv:
                 ent.is_in_inventory = True
                 ent.current_scene_id = "INVENTORY"
@@ -1181,6 +1196,8 @@ class TurnInteractionsManager:
                 response = f"{ent.name} is already in your inventory."
             elif ent and self._is_item_take_locked(ent):
                 response = f"{ent.name} is locked and cannot be taken right now."
+            elif guard_reason is not None:
+                response = guard_reason
             elif ent and ent.is_portable:
                 # Move to inventory
                 new_inv = list(self.avatar.inventory or [])
@@ -1253,6 +1270,14 @@ class TurnInteractionsManager:
                 if item_idx == -1:
                     response = f"You don't have '{item_name}' in your inventory."
                 else:
+                    candidate_drop = self.avatar.inventory[item_idx]
+                    drop_ok, drop_reason = await check_item_action_guard(
+                        self.manager, candidate_drop, "drop"
+                    )
+                    if not drop_ok:
+                        response = drop_reason or f"{candidate_drop.get('name')} cannot be dropped."
+                        item_idx = -1
+                if item_idx != -1:
                     new_inventory = list(self.avatar.inventory)
                     dropped_item = new_inventory.pop(item_idx)
                     self.avatar.inventory = new_inventory
@@ -1381,18 +1406,32 @@ class TurnInteractionsManager:
                             unlocked_items = [
                                 item for item in unlocked_items if entry_id(item) not in carried
                             ]
+                            unlocked_items, guard_blocked_msgs = await split_guarded_items(
+                                self.manager, unlocked_items, "pickup"
+                            )
+                            guarded_items = [
+                                item
+                                for item in normalized_items
+                                if not self._is_item_take_locked(item)
+                                and entry_id(item) not in carried
+                                and item not in unlocked_items
+                            ]
+                            kept_items = [*locked_items, *guarded_items]
                             if not unlocked_items:
                                 await self._set_container_inventory(
                                     scene_container,
                                     inventory_container,
                                     inventory_idx,
-                                    locked_items,
+                                    kept_items,
                                 )
-                                response = (
-                                    f"All items in {container_name} are locked."
-                                    if locked_items
-                                    else f"{container_name} is empty."
-                                )
+                                if guard_blocked_msgs:
+                                    response = " ".join(guard_blocked_msgs)
+                                else:
+                                    response = (
+                                        f"All items in {container_name} are locked."
+                                        if locked_items
+                                        else f"{container_name} is empty."
+                                    )
                             else:
                                 new_inventory = list(self.avatar.inventory or [])
                                 for item in unlocked_items:
@@ -1403,7 +1442,7 @@ class TurnInteractionsManager:
                                     scene_container,
                                     inventory_container,
                                     inventory_idx,
-                                    locked_items,
+                                    kept_items,
                                 )
                                 self.pending_container_remove_trigger = (
                                     scene_container or inventory_container,
@@ -1412,6 +1451,8 @@ class TurnInteractionsManager:
                                 response = (
                                     f"You take {len(unlocked_items)} item(s) from {container_name}."
                                 )
+                                if guard_blocked_msgs:
+                                    response = f"{response} {' '.join(guard_blocked_msgs)}"
 
         if response.startswith("[TRIGGER_SAVE]"):
             # Written by process_turn before the final event, with a system message.
@@ -1861,6 +1902,9 @@ class TurnInteractionsManager:
             return f"{container_name} does not contain '{item_hint}'."
         if self._is_item_take_locked(match_item):
             return f"{match_item.get('name') or item_hint} is locked and cannot be taken right now."
+        guard_ok, guard_reason = await check_item_action_guard(self.manager, match_item, "pickup")
+        if not guard_ok:
+            return guard_reason or f"{match_item.get('name') or item_hint} cannot be picked up."
         remaining = [raw for idx, raw in enumerate(raw_items) if idx != match_idx]
         if entry_id(match_item) in carried_ids(self.avatar.inventory):
             # A stale entry: the item already left this container.

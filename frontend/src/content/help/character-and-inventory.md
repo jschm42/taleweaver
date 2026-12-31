@@ -45,7 +45,8 @@ for its context menu:
 - **Inspect** — examine the item's description and details.
 
 Drag or use the context menu to move items; quantities stack automatically. Items with a
-rarity glow are usually important or valuable.
+rarity glow are usually important or valuable. Some items cannot be picked up, equipped,
+removed, used or given away until a story condition is met; the game tells you why when you try.
 
 ## The companion page
 

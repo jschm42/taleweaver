@@ -382,6 +382,20 @@ def _check_entities(entities: list[dict[str, Any]]) -> list[ValidationFinding]:
             )
             findings.extend(_check_switch_transitions(transitions, loc, eid))
 
+            raw_guards = ent.get("action_guards") or meta_dict.get("action_guards")
+            if raw_guards:
+                from backend.engine.rules.action_guards import normalize_action_guards
+
+                for action, guard in normalize_action_guards(raw_guards).items():
+                    findings.extend(
+                        _validate_guard_expression(
+                            guard.get("expression"),
+                            f"action_guard_{action}",
+                            location=loc,
+                            extra_context={"entity_id": eid, "action": action},
+                        )
+                    )
+
     return findings
 
 

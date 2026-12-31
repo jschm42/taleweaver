@@ -6,33 +6,33 @@
   "files": [
     {
       "path": "SKILL.md",
-      "sha256": "c732d8c0255dfd72493d10dc2fdeb4211bb1fbc483bcf3e5349b80257a588b4e",
-      "size": 43278
+      "sha256": "6ab4bc09302879c9be1c9146e5725fafa2cab52fefaf30293f1a35eddaac4ca5",
+      "size": 43887
     },
     {
       "path": "docs/scripting-enginge.md",
-      "sha256": "324107a61583073ec1b4b357f33babef2dffb29780ce6cbcf8dbfe305beda935",
-      "size": 157634
+      "sha256": "30573fddbce2d7214033372c22066a9fa3222825710c1b18696544f8152a4454",
+      "size": 158339
     },
     {
       "path": "docs/scripting_engine.md",
-      "sha256": "324107a61583073ec1b4b357f33babef2dffb29780ce6cbcf8dbfe305beda935",
-      "size": 157634
+      "sha256": "30573fddbce2d7214033372c22066a9fa3222825710c1b18696544f8152a4454",
+      "size": 158339
     },
     {
       "path": "docs/specs/adventure_format.md",
-      "sha256": "557b5b8f8d9d48207a0d4c87f79958383501574b216b46d89592e2e6b85f2be2",
-      "size": 60018
+      "sha256": "37637429ef94395c49fd73dc529d343d7594bbaf92c1d4955cdccf85332b97bb",
+      "size": 60416
     },
     {
       "path": "docs/world-builder-blueprint-manual.md",
-      "sha256": "663371354bd3ed99f5acfe6bbcdab544bb08c82e66f36a53df8b3552838d19dd",
-      "size": 46113
+      "sha256": "4b3fe4f29a0733075d5f671994fb5c81c1112de0de79824a3fda610f8f1c8950",
+      "size": 46861
     },
     {
       "path": "docs/world-builder-syntax.md",
-      "sha256": "625a3cee6f8cbb803c445f72824bea570599402aa2fae958c64a8b0f3a14adb0",
-      "size": 54590
+      "sha256": "5768e907ac978119fb83331edff54d37c596651f5386b675ffd90593b45d3cf7",
+      "size": 55226
     },
     {
       "path": "package.json",

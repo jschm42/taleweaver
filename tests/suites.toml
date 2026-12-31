@@ -233,14 +233,18 @@ sources = [
     "backend/api/routes/adventures/session_items.py",
     "backend/api/routes/adventures/unlock_service.py",
     "backend/engine/rules/item_logic.py",
+    "backend/engine/rules/action_guards.py",
     "backend/engine/rules/crafting_recipes.py",
     "backend/engine/rules/quest_items.py",
     "backend/engine/rules/consumable_effects.py",
+    "backend/engine/interaction/action_guard_flow.py",
     "backend/engine/interaction/switch_*.py",
     "backend/engine/interaction/script_item_apply.py",
     "backend/engine/scripting/item_*.py",
+    "backend/engine/scripting/player_equipment.py",
     "backend/engine/scripting/player_inventory.py",
     "backend/engine/scripting/switch_proxy.py",
+    "backend/engine/turn/guardrails/action_guards.py",
 ]
 
 [suites.npc]

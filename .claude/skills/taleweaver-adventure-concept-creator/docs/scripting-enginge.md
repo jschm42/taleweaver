@@ -410,9 +410,14 @@ Inspects and modifies the avatar's state:
 - `tw.player.has_item(item_id: str) -> bool` (alias `tw.player.has(item_id)`): Returns `True` if `item_id` is in the inventory (case-insensitive).
 - `tw.player.take_item(item_id: str) -> bool`: Moves an existing world item into the inventory, wherever it is (scene, container, NPC inventory). The entry keeps the item's world data (name, description, image, effects). Returns `False` for an unknown ID.
 - `tw.player.drop_item(item_id: str, scene_id: str = None) -> bool`: Drops a carried item into a scene (default: the protagonist's scene).
-- `tw.player.transfer_item(item_id: str, target_id: str) -> bool`: Hands a carried item to an NPC or puts it into a container. This also works for quest items (`quest_item: true`), which the player cannot give away themselves; use it for hand-in quests.
+- `tw.player.transfer_item(item_id: str, target_id: str) -> bool`: Hands a carried item to an NPC or puts it into a container. This also works for quest items (`quest_item: true`) and items with `action_guards`, which scripts always bypass; use it for hand-in quests or scripted curses.
 - `tw.player.remove_item(item_id: str)`: Takes an item out of the inventory without placing it anywhere.
 - `tw.player.give_item(item_id: str, name: str = None, description: str = None)`: Adds a *new* inventory entry that is not a world item (no image, no effects). To hand over an item that exists in the world, use `take_item` instead.
+- `tw.player.equipment` *(dict[str, dict], read-only copy)*: Currently equipped items keyed by equipment slot name (e.g. `"MainHand"`, `"OffHand"`, `"Ring_1"`).
+- `tw.player.equipped_ids` *(list[str])*: IDs of all currently equipped items.
+- `tw.player.equipped(slot: str) -> dict | None`: Returns a copy of the item equipped in `slot` (case-insensitive), or `None`.
+- `tw.player.has_equipped(item_id_or_name: str) -> bool`: Returns `True` when an item matching the ID or name is currently equipped (case-insensitive).
+- `tw.player.equipped_slot(item_id_or_name: str) -> str | None`: Returns the slot holding an item matching the ID or name (case-insensitive), or `None`.
 - **Chosen hero** (adventures with [selectable heroes](specs/selectable_protagonists.md)): `tw.player` always is the hero the player picked at session start, so scripts check its properties, never a hero ID.
   - `tw.player.role`, `tw.player.description`, `tw.player.goal`, `tw.player.personality`, `tw.player.appearance` *(str)*: The hero's profile texts (empty string when unset).
   - `tw.player.tags` *(list[str])*: The hero's tags (lower case), e.g. `["mage", "elf"]`. `tw.player.has_tag(tag: str) -> bool` checks one, case-insensitively.

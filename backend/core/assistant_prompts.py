@@ -39,6 +39,9 @@ of the allowlist below.
 - `"quest_item": true` marks an item the story depends on: the player can never give it to
   an NPC or companion and the Game Master cannot take it away. A hand-in needs a script,
   e.g. an NPC on_interact_script with tw.player.transfer_item(item_id, npc_id).
+- `"action_guards": {"unequip": {"expression": "...", "fail_message": "..."}}` blocks
+  equip/unequip/use/pickup/drop/transfer on any non-CONSTRUCTABLE item while the boolean
+  expression is false (scripts bypass guards; empty dict clears them).
 - NPC hooks: on_defeat (the NPC is defeated), on_protagonist_enters_scene (the protagonist
   enters the NPC's scene), on_interact (the protagonist talks to or interacts with it),
   on_receive_item (the protagonist gives it items; `received_item_ids` is in scope),

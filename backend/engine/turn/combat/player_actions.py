@@ -259,6 +259,8 @@ class CombatPlayerMixin:
         if mgr is not None:
             try:
                 res = await execute_protagonist_consume(mgr, arg)
+                if res.get("blocked"):
+                    return action_error(str(res["message"]))
                 text = res["message"]
                 deltas = res.get("deltas") or {}
             except ProtagonistDownError:

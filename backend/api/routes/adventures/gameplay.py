@@ -493,6 +493,16 @@ async def mark_text_log_read(
     if entity.entity_type != "OBJECT" or str(entity.item_type or "").upper() != "READABLE":
         raise HTTPException(status_code=400, detail="Entity is not a readable text log.")
 
+    from backend.engine.interaction.action_guard_flow import check_item_action_guard
+    from backend.engine.rules.action_guards import action_guards_of
+
+    if "use" in action_guards_of(entity):
+        manager = GameTurnManager(db=db, game_id=game_id, user=current_user, state=state)
+        await manager.initialize()
+        allowed, reason = await check_item_action_guard(manager, entity, "use")
+        if not allowed:
+            raise HTTPException(status_code=403, detail=reason or "This item cannot be read.")
+
     entity_states = dict(state.entity_states or {})
     current_entry = entity_states.get(entity.id)
     override_entry = dict(current_entry) if isinstance(current_entry, dict) else {}

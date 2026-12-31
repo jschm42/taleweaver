@@ -47,6 +47,11 @@ from backend.engine.attitudes.core import store_attitude
 from backend.engine.audio.audio_library import track_id_or_none
 from backend.engine.checks.authored import normalize_checks, store_authored_checks
 from backend.engine.conversations.npc_fields import CONVERSATION_FIELDS, store_conversation_fields
+from backend.engine.rules.action_guards import (
+    ACTION_GUARDS_KEY,
+    guard_syntax_errors,
+    normalize_action_guards,
+)
 from backend.engine.rules.exit_access import normalize_access
 from backend.engine.rules.fast_travel import normalize_unlock_mode
 from backend.engine.rules.npc_memory import store_memory_slots
@@ -330,6 +335,21 @@ def _patch_object_fields(ent: WorldEntity, updates: dict[str, Any]) -> None:
             metadata_json["quest_item"] = True
         else:
             metadata_json.pop("quest_item", None)
+    if ACTION_GUARDS_KEY in updates:
+        if item_type == "CONSTRUCTABLE":
+            metadata_json.pop(ACTION_GUARDS_KEY, None)
+        else:
+            guards = normalize_action_guards(updates[ACTION_GUARDS_KEY])
+            errors = guard_syntax_errors(guards)
+            if errors:
+                action, err = errors[0]
+                raise HTTPException(
+                    status_code=400, detail=f"action_guards.{action} has invalid syntax ({err})"
+                )
+            if guards:
+                metadata_json[ACTION_GUARDS_KEY] = guards
+            else:
+                metadata_json.pop(ACTION_GUARDS_KEY, None)
     store_authored_checks(metadata_json, {"checks": updates.get("checks")})
     ent.metadata_json = metadata_json
     flag_modified(ent, "metadata_json")
