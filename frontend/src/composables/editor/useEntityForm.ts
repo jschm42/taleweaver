@@ -4,6 +4,7 @@
  * components/editor/entity/ read it with useEntityFormContext().
  */
 import { conversationFormDefaults } from '@/components/editor/entity/npcConversationTypes'
+import { checkFormFields } from '@/components/editor/checks/checkTypes'
 import { routineFormDefaults } from '@/components/editor/entity/npcRoutineTypes'
 import { computed, nextTick, ref, watch } from 'vue'
 import {
@@ -235,6 +236,7 @@ const localForm = ref<LocalEntityForm>({
   attitude: '',
   ...conversationFormDefaults(),
   ...routineFormDefaults(),
+  ...checkFormFields(),
   on_interact_script: '',
   on_interact_text: '',
   on_success_script: '',
@@ -605,6 +607,7 @@ watch(() => props.initialForm, (newVal) => {
     attitude: '',
     ...conversationFormDefaults(),
     ...routineFormDefaults(),
+    ...checkFormFields(),
     on_interact_script: '',
     on_interact_text: '',
     ...newVal
@@ -652,6 +655,7 @@ watch(() => props.show, (newVal) => {
       attitude: '',
       ...conversationFormDefaults(),
       ...routineFormDefaults(),
+      ...checkFormFields(),
       on_interact_script: '',
       on_interact_text: '',
       ...props.initialForm
@@ -911,6 +915,8 @@ function handleSave() {
     conversation_topics: localForm.value.conversation_topics,
     routine: localForm.value.routine,
     stay_while_engaged: localForm.value.stay_while_engaged,
+    checks: localForm.value.checks,
+    red_lines_text: localForm.value.red_lines_text,
     on_interact_script: localForm.value.on_interact_script,
     on_interact_text: localForm.value.on_interact_text,
     apply_status_effects: Array.isArray(localForm.value.apply_status_effects) ? localForm.value.apply_status_effects : [],

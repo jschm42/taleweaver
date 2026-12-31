@@ -40,6 +40,9 @@ In adventures with the rule mode RPG some characters show their attitude on thei
 wary, neutral, friendly or devoted. The better it is, the higher your chance when you try to
 persuade them. Insults and favours can change it, and a narrow success may cost some goodwill.
 
+Some characters keep a secret or refuse a request. Try to win them over in your own words; when
+the outcome is open, the die decides. What a character never does, no roll can change.
+
 ## Listening
 
 When an adventure enables NPC conversations, characters talk to each other on their own and

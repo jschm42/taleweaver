@@ -1,6 +1,6 @@
 # Dice checks and NPC reactions (rpg mode)
 
-Status: W1 to W4 are built. W5 is planned (see [ROADMAP.md](../../ROADMAP.md), Phase W).
+Status: W1 to W5 are built (see [ROADMAP.md](../../ROADMAP.md), Phase W).
 
 The dice decide in three places: risky free-text actions, risky answers in choice dialogs, and how an NPC reacts. The engine rolls and enforces the result. The language model only recognises that a roll is needed and narrates what came out of it.
 
@@ -113,8 +113,15 @@ Stored in `metadata_json["checks"]` of an entity and in the columns `WorldScene.
 
 Rule mode rpg only. With the module `checks` off, authored checks still roll, those the Game Master comes up with do not.
 
-**Authoring:** AI fix and change sets (`checks`, `red_lines`), the blueprint keys `check` and `red_line`, the World-Builder schema, `.adv` import and export. Scripts and conditions are syntax-checked. The editor form follows with W5.
+**Authoring:** AI fix and change sets (`checks`, `red_lines`), the blueprint keys `check` and `red_line`, the World-Builder schema, `.adv` import and export. Scripts and conditions are syntax-checked.
 
-## 6. Tools (W5, planned)
+## 6. Tools
 
-Editor (conversation goals on the NPC page, a check list on scene, object and exit, with the preselected hero's chance), validator warnings (main path behind a one-time check, failure without a consequence, checks outside rpg mode), the same chances for the Play-Agent.
+- **Editor** (`frontend/src/components/editor/checks/`): conversation goals and red lines on a character's **Conversations** tab, checks on an item's and a scene's advanced tab and on the exit form. The difficulty shows the chance of the preselected character.
+- **Validator** (`backend/core/world_validation/dice_checks.py`): `checks_need_rpg` (checks outside rule mode rpg), `check_without_consequence` (repeatable and a failure costs nothing), `check_blocks_main_path` (a flag or variable that a chapter's end or the victory waits for is only set by the success of one check). The last one reads `tw.flags.set` / `tw.vars.set` with a literal name; it does not see other dependencies.
+- **World-Builder and blueprint**: section 5, with the rule to use at most two to four checks and never as the only way forward.
+- **Play-Agent**: sees the chance of risky dialog answers and the attitude of present characters, like a player.
+
+## 7. To measure
+
+One short run with a real model (four messages, one adventure) worked as designed: Pass 1 named the authored check for a talk attempt and for a climb, a plain greeting rolled no check (only the first-meeting reaction), and a demand against a red line was refused without a roll. That is a smoke test, not a measurement: how often Pass 1 asks for a check over a whole adventure and how many tokens the new prompt blocks cost per turn is still open.

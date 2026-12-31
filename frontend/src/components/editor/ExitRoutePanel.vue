@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import ExitAccessFields from '@/components/editor/ExitAccessFields.vue'
+import AuthoredChecksField from '@/components/editor/checks/AuthoredChecksField.vue'
+import { checksForm, checksPayload } from '@/components/editor/checks/checkTypes'
 import { accessForm, accessPayload } from '@/components/editor/exitAccessTypes'
 import ExitTravelFields from '@/components/editor/ExitTravelFields.vue'
 import { ref, watch, computed } from 'vue'
@@ -51,6 +53,7 @@ const exitEditForm = ref({
   rule_to_unlock: '',
   dynamic_zone: null as DynamicZoneForm | null,
   access: accessForm(null),
+  checks: checksForm(null),
 })
 
 watch(
@@ -70,6 +73,7 @@ watch(
         rule_to_unlock: '',
         dynamic_zone: null,
         access: accessForm(null),
+        checks: checksForm(null),
       }
       return
     }
@@ -86,6 +90,7 @@ watch(
       rule_to_unlock: String(exitData.rule_to_unlock || ''),
       dynamic_zone: exitData.dynamic_zone ? { ...exitData.dynamic_zone } : null,
       access: accessForm(exitData.access),
+      checks: checksForm(exitData.checks),
     }
   },
   { immediate: true }
@@ -156,6 +161,7 @@ async function saveRouteExit() {
     travel_minutes: exitEditForm.value.travel_minutes ?? 0,
     travel_label: exitEditForm.value.travel_label.trim(),
     access: accessPayload(exitEditForm.value.access),
+    checks: checksPayload(exitEditForm.value.checks),
     code_to_unlock: rawCode,
     item_to_unlock: rawItem,
     rule_to_unlock: rawRule,
@@ -337,6 +343,13 @@ async function saveRouteExit() {
         :npc-options="npcReferenceOptions"
         :from-label="sceneName(routeExitDetails?.from_scene_id)"
         :to-label="sceneName(routeExitDetails?.to_scene_id)"
+      />
+
+      <AuthoredChecksField
+        v-model="exitEditForm.checks"
+        class="border-t border-wb-line pt-4"
+        description="Risky ways to get through. A check never opens a lock by itself; its success script can."
+        attempt-placeholder="e.g. Slip past the guard"
       />
     </template>
 
