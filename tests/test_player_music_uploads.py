@@ -120,7 +120,12 @@ async def test_quota_and_switch_are_enforced(client, data_dir, monkeypatch):
 
 @pytest.mark.parametrize(
     "path",
-    ["music_uploads/u1/a.mp3", "MUSIC_UPLOADS/u1/a.mp3", "x/../music_uploads/u1/a.mp3"],
+    [
+        "music_uploads/u1/a.mp3",
+        "MUSIC_UPLOADS/u1/a.mp3",
+        "x/../music_uploads/u1/a.mp3",
+        "tts_streams/abc",
+    ],
 )
 def test_the_data_mount_refuses_the_upload_folder(path):
     assert SafeStaticFiles._is_blocked(path.lower())

@@ -1,10 +1,16 @@
 """Tests for ElevenLabs streaming speech (two-step token flow and upstream relay)."""
 
+import os
+import subprocess
+import sys
+import time
+
 import httpx
 import pytest
 from httpx import AsyncClient
 
-from backend.engine.audio import elevenlabs_stream
+from backend.core.config import settings
+from backend.engine.audio import elevenlabs_stream, stream_tokens
 from backend.engine.audio.tts_helpers import TTSProviderError, TTSRateLimitError, TTSTimeoutError
 from tests.test_tts_api import _enable_tts_for_test_user
 
@@ -173,3 +179,59 @@ async def test_unknown_stream_token_is_rejected(auth_client: AsyncClient):
 
     # Assert
     assert resp.status_code == 404
+
+
+PENDING = stream_tokens.PendingStream("Hi.", VOICE, "eleven_v4", "secret-key")
+
+
+@pytest.fixture
+def stream_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "DATA_DIR", str(tmp_path))
+    return tmp_path / stream_tokens.STREAM_DIR
+
+
+def test_stream_token_works_in_another_worker_process(stream_dir):
+    # Arrange
+    token = stream_tokens.store_pending_stream(PENDING)
+    script = (
+        "import sys; from backend.engine.audio.stream_tokens import take_pending_stream; "
+        "print('voice=' + take_pending_stream(sys.argv[1]).voice_id)"
+    )
+    env = {
+        **os.environ,
+        "DATA_DIR": str(stream_dir.parent),
+        "ENCRYPTION_KEY": str(settings.ENCRYPTION_KEY),
+    }
+
+    # Act
+    other = subprocess.run(  # noqa: S603 - fixed command, own interpreter
+        [sys.executable, "-c", script, token], env=env, capture_output=True, text=True, check=True
+    )
+
+    # Assert
+    assert f"voice={VOICE}" in other.stdout
+    assert stream_tokens.take_pending_stream(token) is None
+
+
+def test_stored_stream_hides_token_and_key(stream_dir):
+    # Arrange / Act
+    token = stream_tokens.store_pending_stream(PENDING)
+
+    # Assert
+    [file] = stream_dir.iterdir()
+    assert token not in file.name
+    assert "secret-key" not in file.read_text()
+    assert file.stat().st_mode & 0o077 == 0
+
+
+def test_expired_streams_are_refused_and_removed(stream_dir, monkeypatch):
+    # Arrange
+    token = stream_tokens.store_pending_stream(PENDING)
+    stream_tokens.store_pending_stream(PENDING)
+    later = time.time() + stream_tokens.TOKEN_TTL_SECONDS + 1
+    monkeypatch.setattr(stream_tokens.time, "time", lambda: later)
+
+    # Act / Assert
+    assert stream_tokens.take_pending_stream(token) is None
+    stream_tokens._drop_expired(str(stream_dir))
+    assert list(stream_dir.iterdir()) == []

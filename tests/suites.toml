@@ -22,6 +22,7 @@ tests = [
     "test_world_manifesto.py",
     "test_script_sandbox.py",
     "test_migration_heads.py",
+    "test_migration_logging.py",
     "test_layering.py",
     "test_content_rating.py",
     "test_content_guidelines.py",

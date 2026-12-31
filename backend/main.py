@@ -323,8 +323,9 @@ class SafeStaticFiles(StaticFiles):
     )
 
     # Folders that belong to one player and are served by their own endpoints only
-    # (uploaded music: signed links of GET /api/music/files/{track_id}).
-    _BLOCKED_PREFIXES = ("music_uploads/",)
+    # (uploaded music: signed links of GET /api/music/files/{track_id}; prepared speech streams:
+    # GET /api/tts/stream/{token}).
+    _BLOCKED_PREFIXES = ("music_uploads/", "tts_streams/")
 
     @classmethod
     def _is_blocked(cls, lowered: str) -> bool:
