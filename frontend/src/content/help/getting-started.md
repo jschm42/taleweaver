@@ -44,6 +44,18 @@ quests, map, log, hints and the **Guide** (this help).
 - `H` opens the hints and walkthrough of the current chapter, `G` opens this guide. A full
   list of keys and chat commands is in the [Interface](help:interface) article.
 
+## Install TaleWeaver as an app
+
+Installed as an app, TaleWeaver opens in its own window without tabs and address bar.
+
+- **Computer (Chrome, Edge):** click the install icon in the address bar.
+- **Android (Chrome):** open the browser menu and choose **Add to Home screen**, then
+  **Install**.
+
+No install option? The browser needs a secure connection: an `https` address without a
+certificate warning, or `localhost`. Ask your administrator. The app still needs the
+connection to your TaleWeaver server.
+
 ## Good to know
 
 - Everything runs on your own TaleWeaver instance; your sessions, characters and music stay in

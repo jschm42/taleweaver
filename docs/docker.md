@@ -19,3 +19,28 @@ Persistent data (`taleweaver.db`, logs, custom assets, and downloaded adventures
 Docker ports are configured separately from local dev ports in `.env` via `DOCKER_HTTPS_PORT` (default `5173`) and `DOCKER_HTTP_PORT` (default `80`), so you can run a Docker container and a local dev instance (`FRONTEND_PORT` / `BACKEND_PORT`) side by side without port conflicts.
 
 The nginx proxy accepts uploads (for example `.adz` imports with music and images) up to 512 MB (`client_max_body_size` in `nginx/nginx.conf`). After changing that file, reload nginx with `docker exec taleweaver-nginx nginx -s reload`.
+
+## Installing TaleWeaver as an app
+
+TaleWeaver ships a web app manifest (`frontend/public/manifest.webmanifest`) and app icons, so Chrome and Edge can install it as an app with its own window. There is no service worker: the app always loads from your server and does not work offline.
+
+The browser only offers the installation on a **secure origin**:
+
+| How you open TaleWeaver | Installable |
+| --- | --- |
+| `http://localhost:<port>` or `https://localhost:<port>` with a trusted certificate | Yes |
+| `https://<server>` with a certificate the device trusts | Yes |
+| `https://<server>` after clicking through a certificate warning | No |
+| `http://<server or LAN address>` | No |
+
+The setup scripts create a self-signed certificate for the name `localhost` only. Other devices in your network cannot trust it, so they show a warning and do not offer the installation. To change that, use a certificate from a public authority for your own domain, or create one that names your server:
+
+```bash
+# Replace the name and the address with those of your server
+openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+  -keyout nginx/ssl/nginx.key -out nginx/ssl/nginx.crt -subj "/CN=TaleWeaver" \
+  -addext "subjectAltName=DNS:my-server,IP:192.168.1.20"
+docker exec taleweaver-nginx nginx -s reload
+```
+
+Then import `nginx/ssl/nginx.crt` (never the `.key` file) as a trusted authority on every device: on Android under *Settings → Security → Install a certificate → CA certificate* (the wording differs by device), on a computer in the certificate settings of the browser or the operating system. Keep `nginx.key` private: whoever has it can impersonate sites to the devices that trust this certificate.
