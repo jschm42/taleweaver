@@ -580,6 +580,7 @@ sources = [
     "backend/core/auth_settings.py",
     "backend/core/mcp_oauth.py",
     "backend/core/mcp_settings.py",
+    "backend/core/playtest_overrides.py",
     "backend/core/oauth_common.py",
     "backend/core/oauth_keys.py",
     "backend/core/oidc_client.py",
