@@ -15,8 +15,8 @@ from backend.api.routes.adventures.editing.change_set import (
     ChangeSetError,
     DeferredCommitSession,
     apply_change_set,
-    structural_findings,
 )
+from backend.api.routes.adventures.editing.new_findings import structural_findings
 from backend.api.routes.adventures.editing.validation import execute_validation_run
 from backend.core.config import PROJECT_ROOT
 from backend.core.content_rating import AgeRatingPolicyError, check_age_rating_allowed

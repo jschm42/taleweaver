@@ -24,7 +24,7 @@ const editor = useEditor()
 // Silent: the page stays mounted and keeps what is typed into it.
 const refresh = (): Promise<unknown> => Promise.all([editor.fetchAdventure({ silent: true }), editor.fetchDebugInfo()])
 const chat = useAssistantChat(toRef(() => editor.adventureId), props.pages, refresh)
-const { messages, input, level, conversationTokens, sending, applying, canSend } = chat
+const { messages, input, level, conversationTokens, sending, busy, canSend } = chat
 
 const docked = useMediaQuery('(min-width: 1280px)')
 const touch = useTouchInput()
@@ -34,7 +34,7 @@ const page = computed(() => props.pages.current.value)
 const estimate = useContextEstimate(
   toRef(() => editor.adventureId),
   chat.pagePayload,
-  () => (open.value ? [page.value.page, page.value.targetId, editor.debugData?.scenes?.length, applying.value].join(':') : null),
+  () => (open.value ? [page.value.page, page.value.targetId, editor.debugData?.scenes?.length, busy.value].join(':') : null),
 )
 
 // Dialogs leave the docked column free (see UiModal).
@@ -96,9 +96,10 @@ defineExpose({ focus: () => composer.value?.focus() })
         v-for="(message, index) in messages"
         :key="message.id"
         :message="message"
-        :applying="applying"
+        :busy="busy"
         :can-retry="!sending && index === messages.length - 1 && messages[index - 1]?.role === 'user'"
-        @apply="chat.apply(message, $event)"
+        @apply="(position, selection) => chat.apply(message, position, selection)"
+        @undo="chat.undo(message, $event)"
         @retry="chat.retry(message)"
       />
       <UiSpinner v-if="sending" size="sm" label="The assistant is thinking" />

@@ -1,13 +1,19 @@
 /** The assistant's conversation: message list, what goes back to the server, browser storage. */
-import type { FixProposal } from '@/services/adventureService'
+import type { AssistantProposal } from '@/services/assistantService'
+
+/** An applied proposal: what the undo needs, and what the validator found because of it. */
+export interface AppliedChange {
+  id: string | null
+  findings: string[]
+}
 
 export interface AssistantMessage {
   id: string
   role: 'user' | 'assistant'
   text: string
-  proposals?: FixProposal[]
-  /** Positions of the proposals that were applied. */
-  applied?: number[]
+  proposals?: AssistantProposal[]
+  /** The applied proposals by position. */
+  changes?: Record<number, AppliedChange>
   /** The request failed; the text explains why. */
   failed?: boolean
 }
@@ -33,7 +39,7 @@ export function emptyConversation(): Conversation {
   return { messages: [], summary: '', summarized: 0 }
 }
 
-function proposalText(proposal: FixProposal, applied: boolean): string {
+function proposalText(proposal: AssistantProposal, applied: boolean): string {
   const patches = JSON.stringify(
     proposal.patches.map((p) => ({ target: `${p.target_type}:${p.target_id ?? ''}`, field_updates: p.field_updates })),
   )
@@ -43,7 +49,7 @@ function proposalText(proposal: FixProposal, applied: boolean): string {
 
 /** One message as the model reads it later; proposals come along so they can be refined. */
 export function historyText(message: AssistantMessage): string {
-  const proposals = (message.proposals ?? []).map((p, i) => proposalText(p, message.applied?.includes(i) ?? false))
+  const proposals = (message.proposals ?? []).map((p, i) => proposalText(p, Boolean(message.changes?.[i])))
   return [message.text, ...proposals].filter(Boolean).join('\n').slice(0, MAX_ENTRY_LENGTH)
 }
 

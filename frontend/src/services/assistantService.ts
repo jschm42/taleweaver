@@ -1,5 +1,5 @@
 import { API_BASE, authHeaders } from '@/services/http'
-import type { FixProposal } from '@/services/adventureService'
+import type { FixProposal, FixProposalEntityPatch, ValidationFinding } from '@/services/adventureService'
 
 export const ASSISTANT_MESSAGE_MAX = 4000
 
@@ -24,9 +24,21 @@ export interface AssistantRequest {
   context_level: ContextLevel
 }
 
+export interface AssistantPatch extends FixProposalEntityPatch {
+  target_name?: string
+  /** Stored value of every changed field. */
+  previous?: Record<string, unknown>
+  /** Deletions only: the places that name the element. */
+  used_by?: string[]
+}
+
+export interface AssistantProposal extends FixProposal {
+  patches: AssistantPatch[]
+}
+
 export interface AssistantReply {
   answer: string
-  proposals: FixProposal[]
+  proposals: AssistantProposal[]
   history_summary: string
   summarized_messages: number
   error?: string | null
@@ -36,6 +48,15 @@ export interface AssistantApplyResult {
   status: 'applied' | 'no_op' | 'partial'
   applied_targets: string[]
   message?: string | null
+  /** Names the change for the undo. */
+  change_id?: string | null
+  /** Structural findings the change introduced. */
+  new_findings: ValidationFinding[]
+}
+
+export interface AssistantUndoResult {
+  title: string
+  new_findings: ValidationFinding[]
 }
 
 async function postJson<T>(url: string, body: unknown, fallbackError: string, signal?: AbortSignal): Promise<T> {
@@ -59,7 +80,11 @@ export const assistantService = {
     return postJson(`${base(adventureId)}/estimate`, { page }, 'The token estimate is not available.', signal)
   },
 
-  apply(adventureId: string, proposal: FixProposal): Promise<AssistantApplyResult> {
+  apply(adventureId: string, proposal: AssistantProposal): Promise<AssistantApplyResult> {
     return postJson(`${base(adventureId)}/apply`, { proposal }, 'The proposal could not be applied.')
+  },
+
+  undo(adventureId: string, changeId: string): Promise<AssistantUndoResult> {
+    return postJson(`${base(adventureId)}/changes/${encodeURIComponent(changeId)}/undo`, {}, 'The change could not be undone.')
   },
 }

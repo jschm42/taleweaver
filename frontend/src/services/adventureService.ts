@@ -509,9 +509,14 @@ export type FixTargetType =
   | 'protagonist'
   | 'adventure'
   | 'sequence'
-  // World-Builder only: creates a new entity with the id in target_id.
+  // Editor assistant only: creates an element with the id in target_id, or deletes one.
   | 'new_npc'
   | 'new_object'
+  | 'delete_scene'
+  | 'delete_exit'
+  | 'delete_npc'
+  | 'delete_object'
+  | 'delete_quest'
 
 export interface FixProposalEntityPatch {
   target_type: FixTargetType

@@ -1,7 +1,7 @@
 /** State of the assistant column: the conversation of one adventure, sending and applying. */
 import { computed, nextTick, onScopeDispose, ref, toRaw, watch, type Ref } from 'vue'
-import type { FixProposal } from '@/services/adventureService'
-import { assistantService, type AssistantPagePayload, type ContextLevel } from '@/services/assistantService'
+import type { ValidationFinding } from '@/services/adventureService'
+import { assistantService, type AssistantPagePayload, type AssistantProposal, type ContextLevel } from '@/services/assistantService'
 import { useToast } from '@/composables/useToast'
 import { useConfirm } from '@/composables/useDialogs'
 import type { AssistantPages } from '@/composables/editor/assistant/assistantPages'
@@ -20,6 +20,7 @@ import {
 
 let nextId = 0
 const messageId = (): string => `${Date.now()}-${(nextId += 1)}`
+const findingTexts = (findings: ValidationFinding[]): string[] => findings.map((finding) => finding.message)
 const errorText = (error: unknown, fallback: string): string => (error instanceof Error && error.message) || fallback
 
 export function useAssistantChat(
@@ -34,8 +35,8 @@ export function useAssistantChat(
   const sending = ref(false)
   /** Starts small every time the editor opens, so the large context is never left on by accident. */
   const level = ref<ContextLevel>('page')
-  /** `<message id>:<position>` of the proposal being applied. */
-  const applying = ref<string | null>(null)
+  /** `<message id>:<position>` of the proposal being applied or undone. */
+  const busy = ref<string | null>(null)
   let request: AbortController | null = null
 
   const messages = computed(() => conversation.value.messages)
@@ -140,16 +141,16 @@ export function useAssistantChat(
   async function mayReload(): Promise<boolean> {
     if (!pages.drafts().some((draft) => draft.atRisk?.())) return true
     return confirm({
-      title: 'Apply without saving first?',
-      message: 'This page has unsaved combat or companion settings. Applying the proposal reloads the page and can discard them.',
-      confirmLabel: 'Apply anyway',
+      title: 'Continue without saving first?',
+      message: 'This page has unsaved combat or companion settings. The change reloads the page and can discard them.',
+      confirmLabel: 'Continue',
       cancelLabel: 'Save first',
       danger: true,
     })
   }
 
   /** Reloads the editor and puts back what the author typed but did not save. */
-  async function reloadKeepingInput(proposal: FixProposal): Promise<void> {
+  async function reloadKeepingInput(proposal: AssistantProposal): Promise<void> {
     const page = pages.current.value
     const kept = pages.drafts().map((draft) => ({
       draft,
@@ -166,29 +167,62 @@ export function useAssistantChat(
     }
   }
 
-  async function apply(message: AssistantMessage, index: number): Promise<void> {
-    const proposal = message.proposals?.[index]
-    if (!proposal || applying.value || !(await mayReload())) return
-    applying.value = `${message.id}:${index}`
+  function confirmDeletion(proposal: AssistantProposal): Promise<boolean> {
+    return confirm({
+      title: `${proposal.title}?`,
+      message: 'The element is deleted from the adventure. You can undo this in the assistant until the same place is changed again.',
+      confirmLabel: 'Delete',
+      danger: true,
+    })
+  }
+
+  async function runOn(message: AssistantMessage, index: number, action: () => Promise<void>, failure: string): Promise<void> {
+    if (busy.value || !(await mayReload())) return
+    busy.value = `${message.id}:${index}`
     try {
+      await action()
+    } catch (error) {
+      toast.error(errorText(error, failure))
+    } finally {
+      busy.value = null
+    }
+  }
+
+  /** Applies the selected part of a proposal; the card then shows exactly that part. */
+  async function apply(message: AssistantMessage, index: number, proposal: AssistantProposal): Promise<void> {
+    const deletes = proposal.patches.some((patch) => patch.target_type.startsWith('delete_'))
+    if (deletes && !(await confirmDeletion(proposal))) return
+    await runOn(message, index, async () => {
       const result = await assistantService.apply(adventureId.value, proposal)
       if (result.status === 'no_op') {
         toast.error(result.message || 'No changes were applied.')
         return
       }
-      message.applied = [...(message.applied ?? []), index]
+      message.proposals?.splice(index, 1, proposal)
+      message.changes = {
+        ...message.changes,
+        [index]: { id: result.change_id ?? null, findings: findingTexts(result.new_findings) },
+      }
       store()
       await reloadKeepingInput(proposal)
       if (result.status === 'partial') toast.info(result.message || 'Only a part of the proposal was applied.')
-      else toast.success(`Applied: ${proposal.title}`)
-    } catch (error) {
-      toast.error(errorText(error, 'The proposal could not be applied.'))
-    } finally {
-      applying.value = null
-    }
+    }, 'The proposal could not be applied.')
   }
 
-  return { messages, input, level, conversationTokens, pagePayload, sending, applying, canSend, send, stop, retry, clear, apply }
+  async function undo(message: AssistantMessage, index: number): Promise<void> {
+    const proposal = message.proposals?.[index]
+    const changeId = message.changes?.[index]?.id
+    if (!proposal || !changeId) return
+    await runOn(message, index, async () => {
+      await assistantService.undo(adventureId.value, changeId)
+      const { [index]: _undone, ...others } = message.changes ?? {}
+      message.changes = others
+      store()
+      await reloadKeepingInput(proposal)
+    }, 'The change could not be undone.')
+  }
+
+  return { messages, input, level, conversationTokens, pagePayload, sending, busy, canSend, send, stop, retry, clear, apply, undo }
 }
 
 export type AssistantChat = ReturnType<typeof useAssistantChat>

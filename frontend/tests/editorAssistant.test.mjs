@@ -16,6 +16,7 @@ after(() => temporary.forEach((file) => unlinkSync(file)))
 
 const drafts = await load('composables/editor/assistant/assistantDrafts')
 const chat = await load('composables/editor/assistant/assistantConversation')
+const cards = await load('composables/editor/assistant/assistantProposals')
 const { renderMarkdown } = await load('utils/markdown')
 
 const message = (id, role, extra = {}) => ({ id, role, text: `text ${id}`, ...extra })
@@ -63,7 +64,7 @@ test('the summary covers the messages the server summarized', () => {
 
 test('proposals come along in the history with their state', () => {
   const proposal = { title: 'Darker', summary: '', patches: [{ target_type: 'npc', target_id: 'MIRA', field_updates: { goal: 'Hide' } }] }
-  const text = chat.historyText(message('1', 'assistant', { proposals: [proposal], applied: [0] }))
+  const text = chat.historyText(message('1', 'assistant', { proposals: [proposal], changes: { 0: { id: 'c', findings: [] } } }))
   assert.match(text, /Darker/)
   assert.match(text, /applied by the author/)
   assert.match(text, /"goal":"Hide"/)
@@ -84,4 +85,39 @@ test('trimming keeps the newest messages and the summary position', () => {
 
 test('ids keep their underscores in Markdown', () => {
   assert.match(renderMarkdown('The OLD_BRASS_KEY is _here_.').html, /OLD_BRASS_KEY is <em>here<\/em>/)
+})
+
+const proposalOf = (...patches) => ({ title: 'T', summary: 'S', patches: patches.map((patch) => ({ field_updates: {}, ...patch })) })
+
+test('cards show before and after per field with readable labels', () => {
+  const [change] = cards.patchChanges(
+    proposalOf({ target_type: 'npc', target_id: 'MIRA', target_name: 'Mira', field_updates: { is_hidden: true }, previous: { is_hidden: false } }),
+  )
+  assert.equal(change.target, 'Character Mira')
+  assert.deepEqual(change.fields[0], { key: '0:is_hidden', field: 'is_hidden', label: 'Is hidden', before: false, after: true })
+  assert.equal(cards.fieldLabel('soft_rules.FLIRT.guard_expression'), 'Soft rule FLIRT: guard expression')
+  assert.equal(cards.valueText(['a', 'b']), 'a\nb')
+})
+
+test('left out fields and patches do not go to the server', () => {
+  const proposal = proposalOf(
+    { target_type: 'npc', target_id: 'MIRA', field_updates: { goal: 'a', name: 'b' } },
+    { target_type: 'scene', target_id: 'HALL', field_updates: { label: 'c' } },
+  )
+  const { patches } = cards.selectedProposal(proposal, new Set(['0:goal', '1:label']))
+  assert.deepEqual(patches.map((patch) => patch.field_updates), [{ name: 'b' }])
+})
+
+test('without the new element its follow-up patch is left out too', () => {
+  const proposal = proposalOf(
+    { target_type: 'new_npc', target_id: 'CAT', field_updates: { name: 'Cat' } },
+    { target_type: 'npc', target_id: 'cat', field_updates: { goal: 'Sleep' } },
+  )
+  assert.equal(cards.selectedProposal(proposal, new Set(['0'])).patches.length, 0)
+  assert.equal(cards.selectedProposal(proposal, new Set()).patches.length, 2)
+})
+
+test('a deletion stays in the selection without fields', () => {
+  const { patches } = cards.selectedProposal(proposalOf({ target_type: 'delete_npc', target_id: 'MIRA' }), new Set())
+  assert.equal(patches.length, 1)
 })

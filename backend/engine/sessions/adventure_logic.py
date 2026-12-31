@@ -35,6 +35,7 @@ from backend.engine.sessions.sheet_snapshot import build_sheet_snapshot
 from backend.engine.world.dynamic_scene_schemas import normalize_dynamic_zone
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
+from backend.models.editor_change import EditorChange
 from backend.models.game_session import GameSession
 from backend.models.session_state import SessionState
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
@@ -644,6 +645,8 @@ class AdventureLogic:
                 ~Avatar.id.in_(select(GameSession.avatar_id)),
             )
         )
+
+        await db.execute(delete(EditorChange).where(EditorChange.template_id == template_id))
 
         # 3. Delete World Content
         for model in (WorldExit, WorldEntity, WorldScene):
