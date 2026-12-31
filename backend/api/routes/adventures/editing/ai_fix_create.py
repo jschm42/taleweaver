@@ -1,96 +1,103 @@
-"""World-Builder patches that create new NPCs and objects (``new_npc`` / ``new_object``).
+"""Assistant patches that create elements (``new_scene``, ``new_exit``, ``new_npc``, ...).
 
-Only the World-Builder may create entities; AI fix suggestions stay update-only. A create
-patch carries the new id in ``target_id`` and the starting fields in ``field_updates``.
-Anything beyond these fields is configured by a regular npc/object patch that follows it
-in the same proposal.
+Only the editor assistant may create; AI fix suggestions stay update-only. A create patch carries
+the new id in ``target_id`` (an exit its route ``FROM->TO``) and the starting fields in
+``field_updates``. Anything beyond these fields is configured by a regular patch that follows it in
+the same proposal. What may be created is decided in ``ai_fix_create_rules``.
 """
 
 from typing import Any
 
+from fastapi import HTTPException
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.routes.adventures.editing.common import OBJECT_ID_PATTERN
+from backend.api.routes.adventures.editing.ai_fix_create_rules import (
+    CREATE_TARGET_TYPES,
+    ROUTE_SEPARATOR,
+    KnownWorld,
+    route_ends,
+    upper_id,
+)
 from backend.api.routes.adventures.editing.entity_create import create_template_entity
-from backend.api.routes.adventures.editing.schemas import EntityCreateRequest
+from backend.api.routes.adventures.editing.schemas import (
+    EntityCreateRequest,
+    ExitCreateRequest,
+    QuestCreateRequest,
+    SceneCreateRequest,
+)
+from backend.api.routes.adventures.editing.story_crud import create_template_quest
+from backend.api.routes.adventures.editing.world_create import (
+    create_template_exit,
+    create_template_scene,
+)
+from backend.models.adventure_template import AdventureTemplate
 from backend.schemas.validation import FixProposalEntityPatch
 
-# Create patch type -> entity type and the patch type whose length limits apply.
-CREATE_TARGET_TYPES: dict[str, tuple[str, str]] = {
-    "new_npc": ("NPC", "npc"),
-    "new_object": ("OBJECT", "object"),
-}
-
-# Item types that need no structured configuration (switch states, recipes) to work.
-CREATABLE_ITEM_TYPES = frozenset(
-    {"DEFAULT", "CONSUMABLE", "READABLE", "WEARABLE", "WEAPON", "CONTAINER"}
-)
-
-_COMMON_FIELDS = frozenset({"name", "description", "current_scene_id", "appearance", "is_hidden"})
-# Hidden NPCs are revealed by a guard (set with a regular "npc" patch), not by a reveal rule.
-_CREATE_FIELDS: dict[str, frozenset[str]] = {
-    "new_npc": _COMMON_FIELDS | {"goal", "character", "is_killable", "hp"},
-    "new_object": _COMMON_FIELDS | {"item_type", "is_portable", "reveal_rule"},
-}
-_REQUIRED_FIELDS = ("name", "description", "current_scene_id")
-
-
-def is_create_type(target_type: str) -> bool:
-    return target_type in CREATE_TARGET_TYPES
-
-
-def limits_type(target_type: str) -> str:
-    """The update patch type whose field length limits apply to ``target_type``."""
-    return CREATE_TARGET_TYPES.get(target_type, ("", target_type))[1]
-
-
-def is_allowed_create_field(target_type: str, field: str) -> bool:
-    return field in _CREATE_FIELDS.get(target_type, frozenset())
-
-
-def _known_ids(summary: dict[str, Any]) -> set[str]:
-    return {
-        str(entry.get("id") or "").strip().upper()
-        for key in ("scenes", "npcs", "objects")
-        for entry in summary.get(key) or []
+_ID_FIELDS = frozenset(
+    {
+        "current_scene_id",
+        "section_id",
+        "item_type",
+        "item_to_unlock",
+        "required_item_id",
+        "required_scene_id",
+        "required_defeated_npc_id",
     }
+)
+_ROUTE_FIELDS = ("from_scene_id", "to_scene_id")
 
 
-def _scene_ids(summary: dict[str, Any]) -> set[str]:
-    return {str(s.get("id") or "").strip().upper() for s in summary.get("scenes") or []}
+def _region_beside(scene_id: str, proposed: list[dict[str, Any]], world: KnownWorld) -> Any:
+    """The region of an existing scene the new scene is joined to in the same proposal."""
+    routes = [route_ends(p["target_id"]) for p in proposed if p["target_type"] == "new_exit"]
+    partners = [end for ends in routes if scene_id in ends for end in ends if end != scene_id]
+    joined = [*partners, *(end for ends in routes for end in ends)]
+    return next((world.scene_regions[s] for s in joined if world.scene_regions.get(s)), None)
 
 
-def creation_problems(
-    target_type: str, target_id: str, updates: dict[str, Any], summary: dict[str, Any]
-) -> list[str]:
-    """Reasons a create patch cannot be applied (empty when it is fine)."""
-    new_id = str(target_id or "").strip().upper()
-    if not OBJECT_ID_PATTERN.match(new_id):
-        return [f"{target_type} id '{target_id}' (use A-Z, 0-9 and _, max 30 chars)"]
-    if new_id in _known_ids(summary):
-        return [f"{target_type} id '{new_id}' already exists"]
-    problems = [
-        f"{target_type}.{name} is missing"
-        for name in _REQUIRED_FIELDS
-        if not str(updates.get(name) or "").strip()
+def _normalized(raw: dict[str, Any]) -> dict[str, Any]:
+    """A create patch with upper-case ids; an exit gets its route as id."""
+    updates = {
+        key: upper_id(value) if key in _ID_FIELDS and value else value
+        for key, value in raw["field_updates"].items()
+    }
+    target_id = upper_id(raw.get("target_id"))
+    if raw["target_type"] == "new_exit":
+        ends = [upper_id(updates.pop(name, None)) for name in _ROUTE_FIELDS]
+        parts = ends if all(ends) else list(route_ends(target_id))
+        target_id = ROUTE_SEPARATOR.join(parts) if all(parts) else target_id
+        updates["exit_type"] = str(updates.get("exit_type") or "bidirectional").strip().lower()
+    return {**raw, "target_id": target_id, "field_updates": updates}
+
+
+def normalize_creations(
+    raw_patches: list[dict[str, Any]], world: KnownWorld
+) -> list[dict[str, Any]]:
+    """The patches with normalized creations; a new scene without a region gets its neighbour's."""
+    patches = [
+        _normalized(p)
+        if p.get("target_type") in CREATE_TARGET_TYPES and isinstance(p.get("field_updates"), dict)
+        else p
+        for p in raw_patches
     ]
-    scene_id = str(updates.get("current_scene_id") or "").strip().upper()
-    if scene_id and scene_id not in _scene_ids(summary):
-        problems.append(f"{target_type} scene '{scene_id}' does not exist")
-    item_type = str(updates.get("item_type") or "DEFAULT").strip().upper()
-    if target_type == "new_object" and item_type not in CREATABLE_ITEM_TYPES:
-        problems.append(f"new_object.item_type {item_type} cannot be created")
-    return problems
+    for patch in patches:
+        updates = patch.get("field_updates")
+        if patch.get("target_type") != "new_scene" or not isinstance(updates, dict):
+            continue
+        region = updates.get("section_id") or _region_beside(patch["target_id"], patches, world)
+        if region:
+            updates["section_id"] = region
+    return patches
 
 
-def _create_request(patch: FixProposalEntityPatch) -> EntityCreateRequest:
+def _entity_request(patch: FixProposalEntityPatch) -> EntityCreateRequest:
     updates = patch.field_updates
-    entity_type = CREATE_TARGET_TYPES[patch.target_type][0]
-    is_object = entity_type == "OBJECT"
+    is_object = patch.target_type == "new_object"
     return EntityCreateRequest(
-        entity_id=str(patch.target_id or "").strip().upper(),
-        entity_type=entity_type,  # type: ignore[arg-type]
-        scene_id=str(updates.get("current_scene_id") or "").strip().upper(),
+        entity_id=upper_id(patch.target_id),
+        entity_type="OBJECT" if is_object else "NPC",
+        scene_id=upper_id(updates.get("current_scene_id")),
         name=str(updates.get("name") or "").strip(),
         description=str(updates.get("description") or "").strip(),
         appearance=str(updates.get("appearance") or "").strip()[:300] or None,
@@ -105,10 +112,32 @@ def _create_request(patch: FixProposalEntityPatch) -> EntityCreateRequest:
     )
 
 
+async def _create(db: AsyncSession, adv: AdventureTemplate, patch: FixProposalEntityPatch) -> str:
+    """Creates the element and returns its id."""
+    updates: dict[str, Any] = {k: v for k, v in patch.field_updates.items() if v is not None}
+    if patch.target_type == "new_scene":
+        scene = SceneCreateRequest(**{**updates, "scene_id": upper_id(patch.target_id)})
+        return str((await create_template_scene(db, adv, scene)).id)
+    if patch.target_type == "new_exit":
+        start, end = route_ends(str(patch.target_id or ""))
+        ends = {"from_scene_id": start, "to_scene_id": end}
+        row = await create_template_exit(db, adv, ExitCreateRequest(**{**updates, **ends}))
+        return str(row.id)
+    if patch.target_type == "new_quest":
+        quest = QuestCreateRequest(**{**updates, "id": upper_id(patch.target_id)})
+        return str(create_template_quest(adv, quest)["id"])
+    return str((await create_template_entity(db, adv.id, _entity_request(patch))).id)
+
+
 async def apply_create_patch(
-    db: AsyncSession, template_id: str, patch: FixProposalEntityPatch
+    db: AsyncSession, adv: AdventureTemplate, patch: FixProposalEntityPatch
 ) -> str:
-    """Creates the entity of a create patch; returns its 'type:id' tag (HTTP 4xx on bad input)."""
-    entity = await create_template_entity(db, template_id, _create_request(patch))
+    """Creates the element of a create patch; returns its 'type:id' tag (HTTP 4xx on bad input)."""
+    try:
+        created_id = await _create(db, adv, patch)
+    except ValidationError as error:
+        raise HTTPException(
+            status_code=400, detail=f"{patch.target_type}: {error.errors()[0]['msg']}"
+        ) from error
     await db.flush()
-    return f"{patch.target_type}:{entity.id}"
+    return f"{patch.target_type}:{created_id}"

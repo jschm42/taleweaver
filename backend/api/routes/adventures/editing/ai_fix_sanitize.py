@@ -9,7 +9,10 @@ empty result.
 from dataclasses import dataclass, field
 from typing import Any, Optional, get_args
 
-from backend.api.routes.adventures.editing.ai_fix_create import (
+from backend.api.routes.adventures.editing.ai_fix_create import normalize_creations
+from backend.api.routes.adventures.editing.ai_fix_create_rules import (
+    KnownWorld,
+    apply_position,
     creation_problems,
     is_allowed_create_field,
     is_create_type,
@@ -89,6 +92,7 @@ class _Sanitizer:
         self._item_types = _object_item_types(summary)
         self._allow_create = allow_create
         self._create_failed = False
+        self._world = KnownWorld.of(summary)
         self.rejected: list[str] = []
 
     def _reject(self, reasons: list[str]) -> None:
@@ -116,12 +120,14 @@ class _Sanitizer:
         if not is_create_type(target_type):
             return False
         problems = (
-            creation_problems(target_type, str(target_id or ""), updates, self._summary)
+            creation_problems(target_type, str(target_id or ""), updates, self._world)
             if self._allow_create
-            else [f"{target_type} (creating entities)"]
+            else [f"{target_type} (creating elements)"]
         )
         self._reject(problems)
         self._create_failed = self._create_failed or bool(problems)
+        if not problems:
+            self._world.add(target_type, str(target_id), updates)
         return bool(problems)
 
     def _clean_deletion(
@@ -178,7 +184,12 @@ class _Sanitizer:
             self._reject([SEPARATE_MESSAGE])
             return None
         self._create_failed = False
-        patches = [p for p in (self._clean_patch(d) for d in raw_patches) if p]
+        # Each proposal must work alone, so it only knows its own creations.
+        self._world = KnownWorld.of(self._summary)
+        ordered = sorted(
+            normalize_creations(raw_patches, self._world), key=lambda d: apply_position(_type_of(d))
+        )
+        patches = [p for p in (self._clean_patch(d) for d in ordered) if p]
         if not patches or self._create_failed:
             # Later patches may build on a creation, so a failed one drops the whole option.
             return None

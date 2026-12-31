@@ -1,213 +1,253 @@
-"""Assistant proposals that create new NPCs and objects (new_npc / new_object)."""
+"""New scenes, exits and quests proposed by the editor assistant."""
 
 import pytest
-from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
 from backend.api.routes.adventures.editing.ai_fix_sanitize import sanitize_proposals
-from backend.main import app
-from backend.models.world_entity import WorldEntity
+from backend.engine.world.sections import ensure_sections
+from backend.models.adventure_template import AdventureTemplate
+from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 from tests.conftest import TestSessionLocal
-from tests.test_ai_fix_endpoint import _auth_headers
-from tests.test_editor_assistant import _patch_llm, _seed_user_with_adventure
+from tests.test_editor_assistant import _seed_user_with_adventure
+from tests.test_editor_assistant_changes import (
+    USER,
+    _apply,
+    _patch,
+    _proposal,
+    _state,
+    _undo,
+    client,
+)
+
+__all__ = ["client"]
+
+SUMMARY = {
+    "scenes": [{"id": "LOBBY", "section_id": "TOWER"}, {"id": "YARD", "section_id": "MAIN"}],
+    "exits": [{"from_scene_id": "LOBBY", "to_scene_id": "YARD", "exit_type": "one_way"}],
+    "npcs": [{"id": "MIRA"}],
+    "objects": [{"id": "KEY", "item_type": "DEFAULT"}],
+    "quests": [{"id": "FIND_KEY"}],
+    "sequences": [{"id": "ACT_1"}],
+    "sections": [
+        {"id": "MAIN", "status": "built"},
+        {"id": "TOWER", "status": "built"},
+        {"id": "HARBOR", "status": "stub"},
+    ],
+}
+FLAT = _patch("new_scene", "FLAT", label="Flat", description="A small flat.")
+STAIRS = _patch("new_exit", "LOBBY->FLAT", label="a narrow staircase")
+QUEST = {"title": "Rent", "description": "Pay the rent.", "goal": "The rent is paid."}
 
 
-@pytest.fixture
-async def client():
-    app.dependency_overrides.clear()
-    from backend.core.database import get_db
-    from tests.conftest import override_get_db
-
-    app.dependency_overrides[get_db] = override_get_db
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
-        yield ac
-    app.dependency_overrides.clear()
+def _sanitize(*patches: dict, allow_create: bool = True):
+    return sanitize_proposals([_proposal(*patches)], SUMMARY, allow_create=allow_create)
 
 
-def _create_npc_proposal(npc_id: str = "OLD_FISHERMAN", scene_id: str = "START") -> dict:
-    return {
-        "title": "Grumpy fisherman",
-        "summary": "Adds a grumpy fisherman who sells bait.",
-        "patches": [
-            {
-                "target_type": "new_npc",
-                "target_id": npc_id,
-                "description": "Create the fisherman.",
-                "field_updates": {
-                    "name": "Old Fisherman",
-                    "description": "A weathered man mending nets.",
-                    "current_scene_id": scene_id,
-                    "character": "Grumpy, short answers",
-                    "goal": "Sell his bait",
-                },
-            },
-            {
-                "target_type": "npc",
-                "target_id": npc_id,
-                "description": "Place him at the door.",
-                "field_updates": {"spatial_position": "by the door"},
-            },
-        ],
-    }
+# --- checks ---
 
 
-async def _suggest(client, monkeypatch, username: str, proposal: dict) -> dict:
-    tpl_id = await _seed_user_with_adventure(username)
-    _patch_llm(monkeypatch, {"proposals": [proposal]}, {})
-    resp = await client.post(
-        f"/api/adventures/{tpl_id}/editor/assistant",
-        headers=_auth_headers(username),
-        json={"message": "Add a grumpy fisherman."},
-    )
-    assert resp.status_code == 200, resp.text
-    return resp.json()
+def test_a_home_is_ordered_and_joins_the_region_of_its_neighbour():
+    # Arrange: the model names the character and the exit before the scene exists
+    move = _patch("npc", "MIRA", current_scene_id="FLAT")
 
-
-async def test_suggest_keeps_a_valid_creation(client, setup_test_db, monkeypatch):
     # Act
-    payload = await _suggest(client, monkeypatch, "wbc_user_1", _create_npc_proposal())
+    result = _sanitize(move, STAIRS, FLAT)
 
     # Assert
-    assert payload["error"] is None
-    patches = payload["proposals"][0]["patches"]
-    assert [p["target_type"] for p in patches] == ["new_npc", "npc"]
+    patches = result.proposals[0].patches
+    assert [p.target_type for p in patches] == ["new_scene", "new_exit", "npc"]
+    assert patches[0].field_updates["section_id"] == "TOWER"
+    assert patches[1].field_updates["exit_type"] == "bidirectional"
 
 
-async def test_suggest_rejects_an_existing_id(client, setup_test_db, monkeypatch):
+def test_an_exit_may_name_its_scenes_as_fields():
     # Act
-    payload = await _suggest(
-        client, monkeypatch, "wbc_user_2", _create_npc_proposal(npc_id="OLD_LIBRARIAN")
+    result = _sanitize(
+        _patch("new_exit", "BACK_DOOR", from_scene_id="yard", to_scene_id="lobby", label="a door")
     )
 
     # Assert
-    assert payload["proposals"] == []
-    assert "already exists" in payload["error"]
+    patch = result.proposals[0].patches[0]
+    assert patch.target_id == "YARD->LOBBY"
+    assert "from_scene_id" not in patch.field_updates
 
 
-async def test_suggest_rejects_an_unknown_scene(client, setup_test_db, monkeypatch):
+@pytest.mark.parametrize(
+    ("patch", "reason"),
+    [
+        (_patch("new_scene", "LOBBY", label="L", description="D"), "already exists"),
+        (_patch("new_scene", "MIRA", label="L", description="D"), "already exists"),
+        (_patch("new_scene", "DYN_X", label="L", description="D"), "reserved"),
+        (_patch("new_scene", "FLAT", label="L"), "new_scene.description is missing"),
+        (
+            _patch("new_scene", "FLAT", label="L", description="D", section_id="HARBOR"),
+            "region 'HARBOR' is planned",
+        ),
+        (_patch("new_exit", "LOBBY->NOWHERE", label="L"), "'NOWHERE' does not exist"),
+        (_patch("new_exit", "LOBBY->YARD", label="L"), "already exists"),
+        (_patch("new_exit", "LOBBY->LOBBY", label="L"), "FROM_SCENE_ID->TO_SCENE_ID"),
+        (_patch("new_exit", "YARD->LOBBY", label="L" * 101), "label is too long"),
+        (_patch("new_exit", "YARD->LOBBY", label="L", exit_type="portal"), "exit_type portal"),
+        (
+            _patch("new_exit", "YARD->LOBBY", label="L", item_to_unlock="KEY"),
+            "lock_description is missing",
+        ),
+        (_patch("new_quest", "FIND_KEY", **QUEST), "already exists"),
+        (_patch("new_quest", "RENT", **QUEST, required_item_id="COIN"), "'COIN' does not exist"),
+        (_patch("new_quest", "RENT", **QUEST, guard_expression="tw.("), "invalid syntax"),
+    ],
+)
+def test_creations_that_cannot_work_are_refused(patch, reason):
     # Act
-    payload = await _suggest(
-        client, monkeypatch, "wbc_user_3", _create_npc_proposal(scene_id="NOWHERE")
+    result = _sanitize(patch)
+
+    # Assert
+    assert not result.proposals
+    assert reason in ", ".join(result.rejected)
+
+
+def test_each_proposal_knows_only_its_own_creations():
+    # Act: the second alternative uses the scene of the first one
+    result = sanitize_proposals(
+        [_proposal(FLAT, STAIRS), _proposal(STAIRS)], SUMMARY, allow_create=True
     )
 
     # Assert
-    assert payload["proposals"] == []
-    assert "NOWHERE" in payload["error"]
+    assert len(result.proposals) == 1
+    assert "new_exit scene 'FLAT' does not exist" in result.rejected
 
 
-async def test_apply_creates_the_npc_and_configures_it(client, setup_test_db):
-    # Arrange
-    tpl_id = await _seed_user_with_adventure("wbc_user_4")
+def test_the_validator_fix_still_cannot_create():
+    # Act / Assert
+    assert not _sanitize(FLAT, STAIRS, allow_create=False).proposals
 
-    # Act
-    resp = await client.post(
-        f"/api/adventures/{tpl_id}/editor/assistant/apply",
-        headers=_auth_headers("wbc_user_4"),
-        json={"proposal": _create_npc_proposal()},
-    )
 
-    # Assert
-    assert resp.status_code == 200, resp.text
-    assert resp.json()["applied_targets"] == ["new_npc:OLD_FISHERMAN", "npc:OLD_FISHERMAN"]
+# --- applying ---
+
+HOME = (
+    _patch("new_scene", "FLAT", label="Flat", description="A small flat."),
+    _patch(
+        "new_exit",
+        "START->FLAT",
+        label="a narrow staircase",
+        exit_type="bidirectional",
+        item_to_unlock="FLAT_KEY",
+        lock_description="Locked.",
+    ),
+    _patch("npc", "OLD_LIBRARIAN", current_scene_id="FLAT"),
+)
+FLAT_KEY = _patch(
+    "new_object", "FLAT_KEY", name="Key", description="A key.", current_scene_id="START"
+)
+
+
+async def _seed_with_region() -> str:
+    tpl_id = await _seed_user_with_adventure(USER)
     async with TestSessionLocal() as db:
+        adventure = await db.get(AdventureTemplate, tpl_id)
+        adventure.world_sections = ensure_sections([], adventure.title)
+        for scene in (await db.execute(select(WorldScene))).scalars():
+            scene.section_id = adventure.world_sections[0]["id"]
+        await db.commit()
+    return tpl_id
+
+
+async def test_a_home_with_its_way_there_is_created_and_undone(client, setup_test_db):
+    # Arrange
+    tpl_id = await _seed_with_region()
+    before = await _state(tpl_id)
+
+    # Act
+    applied = (await _apply(client, tpl_id, HOME[0], FLAT_KEY, *HOME[1:])).json()
+
+    # Assert
+    assert applied["status"] == "applied", applied
+    assert applied["new_findings"] == []
+    async with TestSessionLocal() as db:
+        scene = (await db.execute(select(WorldScene).where(WorldScene.id == "FLAT"))).scalar_one()
+        door = (
+            await db.execute(select(WorldExit).where(WorldExit.to_scene_id == "FLAT"))
+        ).scalar_one()
         npc = (
-            await db.execute(
-                select(WorldEntity).where(
-                    WorldEntity.template_id == tpl_id, WorldEntity.id == "OLD_FISHERMAN"
-                )
-            )
+            await db.execute(select(WorldEntity).where(WorldEntity.id == "OLD_LIBRARIAN"))
         ).scalar_one()
-    assert npc.entity_type == "NPC"
-    assert npc.current_scene_id == "START"
-    assert npc.character == "Grumpy, short answers"
-    assert npc.spatial_position == "by the door"
+    assert scene.section_id
+    assert (door.from_scene_id, door.is_locked, door.item_to_unlock) == ("START", True, "FLAT_KEY")
+    assert npc.current_scene_id == "FLAT"
+
+    undone = await _undo(client, tpl_id, applied["change_id"])
+    assert undone.status_code == 200, undone.text
+    after = await _state(tpl_id)
+    assert after.keys() == before.keys()
+    assert after["entity:OLD_LIBRARIAN"] == before["entity:OLD_LIBRARIAN"]
 
 
-def test_ai_fix_suggestions_never_create():
+async def test_a_failing_patch_leaves_nothing_behind(client, setup_test_db):
     # Arrange
-    summary = {"scenes": [{"id": "START"}], "npcs": [], "objects": []}
+    tpl_id = await _seed_user_with_adventure(USER)
+    before = await _state(tpl_id)
 
-    # Act
-    result = sanitize_proposals([_create_npc_proposal()], summary)
+    # Act: the exit leads to a scene that does not exist
+    resp = await _apply(client, tpl_id, HOME[0], _patch("new_exit", "FLAT->NOWHERE", label="door"))
 
     # Assert
-    assert result.proposals == []
-    assert "new_npc (creating entities)" in result.rejected
+    assert 400 <= resp.status_code < 500
+    assert await _state(tpl_id) == before
 
 
-def test_switch_objects_cannot_be_created():
+async def test_a_value_of_the_wrong_type_is_a_bad_request(client, setup_test_db):
     # Arrange
-    summary = {"scenes": [{"id": "START"}], "npcs": [], "objects": []}
-    proposal = {
-        "title": "Lever",
-        "summary": "Adds a lever.",
-        "patches": [
-            {
-                "target_type": "new_object",
-                "target_id": "LEVER",
-                "description": "Create a lever.",
-                "field_updates": {
-                    "name": "Lever",
-                    "description": "A rusty lever.",
-                    "current_scene_id": "START",
-                    "item_type": "SWITCH",
-                },
-            }
-        ],
-    }
+    tpl_id = await _seed_user_with_adventure(USER)
 
     # Act
-    result = sanitize_proposals([proposal], summary, allow_create=True)
+    resp = await _apply(client, tpl_id, _patch("new_quest", "RENT", **QUEST, exp_reward="lots"))
 
     # Assert
-    assert result.proposals == []
-    assert "new_object.item_type SWITCH cannot be created" in result.rejected
+    assert resp.status_code == 400
+    assert "new_quest" in resp.json()["detail"]
 
 
-async def test_apply_creates_an_object_with_script_and_visibility(client, setup_test_db):
+async def test_a_scene_without_a_way_in_is_reported(client, setup_test_db):
     # Arrange
-    tpl_id = await _seed_user_with_adventure("wbc_user_5")
-    proposal = {
-        "title": "Hidden note",
-        "summary": "Adds a hidden note that tells a secret when read.",
-        "patches": [
-            {
-                "target_type": "new_object",
-                "target_id": "TORN_NOTE",
-                "description": "Create the note.",
-                "field_updates": {
-                    "name": "Torn Note",
-                    "description": "A torn piece of paper.",
-                    "current_scene_id": "START",
-                    "item_type": "READABLE",
-                },
-            },
-            {
-                "target_type": "object",
-                "target_id": "TORN_NOTE",
-                "description": "Hide it and add a read text.",
-                "field_updates": {"is_hidden": True, "on_read_text": "You feel watched."},
-            },
-        ],
-    }
+    tpl_id = await _seed_user_with_adventure(USER)
+
+    # Act: the author left the exit out
+    applied = (await _apply(client, tpl_id, HOME[0])).json()
+
+    # Assert
+    assert any("FLAT" in str(f["location"]) for f in applied["new_findings"]), applied
+
+
+async def test_undo_keeps_a_new_scene_that_is_in_use(client, setup_test_db):
+    # Arrange
+    tpl_id = await _seed_user_with_adventure(USER)
+    applied = (await _apply(client, tpl_id, *HOME[:1])).json()
+    await _apply(client, tpl_id, _patch("npc", "OLD_LIBRARIAN", current_scene_id="FLAT"))
 
     # Act
-    resp = await client.post(
-        f"/api/adventures/{tpl_id}/editor/assistant/apply",
-        headers=_auth_headers("wbc_user_5"),
-        json={"proposal": proposal},
-    )
+    resp = await _undo(client, tpl_id, applied["change_id"])
 
     # Assert
-    assert resp.status_code == 200, resp.text
+    assert resp.status_code == 409
+    assert "OLD_LIBRARIAN" in resp.json()["detail"]
+    assert "scene:FLAT" in await _state(tpl_id)
+
+
+async def test_a_quest_keeps_its_rule(client, setup_test_db):
+    # Arrange
+    tpl_id = await _seed_user_with_adventure(USER)
+    patch = _patch("new_quest", "RENT", **QUEST, exp_reward=50, required_item_id="SAFE_01")
+
+    # Act
+    applied = (await _apply(client, tpl_id, patch)).json()
+
+    # Assert
+    assert applied["applied_targets"] == ["new_quest:RENT"]
     async with TestSessionLocal() as db:
-        note = (
-            await db.execute(
-                select(WorldEntity).where(
-                    WorldEntity.template_id == tpl_id, WorldEntity.id == "TORN_NOTE"
-                )
-            )
-        ).scalar_one()
-    assert note.item_type == "READABLE"
-    assert note.is_hidden is True
-    assert note.metadata_json["on_read_text"] == "You feel watched."
+        quest = (await db.get(AdventureTemplate, tpl_id)).quests[0]
+    assert (quest["title"], quest["exp_reward"], quest["required_item_id"]) == (
+        "Rent",
+        50,
+        "SAFE_01",
+    )
+    assert "guard_expression" not in quest

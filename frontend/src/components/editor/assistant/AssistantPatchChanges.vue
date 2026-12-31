@@ -1,15 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { isSelected, type PatchChange } from '@/composables/editor/assistant/assistantProposals'
+import type { PatchChange } from '@/composables/editor/assistant/assistantProposals'
 import AssistantFieldChange from '@/components/editor/assistant/AssistantFieldChange.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 
 /** What a proposal does to one element. Changes can be left out one by one while it is open. */
-const props = defineProps<{ change: PatchChange; excluded: ReadonlySet<string>; selectable: boolean }>()
+const props = defineProps<{
+  change: PatchChange
+  excluded: ReadonlySet<string>
+  selectable: boolean
+  /** A new element it needs was left out. */
+  blocked?: boolean
+}>()
 const emit = defineEmits<{ toggle: [key: string] }>()
 
-const selected = computed(() => isSelected(props.change, props.excluded))
-const missingElement = computed(() => Boolean(props.change.needs && props.excluded.has(props.change.needs)))
+const selected = computed(() => !props.blocked && !props.excluded.has(props.change.key))
 </script>
 
 <template>
@@ -19,13 +24,14 @@ const missingElement = computed(() => Boolean(props.change.needs && props.exclud
       :model-value="selected"
       :label="change.target"
       :description="change.description"
+      :disabled="blocked"
       @update:model-value="emit('toggle', change.key)"
     />
     <div v-else>
       <h4 class="wb-label break-words !text-wb-strong">{{ change.target }}</h4>
       <p v-if="change.description" class="wb-hint break-words">{{ change.description }}</p>
     </div>
-    <p v-if="missingElement" class="wb-hint text-wb-warn-text">Left out together with the new element.</p>
+    <p v-if="blocked" class="wb-hint text-wb-warn-text">Left out together with the new element.</p>
     <div v-for="field in selected ? change.fields : []" :key="field.key" class="space-y-1">
       <UiCheckbox
         v-if="selectable && !change.isNew"

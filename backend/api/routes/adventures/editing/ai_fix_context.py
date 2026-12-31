@@ -37,6 +37,7 @@ def _scene_summary(scene: dict[str, Any]) -> dict[str, Any]:
         "id": scene.get("id"),
         "label": scene.get("label"),
         "description": _short_state(scene.get("description")),
+        "section_id": scene.get("section_id"),
         "decorative_objects": scene.get("decorative_objects") or [],
         "scripts": script_summary(scene, SCENE_SCRIPT_FIELDS),
     }
@@ -154,6 +155,11 @@ def _summarize_world_for_fix(payload: Any) -> dict[str, Any]:
         "npcs": [_npc_summary(n) for n in npcs],
         "objects": [_object_summary(o) for o in objects],
         "quests": quests,
+        "sections": [
+            {"id": s.get("id"), "status": s.get("status")}
+            for s in adventure.get("world_sections") or []
+            if isinstance(s, dict)
+        ],
         "sequences": summarize_sequences(adventure.get("sequences")),
     }
 

@@ -35,6 +35,7 @@ const CATALOG: Record<string, CatalogEntry[]> = {
     entry('Give this character a relation', 'Give this character a relation to another character of the adventure.', lacks('relations')),
     entry('Write a greeting dialogue', 'Write a short greeting dialogue with two or three choices for this character.', lacks('on_interact_script')),
     entry('Where does this character matter?', 'Where in the story does this character matter, and what is missing?'),
+    entry('Create a home for this character', 'Create a home for this character: a new scene connected to where the character is now.'),
     entry('Suggest topics to overhear', 'Suggest conversation topics the player can overhear from this character.', lacks('conversation_topics')),
     entry('Sharpen the personality', 'Make the personality of this character more distinct.'),
     entry('Improve the description', 'Make the description of this character more vivid.'),
@@ -49,6 +50,7 @@ const CATALOG: Record<string, CatalogEntry[]> = {
   scene: [
     entry('Furnish this room', 'Furnish this room: add decorative objects that fit.', lacks('decorative_objects')),
     entry('Add a character who fits here', 'Create a character who fits into this scene.'),
+    entry('Add a room next door', 'Create a new scene that is connected to this one and fits here.'),
     entry('Hide something to find', 'Create a hidden item in this scene and a fair hint to it.'),
     entry('What can the player do here?', 'What can the player do in this scene, and what is missing?'),
     entry('Improve the description', 'Make the description of this scene more atmospheric.'),
@@ -69,6 +71,7 @@ const CATALOG: Record<string, CatalogEntry[]> = {
   chapter: [
     entry('Write the walkthrough', 'Write the Game Master walkthrough of this chapter.', lacks('walkthrough')),
     entry('Add a secret for the GM', 'Write a GM brief with the truth behind this chapter.', lacks('gm_brief')),
+    entry('Add a side quest', 'Create a side quest that fits into this chapter.'),
     entry('Check for dead ends', 'Can the player get stuck in this chapter? Follow the way to its end.'),
     entry('Write an opening text', 'Write the text that opens this chapter.', lacks('on_start_sequence_text', 'on_start_sequence_script')),
     entry('Improve the description', 'Improve the description of this chapter without giving anything away.'),
@@ -80,6 +83,7 @@ const CATALOG: Record<string, CatalogEntry[]> = {
     entry('Is the reward fair?', 'Is the reward of this quest fair compared to the others?'),
   ],
   region: [
+    entry('Add a scene here', 'Create a new scene in this region and connect it to a scene that fits.', (e) => e.status !== 'stub'),
     entry('What is missing in this region?', 'What is missing in this region to make it worth exploring?'),
     entry('Ideas for new scenes', 'Suggest three scenes that would fit into this region.'),
     entry('Who lives here?', 'Which characters are in this region, and who is missing?'),

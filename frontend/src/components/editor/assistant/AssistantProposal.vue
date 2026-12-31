@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { Check, Sparkles, Trash2, Undo2 } from 'lucide-vue-next'
 import type { AssistantProposal } from '@/services/assistantService'
 import type { AppliedChange } from '@/composables/editor/assistant/assistantConversation'
-import { patchChanges, selectedProposal } from '@/composables/editor/assistant/assistantProposals'
+import { blockedChanges, patchChanges, selectedProposal } from '@/composables/editor/assistant/assistantProposals'
 import AssistantPatchChanges from '@/components/editor/assistant/AssistantPatchChanges.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -27,6 +27,7 @@ watch(() => props.proposal, () => (excluded.value = new Set()))
 const changes = computed(() => patchChanges(props.proposal))
 const isDeletion = computed(() => changes.value.some((change) => change.isDeletion))
 const count = computed(() => changes.value.reduce((sum, change) => sum + (change.isNew ? 1 : change.fields.length), 0))
+const blocked = computed(() => blockedChanges(changes.value, excluded.value))
 const selection = computed(() => selectedProposal(props.proposal, excluded.value))
 
 function toggle(key: string): void {
@@ -63,6 +64,7 @@ function toggle(key: string): void {
         :change="change"
         :excluded="excluded"
         :selectable="count > 1"
+        :blocked="blocked.has(change.key)"
         @toggle="toggle"
       />
       <UiButton

@@ -20,6 +20,7 @@ from backend.models.editor_change import EditorChange
 
 _MAX_KEPT = 50
 _TITLE_LENGTH = 120
+_PLACE_COLUMNS = ("current_scene_id", "from_scene_id", "to_scene_id")
 
 
 async def _drop_old_changes(db: AsyncSession, template_id: str) -> None:
@@ -50,6 +51,18 @@ async def record_change(
     return change.id
 
 
+def _held_by_removed(state: TemplateState, restored: TemplateState) -> str | None:
+    """An element that stays but stands in, leads to or starts in a scene the undo removes."""
+    removed = {key.partition(":")[2] for key in state.keys() - restored.keys()}
+    manifest = restored.get("adventure", {}).get("original_manifest") or {}
+    if manifest.get("start_scene_id") in removed:
+        return "start scene"
+    for key, row in restored.items():
+        if removed & {row.get(name) for name in _PLACE_COLUMNS}:
+            return key
+    return None
+
+
 async def undo_change(db: AsyncSession, template_id: str, change_id: str) -> EditorChange:
     """Takes a recorded change back completely, or not at all (409). Does not commit."""
     change = await db.get(EditorChange, change_id)
@@ -65,6 +78,11 @@ async def undo_change(db: AsyncSession, template_id: str, change_id: str) -> Edi
             status_code=409,
             detail=f"Cannot undo: this was changed again since ({conflict}).",
         ) from conflict
+    holder = _held_by_removed(state, restored)
+    if holder:
+        raise HTTPException(
+            status_code=409, detail=f"Cannot undo: '{holder}' still uses a scene this would remove."
+        )
     await write_template_state(db, template_id, restored)
     change.undone_at = datetime.now(UTC)
     return change

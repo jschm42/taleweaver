@@ -118,6 +118,22 @@ test('without the new element its follow-up patch is left out too', () => {
   assert.equal(cards.selectedProposal(proposal, new Set()).patches.length, 2)
 })
 
+test('leaving a new scene out blocks everything that needs it', () => {
+  const proposal = proposalOf(
+    { target_type: 'new_scene', target_id: 'FLAT', field_updates: { label: 'Flat' } },
+    { target_type: 'new_object', target_id: 'LAMP', field_updates: { name: 'Lamp', current_scene_id: 'FLAT' } },
+    { target_type: 'new_exit', target_id: 'LOBBY->FLAT', field_updates: { label: 'stairs' } },
+    { target_type: 'object', target_id: 'LAMP', field_updates: { is_portable: true } },
+    { target_type: 'npc', target_id: 'MIRA', field_updates: { current_scene_id: 'FLAT' } },
+    { target_type: 'npc', target_id: 'BRAM', field_updates: { goal: 'Sleep' } },
+  )
+  const changes = cards.patchChanges(proposal)
+  assert.equal(changes[2].target, 'New exit LOBBY → FLAT')
+  assert.deepEqual([...cards.blockedChanges(changes, new Set(['0']))], ['1', '2', '3', '4'])
+  assert.deepEqual(cards.selectedProposal(proposal, new Set(['0'])).patches.map((patch) => patch.target_id), ['BRAM'])
+  assert.equal(cards.selectedProposal(proposal, new Set(['1'])).patches.length, 4)
+})
+
 test('a deletion stays in the selection without fields', () => {
   const { patches } = cards.selectedProposal(proposalOf({ target_type: 'delete_npc', target_id: 'MIRA' }), new Set())
   assert.equal(patches.length, 1)

@@ -8,7 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.api.routes.adventures.editing.ai_fix_create import apply_create_patch, is_create_type
+from backend.api.routes.adventures.editing.ai_fix_create import apply_create_patch
+from backend.api.routes.adventures.editing.ai_fix_create_rules import is_create_type
 from backend.api.routes.adventures.editing.ai_fix_llm import _evict_cached_suggestions
 from backend.api.routes.adventures.editing.ai_fix_patches import (
     _apply_proposal_patch,
@@ -46,9 +47,9 @@ async def _apply_one(
     patch: FixProposalEntityPatch,
     allow_create: bool,
 ) -> Optional[str]:
-    """Apply one patch; create patches only when ``allow_create`` (World-Builder)."""
+    """Apply one patch; create patches only when ``allow_create`` (editor assistant)."""
     if is_create_type(patch.target_type):
-        return await apply_create_patch(db, template_id, patch) if allow_create else None
+        return await apply_create_patch(db, adv, patch) if allow_create else None
     clean = _clean_updates(patch.target_type, patch.field_updates)
     if not clean:
         return None

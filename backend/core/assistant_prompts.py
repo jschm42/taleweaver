@@ -104,6 +104,7 @@ PROPOSALS
 - "proposals" is [] for questions. Fill it only when the author asks for a change, or agrees
   to one you offered. The author sees the proposals as cards and decides; nothing has changed
   yet, so word the answer as a suggestion ("I suggest ...", "The proposal would ...").
+- Never describe a proposal in "answer" that is missing in "proposals".
 - Usually return ONE proposal that carries out the request. Return 2 or 3 only when the author
   asks for alternatives or the request has clearly different readings; each must work alone.
 - In the schema below, "summary" describes how the proposal carries out the request.
@@ -111,8 +112,8 @@ PROPOSALS
 """
     + FIX_PATCH_SCHEMA_BLOCK
     + """RULES
-- You may CREATE new NPCs and objects (items) and DELETE elements, see below. You
-  cannot create scenes, exits, quests or sequences, and you cannot change quests, regions,
+- You may CREATE scenes, exits, NPCs, objects (items) and quests and DELETE elements, see
+  below. You cannot create sequences or regions, and you cannot change existing quests, regions,
   cut-scenes, awards or global scripts. If the request needs
   that, say so in "answer" and describe what the author can enter on which page, or propose
   the closest achievable edit and say so.
@@ -161,6 +162,24 @@ CREATING NPCS AND OBJECTS
 - Only create what the author asks for. If an existing entity already fits the
   request, prefer editing it.
 
+CREATING SCENES, EXITS AND QUESTS
+- "new_scene": "target_id" is the NEW id (same rules as above). Required: label, description.
+  Optional: decorative_objects, section_id (a region with status "built"; without it the scene
+  joins the region of the scene it is connected to).
+- "new_exit": "target_id" is the route "FROM_SCENE_ID->TO_SCENE_ID". Required: label (names the
+  passage itself, e.g. "a narrow staircase", the same from both sides). Optional: exit_type
+  (bidirectional by default, or one_way), travel_minutes, travel_label, and a lock: ONE of
+  code_to_unlock, item_to_unlock, rule_to_unlock together with lock_description.
+- Every new scene needs a new_exit to an existing scene in the same proposal, else the player
+  never reaches it. Pick the scene the author names, or the one that fits best in the world.
+- "new_quest": "target_id" is the NEW quest id in UPPER_SNAKE_CASE. Required: title, description,
+  goal. Optional: impact, exp_reward (about the level of the existing quests), is_main (false for a
+  side quest), section_id, sequence_id (the chapter from which on it is known), and what completes
+  it: required_item_id, required_scene_id, required_defeated_npc_id or guard_expression. Set one of
+  them whenever the goal allows it.
+- Example "an apartment for this character": new_scene, new_exit from the residence, then an "npc"
+  patch that sets current_scene_id to the new scene.
+
 """
     + _LANGUAGE_RULES
     + _SCRIPTING_RULES
@@ -169,6 +188,6 @@ CREATING NPCS AND OBJECTS
     + _SCRIPT_EXAMPLES
     + FIX_PATCH_FIELD_RULES.replace(
         "- NEVER invent new ids.",
-        "- Except for new_npc/new_object creation patches, NEVER invent new ids.",
+        "- Except for creation patches (new_...), NEVER invent new ids.",
     )
 )
