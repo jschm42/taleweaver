@@ -529,6 +529,14 @@ class WorldNPCSchema(WorldBaseSchema):
             "monsters and extras."
         ),
     )
+    attitude: Optional[Literal["hostile", "wary", "neutral", "friendly", "devoted"]] = Field(
+        None,
+        description=(
+            "How the character feels about the protagonist at the start (rule mode rpg). It "
+            "changes in play and makes persuading easier or harder. Only for characters the "
+            "player talks to or has to win over; null for monsters and extras."
+        ),
+    )
     relations: Optional[list[NpcRelationSchema]] = Field(
         None,
         description=(

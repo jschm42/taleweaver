@@ -37,8 +37,8 @@ def test_variant_still_validates_a_plain_intent() -> None:
 def test_npc_memory_fields_are_disabled_unless_the_module_applies() -> None:
     memory_npc = {"metadata_json": {"memory_slots": 2}}
 
-    has = {"npc_memory": True, "checks": True}
-    lacks = {"npc_memory": False, "checks": True}
+    has = dict.fromkeys(("npc_memory", "npc_attitude", "checks"), True)
+    lacks = {**has, "npc_memory": False}
 
     assert disabled_pass1_fields({"npc_memory": "off"}, has) == {"npc_memories"}
     assert disabled_pass1_fields(None, has) == frozenset()

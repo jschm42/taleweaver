@@ -108,7 +108,7 @@ class DialogChoiceResolver:
         await self.manager._save_chat_message("user", f"{CHOICE_MESSAGE_PREFIX} {answer}")
         outcome = checks.roll(dialog, option) if option.get("check") else None
         rolled = outcome.as_dict() if outcome else None
-        check_notes = await self._announce_check(option, outcome) if outcome else []
+        check_notes = await self._announce_check(checks, dialog, option, outcome) if outcome else []
         if tree_step:
             messages, ended = await tree_step.run(dialog, option, rolled)
         else:
@@ -137,13 +137,20 @@ class DialogChoiceResolver:
             "check": rolled,
         }
 
-    async def _announce_check(self, option: dict[str, Any], outcome: CheckOutcome) -> list[str]:
+    async def _announce_check(
+        self,
+        checks: DialogChecks,
+        dialog: dict[str, Any],
+        option: dict[str, Any],
+        outcome: CheckOutcome,
+    ) -> list[str]:
         """Shows the roll and takes the price of a narrow success."""
         self._check_note = check_message(outcome)
         self._check_direction = check_direction(outcome.reason, outcome.grade)
         notes = [self._check_note]
         if option["check"].get("partial_cost", True):
-            notes.extend(pay_narrow_price(self.manager.avatar, outcome))
+            strained = checks.strain(dialog, option, outcome)
+            notes.extend([strained] if strained else pay_narrow_price(self.manager.avatar, outcome))
         for note in notes:
             await self.manager._save_chat_message("system", note)
         return notes

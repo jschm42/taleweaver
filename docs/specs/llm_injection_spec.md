@@ -142,6 +142,7 @@ The LLM outputs structured JSON matching `MechanicsIntent`, which is `GameEvent`
 | `completed_quest_ids` | Marks completed quest milestones. |
 | `earned_award_keys` | Unlocks achievement keys for the player. |
 | `removed_inventory_item_ids` | Items the player uses up or drops (checked by the removal guard). |
+| `npc_reactions` | A clear provocation or favour towards a present NPC with an attitude; the engine rolls its reaction (`[{npc_id, kind, reason}]`). |
 | `given_items` | Items handed to an NPC in free text (`[{item_id, npc_id}]`). |
 | `discovered_entity_ids` | Hidden scene entities the action discovered. |
 | `requested_attacks` | Attack rolls against a target's Armor Class. |

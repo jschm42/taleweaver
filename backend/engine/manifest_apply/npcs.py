@@ -6,6 +6,7 @@ from typing import Any, Optional
 
 from backend.core.config import settings
 from backend.core.npc_extensions import normalize_npc_metadata_extensions
+from backend.engine.attitudes.core import ATTITUDE_FIELD, authored_attitude
 from backend.engine.audio.elevenlabs_voices import (
     VoiceOption,
     custom_voice_id,
@@ -108,6 +109,9 @@ def npc_metadata(npc: dict[str, Any]) -> dict[str, Any]:
         metadata[key] = value
     metadata[COMPANION_KEY] = normalize_companion(metadata.get(COMPANION_KEY))
     metadata[MEMORY_SLOTS_KEY] = normalize_memory_slots(metadata.get(MEMORY_SLOTS_KEY))
+    # A start attitude (the generator writes a word) is stored as a number, if there is one.
+    start = npc.get(ATTITUDE_FIELD)
+    metadata[ATTITUDE_FIELD] = authored_attitude(npc if start is not None else stored)
     normalize_conversation_metadata(metadata)
     normalize_routine_metadata(metadata)
     return metadata

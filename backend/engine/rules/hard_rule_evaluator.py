@@ -12,6 +12,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from backend.engine.attitudes.core import ATTITUDES_KEY
 from backend.engine.characters.hero_profile import script_avatar_data
 from backend.engine.conversations.state import CONVERSATIONS_STATE_KEY
 from backend.engine.interaction.switch_service import SwitchService
@@ -207,6 +208,7 @@ class HardRuleEvaluator:
                 respawn=session_overrides.get(RESPAWN_KEY),
                 travel=session_overrides.get(TRAVEL_KEY),
                 npc_memory=session_overrides.get(NPC_MEMORY_STATE_KEY),
+                attitudes=session_overrides.get(ATTITUDES_KEY),
                 conversations=session_overrides.get(CONVERSATIONS_STATE_KEY),
                 story_flags=story_flags,
             )

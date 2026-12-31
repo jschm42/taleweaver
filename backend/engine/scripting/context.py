@@ -27,6 +27,7 @@ from backend.engine.scripting.item_ops import ItemMover
 from backend.engine.scripting.item_proxies import ItemHolderMixin, ItemManagerMixin, ItemOpsMixin
 from backend.engine.scripting.item_transfer import inventory_entry, take_from_inventory
 from backend.engine.scripting.llm_proxy import JsonProxy, LlmAsker, LlmProxy
+from backend.engine.scripting.npc_attitude_proxy import NPCAttitudeManagerMixin, NPCAttitudeMixin
 from backend.engine.scripting.npc_clone import NPCCloneManagerMixin, NPCCloneMixin
 from backend.engine.scripting.npc_combat_group import (
     NPCCombatGroupManagerMixin,
@@ -158,6 +159,8 @@ class ScriptChangeset:
     respawn_point: Optional[str] = None
     # Ordered tw.npcs memory operations, replayed by npc_memory.apply_npc_memory_ops.
     npc_memory_ops: list[dict[str, Any]] = field(default_factory=list)
+    # tw.npcs attitude changes, replayed by attitudes.core.apply_attitude_ops.
+    attitude_ops: list[dict[str, Any]] = field(default_factory=list)
     # Ordered tw.npcs conversation operations, replayed by conversations.ops.
     conversation_ops: list[dict[str, Any]] = field(default_factory=list)
     # Ordered npc.routine operations, replayed by npc_routines.apply_routine_ops.
@@ -235,6 +238,7 @@ class ScriptChangeset:
             or self.party_ops
             or self.respawn_point is not None
             or self.npc_memory_ops
+            or self.attitude_ops
             or self.conversation_ops
             or self.routine_ops
             or self.exit_access_ops
@@ -648,6 +652,7 @@ class NPCProxy(
     NPCStatusMixin,
     NPCVisibilityMixin,
     NPCMemoryMixin,
+    NPCAttitudeMixin,
     NPCRoutineMixin,
     ItemHolderMixin,
 ):
@@ -1255,6 +1260,7 @@ class NPCManagerProxy(
     NPCVitalsManagerMixin,
     NPCVisibilityManagerMixin,
     NPCMemoryManagerMixin,
+    NPCAttitudeManagerMixin,
     NPCConversationManagerMixin,
     NPCRoutineManagerMixin,
     EntityManagerProxy,
@@ -1907,6 +1913,7 @@ class GameContext:
         party: Optional[dict[str, Any]] = None,
         respawn: Optional[dict[str, Any]] = None,
         npc_memory: Optional[dict[str, Any]] = None,
+        attitudes: Optional[dict[str, Any]] = None,
         conversations: Optional[dict[str, Any]] = None,
         routines: Optional[dict[str, Any]] = None,
         travel: Optional[dict[str, Any]] = None,
@@ -1918,8 +1925,7 @@ class GameContext:
         raw_vars = dict(script_vars if script_vars is not None else (variables or {}))
         self.is_debug_enabled = bool(is_debug_enabled)
         self.changeset = ScriptChangeset()
-        self.turn = TurnProxy(player_message=player_message, language=language)
-        self.player_turn = self.turn
+        self.turn = self.player_turn = TurnProxy(player_message=player_message, language=language)
         self.player = PlayerProxy(
             avatar_data or {},
             self.changeset,
@@ -1954,6 +1960,8 @@ class GameContext:
         self.items = self.objects
         # NPC memory (entity_states["__npc_memory__"]) for npc.remember / recall / forget.
         self.npcs.load_memories(npc_memory)
+        # NPC attitudes (entity_states["__attitudes__"]) for npc.attitude / change_attitude.
+        self.npcs.load_attitudes(attitudes, self.player)
         # Relations and overheard topics (entity_states["__conversations__"]).
         self.npcs.load_conversations(conversations)
         # Daily routines (entity_states["__routines__"]) for npc.routine.

@@ -9,7 +9,8 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
-from backend.engine.checks.core import CheckOdds, CheckOutcome, odds_for
+from backend.engine.attitudes.core import attitude_bonus, attitude_npc_id, strain_attitude
+from backend.engine.checks.core import NARROW, CheckOdds, CheckOutcome, odds_for
 from backend.engine.checks.hero import hero_attributes
 from backend.engine.checks.spec import spec_bonuses
 from backend.engine.checks.state import has_failed, remember_failure, roll_die, situation
@@ -24,18 +25,28 @@ class DialogChecks:
         self._avatar = avatar
         self._attributes = hero_attributes(adventure, state, avatar)
 
-    def odds(self, check: dict[str, Any]) -> CheckOdds:
-        return odds_for(
-            self._attributes, check.get("stat"), check.get("difficulty"), spec_bonuses(check)
-        )
+    def _npc_id(self, dialog: dict[str, Any], check: dict[str, Any]) -> str:
+        """Whose attitude counts: the check's own NPC, else the one who speaks."""
+        return attitude_npc_id(self._state.entity_states, check.get("npc") or dialog.get("speaker"))
+
+    def odds(self, dialog: dict[str, Any], check: dict[str, Any]) -> CheckOdds:
+        attitude = attitude_bonus(self._state.entity_states, self._npc_id(dialog, check))
+        bonuses = (*spec_bonuses(check), *attitude)
+        return odds_for(self._attributes, check.get("stat"), check.get("difficulty"), bonuses)
+
+    def strain(self, dialog: dict[str, Any], option: dict[str, Any], outcome: CheckOutcome) -> str:
+        """A narrow success costs the listener's goodwill; the note, "" when nobody minds."""
+        if outcome.grade != NARROW:
+            return ""
+        return strain_attitude(self._state, self._npc_id(dialog, option["check"]))
 
     def _key(self, dialog: dict[str, Any], option: dict[str, Any]) -> list[str]:
         """The answer's identity: the same line to the same speaker, whenever it is offered."""
         text = f"{dialog.get('speaker') or dialog.get('prompt')}|{option['label']}"
         return [f"DIALOG:{hashlib.sha256(text.encode()).hexdigest()[:16]}"]
 
-    def _situation(self, check: dict[str, Any]) -> str:
-        odds = self.odds(check)
+    def _situation(self, dialog: dict[str, Any], check: dict[str, Any]) -> str:
+        odds = self.odds(dialog, check)
         return situation(self._state, self._avatar, self._attributes, odds.level, odds.bonus)
 
     def _failed(self, dialog: dict[str, Any], option: dict[str, Any]) -> bool:
@@ -44,7 +55,7 @@ class DialogChecks:
             return False
         key = self._key(dialog, option)
         scene = self._state.current_scene_id
-        return has_failed(self._state, scene, check["stat"], key, self._situation(check))
+        return has_failed(self._state, scene, check["stat"], key, self._situation(dialog, check))
 
     def locked(self, dialog: dict[str, Any]) -> set[int]:
         """Indices of the answers that cannot be tried again yet."""
@@ -54,9 +65,9 @@ class DialogChecks:
 
     def roll(self, dialog: dict[str, Any], option: dict[str, Any]) -> CheckOutcome:
         check = option["check"]
-        fingerprint = self._situation(check)
+        fingerprint = self._situation(dialog, check)
         outcome = CheckOutcome(
-            self.odds(check), roll_die(self._state), check.get("reason") or option["label"]
+            self.odds(dialog, check), roll_die(self._state), check.get("reason") or option["label"]
         )
         if not outcome.success:
             scene = self._state.current_scene_id
@@ -72,7 +83,7 @@ class DialogChecks:
         locked = self.locked(dialog)
         for shown, option in zip(view["options"], dialog["options"], strict=True):
             if option.get("check"):
-                shown["check"] = self.odds(option["check"]).as_dict()
+                shown["check"] = self.odds(dialog, option["check"]).as_dict()
                 shown["locked"] = option["index"] in locked
         return view
 
@@ -84,7 +95,7 @@ def answerable_dialog(manager: Any, dialog: dict[str, Any]) -> dict[str, Any]:
     checks = DialogChecks(manager.adventure, manager.state, manager.avatar)
     locked = checks.locked(dialog)
     options = [
-        {**o, "chance": checks.odds(o["check"]).chance} if o.get("check") else o
+        {**o, "chance": checks.odds(dialog, o["check"]).chance} if o.get("check") else o
         for o in dialog["options"]
         if o["index"] not in locked
     ]

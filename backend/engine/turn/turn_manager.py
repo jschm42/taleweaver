@@ -13,6 +13,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
+from backend.engine.attitudes.core import ATTITUDES_KEY, apply_attitude_ops
 from backend.engine.sessions.scene_images import load_scene_image_picker
 from backend.engine.cutscenes.snapshot import cutscene_snapshot
 from backend.engine.turn.player_unlock_port import unlock_like_player
@@ -3116,6 +3117,7 @@ class GameTurnManager:
             respawn=session_overrides.get(RESPAWN_KEY),
             travel=session_overrides.get(TRAVEL_KEY),
             npc_memory=session_overrides.get(NPC_MEMORY_STATE_KEY),
+            attitudes=session_overrides.get(ATTITUDES_KEY),
             conversations=session_overrides.get(CONVERSATIONS_STATE_KEY),
             routines=session_overrides.get(ROUTINES_STATE_KEY),
             checks=checks_view(
@@ -3284,6 +3286,7 @@ class GameTurnManager:
         if (
             changeset.respawn_point is not None
             or changeset.npc_memory_ops
+            or changeset.attitude_ops
             or changeset.conversation_ops
             or changeset.routine_ops
             or changeset.exit_access_ops
@@ -3293,6 +3296,7 @@ class GameTurnManager:
             states = dict(self.state.entity_states or {})
             apply_respawn_point(states, changeset.respawn_point)
             apply_npc_memory_ops(states, changeset.npc_memory_ops)
+            apply_attitude_ops(states, changeset.attitude_ops)
             apply_conversation_ops(states, changeset.conversation_ops)
             apply_routine_ops(states, changeset.routine_ops)
             apply_exit_access_ops(states, changeset.exit_access_ops)

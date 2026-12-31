@@ -85,6 +85,9 @@ def block_gains(event: Any, affects: Iterable[Any] | None) -> None:
     if affected is None or str(event.new_scene_id or "").strip().upper() in affected:
         event.new_scene_id = None
         event.exit_label = None
+    # What the hero did to provoke somebody still happened.
+    provoked = [r for r in event.npc_reactions or [] if r.kind != "favour"]
+    event.npc_reactions = provoked or None
     if affected is None:
         for vital in _VITALS:
             setattr(event, vital, min(0, getattr(event, vital)))
@@ -110,10 +113,15 @@ def pay_narrow_price(avatar: Any, outcome: CheckOutcome) -> list[str]:
     return [f"It was a close call: -{cost} stamina."]
 
 
-def apply_outcome(event: Any, outcome: CheckOutcome, affects: Iterable[Any] | None) -> None:
-    """What the grade means for the reported changes and the draft of the narration."""
+def apply_outcome(
+    event: Any, outcome: CheckOutcome, affects: Iterable[Any] | None, *, paid: bool = False
+) -> None:
+    """What the grade means for the reported changes and the draft of the narration.
+
+    ``paid``: a narrow success already cost something else (an NPC's attitude).
+    """
     if outcome.success:
-        if _costs_stamina(outcome):
+        if _costs_stamina(outcome) and not paid:
             event.stamina_change = min(event.stamina_change, -NARROW_STAMINA_COST)
         return
     block_gains(event, affects)

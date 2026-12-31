@@ -58,3 +58,8 @@ export function cleanSystemContent(msg: SystemMessage | null | undefined): strin
     .replace(/\s*\[DEBUG\][^\n]*/gi, '')
     .trim()
 }
+
+/** Drops the 2d6 line of an NPC reaction: the dice belong to the NPC and stay in the system log. */
+export function withoutReactionRoll(content: string): string {
+  return content.replace(/\n\[2d6\][^\n]*/g, '').trim()
+}

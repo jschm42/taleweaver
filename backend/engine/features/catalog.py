@@ -62,6 +62,12 @@ def _has_npc_memory(content: FeatureContent) -> bool:
     return any(count > 0 for count in slots)
 
 
+def _has_npc_attitude(content: FeatureContent) -> bool:
+    if content.adventure.get("rule_enforcement_mode") in ("story", "chat"):
+        return False
+    return any(_npc_field(npc, "attitude") is not None for npc in content.npcs)
+
+
 def _has_npc_conversations(content: FeatureContent) -> bool:
     if normalize_conversation_settings(content.adventure.get(NPC_CONVERSATIONS_FIELD)):
         return True
@@ -118,6 +124,14 @@ FEATURE_MODULES: tuple[FeatureModule, ...] = (
         "NPCs remember short facts about the protagonist.",
         _has_npc_memory,
         pass1_fields=frozenset({"npc_memories"}),
+    ),
+    FeatureModule(
+        "npc_attitude",
+        "NPC attitude",
+        "NPCs like or dislike the hero, react to first meetings, insults and favours, and are "
+        "easier or harder to persuade. Rule mode RPG only.",
+        _has_npc_attitude,
+        pass1_fields=frozenset({"npc_reactions"}),
     ),
     FeatureModule(
         "npc_conversations",

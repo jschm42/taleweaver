@@ -18,6 +18,7 @@
  * NPCs the player can recruit (`is_recruitable`) get a softly pulsing companion-colored glow and a
  * small "Ally?" tag (src/skins/base.css).
  */
+import AttitudeTag from '@/components/game/AttitudeTag.vue'
 import { ref, watch, nextTick, computed, type CSSProperties } from 'vue'
 import { getImageUrl, getOriginalImageUrl } from '@/utils/game_icons'
 import { audioService } from '@/services/audioService'
@@ -374,6 +375,9 @@ function onCardClick(npc: any, event: MouseEvent): void {
           </span>
         </div>
 
+        <!-- Mini cards have no room for the word: a dot in the attitude's colour -->
+        <AttitudeTag v-if="npc.attitude && cardDensity(npc) === 'mini' && !isDefeated(npc)" :attitude="npc.attitude" dot />
+
         <!-- Name & Role Overlay with Gradient & Strong Shadow (role only on full cards) -->
         <div
           class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/60 to-transparent flex flex-col items-center text-center pointer-events-none z-10"
@@ -388,6 +392,7 @@ function onCardClick(npc: any, event: MouseEvent): void {
           <span v-if="npc.role && cardDensity(npc) === 'full'" class="text-[9px] font-bold text-slate-300/90 uppercase tracking-widest drop-shadow-[0_1px_2px_rgba(0,0,0,1)] truncate w-full mt-0.5">
             {{ npc.role }}
           </span>
+          <AttitudeTag v-if="npc.attitude && cardDensity(npc) !== 'mini' && !isDefeated(npc)" :attitude="npc.attitude" />
         </div>
       </div>
     </TransitionGroup>

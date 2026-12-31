@@ -142,6 +142,8 @@ export interface EntityEditData {
   on_recruit_failure_text?: string | null
   reveal_guard_expression?: string | null
   memory_slots?: number | null
+  /** Start attitude towards the hero, -2 to 2; '' removes it. */
+  attitude?: number | '' | null
   relations?: NpcRelation[]
   chatty?: boolean
   conversation_topics?: ConversationTopic[]
