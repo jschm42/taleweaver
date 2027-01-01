@@ -88,6 +88,7 @@ const TRIGGER_OPTIONS = [
   { value: 'on_turn_end', label: 'On Turn End', desc: 'Runs after scene narrative and entity mutations' },
   { value: 'on_time_reached', label: 'On Time Reached', desc: 'Runs once when the in-game clock passes the target time (e.g. 90, 2h 30m, 1d)' },
   { value: 'on_respawn', label: 'On Respawn', desc: 'Respawn mode: runs after the fallen protagonist woke up at the revival point (penalties, healing enemies)' },
+  { value: 'on_rest', label: 'On Rest', desc: 'Runs after every rest or time skip, also an interrupted one (target = ID of a time skip item; empty = every rest); the variable rest tells what happened' },
   { value: 'on_conversation_heard', label: 'On Conversation Heard', desc: 'Runs once the protagonist overheard the target conversation topic (topic id; empty = any topic)' },
   { value: 'on_enter_section', label: 'On Enter Region', desc: 'Runs when the protagonist enters the target region (region id; empty = any region), after the scene\'s on_enter_scene scripts' },
   { value: 'on_leave_section', label: 'On Leave Region', desc: 'Runs when the protagonist leaves the target region for another one (region id; empty = any region)' },
@@ -113,6 +114,8 @@ function getTriggerBadgeClass(trigger: string): string {
       return 'bg-orange-500/15 text-orange-300 border-orange-500/30'
     case 'on_respawn':
       return 'bg-red-500/15 text-red-300 border-red-500/30'
+    case 'on_rest':
+      return 'bg-violet-500/15 text-violet-300 border-violet-500/30'
     case 'on_conversation_heard':
       return 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
     case 'on_enter_section':

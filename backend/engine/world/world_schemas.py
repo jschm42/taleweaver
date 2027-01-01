@@ -19,6 +19,7 @@ from backend.engine.world.combat_profile_schemas import (
 )
 from backend.engine.world.companion_schema import CompanionSchema
 from backend.engine.world.defeat_schemas import GameOverRulesSchema
+from backend.engine.world.resting_schemas import RestingSchema
 from backend.engine.world.schema_base import WorldBaseSchema
 from backend.engine.world.status_effect_schema import StatusEffectSchema
 from backend.engine.world.switch_schemas import (  # noqa: F401 - re-exported
@@ -693,6 +694,7 @@ class SequenceScriptSchema(WorldBaseSchema):
         "on_narration_done",
         "on_time_reached",
         "on_respawn",
+        "on_rest",
         "on_conversation_heard",
         "on_enter_section",
         "on_leave_section",
@@ -1038,12 +1040,13 @@ class WorldScriptSchema(WorldBaseSchema):
         "on_narration_done",
         "on_time_reached",
         "on_respawn",
+        "on_rest",
         "on_conversation_heard",
         "on_enter_section",
         "on_leave_section",
     ] = Field(
         ...,
-        description="The game event trigger: on_init, on_enter_scene, on_interact, on_turn_start, on_turn_end, on_logic_pass_done, on_narration_done, on_time_reached (target = elapsed time, e.g. '90' or '2h 30m'), on_respawn (respawn mode: after the protagonist woke up at the revival point; target = None), on_conversation_heard (the protagonist overheard an NPC conversation topic; target = topic id), on_enter_section / on_leave_section (the protagonist entered / left a world section; target = section id or None)",
+        description="The game event trigger: on_init, on_enter_scene, on_interact, on_turn_start, on_turn_end, on_logic_pass_done, on_narration_done, on_time_reached (target = elapsed time, e.g. '90' or '2h 30m'), on_respawn (respawn mode: after the protagonist woke up at the revival point; target = None), on_rest (after every rest or time skip, `rest` in scope; target = TIME_SKIP item id or None), on_conversation_heard (the protagonist overheard an NPC conversation topic; target = topic id), on_enter_section / on_leave_section (the protagonist entered / left a world section; target = section id or None)",
     )
     target_id: Optional[str] = Field(
         None,
@@ -1145,6 +1148,10 @@ class WorldManifesto(WorldBaseSchema):
     game_over_rules: Optional[GameOverRulesSchema] = Field(
         default=None,
         description="Optional: what happens at 0 HP (game over or respawn). Omit for game over.",
+    )
+    resting: Optional[RestingSchema] = Field(
+        default=None,
+        description="Optional: rules for resting (/rest and TIME_SKIP items). Null = defaults.",
     )
     npc_conversations: Optional[NpcConversationsSchema] = Field(
         default=None,

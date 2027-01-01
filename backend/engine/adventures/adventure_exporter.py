@@ -22,6 +22,7 @@ from backend.engine.characters.transfer import export_hero_section
 from backend.engine.conversations.settings import normalize_conversation_settings
 from backend.engine.cutscenes.transfer import localized_cutscenes
 from backend.engine.features.settings import normalize_features
+from backend.engine.rules.resting import TIME_SKIP_KEY, store_time_skip
 from backend.engine.rules.scene_image_variants import map_variants
 from backend.engine.rules.status_effects import (
     CONSUMABLE_STATUS_FIELDS,
@@ -70,6 +71,7 @@ _OBJECT_ENTITY_KEYS = {
     "action_guards",
     "tags",
     "resource",
+    "time_skip",
     "on_depleted_script",
     "on_depleted_text",
     "hp_change",
@@ -417,6 +419,7 @@ def _normalize_exported_object_metadata(filtered: dict[str, Any]) -> None:
         filtered["action_guards"] = raw_guards
     _export_item_tags(filtered, metadata)
     _export_item_resource(filtered, metadata, item_type)
+    store_time_skip(filtered, metadata.pop(TIME_SKIP_KEY, filtered.get(TIME_SKIP_KEY)), item_type)
 
     if item_type == "CONSTRUCTABLE":
         for recipe_key in ("result_item_ids", "kept_ingredients"):

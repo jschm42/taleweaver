@@ -363,6 +363,37 @@ resource: Oil: 3/5 | cost: 1 | empty: The lantern sputters out of oil.
 on_depleted_text: Your lantern finally runs dry.
 ```
 
+### A bed, and an hourglass that turns time back
+
+The player picks a time at the item. A negative time moves only the clock: what happened stays, but
+people, shops and timed scripts follow the new hour.
+
+```text
+[World] The Last Inn
+rest_command: no
+rest_recovery: hp 8, stamina 15
+
+[Bed: INN_BED] Creaky Bed
+in: INN_ROOM
+option: Sleep for 6 hours | 6h
+option: Sleep until morning | until morning
+free_time: 30m .. 12h
+
+[TimeSkip: HOURGLASS] Cracked Hourglass
+in: CELLAR
+portable: yes
+option: Turn it over | -2h
+option: Smash the upper bulb | back to 20:00
+resource: Sand: 2/2 | cost: 1 | empty: The sand is gone.
+
+[Script: NIGHTMARE] A bad dream
+trigger: on_rest
+target: INN_BED
+code: |
+  if rest["minutes"] >= 360:
+      tw.story.narrate("You dreamt of the cellar again.")
+```
+
 ### A hidden item revealed by searching
 
 ```text

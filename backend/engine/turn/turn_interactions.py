@@ -793,8 +793,8 @@ class TurnInteractionsManager:
                 return True
         return False
 
-    def _switch_in_reach(self, ent: WorldEntity, states: Any) -> bool:
-        """A visible switch in the current scene, or a portable/equipped one the player carries."""
+    def item_in_reach(self, ent: WorldEntity, states: Any) -> bool:
+        """A visible item in the current scene, or a portable/equipped one the player carries."""
         override = states.get(ent.id, {}) if isinstance(states, dict) else {}
         if bool(override.get("is_hidden", ent.is_hidden)):
             return False
@@ -834,7 +834,7 @@ class TurnInteractionsManager:
             if not self._is_switch_entity(ent):
                 continue
 
-            if not self._switch_in_reach(ent, states):
+            if not self.item_in_reach(ent, states):
                 continue
 
             id_token = str(ent.id or "").strip().lower()

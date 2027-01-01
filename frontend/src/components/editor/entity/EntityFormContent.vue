@@ -23,6 +23,7 @@ import ItemConsumableSection from './ItemConsumableSection.vue'
 import ItemRecipeSection from './ItemRecipeSection.vue'
 import ItemSwitchSection from './ItemSwitchSection.vue'
 import ItemContainerSection from './ItemContainerSection.vue'
+import ItemTimeSkipSection from './ItemTimeSkipSection.vue'
 import ItemReadableSection from './ItemReadableSection.vue'
 import ItemAdvancedPropertiesSection from './ItemAdvancedPropertiesSection.vue'
 import EntityDescriptionSection from './EntityDescriptionSection.vue'
@@ -89,6 +90,7 @@ const tabs = computed(() => [
         <ItemSwitchSection />
         <ItemContainerSection />
         <ItemReadableSection />
+        <ItemTimeSkipSection />
         <ItemAdvancedPropertiesSection />
       </div>
       <EntityDescriptionSection />

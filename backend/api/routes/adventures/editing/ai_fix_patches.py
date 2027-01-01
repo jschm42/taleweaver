@@ -58,6 +58,7 @@ from backend.engine.rules.item_resources import ITEM_RESOURCE_KEY, store_item_re
 from backend.engine.rules.item_tags import ITEM_TAGS_KEY, store_item_tags
 from backend.engine.rules.npc_memory import store_memory_slots
 from backend.engine.rules.npc_routines import ROUTINE_KEY, STAY_KEY, store_routine_fields
+from backend.engine.rules.resting import TIME_SKIP_KEY, store_time_skip
 from backend.engine.rules.travel_time import normalize_travel_label, normalize_travel_minutes
 from backend.engine.world.scene_fields import SCENE_SCRIPT_FIELDS
 from backend.models.adventure_template import AdventureTemplate
@@ -326,6 +327,26 @@ def _patch_text_log(metadata_json: dict[str, Any], updates: dict[str, Any]) -> N
         metadata_json["text_log_format"] = fmt
 
 
+def _patch_action_guards(
+    metadata_json: dict[str, Any], updates: dict[str, Any], item_type: str
+) -> None:
+    if ACTION_GUARDS_KEY not in updates:
+        return
+    guards = (
+        {} if item_type == "CONSTRUCTABLE" else normalize_action_guards(updates[ACTION_GUARDS_KEY])
+    )
+    errors = guard_syntax_errors(guards)
+    if errors:
+        action, err = errors[0]
+        raise HTTPException(
+            status_code=400, detail=f"action_guards.{action} has invalid syntax ({err})"
+        )
+    if guards:
+        metadata_json[ACTION_GUARDS_KEY] = guards
+        return
+    metadata_json.pop(ACTION_GUARDS_KEY, None)
+
+
 def _patch_object_fields(ent: WorldEntity, updates: dict[str, Any]) -> None:
     item_type = str(ent.item_type or "").upper()
     metadata_json = dict(ent.metadata_json or {})
@@ -337,25 +358,13 @@ def _patch_object_fields(ent: WorldEntity, updates: dict[str, Any]) -> None:
             metadata_json["quest_item"] = True
         else:
             metadata_json.pop("quest_item", None)
-    if ACTION_GUARDS_KEY in updates:
-        if item_type == "CONSTRUCTABLE":
-            metadata_json.pop(ACTION_GUARDS_KEY, None)
-        else:
-            guards = normalize_action_guards(updates[ACTION_GUARDS_KEY])
-            errors = guard_syntax_errors(guards)
-            if errors:
-                action, err = errors[0]
-                raise HTTPException(
-                    status_code=400, detail=f"action_guards.{action} has invalid syntax ({err})"
-                )
-            if guards:
-                metadata_json[ACTION_GUARDS_KEY] = guards
-            else:
-                metadata_json.pop(ACTION_GUARDS_KEY, None)
+    _patch_action_guards(metadata_json, updates, item_type)
     if ITEM_TAGS_KEY in updates:
         store_item_tags(metadata_json, updates[ITEM_TAGS_KEY])
     if ITEM_RESOURCE_KEY in updates:
         store_item_resource(metadata_json, updates[ITEM_RESOURCE_KEY], item_type)
+    raw_time_skip = updates.get(TIME_SKIP_KEY) or metadata_json.get(TIME_SKIP_KEY)
+    store_time_skip(metadata_json, raw_time_skip, item_type)
     store_authored_checks(metadata_json, {"checks": updates.get("checks")})
     ent.metadata_json = metadata_json
     flag_modified(ent, "metadata_json")

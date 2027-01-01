@@ -21,6 +21,7 @@ import { api } from '@/composables/useApi'
 import type { TtsVoiceList } from '@/types'
 import type { TriggerTreeNode } from '@/services/triggerTree'
 import { readWeaponConfig, weaponPayload } from '@/utils/weaponConfig'
+import { defaultTimeSkip, type TimeSkipConfig } from '@/utils/restSettings'
 import { itemSlotName } from '@/utils/equipmentSlots'
 // Utilities
 import { 
@@ -140,6 +141,7 @@ function emptyEditForm() {
     switch_transitions_json: '[]',
     action_guards: {} as Record<string, { expression: string; fail_message: string }>,
     resource: null as { label: string; max: number; current: number; cost_per_use: number; empty_message: string } | null,
+    time_skip: null as TimeSkipConfig | null,
     on_depleted_script: '',
     on_depleted_text: '',
     tags: [] as string[],
@@ -331,6 +333,7 @@ function openCreateNpc(targetSceneId?: string) {
     switch_transitions_json: JSON.stringify([], null, 2),
     action_guards: {},
     resource: null,
+    time_skip: null,
     on_depleted_script: '',
     on_depleted_text: '',
     tags: [],
@@ -402,7 +405,7 @@ function handleItemTypeSelected(itemType: string, isFixed = false, preselectedSl
     appearance: '',
     is_killable: true,
     item_type: itemType,
-    is_portable: !['SWITCH', 'CONTAINER_SWITCH'].includes(String(itemType).toUpperCase()),
+    is_portable: !['SWITCH', 'CONTAINER_SWITCH', 'TIME_SKIP'].includes(String(itemType).toUpperCase()),
     locked: false,
     quest_item: false,
     code_to_unlock: '',
@@ -425,6 +428,7 @@ function handleItemTypeSelected(itemType: string, isFixed = false, preselectedSl
     switch_transitions_json: '[]',
     action_guards: {} as Record<string, { expression: string; fail_message: string }>,
     resource: null as { label: string; max: number; current: number; cost_per_use: number; empty_message: string } | null,
+    time_skip: String(itemType).toUpperCase() === 'TIME_SKIP' ? defaultTimeSkip(form.value.time_system === 'units') : null,
     on_depleted_script: '',
     on_depleted_text: '',
     tags: [] as string[],
@@ -486,7 +490,7 @@ const isSaving = ref(false)
 const errorMsg = ref('')
 const promptError = ref('')
 const showDebug = ref(false)
-type EditorTabKey = 'world' | 'time' | 'memory' | 'conversations' | 'sequences' | 'protagonist' | 'items' | 'visuals' | 'inhabitants' | 'scenes' | 'map' | 'regions' | 'quest' | 'awards' | 'scripts' | 'triggers' | 'tone' | 'audio' | 'cutscenes' | 'dynamic' | 'advanced' | 'validation'
+type EditorTabKey = 'world' | 'time' | 'resting' | 'memory' | 'conversations' | 'sequences' | 'protagonist' | 'items' | 'visuals' | 'inhabitants' | 'scenes' | 'map' | 'regions' | 'quest' | 'awards' | 'scripts' | 'triggers' | 'tone' | 'audio' | 'cutscenes' | 'dynamic' | 'advanced' | 'validation'
 const activeTab = ref<EditorTabKey>('world')
 const sceneEditorReturnTab = ref<EditorTabKey>('scenes')
 const exitEditorReturnTab = ref<EditorTabKey>('map')
@@ -583,6 +587,7 @@ async function fetchVoiceList() {
 const editorTabs = [
   { key: 'world', label: 'Overview' },
   { key: 'time', label: 'Time & pacing' },
+  { key: 'resting', label: 'Resting' },
   { key: 'sequences', label: 'Chapters' },
   { key: 'protagonist', label: 'Protagonist' },
   { key: 'map', label: 'Map' },
@@ -1225,6 +1230,7 @@ function loadEntityEditor(type: string, id: string, currentName: string, current
     switch_transitions_json: JSON.stringify(selectedObject?.switch_transitions || metadata?.switch?.transitions || metadata?.switch_transitions || [], null, 2),
     action_guards: { ...(selectedObject?.action_guards || metadata?.action_guards || {}) },
     resource: selectedObject?.resource || metadata?.resource || null,
+    time_skip: selectedObject?.time_skip || metadata?.time_skip || null,
     on_depleted_script: selectedObject?.on_depleted_script || metadata?.on_depleted_script || '',
     on_depleted_text: selectedObject?.on_depleted_text || metadata?.on_depleted_text || '',
     tags: Array.isArray(selectedObject?.tags) ? [...selectedObject.tags] : Array.isArray(metadata?.tags) ? [...metadata.tags] : [],
@@ -1560,6 +1566,7 @@ async function saveEntityText(data: any) {
         if (itemType !== 'CONSTRUCTABLE' && data.resource) {
           createPayload.resource = data.resource
         }
+        if (data.time_skip) createPayload.time_skip = data.time_skip
         if (itemType !== 'CONSTRUCTABLE' && data.on_depleted_script) {
           createPayload.on_depleted_script = data.on_depleted_script
         }
@@ -1682,6 +1689,7 @@ async function saveEntityText(data: any) {
       switch_transitions: editEntityContext.value.type === 'object' ? data.switch_transitions : undefined,
       action_guards: editEntityContext.value.type === 'object' ? (data.action_guards || {}) : undefined,
       resource: editEntityContext.value.type === 'object' ? (data.resource || null) : undefined,
+      time_skip: data.time_skip || undefined,
       on_depleted_script: editEntityContext.value.type === 'object' ? data.on_depleted_script : undefined,
       on_depleted_text: editEntityContext.value.type === 'object' ? data.on_depleted_text : undefined,
       tags: editEntityContext.value.type === 'object' ? (Array.isArray(data.tags) ? data.tags : []) : undefined,

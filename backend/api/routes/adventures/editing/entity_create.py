@@ -25,6 +25,7 @@ from backend.engine.rules.action_guards import (
 from backend.engine.rules.crafting_recipes import KEPT_FIELD, RESULT_FIELD, normalize_ids
 from backend.engine.rules.item_resources import ITEM_RESOURCE_KEY, store_item_resource
 from backend.engine.rules.item_tags import ITEM_TAGS_KEY, store_item_tags
+from backend.engine.rules.resting import TIME_SKIP_KEY, store_time_skip
 from backend.engine.rules.status_effects import (
     normalize_consumable_apply_list,
     normalize_id_list,
@@ -188,10 +189,13 @@ async def create_template_entity(
         if raw_tags is not None:
             store_item_tags(metadata_json, raw_tags)
         _apply_item_resource_create(metadata_json, payload, item_type)
+        store_time_skip(
+            metadata_json, payload.time_skip or metadata_json.get(TIME_SKIP_KEY), item_type
+        )
     if item_type == "CONSUMABLE":
         _apply_consumable_create_metadata(metadata_json, payload)
 
-    default_portable = item_type not in {"STATIC", "SWITCH", "CONTAINER_SWITCH"}
+    default_portable = item_type not in {"STATIC", "SWITCH", "CONTAINER_SWITCH", "TIME_SKIP"}
     entity = WorldEntity(
         id=entity_id,
         template_id=template_id,

@@ -186,6 +186,7 @@ async def import_entity_bundle(
     if entity_type == "OBJECT" and isinstance(values.get("metadata_json"), dict):
         from backend.engine.rules.item_resources import ITEM_RESOURCE_KEY, store_item_resource
         from backend.engine.rules.item_tags import ITEM_TAGS_KEY, store_item_tags
+        from backend.engine.rules.resting import TIME_SKIP_KEY, store_time_skip
 
         meta = dict(values["metadata_json"])
         if ITEM_TAGS_KEY in meta:
@@ -194,6 +195,7 @@ async def import_entity_bundle(
             store_item_resource(
                 meta, meta.get(ITEM_RESOURCE_KEY), str(values.get("item_type") or "")
             )
+        store_time_skip(meta, meta.get(TIME_SKIP_KEY), values.get("item_type"))
         values["metadata_json"] = meta
 
     entity = WorldEntity(

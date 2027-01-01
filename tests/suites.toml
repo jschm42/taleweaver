@@ -138,6 +138,8 @@ tests = [
     "test_respawn.py",
     "test_fast_travel.py",
     "test_rest.py",
+    "test_time_skip_items.py",
+    "test_time_skip_authoring.py",
     "test_exit_access.py",
     "test_scene_image_variants.py",
     "test_dice_command.py",

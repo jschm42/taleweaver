@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { hasSwitchConfig } from '@/components/game/immersive/switchState'
+import { timeSkipOf } from '@/utils/timeSkip'
 
 /** Inventory items the sheet treats as readable notes/books. */
 export function isReadableItem(item: any): boolean {
@@ -22,6 +23,7 @@ export function isInteractable(item: any): boolean {
   if (!item) return false
   if (isReadableItem(item)) return true
   if (hasSwitchConfig(item)) return true
+  if (timeSkipOf(item)) return true
   const itemType = String(item.item_type || '').toUpperCase()
   if (itemType === 'CONTAINER' || itemType === 'CONSUMABLE') return true
   return isEquippable(item)

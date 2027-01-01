@@ -57,6 +57,7 @@ const TRIGGERS: { value: string; label: string; target: TargetKind }[] = [
   { value: 'on_narration_done', label: 'On narration done (every message)', target: null },
   { value: 'on_time_reached', label: 'On time reached (elapsed in-game time)', target: 'time' },
   { value: 'on_respawn', label: 'On respawn (protagonist revived)', target: null },
+  { value: 'on_rest', label: 'On rest (after a rest or time skip)', target: 'entity' },
   { value: 'on_conversation_heard', label: 'On conversation heard (NPC topic overheard)', target: 'topic' },
   { value: 'on_enter_section', label: 'On enter region', target: null },
   { value: 'on_leave_section', label: 'On leave region', target: null },

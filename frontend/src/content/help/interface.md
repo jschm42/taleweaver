@@ -67,6 +67,7 @@ Commands start with `/` and are completed from the command list (and matching ta
 | `/equip <item>`, `/unequip <slot>`, `/consume <item>` | Manage your equipment and consumables |
 | `/roll [sides]` | Roll a die (d6 by default, 2–30 sides) |
 | `/rest [duration]` | Rest or wait: opens a dialog for the time, or type it (`/rest 8h`, `/rest until 07:00`) |
+| `/time_skip <item> \| <duration>` | Pass time with a bed, campfire or similar item (selecting the item opens a dialog for it) |
 | `/listen` | Keep quiet and listen to the characters talking |
 | `/talent <talent> \| <target>` | Use one of your unlocked talents |
 | `/companion wait\|follow` | Tell your companion to stay or follow |

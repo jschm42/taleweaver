@@ -21,6 +21,7 @@ from backend.engine.manifest_apply.assets import is_usable_image_url, resolve_so
 from backend.engine.manifest_apply.context import ApplyContext, generator_module
 from backend.engine.manifest_apply.visuals import publish_status, t2i_config
 from backend.engine.media.image_prompt_context import clean_appearance
+from backend.engine.rules.resting import RESTING_KEY
 from backend.engine.rules.sequence_walkthrough import apply_legacy_walkthrough
 from backend.engine.rules.status_effects import normalize_status_effects
 from backend.engine.sessions.active_sequence import (
@@ -216,12 +217,21 @@ def _apply_narrative(ctx: ApplyContext, adventure: AdventureTemplate) -> None:
     apply_legacy_walkthrough(adventure, adventure_field(ctx.manifest, "walkthrough"))
 
 
+def _apply_resting(ctx: ApplyContext, adventure: AdventureTemplate) -> None:
+    """The World-Builder's ``resting`` block lives in the time settings."""
+    resting = adventure_field(ctx.manifest, RESTING_KEY)
+    if isinstance(resting, dict):
+        adventure.time_config = {**(adventure.time_config or {}), RESTING_KEY: resting}  # type: ignore[assignment]
+
+
 def _apply_runtime_settings(ctx: ApplyContext, adventure: AdventureTemplate) -> None:
     for key, convert, truthy_only in _RUNTIME_SETTINGS:
         value = adventure_field(ctx.manifest, key)
         if (truthy_only and not value) or value is None:
             continue
         setattr(adventure, key, convert(value) if convert else value)
+
+    _apply_resting(ctx, adventure)
 
     time_cfg = adventure.time_config if isinstance(adventure.time_config, dict) else {}
     ticks_per_turn = adventure_field(ctx.manifest, "ticks_per_turn")

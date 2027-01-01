@@ -20,6 +20,7 @@ SEQUENCE_SCRIPT_TRIGGERS = frozenset(
         "on_narration_done",
         "on_time_reached",
         "on_respawn",
+        "on_rest",
         "on_conversation_heard",
         "on_enter_section",
         "on_leave_section",

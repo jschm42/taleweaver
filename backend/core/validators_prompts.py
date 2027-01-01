@@ -191,6 +191,9 @@ FIX_PATCH_FIELD_RULES = """- Allowed `target_type` values: scene, object, npc, e
       before the action runs (scripts bypass guards)
     - object `tags` (list of up to 12 lower-case strings matching `[a-z0-9_-]{1,32}`): optional
       labels for scripts, editor filters, and shops (never sent to the Game Master)
+    - object `time_skip` (dict `{options: [{label, duration}], free_choice, min_duration,
+      max_duration, effects}`, only item_type TIME_SKIP): the times a bed or an hourglass offers;
+      durations like `6h`, `until 07:00`, `-2h`, `back to 20:00`
     - object `resource` (dict `{label, max, current, cost_per_use, empty_message}`, every item
       type except CONSTRUCTABLE): charges, ammo, fuel, or durability; spent on consume, weapon
       attack, or switching on; optional `on_depleted_script` / `on_depleted_text`

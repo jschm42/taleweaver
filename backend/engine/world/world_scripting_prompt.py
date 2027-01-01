@@ -44,6 +44,13 @@ TOP_LEVEL_TRIGGERS: tuple[tuple[str, str, str], ...] = (
         "None (global)",
     ),
     (
+        "on_rest",
+        "after every rest or time skip (/rest with a duration, a TIME_SKIP item); "
+        "`rest` is in scope: {minutes (negative when time went back), is_rewind, interrupted, "
+        "item_id, label}",
+        "TIME_SKIP item id (or None for every rest)",
+    ),
+    (
         "on_conversation_heard",
         "once the protagonist overheard an NPC conversation topic (conversation_topics)",
         "Topic id (or None for any topic)",

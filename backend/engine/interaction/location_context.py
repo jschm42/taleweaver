@@ -12,6 +12,7 @@ from typing import Any, Optional
 
 from backend.engine.interaction.switch_states import has_switch_config, state_label
 from backend.engine.rules.exit_access import closed_note
+from backend.engine.rules.resting import TIME_SKIP_TYPE, describe_time_skip
 from backend.engine.rules.reveal_policy import entity_is_script_only
 from backend.engine.world.exit_labels import exit_display_name
 
@@ -194,6 +195,8 @@ def _describe_object(e: Any, detail: str) -> str:
         fmt = metadata.get("text_log_format") or getattr(e, "text_log_format", "DOCUMENT")
         content = metadata.get("text_log_content") or ""
         extra = f' [Format: {fmt}] [Readable text content: "{content}"]'
+    elif item_type == TIME_SKIP_TYPE:
+        extra = f" [{describe_time_skip(e)}]"
 
     if has_switch_config(e):
         extra += _switch_details(e, detail)

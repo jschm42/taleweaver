@@ -30,7 +30,9 @@ MAX_REST_UNITS = 24
 _UNTIL = "until "
 _CLOCK_TIME = re.compile(r"([01]?\d|2[0-3]):([0-5]\d)")
 _BARE_NUMBER = re.compile(r"\d+(\.\d+)?")
-_LONG_UNITS = re.compile(r"(?<=[\d\s])(h|m|d)(?:ours?|rs?|in(?:ute)?s?|ays?)\b")
+_LONG_UNITS = re.compile(
+    r"(?<=[\d\s])(h|m|d|w|u|t)(?:ours?|rs?|in(?:ute)?s?|ays?|eeks?|nits?|icks?)\b"
+)
 _NAMED_MINUTES = {"noon": 720, "midnight": 0}
 _NAMED_PHASES = {
     "dawn": DAWN,
@@ -76,6 +78,13 @@ def _ticks_until(text: str, moment: Optional[DayMoment], time_config: Any) -> Op
     return (target - moment.minute) % DEFAULT_TICKS_PER_DAY or DEFAULT_TICKS_PER_DAY
 
 
+def parse_duration(text: str, time_system: str, time_config: Any) -> Optional[int]:
+    """Ticks of a plain duration; a bare number counts hours (or primary units)."""
+    if _BARE_NUMBER.fullmatch(text):
+        return round(float(text) * rest_unit_ticks(time_system, time_config))
+    return parse_to_ticks(_LONG_UNITS.sub(r"\1", text), time_system, time_config)
+
+
 def parse_rest(
     raw: str, moment: Optional[DayMoment], time_system: str, time_config: Any
 ) -> Optional[int]:
@@ -86,23 +95,25 @@ def parse_rest(
     text = " ".join(str(raw or "").lower().split())
     if text.startswith(_UNTIL):
         return _ticks_until(text[len(_UNTIL) :], moment, time_config)
-    if _BARE_NUMBER.fullmatch(text):
-        ticks: Optional[int] = round(float(text) * rest_unit_ticks(time_system, time_config))
-    else:
-        ticks = parse_to_ticks(_LONG_UNITS.sub(r"\1", text), time_system, time_config)
+    ticks = parse_duration(text, time_system, time_config)
     if ticks is None or not 0 < ticks <= max_rest_ticks(time_system, time_config):
         return None
     return ticks
 
 
-def rest_usage(time_system: str, time_config: Any) -> str:
-    """The answer to ``/rest`` with a duration nobody can use."""
-    if has_time_of_day(time_system):
-        return (
-            f"How long? Name up to {MAX_REST_UNITS} hours, for example /rest 2h, /rest 1h 30m, "
-            "/rest until 07:00 or /rest until dawn."
-        )
-    longest = format_duration_ticks(
-        max_rest_ticks(time_system, time_config), time_system, time_config
+def rest_usage(time_system: str, time_config: Any, span: Optional[tuple[int, int]] = None) -> str:
+    """The answer to ``/rest`` with a duration nobody can use or the author does not allow."""
+    most = max_rest_ticks(time_system, time_config)
+    low, high = span or (1, most)
+    longest = format_duration_ticks(high, time_system, time_config)
+    if high == most and has_time_of_day(time_system):
+        longest = f"{MAX_REST_UNITS} hours"
+    amount = f"up to {longest}"
+    if low > 1:
+        amount = f"{format_duration_ticks(low, time_system, time_config)} to {longest}"
+    if not has_time_of_day(time_system):
+        return f"How long? Name {amount}, for example /rest 2."
+    return (
+        f"How long? Name {amount}, for example /rest 2h, /rest 1h 30m, "
+        "/rest until 07:00 or /rest until dawn."
     )
-    return f"How long? Name up to {longest}, for example /rest 2."

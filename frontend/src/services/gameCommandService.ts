@@ -1,5 +1,6 @@
 import type { CompanionSheet } from '@/types'
 import { hasSwitchConfig, isDedicatedSwitch } from '@/components/game/immersive/switchState'
+import { timeSkipOf } from '@/utils/timeSkip'
 export type UiPanelCommand = 'map' | 'sheet' | 'quests'
 
 export type SpecialGameCommand =
@@ -30,6 +31,13 @@ export const GIVE_TO_PREFIX = '[GIVE_TO] '
 export const RECRUIT_PREFIX = '[RECRUIT] '
 /** Context menu action that opens the quantity drop modal for a grouped item (GameView). */
 export const DROP_GROUP_PREFIX = '[DROP_GROUP] '
+
+/** Opens the dialog of an item that lets time pass or turns it back (handled in GameView). */
+export const TIME_SKIP_PREFIX = '[TIME_SKIP] '
+
+/** First entry of a bed's or an hourglass's menu. */
+const timeSkipEntries = (item: any): ContextMenuItem[] =>
+  timeSkipOf(item) ? [{ label: 'Use', action: `${TIME_SKIP_PREFIX}${item.id || item.name}` }] : []
 
 export const isContainerEntity = (entity: any): boolean => {
   if (!entity) return false
@@ -210,6 +218,7 @@ export const gameCommandService = {
       items.push({ label: 'Search', action: '/search' })
       items.push({ label: 'Look around', action: '/look' })
     } else if (entity?.entity_type === 'OBJECT' || entity?.entity_type === 'ITEM') {
+      items.push(...timeSkipEntries(entity))
       items.push({ label: 'Inspect', action: `/inspect ${entity.name}` })
 
       // Portable switches (e.g. a remote) can be carried and still be flipped from the inventory.
@@ -260,6 +269,7 @@ export const gameCommandService = {
       return { title, items: [{ label: `Take from ${holder}`, action: `/companion_take ${item.id || item.name}` }] }
     }
 
+    items.push(...timeSkipEntries(item))
     const isEquippable = !!item.slot || (item.wearable_slots && item.wearable_slots.length > 0)
     const isEquipped = !!item.equipped_slot
 

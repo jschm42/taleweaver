@@ -20,7 +20,7 @@ const isEquippable = computed(() => {
   return Array.isArray(slots) && slots.length > 0
 })
 
-const isUsable = computed(() => ['CONSUMABLE', 'READABLE'].includes(ef.currentItemType))
+const isUsable = computed(() => ['CONSUMABLE', 'READABLE', 'TIME_SKIP'].includes(ef.currentItemType))
 
 const visibleActions = computed<ActionGuardOption[]>(() =>
   ACTION_GUARD_OPTIONS.filter((opt) => {

@@ -83,7 +83,7 @@ General configuration, narrative constraints, and gameplay settings.
 | `pacing_minutes` | `number` | Frequency of world background heartbeats / scheduled events. |
 | `clock_enabled` | `boolean` | Whether to track and display in-game time / calendar. |
 | `time_system` | `string` | Clock display mode: `"calendar"`, `"relative"`, `"units"` (legacy 1:1 counter), or `"custom_units"` (atomic ticks mapped to custom primary and sub-units like Hourglasses/Grains). |
-| `time_config` | `object \| null` | Time system configuration. For `"custom_units"`: `ticks_per_unit` (int, default 60), `unit_name`, `unit_name_plural`, `sub_unit_name`, `sub_unit_plural`, `display_mode` (`"mixed"` or `"decimal"`), `ticks_per_turn`, `max_ticks_per_turn`, `initial_ticks`. For the day clock: `day_label`, `initial_day`, `start_time`, `start_date`, `time_format` and `day_phases` (`{"dawn": "05:00", "day": "07:00", "dusk": "18:00", "night": "20:00"}`, when each part of the day begins). |
+| `time_config` | `object \| null` | Time system configuration. For `"custom_units"`: `ticks_per_unit` (int, default 60), `unit_name`, `unit_name_plural`, `sub_unit_name`, `sub_unit_plural`, `display_mode` (`"mixed"` or `"decimal"`), `ticks_per_turn`, `max_ticks_per_turn`, `initial_ticks`. For the day clock: `day_label`, `initial_day`, `start_time`, `start_date`, `time_format` and `day_phases` (`{"dawn": "05:00", "day": "07:00", "dusk": "18:00", "night": "20:00"}`, when each part of the day begins). `resting` holds the resting rules (`enabled`, `command_enabled`, `min_duration`, `max_duration`, `effects`), see [Resting](resting.md#resting-rules-of-an-adventure). |
 | `ingame_timestamp` | `string` | Formatted starting in-game timestamp (e.g. `"Day 1, 08:00"`). |
 | `selected_tone` | `string` | Narrative tone identifier or description (e.g. `"Dark Fantasy"`, `"Cyberpunk"`). |
 | `audio_tracks` | `array` | Optional audio library: `[{"id", "name", "prompt", "url", "source", "reference_scene_id", "created_at"}]`. `id` is a slug (`A-Z a-z 0-9 _ -`, max 50, accepted on import); IDs set in the editor use upper-case letters, digits and underscores, max 30 (e.g. `CRYPT_THEME`). `url` is an `assets/` path in `.adz` bundles and a `/data/` URL into the adventure's own library folder in the database; anything else (other adventures' files, external URLs, `.adv` uploads without the file) is dropped, leaving a *planned* track that the editor can render from its `prompt`. `source`: `generated`, `uploaded` or `planned`. |
@@ -290,9 +290,9 @@ Interactive elements, items, containers, and state machines.
 | :--- | :--- | :--- |
 | `id` | `string` | Unique uppercase slug (e.g., `"CHEST_GOLD"`, `"LEVER_GATE"`). |
 | `name` | `string` | Item or object display name. |
-| `item_type` | `string` | Classification: `"WEAPON"`, `"WEARABLE"`, `"CONSUMABLE"`, `"KEY"`, `"READABLE"`, `"CONTAINER"`, `"SWITCH"`, or `"CONSTRUCTABLE"`. |
+| `item_type` | `string` | Classification: `"WEAPON"`, `"WEARABLE"`, `"CONSUMABLE"`, `"KEY"`, `"READABLE"`, `"CONTAINER"`, `"SWITCH"`, `"CONTAINER_SWITCH"`, `"TIME_SKIP"`, or `"CONSTRUCTABLE"`. |
 | `description` | `string` | Physical and visual description. |
-| `is_portable` | `boolean` | `true` for portable inventory items; `false` for static scene objects. When omitted: `false` for `STATIC` and `SWITCH`, `true` otherwise. A portable `SWITCH` can be taken and flipped from the inventory. |
+| `is_portable` | `boolean` | `true` for portable inventory items; `false` for static scene objects. When omitted: `false` for `STATIC`, `SWITCH` and `TIME_SKIP`, `true` otherwise. A portable `SWITCH` can be taken and flipped from the inventory. |
 | `spatial_position` | `string` | Location in scene (e.g., `"resting on the wooden pedestal"`). |
 | `wearable_slots` | `array` | Valid equipment slots (e.g., `["Head"]`, `["MainHand"]`, `["Body"]`). |
 | `stat_modifiers` | `object` | Attribute buffs/debuffs (e.g., `{"strength": 2, "armor_class": 1}`). |
@@ -302,6 +302,7 @@ Interactive elements, items, containers, and state machines.
 | `action_guards` | `object` | Optional per-action Python guard expressions that allow or block player and GM item actions (`equip`, `unequip`, `use`, `pickup`, `drop`, `transfer`), mapped to `{expression, fail_message}`. Scripts always bypass guards; runtime script errors fail open with a warning log. Excluded on `CONSTRUCTABLE` recipes. Controlled by the `item_action_guards` feature module. |
 | `tags` | `array` | Optional lower-case item tags (up to 12 unique strings, 1–32 chars matching `[a-z0-9_-]`, spaces turned into hyphens) for scripts, editor filters, and shops. Stored in `metadata_json.tags`; exported only when non-empty. Never sent to the Game Master by default (zero token cost). |
 | `resource` | `object \| null` | Optional item resource pool (`{label, max, current, cost_per_use, empty_message}`) for charges, ammo, fuel, or durability. Stored in `metadata_json.resource`; live value in session `entity_states[id].resource_current`. Multi-use consumables stay in inventory until empty; weapon attacks and non-initial switch flips spend `cost_per_use`. Excluded on `CONSTRUCTABLE` recipes. Controlled by the `item_resources` feature module. |
+| `time_skip` | `object \| null` | `TIME_SKIP` items only: the times a bed or an hourglass offers (`{options: [{label, duration}], free_choice, min_duration, max_duration, effects}`), see [Resting](resting.md#rest-items-time_skip). Stored in `metadata_json.time_skip`. |
 | `on_depleted_script` | `string \| null` | Python script executed once when the item's resource drops from `> 0` to `0`. |
 | `on_depleted_text` | `string \| null` | Fixed message shown when the item's resource drops from `> 0` to `0`. |
 | `unlock_code` | `string \| null` | Secret code or combination required to open the container. |
@@ -400,7 +401,7 @@ Custom sandboxed event scripts reacting to game hooks and global initialization 
 | :--- | :--- | :--- |
 | `id` | `string` | Unique uppercase slug (e.g., `"SCRIPT_LEVER_PUZZLE"`). |
 | `name` | `string` | Human-readable title for the script. |
-| `trigger` | `string` | Event hook: `"on_init"`, `"on_turn_start"`, `"on_enter_scene"`, `"on_interact"`, `"on_logic_pass_done"`, `"on_narration_done"`, `"on_turn_end"`, or `"on_time_reached"` (its `target_id` is the elapsed in-game time, e.g. `"90"` or `"2h 30m"`). |
+| `trigger` | `string` | Event hook: `"on_init"`, `"on_turn_start"`, `"on_enter_scene"`, `"on_interact"`, `"on_logic_pass_done"`, `"on_narration_done"`, `"on_turn_end"`, `"on_rest"` (its `target_id` is a `TIME_SKIP` item or empty), or `"on_time_reached"` (its `target_id` is the elapsed in-game time, e.g. `"90"` or `"2h 30m"`). |
 | `target_id` | `string \| null` | Optional target scene ID or entity ID that filters when this script fires. |
 | `code` | `string` | Safe Python script utilizing the sandboxed `tw` GameContext API. |
 | `description` | `string \| null` | Optional narrative/technical description of the script logic. |

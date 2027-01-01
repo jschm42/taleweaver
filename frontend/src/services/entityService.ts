@@ -4,6 +4,7 @@ import type { RoutineWindow } from '@/components/editor/entity/npcRoutineTypes'
 import type { ExitAccess } from '@/components/editor/exitAccessTypes'
 import { API_BASE, authHeaders } from '@/services/http'
 import type { ConsumableApplyStatusDef } from '@/types'
+import type { TimeSkipConfig } from '@/utils/restSettings'
 
 export interface EntityEditData {
   target_type: string
@@ -97,6 +98,7 @@ export interface EntityEditData {
   switch_transitions?: any[] | null
   action_guards?: Record<string, { expression: string; fail_message?: string }> | null
   resource?: { label: string; max: number; current: number; cost_per_use: number; empty_message?: string } | null
+  time_skip?: TimeSkipConfig | null
   on_depleted_script?: string | null
   on_depleted_text?: string | null
   tags?: string[] | null
@@ -272,6 +274,7 @@ export interface EntityCreateData {
   on_interact_text?: string
   action_guards?: Record<string, { expression: string; fail_message?: string }> | null
   resource?: { label: string; max: number; current: number; cost_per_use: number; empty_message?: string } | null
+  time_skip?: TimeSkipConfig | null
   on_depleted_script?: string | null
   on_depleted_text?: string | null
   tags?: string[] | null

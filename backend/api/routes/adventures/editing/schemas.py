@@ -48,6 +48,8 @@ class EntityUpdateRequest(BaseModel):
     tags: Optional[list[str]] = None
     # Items: optional single resource {label, max, current, cost_per_use, empty_message}.
     resource: Optional[dict[str, Any]] = None
+    # TIME_SKIP items: {options, free_choice, min_duration, max_duration, effects}.
+    time_skip: Optional[dict[str, Any]] = None
     on_depleted_script: Optional[str] = None
     on_depleted_text: Optional[str] = None
     # Exits: the target scene is known from the start.
@@ -299,6 +301,8 @@ class EntityCreateRequest(BaseModel):
     action_guards: Optional[dict[str, dict[str, Any]]] = None
     tags: Optional[list[str]] = None
     resource: Optional[dict[str, Any]] = None
+    # TIME_SKIP items: {options, free_choice, min_duration, max_duration, effects}.
+    time_skip: Optional[dict[str, Any]] = None
     on_depleted_script: Optional[str] = None
     on_depleted_text: Optional[str] = None
 

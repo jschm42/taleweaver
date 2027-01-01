@@ -13,6 +13,7 @@ from backend.engine.party.party_view import mark_active_companion, mark_recruita
 from backend.engine.rules.container_contents import contained_item_ids
 from backend.engine.rules.game_clock import get_elapsed_ticks
 from backend.engine.rules.quest_items import mark_scene_quest_items
+from backend.engine.rules.resting import mark_time_skips
 from backend.engine.rules.status_effect_presenter import enrich_status_effects_for_ui
 from backend.engine.rules.status_effect_runtime import get_status_catalog
 from backend.engine.sessions.active_sequence import progression_mode, shown_sequence
@@ -427,6 +428,7 @@ class AdventureLogic:
         time_config = getattr(state, "time_config", None) or (
             snap_adv.get("time_config") if isinstance(snap_adv, dict) else None
         )
+        mark_time_skips(entities, state, snap_adv)
         for ent in entities:
             if isinstance(ent.get("status_effects"), list) and ent["status_effects"]:
                 ent["status_effects"] = enrich_status_effects_for_ui(
