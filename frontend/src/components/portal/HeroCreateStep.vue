@@ -9,7 +9,7 @@
  * closes.
  * Styles: skins/heroSelect.css.
  */
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { ImagePlus, Lightbulb, RefreshCw, Sparkles, Trash2 } from 'lucide-vue-next'
 import { api } from '@/composables/useApi'
 import { notificationService } from '@/services/notificationService'
@@ -33,6 +33,7 @@ const emit = defineEmits<{
   busy: [busy: boolean]
 }>()
 
+const previewRef = ref<HTMLElement | null>(null)
 const name = ref('')
 const prompt = ref('')
 const useSetting = ref(true)
@@ -83,6 +84,9 @@ async function generate(): Promise<void> {
     sheet.value = result
     if (result.name) name.value = result.name
     emit('change', { ...result, name: name.value.trim() || result.name })
+    await nextTick()
+    // Where the preview sits below the form (phones), the new hero would appear out of sight.
+    previewRef.value?.scrollIntoView({ block: previewRef.value.offsetTop > window.innerHeight / 2 ? 'start' : 'nearest' })
   } catch (error: unknown) {
     notificationService.error(errorText(error, 'Failed to generate the character.'))
   } finally {
@@ -202,7 +206,7 @@ defineExpose({ card, portrait })
       <p class="tw-muted text-xs">The hero is saved to "My characters" when you start.</p>
     </form>
 
-    <div class="tw-hero-create-preview" aria-live="polite">
+    <div ref="previewRef" class="tw-hero-create-preview" aria-live="polite">
       <HeroDetailView v-if="card" :hero="card" :known-tags="props.knownTags" />
       <div v-if="card && props.canDrawPortrait" class="tw-hero-create-portrait">
         <div class="tw-hero-create-quality" role="radiogroup" aria-label="Portrait quality">
