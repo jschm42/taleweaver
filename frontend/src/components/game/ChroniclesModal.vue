@@ -47,7 +47,6 @@ function reasonBadge(reason: SessionCheckpoint['trigger_reason']): string {
     :class="{ 'tw-embedded tw-embedded--reading': embedded }"
     :data-skin="activeSkin"
     :style="skinStyle"
-    @click="!embedded && emit('close')"
   >
     <div class="tw-dialog w-full max-w-2xl overflow-hidden flex flex-col" role="dialog" aria-modal="true" aria-label="Chronicles Timeline" @click.stop>
       <div class="tw-dialog-header px-6 py-5 flex items-center justify-between">

@@ -6,6 +6,7 @@ from copy import deepcopy
 from typing import Any, Optional
 
 from backend.engine.rules.item_logic import normalize_equipment_keys
+from backend.engine.rules.pool_npc import session_placement
 from backend.engine.sessions.session_assets import (
     copy_data_asset_to_session,
     copy_scene_variants_to_session,
@@ -134,7 +135,10 @@ def _is_moveable(entity: WorldEntity) -> bool:
 def clone_entity(
     entity: WorldEntity, session_id: str, image_url: Optional[str], **overrides: Any
 ) -> WorldEntity:
-    """Session copy of an entity; ``overrides`` set fields that differ per caller."""
+    """Session copy of an entity; ``overrides`` set fields that differ per caller.
+
+    A pool NPC waits out of the game: only its copies appear.
+    """
     values: dict[str, Any] = {field: getattr(entity, field) for field in _ENTITY_FIELDS}
     values.update(
         session_id=session_id,
@@ -146,4 +150,5 @@ def clone_entity(
         metadata_json=deepcopy(entity.metadata_json),
     )
     values.update(overrides)
+    values.update(session_placement(entity))
     return WorldEntity(**values)

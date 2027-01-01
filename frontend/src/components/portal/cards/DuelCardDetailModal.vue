@@ -115,7 +115,6 @@ onBeforeUnmount(() => {
       role="dialog"
       aria-modal="true"
       :aria-label="`${card.name} card details`"
-      @click.self="emit('close')"
     >
       <div
         class="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-700/80 bg-slate-950 p-5 sm:p-6 shadow-2xl text-slate-100"

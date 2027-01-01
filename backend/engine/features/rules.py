@@ -44,6 +44,11 @@ def are_routines_enabled(adventure: Any) -> bool:
     return is_clock_running(adventure) and feature_state(features, "npc_routines") != OFF
 
 
+def are_spawners_enabled(adventure: Any) -> bool:
+    """Scene spawners work unless the module is switched off; only their hours need the clock."""
+    return feature_state(getattr(adventure, "features", None), "npc_spawners") != OFF
+
+
 def is_exit_access_enabled(adventure: Any) -> bool:
     """Exits can be closed unless the module is switched off (an adventure with content)."""
     return feature_state(getattr(adventure, "features", None), "exit_access") != OFF

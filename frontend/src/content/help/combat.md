@@ -51,5 +51,8 @@ Search fallen opponents and containers, inspect items before taking them, then *
 you want and leave. Unclaimed items stay where they are for later. Victory grants XP and may
 complete quests or chapters.
 
+In some adventures defeated enemies return after a while, usually once you have left the place,
+or new ones take over. A road that was safe this morning may not be safe tonight.
+
 If the hero falls, the adventure ends according to its defeat rule; checkpoints and the
 **Log** page let you return to an earlier moment if the adventure allows it.

@@ -69,6 +69,14 @@ const COMMON_SNIPPETS: ScriptSnippet[] = [
     code: '# Spawns fresh copies of a (hidden) template NPC; clones share its combat group:\nfor i in range(5):\n    tw.npcs.clone("NPC_ID", scene_id="current", hidden=False)\n',
   },
   {
+    label: 'Respawn NPC after a while',
+    code: '# In the NPC\'s "on defeat" script: it is back one day later, out of the player\'s sight.\ntw.npcs.respawn("NPC_ID", after="1d")\n',
+  },
+  {
+    label: 'Refill a place with NPCs',
+    code: '# Spawns a copy when fewer than 3 are alive, at most once every 8 hours:\ntw.npcs.spawn("NPC_ID", "SCENE_ID", limit=3, cooldown="8h")\n',
+  },
+  {
     label: 'Defeat / Kill NPC',
     code: 'tw.npcs.kill("NPC_ID", drop_inventory=True)\n',
   },

@@ -20,7 +20,6 @@ const conflictList = computed(() => props.conflicts.filter(c => c.already_exists
     <!-- Backdrop -->
     <div 
       class="absolute inset-0 bg-slate-950/80 backdrop-blur-md animate-fade-in"
-      @click="emit('close')"
     ></div>
 
     <!-- Modal Content -->

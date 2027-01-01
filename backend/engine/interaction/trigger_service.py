@@ -28,6 +28,7 @@ from backend.engine.rules.exit_access import apply_exit_access_ops
 from backend.engine.rules.fast_travel import TRAVEL_KEY, apply_travel_ops
 from backend.engine.rules.game_clock import apply_changeset_clock, clock_view
 from backend.engine.rules.npc_memory import NPC_MEMORY_STATE_KEY, apply_npc_memory_ops
+from backend.engine.rules.npc_pool import NPC_POOL_STATE_KEY, apply_npc_pool_ops
 from backend.engine.rules.npc_routines import ROUTINES_STATE_KEY, apply_routine_ops
 from backend.engine.rules.respawn import RESPAWN_KEY, apply_respawn_point
 from backend.engine.rules.scene_image_variants import apply_scene_image_ops
@@ -121,6 +122,7 @@ class TriggerService:
             attitudes=session_overrides.get(ATTITUDES_KEY),
             conversations=session_overrides.get(CONVERSATIONS_STATE_KEY),
             routines=session_overrides.get(ROUTINES_STATE_KEY),
+            npc_pool=session_overrides.get(NPC_POOL_STATE_KEY),
             checks=checks_view(
                 hero_attributes(adventure, state, avatar) if avatar else {}, session_overrides
             ),
@@ -315,6 +317,7 @@ class TriggerService:
             or changeset.attitude_ops
             or changeset.conversation_ops
             or changeset.routine_ops
+            or changeset.npc_pool_ops
             or changeset.exit_access_ops
             or changeset.scene_image_ops
             or changeset.travel_ops
@@ -332,6 +335,8 @@ class TriggerService:
             flags = dict(cur_states.get("__switch_story_flags__", {}))
             flags.update(changeset.story_flag_updates)
             cur_states["__switch_story_flags__"] = flags
+        # Before the updates: a returning NPC loses its past fight, then gets its new values.
+        apply_npc_pool_ops(cur_states, changeset.npc_pool_ops)
         for move in (m for m in changeset.entity_movements if m.get("entity_id")):
             st = dict(cur_states.get(move["entity_id"], {}))
             st["current_scene_id"] = move["to_scene_id"]

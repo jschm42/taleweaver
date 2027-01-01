@@ -76,7 +76,6 @@ function getEmotionBadge(emotion?: string) {
     :class="{ 'tw-embedded tw-embedded--reading': embedded }"
     :data-skin="activeSkin"
     :style="skinStyle"
-    @click.self="!embedded && emit('close')"
   >
     <div class="tw-dialog w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden" role="dialog" aria-modal="true" aria-label="World Memories" @click.stop>
       <!-- Header -->

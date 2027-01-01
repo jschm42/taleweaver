@@ -66,6 +66,7 @@ _FIX_SCENE_FIELDS = frozenset(
         "is_fast_travel_point",
         "fast_travel_unlock",
         "checks",
+        "spawners",
         *SCENE_SCRIPT_FIELDS,
     }
 )
@@ -103,6 +104,7 @@ _FIX_NPC_FIELDS = frozenset(
         "red_lines",
         "routine",
         "stay_while_engaged",
+        "is_template",
         *CONVERSATION_FIELDS,
         *NPC_SCRIPT_FIELDS,
     }

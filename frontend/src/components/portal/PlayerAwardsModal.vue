@@ -81,7 +81,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       <div
         v-if="props.isOpen && props.player"
         class="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 bg-slate-950/75 backdrop-blur-md"
-        @click.self="emit('close')"
       >
         <div
           class="awards-panel relative w-full max-w-5xl max-h-[92vh] flex flex-col rounded-3xl border border-amber-200/10 bg-gradient-to-b from-[#0c1626] to-[#060d18] shadow-[0_40px_120px_-20px_rgba(0,0,0,0.8)] overflow-hidden"

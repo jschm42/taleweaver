@@ -2,6 +2,7 @@ import type { AuthoredCheck } from '@/components/editor/checks/checkTypes'
 import type { ConversationTopic, NpcRelation } from '@/components/editor/entity/npcConversationTypes'
 import type { RoutineWindow } from '@/components/editor/entity/npcRoutineTypes'
 import type { ExitAccess } from '@/components/editor/exitAccessTypes'
+import type { SceneSpawner } from '@/components/editor/spawners/spawnerTypes'
 import { API_BASE, authHeaders } from '@/services/http'
 import type { ConsumableApplyStatusDef } from '@/types'
 import type { TimeSkipConfig } from '@/utils/restSettings'
@@ -71,6 +72,8 @@ export interface EntityEditData {
   travel_label?: string
   /** Exits: opening hours and "NPC present" rule; {} = always open. */
   access?: ExitAccess
+  /** Scenes: copies of an NPC that fill the scene on their own; [] removes them. */
+  spawners?: SceneSpawner[]
   /** Dice checks of a scene, exit, character or item; [] removes them. */
   checks?: AuthoredCheck[]
   red_lines?: string[]
@@ -160,6 +163,8 @@ export interface EntityEditData {
   conversation_topics?: ConversationTopic[]
   routine?: RoutineWindow[]
   stay_while_engaged?: boolean
+  /** Pool NPC: never appears itself, only its copies. */
+  is_template?: boolean
   on_interact_script?: string | null
   on_interact_text?: string | null
 }

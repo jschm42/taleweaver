@@ -564,7 +564,6 @@ defineExpose({
       <div
         v-if="isFullscreen"
         class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[9998] transition-opacity"
-        @click="toggleFullscreen"
       />
   <div
     :class="[

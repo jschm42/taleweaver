@@ -41,6 +41,7 @@ from backend.engine.rules.rule_engine import GameOverError
 from backend.engine.scripting.dialog import pending_dialog
 from backend.engine.time.adapter import format_duration_ticks
 from backend.engine.turn.game_clock_flow import next_time_event, run_due_time_events
+from backend.engine.turn.npc_pool_flow import forget_pool_scene
 from backend.engine.turn.npc_routine_flow import forget_routine_scene
 from backend.engine.turn.open_turn import close_open_turn
 from backend.engine.turn.respawn_flow import end_or_respawn
@@ -288,6 +289,7 @@ async def rest_for(
         for message in await _pass_part(manager, rest):
             yield sse_role_message(message)
     forget_routine_scene(manager.state)
+    forget_pool_scene(manager.state)
     async for chunk in _finish(manager, rest):
         yield chunk
     await manager.db.commit()

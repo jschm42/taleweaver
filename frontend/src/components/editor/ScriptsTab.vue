@@ -512,7 +512,6 @@ async function saveScript() {
     <div
       v-if="showModal"
       class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md overflow-y-auto"
-      @click="closeModal"
     >
       <div
         class="bg-slate-900 border border-white/15 rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden my-auto"
@@ -823,7 +822,6 @@ async function saveScript() {
     <div
       v-if="showDeleteConfirmModal"
       class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md"
-      @click="showDeleteConfirmModal = false"
     >
       <div
         class="bg-slate-900 border border-white/15 rounded-2xl p-6 w-full max-w-md shadow-2xl space-y-4"

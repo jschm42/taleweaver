@@ -597,7 +597,6 @@ onMounted(() => {
         <div
           v-if="!embedded"
           class="tw-dialog-backdrop absolute inset-0"
-          @click="emit('close')"
         />
 
         <!-- Modal panel -->

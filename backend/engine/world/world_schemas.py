@@ -44,6 +44,7 @@ from backend.engine.world.world_hero_schema import (
 from backend.engine.world.world_object_schema import WorldObjectSchema
 from backend.engine.world.world_routine_schema import RoutineWindowSchema
 from backend.engine.world.world_section_schema import WorldSectionSchema
+from backend.engine.world.world_spawner_schema import SceneSpawnerSchema
 
 VOICE_DESCRIPTION = (
     "Optional TTS voice id from the voice list in the requirements; omit or null when no list "
@@ -84,6 +85,13 @@ class WorldSceneSchema(WorldBaseSchema):
         description=(
             "Risky things to attempt in this scene with an open outcome (rule mode rpg), e.g. "
             "climbing the cliff. Null for most scenes."
+        ),
+    )
+    spawners: Optional[list[SceneSpawnerSchema]] = Field(
+        None,
+        description=(
+            "Pool NPCs that fill this scene on their own, by hour or condition, e.g. wolves at "
+            "night. Null for most scenes."
         ),
     )
     on_enter_scene_script: Optional[str] = Field(
@@ -595,6 +603,14 @@ class WorldNPCSchema(WorldBaseSchema):
     stay_while_engaged: Optional[bool] = Field(
         None,
         description="True keeps an NPC with a routine from leaving while the protagonist talks to it.",
+    )
+    is_template: Optional[bool] = Field(
+        None,
+        description=(
+            "True for a pool NPC: it never appears itself, only the copies scripts put into scenes "
+            "with tw.npcs.spawn (wolves at night, guards, bandits). Null for every NPC who is a "
+            "single character."
+        ),
     )
     assist_mode: Optional[Literal["GROUP", "ANYONE", "NEVER"]] = Field(
         None,

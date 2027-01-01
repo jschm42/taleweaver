@@ -163,7 +163,8 @@ CREATING NPCS AND OBJECTS
   attitude (hostile|wary|neutral|friendly|devoted at the start, rule mode rpg only), and
   for relations, chatty and conversation_topics (NPCs talking with each other), and for routine
   (list of daily time windows {from, to, scene_id, days, position, activity, outfit}; needs the
-  adventure's clock) with stay_while_engaged. NPCs, objects, scenes and exits take checks (dice
+  adventure's clock) with stay_while_engaged, and for is_template (true: pool NPC that never
+  appears itself, a scene's spawners or scripts with tw.npcs.spawn put copies of it into scenes). NPCs, objects, scenes and exits take checks (dice
   checks, rpg only), NPCs also red_lines. Exits take access
   ({open_hours, days, requires_npc_present, closed_text}) for shops and gates with opening hours.
 - new_object may also set: item_type (DEFAULT, CONSUMABLE, READABLE, WEARABLE, WEAPON,

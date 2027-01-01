@@ -154,7 +154,6 @@ function discard() {
         role="dialog"
         aria-modal="true"
         aria-label="AI script proposal"
-        @click.self="discard"
       >
         <div class="w-full max-w-3xl rounded-2xl border border-violet-500/30 bg-slate-900 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
           <div class="px-5 py-4 border-b border-white/10 flex items-start justify-between gap-4 shrink-0">

@@ -45,6 +45,7 @@ from backend.engine.cutscenes.queue import (
     queue_chapter_cutscene,
     queue_cutscene,
 )
+from backend.engine.interaction.script_item_apply import add_clone_states, insert_clone_rows
 from backend.engine.party.party_ops import apply_party_ops
 from backend.engine.party.party_start import seed_starting_party, sync_starting_party_rows
 from backend.engine.party.party_state import PARTY_KEY
@@ -52,7 +53,9 @@ from backend.engine.rules.exit_access import apply_exit_access_ops
 from backend.engine.rules.fast_travel import TRAVEL_KEY, apply_travel_ops, unlock_on_visit
 from backend.engine.rules.game_clock import apply_changeset_clock, clock_view
 from backend.engine.rules.npc_memory import NPC_MEMORY_STATE_KEY, apply_npc_memory_ops
+from backend.engine.rules.npc_pool import NPC_POOL_STATE_KEY, apply_npc_pool_ops
 from backend.engine.rules.npc_routines import ROUTINES_STATE_KEY, apply_routine_ops
+from backend.engine.rules.pool_npc import session_placement
 from backend.engine.rules.respawn import RESPAWN_KEY, apply_respawn_point
 from backend.engine.rules.scene_image_variants import apply_scene_image_ops
 from backend.engine.scripting.check_proxy import apply_check_ops
@@ -96,6 +99,8 @@ _DEFAULT_MEMORY_TURNS = 10
 _LOCK_KEYS = ("code_to_unlock", "item_to_unlock", "rule_to_unlock")
 # Start time set by the init script (tw.time.set); moved into SessionState.in_game_time.
 _START_MINUTES_KEY = "__init_start_minutes__"
+# Copies the init script made; their rows are added with the session's world.
+_INIT_CLONES_KEY = "__init_clones__"
 
 
 async def _template_rows(db: AsyncSession, model: Any, template_id: str) -> list[Any]:
@@ -248,7 +253,11 @@ def _run_init_scripts(
     init_context = GameContext(
         avatar_data=script_avatar_data(avatar),
         current_scene_id=first_scene_id,
-        entities={ent.id: ent.__dict__.copy() for ent in template_entities if ent.id},
+        entities={
+            ent.id: {**ent.__dict__, **session_placement(ent)}
+            for ent in template_entities
+            if ent.id
+        },
         exit_states={},
         quests=deepcopy(adventure.quests or []),
         script_vars={},
@@ -262,6 +271,7 @@ def _run_init_scripts(
         attitudes=entity_states.get(ATTITUDES_KEY),
         conversations=entity_states.get(CONVERSATIONS_STATE_KEY),
         routines=entity_states.get(ROUTINES_STATE_KEY),
+        npc_pool=entity_states.get(NPC_POOL_STATE_KEY),
         story_flags={},
         is_debug_enabled=bool(settings.TALEWEAVER_DEBUG_ENABLED),
         active_sequence_id=str(opening.get("id") or "") if opening else None,
@@ -285,6 +295,9 @@ def _run_init_scripts(
         entity_states["__script_vars__"][CLEARED_VAR] = True
     if getattr(changes, "story_flag_updates", None):
         entity_states["__switch_story_flags__"] = dict(changes.story_flag_updates)
+    add_clone_states(entity_states, changes.cloned_entities)
+    entity_states[_INIT_CLONES_KEY] = changes.cloned_entities
+    apply_npc_pool_ops(entity_states, changes.npc_pool_ops)
     _persist_init_entity_updates(entity_states, changes)
     store_pending_dialog(entity_states, changes.pending_dialog)
     store_gm_directions(entity_states, changes.gm_directions, changes.after_narration)
@@ -524,6 +537,7 @@ async def start_session(
     script_messages, opening = _run_init_scripts(
         adventure, avatar, first_scene_id, template_entities, entity_states
     )
+    init_clones = entity_states.pop(_INIT_CLONES_KEY, [])
 
     state = _build_session_state(
         adventure, session_id, user, avatar, first_scene_id, entity_states, opening
@@ -541,6 +555,8 @@ async def start_session(
         asset_cache,
         kit_entity_overrides,
     )
+    await db.flush()
+    await insert_clone_rows(db, session_id, init_clones, entity_states)
     await sync_starting_party_rows(db, session_id, entity_states)
     await db.commit()
     return {"game_id": session_id, "template_id": template_id, "avatar_id": avatar.id}

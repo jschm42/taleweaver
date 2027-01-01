@@ -40,6 +40,7 @@ from backend.engine.rules.award_keys import normalize_new_award_keys
 from backend.engine.rules.exit_access import switch_clock_on_for_hours
 from backend.engine.rules.npc_routines import switch_clock_on_for_routines
 from backend.engine.rules.resting import switch_clock_on_for_time_skips
+from backend.engine.rules.spawners import switch_clock_on_for_spawners
 from backend.engine.world.world_schemas import (  # noqa: F401
     AwardTemplateSchema,
     EquipmentSchema,
@@ -673,6 +674,14 @@ async def _store_missing_premise(db: AsyncSession, template_id: str, user: User)
         await db.commit()
 
 
+def _switch_clock_on_where_needed(manifest: dict[str, Any]) -> None:
+    """Routines, opening hours, spawner hours and time skips do nothing without the clock."""
+    switch_clock_on_for_routines(manifest)
+    switch_clock_on_for_hours(manifest)
+    switch_clock_on_for_spawners(manifest)
+    switch_clock_on_for_time_skips(manifest)
+
+
 class WorldGenerator:
     @staticmethod
     def preprocess_manifest_object_ids(manifest_dict: dict) -> None:
@@ -1015,9 +1024,7 @@ class WorldGenerator:
         if not scripts_generation_enabled:
             manifest_dict["scripts"] = []
         normalize_new_award_keys(manifest_dict.get("awards"))
-        switch_clock_on_for_routines(manifest_dict)
-        switch_clock_on_for_hours(manifest_dict)
-        switch_clock_on_for_time_skips(manifest_dict)
+        _switch_clock_on_where_needed(manifest_dict)
 
         objects = manifest_dict.get("objects") or []
         _postprocess_containers(objects, container_generation_enabled, max_containers)

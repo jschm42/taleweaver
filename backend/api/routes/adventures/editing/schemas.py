@@ -133,6 +133,8 @@ class EntityUpdateRequest(BaseModel):
     memory_slots: Optional[int] = Field(default=None, ge=0, le=8)
     # Attitude towards the hero: -2..2 or its word; "" removes it (engine/attitudes/core.py)
     attitude: Optional[int | str] = None
+    # Scene spawners, full list; [] removes them (engine/rules/spawners.py)
+    spawners: Optional[list[dict[str, Any]]] = None
     # Dice checks of a scene, exit, NPC or object; [] removes them (engine/checks/authored.py)
     checks: Optional[list[dict[str, Any]]] = None
     red_lines: Optional[list[str]] = None
@@ -143,6 +145,8 @@ class EntityUpdateRequest(BaseModel):
     # NPC daily routine (engine/rules/npc_routines.py)
     routine: Optional[list[dict[str, Any]]] = None
     stay_while_engaged: Optional[bool] = None
+    # Pool NPC: only copies of it appear (engine/rules/pool_npc.py)
+    is_template: Optional[bool] = None
     on_enter_scene_script: Optional[str] = None
     on_enter_scene_text: Optional[str] = None
     on_leave_scene_script: Optional[str] = None

@@ -107,7 +107,7 @@ Not planned for now: item weight and real stack quantities.
 
 ## Phase 1c: NPC Pool & Respawn
 
-[Milestone](https://github.com/jschm42/taleweaver/milestone/15).
+[Milestone](https://github.com/jschm42/taleweaver/milestone/15) · for open-world adventures like Alderford. Spec: [npc_pool.md](docs/specs/npc_pool.md).
 
 | Issue | Feature |
 | --- | --- |

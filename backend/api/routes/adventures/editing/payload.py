@@ -35,6 +35,7 @@ from backend.engine.rules.item_resources import item_resource_of
 from backend.engine.rules.item_tags import item_tags_of
 from backend.engine.rules.npc_memory import memory_slots
 from backend.engine.rules.npc_routines import routine_fields
+from backend.engine.rules.pool_npc import POOL_NPC_KEY, is_pool_npc
 from backend.engine.rules.resting import time_skip_of
 from backend.engine.rules.scene_image_variants import map_variants
 from backend.engine.rules.status_effects import (
@@ -211,6 +212,7 @@ def _entity_extras(entity: WorldEntity, _data: dict[str, Any]) -> dict[str, Any]
             "attitude": authored_attitude(entity.metadata_json),
             **conversation_fields(entity.metadata_json),
             **routine_fields(entity.metadata_json),
+            POOL_NPC_KEY: is_pool_npc(entity.metadata_json),
         }
     if entity.entity_type == "OBJECT":
         return _object_extras(entity)

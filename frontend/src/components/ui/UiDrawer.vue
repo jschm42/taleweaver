@@ -6,7 +6,8 @@ import UiIconButton from '@/components/ui/UiIconButton.vue'
 
 /**
  * Side panel from the right that keeps the page visible behind it (e.g. the World-Builder
- * AI panel). Not for entity editing: entities get a full detail page.
+ * AI panel). Not for entity editing: entities get a full detail page. Like UiModal it ignores
+ * clicks beside the panel.
  */
 const open = defineModel<boolean>('open', { default: false })
 
@@ -40,7 +41,7 @@ useFocusTrap(panel, toRef(() => open.value), { onEscape: requestClose })
       leave-to-class="opacity-0 translate-x-6"
     >
       <div v-if="open" class="fixed inset-0 z-[150] flex justify-end font-wb">
-        <div class="absolute inset-0 bg-black/40" aria-hidden="true" @click="requestClose" />
+        <div class="absolute inset-0 bg-black/40" aria-hidden="true" @mousedown.prevent />
         <aside
           ref="panel"
           role="dialog"

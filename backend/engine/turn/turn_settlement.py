@@ -19,6 +19,7 @@ from backend.engine.rules.rule_engine import GameOverError
 from backend.engine.turn.attitude_flow import settle_reactions
 from backend.engine.turn.authored_check_flow import run_check_scripts
 from backend.engine.turn.interaction_hooks import fire_interact_triggers
+from backend.engine.turn.npc_pool_flow import prepare_npc_pool
 from backend.engine.turn.npc_routine_flow import prepare_routines
 from backend.engine.turn.open_turn import mark_applying
 from backend.engine.turn.out_of_turn_progress import apply_out_of_turn_progress
@@ -142,7 +143,8 @@ async def settle_logic_pass(
     for message in await settle_reactions(manager, script_runner, game_event, interacted_ids):
         yield message
 
-    # Daily routines: who comes, who has to go, and everyone elsewhere is in place.
+    # NPCs that return from a defeat or despawn, then daily routines: who comes, who has to go, and everyone elsewhere is in place.
+    routine_notes.extend(await prepare_npc_pool(manager))
     routine_notes.extend(await prepare_routines(manager, interacted_ids))
 
     # NPC conversations: whether present NPCs talk with each other in this narration.

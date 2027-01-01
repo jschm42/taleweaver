@@ -31,7 +31,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeyDown))
       <div
         v-if="open"
         class="fixed inset-0 z-[120] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 select-none"
-        @click.self="emit('close')"
       >
         <div
           class="w-full max-w-md bg-slate-900/95 border border-slate-700/80 rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.8)] overflow-hidden flex flex-col transition-all animate-modal-pop"

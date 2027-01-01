@@ -553,6 +553,21 @@ stay_while_engaged: yes
 
 Mara is in the bakery until two, in the tavern in the evening and at home the rest of the time. Whoever stands in the bakery at 14:00 sees her take off the apron and go; whoever is talking to her keeps her there (`stay_while_engaged`). Someone who knows Mara can tell the hero where she usually is at this hour. Give her own scene (`in`) to the hours without a line, and put `routines_paused: yes` on a chapter in which everybody has to stay put. See [NPC daily routines](world-builder-syntax.md#npc-daily-routines).
 
+### Wolves that come back every night
+
+```text
+[Scene: RIVER_ROAD] The River Road
+spawn: WOLF x2 | hours: 22:00-05:00 | respawn: 1d | at: between the willows
+
+[NPC: WOLF] Grey Wolf
+in: RIVER_ROAD
+type: ANIMAL
+hp: 12
+pool: yes
+```
+
+`WOLF` is a template and never stands on the road itself. At night two copies lurk between the willows, at dawn they slink away, and a defeated one is replaced a day later. Without `pool: yes` the original would stand there as well. See [Pool NPCs](world-builder-syntax.md#pool-npcs) and [Scene spawners](world-builder-syntax.md#scene-spawners).
+
 ### A shop with opening hours
 
 ```text

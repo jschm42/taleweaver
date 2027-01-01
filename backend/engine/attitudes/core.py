@@ -14,6 +14,7 @@ from typing import Any
 from backend.engine.checks.core import BONUS_STEP, CheckBonus
 from backend.engine.features.rules import rule_mode
 from backend.engine.features.settings import OFF, feature_state
+from backend.engine.rules.pool_npc import in_play
 
 ATTITUDES_KEY = "__attitudes__"
 ATTITUDE_FIELD = "attitude"
@@ -102,7 +103,7 @@ def write_attitude(entity_states: dict[str, Any], npc_id: Any, **fields: Any) ->
 def seed_attitudes(entity_states: dict[str, Any], entities: Iterable[Any]) -> bool:
     """Adds the start values of NPCs not in the record yet; True when something was added."""
     added = False
-    for entity in entities:
+    for entity in in_play(entities):
         if str(entity.entity_type or "").upper() != "NPC":
             continue
         start = authored_attitude(entity.metadata_json)

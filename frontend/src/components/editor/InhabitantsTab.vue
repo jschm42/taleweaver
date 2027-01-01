@@ -2,7 +2,8 @@
 /**
  * InhabitantsTab — the adventure's NPCs, one section per scene (in the editor's scene
  * order); NPCs without a known scene come last. Companions (NPCs with a `companion`
- * block) get a sky-blue ring and a COMPANION / IN PARTY badge. Search, type and party filter,
+ * block) get a sky-blue ring and a COMPANION / IN PARTY badge. Pool NPCs (templates for
+ * copies) have a section of their own. Search, type and party filter,
  * three tile sizes and a table view (`characters/`), like the Items page.
  */
 import { computed } from 'vue'
@@ -21,6 +22,7 @@ import CharacterTable from '@/components/editor/characters/CharacterTable.vue'
 import CharacterTile from '@/components/editor/characters/CharacterTile.vue'
 import { characterTypeOptions, isCompanion, matchesCharacter, partyOptions, startsInParty } from '@/components/editor/characters/characterList'
 import PlaceFilterBar from '@/components/editor/filters/PlaceFilterBar.vue'
+import { isPoolNpc } from '@/components/editor/entity/poolNpc'
 import { ELSEWHERE, sectionMapOf, usePlaceFilter } from '@/components/editor/filters/placeFilter'
 
 const props = defineProps<{
@@ -64,6 +66,8 @@ function buildVisualImageUrl(imagePath?: string | null): string {
 
 type InhabitantSection = { key: string; label: string; sceneId: string | null; npcs: any[] }
 
+const POOL_KEY = '__POOL__'
+
 const sceneKey = (sceneId?: string | null): string => String(sceneId || '').trim().toUpperCase()
 
 /** One section per scene that has inhabitants, then everyone without a known scene. */
@@ -100,12 +104,17 @@ const typeOptions = computed(() => characterTypeOptions(props.editorNpcs))
 const activeType = computed(() => (typeOptions.value.some((o) => o.value === filters.type) ? filters.type : ''))
 const isSearching = computed(() => Boolean(search.value.trim() || activeType.value || filters.party))
 
-const visibleSections = computed<InhabitantSection[]>(() =>
+const matchingSections = computed<InhabitantSection[]>(() =>
   sections.value
     .filter((s) => placeFilter.matches(s.sceneId))
-    .map((s) => ({ ...s, npcs: s.npcs.filter((npc) => matchesCharacter(npc, search.value.trim(), activeType.value, filters.party)) }))
-    .filter((s) => s.npcs.length),
+    .map((s) => ({ ...s, npcs: s.npcs.filter((npc) => matchesCharacter(npc, search.value.trim(), activeType.value, filters.party)) })),
 )
+/** Pool NPCs stand in no scene: they leave their scene's section for one at the end. */
+const visibleSections = computed<InhabitantSection[]>(() => {
+  const inScenes = matchingSections.value.map((s) => ({ ...s, npcs: s.npcs.filter((npc) => !isPoolNpc(npc)) }))
+  const pool = matchingSections.value.flatMap((s) => s.npcs.filter(isPoolNpc))
+  return [...inScenes, { key: POOL_KEY, label: 'NPC pool', sceneId: null, npcs: pool }].filter((s) => s.npcs.length)
+})
 const visibleNpcs = computed(() => visibleSections.value.flatMap((s) => s.npcs))
 const showStats = computed(() => props.ruleEnforcementMode !== 'chat')
 
@@ -118,7 +127,7 @@ const GRID: Record<TileSize, string> = {
 function marksOf(npc: any): string[] {
   return [
     ...(isCompanion(npc) ? [startsInParty(npc) ? 'In party' : 'Companion'] : []),
-    ...(npc.is_hidden ? ['Hidden'] : []),
+    ...(isPoolNpc(npc) ? ['Pool'] : npc.is_hidden ? ['Hidden'] : []),
     ...(showStats.value && npc.is_killable === false ? ['Immortal'] : []),
     ...(hasScript(npc) ? ['Scripts'] : []),
   ]
@@ -211,11 +220,12 @@ function getSceneLabel(sceneId: string | null | undefined): string {
       />
       <section v-for="section in visibleSections" v-else :key="section.key" class="space-y-3">
         <h3 class="wb-subheading flex items-center gap-2 border-b border-wb-line pb-2">
-          <MapPin class="h-4 w-4 text-wb-muted" aria-hidden="true" />
+          <component :is="section.key === POOL_KEY ? UsersRound : MapPin" class="h-4 w-4 text-wb-muted" aria-hidden="true" />
           {{ section.label }}
           <span v-if="section.sceneId" class="wb-mono text-wb-muted">{{ section.sceneId }}</span>
           <span class="tabular-nums text-wb-muted">({{ section.npcs.length }})</span>
         </h3>
+        <p v-if="section.key === POOL_KEY" class="wb-body text-wb-muted">Templates that never appear themselves. Scene spawners and scripts put copies of them into scenes.</p>
         <div :class="['grid gap-4', GRID[size]]">
           <CharacterTile
             v-for="npc in section.npcs"

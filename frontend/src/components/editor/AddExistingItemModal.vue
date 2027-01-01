@@ -80,7 +80,7 @@ function buildImageUrl(imagePath: string | null | undefined): string {
 <template>
   <Teleport to="body">
     <Transition name="modal">
-      <div v-if="show" class="fixed inset-0 z-[200] flex items-center justify-center p-6 backdrop-blur-xl bg-slate-950/60" @click.self="emit('close')">
+      <div v-if="show" class="fixed inset-0 z-[200] flex items-center justify-center p-6 backdrop-blur-xl bg-slate-950/60">
         <div class="modal-content w-full max-w-2xl bg-slate-900 border border-white/10 rounded-[2rem] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
           <div class="p-6 pb-4 border-b border-white/5">
             <div class="flex justify-between items-center mb-4">
