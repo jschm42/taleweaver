@@ -94,7 +94,7 @@ function toggleSettings(): void {
 const walkthroughTitle = computed(() =>
   walkthroughUnlocked.value
     ? 'Let the agent follow the walkthrough of the current chapter'
-    : "Unlock the current chapter's walkthrough under Hints (costs XP) to let the agent use it"
+    : "A detailed hint from Buzz unlocks the walkthrough of this chapter for the agent"
 )
 
 const dialogueIndex = computed(() =>
@@ -288,7 +288,7 @@ async function applyCustomPersonality(): Promise<void> {
               Use walkthrough
             </label>
             <p v-if="!walkthroughUnlocked" class="text-[10px] tw-muted leading-snug pl-6">
-              Unlock this chapter's walkthrough under Hints first (costs XP).
+              Get a detailed hint from Buzz in this chapter first (costs XP).
             </p>
             <label
               v-if="debugTools"

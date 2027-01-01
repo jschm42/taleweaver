@@ -7,6 +7,8 @@ from backend.engine.rules.equipment_slots import (
 )
 from backend.models.avatar import Avatar
 
+_HINT_REPLY = "Buzz comes when you press the Hint button (or type /hint in the game view)."
+
 # Canonical stat names for display
 _STAT_DISPLAY_NAMES = {
     "strength": "Strength",
@@ -219,18 +221,13 @@ class CommandParser:
             "/unequip": lambda: CommandParser._handle_unequip(avatar, args),
             "/consume": lambda: CommandParser._handle_consume(avatar, args),
             "/help": lambda: CommandParser._handle_help(debug_enabled=debug_enabled),
-            "/walkthrough": lambda: CommandParser._handle_walkthrough(args),
+            "/hint": lambda: _HINT_REPLY,
+            "/walkthrough": lambda: _HINT_REPLY,
         }
         handler = handlers.get(command)
         if handler:
             return handler()
         return f"Unknown command: {command}. Type /help for a list of commands."
-
-    @staticmethod
-    def _handle_walkthrough(args: str) -> str:
-        if args.strip().lower() == "reveal":
-            return "[TRIGGER_WALKTHROUGH_REVEAL]"
-        return "[TRIGGER_WALKTHROUGH]"
 
     @staticmethod
     def _handle_help(debug_enabled: bool = False) -> str:
@@ -272,8 +269,7 @@ class CommandParser:
             "- `/craft <item1> | <item2> [| ...]`: Combine exactly these items deterministically (no GM).",
             "- `/use <item1> [on] <item2>`: Use/Combine objects.",
             "- `/save [name]`: Save the game; restore it later from the Chronicles Timeline.",
-            "- `/walkthrough`: Open the secret walkthrough panel.",
-            "- `/walkthrough reveal`: Unlock the current chapter's walkthrough for 150 XP (each chapter separately).",
+            "- `/hint`: Call Buzz the fairy, who sells brief and detailed hints for XP.",
             "- `/sheet`: Open your character sheet.",
             "- `/playagent [on/off]`: Activate or deactivate the autonomous Play-Agent.",
             "- `/playagent personality <type>`: Set Play-Agent personality (Casual, Bureaucrat, Powerplayer, Custom).",
@@ -287,7 +283,7 @@ class CommandParser:
             lines.append("- `/debug on/off`: Toggle in-game debug mode.")
             lines.append("- `/debug npc drop_items`: Force NPCs in scene to drop all items.")
             lines.append("- `/debug item dynamic on/off`: Toggle dynamic item creation by GM.")
-            lines.append("- `/debug walkthrough`: Reveal walkthrough without XP cost (debug).")
+            lines.append("- `/debug walkthrough`: Show the walkthrough of every chapter (debug).")
             lines.append("- `/debug <cmd>`: Engine debug commands.")
 
         lines.append("\n*Alternatively, just type your actions naturally!*")

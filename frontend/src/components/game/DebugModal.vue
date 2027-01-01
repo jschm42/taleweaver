@@ -1291,7 +1291,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                     class="p-2.5 rounded-xl bg-slate-950 hover:bg-amber-500/10 border border-slate-800 hover:border-amber-500/40 text-slate-300 hover:text-amber-300 text-xs font-bold transition-all text-left flex items-center gap-2 cursor-pointer"
                   >
                     <Sparkles class="w-4 h-4 text-amber-400" />
-                    <span>Free Walkthrough</span>
+                    <span>Show Walkthrough</span>
                   </button>
                   <button
                     type="button"

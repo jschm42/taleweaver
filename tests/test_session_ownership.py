@@ -62,6 +62,8 @@ async def test_owner_reads_own_session(client, setup_test_db):
         ("post", "/api/adventures/{game}/dialog/choice", {"dialog_id": "d", "index": 0}),
         ("post", "/api/adventures/{game}/cutscene/seen", {"token": "t"}),
         ("get", "/api/adventures/{game}/travel/options", None),
+        ("get", "/api/adventures/{game}/hint", None),
+        ("post", "/api/adventures/{game}/hint", {"level": "brief"}),
         ("get", "/api/adventures/{game}/expansion", None),
         ("post", "/api/adventures/{game}/expansion", None),
         ("get", "/api/adventures/{game}/session-debug/images.zip", None),

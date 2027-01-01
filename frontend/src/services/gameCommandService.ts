@@ -3,9 +3,7 @@ import { hasSwitchConfig, isDedicatedSwitch } from '@/components/game/immersive/
 export type UiPanelCommand = 'map' | 'sheet' | 'quests'
 
 export type SpecialGameCommand =
-  | 'walkthrough'
-  | 'walkthroughReveal'
-  | 'debugWalkthrough'
+  | 'hint'
   | 'debugRevealMap'
   | 'debugSession'
 
@@ -89,12 +87,11 @@ export const gameCommandService = {
 
   resolveSpecialCommand(normalized: string): SpecialGameCommand | null {
     switch (normalized) {
+      case '/hint':
+      case '/hints':
       case '/walkthrough':
-        return 'walkthrough'
       case '/walkthrough reveal':
-        return 'walkthroughReveal'
-      case '/debug walkthrough':
-        return 'debugWalkthrough'
+        return 'hint'
       case '/debug reveal_map':
         return 'debugRevealMap'
       case '/debug session':

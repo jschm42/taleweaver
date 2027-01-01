@@ -1,6 +1,6 @@
-"""Per-chapter walkthrough unlocks: the player can only unlock the current sequence's guide.
+"""Per-chapter walkthrough unlocks: whether the Play-Agent may read the current chapter's guide.
 
-Each unlock costs ``WALKTHROUGH_REVEAL_COST`` XP. Unlocked sequence IDs live in
+A detailed hint from Buzz (``turn/buzz_hint.py``) unlocks it. Unlocked sequence IDs live in
 ``entity_states["__walkthrough_revealed__"]``, so checkpoints save and restore them. Sessions
 from before per-chapter unlocks carry ``is_walkthrough_revealed``; for them every chapter up to
 the current one counts as unlocked. Later chapters are never shown.
@@ -13,13 +13,10 @@ from typing import Any, Optional
 from sqlalchemy.orm.attributes import flag_modified
 
 from backend.engine.rules.sequence_walkthrough import (
-    current_chapter,
-    format_walkthrough_steps,
     sequence_walkthrough_steps,
 )
 from backend.engine.sessions.active_sequence import defaults_to_first
 
-WALKTHROUGH_REVEAL_COST = 150
 REVEALED_KEY = "__walkthrough_revealed__"
 
 
@@ -48,55 +45,17 @@ def mark_revealed(state: Any, sequence_id: str) -> None:
 
 
 def walkthrough_status(adventure: Any, state: Any, free: bool = False) -> dict[str, Any]:
-    """What the player may see: unlocked chapters reached so far, and the current chapter's state.
+    """The current chapter's walkthrough step (``None`` without one) and whether it is unlocked.
 
-    ``free`` (debug mode) treats every reached chapter as unlocked.
+    ``free`` (debug mode) treats it as unlocked.
     """
-    sequences = getattr(adventure, "sequences", None)
-    default_first = defaults_to_first(adventure, state)
-    chapter = current_chapter(sequences, state.active_sequence_id, default_first)
-    steps = sequence_walkthrough_steps(sequences, state.active_sequence_id, default_first)
-    unlocked = revealed_sequence_ids(state)
-    reached = [s for s in steps if s["chapter"] <= chapter or s.get("sequence_id") in unlocked]
-    current = current_step(reached)
-    visible = [step for step in reached if _is_revealed(state, step, free)]
+    steps = sequence_walkthrough_steps(
+        getattr(adventure, "sequences", None),
+        state.active_sequence_id,
+        defaults_to_first(adventure, state),
+    )
+    current = current_step(steps)
     return {
-        "available": bool(reached),
         "current": current,
         "current_revealed": current is not None and _is_revealed(state, current, free),
-        "steps": visible,
-        "walkthrough": format_walkthrough_steps(visible),
-        "progression_mode": getattr(adventure, "sequence_progression_mode", "linear"),
-    }
-
-
-def _status_message(status: dict[str, Any]) -> str:
-    current = status["current"]
-    if not status["available"]:
-        return "No walkthrough available for this adventure yet."
-    if current is None:
-        return "There is no walkthrough for the current chapter."
-    if status["current_revealed"]:
-        return f"Walkthrough for {current['name']} unlocked."
-    return (
-        f"The walkthrough for the current chapter is sealed. Unlock it for "
-        f"{WALKTHROUGH_REVEAL_COST} XP; every chapter is unlocked separately."
-    )
-
-
-def walkthrough_payload(status: dict[str, Any], current_xp: int) -> dict[str, Any]:
-    """Response of ``GET /{game_id}/walkthrough``."""
-    current = status["current"]
-    message = _status_message(status)
-    return {
-        "available": status["available"],
-        "revealed": status["current_revealed"],
-        "can_reveal": current is not None and not status["current_revealed"],
-        "current_chapter_title": current["name"] if current else None,
-        "current_xp": current_xp,
-        "reveal_cost": WALKTHROUGH_REVEAL_COST,
-        "walkthrough": status["walkthrough"],
-        "steps": status["steps"],
-        "message": message,
-        "preview": message,
     }

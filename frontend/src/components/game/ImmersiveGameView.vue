@@ -131,7 +131,7 @@ const emit = defineEmits<{
   openMemories: []
   openSettings: [tab?: SettingsTabId]
   openDebug: []
-  openWalkthrough: []
+  openHint: []
   openRest: []
   toggleListening: []
   npcHover: [entityOrName: any, event: MouseEvent]
@@ -572,7 +572,7 @@ defineExpose({
           @open-map="emit('openMap')"
           @open-sheet="emit('openSheet')"
           @open-chronicles="emit('openChronicles')"
-          @open-walkthrough="emit('openWalkthrough')"
+          @open-hint="emit('openHint')"
           @open-rest="emit('openRest')"
           @open-memories="emit('openMemories')"
           @open-debug="emit('openDebug')"

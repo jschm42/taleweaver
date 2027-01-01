@@ -7,7 +7,7 @@ Progression is an optional adventure module (`progression`, rule mode `rpg` only
 ## 1. Current state (Dec 2026)
 
 - XP is `Avatar.exp`, added directly in seven places (quests, chapters, combat victories, unlocks, the turn state applier, `tw.player.add_xp`, `/debug exp`). There is no level.
-- XP is also the leaderboard score (`leaderboard_api.py`, `crud_profile.py`) and a currency: a chapter walkthrough costs 150 XP (`walkthrough_reveal.py`).
+- XP is also the leaderboard score (`leaderboard_api.py`, `crud_profile.py`) and a currency: hints from Buzz cost 100 or 250 XP (`turn/buzz_hint.py`).
 - Attack rolls are d20 + the full attribute value against AC (`skill_check.roll_attack`); attributes add no damage. All 47 attackable NPCs in the catalog have AC 10 and attributes 10, so the hero almost always hits and more attribute points barely matter in combat.
 - Skill checks are d20 + the full attribute against a DC chosen freely by Pass 1 (no DC guidance in the prompt).
 - Catalog XP budgets (quests + chapters + enemies) range from 750 to 3,730 XP.
@@ -47,7 +47,7 @@ Session state: `entity_states["__progression__"]` with `level`, `xp_earned`, `un
 ## 3. XP and the level curve
 
 - Every XP source calls `engine/rules/progression.grant_xp(owner, amount, source)`. It adds to `exp` (balance and score, as today) and, for positive amounts, to `xp_earned`, then checks for a level-up.
-- Spending (walkthroughs) lowers only `exp`. A level is never lost.
+- Spending (hints) lowers only `exp`. A level is never lost.
 - Each keyed source (`quest:<id>`, `npc:<id>`, `unlock:<id>`) rewards once. Script XP without a key always counts.
 - XP budget = `exp_reward` of all quests and chapters + enemy XP (as combat computes it) + unlock XP.
 - Auto curve: threshold(L) = budget x `curve_share` x ((L - 1) / (max_level - 1))^1.5, rounded to 10. Without `max_level`: budget / 250, clamped to 3..10. Example: 1,550 XP and max level 6 gives 120 / 330 / 610 / 940 / 1,320.

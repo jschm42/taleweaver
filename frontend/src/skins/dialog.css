@@ -1,5 +1,5 @@
 /*
- * Skinned game dialogs (character sheet, quests, map, chronicles, walkthrough, memories).
+ * Skinned game dialogs (character sheet, quests, map, chronicles, memories).
  * Dialogs are teleported out of the immersive root, so each carries its own .tw-skin +
  * data-skin (see skins/dialogSkin.ts) and only uses the shared tokens; skins rarely need
  * anything dialog-specific beyond the --tw-dialog-* tokens below.

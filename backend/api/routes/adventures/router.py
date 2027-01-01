@@ -28,6 +28,7 @@ from backend.api.routes.adventures.expansion_routes import router as expansion_r
 from backend.api.routes.adventures.gameplay import router as gameplay_router
 from backend.api.routes.adventures.generation_request import router as generation_request_router
 from backend.api.routes.adventures.hero_routes import router as hero_router
+from backend.api.routes.adventures.hint_routes import router as hint_router
 from backend.api.routes.adventures.imports import router as imports_router
 from backend.api.routes.adventures.library import router as library_router
 from backend.api.routes.adventures.library_sources import router as library_sources_router
@@ -79,6 +80,7 @@ router.include_router(templates_router)
 
 # 7. Gameplay (parameterized paths like /{game_id}/chat)
 router.include_router(gameplay_router)
+router.include_router(hint_router)
 router.include_router(session_debug_exports_router)
 router.include_router(chat_history_router)
 router.include_router(dice_router)

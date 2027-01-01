@@ -2,7 +2,7 @@
 /**
  * ImmersiveActionBar — the ornate playing-card dock under the story feed.
  *
- * Quick access to Quests, World Map, Hero Sheet, Chronicles, Hints, Memories (and Debug) as a
+ * Quick access to Quests, World Map, Hero Sheet, Chronicles, Hint, Memories (and Debug) as a
  * fanned hand of collector cards: each card shows its artwork (src/assets/menu-cards) with a
  * gilded frame. Hovering or focusing a card magnifies it prominently out of the hand, while
  * neighbours part and scale smoothly. The ornamental in-game clock sits left of the cards and
@@ -24,7 +24,7 @@ import {
 } from 'lucide-vue-next'
 import { useDockMagnification } from '@/composables/useDockMagnification'
 import { getImageUrl, getOriginalImageUrl } from '@/utils/game_icons'
-import { HUB_SHORTCUTS, type HubTabId } from '@/composables/useGameHub'
+import { HINT_SHORTCUT, HUB_SHORTCUTS, type HubTabId } from '@/composables/useGameHub'
 import DockIdeasPopup from './DockIdeasPopup.vue'
 import DockMoreMenu from './DockMoreMenu.vue'
 import { splitDockItems, type DockItem } from './dockTypes'
@@ -70,7 +70,7 @@ const emit = defineEmits<{
   openMap: []
   openSheet: []
   openChronicles: []
-  openWalkthrough: []
+  openHint: []
   openMemories: []
   openDebug: []
   openPlayAgent: []
@@ -152,11 +152,11 @@ const allItems = computed<DockItem[]>(() => {
     {
       id: 'hints',
       art: hintsArt,
-      label: 'Hints',
-      title: withKey('Adventure Hints & Walkthrough', 'hints'),
+      label: 'Hint',
+      title: `Call Buzz for a hint (${HINT_SHORTCUT})`,
       icon: HelpCircle,
       tint: '#f59e0b',
-      action: () => emit('openWalkthrough'),
+      action: () => emit('openHint'),
     },
     {
       id: 'memories',

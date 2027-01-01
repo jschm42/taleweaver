@@ -1,14 +1,10 @@
 /**
- * Splits a walkthrough into plain text and items for the Hints page.
+ * Buzz's hint as the player reads and hears it.
  *
- * Walkthroughs are written for the Game Master and name things by id: `##ID`, `@ID`, bare ids
- * (`CRASH_POD`) or `Name (ID)`. Players only ever see names.
+ * Hints come from walkthroughs, which are written for the Game Master and name things by id:
+ * `##ID`, `@ID`, bare ids (`CRASH_POD`) or `Name (ID)`. Players only ever see names.
  */
 import { entityRefName, knownEntityName } from './entityRefs'
-
-export type WalkthroughPart<Item> =
-  | { type: 'text'; text: string }
-  | { type: 'item'; item: Item; label: string }
 
 // [[ITEM:ID|Label]] | ##ID, @##ID | @ID | bare upper-case word
 const TOKEN =
@@ -28,19 +24,9 @@ function repeatsName(before: string, after: string, label: string): boolean {
   return named.toLowerCase().endsWith(label.toLowerCase())
 }
 
-export function walkthroughParts<Item>(
-  content: string,
-  itemById: Map<string, Item>,
-): WalkthroughPart<Item>[] {
-  const parts: WalkthroughPart<Item>[] = []
+export function hintText(content: string): string {
   let shown = ''
-  let pending = ''
   let position = 0
-
-  const flush = () => {
-    if (pending) parts.push({ type: 'text', text: pending })
-    pending = ''
-  }
 
   for (const match of content.matchAll(TOKEN)) {
     const [token, itemId, itemLabel, tagged, mentioned, bare] = match
@@ -52,24 +38,12 @@ export function walkthroughParts<Item>(
 
     position = end
     if (repeatsName(shown + before, content.slice(end), label)) {
-      pending += before.replace(/\s*\($/, '')
       shown += before.replace(/\s*\($/, '')
       position = end + 1
       continue
     }
-
-    pending += before
     shown += before + label
-    const item = itemById.get(id.toUpperCase())
-    if (!item) {
-      pending += label
-      continue
-    }
-    flush()
-    parts.push({ type: 'item', item, label })
   }
 
-  pending += content.slice(position)
-  flush()
-  return parts
+  return shown + content.slice(position)
 }

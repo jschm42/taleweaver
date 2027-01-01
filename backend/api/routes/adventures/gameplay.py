@@ -72,7 +72,6 @@ from backend.engine.interaction.session_exits import (
 )
 from backend.engine.interaction.trigger_service import TriggerService
 from backend.engine.rules.travel_time import advance_travel_time, travel_minutes_of, travel_note
-from backend.engine.rules.walkthrough_unlocks import walkthrough_payload, walkthrough_status
 from backend.engine.scripting.llm_proxy import LlmAsker
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.engine.sessions.audio_snapshot import build_audio_snapshot
@@ -86,7 +85,6 @@ from backend.engine.turn.turn_manager import (
 from backend.engine.world.exit_labels import exit_sentence_name
 from backend.models.avatar import Avatar
 from backend.models.chat import ChatMessage
-from backend.models.game_session import GameSession
 from backend.models.session_state import SessionState
 from backend.models.user import User
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
@@ -381,32 +379,6 @@ async def translate_text(
         cleaned = cleaned.strip("`").strip()
 
     return TranslateTextResponse(translated_text=cleaned or source_text, language=target_language)
-
-
-@router.get("/{game_id}/walkthrough")
-async def get_walkthrough(
-    game_id: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Returns the walkthrough status and payload for the current session."""
-    state = await AdventureLogic.resolve_session_state(db, game_id, user_id=current_user.id)
-    if not state:
-        raise HTTPException(status_code=404, detail="Session state not found.")
-
-    res = await db.execute(
-        select(GameSession, Avatar)
-        .outerjoin(Avatar, Avatar.id == GameSession.avatar_id)
-        .where(GameSession.id == state.session_id)
-    )
-    row = res.first()
-    session, avatar = row if row else (None, None)
-
-    adventure = await load_session_adventure(db, state)
-    return walkthrough_payload(
-        walkthrough_status(adventure, state, free=settings.TALEWEAVER_DEBUG_ENABLED),
-        avatar.exp if avatar else 0,
-    )
 
 
 @router.get("/{game_id}/suggestions")

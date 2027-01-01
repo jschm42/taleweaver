@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
  * GameHubDialog — the full-screen dialog behind the action bar. The page column (GameHubNav)
- * switches between the hero sheet, quests, map, log, hints and memories; each page is the former
+ * switches between the hero sheet, quests, map, log and memories; each page is the former
  * dialog in embedded mode, passed in through a slot named after its tab. The column collapses to
  * an icon rail (remembered per browser); on phones it is a drawer opened from a slim top bar.
  * Esc closes the drawer, else the hub. Styles: skins/hub.css.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { BookOpen, BrainCircuit, HelpCircle, History, Map as MapIcon, Menu, Scroll, User, X } from 'lucide-vue-next'
+import { BookOpen, BrainCircuit, History, Map as MapIcon, Menu, Scroll, User, X } from 'lucide-vue-next'
 import { useDialogSkin } from '@/skins/dialogSkin'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import type { HubTabId } from '@/composables/useGameHub'
@@ -31,7 +31,6 @@ const PAGES: HubPage[] = [
   { id: 'quests', label: 'Quests', text: 'Chapter, quests and awards', icon: Scroll },
   { id: 'map', label: 'Map', text: 'Places you know', icon: MapIcon },
   { id: 'log', label: 'Log', text: 'Checkpoints to return to', icon: History },
-  { id: 'hints', label: 'Hints', text: 'Walkthrough for XP', icon: HelpCircle },
   { id: 'guide', label: 'Guide', text: 'How to play & rules', icon: BookOpen },
   { id: 'memories', label: 'Memories', text: 'What the world remembers', icon: BrainCircuit },
 ]

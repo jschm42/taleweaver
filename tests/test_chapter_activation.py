@@ -321,7 +321,7 @@ def test_game_master_and_walkthrough_know_no_chapter_when_none_is_active():
     # Assert
     assert (context.chapter, context.walkthrough) == ("", "")
     assert context.completed_condition == "Win."
-    assert (status["current"], status["steps"]) == (None, [])
+    assert status == {"current": None, "current_revealed": False}
 
 
 def test_session_list_shows_completed_dynamic_chapters_without_order():

@@ -2,13 +2,13 @@ import { computed, onBeforeUnmount, onMounted, ref, type Ref, type WritableCompu
 
 /**
  * The game hub: one full-screen dialog that holds the pages the action bar opens (hero, quests,
- * map, log, hints, guide, memories). Only one page is open at a time; `activeTab` null means closed.
+ * map, log, guide, memories). Only one page is open at a time; `activeTab` null means closed.
  * The views keep their own open flags (`showSheet`, `showMap`, ...) as views of `activeTab`, so
  * code that opened or closed a single dialog keeps working.
  */
-export type HubTabId = 'hero' | 'quests' | 'map' | 'log' | 'hints' | 'guide' | 'memories'
+export type HubTabId = 'hero' | 'quests' | 'map' | 'log' | 'guide' | 'memories'
 
-export const HUB_TAB_IDS: readonly HubTabId[] = ['hero', 'quests', 'map', 'log', 'hints', 'guide', 'memories']
+export const HUB_TAB_IDS: readonly HubTabId[] = ['hero', 'quests', 'map', 'log', 'guide', 'memories']
 
 /**
  * Keys that open a page: plain while no text field has focus, with Alt anywhere. They avoid the
@@ -19,13 +19,18 @@ export const HUB_SHORTCUTS: Readonly<Record<HubTabId, string>> = {
   quests: 'Q',
   map: 'M',
   log: 'J',
-  hints: 'H',
   guide: 'G',
   memories: 'R',
 }
 
 /** The inventory key opens the hero page on its inventory tab. */
 export const HUB_INVENTORY_SHORTCUT = 'I'
+
+/** The hint key calls Buzz (useBuzzHint), who is not a page of the hub. */
+export const HINT_SHORTCUT = 'H'
+
+/** What a key opens: a page, the hero page's inventory tab or Buzz. */
+export type HubShortcutTarget = HubTabId | 'inventory' | 'hint'
 
 export interface GameHub {
   activeTab: Ref<HubTabId | null>
@@ -57,11 +62,12 @@ export function useGameHub(): GameHub {
   return { activeTab, flag, close }
 }
 
-/** The page a key opens, or null; `inventory` stands for the hero page's inventory tab. */
-export function hubShortcutTarget(key: string): HubTabId | 'inventory' | null {
+/** What a key opens, or null. */
+export function hubShortcutTarget(key: string): HubShortcutTarget | null {
   const upper = key.length === 1 ? key.toUpperCase() : ''
   if (!upper) return null
   if (upper === HUB_INVENTORY_SHORTCUT) return 'inventory'
+  if (upper === HINT_SHORTCUT) return 'hint'
   const match = HUB_TAB_IDS.find((tab) => HUB_SHORTCUTS[tab] === upper)
   return match ?? null
 }
@@ -94,7 +100,7 @@ export interface HubKeyEvent {
  * letter only outside text fields. Alt is read from the physical key (`code`), since Alt+letter
  * types special characters on some layouts.
  */
-export function resolveHubShortcut(event: HubKeyEvent): HubTabId | 'inventory' | null {
+export function resolveHubShortcut(event: HubKeyEvent): HubShortcutTarget | null {
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) return null
   if (event.altKey) {
     const fromCode = event.code?.startsWith('Key') ? event.code.slice(3) : event.key
@@ -109,6 +115,8 @@ export interface HubShortcutOptions {
   /** Opens a page; `sheetTab` asks the hero page for one of its tabs. */
   open: (tab: HubTabId, sheetTab?: 'inventory') => void
   close: () => void
+  /** Calls Buzz. */
+  openHint: () => void
   /** True while another layer (fight, cut-scene, settings, ...) owns the keyboard. */
   blocked: () => boolean
 }
@@ -122,6 +130,10 @@ export function useHubShortcuts(options: HubShortcutOptions): void {
     event.preventDefault()
     if (target === 'inventory') {
       options.open('hero', 'inventory')
+      return
+    }
+    if (target === 'hint') {
+      options.openHint()
       return
     }
     if (options.activeTab.value === target) {

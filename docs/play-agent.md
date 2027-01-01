@@ -51,8 +51,8 @@ the Custom play style there opens the full panel when no description exists yet.
 
 ## Walkthrough
 
-The agent may only use a chapter's walkthrough once you unlocked that chapter under **Hints**
-(`/walkthrough reveal`, costs XP). Until then **Use walkthrough** is disabled and the agent plays
+The agent may only use a chapter's walkthrough once you bought a detailed hint from Buzz in that
+chapter (`/hint`, 250 XP). Until then **Use walkthrough** is disabled and the agent plays
 like a normal player who explores, talks and experiments. When you unlock the chapter later, the
 agent uses it from its next turn on. The agent never spends your XP and never unlocks anything
 itself. In debug mode every chapter's walkthrough is free.

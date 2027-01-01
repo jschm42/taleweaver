@@ -41,7 +41,6 @@ from backend.engine.world.dynamic_scene_flow import (
 )
 from backend.engine.world.dynamic_scene_media import drain_pending_dynamic_visuals
 from backend.engine.interaction.npc_give import give_items_to_npc
-from backend.engine.turn.walkthrough_reveal import reveal_current_walkthrough
 from backend.engine.rules.walkthrough_unlocks import mark_revealed, walkthrough_status
 from backend.engine.sessions.session_checkpoint_service import REASON_MANUAL_SAVE
 from backend.engine.sessions.adventure_logic import AdventureLogic
@@ -1260,9 +1259,6 @@ class TurnInteractionsManager:
                         }
             else:
                 response = "You cannot take that."
-
-        elif response.startswith("[TRIGGER_WALKTHROUGH_REVEAL]"):
-            response = await reveal_current_walkthrough(self)
 
         if response.startswith("[TRIGGER_DROP_ITEMS]") or response.startswith("[TRIGGER_DROP]"):
             from backend.engine.interaction.item_drop import drop_inventory_items

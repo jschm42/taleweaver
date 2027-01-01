@@ -122,7 +122,6 @@ from backend.engine.rules.respawn import RESPAWN_KEY, apply_respawn_point
 from backend.engine.rules.soft_rules import has_open_soft_rules
 from backend.engine.rules.world_memories import add_world_memory, make_world_memory
 from backend.engine.audio.tts_slots import prompt_vocal_direction
-from backend.engine.rules.walkthrough_unlocks import WALKTHROUGH_REVEAL_COST
 from backend.engine.sessions.session_checkpoint_service import SessionCheckpointService
 from backend.engine.interaction.llm_intents import (
     ChatProgressionIntent,
@@ -175,7 +174,6 @@ logger = logging.getLogger(__name__)
 
 # Public API. `random` is re-exported on purpose: tests patch `turn_manager.random.*`.
 __all__ = [
-    "WALKTHROUGH_REVEAL_COST",
     "GameTurnManager",
     "random",
 ]
@@ -364,7 +362,7 @@ def _llm_error_type(exc: Exception) -> str | None:
 
 
 # Imported after the error helpers and constants above on purpose: these modules import
-# WALKTHROUGH_REVEAL_COST / _friendly_llm_* from this module at load time (circular import).
+# _friendly_llm_* from this module at load time (circular import).
 from backend.engine.turn.turn_adventure_gen import TurnAdventureGenManager  # noqa: E402
 from backend.engine.turn.combat import TurnCombatManager  # noqa: E402
 from backend.engine.turn.interpreter_gate import apply_engine_event, skips_interpreter  # noqa: E402
