@@ -14,6 +14,12 @@ The stage on the left shows the scene and the characters present; the story feed
 middle holds the narration, speech bubbles and choices; the action bar under the feed is your
 journal dock. Hovering or focusing a card enlarges it and shows its tooltip and key.
 
+With a mouse the action bar stays out of the way: move the pointer anywhere into the strip between
+the story and the input field and it slides in. Or press `A` to show it and `A` or `Esc` to hide it
+(`Alt`+`A` also works while you type). While the bar is shown, the digits on the cards open them:
+`1` for the first card, `2` for the second and so on, `0` for a tenth. If the text field has focus,
+digits only work after you opened the bar with its key, so you can still type numbers.
+
 ![Play view](/help/gameplay.jpg)
 
 ### On a phone
@@ -50,8 +56,8 @@ use the matching chat command.
 | Memories | `R` | – | What the world remembers about you |
 
 Keys work outside text fields; with `Alt` pressed they also work while you type. The game
-uses `Space` to jump to the latest message (or skip a spoken line) and `Enter` to focus the
-input field.
+also uses `A` to show or hide the action bar, `Space` to jump to the latest message (or skip a
+spoken line) and `Enter` to focus the input field.
 
 ## Useful chat commands
 

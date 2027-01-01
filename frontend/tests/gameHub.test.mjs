@@ -23,7 +23,7 @@ function key(k, extra = {}) {
 test('every page has its own key, none taken by the game', () => {
   const keys = HUB_TAB_IDS.map((tab) => HUB_SHORTCUTS[tab])
   assert.equal(new Set([...keys, 'I', 'H']).size, keys.length + 2)
-  for (const taken of ['V', 'B', 'T', 'L']) assert.ok(!keys.includes(taken), taken)
+  for (const taken of ['V', 'B', 'T', 'L', 'A']) assert.ok(!keys.includes(taken), taken)
 })
 
 test('a plain letter opens its page outside text fields only', () => {

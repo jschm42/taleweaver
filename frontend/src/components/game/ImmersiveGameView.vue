@@ -28,6 +28,7 @@ import SpeechControls from './immersive/SpeechControls.vue'
 import ImmersiveStoryFeed from './immersive/ImmersiveStoryFeed.vue'
 import SessionMenuHead from './immersive/SessionMenuHead.vue'
 import { useSessionMenu } from '@/composables/useSessionMenu'
+import ActionBarReveal from './immersive/ActionBarReveal.vue'
 import ImmersiveActionBar from './immersive/ImmersiveActionBar.vue'
 import ImmersiveInputBar from './immersive/ImmersiveInputBar.vue'
 import TalentMenu from '@/components/game/TalentMenu.vue'
@@ -118,6 +119,8 @@ const props = defineProps<{
   listeningActive?: boolean
   /** Someone here can talk, so the listen button next to the input is offered. */
   listenAvailable?: boolean
+  /** Another layer (fight, cut-scene, dialog, ...) owns the keyboard. */
+  shortcutsBlocked?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -311,6 +314,9 @@ const sessionMenuItems = useSessionMenu({
   openSettings: () => emit('openSettings', 'memory'),
   exitSession: () => emit('exitSession'),
 })
+
+const actionRevealRef = ref<InstanceType<typeof ActionBarReveal> | null>(null)
+const actionBarRef = ref<InstanceType<typeof ImmersiveActionBar> | null>(null)
 
 // Input Bar Template Ref
 const inputBarRef = ref<InstanceType<typeof ImmersiveInputBar> | null>(null)
@@ -547,10 +553,16 @@ defineExpose({
         <SpeechControls />
       </div>
 
-      <!-- Action buttons slide in only when the pointer is over the bar's own area, i.e. the
-           footer's top edge (always shown on touch), never while hovering the chat input. -->
-      <div class="tw-action-reveal">
+      <!-- Action buttons slide in while the pointer is between the footer's top edge and the chat
+           input, or with their key (always shown on touch). -->
+      <ActionBarReveal
+        ref="actionRevealRef"
+        :blocked="props.shortcutsBlocked"
+        @select-slot="(index) => actionBarRef?.activateSlot(index)"
+        @hidden="actionBarRef?.closePopups()"
+      >
         <ImmersiveActionBar
+          ref="actionBarRef"
           :inventory="props.inventory"
           :tracked-quest="props.trackedQuest"
           :inventory-glow="props.inventoryGlow"
@@ -577,6 +589,7 @@ defineExpose({
           @open-memories="emit('openMemories')"
           @open-debug="emit('openDebug')"
           @open-play-agent="startPlayAgent"
+          @used="actionRevealRef?.release()"
           @select-suggestion="handleSuggestionSelect"
           @shuffle-suggestions="handleSuggestionShuffle"
         >
@@ -593,7 +606,7 @@ defineExpose({
             </SessionMenuHead>
           </template>
         </ImmersiveActionBar>
-      </div>
+      </ActionBarReveal>
 
       <ImmersiveInputBar
         ref="inputBarRef"
@@ -650,86 +663,6 @@ defineExpose({
 </template>
 
 <style scoped>
-/* Above the speech controls (z-30): a magnified card rises past the footer's top edge. */
-.tw-action-reveal {
-  position: relative;
-  z-index: 40;
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition: grid-template-rows 0.2s ease, opacity 0.2s ease;
-}
-
-.tw-action-reveal > * {
-  min-height: 0;
-  overflow: hidden;
-}
-
-/* While collapsed, a thin strip along the footer's top edge (inside the input bar's
-   top padding) is the hover target, so the pointer over the chat input does not reveal the bar. */
-.tw-action-reveal::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 12px;
-}
-
-.tw-action-reveal:hover {
-  grid-template-rows: 1fr;
-  opacity: 1;
-  transition-delay: 220ms;
-}
-
-.tw-action-reveal:has(:focus-visible) {
-  grid-template-rows: 1fr;
-  opacity: 1;
-}
-
-/* Revealed: let upward popovers (ideas) overflow the bar. */
-.tw-action-reveal:hover > *,
-.tw-action-reveal:has(:focus-visible) > * {
-  overflow: visible;
-}
-
-/* Each reveal lets the dock cards rise in one after another. */
-.tw-action-reveal:hover :deep(.dock-item) {
-  animation: tw-dock-rise 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  animation-delay: calc(220ms + var(--i, 0) * 35ms);
-}
-
-@keyframes tw-dock-rise {
-  from {
-    opacity: 0;
-    transform: translateY(16px) scale(0.85);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tw-action-reveal:hover:not(.is-pinned) :deep(.dock-item) {
-    animation: none;
-  }
-}
-
-/* Mobile viewports and touch devices keep the compact action button row permanently visible. */
-@media (max-width: 767px), (hover: none), (pointer: coarse) {
-  .tw-action-reveal {
-    grid-template-rows: 1fr;
-    opacity: 1;
-  }
-
-  .tw-action-reveal > * {
-    overflow: visible;
-  }
-
-  .tw-action-reveal:hover:not(.is-pinned) :deep(.dock-item) {
-    animation: none;
-  }
-}
-
 /* On-screen keyboard open (the viewport shrinks with it): leave the room to the story and the input. */
 @media (max-width: 639px) and (max-height: 480px) {
   .tw-action-reveal,
