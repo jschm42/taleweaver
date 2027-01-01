@@ -25,7 +25,6 @@ const formatTimestamp = (iso: string | undefined): string => {
   <div
     v-if="props.open"
     class="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
-    @click="emit('close')"
   >
     <div class="w-full max-w-lg rounded-2xl border border-rose-500/25 bg-slate-900 shadow-2xl overflow-hidden" @click.stop>
       <div class="px-6 py-5 border-b border-white/10 flex items-start justify-between gap-4">

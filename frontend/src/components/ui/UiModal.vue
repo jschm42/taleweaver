@@ -6,7 +6,8 @@ import UiIconButton from '@/components/ui/UiIconButton.vue'
 
 /**
  * Dialog for short tasks and questions. Teleported to <body>, traps focus, closes on Esc
- * and (unless `persistent`) on a backdrop click. For entity editing use a full page.
+ * and with its buttons, never on a backdrop click: a stray click must not discard input (it
+ * does not even take the focus from the field). For entity editing use a full page.
  * The panel is limited to the visible area, not to `100vh`: on phones that is taller than the
  * screen while the browser's address bar is shown.
  * A docked side column (`--wb-aside-width`, the editor's assistant) stays uncovered.
@@ -18,7 +19,7 @@ const props = withDefaults(
     title: string
     description?: string
     size?: 'sm' | 'md' | 'lg' | 'xl'
-    /** No close on Esc, backdrop or X (e.g. while saving). */
+    /** No close on Esc or X (e.g. while saving). */
     persistent?: boolean
     /** Use alertdialog semantics (questions that need an answer). */
     alert?: boolean
@@ -57,7 +58,7 @@ useFocusTrap(panel, toRef(() => open.value), { onEscape: requestClose })
       leave-to-class="opacity-0"
     >
       <div v-if="open" :class="['fixed inset-y-0 left-0 right-[var(--wb-aside-width,0px)] flex items-center justify-center p-4 max-sm:p-2 font-wb', aboveFullscreen ? 'z-[10000]' : 'z-[200]']">
-        <div class="absolute inset-0 bg-black/60" aria-hidden="true" @click="requestClose" />
+        <div class="absolute inset-0 bg-black/60" aria-hidden="true" @mousedown.prevent />
         <div
           ref="panel"
           :role="alert ? 'alertdialog' : 'dialog'"

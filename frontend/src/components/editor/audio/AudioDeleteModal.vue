@@ -25,7 +25,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 
 <template>
   <Teleport to="body">
-    <div class="fixed inset-0 z-[210] flex items-center justify-center p-6 backdrop-blur-sm bg-black/60" @click.self="!isDeleting && emit('cancel')">
+    <div class="fixed inset-0 z-[210] flex items-center justify-center p-6 backdrop-blur-sm bg-black/60">
       <div class="w-full max-w-md bg-slate-900 border border-white/10 rounded-2xl p-6 space-y-4 shadow-2xl" role="alertdialog" aria-modal="true" aria-labelledby="audio-delete-title">
         <div class="flex items-start gap-3">
           <div class="w-9 h-9 shrink-0 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center">

@@ -267,7 +267,6 @@ onBeforeUnmount(() => {
         v-if="open"
         class="fixed inset-0 z-[150] bg-slate-950/90 backdrop-blur-md flex"
         :class="{ 'tw-embedded': embedded }"
-        @click.self="!embedded && onClose()"
       >
         <div
           v-if="sheet"

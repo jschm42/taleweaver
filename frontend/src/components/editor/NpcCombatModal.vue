@@ -23,7 +23,6 @@ const emit = defineEmits<{
       role="dialog"
       aria-modal="true"
       :aria-label="`Combat settings of ${npc.name}`"
-      @click.self="emit('close')"
     >
       <div class="w-full max-w-4xl max-h-[90vh] overflow-y-auto bg-slate-900 border border-white/10 rounded-3xl shadow-2xl p-6 space-y-4">
         <div class="flex items-center justify-between">

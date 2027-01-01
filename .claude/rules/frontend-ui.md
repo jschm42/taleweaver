@@ -44,7 +44,10 @@ everything you **add or change**; do not restyle untouched code in the same task
    Reuse these before writing a new dialog; a dialog that several places need goes into
    `components/ui/` (or the area's shared folder for play-view skins), not into the
    calling component. Dialogs are keyboard usable (Enter confirms, Esc cancels, focus is
-   trapped and returns to the trigger). Notifications go through `useToast()`; no ad-hoc
+   trapped and returns to the trigger). **A click beside a dialog never closes it**, so a
+   stray click cannot discard input: every dialog has a visible Close or Cancel button
+   instead. Only popovers, menus and plain image viewers close on an outside click
+   (`frontend/tests/dialogBackdrop.test.mjs`). Notifications go through `useToast()`; no ad-hoc
    banners or per-component toast state.
 4. Icons: lucide for interface chrome, rpg-awesome only for game content (entity types,
    item types, stats). No inline `<svg>`.

@@ -606,7 +606,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <div
         v-if="open"
         class="fixed inset-0 z-[100] bg-slate-950/90 backdrop-blur-xl flex items-center justify-center p-2 sm:p-4 md:p-6"
-        @click.self="emit('close')"
       >
         <div class="w-full max-w-7xl h-[92vh] flex flex-col bg-slate-900/95 border border-cyan-500/30 rounded-3xl shadow-[0_0_80px_rgba(6,182,212,0.2)] overflow-hidden animate-modal-in">
           <!-- TOP HEADER BAR -->
@@ -1401,7 +1400,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <div
           v-if="dynamicSceneInspectorData"
           class="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
-          @click.self="dynamicSceneModalNode = null"
         >
           <div class="w-full max-w-3xl max-h-[85vh] flex flex-col bg-slate-900 border border-cyan-500/40 rounded-2xl shadow-2xl overflow-hidden text-slate-200">
             <!-- Header -->

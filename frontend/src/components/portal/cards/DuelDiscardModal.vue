@@ -43,7 +43,6 @@ onBeforeUnmount(() => {
       role="dialog"
       aria-modal="true"
       :aria-label="title"
-      @click.self="emit('close')"
     >
       <div class="relative max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-700/80 bg-slate-950 p-5 text-slate-100 shadow-2xl">
         <button

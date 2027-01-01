@@ -20,7 +20,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 <template>
   <Teleport to="body">
     <div class="fixed inset-0 z-[110] flex items-center justify-center p-6">
-      <div class="absolute inset-0 bg-slate-950/80 backdrop-blur-md" @click="emit('cancel')"></div>
+      <div class="absolute inset-0 bg-slate-950/80 backdrop-blur-md"></div>
 
       <div
         class="relative w-full max-w-md bg-[#0a1120] border border-amber-500/30 rounded-2xl shadow-2xl p-6 space-y-5"

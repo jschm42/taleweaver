@@ -47,7 +47,6 @@ const canApply = computed(() => {
     class="fixed inset-0 z-[260] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4"
     role="dialog"
     aria-modal="true"
-    @click.self="emit('close')"
   >
     <div class="w-full max-w-3xl rounded-2xl border border-violet-500/30 bg-slate-900 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
       <div class="px-6 py-5 border-b border-white/10 flex items-start justify-between gap-4 shrink-0">

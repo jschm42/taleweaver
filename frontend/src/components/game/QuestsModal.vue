@@ -5,7 +5,6 @@
     :class="{ 'tw-embedded tw-embedded--reading': embedded }"
     :data-skin="activeSkin"
     :style="skinStyle"
-    @click.self="!embedded && close()"
   >
     <div class="quests-modal-content tw-dialog" role="dialog" aria-modal="true" aria-label="Quest Log">
       <header class="modal-header tw-dialog-header">
