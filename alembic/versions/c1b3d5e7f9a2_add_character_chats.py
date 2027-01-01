@@ -14,7 +14,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "c1b3d5e7f9a2"
-down_revision: Union[str, Sequence[str], None] = "a4c6e8f0b2d5"
+down_revision: Union[str, Sequence[str], None] = "c6e8a0b2d4f7"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
