@@ -382,6 +382,7 @@ tests = [
     "test_prompt_suggestions.py",
     "test_entity_bundle_version.py",
     "test_npc_clone.py",
+    "test_npc_pool.py",
 ]
 sources = [
     "backend/api/routes/adventures/editor*.py",

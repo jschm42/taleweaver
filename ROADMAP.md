@@ -12,7 +12,8 @@ flowchart TD
     A --> Q["Phase 0: Quick wins"]
     Q --> R["Phase 1: Living day"]
     R --> IT["Phase 1b: Items"]
-    IT --> E["Phase 2: Economy"]
+    IT --> NP["Phase 1c: NPC pool"]
+    NP --> E["Phase 2: Economy"]
     E --> C["Phase 4: Clothing"]
     C --> P["Phase 5: Assistant in play"]
     S["Phase 3: Sites<br/>independent"]
@@ -102,6 +103,16 @@ Gate: spec `docs/specs/npc_routines.md` accepted.
 Gate: action guards cover every path that moves or uses an item, including Game Master changes.
 
 Not planned for now: item weight and real stack quantities.
+
+## Phase 1c: NPC pool and respawn
+
+[Milestone](https://github.com/jschm42/taleweaver/milestone/15) · for open-world adventures like Alderford. Spec: [npc_pool.md](docs/specs/npc_pool.md).
+
+| Issue | Feature |
+| --- | --- |
+| [#376](https://github.com/jschm42/taleweaver/issues/376) | Script API: spawn, respawn, despawn, cooldowns |
+| [#377](https://github.com/jschm42/taleweaver/issues/377) | Pool NPCs, editor and World-Builder |
+| [#378](https://github.com/jschm42/taleweaver/issues/378) | Scene spawners with opening hours, condition and respawn time |
 
 ## Phase 2: Economy
 

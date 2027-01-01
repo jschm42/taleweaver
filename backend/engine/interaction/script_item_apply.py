@@ -14,6 +14,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
+from backend.engine.rules.npc_pool import RUNTIME_NPC_KEYS
 from backend.engine.scripting.context import ScriptChangeset
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
@@ -25,16 +26,14 @@ logger = logging.getLogger(__name__)
 _NOT_COPIED = {"pk", "id", "created_at", "updated_at"}
 # Session-state keys of the original that describe where it is, not what it is.
 _PLACEMENT_KEYS = {"current_scene_id", "spatial_position", "is_in_inventory", "inventory"}
-# Session-state keys a fresh NPC clone does not inherit: it starts unhurt and undefeated.
-_FRESH_NPC_KEYS = {
+_ROW_FIELDS = (
+    "current_scene_id",
+    "spatial_position",
+    "is_hidden",
+    "is_in_inventory",
+    "inventory",
     "hp",
-    "mana",
-    "stamina",
-    "is_defeated",
-    "is_attackable",
-    "attack_trigger_fired",
-}
-_ROW_FIELDS = ("current_scene_id", "spatial_position", "is_hidden", "is_in_inventory", "inventory")
+)
 
 
 async def _load_entity(db: AsyncSession, session_id: str, entity_id: str) -> WorldEntity | None:
@@ -44,44 +43,68 @@ async def _load_entity(db: AsyncSession, session_id: str, entity_id: str) -> Wor
     return res.scalars().first()
 
 
+def add_clone_states(states: dict[str, Any], clones: list[dict[str, Any]]) -> None:
+    """The session-state entry of every item or NPC a script cloned, in place."""
+    for clone in clones:
+        source = states.get(clone["source_id"]) or {}
+        fresh = bool(clone.get("fresh_npc"))
+        skipped = _PLACEMENT_KEYS | RUNTIME_NPC_KEYS if fresh else _PLACEMENT_KEYS
+        states[clone["new_id"]] = {
+            **{k: v for k, v in source.items() if k not in skipped},
+            "current_scene_id": clone["current_scene_id"],
+            "is_hidden": bool(clone["is_hidden"]),
+            "cloned_from": str(source.get("cloned_from") or clone["source_id"]),
+        }
+
+
+def _clone_row(source: WorldEntity, clone: dict[str, Any]) -> WorldEntity:
+    columns = {
+        c.name: getattr(source, c.name)
+        for c in source.__table__.columns
+        if c.name not in _NOT_COPIED
+    }
+    columns.update(
+        id=clone["new_id"],
+        current_scene_id=clone["current_scene_id"],
+        is_hidden=bool(clone["is_hidden"]),
+        is_in_inventory=False,
+        inventory=[],
+    )
+    if clone.get("fresh_npc"):
+        columns["hp"] = source.max_hp or source.hp
+        metadata = source.metadata_json if isinstance(source.metadata_json, dict) else {}
+        columns["metadata_json"] = {k: v for k, v in metadata.items() if k != "is_defeated"}
+    return WorldEntity(**columns)
+
+
+async def insert_clone_rows(
+    db: AsyncSession, session_id: str, clones: list[dict[str, Any]], states: dict[str, Any]
+) -> None:
+    """Creates the session rows of the clones, where ``states`` has them by now."""
+    for clone in clones:
+        source = await _load_entity(db, session_id, clone["source_id"])
+        if source is None:
+            logger.warning("[Script] Cannot clone '%s': no session entity.", clone["source_id"])
+            states.pop(clone["new_id"], None)
+            continue
+        row = _clone_row(source, clone)
+        entry = states.get(clone["new_id"]) or {}
+        for field in (f for f in _ROW_FIELDS if f in entry):
+            setattr(row, field, entry[field])
+        db.add(row)
+        # A later clone may copy this one.
+        await db.flush()
+
+
 async def insert_cloned_entities(
     db: AsyncSession, state: SessionState, changeset: ScriptChangeset
 ) -> None:
-    """Creates a session entity row for every item or NPC a script cloned."""
+    """Creates a session entity (state entry and row) for every item or NPC a script cloned."""
     if not changeset.cloned_entities:
         return
     states: dict[str, Any] = dict(state.entity_states or {})
-    for clone in changeset.cloned_entities:
-        source = await _load_entity(db, state.session_id, clone["source_id"])
-        if source is None:
-            logger.warning("[Script] Cannot clone '%s': no session entity.", clone["source_id"])
-            continue
-        columns = {
-            c.name: getattr(source, c.name)
-            for c in source.__table__.columns
-            if c.name not in _NOT_COPIED
-        }
-        columns.update(
-            id=clone["new_id"],
-            current_scene_id=clone["current_scene_id"],
-            is_hidden=bool(clone["is_hidden"]),
-            is_in_inventory=False,
-            inventory=[],
-        )
-        skipped = _PLACEMENT_KEYS
-        if clone.get("fresh_npc"):
-            columns["hp"] = source.max_hp or source.hp
-            skipped = _PLACEMENT_KEYS | _FRESH_NPC_KEYS
-        db.add(WorldEntity(**columns))
-        inherited = {k: v for k, v in (states.get(source.id) or {}).items() if k not in skipped}
-        origin_id = str((states.get(source.id) or {}).get("cloned_from") or source.id)
-        states[clone["new_id"]] = {
-            **inherited,
-            "current_scene_id": clone["current_scene_id"],
-            "is_hidden": bool(clone["is_hidden"]),
-            "cloned_from": origin_id,
-        }
-    await db.flush()
+    add_clone_states(states, changeset.cloned_entities)
+    await insert_clone_rows(db, state.session_id, changeset.cloned_entities, states)
     state.entity_states = states
     flag_modified(state, "entity_states")
 

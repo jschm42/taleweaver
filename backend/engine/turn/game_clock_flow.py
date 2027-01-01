@@ -29,6 +29,7 @@ from backend.engine.rules.game_clock import (
 from backend.engine.rules.rule_engine import GameOverError
 from backend.engine.scripting.context import ScriptMessage
 from backend.engine.scripting.runner import SCRIPT_ERROR_PREFIX
+from backend.engine.turn.npc_pool_flow import settle_npc_pool
 from backend.engine.turn.npc_routine_flow import settle_routines
 from backend.engine.turn.respawn_flow import end_or_respawn
 from backend.engine.turn.status_effect_flow import process_due_clock_status_effects
@@ -149,6 +150,8 @@ async def run_due_time_events(
         )
         if not events and len(messages) == round_start:
             break
+    # Returns first, so an NPC that is back joins its daily routine in the same step.
+    await settle_npc_pool(manager)
     await settle_routines(manager)
     return messages
 

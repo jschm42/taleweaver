@@ -43,6 +43,7 @@ from backend.engine.scripting.npc_directions import NPCDirectionManagerMixin, NP
 from backend.engine.scripting.npc_memory_proxy import NPCMemoryManagerMixin, NPCMemoryMixin
 from backend.engine.scripting.npc_persona import NPCPersonaManagerMixin, NPCPersonaMixin
 from backend.engine.scripting.npc_routine_proxy import NPCRoutineManagerMixin, NPCRoutineMixin
+from backend.engine.scripting.npc_spawn import NPCSpawnManagerMixin, NPCSpawnMixin
 from backend.engine.scripting.npc_visibility import NPCVisibilityManagerMixin, NPCVisibilityMixin
 from backend.engine.scripting.npc_vitals import NPCVitalsManagerMixin, NPCVitalsMixin
 from backend.engine.scripting.party_proxy import PartyProxy
@@ -171,6 +172,8 @@ class ScriptChangeset:
     conversation_ops: list[dict[str, Any]] = field(default_factory=list)
     # Ordered npc.routine operations, replayed by npc_routines.apply_routine_ops.
     routine_ops: list[dict[str, Any]] = field(default_factory=list)
+    # Ordered spawn/despawn/respawn operations, replayed by npc_pool.apply_npc_pool_ops.
+    npc_pool_ops: list[dict[str, Any]] = field(default_factory=list)
     # Ordered tw.exits.set_access operations, replayed by exit_access.apply_exit_access_ops.
     exit_access_ops: list[dict[str, Any]] = field(default_factory=list)
     # Ordered tw.scene.set_image_variant operations, replayed by apply_scene_image_ops.
@@ -249,6 +252,7 @@ class ScriptChangeset:
             or self.attitude_ops
             or self.conversation_ops
             or self.routine_ops
+            or self.npc_pool_ops
             or self.exit_access_ops
             or self.scene_image_ops
             or self.travel_ops
@@ -665,6 +669,7 @@ class NPCProxy(
     NPCMemoryMixin,
     NPCAttitudeMixin,
     NPCRoutineMixin,
+    NPCSpawnMixin,
     ItemHolderMixin,
 ):
     """Safe proxy for Non-Player Characters."""
@@ -1274,11 +1279,17 @@ class NPCManagerProxy(
     NPCAttitudeManagerMixin,
     NPCConversationManagerMixin,
     NPCRoutineManagerMixin,
+    NPCSpawnManagerMixin,
     EntityManagerProxy,
 ):
     """``tw.npcs``: entity access plus the NPC persona, directed-speech and vitals shortcuts."""
 
     mover: Optional[ItemMover] = None
+
+    def load_time_records(self, routines: Any, npc_pool: Any, context: Any) -> None:
+        """Daily routines and the NPC pool; both read the clock of ``context``."""
+        self.load_routines(routines, context)
+        self.load_npc_pool(npc_pool, context)
 
 
 class ObjectManagerProxy(
@@ -1929,6 +1940,7 @@ class GameContext:
         attitudes: Optional[dict[str, Any]] = None,
         conversations: Optional[dict[str, Any]] = None,
         routines: Optional[dict[str, Any]] = None,
+        npc_pool: Optional[dict[str, Any]] = None,
         travel: Optional[dict[str, Any]] = None,
         checks: Optional[dict[str, Any]] = None,
         player_message: str = "",
@@ -1971,14 +1983,10 @@ class GameContext:
             current_player_scene_id=current_scene_id,
         )
         self.items = self.objects
-        # NPC memory (entity_states["__npc_memory__"]) for npc.remember / recall / forget.
         self.npcs.load_memories(npc_memory)
-        # NPC attitudes (entity_states["__attitudes__"]) for npc.attitude / change_attitude.
         self.npcs.load_attitudes(attitudes, self.player)
-        # Relations and overheard topics (entity_states["__conversations__"]).
         self.npcs.load_conversations(conversations)
-        # Daily routines (entity_states["__routines__"]) for npc.routine.
-        self.npcs.load_routines(routines, self)
+        self.npcs.load_time_records(routines, npc_pool, self)
         mover = ItemMover(self.changeset, self.player, self.npcs, self.objects, current_scene_id)
         self.player._mover = self.npcs.mover = self.objects.mover = mover
         self.switches = SwitchesProxy(entity_dict, self.changeset, context=self)
