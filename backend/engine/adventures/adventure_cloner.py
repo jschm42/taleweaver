@@ -323,6 +323,7 @@ async def _clone_scenes(db: AsyncSession, old_id: str, new_id: str) -> None:
             ),
             decorative_objects=(deepcopy(s.decorative_objects) if s.decorative_objects else None),
             checks=deepcopy(s.checks) if s.checks else None,
+            spawners=deepcopy(s.spawners) if s.spawners else None,
             on_enter_scene_script=s.on_enter_scene_script,
             on_enter_scene_text=s.on_enter_scene_text,
             on_leave_scene_script=s.on_leave_scene_script,

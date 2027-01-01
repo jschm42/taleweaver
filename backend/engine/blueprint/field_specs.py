@@ -68,6 +68,7 @@ from backend.engine.blueprint.section_converters import (
     section_position,
     travel_duration,
 )
+from backend.engine.blueprint.spawner_converters import scene_spawner
 
 # Stats a d20 roll can use (attack rolls, saves); "ac" is not one of them.
 _ROLL_STATS = ("strength", "dexterity", "intelligence", "wisdom", "charisma")
@@ -286,6 +287,8 @@ _DYNAMIC_COMMON_KEYS: dict[str, FieldSpec] = {
 SCENE_KEYS: dict[str, FieldSpec] = {
     "decor": FieldSpec("decorative_objects", text_list),
     "check": _CHECK,
+    # Copies of a pool NPC that fill the scene on their own, one spawner per line.
+    "spawn": FieldSpec("spawners", scene_spawner, repeat=True),
     # Track of the audio library ([Audio: ID]) that plays in this scene.
     "audio": _ref("audio_track_id"),
     "music": _ref("audio_track_id"),

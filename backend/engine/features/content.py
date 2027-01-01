@@ -46,7 +46,11 @@ def flags_from_models(
         "rule_enforcement_mode": getattr(adventure, "rule_enforcement_mode", None),
     }
     scene_views = [
-        {"is_fast_travel_point": s.is_fast_travel_point, "image_variants": s.image_variants}
+        {
+            "is_fast_travel_point": s.is_fast_travel_point,
+            "image_variants": s.image_variants,
+            "spawners": s.spawners,
+        }
         for s in scenes
     ]
     npc_views = [

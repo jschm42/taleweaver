@@ -66,6 +66,7 @@ _FIX_SCENE_FIELDS = frozenset(
         "is_fast_travel_point",
         "fast_travel_unlock",
         "checks",
+        "spawners",
         *SCENE_SCRIPT_FIELDS,
     }
 )

@@ -174,7 +174,10 @@ FIX_PATCH_FIELD_RULES = """- Allowed `target_type` values: scene, object, npc, e
       full list of {id, attempt, stat, difficulty: easy|medium|hard|very_hard, guard_expression,
       bonuses: [{label, value, if}], secret, outcomes: {critical|success|narrow|failure|fumble:
       stage direction}, retry, on_success_script, on_failure_script}; the
-      player's own words trigger it, `secret` is told after a success only)
+      player's own words trigger it, `secret` is told after a success only),
+      spawners (full list of {id, npc_id, count: 1-10, position, open_hours: [["22:00", "05:00"]],
+      days: ["SAT"], guard_expression, respawn_after: "1d"}; the scene fills with copies of that
+      pool NPC on its own)
     - object (every item type): name, description, is_portable, current_scene_id, is_hidden,
       reveal_rule, spatial_position, on_pickup_script, on_pickup_text, on_drop_script,
       on_drop_text, on_interact_script, on_interact_text, checks (see scene)
@@ -221,7 +224,7 @@ FIX_PATCH_FIELD_RULES = """- Allowed `target_type` values: scene, object, npc, e
       activity, outfit}; daily time windows, the first matching one wins, outside all windows
       the NPC is in its own scene), stay_while_engaged (true: does not leave for its routine
       while the protagonist talks to it), is_template (true: pool NPC, never appears itself, only
-      the copies scripts create with tw.npcs.spawn), checks (see scene; what the player may talk the
+      the copies that a scene's spawners or scripts with tw.npcs.spawn create), checks (see scene; what the player may talk the
       character into), red_lines (list of things the character never does, no roll)
     - exit: label, lock_description, exit_type, locked, code_to_unlock, item_to_unlock,
       rule_to_unlock, unlock_expression, on_open_exit_script, on_open_exit_text,

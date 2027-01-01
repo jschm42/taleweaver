@@ -21,6 +21,8 @@ from typing import Any
 NPC_POOL_STATE_KEY = "__npc_pool__"
 # Scene of despawned NPCs (and destroyed items): no scene has this ID.
 AWAY_SCENE_ID = "__DESTROYED__"
+# Key in a copy's session entry that names the scene spawner it belongs to (rules/spawners.py).
+SPAWNER_MARK = "spawner"
 # Session-state keys of an NPC that describe a past fight. A fresh NPC starts without them.
 RUNTIME_NPC_KEYS = frozenset(
     {
@@ -124,6 +126,7 @@ def clear_past_fight(entity_states: dict[str, Any], npc_id: str, *, as_new: bool
     if isinstance(entry, dict):
         entity_states[npc_id] = {k: v for k, v in entry.items() if k not in RUNTIME_NPC_KEYS}
     if as_new:
+        entity_states.get(npc_id, {}).pop(SPAWNER_MARK, None)
         _forget_npc(entity_states, npc_id)
 
 

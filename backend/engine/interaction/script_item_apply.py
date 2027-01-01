@@ -14,7 +14,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from backend.engine.rules.npc_pool import RUNTIME_NPC_KEYS
+from backend.engine.rules.npc_pool import RUNTIME_NPC_KEYS, SPAWNER_MARK
 from backend.engine.rules.pool_npc import copy_metadata
 from backend.engine.scripting.context import ScriptChangeset
 from backend.models.avatar import Avatar
@@ -26,7 +26,13 @@ logger = logging.getLogger(__name__)
 # Columns a clone never copies: its own key, ID and timestamps.
 _NOT_COPIED = {"pk", "id", "created_at", "updated_at"}
 # Session-state keys of the original that describe where it is, not what it is.
-_PLACEMENT_KEYS = {"current_scene_id", "spatial_position", "is_in_inventory", "inventory"}
+_PLACEMENT_KEYS = {
+    "current_scene_id",
+    "spatial_position",
+    "is_in_inventory",
+    "inventory",
+    SPAWNER_MARK,
+}
 _ROW_FIELDS = (
     "current_scene_id",
     "spatial_position",
@@ -79,8 +85,9 @@ def _clone_row(source: WorldEntity, clone: dict[str, Any]) -> WorldEntity:
 
 async def insert_clone_rows(
     db: AsyncSession, session_id: str, clones: list[dict[str, Any]], states: dict[str, Any]
-) -> None:
+) -> list[WorldEntity]:
     """Creates the session rows of the clones, where ``states`` has them by now."""
+    rows: list[WorldEntity] = []
     for clone in clones:
         source = await _load_entity(db, session_id, clone["source_id"])
         if source is None:
@@ -92,8 +99,10 @@ async def insert_clone_rows(
         for field in (f for f in _ROW_FIELDS if f in entry):
             setattr(row, field, entry[field])
         db.add(row)
+        rows.append(row)
         # A later clone may copy this one.
         await db.flush()
+    return rows
 
 
 async def insert_cloned_entities(

@@ -19,6 +19,7 @@ from backend.engine.characters.roster_items import rename_roster_item
 from backend.engine.media.image_prompt_context import clean_appearance
 from backend.engine.rules.crafting_recipes import KEPT_FIELD, RESULT_FIELD
 from backend.engine.rules.exit_access import rename_access_npc
+from backend.engine.rules.spawners import rename_spawner_npc
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
 
@@ -90,6 +91,8 @@ async def rename_entity(db: AsyncSession, template_id: str, ent: WorldEntity, ra
         world_exit.access = (
             rename_access_npc(world_exit.access, old_id, new_id) or world_exit.access
         )
+    for scene in await template_rows(db, WorldScene, template_id):
+        scene.spawners = rename_spawner_npc(scene.spawners, old_id, new_id) or scene.spawners
     for other in await template_rows(db, WorldEntity, template_id):
         _rename_entity_refs(other, old_id, new_id)
     await _rename_avatar_refs(db, template_id, old_id, new_id)

@@ -1,7 +1,7 @@
 # NPC Pool and Respawn
 
-Status: part 1 (scripts, issue #376) and part 2 (pool NPCs, #377) implemented; part 3 (scene
-spawners, #378) planned.
+Status: implemented. Part 1: scripts (issue #376), part 2: pool NPCs (#377), part 3: scene spawners
+(#378).
 
 An open world needs NPCs that come back: wolves on the road every night, a thief who tries
 again tomorrow, a pack that fills up after it was beaten. Without support an author hides and
@@ -51,9 +51,41 @@ appears itself, only copies of it do. `engine/rules/pool_npc.py` holds the rules
   running session. Characters page: section *NPC pool*; form: toggle *Pool NPC* (Visibility).
 * Blueprint `pool: yes`, World-Builder field `is_template`, patch field `is_template` for the
   assistant and the AI fixes.
-* Validator: `pool_npc_never_spawned` (no script names it), `pool_npc_expected` (a goal needs its
+* Validator: `pool_npc_never_spawned` (no spawner and no script names it), `pool_npc_expected` (a goal needs its
   defeat, an exit its presence, or it should start in the party). A combat group with one pool
   NPC is no finding.
+
+## Scene spawners
+
+`WorldScene.spawners` (JSON, at most 6 per scene, rules in `engine/rules/spawners.py`) keeps a
+place filled without a script:
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Unique in the scene; made from `npc_id` when missing |
+| `npc_id` | Whose copies appear, normally a pool NPC |
+| `count` | Most copies at the same time (1-10, default 1) |
+| `position` | Place within the scene |
+| `open_hours`, `days` | When they are there, same form as [exit opening hours](exit_opening_hours.md); missing = always |
+| `guard_expression` | Python condition; while it is False, the copies are gone |
+| `respawn_after` | Time from a defeat until the copy is replaced (`"8h"`, `"1d"`, `"2u"`); missing = never |
+
+* `engine/turn/spawner_flow.py` runs inside the two passes of the pool flow. Before the narration
+  it looks at the player's scene: on arrival the scene is simply populated, while the player stays
+  copies come and go with a one-time reminder. With the time events it brings all other scenes
+  up to date.
+* A copy carries `entity_states[<copy>]["spawner"]` = `<scene>:<spawner id>`. It fills its place
+  while it lives (also elsewhere), and while it is down until `respawn_after` has passed. A copy
+  that is despawned by a script counts like a defeated one.
+* When hours or guard end, living copies leave; the defeated stay. The next time the copies are
+  new characters with full HP (the rows are reused). The active companion is never sent away.
+* Without a clock that has a time of day, hours never close a spawner (warning
+  `spawner_hours_without_clock`). Worlds that count units (hourglasses) use the guard for the time
+  of day; `respawn_after` works in every time system.
+* Feature module `npc_spawners`. Blueprint key `spawn:` on `[Scene]`, World-Builder field
+  `spawners`, patch field `spawners`. Editor: scene page, *Advanced*, *Spawners*.
+* Validator: `spawner_unknown_npc`, `spawner_invalid_guard`, `spawner_invalid_respawn` (errors),
+  `spawner_regular_npc`, `spawner_hours_without_clock`, `spawner_days_without_date` (warnings).
 
 ## Flow
 

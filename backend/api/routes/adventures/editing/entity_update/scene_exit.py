@@ -22,6 +22,7 @@ from backend.engine.audio.audio_library import track_id_or_none
 from backend.engine.checks.authored import normalize_checks
 from backend.engine.rules.exit_access import normalize_access
 from backend.engine.rules.fast_travel import normalize_unlock_mode
+from backend.engine.rules.spawners import normalize_spawners
 from backend.engine.rules.travel_time import normalize_travel_label, normalize_travel_minutes
 from backend.engine.world.dynamic_scene_schemas import (
     build_dynamic_placeholder_scene_id,
@@ -33,6 +34,7 @@ from backend.engine.world.scene_fields import (
     SCENE_RESPAWN_FIELDS,
     SCENE_SCRIPT_FIELDS,
     SCENE_SECTION_FIELDS,
+    SCENE_SPAWNER_FIELDS,
     SCENE_TRAVEL_FIELDS,
 )
 from backend.models.adventure_template import AdventureTemplate
@@ -135,6 +137,7 @@ def _sync_scene_manifest(adv: AdventureTemplate, scene: WorldScene) -> None:
         *SCENE_SECTION_FIELDS,
         *SCENE_TRAVEL_FIELDS,
         *SCENE_CHECK_FIELDS,
+        *SCENE_SPAWNER_FIELDS,
     )
     entry.update({f: getattr(scene, f) for f in fields})
     entry["dynamic_zone"] = scene.dynamic_zone
@@ -181,7 +184,7 @@ async def update_scene(
 def _update_scene_places(
     scene: WorldScene, adv: AdventureTemplate, payload: EntityUpdateRequest
 ) -> None:
-    """Revival point, region, fast travel point and dice checks of a scene."""
+    """Revival point, region, fast travel point, dice checks and spawners of a scene."""
     if given(payload, "is_respawn_point"):
         scene.is_respawn_point = payload.is_respawn_point is True
     # Every scene keeps a region: an empty value leaves the current one.
@@ -193,6 +196,8 @@ def _update_scene_places(
         scene.fast_travel_unlock = normalize_unlock_mode(payload.fast_travel_unlock)
     if given(payload, "checks"):
         scene.checks = normalize_checks(payload.checks)
+    if given(payload, "spawners"):
+        scene.spawners = normalize_spawners(payload.spawners)
 
 
 def _update_exit_lock(world_exit: WorldExit, payload: EntityUpdateRequest) -> None:
