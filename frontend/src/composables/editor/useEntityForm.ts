@@ -6,6 +6,7 @@
 import { conversationFormDefaults } from '@/components/editor/entity/npcConversationTypes'
 import { checkFormFields } from '@/components/editor/checks/checkTypes'
 import { routineFormDefaults } from '@/components/editor/entity/npcRoutineTypes'
+import { poolNpcFields } from '@/components/editor/entity/poolNpc'
 import { computed, nextTick, ref, watch } from 'vue'
 import {
   EDITOR_ID_PREFIXES,
@@ -229,6 +230,7 @@ const localForm = ref<LocalEntityForm>({
   attitude: '',
   ...conversationFormDefaults(),
   ...routineFormDefaults(),
+  ...poolNpcFields(),
   ...checkFormFields(),
   on_interact_script: '',
   on_interact_text: '',
@@ -492,6 +494,7 @@ watch(() => props.initialForm, (newVal) => {
     attitude: '',
     ...conversationFormDefaults(),
     ...routineFormDefaults(),
+    ...poolNpcFields(),
     ...checkFormFields(),
     on_interact_script: '',
     on_interact_text: '',
@@ -540,6 +543,7 @@ watch(() => props.show, (newVal) => {
       attitude: '',
       ...conversationFormDefaults(),
       ...routineFormDefaults(),
+      ...poolNpcFields(),
       ...checkFormFields(),
       on_interact_script: '',
       on_interact_text: '',
@@ -744,6 +748,7 @@ function handleSave() {
     conversation_topics: localForm.value.conversation_topics,
     routine: localForm.value.routine,
     stay_while_engaged: localForm.value.stay_while_engaged,
+    is_template: localForm.value.is_template === true,
     checks: localForm.value.checks,
     red_lines_text: localForm.value.red_lines_text,
     on_interact_script: localForm.value.on_interact_script,

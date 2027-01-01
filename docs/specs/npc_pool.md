@@ -1,6 +1,6 @@
 # NPC Pool and Respawn
 
-Status: part 1 (scripts, issue #376) implemented; part 2 (pool NPCs, #377) and part 3 (scene
+Status: part 1 (scripts, issue #376) and part 2 (pool NPCs, #377) implemented; part 3 (scene
 spawners, #378) planned.
 
 An open world needs NPCs that come back: wolves on the road every night, a thief who tries
@@ -34,6 +34,26 @@ Scripting API: [scripting_engine.md](../scripting_engine.md#twnpcs).
 * `scene`: the last narrated scene, to tell an arrival from staying.
 
 A despawned NPC is in the scene `__DESTROYED__`, like a destroyed item, and hidden.
+
+## Pool NPCs
+
+An NPC with `metadata_json.is_template` (only `true` is stored) is a **pool NPC**: it never
+appears itself, only copies of it do. `engine/rules/pool_npc.py` holds the rules:
+
+* A new session (and a region built later) gets its row in the scene `__DESTROYED__`, hidden
+  (`session_placement` in `session_cloning.clone_entity`). So it is no target, needs no special
+  case in the prompts, and is there as the source of copies.
+* `tw.npcs.spawn` and `clone` drop the flag from the copy. `clone` without a scene puts the copy
+  into the protagonist's scene, because the pool NPC has none. `respawn` refuses a pool NPC.
+* It gets no routine place, no start attitude and no place in the party. Its copies follow the
+  routine and have the attitude of the template.
+* In the editor it keeps a scene: that is where it belongs, and with which region it reaches a
+  running session. Characters page: section *NPC pool*; form: toggle *Pool NPC* (Visibility).
+* Blueprint `pool: yes`, World-Builder field `is_template`, patch field `is_template` for the
+  assistant and the AI fixes.
+* Validator: `pool_npc_never_spawned` (no script names it), `pool_npc_expected` (a goal needs its
+  defeat, an exit its presence, or it should start in the party). A combat group with one pool
+  NPC is no finding.
 
 ## Flow
 

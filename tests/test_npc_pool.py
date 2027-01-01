@@ -1,19 +1,26 @@
 """Tests for spawning, despawning and respawning NPCs (tw.npcs.spawn & co., docs/specs/npc_pool.md)."""
 
+from copy import deepcopy
+
 import pytest
 from sqlalchemy import select
 
 from backend.core.auth import create_access_token
+from backend.core.world_validator import validate_adventure
+from backend.engine.blueprint import analyze_blueprint
+from backend.engine.manifest_apply.npcs import npc_metadata
 from backend.engine.rules.npc_pool import (
     AWAY_SCENE_ID,
     NPC_POOL_STATE_KEY,
     apply_npc_pool_ops,
     read_npc_pool,
 )
+from backend.engine.rules.pool_npc import is_pool_npc, store_pool_flag
 from backend.engine.scripting.context import GameContext
 from backend.engine.scripting.runner import ScriptRunner
 from backend.engine.turn.npc_pool_flow import prepare_npc_pool, settle_npc_pool
 from backend.engine.turn.turn_manager import GameTurnManager
+from backend.engine.world.world_schemas import WorldNPCSchema
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
@@ -278,8 +285,10 @@ async def test_copy_of_a_defeated_npc_is_ready_to_fight(setup_test_db):
 
 
 @pytest.mark.asyncio
-async def test_init_script_can_populate_the_world(client, setup_test_db):
+@pytest.mark.parametrize(("is_pool", "original_scene"), [(False, "INN"), (True, AWAY_SCENE_ID)])
+async def test_init_script_can_populate_the_world(client, setup_test_db, is_pool, original_scene):
     # Arrange
+    metadata = {"is_template": is_pool, "companion": {"starts_in_party": True}} if is_pool else {}
     async with TestSessionLocal() as db:
         user = User(username="pooler", hashed_password="x", role="admin")
         db.add(user)
@@ -297,7 +306,7 @@ async def test_init_script_can_populate_the_world(client, setup_test_db):
             )
         db.add(WorldEntity(id="WOLF", template_id=template.id, entity_type="NPC", name="Wolf",
                            description="A wolf.", current_scene_id="INN", hp=20, max_hp=20,
-                           is_hidden=True))  # fmt: skip
+                           is_hidden=not is_pool, metadata_json=metadata))  # fmt: skip
         db.add(Avatar(user_id=user.id, template_id=template.id, name="Hero", inventory=[]))
         await db.commit()
         template_id = template.id
@@ -314,8 +323,70 @@ async def test_init_script_can_populate_the_world(client, setup_test_db):
         rows = {row.id: row for row in (await db.execute(query)).scalars().all()}
         state = (await db.execute(select(SessionState))).scalar_one()
     assert sorted(rows) == ["WOLF", "WOLF_1", "WOLF_2"]
-    copy = rows["WOLF_2"]
+    original, copy = rows["WOLF"], rows["WOLF_2"]
+    assert (original.current_scene_id, original.is_hidden) == (original_scene, True)
+    assert not is_pool_npc(copy.metadata_json)
+    assert "WOLF" not in (state.entity_states.get("__party__") or {}).get("recruited", [])
     assert (copy.current_scene_id, copy.spatial_position, copy.is_hidden) == (
         "ROAD", "the ditch", False,
     )  # fmt: skip
     assert "__init_clones__" not in state.entity_states
+
+
+# --- Pool NPCs (is_template) ---------------------------------------------------------------
+
+POOL_WOLF = _wolf(metadata_json={"is_template": True, "combat_group": "PACK"}, is_hidden=True,
+                  current_scene_id=AWAY_SCENE_ID)  # fmt: skip
+
+
+@pytest.mark.parametrize("call", ["spawn('WOLF')", "clone('WOLF')"])
+def test_copy_of_a_pool_npc_is_a_character_of_its_own(call):
+    context = _run(f"npc = tw.npcs.{call}\ntw.vars.set('r', npc.id)", {"WOLF": deepcopy(POOL_WOLF)})
+
+    # Assert: visible, with the player, and no template any more
+    copy = context.npcs._entities[_result(context)]
+    assert (copy["current_scene_id"], copy["is_hidden"]) == ("ROAD", False)
+    assert copy["metadata_json"] == {"combat_group": "PACK"}
+
+
+def test_pool_npc_itself_cannot_be_respawned():
+    context = _run("tw.vars.set('r', tw.npcs.respawn('WOLF'))", {"WOLF": deepcopy(POOL_WOLF)})
+
+    assert _result(context) is False
+    assert not context.changeset.npc_pool_ops
+
+
+def test_pool_flag_survives_blueprint_manifest_and_editor():
+    # Blueprint -> manifest -> stored metadata -> editor save
+    blueprint, _ = analyze_blueprint(
+        "[Scene: ROAD] Road\nDark.\n[NPC: WOLF] Wolf\nin: ROAD\npool: yes\n"
+    )
+    npc = next(b for b in blueprint.blocks if b.kind == "npc")
+    assert npc.fields["is_template"].value is True
+    assert npc_metadata({"id": "WOLF", "is_template": True})["is_template"] is True
+    assert "is_template" not in npc_metadata({"id": "WOLF", "is_template": False})
+    assert "is_template" in WorldNPCSchema.model_fields
+
+    metadata = {"is_template": True, "goal": "x"}
+    store_pool_flag(metadata, None)
+    assert metadata["is_template"] is True
+    store_pool_flag(metadata, False)
+    assert metadata == {"goal": "x"}
+
+
+def _codes(**payload) -> list[str]:
+    data = {"adventure": {}, "scenes": [{"id": "ROAD"}], "npcs": [{**POOL_WOLF, "npc_type": "ANIMAL",
+            "current_scene_id": "ROAD"}], **payload}  # fmt: skip
+    return [f.code for f in validate_adventure(data)]
+
+
+def test_validator_finds_unused_and_expected_pool_npcs():
+    spawning = [{"id": "s", "trigger": "on_enter_scene", "code": "tw.npcs.spawn('WOLF')"}]
+
+    assert "pool_npc_never_spawned" in _codes()
+    clean = _codes(scripts=spawning)
+    assert not {"pool_npc_never_spawned", "pool_npc_expected", "combat_group_single_member"} & set(
+        clean
+    )
+    hunt = [{"id": "HUNT", "required_defeated_npc_id": "WOLF"}]
+    assert "pool_npc_expected" in _codes(quests=hunt, scripts=spawning)

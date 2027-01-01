@@ -220,7 +220,8 @@ FIX_PATCH_FIELD_RULES = """- Allowed `target_type` values: scene, object, npc, e
       routine (full list of {from: "08:00", to: "18:00", scene_id, days: ["MON", ...], position,
       activity, outfit}; daily time windows, the first matching one wins, outside all windows
       the NPC is in its own scene), stay_while_engaged (true: does not leave for its routine
-      while the protagonist talks to it), checks (see scene; what the player may talk the
+      while the protagonist talks to it), is_template (true: pool NPC, never appears itself, only
+      the copies scripts create with tw.npcs.spawn), checks (see scene; what the player may talk the
       character into), red_lines (list of things the character never does, no roll)
     - exit: label, lock_description, exit_type, locked, code_to_unlock, item_to_unlock,
       rule_to_unlock, unlock_expression, on_open_exit_script, on_open_exit_text,

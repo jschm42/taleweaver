@@ -274,6 +274,24 @@ Characters out of sight change place silently. In the player's scene they come i
 
 Routines need the clock: without it they do nothing (warning `routine_without_clock`). A generated adventure with routines gets the clock switched on; the start time and date are set in the World-Editor. In the World-Editor the routine is on the character's **Movement** tab. Scripts use `tw.npcs.get('MARA').routine` (see [scripting_engine.md](scripting_engine.md#twnpcs)); details: [npc_routines.md](specs/npc_routines.md).
 
+#### Pool NPCs
+
+```text
+[NPC: WOLF] Grey Wolf
+in: RIVER_ROAD
+type: ANIMAL
+pool: yes
+
+[Script: WOLVES_AT_NIGHT] Wolves come out at night
+trigger: on_enter_scene
+target: RIVER_ROAD
+code: tw.npcs.spawn('WOLF', limit=3, cooldown='8h')
+```
+
+`pool: yes` makes the character a template: it never appears itself, only the copies that scripts put into scenes with `tw.npcs.spawn` (or `clone`). Use it for everyone who comes in numbers or comes back: wolves, guards, bandits, passers-by. Describe one nameless specimen. `in` only says where it belongs.
+
+A pool NPC that no script names never shows up (warning `pool_npc_never_spawned`). Goals that need its defeat, exits that need its presence and `in_party` wait for a single character and do not work with one (warning `pool_npc_expected`). In the World-Editor the toggle **Pool NPC** is in the character's visibility settings, and the Characters page lists them under **NPC pool**. Spawning, limits and cooldowns: [scripting_engine.md](scripting_engine.md#twnpcs), details: [npc_pool.md](specs/npc_pool.md).
+
 #### Hidden entities and `reveal`
 
 `hidden: yes` makes an NPC or item start invisible.

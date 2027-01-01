@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Optional
 
+from backend.engine.rules.pool_npc import copy_metadata, is_pool_npc
 from backend.engine.scripting.item_transfer import inventory_entry, ref_id
 
 if TYPE_CHECKING:
@@ -306,7 +307,8 @@ class ItemMover:
         """Creates a fresh copy of an NPC (full HP, not defeated, empty inventory).
 
         The copy stands in the original's scene (``"current"``: the protagonist's scene) and
-        keeps its combat profile, group and scripts. Shares the per-script clone limit.
+        keeps its combat profile, group and scripts. A pool NPC has no scene of its own: its
+        copy is visible and stands with the protagonist. Shares the per-script clone limit.
         """
         source = self._find_id(self._npcs._entities, npc_id)
         if source is None or len(self._changeset.cloned_entities) >= MAX_CLONES_PER_SCRIPT:
@@ -317,8 +319,10 @@ class ItemMover:
         target = str(scene_id or "").strip()
         if target.lower() in _HERE_TARGETS - {""}:
             target = self._player_scene()
-        placement = target or str(data.get("current_scene_id") or "") or self._player_scene()
-        is_hidden = bool(data.get("is_hidden")) if hidden is None else bool(hidden)
+        is_pool = is_pool_npc(data.get("metadata_json"))
+        own_scene = "" if is_pool else str(data.get("current_scene_id") or "")
+        placement = target or own_scene or self._player_scene()
+        is_hidden = bool(data.get("is_hidden")) and not is_pool if hidden is None else bool(hidden)
         max_hp = data.get("max_hp") or data.get("hp") or 0
         self._npcs._entities[new_id] = {
             **data,
@@ -329,6 +333,7 @@ class ItemMover:
             "is_hidden": is_hidden,
             "hp": max_hp,
             "is_defeated": False,
+            "metadata_json": copy_metadata(data.get("metadata_json")),
         }
         self._changeset.cloned_entities.append(
             {

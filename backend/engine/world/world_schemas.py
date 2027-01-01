@@ -596,6 +596,14 @@ class WorldNPCSchema(WorldBaseSchema):
         None,
         description="True keeps an NPC with a routine from leaving while the protagonist talks to it.",
     )
+    is_template: Optional[bool] = Field(
+        None,
+        description=(
+            "True for a pool NPC: it never appears itself, only the copies scripts put into scenes "
+            "with tw.npcs.spawn (wolves at night, guards, bandits). Null for every NPC who is a "
+            "single character."
+        ),
+    )
     assist_mode: Optional[Literal["GROUP", "ANYONE", "NEVER"]] = Field(
         None,
         description=(

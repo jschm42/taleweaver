@@ -6,6 +6,7 @@ import type { TileSize } from '@/composables/editor/useListState'
 import { getItemIcon } from '@/utils/game_icons'
 import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiMenu, { type MenuItem } from '@/components/ui/UiMenu.vue'
+import { isPoolNpc } from '@/components/editor/entity/poolNpc'
 import { isCompanion, startsInParty } from './characterList'
 
 const props = defineProps<{
@@ -66,7 +67,8 @@ const tagClass = computed(() => TAG_CLASS[props.size])
           :class="[tagClass, 'px-1.5 py-0.5 rounded-full font-black tracking-wide border border-sky-400/60 bg-sky-500/30 text-sky-100 pointer-events-auto']"
           :title="startsInParty(npc) ? 'Companion, in the party from the start' : 'Companion: can join the protagonist\'s party'"
         >{{ startsInParty(npc) ? 'IN PARTY' : 'COMPANION' }}</div>
-        <div v-if="npc.is_hidden" :class="[tagClass, 'px-1.5 py-0.5 rounded-full font-black tracking-wide border border-violet-500/50 bg-violet-500/30 text-violet-200 pointer-events-auto']">HIDDEN</div>
+        <div v-if="isPoolNpc(npc)" :class="[tagClass, 'px-1.5 py-0.5 rounded-full font-black tracking-wide border border-amber-500/50 bg-amber-500/30 text-amber-100 pointer-events-auto']" title="Only copies of this NPC appear">POOL</div>
+        <div v-else-if="npc.is_hidden" :class="[tagClass, 'px-1.5 py-0.5 rounded-full font-black tracking-wide border border-violet-500/50 bg-violet-500/30 text-violet-200 pointer-events-auto']">HIDDEN</div>
         <div
           v-if="hasScript"
           class="p-0.5 rounded-full border border-purple-500/50 bg-purple-950/80 text-purple-300 shadow-md flex items-center justify-center backdrop-blur-sm pointer-events-auto shrink-0"

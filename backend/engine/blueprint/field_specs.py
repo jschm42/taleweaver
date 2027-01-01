@@ -411,6 +411,8 @@ NPC_KEYS: dict[str, FieldSpec] = {
     # Daily routine: one time window per line, the first matching one wins.
     "routine": FieldSpec("routine", routine_window, repeat=True),
     "stay_while_engaged": FieldSpec("stay_while_engaged", boolean),
+    # Pool NPC: only copies of it appear (tw.npcs.spawn).
+    "pool": FieldSpec("is_template", boolean),
     # Companion (sidekick): any of these keys makes the NPC a companion.
     "companion": FieldSpec("companion.recruitable", boolean),
     "in_party": FieldSpec("companion.starts_in_party", boolean),

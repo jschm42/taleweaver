@@ -20,11 +20,20 @@ const legacyRule = computed(() => {
 <template>
   <UiSection v-if="ef.type === 'npc'" title="Visibility" class="border-t border-wb-line pt-6">
     <UiToggle
+      v-model="ef.localForm.is_template"
+      label="Pool NPC"
+      description="Never appears itself. Scripts put fresh copies of it into scenes: tw.npcs.spawn."
+    />
+    <UiNotice v-if="ef.localForm.is_template" tone="info">
+      Write it as one nameless specimen of many. Its scene only says where it belongs, and every copy starts with full HP.
+    </UiNotice>
+    <UiToggle
+      v-else
       v-model="ef.localForm.is_hidden"
       label="Start hidden"
       description="Appears only when its reveal guard holds or a script reveals it."
     />
-    <template v-if="ef.localForm.is_hidden">
+    <template v-if="ef.localForm.is_hidden && !ef.localForm.is_template">
       <UiField label="Hiding place" hint="Used by the narrator when describing the scene.">
         <UiInput v-model="ef.localForm.spatial_position" maxlength="255" placeholder="e.g. hiding in the cellar behind the wine barrels" />
       </UiField>

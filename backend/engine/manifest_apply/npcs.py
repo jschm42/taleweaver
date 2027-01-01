@@ -43,6 +43,7 @@ from backend.engine.rules.npc_routines import (
     STAY_KEY,
     normalize_routine_metadata,
 )
+from backend.engine.rules.pool_npc import POOL_NPC_KEY, normalize_pool_metadata
 from backend.models.world_entity import WorldEntity
 
 # NPC settings that may appear at the top level (generated manifests) or inside
@@ -78,6 +79,7 @@ _METADATA_FIELDS = (
     TOPICS_KEY,
     ROUTINE_KEY,
     STAY_KEY,
+    POOL_NPC_KEY,
 )
 _METADATA_DEFAULTS: dict[str, Any] = {"special_actions": [], "attack_mode": "PASSIVE"}
 
@@ -117,6 +119,7 @@ def npc_metadata(npc: dict[str, Any]) -> dict[str, Any]:
     metadata["red_lines"] = normalize_red_lines(npc.get("red_lines") or stored.get("red_lines"))
     normalize_conversation_metadata(metadata)
     normalize_routine_metadata(metadata)
+    normalize_pool_metadata(metadata)
     return metadata
 
 

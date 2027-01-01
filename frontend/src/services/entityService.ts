@@ -160,6 +160,8 @@ export interface EntityEditData {
   conversation_topics?: ConversationTopic[]
   routine?: RoutineWindow[]
   stay_while_engaged?: boolean
+  /** Pool NPC: never appears itself, only its copies. */
+  is_template?: boolean
   on_interact_script?: string | null
   on_interact_text?: string | null
 }

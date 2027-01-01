@@ -37,6 +37,7 @@ from backend.engine.rules.npc_routines import (
     routine_record,
     stays_while_engaged,
 )
+from backend.engine.rules.pool_npc import in_play
 from backend.engine.scripting.dialog import pending_dialog
 from backend.engine.time.day_clock import DayMoment
 from backend.engine.turn.turn_context_helpers import find_active_sequence
@@ -130,7 +131,8 @@ def seed_routines(
     state: Any, adventure: Any, template_entities: Iterable[Any], scene_ids: Iterable[str]
 ) -> None:
     """Places the NPCs for the start time; one the init script moved stays until its next change."""
-    rows = [e for e in template_entities if e.entity_type == "NPC" and routine_of(e.metadata_json)]
+    npcs = [e for e in in_play(template_entities) if e.entity_type == "NPC"]
+    rows = [npc for npc in npcs if routine_of(npc.metadata_json)]
     moment = session_moment(state, adventure)
     if not rows or moment is None or not are_routines_enabled(adventure):
         return
