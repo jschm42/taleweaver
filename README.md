@@ -67,6 +67,19 @@ Open `http://127.0.0.1:8000`, add your AI provider under **Administration → AP
 
 Click a clip to enlarge it. More pictures are in the [screenshot gallery](docs/gallery.md).
 
+## 📱 Play on your phone
+
+<table>
+  <tr>
+    <td width="240"><a href="https://youtube.com/shorts/1GyRWkDjYOU"><img src="docs/screenshots/mobile-trailer.jpg" alt="Watch the mobile trailer on YouTube: a hand holds a phone with a card fight, titled A quiet story. On your phone." width="220" /></a></td>
+    <td valign="middle">
+      <p>TaleWeaver runs on your computer, and you play in your phone's browser: story, map, inventory and fights all fit the small screen.</p>
+      <p>With the <a href="docs/docker.md">Docker setup</a>, open <code>https://&lt;your computer's address&gt;:5173</code> on a phone in the same network. The browser warns about the self-signed certificate; the guide shows how to <a href="docs/docker.md#installing-taleweaver-as-an-app">set up a trusted one and install TaleWeaver as an app</a>.</p>
+      <p>▶ <a href="https://youtube.com/shorts/1GyRWkDjYOU">Watch "A quiet detective story. On your phone." on YouTube</a><br /><sub>AI-generated voices, images and music. The adventure shown is still in development.</sub></p>
+    </td>
+  </tr>
+</table>
+
 ## ✨ Features
 
 <table>
