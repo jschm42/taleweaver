@@ -59,7 +59,7 @@ function costLabel(ability: HeroAbility): string {
 
 <template>
   <article class="tw-hero-detail" :aria-label="`${props.hero.name}: details`">
-    <figure class="tw-hero-detail-portrait">
+    <figure class="tw-hero-detail-portrait" :class="{ 'is-empty': !portraitUrl }">
       <img v-if="portraitUrl" :src="portraitUrl" alt="" class="w-full h-full object-cover object-top" @error="broken = true" />
       <div v-else class="w-full h-full flex items-center justify-center">
         <img src="@/assets/svg/upper-body-bust-silhouette.svg" alt="" class="tw-dialog-silhouette w-2/3 h-2/3 object-contain" />

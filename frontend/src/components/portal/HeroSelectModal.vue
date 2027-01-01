@@ -13,6 +13,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, X } from 'lucide-vue-next'
 import type { HeroCard, HeroChoices, HeroPreset } from '@/types/heroes'
+import { useTouchInput } from '@/composables/useViewport'
 import { resolveAccent, resolveSkin, type AdventureUiTheme } from '@/skins/skinRegistry'
 import HeroCreateStep from './HeroCreateStep.vue'
 import HeroDetailView from './HeroDetailView.vue'
@@ -55,6 +56,8 @@ const TITLES: Record<Step, string> = {
 }
 
 const dialogRef = ref<HTMLElement | null>(null)
+const isTouch = useTouchInput()
+const scrollRef = ref<HTMLElement | null>(null)
 const createRef = ref<InstanceType<typeof HeroCreateStep> | null>(null)
 const selectedId = ref('')
 const redrawPortrait = ref(false)
@@ -114,7 +117,8 @@ async function goTo(next: Step): Promise<void> {
   const preferred = list.find((hero) => hero.id === props.choices?.default_hero_id)
   selectedId.value = (preferred ?? list[0])?.id ?? ''
   await nextTick()
-  focusSelected()
+  scrollRef.value?.scrollTo({ top: 0 })
+  focusSelected(true)
 }
 
 function pickSource(kind: HeroSourceKind): void {
@@ -123,9 +127,11 @@ function pickSource(kind: HeroSourceKind): void {
 }
 
 /** Selects the hero and shows everything about it; Play stays available. */
-function openDetails(heroId: string): void {
+async function openDetails(heroId: string): Promise<void> {
   selectedId.value = heroId
   showDetails.value = true
+  await nextTick()
+  scrollRef.value?.scrollTo({ top: 0 })
 }
 
 async function closeDetails(): Promise<void> {
@@ -147,9 +153,11 @@ watch(
   { immediate: true },
 )
 
-function focusSelected(): void {
+function focusSelected(preventScroll = false): void {
+  // On touch devices the focus would open the keyboard over the form nobody has read yet.
+  if (step.value === 'create' && isTouch.value) return
   const target = step.value === 'create' ? '#hero-create-prompt' : '.tw-hero-pick.is-selected'
-  dialogRef.value?.querySelector<HTMLElement>(target)?.focus()
+  dialogRef.value?.querySelector<HTMLElement>(target)?.focus({ preventScroll })
 }
 
 function onConfirm(): void {
@@ -164,7 +172,7 @@ function moveSelection(step: number): void {
   if (!list.length) return
   const index = list.findIndex((hero) => hero.id === selectedId.value)
   selectedId.value = list[(index + step + list.length) % list.length].id
-  void nextTick(focusSelected)
+  void nextTick(() => focusSelected())
 }
 
 function trapFocus(event: KeyboardEvent): void {
@@ -247,10 +255,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                 </button>
                 <span>{{ showDetails && selected ? selected.name : playable || step !== 'adventure' ? TITLES[step] : 'No playable character' }}</span>
               </h3>
-              <p v-if="showDetails" class="tw-muted text-sm mt-1">Everything this hero brings into the adventure.</p>
+              <p v-if="showDetails" class="tw-muted tw-hero-pick-hint text-sm mt-1">Everything this hero brings into the adventure.</p>
               <p v-else-if="!playable && step !== 'library' && step !== 'create'" class="tw-hero-pick-alert text-sm mt-2" role="alert">{{ props.choices.no_characters_message }}</p>
-              <p v-else-if="step === 'adventure'" class="tw-muted text-sm mt-1">Every hero brings their own equipment and skills.</p>
-              <p v-else-if="step === 'library'" class="tw-muted text-sm mt-1">Your own characters, fitted to this adventure's limits.</p>
+              <p v-else-if="step === 'adventure'" class="tw-muted tw-hero-pick-hint text-sm mt-1">Every hero brings their own equipment and skills.</p>
+              <p v-else-if="step === 'library'" class="tw-muted tw-hero-pick-hint text-sm mt-1">Your own characters, fitted to this adventure's limits.</p>
             </div>
             <button type="button" class="tw-dialog-icon-button p-2 shrink-0" aria-label="Close" @click="emit('close')">
               <X class="w-5 h-5" />
@@ -260,13 +268,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <div class="tw-hero-pick-body flex-1 min-h-0 flex flex-col md:flex-row">
             <HeroSourceNav
               v-if="showSourceNav"
+              :class="{ 'is-detail': showDetails }"
               :kinds="sourceKinds"
               :active="step"
               :prepared="prepared"
               :own="own"
               @pick="pickSource"
             />
-            <div class="tw-dialog-scroll flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
+            <div ref="scrollRef" class="tw-dialog-scroll flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
               <HeroCreateStep
                 v-if="step === 'create' && templateId"
                 ref="createRef"
@@ -306,11 +315,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
               <input v-model="redrawPortrait" type="checkbox" class="tw-hero-pick-checkbox" />
               <span>Redraw portrait in this adventure's style</span>
             </label>
-            <div class="flex gap-3 justify-end shrink-0">
-              <button type="button" class="tw-dialog-button tw-dialog-button--ghost" :disabled="props.isStarting" @click="emit('close')">
+            <div class="flex gap-3 justify-end shrink-0 max-sm:w-full">
+              <button type="button" class="tw-dialog-button tw-dialog-button--ghost max-sm:!hidden" :disabled="props.isStarting" @click="emit('close')">
                 Cancel
               </button>
-              <button type="button" class="tw-dialog-button" :disabled="!canConfirm" @click="onConfirm">
+              <button type="button" class="tw-dialog-button max-sm:w-full max-sm:justify-center max-sm:min-h-11" :disabled="!canConfirm" @click="onConfirm">
                 <span v-if="props.isStarting" class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
                 <span>{{ confirmLabel }}</span>
                 <ArrowRight v-if="!props.isStarting" class="w-4 h-4" />
