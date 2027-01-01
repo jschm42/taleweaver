@@ -2,8 +2,9 @@
 
 A narrated turn makes two large LLM calls. Pass 1 works out what the player actually did. Pass 2
 writes it. Pass 1 exists only because free text has to be understood: `/open Chest` already says
-exactly what happens, and it used to be rewritten into the sentence "Open Chest. If this reveals any
-contents, ..." and sent through Pass 1 to be understood a second time.
+exactly what happens, yet it is still rewritten into the sentence "Open Chest. If this reveals any
+contents, ..." and sent through Pass 1 to be understood a second time. Removing that call is planned,
+not shipped; this guide marks what works today and what does not yet.
 
 This guide collects the per-turn cost in one place, and the levers that are already in the code.
 The source documents are `docs/specs/input_modes.md`, `docs/model-selection.md`,
@@ -34,33 +35,37 @@ Shipped in phases 0 and 1:
 - `/take`, `/drop`, `/equip`, `/unequip`, `/consume`, `/craft`, `/switch`, `/container_*`, `/save`
   and `/roll` never needed the interpreter. `/take` may still trigger a reaction, but the
   interpretation call is gone.
-- Arrivals and the prologue no longer run it. Nothing was asked, so nothing has to be understood.
-- `/inspect` and `/search` pass their target straight to the visibility guard, without an LLM call.
-  Only if undiscovered candidates remain does the short reveal check run.
+- The prologue no longer runs it, and arrivals only while the story's progress needs the Game
+  Master's judgement (open soft rules, or a chapter or win condition without a deterministic guard).
+- `/inspect` skips it unless the active chapter has open soft rules or the scene still hides
+  something to discover.
+- `/inspect` and `/search` pass their target straight to the visibility guard, without an LLM call to
+  find it. `/search` itself still runs Pass 1.
 - `/greet` pays for Pass 1 only while the active chapter has open soft rules.
 - Every turn reports `llm_usage` in the `final` event: calls, input and output tokens, cached tokens,
   and whether the turn was interpreted, split into interpreter, narration and other. The point of
   this field is that you can check the claim above per message instead of trusting it.
 
-Everything else still pays for Pass 1 today, including `/open`, `/read`, `/look`, `/listen`, `/rest`,
+Everything else still pays for Pass 1 today, including `/open`, `/read`, `/search`, `/look`, `/listen`, `/rest`,
 `/push`, `/pull`, `/use`, `/combine`, `/say` and `/talent`. The resolver that removes those calls is
-phase 2. `/rest` with a duration already skips it like an arrival does. Phases 2 to 4 are a concept, not shipped, and phases 2 and 3 are meant to land together so
-that commands cannot change behaviour without a way back.
+phase 2. `/rest` with a duration already skips it like an arrival does. Phases 2 to 4 are a concept,
+not shipped, and phases 2 and 3 are meant to land together so that commands cannot change behaviour
+without a way back.
 
-## The rule behind it
+## The planned input modes (not shipped)
 
-The slash decides, never the wording. That is deliberate. Keyword gating would break in every
+None of the modes below can be chosen yet. The rule behind them: the slash decides, never the wording. That is deliberate. Keyword gating would break in every
 language, and it would make "I open the chest" behave differently from "open the chest" for no reason
 a player could predict.
 
-`hybrid` is the default: commands avoid the interpreter call, free text costs one. There is a
-`commands` mode where plain text is never silently converted, offering "Say it" (a `/say`, no
+`hybrid` will be the default: commands avoid the interpreter call, free text costs one. A
+`commands` mode will never silently convert plain text and will offer "Say it" (a `/say`, no
 interpreter) or "Send once as free text". Turning "I take the key" into speech automatically would be
 wrong, because the key would then be narrated and not taken.
 
 ## What skipping Pass 1 costs you
 
-This is the part that decides whether the saving is worth it, and it is why `hybrid` gates savings
+This is the part that decides whether the saving is worth it, and it is why `hybrid` will gate savings
 behind progress rather than giving them unconditionally:
 
 | Judged by Pass 1 | Without it |
@@ -71,9 +76,13 @@ behind progress rather than giving them unconditionally:
 | NPC and world memories | no entry from that turn |
 | Skill checks, handovers inside speech, companion orders in speech | do not happen |
 
-So a chapter still runs Pass 1 when it has open soft rules or no hard rules of its own. Progress
-before savings. For commands-only play there is an "Ask the Game Master to judge" button (the
-existing `/rule-pass`) which evaluates the situation once, and you decide when to pay for it.
+So in `hybrid` a command will still run Pass 1 while the chapter has open soft rules or no hard rules
+of its own, as arrivals already do today. Progress before savings. For commands-only play an "Ask the
+Game Master to judge" button is planned, which evaluates the situation once, so that you decide when
+to pay for it. The command behind it, `/rule-pass`, exists already.
+
+Pass 1 will also get a short list of the actions that skipped it since its last run, so a later
+free-text message can catch up on them without an extra call.
 
 ## The author's side of the bill
 

@@ -131,7 +131,7 @@ Skipping Pass 1 also skips its judgement. This is the main risk of the feature:
 | The same **without** hard rules | never complete |
 | Soft rules | never trigger |
 | Hidden entities found by a description | see below |
-| NPC memory, world memories | no new entries from this turn |
+| NPC memory, world memories | no new entries from this turn; the next Pass 1 may catch up (see *Actions since the last interpreter run*) |
 | Skill checks, handovers inside speech, companion orders in speech | do not happen; use the command or free text |
 
 A chapter without hard rules completes only through `sequence_completed` from Pass 1 or through a
@@ -153,6 +153,28 @@ script, so a commands-only player can get stuck. Three measures:
 `reveals_item_id`, parent of the searched object). Only if undiscovered candidates remain does the
 existing small reveal check run. It is a short prompt instead of the full Pass 1, but it is an LLM
 call, so `commands` mode is described as "no interpreter call", not as "one call per turn".
+
+### Actions since the last interpreter run
+
+Pass 1 sees the live state and the last 400 characters of the Game Master's narration. An action that
+skipped it is therefore visible only through the state it left behind: what was said with `/say`, or
+which object was pushed, is lost to the next judgement. With phase 2 many more actions skip it.
+
+So every turn without Pass 1 notes its `player_action`, and the next Pass 1 gets these notes as a
+block ACTIONS SINCE YOUR LAST RUN in the latest user message:
+
+- **No extra call.** The list rides along with the next Pass 1 that runs anyway (free text, the
+  judgement gate or `/rule-pass`).
+- **Bounded.** Only the newest entries, each clipped; the limits are set with a token measurement.
+- **Context, not a request.** The engine has already applied these actions. Pass 1 may use them to
+  judge soft rules, goals and NPC memories, and must not apply their effects, dice or item moves again.
+- **Stored in `entity_states`**, so it is part of every checkpoint, and emptied in the commit that
+  applies the outcome of that Pass 1. A failed turn keeps it.
+
+Open: an NPC memory is only kept for a character in the current scene, so a fact told with `/say` to
+someone the player has since left needs its own rule.
+
+Source: [discussion #302](https://github.com/jschm42/taleweaver/discussions/302).
 
 ### Rule modes
 
@@ -205,7 +227,7 @@ who relied on the Game Master judging every command switches to `interpret`.
 | --- | --- | --- |
 | **0 Measure** (done) | log tokens of every LLM call per turn (before, only narration logged `gm.turn.pipeline.tokens`), `llm_usage` in the `final` event | baseline; proves the savings |
 | **1 Free savings** (done) | arrivals and prologue without Pass 1 (behind the judgement gate), context menu sends commands, target passed to the inspect guard | saves without any new setting |
-| **2 Resolver** | `ResolvedCommand`, resolvers for the table above, `/go` `/travel` `/unlock` for players | commands skip Pass 1 |
+| **2 Resolver** | `ResolvedCommand`, resolvers for the table above, `/go` `/travel` `/unlock` for players, list of skipped actions for the next Pass 1 | commands skip Pass 1 |
 | **3 Choice** | setting, input label, commands-only behaviour, judge button, usage display, all docs | the visible feature |
 | **4 Authors** | `needs_interpreter` check, start dialog note, World-Builder prompt asks for hard rules | commands-only works in more adventures |
 
@@ -220,6 +242,8 @@ Phases 2 and 3 ship in the same release; otherwise commands change behaviour wit
   `commands`; `interpret` always runs it.
 - An adventure with hard rules only is won from start to end in `commands` mode with Pass 1 mocked
   to fail.
+- Skipped actions reach the next Pass 1 once, are not applied a second time, stay within the limit
+  and survive a failed turn.
 - Arrival: quests with `required_scene_id` still complete without Pass 1.
 - Frontend: label per input, plain text in `commands` mode is not sent, help content test.
 
@@ -231,8 +255,10 @@ All three were accepted as recommended (2026-12-27).
    players who complain about usage.
 2. **Gate in `hybrid`?** Recommended: progress before savings. Without it, commands are always
    cheap, but soft-rule chapters can stall unnoticed.
-3. **`/say` without Pass 1?** Recommended. Consequence: NPC memory learns nothing from `/say`, and
-   "Here, take my key" hands nothing over. Free text still does both.
+3. **`/say` without Pass 1?** Recommended. Consequence: NPC memory learns nothing from `/say` in that
+   turn, and "Here, take my key" hands nothing over. Free text still does both.
+
+Added 2027-01-01: the next Pass 1 gets the list of actions that skipped it (phase 2).
 
 ## Out of scope
 
