@@ -50,22 +50,37 @@ export const authState = reactive({
   isInitialized: false
 })
 
-export function setToken(token: string, rememberMe: boolean = false) {
+/** True when this browser keeps the sign-in after it is closed ("Remember Me"). */
+export function isSignInRemembered(): boolean {
+  return localStorage.getItem(ACCESS_TOKEN_KEY) !== null
+}
+
+/** Store the token in one place only, so a tab never restarts with an outdated copy. */
+export function setToken(token: string, rememberMe: boolean = isSignInRemembered()) {
   authState.token = token
-  if (rememberMe || localStorage.getItem(ACCESS_TOKEN_KEY)) {
-    localStorage.setItem(ACCESS_TOKEN_KEY, token)
-  } else {
-    localStorage.removeItem(ACCESS_TOKEN_KEY)
-  }
-  sessionStorage.setItem(ACCESS_TOKEN_KEY, token)
+  const [target, other] = rememberMe ? [localStorage, sessionStorage] : [sessionStorage, localStorage]
+  target.setItem(ACCESS_TOKEN_KEY, token)
+  other.removeItem(ACCESS_TOKEN_KEY)
 }
 
 export function clearAuth() {
+  localStorage.removeItem(ACCESS_TOKEN_KEY)
+  clearTabAuth()
+}
+
+/** Sign out after the server rejected the token; a newer sign-in from another tab stays. */
+export function clearRejectedAuth() {
+  if (localStorage.getItem(ACCESS_TOKEN_KEY) === authState.token) {
+    localStorage.removeItem(ACCESS_TOKEN_KEY)
+  }
+  clearTabAuth()
+}
+
+function clearTabAuth() {
   authState.user = null
   authState.token = null
   authState.isAuthenticated = false
   sessionStorage.removeItem(ACCESS_TOKEN_KEY)
-  localStorage.removeItem(ACCESS_TOKEN_KEY)
 }
 
 export async function refreshUser() {
@@ -82,7 +97,7 @@ export async function refreshUser() {
       authState.user = userData
       authState.isAuthenticated = true
     } else if (res.status === 401) {
-      clearAuth()
+      clearRejectedAuth()
     }
   } catch (error) {
     console.error('Failed to refresh user:', error)

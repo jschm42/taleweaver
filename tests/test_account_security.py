@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
+import jwt
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
@@ -261,3 +262,43 @@ async def test_session_overview_reports_sequence_progress_and_xp(client: AsyncCl
     assert entry["sequences_total"] == 3
     assert [s["completed"] for s in entry["sequences"]] == [True, False, False]
     assert not any(s["active"] for s in entry["sequences"])
+
+
+def _token_lifetime(token: str) -> timedelta:
+    payload = jwt.decode(token, options={"verify_signature": False})
+    return timedelta(seconds=payload["exp"] - payload["iat"])
+
+
+@pytest.mark.parametrize(("form", "days"), [({}, 1), ({"remember_me": "true"}, 30)])
+async def test_remember_me_extends_the_sign_in(
+    client: AsyncClient, form: dict[str, str], days: int
+) -> None:
+    # Arrange
+    await _create_user("remember_user")
+
+    # Act
+    resp = await client.post(
+        "/api/auth/token", data={"username": "remember_user", "password": PASSWORD, **form}
+    )
+
+    # Assert
+    token = resp.json()["access_token"]
+    assert round(_token_lifetime(token) / timedelta(days=1), 2) == days
+    assert (await client.get(AUTH_PROBE, headers=_bearer(token))).status_code == 200
+
+
+async def test_password_change_keeps_a_remembered_sign_in(client: AsyncClient) -> None:
+    # Arrange
+    user = await _create_user("remember_change_user")
+    old_token = create_user_access_token(user, remember=True)
+
+    # Act
+    resp = await client.put(
+        "/api/users/me/credentials",
+        json={"current_password": PASSWORD, "password": NEW_PASSWORD, "remember_me": True},
+        headers=_bearer(old_token),
+    )
+
+    # Assert
+    assert _token_lifetime(resp.json()["access_token"]) > timedelta(days=29)
+    assert (await client.get(AUTH_PROBE, headers=_bearer(old_token))).status_code == 401

@@ -49,6 +49,8 @@ class UserCredentialsUpdateRequest(BaseModel):
     current_password: str
     username: Optional[str] = None
     password: Optional[str] = None
+    # Keeps a remembered sign-in remembered when the new token replaces the old one.
+    remember_me: bool = False
 
 
 class UserCredentialsUpdateResponse(BaseModel):
@@ -141,7 +143,9 @@ async def update_my_credentials(
     await db.commit()
     await db.refresh(current_user)
 
-    access_token = create_user_access_token(current_user) if changed else None
+    access_token = (
+        create_user_access_token(current_user, remember=request.remember_me) if changed else None
+    )
     return UserCredentialsUpdateResponse(
         user=UserResponse(**await build_user_profile_data(db, current_user)),
         access_token=access_token,

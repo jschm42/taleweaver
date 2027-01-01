@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { api } from '@/composables/useApi'
 import { usePasswordPolicy } from '@/composables/usePasswordPolicy'
 
-const props = defineProps<{ initialUsername?: string }>()
+const props = defineProps<{ initialUsername?: string; rememberMe?: boolean }>()
 const emit = defineEmits<{
   (e: 'recovered', token: string, username: string): void
   (e: 'cancel'): void
@@ -37,6 +37,7 @@ async function handleSubmit() {
       username: username.value.trim(),
       recovery_code: recoveryCode.value.trim(),
       new_password: newPassword.value,
+      remember_me: props.rememberMe,
     })
     emit('recovered', res.access_token, username.value.trim())
   } catch (err: any) {

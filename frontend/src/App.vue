@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { authState, clearAuth } from '@/store/auth'
+import { authState, clearRejectedAuth } from '@/store/auth'
 import { configState, refreshConfig } from '@/store/config'
 import { api } from '@/composables/useApi'
 import { consumeOidcCode, oidcExchangeErrorMessage } from '@/composables/useOidcExchange'
@@ -78,7 +78,12 @@ async function checkAuth() {
     authState.isAuthenticated = true
   } catch (err: any) {
     console.error('Initial auth check failed:', err)
-    clearAuth()
+    // Only a rejected token ends the sign-in; a restarting server or a bad connection does not.
+    if (err?.status !== 401) {
+      router.push('/error')
+      return
+    }
+    clearRejectedAuth()
     // After clearing auth, decide where to go based on bootstrap
     if (!bootstrap.has_admin) {
       router.push('/setup')
@@ -106,7 +111,7 @@ onMounted(async () => {
 
   // Listen for 401 events from useApi
   window.addEventListener('auth-unauthorized', () => {
-    clearAuth()
+    clearRejectedAuth()
     router.push('/login')
   })
 })

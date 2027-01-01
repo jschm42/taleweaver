@@ -1116,10 +1116,11 @@ export const api = {
 
   /** --- AUTH & USER MGMT --- **/
 
-  login(username: string, password: string): Promise<{ access_token: string; token_type: string }> {
+  login(username: string, password: string, rememberMe = false): Promise<{ access_token: string; token_type: string }> {
     const params = new URLSearchParams()
     params.append('username', username)
     params.append('password', password)
+    params.append('remember_me', String(rememberMe))
     return request('/auth/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -1151,7 +1152,7 @@ export const api = {
     return request('/auth/bootstrap-status', init)
   },
 
-  recoverPasswordWithCode(payload: { username: string; recovery_code: string; new_password: string }): Promise<{ access_token: string; token_type: string }> {
+  recoverPasswordWithCode(payload: { username: string; recovery_code: string; new_password: string; remember_me?: boolean }): Promise<{ access_token: string; token_type: string }> {
     return request('/auth/recover', { method: 'POST', body: JSON.stringify(payload) })
   },
 
@@ -1285,7 +1286,7 @@ export const api = {
     }
   },
 
-  updateMyCredentials(payload: { current_password: string; username?: string; password?: string }): Promise<{ user: any; access_token?: string; token_type?: string }> {
+  updateMyCredentials(payload: { current_password: string; username?: string; password?: string; remember_me?: boolean }): Promise<{ user: any; access_token?: string; token_type?: string }> {
     return request('/users/me/credentials', {
       method: 'PUT',
       body: JSON.stringify(payload),

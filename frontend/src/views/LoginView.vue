@@ -91,7 +91,7 @@ async function handleLogin() {
   error.value = ''
   
   try {
-    const res = await api.login(username.value, password.value)
+    const res = await api.login(username.value, password.value, rememberMe.value)
     await completeSignIn(res.access_token)
   } catch (err: any) {
     error.value = loginErrorMessage(err)
@@ -216,6 +216,7 @@ async function handleRecovered(token: string, recoveredUsername: string) {
         <RecoveryCodeForm
           v-if="isRecovering"
           :initial-username="username"
+          :remember-me="rememberMe"
           @recovered="handleRecovered"
           @cancel="isRecovering = false"
         />
