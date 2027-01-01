@@ -118,6 +118,7 @@ from backend.engine.conversations.state import CONVERSATIONS_STATE_KEY
 from backend.engine.rules.npc_memory import NPC_MEMORY_STATE_KEY, apply_npc_memory_ops
 from backend.engine.rules.exit_access import apply_exit_access_ops
 from backend.engine.rules.scene_image_variants import apply_scene_image_ops
+from backend.engine.rules.npc_pool import NPC_POOL_STATE_KEY, apply_npc_pool_ops
 from backend.engine.rules.npc_routines import ROUTINES_STATE_KEY, apply_routine_ops
 from backend.engine.rules.respawn import RESPAWN_KEY, apply_respawn_point
 from backend.engine.rules.soft_rules import has_open_soft_rules
@@ -3139,6 +3140,7 @@ class GameTurnManager:
             attitudes=session_overrides.get(ATTITUDES_KEY),
             conversations=session_overrides.get(CONVERSATIONS_STATE_KEY),
             routines=session_overrides.get(ROUTINES_STATE_KEY),
+            npc_pool=session_overrides.get(NPC_POOL_STATE_KEY),
             checks=checks_view(
                 hero_attributes(self.adventure, self.state, self.avatar), session_overrides
             ),
@@ -3308,6 +3310,7 @@ class GameTurnManager:
             or changeset.attitude_ops
             or changeset.conversation_ops
             or changeset.routine_ops
+            or changeset.npc_pool_ops
             or changeset.exit_access_ops
             or changeset.scene_image_ops
             or changeset.travel_ops
@@ -3318,6 +3321,7 @@ class GameTurnManager:
             apply_attitude_ops(states, changeset.attitude_ops)
             apply_conversation_ops(states, changeset.conversation_ops)
             apply_routine_ops(states, changeset.routine_ops)
+            apply_npc_pool_ops(states, changeset.npc_pool_ops)
             apply_exit_access_ops(states, changeset.exit_access_ops)
             apply_scene_image_ops(states, changeset.scene_image_ops)
             apply_travel_ops(states, changeset.travel_ops)
