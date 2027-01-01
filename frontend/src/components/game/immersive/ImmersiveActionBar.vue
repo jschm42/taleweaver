@@ -27,6 +27,7 @@ import { getImageUrl, getOriginalImageUrl } from '@/utils/game_icons'
 import { HINT_SHORTCUT, HUB_SHORTCUTS, type HubTabId } from '@/composables/useGameHub'
 import DockIdeasPopup from './DockIdeasPopup.vue'
 import DockMoreMenu from './DockMoreMenu.vue'
+import { slotKey } from './actionMenuKeys'
 import { splitDockItems, type DockItem } from './dockTypes'
 import { useShortDock } from '@/composables/useViewport'
 import FooterClock from './FooterClock.vue'
@@ -77,6 +78,8 @@ const emit = defineEmits<{
   openRest: []
   shuffleSuggestions: []
   selectSuggestion: [suggestion: string]
+  /** A card did its job (the More and Ideas cards only open their popup). */
+  used: []
 }>()
 
 // --- Hero card: the protagonist's portrait (thumbnail -> full image -> generic artwork) ---
@@ -217,6 +220,7 @@ const moreWrapperRef = ref<HTMLElement | null>(null)
 function onMoreSelect(item: DockItem): void {
   showMoreMenu.value = false
   item.action()
+  emit('used')
 }
 
 const moreIndex = computed((): number => dockItems.value.length)
@@ -292,7 +296,31 @@ function bounce(id: string): void {
 function activate(item: DockItem): void {
   bounce(item.id)
   item.action()
+  emit('used')
 }
+
+/** Uses the card at a position of the bar, as its digit key does. */
+function activateSlot(index: number): void {
+  const item = dockItems.value[index]
+  if (item) {
+    closePopups()
+    activate(item)
+    return
+  }
+  if (hasMore.value && index === moreIndex.value) {
+    closeIdeasPopup()
+    showMoreMenu.value = !showMoreMenu.value
+    return
+  }
+  if (index === ideasIndex.value) toggleIdeasPopup()
+}
+
+function closePopups(): void {
+  showMoreMenu.value = false
+  closeIdeasPopup()
+}
+
+defineExpose({ activateSlot, closePopups })
 
 function toggleIdeasPopup(): void {
   bounce('ideas')
@@ -348,6 +376,7 @@ watch(showMoreMenu, (open) => {
 function handleSelectSuggestion(suggestion: string): void {
   emit('selectSuggestion', suggestion)
   closeIdeasPopup()
+  emit('used')
 }
 
 onBeforeUnmount(() => {
@@ -407,6 +436,7 @@ onBeforeUnmount(() => {
             <span class="dock-vignette" aria-hidden="true"></span>
           </span>
           <span v-if="item.badge" class="dock-badge">{{ item.badge }}</span>
+          <kbd v-if="slotKey(idx)" class="dock-key" aria-hidden="true">{{ slotKey(idx) }}</kbd>
         </button>
         <span class="dock-label" aria-hidden="true">
           <span class="dock-label-gem"></span>
@@ -436,6 +466,7 @@ onBeforeUnmount(() => {
         >
           <span class="dock-face"><Ellipsis class="dock-icon" /></span>
           <span v-if="moreHasNews" class="dock-news" aria-hidden="true"></span>
+          <kbd v-if="slotKey(moreIndex)" class="dock-key" aria-hidden="true">{{ slotKey(moreIndex) }}</kbd>
         </button>
         <span v-if="!showMoreMenu" class="dock-label" aria-hidden="true">
           <span class="dock-label-gem"></span>
@@ -485,6 +516,7 @@ onBeforeUnmount(() => {
             <span class="dock-vignette" aria-hidden="true"></span>
           </span>
           <span v-if="ideasCount" class="dock-badge">{{ ideasCount }}</span>
+          <kbd v-if="slotKey(ideasIndex)" class="dock-key" aria-hidden="true">{{ slotKey(ideasIndex) }}</kbd>
         </button>
         <span v-if="!showIdeasPopup" class="dock-label" aria-hidden="true">
           <span class="dock-label-gem"></span>

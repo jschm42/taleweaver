@@ -264,6 +264,26 @@
     0 0 10px -2px color-mix(in srgb, var(--tint) 70%, transparent);
 }
 
+/* ── Digit Key (shown by ActionBarReveal while the digits work) ─────────── */
+.dock-key {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  z-index: 3;
+  min-width: 17px;
+  padding: 0 4px;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--card-frame) 70%, rgba(255, 255, 255, 0.2));
+  background: rgba(4, 6, 14, 0.88);
+  color: #f8fafc;
+  font: 800 11px / 15px ui-sans-serif, system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 0.15s ease;
+}
+
 /* ── Ornate Floating Label Banner above the Selected Card ──────────────── */
 .dock-label {
   position: absolute;

@@ -1929,12 +1929,9 @@ const hubBadges = computed((): Partial<Record<HubTabId, number>> => ({
   memories: worldMemories.value.length,
 }))
 
-useHubShortcuts({
-  activeTab: gameHub.activeTab,
-  open: openHubPage,
-  close: gameHub.close,
-  openHint: () => void buzz.open(),
-  blocked: () =>
+/** Another layer than the play view owns the keyboard. */
+const shortcutsBlocked = computed(
+  () =>
     buzz.phase.value !== 'hidden' ||
     isCombatActive.value ||
     cutscenePlayer.isActive.value ||
@@ -1943,6 +1940,14 @@ useHubShortcuts({
     showDebug.value ||
     showNoteModal.value ||
     showRestoreConfirmModal.value,
+)
+
+useHubShortcuts({
+  activeTab: gameHub.activeTab,
+  open: openHubPage,
+  close: gameHub.close,
+  openHint: () => void buzz.open(),
+  blocked: () => shortcutsBlocked.value,
 })
 
 const handleTrackQuest = (questId: string | null) => {
@@ -2223,6 +2228,7 @@ usePlayAgentAutoLoop()
     </div>
 
     <ImmersiveGameView
+      :shortcuts-blocked="shortcutsBlocked"
       ref="dialogPanel"
       :messages="feedMessages"
       :has-older-messages="hasOlderMessages"
