@@ -103,6 +103,7 @@ _FIX_NPC_FIELDS = frozenset(
         "red_lines",
         "routine",
         "stay_while_engaged",
+        "is_template",
         *CONVERSATION_FIELDS,
         *NPC_SCRIPT_FIELDS,
     }

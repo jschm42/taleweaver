@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.engine.party.companion_config import companion_config
 from backend.engine.party.follow import place_entity, session_npc
 from backend.engine.party.party_state import read_party, store_party
+from backend.engine.rules.pool_npc import in_play
 
 
 def seed_starting_party(
@@ -23,7 +24,7 @@ def seed_starting_party(
     party = read_party(entity_states)
     starters = [
         ent
-        for ent in template_entities
+        for ent in in_play(template_entities)
         if str(getattr(ent, "entity_type", "") or "").upper() == "NPC"
         and (config := companion_config(getattr(ent, "metadata_json", None)))
         and config.starts_in_party

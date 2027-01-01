@@ -18,6 +18,7 @@ from backend.engine.rules.npc_pool import (
     apply_npc_pool_op,
     read_npc_pool,
 )
+from backend.engine.rules.pool_npc import is_pool_npc
 
 _HERE = {"current", "here", "player"}
 
@@ -181,6 +182,9 @@ class NPCSpawnManagerMixin:
         """
         known = self._known_id(npc_id)
         npc = self.get(known) if known else None  # type: ignore[attr-defined]
+        if npc is not None and is_pool_npc(npc._data.get("metadata_json")):
+            self._pool_note(f"npcs.respawn ignored: {known} is a pool NPC, use npcs.spawn.")
+            return False
         if known is None or not (npc.is_defeated or npc.is_despawned):
             self._pool_note(f"npcs.respawn ignored: {npc_id} is neither defeated nor despawned.")
             return False

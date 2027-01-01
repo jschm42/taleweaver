@@ -143,6 +143,8 @@ class EntityUpdateRequest(BaseModel):
     # NPC daily routine (engine/rules/npc_routines.py)
     routine: Optional[list[dict[str, Any]]] = None
     stay_while_engaged: Optional[bool] = None
+    # Pool NPC: only copies of it appear (engine/rules/pool_npc.py)
+    is_template: Optional[bool] = None
     on_enter_scene_script: Optional[str] = None
     on_enter_scene_text: Optional[str] = None
     on_leave_scene_script: Optional[str] = None

@@ -55,6 +55,7 @@ from backend.engine.rules.game_clock import apply_changeset_clock, clock_view
 from backend.engine.rules.npc_memory import NPC_MEMORY_STATE_KEY, apply_npc_memory_ops
 from backend.engine.rules.npc_pool import NPC_POOL_STATE_KEY, apply_npc_pool_ops
 from backend.engine.rules.npc_routines import ROUTINES_STATE_KEY, apply_routine_ops
+from backend.engine.rules.pool_npc import session_placement
 from backend.engine.rules.respawn import RESPAWN_KEY, apply_respawn_point
 from backend.engine.rules.scene_image_variants import apply_scene_image_ops
 from backend.engine.scripting.check_proxy import apply_check_ops
@@ -252,7 +253,11 @@ def _run_init_scripts(
     init_context = GameContext(
         avatar_data=script_avatar_data(avatar),
         current_scene_id=first_scene_id,
-        entities={ent.id: ent.__dict__.copy() for ent in template_entities if ent.id},
+        entities={
+            ent.id: {**ent.__dict__, **session_placement(ent)}
+            for ent in template_entities
+            if ent.id
+        },
         exit_states={},
         quests=deepcopy(adventure.quests or []),
         script_vars={},

@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from backend.engine.rules.npc_pool import RUNTIME_NPC_KEYS
+from backend.engine.rules.pool_npc import copy_metadata
 from backend.engine.scripting.context import ScriptChangeset
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
@@ -72,8 +73,7 @@ def _clone_row(source: WorldEntity, clone: dict[str, Any]) -> WorldEntity:
     )
     if clone.get("fresh_npc"):
         columns["hp"] = source.max_hp or source.hp
-        metadata = source.metadata_json if isinstance(source.metadata_json, dict) else {}
-        columns["metadata_json"] = {k: v for k, v in metadata.items() if k != "is_defeated"}
+        columns["metadata_json"] = copy_metadata(source.metadata_json)
     return WorldEntity(**columns)
 
 

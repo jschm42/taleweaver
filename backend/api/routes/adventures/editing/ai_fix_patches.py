@@ -58,6 +58,7 @@ from backend.engine.rules.item_resources import ITEM_RESOURCE_KEY, store_item_re
 from backend.engine.rules.item_tags import ITEM_TAGS_KEY, store_item_tags
 from backend.engine.rules.npc_memory import store_memory_slots
 from backend.engine.rules.npc_routines import ROUTINE_KEY, STAY_KEY, store_routine_fields
+from backend.engine.rules.pool_npc import POOL_NPC_KEY, store_pool_flag
 from backend.engine.rules.resting import TIME_SKIP_KEY, store_time_skip
 from backend.engine.rules.travel_time import normalize_travel_label, normalize_travel_minutes
 from backend.engine.world.scene_fields import SCENE_SCRIPT_FIELDS
@@ -288,9 +289,10 @@ def _patch_npc_fields(ent: WorldEntity, updates: dict[str, Any]) -> None:
         store_conversation_fields(metadata_json, updates)
         ent.metadata_json = metadata_json
         flag_modified(ent, "metadata_json")
-    if ROUTINE_KEY in updates or STAY_KEY in updates:
+    if updates.keys() & {ROUTINE_KEY, STAY_KEY, POOL_NPC_KEY}:
         metadata_json = dict(ent.metadata_json or {})
         store_routine_fields(metadata_json, updates)
+        store_pool_flag(metadata_json, updates.get(POOL_NPC_KEY))
         ent.metadata_json = metadata_json
         flag_modified(ent, "metadata_json")
 
