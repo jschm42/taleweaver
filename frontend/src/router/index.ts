@@ -81,6 +81,17 @@ const router = createRouter({
       component: () => import('@/views/CharacterLibraryView.vue'),
     },
     {
+      path: '/characters/chats',
+      name: 'character-chats',
+      component: () => import('@/views/CharacterChatsView.vue'),
+    },
+    {
+      path: '/characters/chats/:chatId',
+      name: 'character-chat',
+      component: () => import('@/views/CharacterChatView.vue'),
+      props: true,
+    },
+    {
       // The player's own music (docs/specs/player_music.md): tracks, playback, one profile.
       path: '/music/:page?',
       name: 'music',

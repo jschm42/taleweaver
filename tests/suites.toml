@@ -636,3 +636,15 @@ sources = [
     "backend/api/routes/duels_api.py",
     "backend/api/routes/duel_decks.py",
 ]
+
+[suites.character_chat]
+description = "Character Chat (Phase C)"
+tests = [
+    "test_character_chat.py",
+]
+sources = [
+    "backend/engine/character_chat/*",
+    "backend/engine/characters/persona.py",
+    "backend/models/character_chat.py",
+    "backend/api/routes/character_chats.py",
+]

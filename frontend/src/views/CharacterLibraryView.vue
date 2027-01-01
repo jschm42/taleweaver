@@ -3,9 +3,9 @@
  * "My characters": the player's hero library outside any adventure (overview at /characters,
  * one character at /characters/:characterId). Spec: docs/specs/selectable_protagonists.md.
  */
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { LayoutGrid, UserRound } from 'lucide-vue-next'
+import { LayoutGrid, MessageSquare, UserRound } from 'lucide-vue-next'
 import type { LibraryCharacter } from '@/types/heroes'
 import { usePrompt } from '@/composables/useDialogs'
 import { LIBRARY_LIMIT, useCharacterLibrary } from '@/composables/useCharacterLibrary'
@@ -15,24 +15,40 @@ import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import CharacterOverview from '@/components/characters/CharacterOverview.vue'
 import CharacterEditor from '@/components/characters/CharacterEditor.vue'
+import NewChatModal from '@/components/characters/NewChatModal.vue'
 
 const props = defineProps<{ characterId?: string }>()
 
 const OVERVIEW = '__overview__'
+const CHATS = '__chats__'
 const router = useRouter()
 const prompt = usePrompt()
 const library = useCharacterLibrary()
+const newChatOpen = ref(false)
+const preselectedChatCharId = ref<string | null>(null)
 
 const current = computed(() => library.characters.value.find((c) => c.id === props.characterId) ?? null)
 const navGroups = computed<WorkbenchNavGroup[]>(() => {
   const items = library.characters.value.map((c) => ({ id: c.id, label: c.sheet.name || 'Unnamed', icon: UserRound }))
-  const overview = { title: 'Library', items: [{ id: OVERVIEW, label: 'All characters', icon: LayoutGrid, badge: items.length }] }
+  const overview = {
+    title: 'Library',
+    items: [
+      { id: OVERVIEW, label: 'All characters', icon: LayoutGrid, badge: items.length },
+      { id: CHATS, label: 'Chats', icon: MessageSquare },
+    ],
+  }
   return items.length ? [overview, { title: 'Characters', items }] : [overview]
 })
 
 function open(id: string): void {
-  if (id === OVERVIEW) router.push({ name: 'characters' })
+  if (id === CHATS) router.push({ name: 'character-chats' })
+  else if (id === OVERVIEW) router.push({ name: 'characters' })
   else router.push({ name: 'character-edit', params: { characterId: id } })
+}
+
+function openNewChat(characterId: string | null = null): void {
+  preselectedChatCharId.value = characterId
+  newChatOpen.value = true
 }
 
 function opened(character: LibraryCharacter | null): void {
@@ -82,6 +98,7 @@ onMounted(library.load)
       @changed="library.upsert"
       @duplicated="(copy) => { library.upsert(copy); open(copy.id) }"
       @deleted="deleted"
+      @chat="openNewChat"
     />
     <UiEmptyState
       v-else-if="props.characterId && !library.loading.value"
@@ -103,8 +120,15 @@ onMounted(library.load)
       :limit="LIBRARY_LIMIT"
       @open="open"
       @create="create"
+      @chat="openNewChat()"
       @import="importFile"
       @import-default="library.importDefault"
+    />
+    <NewChatModal
+      v-model:open="newChatOpen"
+      :characters="library.characters.value"
+      :preselected-character-id="preselectedChatCharId"
+      @created="(chat) => router.push({ name: 'character-chat', params: { chatId: chat.id } })"
     />
   </WorkbenchShell>
 </template>

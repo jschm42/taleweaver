@@ -22,6 +22,7 @@ from starlette.responses import Response
 import backend.models.adventure_template
 import backend.models.avatar
 import backend.models.card_duel
+import backend.models.character_chat
 import backend.models.chat
 import backend.models.external_identity
 import backend.models.game_session
@@ -44,6 +45,7 @@ from backend.api.routes import (
     card_library_settings_api,
     cards_api,
     catalog_defaults_api,
+    character_chats,
     config_api,
     data,
     decks_api,
@@ -262,6 +264,7 @@ app.include_router(model_discovery_api.router, prefix="/api")
 app.include_router(adventures.router, prefix="/api")
 app.include_router(avatars.router, prefix="/api")
 app.include_router(user_characters.router, prefix="/api")
+app.include_router(character_chats.router, prefix="/api")
 app.include_router(user_music.router, prefix="/api")
 app.include_router(cards_api.router, prefix="/api")
 app.include_router(decks_api.router, prefix="/api")

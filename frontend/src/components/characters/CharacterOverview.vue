@@ -5,7 +5,7 @@
  * remembered in the browser. Filters: part of the name, and tags a character must all carry.
  */
 import { computed, ref, watch } from 'vue'
-import { Copy, FilterX, Plus, Upload, UserRound } from 'lucide-vue-next'
+import { Copy, FilterX, MessageSquarePlus, Plus, Upload, UserRound } from 'lucide-vue-next'
 import type { DefaultCharacter, LibraryCharacter } from '@/types/heroes'
 import { getImageUrl } from '@/utils/game_icons'
 import PageHeader from '@/components/workbench/PageHeader.vue'
@@ -34,7 +34,7 @@ const props = defineProps<{
   limit: number
 }>()
 
-const emit = defineEmits<{ open: [id: string]; create: []; import: [file: File]; importDefault: [entry: DefaultCharacter] }>()
+const emit = defineEmits<{ open: [id: string]; create: []; chat: []; import: [file: File]; importDefault: [entry: DefaultCharacter] }>()
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const view = ref<View>(localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'tiles')
@@ -84,6 +84,7 @@ function pickFile(event: Event): void {
 <template>
   <PageHeader title="My characters" description="Heroes of your own; adventures that let you choose a hero offer them too.">
     <template #actions>
+      <UiButton v-if="props.characters.length" size="sm" :icon="MessageSquarePlus" @click="emit('chat')">New chat</UiButton>
       <UiButton size="sm" :icon="Upload" :loading="props.importing" @click="fileInput?.click()">Import .twe</UiButton>
       <UiButton size="sm" variant="primary" :icon="Plus" :disabled="props.characters.length >= props.limit" @click="emit('create')">
         New character
