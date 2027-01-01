@@ -28,6 +28,8 @@ not finished before the phone layout was looked at.
    needed all the time (`components/game/immersive/dockTypes.ts`).
 6. The document itself never scrolls (`App.vue`), so a page root scrolls itself:
    `h-full overflow-y-auto`, never `min-h-screen`, which cuts off the lower part.
+   Dialogs fit the same way: `max-h-full` inside a padded `fixed` layer, not `100vh`, which is
+   taller than the screen while the browser's address bar is shown.
 
 ## Touch
 

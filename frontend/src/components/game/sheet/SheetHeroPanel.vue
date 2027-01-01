@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * SheetHeroPanel — Hero tab of the character sheet: a poster-style stage with the portrait
- * filling the tab and the name and biography laid over it. The backstory reuses the skin's
+ * filling the tab and the name and biography laid over it. On phones the portrait stands on top
+ * with only the name over its lower edge, and the biography follows below. The backstory reuses the skin's
  * narration box (drop cap, paper, fonts).
  */
 import { computed } from 'vue'
@@ -22,7 +23,7 @@ const portraitUrl = computed(() =>
 </script>
 
 <template>
-  <div class="tw-hero-stage h-full min-h-[26rem]">
+  <div class="tw-hero-stage sm:h-full sm:min-h-[26rem]">
     <!-- Ambient backdrop: a blurred copy of the portrait fills the free space -->
     <img v-if="portraitUrl" :src="portraitUrl" alt="" aria-hidden="true" class="tw-hero-ambient" />
 
