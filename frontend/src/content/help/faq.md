@@ -24,6 +24,11 @@ Start a new session and pick another hero from the adventure's roster, or import
 in the adventure editor, open its menu on the **Characters** page and choose **Copy to My
 characters**.
 
+**How long do I stay signed in?**
+Tick **Remember Me** on the sign-in page to stay signed in on that device for 30 days, also after
+closing the browser. Without it the sign-in ends when you close the tab, and after 24 hours at the
+latest. Changing your password signs out all other devices.
+
 ## The game master
 
 **Why did my action not work even though the narration sounded good?**

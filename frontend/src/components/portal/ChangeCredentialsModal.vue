@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { authState, setToken } from '@/store/auth'
+import { authState, isSignInRemembered, setToken } from '@/store/auth'
 import { api } from '@/composables/useApi'
 import { usePasswordPolicy } from '@/composables/usePasswordPolicy'
 
@@ -60,8 +60,9 @@ async function handleSubmit() {
   success.value = ''
 
   try {
-    const payload: { current_password: string; username?: string; password?: string } = {
+    const payload: { current_password: string; username?: string; password?: string; remember_me?: boolean } = {
       current_password: currentPassword.value,
+      remember_me: isSignInRemembered(),
     }
 
     if (newUsername.value.trim() !== authState.user?.username) {

@@ -33,6 +33,9 @@ ALGORITHM = "HS256"
 # top of this in a follow-up; the access-token expiry alone is the primary
 # blast-radius control.
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24  # 24 hours
+# Lifetime when the user ticks "Remember Me" at sign-in. A password change or a
+# deactivated account still ends these sessions at once.
+REMEMBERED_TOKEN_TTL = timedelta(days=30)
 
 # Password strength requirements
 MIN_PASSWORD_LENGTH = 10
@@ -121,16 +124,18 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     return encoded_jwt
 
 
-def create_user_access_token(user: User) -> str:
+def create_user_access_token(user: User, *, remember: bool = False) -> str:
     """Issue a token bound to the user id and current token version.
 
     The ``uid`` claim stops a token from authenticating a different account that
     later takes over a renamed username; ``ver`` revokes tokens issued before
-    the last password change or reset.
+    the last password change or reset. ``remember`` issues the long-lived token
+    of a "Remember Me" sign-in.
     """
+    lifetime = REMEMBERED_TOKEN_TTL if remember else timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     return create_access_token(
         data={"sub": user.username, "uid": user.id, "ver": user.token_version or 0},
-        expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
+        expires_delta=lifetime,
     )
 
 

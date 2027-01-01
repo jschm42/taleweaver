@@ -4,7 +4,7 @@ import time
 from collections import defaultdict
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
@@ -146,6 +146,7 @@ class RecoveryCodeResetRequest(BaseModel):
     username: str = Field(min_length=1, max_length=50)
     recovery_code: str = Field(min_length=1, max_length=64)
     new_password: str = Field(min_length=1, max_length=256)
+    remember_me: bool = False
 
 
 class ResetTokenRequest(BaseModel):
@@ -171,6 +172,7 @@ def _password_policy() -> PasswordPolicy:
 async def login_for_access_token(
     request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
+    remember_me: bool = Form(False),
     db: AsyncSession = Depends(get_db),
 ):
     await _require_password_login_enabled(db)
@@ -203,7 +205,10 @@ async def login_for_access_token(
         )
 
     login_throttle.reset(client_ip, form_data.username)
-    return {"access_token": create_user_access_token(user), "token_type": "bearer"}
+    return {
+        "access_token": create_user_access_token(user, remember=remember_me),
+        "token_type": "bearer",
+    }
 
 
 @router.post("/auth/register", status_code=status.HTTP_201_CREATED)
@@ -270,7 +275,10 @@ async def reset_password_with_recovery_code(
     await db.commit()
     recovery_throttle.reset(client_ip, payload.username)
     logger.info("Password reset via recovery code for user %s", user.id)
-    return {"access_token": create_user_access_token(user), "token_type": "bearer"}
+    return {
+        "access_token": create_user_access_token(user, remember=payload.remember_me),
+        "token_type": "bearer",
+    }
 
 
 @router.post("/auth/reset-password", response_model=Token)

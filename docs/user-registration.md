@@ -52,6 +52,14 @@ remaining active administrator, so administration can never lock itself out.
 
 Deactivation takes effect immediately: existing sessions are rejected on the next request.
 
+## Sign-in duration
+
+`POST /api/auth/token` issues a 24-hour token. With the form field `remember_me=true` (the
+**Remember Me** checkbox) the token is valid for 30 days and the browser keeps it in `localStorage`
+instead of the tab's `sessionStorage`. `POST /api/auth/recover` and `PUT /api/users/me/credentials`
+accept the same flag, so a remembered sign-in stays remembered. A password change, a password reset
+or a deactivated account ends every token of the account at once. SSO sign-ins last 24 hours.
+
 ## First-login onboarding wizard
 
 Approval alone does not show anything. The wizard is driven by the per-user setup-wizard state
