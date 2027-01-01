@@ -55,12 +55,12 @@ function runAndClose(action: 'import' | 'restore' | 'delete-all' | 'update-all')
 </script>
 
 <template>
-  <div class="flex items-end justify-between gap-3 mb-6 sm:mb-8 lg:mb-12">
+  <div class="flex items-end max-sm:items-center justify-between gap-3 mb-3 sm:mb-8 lg:mb-12">
     <div class="min-w-0 flex-1">
-      <h2 class="tale-title text-2xl sm:text-3xl lg:text-4xl text-white mb-1 sm:mb-2">
+      <h2 class="tale-title text-2xl sm:text-3xl lg:text-4xl text-white sm:mb-2">
         {{ props.activeSection === 'templates' ? 'Library' : 'Game sessions' }}
       </h2>
-      <p class="text-xs sm:text-sm lg:text-lg text-slate-500 font-narrative italic opacity-80 line-clamp-2">
+      <p class="max-sm:hidden sm:text-sm lg:text-lg text-slate-500 font-narrative italic opacity-80 line-clamp-2">
         {{ props.activeSection === 'templates' ? 'Manage your world blueprints.' : 'Manage your active playthroughs.' }}
       </p>
     </div>

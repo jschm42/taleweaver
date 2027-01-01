@@ -17,7 +17,7 @@ defineEmits<{
 <template>
   <section class="space-y-3" aria-label="Create or find adventures">
     <h2 class="shelf-heading text-xs sm:text-sm uppercase">The Forge</h2>
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
+    <div class="grid grid-cols-3 gap-2 sm:gap-3">
       <ForgeTile
         class="tale-enter"
         style="--i: 0"

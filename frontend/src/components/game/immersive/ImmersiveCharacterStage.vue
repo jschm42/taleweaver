@@ -271,7 +271,7 @@ function onCardClick(npc: any, event: MouseEvent): void {
     ref="stageContainerRef"
     class="tw-stage flex shrink-0"
     :class="isStrip
-      ? 'tw-stage--strip w-full overflow-x-auto pb-2'
+      ? 'tw-stage--strip w-full overflow-x-auto pb-1'
       : ['flex-col gap-2 overflow-y-auto py-1 max-h-full', columns === 2
       ? 'w-[6.5rem] sm:w-[8rem] md:w-[9.5rem] lg:w-[11.5rem]'
       : sideRatio
@@ -292,7 +292,7 @@ function onCardClick(npc: any, event: MouseEvent): void {
         class="relative group flex flex-col items-center bg-slate-950 border-2 transition-all duration-300 shrink-0 overflow-hidden cursor-pointer shadow-[0_6px_20px_rgba(0,0,0,0.7)] active:scale-98"
         :style="cardStyleFor(npc)"
         :class="[
-          isStrip ? 'w-14 h-[4.75rem]' : 'w-full',
+          isStrip ? 'w-[4.75rem] h-[6.75rem]' : 'w-full',
           cardDensity(npc) === 'mini' ? 'rounded-lg' : 'rounded-xl',
           { 'tw-npc-arrived': hasJustArrived(npc), 'tw-npc-hit': hitCards.has(String(npc.id)) },
           cardBorderClass(npc)
@@ -385,7 +385,7 @@ function onCardClick(npc: any, event: MouseEvent): void {
         >
           <h4
             class="font-black text-white group-hover:text-amber-300 transition-colors uppercase drop-shadow-[0_2px_3px_rgba(0,0,0,1)] truncate w-full"
-            :class="cardDensity(npc) === 'mini' ? 'text-[9px] tracking-wide' : 'text-[11px] sm:text-xs tracking-wider'"
+            :class="cardDensity(npc) === 'mini' ? (isStrip ? 'text-[10px] tracking-normal' : 'text-[9px] tracking-wide') : 'text-[11px] sm:text-xs tracking-wider'"
           >
             {{ npc.name }}
           </h4>

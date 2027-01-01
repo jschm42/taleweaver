@@ -243,6 +243,12 @@
   padding-inline: max(1.5rem, calc((100% - 60rem) / 2)) !important;
 }
 
+@media (max-width: 767px) {
+  .tw-embedded--reading > .tw-dialog > * {
+    padding-inline: 0.75rem !important;
+  }
+}
+
 /* Inside the hub the pages drop the header band and its line: the page list already frames
    them. Tab rows keep their single underline. */
 .tw-embedded .tw-dialog-header {

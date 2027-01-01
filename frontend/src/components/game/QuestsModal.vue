@@ -40,7 +40,7 @@
           Awards
         </button>
 
-        <label class="tw-muted ml-auto flex items-center gap-2 cursor-pointer text-xxs md:text-xs font-bold uppercase tracking-wider select-none pr-2">
+        <label class="tracker-toggle tw-muted ml-auto flex items-center gap-2 cursor-pointer text-xxs md:text-xs font-bold uppercase tracking-wider select-none pr-2">
           <input
             type="checkbox"
             :checked="!trackerHidden"
@@ -63,7 +63,7 @@
                   </div>
                 </div>
                 <p class="quest-desc" v-html="formatEntityRefs(activeSequence.description)"></p>
-                <div class="quest-footer">
+                <div class="quest-footer quest-footer--chapter">
                   <div class="status-badge open">
                     <span class="status-dot"></span>
                     ACTIVE
@@ -93,7 +93,7 @@
                   </div>
                   <button 
                     v-if="!quest.status || quest.status === 'open'" 
-                    class="tw-dialog-button"
+                    class="quest-track tw-dialog-button"
                     :class="{ 'tw-dialog-button--ghost': trackedQuestId !== quest.id }"
                     @click="toggleTrack(quest.id)"
                   >
@@ -460,5 +460,76 @@ export default {
   font-weight: 900;
   text-transform: uppercase;
   letter-spacing: 0.1em;
+}
+
+/* Phone layout of the game hub: its top bar already names the page, so the log starts with the
+   tabs; the rows are tighter and the controls finger-sized. */
+@media (max-width: 767px) {
+  .tw-embedded .modal-header,
+  .tracker-toggle,
+  .quest-footer--chapter {
+    display: none;
+  }
+
+  .modal-tabs {
+    padding-block: 6px;
+  }
+
+  .modal-tabs .tw-tab {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 2.75rem;
+  }
+
+  .quests-body {
+    padding-block: 12px 20px;
+    gap: 14px;
+    overscroll-behavior: contain;
+  }
+
+  .quests-section h3 {
+    margin-bottom: 8px;
+    font-size: 0.8rem;
+  }
+
+  .quest-card {
+    padding: 12px;
+    margin-bottom: 10px;
+  }
+
+  .quest-header {
+    margin-bottom: 6px;
+  }
+
+  .quest-reward {
+    padding: 2px 8px;
+    font-size: 0.75rem;
+  }
+
+  .quest-desc {
+    margin-bottom: 8px;
+    font-size: 0.95rem;
+    line-height: 1.45;
+  }
+
+  .quest-track {
+    min-width: 7rem;
+    min-height: 2.75rem;
+  }
+
+  .awards-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .award-tile {
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .award-icon-wrapper {
+    width: 48px;
+    height: 48px;
+  }
 }
 </style>

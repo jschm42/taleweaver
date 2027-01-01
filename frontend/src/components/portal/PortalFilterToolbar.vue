@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import {
   Search,
+  SlidersHorizontal,
   X,
   LayoutGrid,
   Table as TableIcon,
@@ -31,36 +33,54 @@ const emit = defineEmits<{
   (e: 'reset-filters'): void
 }>()
 
+/** Phones show the search only; the other filters and the view switch open on demand. */
+const isExpanded = ref(false)
+const activeFilterCount = computed(
+  () => [props.selectedType, props.selectedTone, props.selectedStyle].filter((value) => value !== 'all').length,
+)
 </script>
 
 <template>
-  <div class="mb-6 rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur-md p-3 sm:p-4 shadow-xl transition-all">
+  <div class="mb-4 sm:mb-6 rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur-md p-2 sm:p-4 shadow-xl transition-all">
     <!-- Main Toolbar Row -->
     <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
       
       <!-- Left: Search Input -->
-      <div class="relative flex-1 min-w-[200px]">
-        <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-        <input
-          type="text"
-          :value="props.searchQuery"
-          @input="$emit('update:search-query', ($event.target as HTMLInputElement).value)"
-          :placeholder="props.section === 'templates' ? 'Search adventures by name, concept, creator...' : 'Search sessions by title, scene, notes...'"
-          class="w-full pl-10 pr-9 py-2 rounded-xl bg-black/40 border border-white/10 text-xs sm:text-sm text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-aether-primary/50 focus:ring-1 focus:ring-aether-primary/40 transition-all"
-        />
+      <div class="flex gap-2 flex-1">
+        <div class="relative flex-1 min-w-0 sm:min-w-[200px]">
+          <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+          <input
+            type="text"
+            :value="props.searchQuery"
+            @input="$emit('update:search-query', ($event.target as HTMLInputElement).value)"
+            :placeholder="props.section === 'templates' ? 'Search by name, concept, creator...' : 'Search by title, scene, notes...'"
+            class="w-full pl-10 pr-9 py-2 max-sm:h-11 rounded-xl bg-black/40 border border-white/10 text-base sm:text-sm text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-aether-primary/50 focus:ring-1 focus:ring-aether-primary/40 transition-all"
+          />
+          <button
+            v-if="props.searchQuery"
+            @click="$emit('update:search-query', '')"
+            class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-0.5 rounded transition-colors"
+            title="Clear search"
+            aria-label="Clear search"
+          >
+            <X class="w-3.5 h-3.5" />
+          </button>
+        </div>
         <button
-          v-if="props.searchQuery"
-          @click="$emit('update:search-query', '')"
-          class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-0.5 rounded transition-colors"
-          title="Clear search"
-          aria-label="Clear search"
+          type="button"
+          class="sm:hidden relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors"
+          :class="isExpanded || activeFilterCount ? 'border-aether-primary/40 bg-aether-primary/15 text-aether-primary' : 'border-white/10 bg-black/40 text-slate-300'"
+          :aria-label="activeFilterCount ? `Filters and view, ${activeFilterCount} active` : 'Filters and view'"
+          :aria-expanded="isExpanded"
+          @click="isExpanded = !isExpanded"
         >
-          <X class="w-3.5 h-3.5" />
+          <SlidersHorizontal class="w-5 h-5" aria-hidden="true" />
+          <span v-if="activeFilterCount" class="absolute -right-1 -top-1 h-4 min-w-4 rounded-full bg-aether-primary px-1 text-[10px] font-bold leading-4 text-slate-950">{{ activeFilterCount }}</span>
         </button>
       </div>
 
       <!-- Controls Row on mobile / Desktop Right Controls -->
-      <div class="grid grid-cols-2 sm:flex items-center gap-2 lg:gap-3">
+      <div class="grid grid-cols-2 sm:flex items-center gap-2 lg:gap-3 max-sm:[&_select]:h-11 max-sm:[&_button]:min-h-10" :class="{ 'max-sm:hidden': !isExpanded }">
         
         <!-- Type Filter (Dropdown or Buttons) -->
         <div class="relative flex-1 sm:flex-none">
@@ -164,7 +184,8 @@ const emit = defineEmits<{
     <!-- Active Filters Summary & Reset Bar -->
     <div
       v-if="props.isFiltered || props.totalCount > 0"
-      class="mt-3 pt-3 border-t border-white/5 flex flex-wrap items-center justify-between gap-2 text-xs"
+      :class="{ 'max-sm:hidden': !props.isFiltered }"
+      class="mt-3 pt-3 max-sm:mt-2 max-sm:px-1 max-sm:pt-2 border-t border-white/5 flex flex-wrap items-center justify-between gap-2 text-xs"
     >
       <div class="flex flex-wrap items-center gap-2 text-slate-400">
         <span>
