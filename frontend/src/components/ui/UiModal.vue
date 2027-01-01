@@ -7,6 +7,8 @@ import UiIconButton from '@/components/ui/UiIconButton.vue'
 /**
  * Dialog for short tasks and questions. Teleported to <body>, traps focus, closes on Esc
  * and (unless `persistent`) on a backdrop click. For entity editing use a full page.
+ * The panel is limited to the visible area, not to `100vh`: on phones that is taller than the
+ * screen while the browser's address bar is shown.
  * A docked side column (`--wb-aside-width`, the editor's assistant) stays uncovered.
  */
 const open = defineModel<boolean>('open', { default: false })
@@ -54,7 +56,7 @@ useFocusTrap(panel, toRef(() => open.value), { onEscape: requestClose })
       leave-active-class="transition duration-100 ease-in"
       leave-to-class="opacity-0"
     >
-      <div v-if="open" :class="['fixed inset-y-0 left-0 right-[var(--wb-aside-width,0px)] flex items-center justify-center p-4 font-wb', aboveFullscreen ? 'z-[10000]' : 'z-[200]']">
+      <div v-if="open" :class="['fixed inset-y-0 left-0 right-[var(--wb-aside-width,0px)] flex items-center justify-center p-4 max-sm:p-2 font-wb', aboveFullscreen ? 'z-[10000]' : 'z-[200]']">
         <div class="absolute inset-0 bg-black/60" aria-hidden="true" @click="requestClose" />
         <div
           ref="panel"
@@ -64,21 +66,21 @@ useFocusTrap(panel, toRef(() => open.value), { onEscape: requestClose })
           :aria-describedby="description ? descriptionId : undefined"
           tabindex="-1"
           :class="[
-            'relative w-full max-h-[calc(100vh-2rem)] flex flex-col rounded-xl bg-wb-overlay border border-wb-line-strong shadow-wb-float focus:outline-none',
+            'relative w-full max-h-full flex flex-col rounded-xl bg-wb-overlay border border-wb-line-strong shadow-wb-float focus:outline-none',
             panelClass,
           ]"
         >
-          <header class="flex items-start justify-between gap-4 px-5 pt-5 pb-3">
+          <header class="flex items-start justify-between gap-4 px-5 pt-5 pb-3 max-sm:px-4 max-sm:pt-4 [@media(max-height:480px)]:pt-3 [@media(max-height:480px)]:pb-2">
             <div class="min-w-0">
               <h2 :id="titleId" class="wb-heading">{{ title }}</h2>
               <p v-if="description" :id="descriptionId" class="wb-hint mt-1">{{ description }}</p>
             </div>
-            <UiIconButton v-if="!persistent" :icon="X" label="Close" size="sm" class="-mr-1 -mt-1" @click="requestClose" />
+            <UiIconButton v-if="!persistent" :icon="X" label="Close" size="sm" class="-mr-1 -mt-1 max-sm:!h-10 max-sm:!w-10 max-sm:-mr-2 max-sm:-mt-2" @click="requestClose" />
           </header>
-          <div class="px-5 pb-5 overflow-y-auto wb-body text-wb-body">
+          <div class="min-h-0 px-5 pb-5 max-sm:px-4 overflow-y-auto overscroll-contain wb-body text-wb-body">
             <slot />
           </div>
-          <footer v-if="$slots.footer" class="flex items-center justify-end gap-2 px-5 py-3 border-t border-wb-line">
+          <footer v-if="$slots.footer" class="flex items-center justify-end gap-2 px-5 py-3 max-sm:px-4 [@media(max-height:480px)]:py-2 border-t border-wb-line">
             <slot name="footer" />
           </footer>
         </div>

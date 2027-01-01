@@ -242,6 +242,31 @@
   text-shadow: 0 1px 2px var(--tw-panel-bg), 0 0 8px var(--tw-hero-scrim);
 }
 
+/* Phones: the portrait stands above the text, only the name overlaps its lower edge. */
+@media (max-width: 639px) {
+  .tw-hero-stage {
+    --tw-hero-portrait-height: 22rem;
+  }
+
+  .tw-hero-portrait {
+    bottom: auto;
+    height: var(--tw-hero-portrait-height);
+    mask-image: linear-gradient(to bottom, #000 75%, transparent 100%);
+  }
+
+  .tw-hero-stage::after {
+    bottom: auto;
+    height: var(--tw-hero-portrait-height);
+    background: linear-gradient(to top, var(--tw-hero-scrim) 0%, transparent 45%);
+  }
+
+  .tw-hero-copy {
+    height: auto;
+    overflow: visible;
+    padding: calc(var(--tw-hero-portrait-height) - 5.5rem) 0.75rem 0.75rem;
+  }
+}
+
 /* Wider dialogs: portrait on the left, fading out to the right; text on the right overlaps its edge. */
 @media (min-width: 640px) {
   .tw-hero-portrait {
