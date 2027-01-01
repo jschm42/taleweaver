@@ -12,12 +12,15 @@ changed test files; for a changed source file the suites whose ``sources`` match
 (else ``core``), the tests importing it directly (``scripts/import_graph.py``) and the
 tests named after it; the full suite for shared test infrastructure; the frontend tests
 for ``frontend/`` changes. The full suite stays the reference (``run all``).
+
+Larger selections run in parallel with pytest-xdist; ``-- -n 0`` switches that off.
 """
 
 from __future__ import annotations
 
 import argparse
 import fnmatch
+import importlib.util
 import shutil
 import subprocess
 import sys
@@ -38,6 +41,9 @@ GENERIC_MODULE_NAMES = frozenset(
     {"__init__", "base", "common", "helpers", "logic", "models", "schemas", "router", "utils"}
 )
 DEFAULT_BASE = "origin/main"
+# Starting the workers costs more than it saves below this number of test files.
+MIN_PARALLEL_FILES = 10
+MAX_WORKERS = 8
 FULL_RUN_FILES = frozenset(
     {
         "tests/conftest.py",
@@ -184,22 +190,22 @@ def _diff_names(*diff_args: str) -> list[str] | None:
     return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
 
-def default_base() -> str:
-    """The upstream branch if one is set, else ``origin/main``."""
-    upstream = _git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
-    if upstream.returncode == 0 and upstream.stdout.strip():
-        return upstream.stdout.strip()
-    return DEFAULT_BASE
+def _untracked_names() -> list[str]:
+    result = _git("ls-files", "--others", "--exclude-standard")
+    return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
 
 def changed_files(staged: bool, base: str | None) -> list[str]:
-    """Changed paths: staged, or committed since the merge base with ``base``."""
+    """Changed paths: staged, or everything since the merge base with ``base``
+    (commits, uncommitted edits and new files)."""
     if staged:
         return _diff_names("--cached") or []
-    names = _diff_names(f"{base or default_base()}...HEAD")
+    ref = base or DEFAULT_BASE
+    merge_base = _git("merge-base", ref, "HEAD").stdout.strip()
+    names = _diff_names(merge_base) if merge_base else None
     if names is None:
-        raise SystemExit(f"git diff against {base or default_base()} failed.")
-    return names
+        raise SystemExit(f"git diff against {ref} failed.")
+    return sorted({*names, *_untracked_names()})
 
 
 def pre_push_changed_files(stdin_lines: list[str]) -> list[str]:
@@ -226,9 +232,23 @@ def _push_range_names(local_sha: str, remote_sha: str) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
+def parallel_options(targets: list[str]) -> list[str]:
+    """pytest-xdist options for a selection (no targets = the full suite).
+
+    ``loadfile`` keeps the tests of one file in one worker and in order.
+    """
+    if targets and len(targets) < MIN_PARALLEL_FILES:
+        return []
+    if importlib.util.find_spec("xdist") is None:
+        print("pytest-xdist is missing (run `poetry install`): running one test at a time.")
+        return []
+    return ["-n", "auto", "--maxprocesses", str(MAX_WORKERS), "--dist", "loadfile"]
+
+
 def run_pytest(targets: list[str], extra: list[str]) -> int:
-    cmd = [sys.executable, "-m", "pytest", "-q", *extra, *targets]
-    print(f"$ pytest -q {' '.join(extra)} ({len(targets) or 'all'} files)", flush=True)
+    options = ["-q", *parallel_options(targets), *extra]
+    cmd = [sys.executable, "-m", "pytest", *options, *targets]
+    print(f"$ pytest {' '.join(options)} ({len(targets) or 'all'} files)", flush=True)
     return subprocess.run(cmd, cwd=PROJECT_ROOT, check=False).returncode
 
 
@@ -324,7 +344,7 @@ def build_parser() -> argparse.ArgumentParser:
     affected = sub.add_parser("affected", help="Run the tests the current changes can affect.")
     affected.add_argument("--staged", action="store_true", help="Use staged changes.")
     affected.add_argument(
-        "--base", help="Compare HEAD with this ref (default: upstream or origin/main)."
+        "--base", help="Compare the working tree with this ref (default: origin/main)."
     )
     affected.set_defaults(func=cmd_affected)
     sub.add_parser("pre-push", help="Git pre-push hook entry (reads stdin).").set_defaults(

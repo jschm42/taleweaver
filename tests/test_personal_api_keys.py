@@ -83,6 +83,16 @@ async def _load(username: str) -> User:
         ("user_required", PERSONAL_KEY, SOURCE_PERSONAL, PERSONAL_KEY),
         ("disabled", PERSONAL_KEY, SOURCE_DISABLED, None),
     ],
+    # The keys are encrypted anew in every process; pytest-xdist needs the same ids everywhere.
+    ids=[
+        "no_policy",
+        "no_policy_personal_key",
+        "optional",
+        "optional_personal_key",
+        "required",
+        "required_personal_key",
+        "disabled_personal_key",
+    ],
 )
 async def test_policy_table(policy, personal, expected_source, expected_key):
     keys = build_effective_keys(

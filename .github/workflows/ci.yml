@@ -49,7 +49,7 @@ jobs:
       run: |
         export ENCRYPTION_KEY="$(poetry run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
         export SECRET_KEY="$(poetry run python -c 'import secrets; print(secrets.token_urlsafe(48))')"
-        poetry run pytest tests/ -q
+        poetry run python scripts/run_tests.py run all
 
   frontend-test:
     runs-on: ubuntu-latest
