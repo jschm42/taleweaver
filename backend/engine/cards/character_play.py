@@ -16,7 +16,6 @@ from pydantic import BaseModel, Field
 
 from backend.engine.cards.ai import STYLE_WEIGHTS, run_opponent_turn
 from backend.engine.cards.banter import (
-    character_persona_summary,
     clean_banter_line,
     small_banter_llm,
     vocal_direction,
@@ -25,6 +24,7 @@ from backend.engine.cards.models import AiSkill, AiStyle, DuelSide, TurnPhase
 from backend.engine.cards.state import DuelLogEntry, MatchState
 from backend.engine.cards.temperament import Temperament, shift_weights
 from backend.engine.cards.turn_plans import TurnPlan, build_plans
+from backend.engine.characters.persona import character_persona_summary
 
 logger = logging.getLogger(__name__)
 

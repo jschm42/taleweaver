@@ -7,7 +7,7 @@
  */
 import { computed, ref } from 'vue'
 import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { Copy, Download } from 'lucide-vue-next'
+import { Copy, Download, MessageSquarePlus } from 'lucide-vue-next'
 import type { HeroPreset, LibraryCharacter, PortraitRequest } from '@/types/heroes'
 import { characterLibraryService, libraryCharacterGenerator } from '@/services/characterLibraryService'
 import { confirmDialog, useConfirm } from '@/composables/useDialogs'
@@ -36,6 +36,7 @@ const emit = defineEmits<{
   changed: [character: LibraryCharacter]
   duplicated: [character: LibraryCharacter]
   deleted: [id: string]
+  chat: [id: string]
 }>()
 
 const confirm = useConfirm()
@@ -177,6 +178,7 @@ async function remove(): Promise<void> {
 <template>
   <PageHeader :title="title" :description="character.sheet.role || 'A hero of your own, ready for any adventure.'">
     <template #actions>
+      <UiButton size="sm" :icon="MessageSquarePlus" :disabled="busy" @click="emit('chat', props.character.id)">Chat</UiButton>
       <UiButton size="sm" :icon="Download" :disabled="busy" @click="exportBundle">Export .twe</UiButton>
       <UiButton size="sm" :icon="Copy" :disabled="busy" @click="duplicate">Duplicate</UiButton>
     </template>

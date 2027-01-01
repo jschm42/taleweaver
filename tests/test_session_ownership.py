@@ -5,7 +5,9 @@ import pytest
 from backend.core.auth import create_access_token
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
+from backend.models.character_chat import CharacterChat
 from backend.models.user import User
+from backend.models.user_character import UserCharacter
 from backend.models.world_entity import WorldScene
 from tests.conftest import TestSessionLocal
 
@@ -91,3 +93,43 @@ async def test_template_owner_cannot_read_players_session_map(client, setup_test
 
     assert own.status_code == 200
     assert foreign.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "method,path,body",
+    [
+        ("get", "/api/character-chats/{chat}", None),
+        ("patch", "/api/character-chats/{chat}", {"title": "Hijacked"}),
+        ("delete", "/api/character-chats/{chat}", None),
+        ("get", "/api/character-chats/{chat}/export", None),
+        ("post", "/api/character-chats/{chat}/messages", {"content": "Hi"}),
+        ("post", "/api/character-chats/{chat}/retry", None),
+    ],
+)
+async def test_foreign_user_cannot_use_character_chat(client, setup_test_db, method, path, body):
+    async with TestSessionLocal() as db:
+        owner = User(username="chat_owner", hashed_password="x", role="user")
+        stranger = User(username="chat_stranger", hashed_password="x", role="user")
+        db.add_all([owner, stranger])
+        await db.flush()
+        char = UserCharacter(user_id=owner.id, sheet={"name": "Aria"})
+        db.add(char)
+        await db.flush()
+        chat = CharacterChat(
+            user_id=owner.id,
+            title="Aria",
+            members=[
+                {"key": "c1", "character_id": char.id, "name": "Aria", "persona": "Name: Aria"}
+            ],
+        )
+        db.add(chat)
+        await db.commit()
+        chat_id = chat.id
+
+    kwargs = {"headers": _headers("chat_stranger")}
+    if body is not None:
+        kwargs["json"] = body
+
+    res = await getattr(client, method)(path.format(chat=chat_id), **kwargs)
+
+    assert res.status_code == 404

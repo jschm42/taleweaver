@@ -5,6 +5,7 @@ from .ai_fix_cache import AIFixCache
 from .avatar import Avatar
 from .base import Base
 from .card_duel import CardDuel
+from .character_chat import CharacterChat, CharacterChatMessage
 from .chat import ChatMessage
 from .editor_change import EditorChange
 from .external_identity import ExternalIdentity
@@ -32,6 +33,8 @@ __all__ = [
     "Avatar",
     "Base",
     "CardDuel",
+    "CharacterChat",
+    "CharacterChatMessage",
     "ChatMessage",
     "EditorChange",
     "ExternalIdentity",
