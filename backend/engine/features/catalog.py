@@ -21,6 +21,7 @@ from backend.engine.rules.item_resources import has_item_resource
 from backend.engine.rules.npc_memory import MEMORY_SLOTS_KEY, memory_slots
 from backend.engine.rules.npc_routines import ROUTINE_KEY, normalize_routine
 from backend.engine.rules.scene_image_variants import normalize_variants
+from backend.engine.rules.spawners import SPAWNERS_KEY, normalize_spawners
 
 Data = Mapping[str, Any]
 RELATIONS_KEY = "relations"
@@ -81,6 +82,10 @@ def _has_npc_conversations(content: FeatureContent) -> bool:
 
 def _has_npc_routines(content: FeatureContent) -> bool:
     return any(normalize_routine(_npc_field(npc, ROUTINE_KEY)) for npc in content.npcs)
+
+
+def _has_spawners(content: FeatureContent) -> bool:
+    return any(normalize_spawners(scene.get(SPAWNERS_KEY)) for scene in content.scenes)
 
 
 def _has_exit_access(content: FeatureContent) -> bool:
@@ -155,6 +160,12 @@ FEATURE_MODULES: tuple[FeatureModule, ...] = (
         "NPC daily routines",
         "NPCs change their place and activity with the time of day. Needs the clock.",
         _has_npc_routines,
+    ),
+    FeatureModule(
+        "npc_spawners",
+        "Scene spawners",
+        "Scenes that fill with copies of an NPC, at certain hours or under a condition.",
+        _has_spawners,
     ),
     FeatureModule(
         "exit_access",

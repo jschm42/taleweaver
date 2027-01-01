@@ -281,16 +281,28 @@ Routines need the clock: without it they do nothing (warning `routine_without_cl
 in: RIVER_ROAD
 type: ANIMAL
 pool: yes
-
-[Script: WOLVES_AT_NIGHT] Wolves come out at night
-trigger: on_enter_scene
-target: RIVER_ROAD
-code: tw.npcs.spawn('WOLF', limit=3, cooldown='8h')
 ```
 
-`pool: yes` makes the character a template: it never appears itself, only the copies that scripts put into scenes with `tw.npcs.spawn` (or `clone`). Use it for everyone who comes in numbers or comes back: wolves, guards, bandits, passers-by. Describe one nameless specimen. `in` only says where it belongs.
+`pool: yes` makes the character a template: it never appears itself, only copies of it do. Use it for everyone who comes in numbers or comes back: wolves, guards, bandits, passers-by. Describe one nameless specimen. `in` only says where it belongs. A scene spawner (below) or a script with `tw.npcs.spawn` puts the copies into scenes.
 
-A pool NPC that no script names never shows up (warning `pool_npc_never_spawned`). Goals that need its defeat, exits that need its presence and `in_party` wait for a single character and do not work with one (warning `pool_npc_expected`). In the World-Editor the toggle **Pool NPC** is in the character's visibility settings, and the Characters page lists them under **NPC pool**. Spawning, limits and cooldowns: [scripting_engine.md](scripting_engine.md#twnpcs), details: [npc_pool.md](specs/npc_pool.md).
+A pool NPC that no spawner and no script names never shows up (warning `pool_npc_never_spawned`). Goals that need its defeat, exits that need its presence and `in_party` wait for a single character and do not work with one (warning `pool_npc_expected`). In the World-Editor the toggle **Pool NPC** is in the character's visibility settings, and the Characters page lists them under **NPC pool**.
+
+#### Scene spawners
+
+```text
+[Scene: RIVER_ROAD] The River Road
+spawn: WOLF x3 | hours: 22:00-05:00 | respawn: 1d | at: between the willows
+spawn: PATROL | days: mon-fri | hours: 08:00-18:00 | if: tw.vars.get('war') == True
+```
+
+`spawn: NPC x<count> | <options>` on a scene keeps it filled with up to that many copies (1-10, default 1), without a script. All options are optional:
+
+- `hours` (`22:00-05:00`, up to four spans separated by commas) and `days` (`mon-fri`): when they are there. Afterwards the living ones leave. Hours need the clock.
+- `if`: a Python condition; while it is False, the copies are gone.
+- `respawn`: time from a defeat until the copy is replaced (`8h`, `1d`, `2u`). Without it a defeated copy is not replaced.
+- `at`: the place within the scene.
+
+Whoever enters finds them there; while the player is present they visibly come and go. Nobody appears or leaves during a fight or while a choice is open, and no defeated copy gets up before the player's eyes. In the World-Editor the spawners are on the scene page under **Advanced**. For a one-time ambush use a script with `tw.npcs.spawn` (see [scripting_engine.md](scripting_engine.md#twnpcs)); details: [npc_pool.md](specs/npc_pool.md).
 
 #### Hidden entities and `reveal`
 

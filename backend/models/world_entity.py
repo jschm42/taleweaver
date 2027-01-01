@@ -35,6 +35,8 @@ class WorldScene(Base, TimestampMixin):
     audio_track_id = Column(String(50), nullable=True)
     # Dice checks the author placed here (engine/checks/authored.py).
     checks = Column(JSON, nullable=True)
+    # Copies of an NPC that fill the scene on their own (engine/rules/spawners.py).
+    spawners = Column(JSON, nullable=True)
     decorative_objects = Column(JSON, nullable=True)  # Static, non-interactable background details
     on_enter_scene_script = Column(String(5000), nullable=True)
     on_enter_scene_text = Column(String(5000), nullable=True)

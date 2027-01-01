@@ -20,6 +20,7 @@ from backend.engine.media.image_prompt_context import build_scene_image_prompt
 from backend.engine.rules.exit_access import normalize_access
 from backend.engine.rules.fast_travel import normalize_unlock_mode
 from backend.engine.rules.scene_image_variants import map_variants
+from backend.engine.rules.spawners import normalize_spawners
 from backend.engine.rules.travel_time import normalize_travel_label, normalize_travel_ticks
 from backend.engine.world.dynamic_scene_schemas import normalize_dynamic_zone
 from backend.engine.world.scene_fields import SCENE_SCRIPT_FIELDS
@@ -139,6 +140,7 @@ async def persist_scenes(ctx: ApplyContext, scenes: list[dict[str, Any]]) -> Non
                 image_url=image_url,
                 image_variants=_scene_variants(ctx, scene),
                 checks=normalize_checks(scene.get("checks")),
+                spawners=normalize_spawners(scene.get("spawners")),
                 decorative_objects=clean_decorative_objects(scene.get("decorative_objects"))
                 or None,
                 dynamic_zone=norm_zone,

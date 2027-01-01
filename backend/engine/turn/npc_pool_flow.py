@@ -28,6 +28,7 @@ from backend.engine.rules.npc_pool import (
     rejoin_routine,
 )
 from backend.engine.scripting.dialog import pending_dialog
+from backend.engine.turn.spawner_flow import update_spawners
 from backend.models.world_entity import WorldEntity, WorldScene
 
 logger = logging.getLogger(__name__)
@@ -71,6 +72,12 @@ class _PoolPass:
         self.player_scene = str(getattr(self.state, "current_scene_id", None) or "")
         self.now = get_elapsed_ticks(self.state)
         note_defeats(self.states, self.pool, self.now)
+        self.changed = False
+
+    def is_blocked(self) -> bool:
+        """Nobody comes or goes during a fight or while a choice is open."""
+        manager = self.manager
+        return bool(pending_dialog(manager.state.entity_states)) or manager._has_combat_phase()
 
     def due(self) -> dict[str, dict[str, Any]]:
         pending = self.pool["pending"].items()
@@ -110,8 +117,11 @@ class _PoolPass:
         if not entry["scene_id"]:
             rejoin_routine(self.states, npc_id)
 
+    def revive(self, row: WorldEntity, scene_id: str, position: str) -> None:
+        revive_npc(self.states, row, scene_id, position)
+
     def store(self) -> None:
-        if self.pool == self.before:
+        if self.pool == self.before and not self.changed:
             return
         self.states[NPC_POOL_STATE_KEY] = self.pool
         self.state.entity_states = self.states
@@ -119,14 +129,10 @@ class _PoolPass:
             flag_modified(self.state, "entity_states")
 
 
-def _is_blocked(manager: Any) -> bool:
-    return bool(pending_dialog(manager.state.entity_states)) or manager._has_combat_phase()
-
-
 async def _return_due_npcs(run: _PoolPass, *, arrival: bool, settle: bool) -> list[str]:
     """Brings back who is due; returns the reminders for those the player sees coming."""
     due = run.due()
-    if not due or _is_blocked(run.manager):
+    if not due or run.is_blocked():
         return []
     rows, scenes = await run.rows(due), await run.scene_ids()
     notes: list[str] = []
@@ -148,11 +154,12 @@ async def _return_due_npcs(run: _PoolPass, *, arrival: bool, settle: bool) -> li
 
 
 async def prepare_npc_pool(manager: Any) -> list[str]:
-    """Returns due for this message; gives one-time reminders for the narration."""
+    """Returns due for this message and the scene's spawners; gives one-time reminders for the narration."""
     run = _PoolPass(manager)
     arrival = run.pool.get("scene") != run.player_scene
     run.pool["scene"] = run.player_scene
     notes = await _return_due_npcs(run, arrival=arrival, settle=False)
+    notes += await update_spawners(run, arrival=arrival, settle=False)
     run.store()
     return notes
 
@@ -161,6 +168,7 @@ async def settle_npc_pool(manager: Any) -> None:
     """Notes new defeats and carries out due returns the player does not see."""
     run = _PoolPass(manager)
     await _return_due_npcs(run, arrival=False, settle=True)
+    await update_spawners(run, arrival=False, settle=True)
     run.store()
 
 

@@ -15,6 +15,7 @@ from backend.core.world_validation.context import (
 )
 from backend.engine.rules.exit_access import normalize_access
 from backend.engine.rules.pool_npc import POOL_NPC_KEY, is_pool_npc
+from backend.engine.rules.spawners import SPAWNERS_KEY, normalize_spawners
 from backend.schemas.validation import ValidationFinding
 
 _GOAL_LISTS = ("quests", "sequences", "awards")
@@ -40,20 +41,26 @@ def _script_texts(value: Any) -> Iterator[str]:
 
 
 def check_unused_pool_npcs(ctx: ValidationContext) -> list[ValidationFinding]:
-    """A pool NPC no script names never shows up."""
+    """A pool NPC that no scene spawner and no script names never shows up."""
     pool = _pool_npcs(ctx)
-    scripts = "\n".join(_script_texts(ctx.raw)) if pool else ""
+    spawned = [
+        spawner["npc_id"]
+        for scene in ctx.scenes
+        for spawner in normalize_spawners(scene.get(SPAWNERS_KEY)) or []
+    ]
+    sources = "\n".join([*spawned, *_script_texts(ctx.raw)]) if pool else ""
     return [
         finding(
             "warn",
             "pool_npc_never_spawned",
-            f"{npc_id} is a pool NPC, but no script puts a copy of it into a scene, so it never "
-            f"appears. Call tw.npcs.spawn('{npc_id}') in a script or make it a regular character.",
+            f"{npc_id} is a pool NPC, but no scene spawner and no script puts a copy of it "
+            f"into a scene, so it never appears. Add a spawner to a scene, call "
+            f"tw.npcs.spawn('{npc_id}') in a script or make it a regular character.",
             location=f"entity:{npc_id}",
             entity_id=npc_id,
         )
         for npc_id in pool
-        if not re.search(rf"\b{re.escape(npc_id)}\b", scripts, flags=re.IGNORECASE)
+        if not re.search(rf"\b{re.escape(npc_id)}\b", sources, flags=re.IGNORECASE)
     ]
 
 

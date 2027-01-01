@@ -225,7 +225,7 @@ function getSceneLabel(sceneId: string | null | undefined): string {
           <span v-if="section.sceneId" class="wb-mono text-wb-muted">{{ section.sceneId }}</span>
           <span class="tabular-nums text-wb-muted">({{ section.npcs.length }})</span>
         </h3>
-        <p v-if="section.key === POOL_KEY" class="wb-body text-wb-muted">Templates that never appear themselves. Scripts put copies of them into scenes.</p>
+        <p v-if="section.key === POOL_KEY" class="wb-body text-wb-muted">Templates that never appear themselves. Scene spawners and scripts put copies of them into scenes.</p>
         <div :class="['grid gap-4', GRID[size]]">
           <CharacterTile
             v-for="npc in section.npcs"

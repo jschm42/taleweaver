@@ -22,7 +22,7 @@ const legacyRule = computed(() => {
     <UiToggle
       v-model="ef.localForm.is_template"
       label="Pool NPC"
-      description="Never appears itself. Scripts put fresh copies of it into scenes: tw.npcs.spawn."
+      description="Never appears itself. Scene spawners and scripts (tw.npcs.spawn) put fresh copies of it into scenes."
     />
     <UiNotice v-if="ef.localForm.is_template" tone="info">
       Write it as one nameless specimen of many. Its scene only says where it belongs, and every copy starts with full HP.

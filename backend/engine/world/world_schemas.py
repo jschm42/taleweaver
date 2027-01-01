@@ -44,6 +44,7 @@ from backend.engine.world.world_hero_schema import (
 from backend.engine.world.world_object_schema import WorldObjectSchema
 from backend.engine.world.world_routine_schema import RoutineWindowSchema
 from backend.engine.world.world_section_schema import WorldSectionSchema
+from backend.engine.world.world_spawner_schema import SceneSpawnerSchema
 
 VOICE_DESCRIPTION = (
     "Optional TTS voice id from the voice list in the requirements; omit or null when no list "
@@ -84,6 +85,13 @@ class WorldSceneSchema(WorldBaseSchema):
         description=(
             "Risky things to attempt in this scene with an open outcome (rule mode rpg), e.g. "
             "climbing the cliff. Null for most scenes."
+        ),
+    )
+    spawners: Optional[list[SceneSpawnerSchema]] = Field(
+        None,
+        description=(
+            "Pool NPCs that fill this scene on their own, by hour or condition, e.g. wolves at "
+            "night. Null for most scenes."
         ),
     )
     on_enter_scene_script: Optional[str] = Field(

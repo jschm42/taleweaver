@@ -9,6 +9,7 @@ from typing import Any
 
 from backend.engine.checks.authored import normalize_checks
 from backend.engine.rules.fast_travel import normalize_unlock_mode
+from backend.engine.rules.spawners import SPAWNERS_KEY, normalize_spawners
 from backend.engine.world.sections import section_id_or_none
 
 SCENE_SCRIPT_FIELDS = (
@@ -28,6 +29,8 @@ SCENE_SECTION_FIELDS = ("section_id",)
 SCENE_TRAVEL_FIELDS = ("is_fast_travel_point", "fast_travel_unlock")
 # Dice checks the author placed in the scene (engine/checks/authored.py).
 SCENE_CHECK_FIELDS = ("checks",)
+# Copies of an NPC that fill the scene on their own (engine/rules/spawners.py).
+SCENE_SPAWNER_FIELDS = (SPAWNERS_KEY,)
 SCENE_CONTENT_FIELDS = (
     "id",
     "label",
@@ -40,6 +43,7 @@ SCENE_CONTENT_FIELDS = (
     *SCENE_SECTION_FIELDS,
     *SCENE_TRAVEL_FIELDS,
     *SCENE_CHECK_FIELDS,
+    *SCENE_SPAWNER_FIELDS,
 )
 
 
@@ -60,6 +64,7 @@ def scene_content_from_dict(data: dict[str, Any]) -> dict[str, Any]:
     # Session exports written before the rename to audio.
     content["audio_track_id"] = data.get("audio_track_id") or data.get("music_track_id")
     content["checks"] = normalize_checks(data.get("checks"))
+    content[SPAWNERS_KEY] = normalize_spawners(data.get(SPAWNERS_KEY))
     content["is_respawn_point"] = data.get("is_respawn_point") is True
     content["section_id"] = section_id_or_none(data.get("section_id"))
     content["is_fast_travel_point"] = data.get("is_fast_travel_point") is True

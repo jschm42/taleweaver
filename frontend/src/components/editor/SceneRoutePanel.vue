@@ -28,6 +28,7 @@ import { useAssistantDraft } from '@/composables/editor/assistant/assistantPages
 import SceneRespawnToggle from '@/components/editor/SceneRespawnToggle.vue'
 import SceneSectionSelect from '@/components/editor/SceneSectionSelect.vue'
 import SceneChecksSection from '@/components/editor/checks/SceneChecksSection.vue'
+import SceneSpawnersSection from '@/components/editor/spawners/SceneSpawnersSection.vue'
 import SceneFastTravelToggle from '@/components/editor/SceneFastTravelToggle.vue'
 import { sectionsOf } from '@/services/sectionService'
 import { exitRoute } from '@/components/editor/exitRoute'
@@ -595,6 +596,16 @@ function editRouteEntity(type: 'npc' | 'object', entity: any) {
         :key="`checks-${routeSceneDetails.id}`"
         :adventure-id="adventureId"
         :scene="routeSceneDetails"
+        @refresh="emit('refresh')"
+      />
+
+      <SceneSpawnersSection
+        v-if="routeSceneDetails"
+        v-show="activeSceneTab === 'advanced'"
+        :key="`spawners-${routeSceneDetails.id}`"
+        :adventure-id="adventureId"
+        :scene="routeSceneDetails"
+        :reference-options="referenceOptions"
         @refresh="emit('refresh')"
       />
 

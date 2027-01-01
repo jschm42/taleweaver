@@ -8,7 +8,9 @@ from sqlalchemy import select
 from backend.core.auth import create_access_token
 from backend.core.world_validator import validate_adventure
 from backend.engine.blueprint import analyze_blueprint
+from backend.engine.features.content import content_flags
 from backend.engine.manifest_apply.npcs import npc_metadata
+from backend.engine.rules.game_clock import session_moment
 from backend.engine.rules.npc_pool import (
     AWAY_SCENE_ID,
     NPC_POOL_STATE_KEY,
@@ -16,11 +18,13 @@ from backend.engine.rules.npc_pool import (
     read_npc_pool,
 )
 from backend.engine.rules.pool_npc import is_pool_npc, store_pool_flag
+from backend.engine.rules.spawners import normalize_spawners, rename_spawner_npc
 from backend.engine.scripting.context import GameContext
 from backend.engine.scripting.runner import ScriptRunner
 from backend.engine.turn.npc_pool_flow import prepare_npc_pool, settle_npc_pool
 from backend.engine.turn.turn_manager import GameTurnManager
-from backend.engine.world.world_schemas import WorldNPCSchema
+from backend.engine.world.scene_fields import scene_content_from_dict
+from backend.engine.world.world_schemas import WorldNPCSchema, WorldSceneSchema
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
 from backend.models.session_state import SessionState
@@ -390,3 +394,166 @@ def test_validator_finds_unused_and_expected_pool_npcs():
     )
     hunt = [{"id": "HUNT", "required_defeated_npc_id": "WOLF"}]
     assert "pool_npc_expected" in _codes(quests=hunt, scripts=spawning)
+
+
+# --- Scene spawners ------------------------------------------------------------------------
+
+WOLVES = {"npc_id": "WOLF", "count": 2, "position": "the willows", "respawn_after": "1d"}
+
+
+async def _spawning(db, spawner: dict, scene_id: str = "INN", states=None) -> GameTurnManager:
+    """A session whose ROAD has the spawner; the template wolf itself is out of the game."""
+    manager = await _manager(db, states or {}, scene_id)
+    road = (await db.execute(select(WorldScene).where(WorldScene.id == "ROAD"))).scalar_one()
+    road.spawners = normalize_spawners([spawner])
+    wolf = (await db.execute(select(WorldEntity).where(WorldEntity.id == "WOLF"))).scalar_one()
+    wolf.current_scene_id, wolf.is_hidden = AWAY_SCENE_ID, True
+    wolf.metadata_json = {"is_template": True}
+    await db.commit()
+    return manager
+
+
+def _places(manager) -> dict[str, str]:
+    states = manager.state.entity_states
+    return {i: e["current_scene_id"] for i, e in states.items() if i.startswith("WOLF_")}
+
+
+@pytest.mark.asyncio
+async def test_spawner_fills_the_scene_out_of_sight_and_only_up_to_its_count(setup_test_db):
+    async with TestSessionLocal() as db:
+        manager = await _spawning(db, WOLVES)
+
+        # Act
+        for _ in range(2):
+            await settle_npc_pool(manager)
+        rows = (await db.execute(select(WorldEntity).where(WorldEntity.id == "WOLF_2"))).scalars()
+
+        # Assert
+        assert _places(manager) == {"WOLF_1": "ROAD", "WOLF_2": "ROAD"}
+        copy = rows.one()
+        assert (copy.hp, copy.is_hidden, copy.spatial_position) == (20, False, "the willows")
+        assert copy.metadata_json == {}
+
+
+@pytest.mark.asyncio
+async def test_defeated_copy_is_replaced_after_the_waiting_time_but_not_before_the_player(
+    setup_test_db,
+):
+    async with TestSessionLocal() as db:
+        manager = await _spawning(db, {**WOLVES, "count": 1}, scene_id="ROAD")
+        assert await prepare_npc_pool(manager) == []  # Arrival: the wolf is simply there.
+        states = dict(manager.state.entity_states)
+        states["WOLF_1"] = {**states["WOLF_1"], "is_defeated": True, "hp": 0}
+        manager.state.entity_states = states
+        await settle_npc_pool(manager)
+
+        # Act and assert: due, but it lies in front of the player
+        manager.state.in_game_time = 24 * 60
+        assert await prepare_npc_pool(manager) == []
+        assert manager.state.entity_states["WOLF_1"]["is_defeated"] is True
+
+        # The player leaves
+        manager.state.current_scene_id = "INN"
+        await settle_npc_pool(manager)
+        entry = manager.state.entity_states["WOLF_1"]
+        assert (entry["is_defeated"], entry["hp"], _places(manager)) == (
+            False,
+            20,
+            {"WOLF_1": "ROAD"},
+        )
+
+
+@pytest.mark.asyncio
+async def test_defeated_copy_without_waiting_time_stays_down(setup_test_db):
+    async with TestSessionLocal() as db:
+        manager = await _spawning(db, {"npc_id": "WOLF"})
+        await settle_npc_pool(manager)
+        states = dict(manager.state.entity_states)
+        states["WOLF_1"] = {**states["WOLF_1"], "is_defeated": True}
+        manager.state.entity_states = states
+        manager.state.in_game_time = 99 * 24 * 60
+
+        await settle_npc_pool(manager)
+
+        assert manager.state.entity_states["WOLF_1"]["is_defeated"] is True
+        assert list(_places(manager)) == ["WOLF_1"]
+
+
+@pytest.mark.asyncio
+async def test_copies_leave_and_return_with_the_hours_before_the_players_eyes(setup_test_db):
+    night = {**WOLVES, "count": 1, "open_hours": ["22:00-05:00"]}
+    async with TestSessionLocal() as db:
+        manager = await _spawning(db, night, scene_id="ROAD")
+        start = session_moment(manager.state, manager.adventure).minute
+
+        async def at(hour: int) -> list[str]:
+            manager.state.in_game_time = (hour * 60 - start) % (24 * 60) + 24 * 60 * (hour < 12)
+            return await prepare_npc_pool(manager)
+
+        # Act and assert
+        assert await at(20) == [] and _places(manager) == {}
+        assert await at(23) == ["Wolf appears in this scene now."]
+        assert await at(6) == ["Wolf leaves this scene now."]
+        assert _places(manager) == {"WOLF_1": AWAY_SCENE_ID}
+
+
+@pytest.mark.asyncio
+async def test_guard_and_feature_switch_decide_about_a_spawner(setup_test_db):
+    guarded = {**WOLVES, "guard_expression": "tw.vars.get('pact') != True"}
+    async with TestSessionLocal() as db:
+        manager = await _spawning(db, guarded, states={"__script_vars__": {"pact": True}})
+        await settle_npc_pool(manager)
+        assert _places(manager) == {}
+
+        manager.state.entity_states = {"__script_vars__": {}}
+        manager.adventure.features = {"npc_spawners": "off"}
+        await settle_npc_pool(manager)
+        assert _places(manager) == {}
+
+        manager.adventure.features = None
+        await settle_npc_pool(manager)
+        assert len(_places(manager)) == 2
+
+
+def test_spawner_survives_blueprint_schema_and_scene_copies():
+    # Arrange
+    text = (
+        "[Scene: ROAD] Road\nDark.\n"
+        "spawn: WOLF x3 | hours: 22:00-05:00 | days: sat | respawn: 1d | at: the ford | "
+        "if: tw.vars.get('pact') != True\n"
+        "[NPC: WOLF] Wolf\nin: ROAD\npool: yes\n"
+    )
+    stored = {"id": "wolf", "npc_id": "WOLF", "count": 3, "position": "the ford", "days": ["SAT"],
+              "open_hours": [["22:00", "05:00"]], "respawn_after": "1d",
+              "guard_expression": "tw.vars.get('pact') != True"}  # fmt: skip
+
+    # Act
+    blueprint, issues = analyze_blueprint(text)
+    scene = next(b for b in blueprint.blocks if b.kind == "scene")
+    spawners = scene.fields["spawners"].value
+
+    # Assert
+    assert blueprint.issues == [] and spawners == [stored]
+    assert "spawners" in WorldSceneSchema.model_fields
+    copied = scene_content_from_dict({"id": "ROAD", "spawners": [stored, stored]})["spawners"]
+    assert [s["id"] for s in copied] == ["wolf", "wolf_2"]
+    assert rename_spawner_npc([stored], "WOLF", "DIRE")[0]["npc_id"] == "DIRE"
+    assert content_flags({}, [{"spawners": [stored]}], [])["npc_spawners"] is True
+
+
+@pytest.mark.parametrize(
+    ("spawner", "code"),
+    [
+        ({"npc_id": "GHOUL"}, "spawner_unknown_npc"),
+        ({"npc_id": "WOLF", "guard_expression": "tw.vars.get("}, "spawner_invalid_guard"),
+        ({"npc_id": "WOLF", "respawn_after": "soon"}, "spawner_invalid_respawn"),
+        ({"npc_id": "WOLF", "open_hours": ["22:00-05:00"]}, "spawner_hours_without_clock"),
+    ],
+)
+def test_validator_finds_spawners_that_cannot_work(spawner, code):
+    assert code in _codes(scenes=[{"id": "ROAD", "spawners": [spawner]}])
+
+
+def test_a_spawner_is_enough_for_a_pool_npc():
+    codes = _codes(scenes=[{"id": "ROAD", "spawners": [WOLVES]}])
+    assert not [c for c in codes if c.startswith(("spawner_", "pool_npc"))]
