@@ -12,7 +12,9 @@ flowchart TD
     A --> Q["Phase 0: Quick wins"]
     Q --> R["Phase 1: Living day"]
     R --> IT["Phase 1b: Items"]
-    IT --> E["Phase 2: Economy"]
+    IT --> NP["Phase 1c: NPC Pool & Respawn"]
+    NP --> IM["Phase 1d: Input modes"]
+    IM --> E["Phase 2: Economy"]
     E --> C["Phase 4: Clothing"]
     C --> P["Phase 5: Assistant in play"]
     S["Phase 3: Sites<br/>independent"]
@@ -102,6 +104,30 @@ Gate: spec `docs/specs/npc_routines.md` accepted.
 Gate: action guards cover every path that moves or uses an item, including Game Master changes.
 
 Not planned for now: item weight and real stack quantities.
+
+## Phase 1c: NPC Pool & Respawn
+
+[Milestone](https://github.com/jschm42/taleweaver/milestone/15).
+
+| Issue | Feature |
+| --- | --- |
+| [#376](https://github.com/jschm42/taleweaver/issues/376) | Scripting API for spawn, respawn, despawn and cooldowns |
+| [#377](https://github.com/jschm42/taleweaver/issues/377) | Template NPCs, editor NPC pool and World-Builder support |
+| [#378](https://github.com/jschm42/taleweaver/issues/378) | Declarative scene spawners |
+
+## Phase 1d: Input modes
+
+[Milestone](https://github.com/jschm42/taleweaver/milestone/16) · after Phase 1c. The player chooses between commands, free text or both; commands skip the interpreter call (Pass 1). Spec: [`docs/specs/input_modes.md`](docs/specs/input_modes.md).
+
+| Issue | Feature |
+| --- | --- |
+| [#383](https://github.com/jschm42/taleweaver/issues/383) | Command resolver: commands run without Pass 1 |
+| [#384](https://github.com/jschm42/taleweaver/issues/384) | `/go`, `/travel` and `/unlock` for players |
+| [#385](https://github.com/jschm42/taleweaver/issues/385) | Hand skipped actions to the next Pass 1 |
+| [#386](https://github.com/jschm42/taleweaver/issues/386) | Choose hybrid, commands only or always interpret |
+| [#387](https://github.com/jschm42/taleweaver/issues/387) | Show whether an adventure works with commands only |
+
+Gate: the resolver (#383) and the mode setting (#386) ship in the same release. Already done: arrivals and the prologue without Pass 1, token usage per turn ([#288](https://github.com/jschm42/taleweaver/pull/288)).
 
 ## Phase 2: Economy
 

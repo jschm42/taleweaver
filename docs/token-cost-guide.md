@@ -48,13 +48,14 @@ Shipped in phases 0 and 1:
 
 Everything else still pays for Pass 1 today, including `/open`, `/read`, `/search`, `/look`, `/listen`, `/rest`,
 `/push`, `/pull`, `/use`, `/combine`, `/say` and `/talent`. The resolver that removes those calls is
-phase 2. `/rest` with a duration already skips it like an arrival does. Phases 2 to 4 are a concept,
+phase 2. `/rest` with a duration already skips it like an arrival does. Phases 2 to 4 are planned,
 not shipped, and phases 2 and 3 are meant to land together so that commands cannot change behaviour
 without a way back.
 
 ## The planned input modes (not shipped)
 
-None of the modes below can be chosen yet. The rule behind them: the slash decides, never the wording. That is deliberate. Keyword gating would break in every
+None of the modes below can be chosen yet; they are planned as
+[Phase 1d of the roadmap](https://github.com/jschm42/taleweaver/milestone/16). The rule behind them: the slash decides, never the wording. That is deliberate. Keyword gating would break in every
 language, and it would make "I open the chest" behave differently from "open the chest" for no reason
 a player could predict.
 
