@@ -1,6 +1,7 @@
 # Input Modes: Commands Without the Interpreter Call
 
-Status (2026-12-27): **phases 0 and 1 implemented**, phases 2 to 4 are still a concept.
+Status (2026-12-27): **phases 0 and 1 implemented**, phases 2 to 4 are planned
+as [Phase 1d](https://github.com/jschm42/taleweaver/milestone/16): #383, #384 and #385 (phase 2), #386 (phase 3), #387 (phase 4).
 
 | Built | Where |
 | --- | --- |
