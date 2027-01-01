@@ -1,19 +1,34 @@
 # Running the Tests
 
-The full Python suite has about 2,400 tests and takes 10 to 15 minutes. Most of that is the
-per-test setup (in-memory database, app client), so the time grows with the number of tests
-rather than with a few slow ones. For day-to-day work, run a suite or only the tests your
-change can affect: `scripts/run_tests.py`.
+The full Python suite has about 4,100 tests and takes about one minute on four cores, because
+`scripts/run_tests.py` spreads it over several processes (about three minutes in a
+single process). For day-to-day work, run a suite or only the tests your change can affect; CI runs
+the full suite on every pull request.
 
 ```bash
 poetry run python scripts/run_tests.py list                  # suites, and test files in no suite
 poetry run python scripts/run_tests.py run turn npc          # one or more suites
 poetry run python scripts/run_tests.py run all               # the full suite
-poetry run python scripts/run_tests.py affected              # tests for your branch's changes
+poetry run python scripts/run_tests.py affected              # tests for your branch's changes, committed or not
 poetry run python scripts/run_tests.py affected --staged     # tests for the staged changes
 poetry run python scripts/run_tests.py affected --dry-run    # only print the selection
 poetry run python scripts/run_tests.py run core -- -x        # pytest options after `--`
 ```
+
+## Speed
+
+- **Parallel runs**: from 10 test files on, `run_tests.py` uses pytest-xdist with one process per
+  core (at most 8). `-- -n 0` runs everything in one process, e.g. for `--pdb`. Plain
+  `poetry run pytest tests/test_x.py` stays a single process and is fine for a few files.
+- **Empty database per test**: `tests/conftest.py` creates the schema once per process and loads
+  that image before every test instead of creating and dropping all tables.
+- **Cheap password hashes**: tests hash with 1,000 rounds instead of the production strength.
+- **Own data directory**: every test process gets a temporary `DATA_DIR` and database, so tests
+  never touch your real `data/` folder or each other's files. Provider API keys from the shell or
+  `.env` are blanked.
+
+Tests must therefore not depend on another test file having run, and the ids of parametrized
+tests must be the same in every process (pass `ids=` when a value is random or encrypted).
 
 ## Suites
 
@@ -40,6 +55,7 @@ Suites are defined in [`tests/suites.toml`](../tests/suites.toml). Each suite ha
 | `media` | Images, ComfyUI, audio, TTS, voices, STT |
 | `tooling` | Developer scripts |
 | `mcp` | MCP server settings, access tokens, OAuth/OIDC and protocol handlers |
+| `cards` | Talewyrd card and dice game |
 
 **A new test file must be added to a suite.** `tests/test_run_tests_selection.py` fails
 while a test file is in no suite or a backend module is in no suite's `sources` area

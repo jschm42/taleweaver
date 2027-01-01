@@ -1,5 +1,6 @@
 """Test selection of scripts/run_tests.py: import graph, change classification, suites."""
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -8,8 +9,11 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from import_graph import ImportGraph, imported_names, module_name  # noqa: E402
 from run_tests import (  # noqa: E402
+    MIN_PARALLEL_FILES,
     all_test_files,
+    changed_files,
     load_suites,
+    parallel_options,
     pre_push_changed_files,
     select_tests,
     suite_files,
@@ -103,6 +107,35 @@ def test_pre_push_skips_branch_deletions(monkeypatch):
     zero = "0" * 40
     pre_push_changed_files([f"refs/heads/x {zero} refs/heads/x {'a' * 40}"])
     assert calls == []
+
+
+def test_affected_sees_commits_uncommitted_edits_and_new_files(monkeypatch):
+    answers = {
+        "merge-base": "abc123\n",
+        "diff": "backend/committed.py\nbackend/edited.py\n",
+        "ls-files": "tests/test_new.py\n",
+    }
+    calls = []
+
+    def fake_git(*args):
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 0, stdout=answers[args[0]], stderr="")
+
+    monkeypatch.setattr("run_tests._git", fake_git)
+    assert changed_files(staged=False, base=None) == [
+        "backend/committed.py",
+        "backend/edited.py",
+        "tests/test_new.py",
+    ]
+    assert ("merge-base", "origin/main", "HEAD") in calls
+    assert ("diff", "--name-only", "--no-renames", "abc123") in calls
+
+
+def test_only_larger_selections_run_in_parallel():
+    few = [f"tests/test_{n}.py" for n in range(MIN_PARALLEL_FILES - 1)]
+    assert parallel_options(few) == []
+    assert "-n" in parallel_options([*few, "tests/test_last.py"])
+    assert "-n" in parallel_options([])
 
 
 def test_every_test_file_belongs_to_a_suite():

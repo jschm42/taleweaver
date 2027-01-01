@@ -24,7 +24,10 @@ paths:
      ```
    * Ensures adventures can be imported/exported between systems without data corruption.
 5. **Suites & Affected Tests** ([docs/testing.md](../../docs/testing.md)):
-   * The full suite takes 10–15 minutes and runs in CI on every pull request (required to merge). Locally, run the affected tests with `poetry run python scripts/run_tests.py affected` (or `run <suite>`) before pushing.
+   * The full suite runs in CI on every pull request (required to merge); do not run it locally by default. Run the affected tests with `poetry run python scripts/run_tests.py affected` (or `run <suite>`) once before pushing. It covers uncommitted changes too and runs in parallel.
+   * While fixing, rerun only the failing tests (`poetry run pytest tests/test_x.py::test_y`).
+   * If everything is needed, use `poetry run python scripts/run_tests.py run all` (about a minute), never plain `pytest tests/` in one process.
+   * Tests run in parallel processes: keep files independent of each other, and give parametrized tests stable `ids` when a value is random or encrypted.
    * Every new test file must be added to a suite in `tests/suites.toml` (`tests` globs); new backend modules outside the existing `sources` globs must be added to a suite's `sources`. `tests/test_run_tests_selection.py` enforces both.
 6. **Game Loop Regressions**:
    * When altering gameplay intent-routing, guardrails, or pass logic, execute:
