@@ -96,10 +96,42 @@
 .tw-hero-pick[data-size='sm'] { --tw-hero-pick-height: min(40vh, 24rem); }
 .tw-hero-pick[data-size='xs'] { --tw-hero-pick-height: min(34vh, 20rem); }
 
-/* Phones: one column, every poster scrolls past at the same height. */
+/*
+ * Phones: one column, every poster scrolls past at the same height. The [data-fill] selectors undo
+ * the fill rules above; without them a poster shrinks to its text and the name slides under the
+ * Details button.
+ */
 @media (max-width: 639px) {
-  .tw-hero-pick-grid[data-fill] { height: auto; }
-  .tw-hero-pick-grid .tw-hero-pick { --tw-hero-pick-height: 26rem; }
+  .tw-hero-pick-grid[data-fill],
+  .tw-hero-pick-grid[data-fill] .tw-hero-pick-wrap { height: auto; }
+
+  .tw-hero-pick-grid .tw-hero-pick,
+  .tw-hero-pick-grid[data-fill] .tw-hero-pick {
+    --tw-hero-pick-height: 26rem;
+    height: var(--tw-hero-pick-height);
+  }
+}
+
+/* Phones held sideways: a share of the low screen is too little for name, tags and teaser. */
+@media (max-height: 599px) {
+  .tw-hero-pick-grid:not([data-fill]) .tw-hero-pick { --tw-hero-pick-height: 20rem; }
+}
+
+/* The header and the buttons give way too, so that the heroes get most of the low screen. */
+@media (max-height: 480px) {
+  .tw-dialog.tw-hero-pick-frame > .tw-dialog-header { padding-block: 0.5rem; }
+
+  .tw-hero-pick-frame > .tw-dialog-header .tw-dialog-eyebrow,
+  .tw-hero-pick-frame > .tw-dialog-header p.tw-muted { display: none; }
+
+  .tw-hero-pick-frame .tw-dialog-header .tw-dialog-title { margin-top: 0; font-size: 1.25rem; }
+}
+
+/* Two or three posters below each other share the grid's height, but never less than this. */
+.tw-hero-pick-grid[data-fill] .tw-hero-pick-wrap { min-height: 18rem; }
+
+@media (pointer: coarse) {
+  .tw-hero-pick-wrap .tw-hero-pick-details { min-height: 2.75rem; }
 }
 
 .tw-hero-pick-ambient {
