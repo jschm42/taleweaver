@@ -37,7 +37,6 @@ function setCount(next: number): void {
     <div
       v-if="open"
       class="fixed inset-0 z-[210] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-      @click.self="emit('close')"
     >
       <div
         class="tw-dialog w-full max-w-sm p-5 shadow-2xl space-y-4"

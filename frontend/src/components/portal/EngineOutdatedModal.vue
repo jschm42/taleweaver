@@ -36,7 +36,6 @@ function onConfirm(): void {
     <div
       v-if="props.isOpen && props.template"
       class="fixed inset-0 z-[230] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 overflow-y-auto"
-      @click.self="emit('close')"
     >
       <div
         class="w-full max-w-lg rounded-2xl bg-slate-900/95 border border-amber-500/30 shadow-[0_20px_60px_rgba(0,0,0,0.8)] overflow-hidden font-ui"

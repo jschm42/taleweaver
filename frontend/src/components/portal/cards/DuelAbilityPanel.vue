@@ -71,7 +71,6 @@ onBeforeUnmount(() => {
       role="dialog"
       aria-modal="true"
       :aria-label="`Abilities of ${fighter.name}`"
-      @click.self="emit('close')"
     >
       <div
         ref="panel"

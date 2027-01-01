@@ -86,7 +86,6 @@ const credits = [
         <div
           class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm"
           aria-hidden="true"
-          @click="close"
         />
 
         <div

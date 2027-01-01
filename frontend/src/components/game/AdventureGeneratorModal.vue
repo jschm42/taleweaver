@@ -663,7 +663,6 @@ onBeforeUnmount(() => {
       <div
         v-if="open"
         class="fixed inset-0 z-[140] bg-black/80 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 md:p-6 overflow-y-auto"
-        @click.self="viewState !== 'progress' && emit('close')"
       >
         <div
           class="w-full max-w-3xl bg-slate-900/95 border border-cyan-500/30 rounded-2xl sm:rounded-3xl shadow-[0_0_50px_rgba(6,182,212,0.15)] overflow-hidden flex flex-col my-auto transition-all animate-modal-pop h-[92dvh] sm:h-auto sm:max-h-[90vh]"

@@ -94,7 +94,7 @@ function toggleAll() {
 
 <template>
   <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
-    <div class="absolute inset-0 bg-slate-950/80 backdrop-blur-md animate-fade-in" @click="requestClose"></div>
+    <div class="absolute inset-0 bg-slate-950/80 backdrop-blur-md animate-fade-in"></div>
 
     <div
       class="relative w-full max-w-5xl max-h-[90vh] flex flex-col rounded-2xl bg-slate-900 border border-white/10 shadow-2xl overflow-hidden animate-scale-in"

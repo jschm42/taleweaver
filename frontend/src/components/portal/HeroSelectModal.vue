@@ -237,7 +237,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         class="tw-skin tw-dialog-backdrop fixed inset-0 z-[230] flex items-stretch justify-stretch"
         :data-skin="activeSkin"
         :style="skinStyle"
-        @click.self="emit('close')"
       >
         <div
           ref="dialogRef"

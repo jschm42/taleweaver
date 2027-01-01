@@ -109,7 +109,7 @@ async function generate(): Promise<void> {
 <template>
   <Teleport to="body">
     <Transition name="modal">
-      <div v-if="show" class="fixed inset-0 z-[200] flex items-center justify-center p-4 sm:p-6 backdrop-blur-xl bg-slate-950/60" @click.self="emit('close')">
+      <div v-if="show" class="fixed inset-0 z-[200] flex items-center justify-center p-4 sm:p-6 backdrop-blur-xl bg-slate-950/60">
         <div class="modal-content w-full max-w-xl bg-slate-900 border border-white/10 rounded-[2rem] shadow-2xl max-h-[92vh] flex flex-col" role="dialog" aria-modal="true" aria-label="Generate audio track">
           <div class="flex items-center justify-between p-6 pb-4 border-b border-white/5">
             <div>

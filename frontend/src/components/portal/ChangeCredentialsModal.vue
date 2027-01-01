@@ -229,9 +229,6 @@ async function handleSubmit() {
 
         </form>
       </div>
-
-      <!-- Backdrop click -->
-      <div class="absolute inset-0 z-[-1]" @click="emit('close')"></div>
     </div>
   </Transition>
 </template>

@@ -126,7 +126,6 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 <template>
   <div
     class="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-4 animate-fade-in"
-    @click.self="emit('close')"
   >
     <div
       role="dialog"

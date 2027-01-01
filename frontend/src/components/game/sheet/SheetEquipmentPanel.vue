@@ -227,7 +227,6 @@ onBeforeUnmount(() => {
     <div
       v-if="selectedSlot"
       class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
-      @click.self="selectedSlot = null"
     >
       <div
         class="tw-dialog w-full max-w-lg max-h-[85vh] flex flex-col p-4 sm:p-5 shadow-2xl relative"
