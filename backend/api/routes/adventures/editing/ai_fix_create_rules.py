@@ -19,7 +19,7 @@ _APPLY_ORDER = {kind: position for position, kind in enumerate(CREATE_TARGET_TYP
 
 # Item types that need no structured configuration (switch states, recipes) to work.
 CREATABLE_ITEM_TYPES = frozenset(
-    {"DEFAULT", "CONSUMABLE", "READABLE", "WEARABLE", "WEAPON", "CONTAINER"}
+    {"DEFAULT", "CONSUMABLE", "READABLE", "WEARABLE", "WEAPON", "CONTAINER", "TIME_SKIP"}
 )
 ROUTE_SEPARATOR = "->"
 _EXIT_LABEL_MAX = 100

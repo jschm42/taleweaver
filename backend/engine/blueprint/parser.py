@@ -65,6 +65,9 @@ _KIND_ALIASES: dict[str, tuple[str, str]] = {
     "containerswitch": ("item", "CONTAINER_SWITCH"),
     "container_switch": ("item", "CONTAINER_SWITCH"),
     "mechanism": ("item", "SWITCH"),
+    "bed": ("item", "TIME_SKIP"),
+    "timeskip": ("item", "TIME_SKIP"),
+    "time_skip": ("item", "TIME_SKIP"),
     "weapon": ("item", "WEAPON"),
     "recipe": ("item", "CONSTRUCTABLE"),
     "sequence": ("sequence", ""),
@@ -458,6 +461,8 @@ def _note_introduction(state: _ParseState, block: BlueprintBlock) -> None:
 
 
 _IMPLIED_ITEM_TYPES = (
+    ("time_skip.options", "TIME_SKIP"),
+    ("time_skip.free_choice", "TIME_SKIP"),
     ("switch_states", "SWITCH"),
     ("text_log_content", "READABLE"),
     ("combination_ingredients", "CONSTRUCTABLE"),

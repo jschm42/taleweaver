@@ -141,7 +141,9 @@ class WorldEntity(Base, TimestampMixin):
     image_url = Column(String(255), nullable=True)
 
     # Advanced Item Management
-    item_type = Column(String(50), nullable=True)  # e.g. "CONSUMABLE", "WEAPON", "KEY", "STATIC"
+    item_type = Column(
+        String(50), nullable=True
+    )  # e.g. "CONSUMABLE", "WEAPON", "KEY", "STATIC", "TIME_SKIP"
     wearable_slots = Column(JSON, nullable=True)  # e.g. ["Head", "Neck"]
     is_in_inventory = Column(Boolean, default=False, nullable=False)
     is_hidden = Column(Boolean, default=False, nullable=False)

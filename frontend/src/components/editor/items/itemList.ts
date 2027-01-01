@@ -21,6 +21,7 @@ const TYPE_LABELS: Record<string, string> = {
   SWITCH: 'Switch',
   CONTAINER_SWITCH: 'Container switch',
   CONSTRUCTABLE: 'Constructable',
+  TIME_SKIP: 'Rest / time skip',
 }
 
 export function cleanItemTags(raw: unknown): string[] {

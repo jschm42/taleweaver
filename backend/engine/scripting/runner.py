@@ -172,6 +172,7 @@ class ScriptRunner:
         trigger: str,
         context: GameContext,
         target_id: Optional[str] = None,
+        extra_scope: Optional[dict[str, Any]] = None,
     ) -> ScriptChangeset:
         """
         Finds and executes all scripts matching the specified trigger and optional target_id.
@@ -180,7 +181,7 @@ class ScriptRunner:
         for script in self.scripts:
             if not self._should_run_script(script, trigger, target_id):
                 continue
-            self._run_single_script(script, trigger, target_id, context)
+            self._run_single_script(script, trigger, target_id, context, extra_scope)
 
         return context.changeset
 

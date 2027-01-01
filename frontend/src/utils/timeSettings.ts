@@ -5,6 +5,7 @@
  */
 
 import { dayPhasesError, type DayPhase } from './dayPhases.ts'
+import { restingErrors, type RestingConfig } from './restSettings.ts'
 
 export type TimeConfig = Record<string, unknown> & {
   start_time?: string
@@ -26,6 +27,7 @@ export type TimeConfig = Record<string, unknown> & {
   calendar_max_value?: number | null
   calendar_max_unit?: string
   day_phases?: Partial<Record<DayPhase, string>> | null
+  resting?: Partial<RestingConfig> | null
 }
 
 export interface TimeForm {
@@ -142,7 +144,8 @@ function unitsErrors(form: TimeForm, cfg: TimeConfig): Record<string, string> {
 export function timeSettingErrors(form: TimeForm): Record<string, string> {
   if (!form.clock_enabled) return {}
   const cfg = form.time_config || {}
-  return isUnitsSystem(form) ? unitsErrors(form, cfg) : calendarErrors(form, cfg)
+  const clock = isUnitsSystem(form) ? unitsErrors(form, cfg) : calendarErrors(form, cfg)
+  return { ...clock, ...restingErrors(cfg.resting) }
 }
 
 export interface ClockPreview {

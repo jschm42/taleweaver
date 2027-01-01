@@ -51,7 +51,8 @@ from backend.engine.turn.status_effect_flow import apply_script_status_changeset
 from backend.engine.turn.after_narration import run_after_narration
 from backend.engine.turn.fast_travel import handle_fast_travel, is_fast_travel_command
 from backend.engine.turn.game_clock_flow import tick_after_narration
-from backend.engine.turn.rest_flow import handle_rest, is_rest_command
+from backend.engine.turn.rest_flow import handle_rest, takes_rest_turn
+from backend.engine.turn.time_skip_flow import handle_time_skip, is_time_skip_command
 from backend.engine.turn.gm_context import region_scenes
 from backend.engine.turn.history_compression_window import messages_to_compress
 from backend.engine.turn.story_continuation import (
@@ -1090,6 +1091,12 @@ class GameTurnManager:
                 yield f"event: system\ndata: {json.dumps({'role': 'system', 'content': unknown_msg})}\n\n"
                 return
 
+        # /time_skip <item> | <duration>: a bed or an hourglass moves the clock (never in a fight)
+        if is_time_skip_command(user_msg):
+            async for chunk in handle_time_skip(self, user_msg, language=language):
+                yield chunk
+            return
+
         # 1. Combat & Loot Handling (Active Phase)
         if self._has_combat_phase():
             async for chunk in self._handle_combat_turn(user_msg):
@@ -1097,7 +1104,7 @@ class GameTurnManager:
             return
 
         # /rest <duration>: the clock jumps forward (bare /rest is a short rest the GM judges)
-        if is_rest_command(user_msg):
+        if takes_rest_turn(self, user_msg):
             async for chunk in handle_rest(self, user_msg, language=language):
                 yield chunk
             return

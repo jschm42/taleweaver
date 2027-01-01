@@ -435,7 +435,7 @@ async def test_resolve_switch_flip_and_guardrail_cover_non_switch_items(
         assert "LANTERN_LIT" in await guardrails._get_switch_story_flags()
 
 
-def test_switch_in_reach_includes_equipped_items() -> None:
+def testitem_in_reach_includes_equipped_items() -> None:
     cuffs = _make_item("WEARABLE", item_id="HANDCUFFS")
     cuffs.current_scene_id = "OTHER_SCENE"
     cuffs.is_in_inventory = False
@@ -444,4 +444,4 @@ def test_switch_in_reach_includes_equipped_items() -> None:
         avatar=SimpleNamespace(inventory=[], equipment={"Hands": {"id": "HANDCUFFS"}}),
     )
     interactions = TurnInteractionsManager(manager)
-    assert interactions._switch_in_reach(cuffs, {}) is True
+    assert interactions.item_in_reach(cuffs, {}) is True

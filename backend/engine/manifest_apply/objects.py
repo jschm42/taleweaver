@@ -23,6 +23,7 @@ from backend.engine.media.image_prompt_context import build_object_image_prompt,
 from backend.engine.rules.action_guards import ACTION_GUARDS_KEY, normalize_action_guards
 from backend.engine.rules.item_resources import ITEM_RESOURCE_KEY, store_item_resource
 from backend.engine.rules.item_tags import ITEM_TAGS_KEY, store_item_tags
+from backend.engine.rules.resting import TIME_SKIP_KEY, store_time_skip
 from backend.engine.rules.status_effects import (
     CONSUMABLE_STATUS_FIELDS,
     extract_consumable_status_fields,
@@ -350,6 +351,7 @@ def object_metadata(obj: dict[str, Any], numbers: dict[str, Optional[int]]) -> d
     _apply_action_guards_metadata(item_type, obj, metadata)
     _apply_item_tags_metadata(obj, metadata)
     _apply_item_resource_metadata(item_type, obj, metadata)
+    store_time_skip(metadata, obj.get(TIME_SKIP_KEY) or metadata.get(TIME_SKIP_KEY), item_type)
     if checks := normalize_checks(obj.get("checks") or metadata.get("checks")):
         metadata["checks"] = checks
     return metadata
@@ -464,7 +466,7 @@ def recipe_result_ids(objects: list[dict[str, Any]]) -> set[str]:
     return results
 
 
-_FIXED_ITEM_TYPES = {"STATIC", "SWITCH", "CONTAINER_SWITCH"}
+_FIXED_ITEM_TYPES = {"STATIC", "SWITCH", "CONTAINER_SWITCH", "TIME_SKIP"}
 
 
 def is_portable_default(obj: dict[str, Any]) -> bool:

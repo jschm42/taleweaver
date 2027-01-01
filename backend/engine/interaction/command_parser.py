@@ -248,6 +248,7 @@ class CommandParser:
             "- `/switch <target> <state> [code]`: Set a switch/mechanism to a target state.",
             "- `/rest`: Take a short rest if the situation allows it.",
             "- `/rest <duration>`: Rest or wait and let the clock jump forward (`/rest 8h`, `/rest until 07:00`, `/rest until dawn`).",
+            "- `/time_skip <item> | <duration>`: Use a bed, a campfire or a strange clock to let time pass or turn it back (`/time_skip Bed | 6h`).",
             "- `/listen`: Keep quiet and listen to what the people around you are saying.",
             "- `/equip <item>`: Equip an item from your inventory.",
             "- `/drop <item>`: Drop an item into the current room.",

@@ -33,7 +33,7 @@ def _switch(scene="TV_ROOM", hidden=False, in_inventory=False):
 
 def _in_reach(ent, states):
     manager = SimpleNamespace(state=SimpleNamespace(current_scene_id="TV_ROOM"))
-    return TurnInteractionsManager._switch_in_reach(manager, ent, states)
+    return TurnInteractionsManager.item_in_reach(manager, ent, states)
 
 
 def test_switch_in_current_scene_is_in_reach():

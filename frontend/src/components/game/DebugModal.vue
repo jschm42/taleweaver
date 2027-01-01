@@ -1103,6 +1103,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                     <option value="CONTAINER">Containers</option>
                     <option value="SWITCH">Switches</option>
                     <option value="READABLE">Readables</option>
+                    <option value="TIME_SKIP">Rest / time skip</option>
                     <option value="PICKABLE">Pickable Items</option>
                   </select>
 

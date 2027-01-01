@@ -33,6 +33,7 @@ const switchStateSrc = transpile('../src/components/game/immersive/switchState.t
 const switchStateFile = writeTemp('__temp_switchState.mjs', switchStateSrc)
 const gameCmdSrc = transpile('../src/services/gameCommandService.ts')
   .replace('@/components/game/immersive/switchState', `./${switchStateFile.pathname.split('/').pop()}`)
+  .replace('@/utils/timeSkip', '../src/utils/timeSkip.ts')
 const gameCmdFile = writeTemp('__temp_gameCommandService.mjs', gameCmdSrc)
 
 const { hasSwitchConfig, isDedicatedSwitch } = await import(switchStateFile.href)

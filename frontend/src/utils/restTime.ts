@@ -16,6 +16,13 @@ export interface RestScale {
   step: number
 }
 
+/** The author's limits for `/rest`, counted in clock ticks by the server. */
+export interface RestRange {
+  min: number
+  max: number
+  unit_ticks: number
+}
+
 export interface RestPreset {
   id: string
   label: string
@@ -31,10 +38,19 @@ interface RestClock {
   dayPhases?: Partial<Record<DayPhase, string>> | null
 }
 
-export function restScale(isUnits: boolean): RestScale {
-  return isUnits
-    ? { isUnits, min: 1, max: MAX_UNITS, step: 1 }
-    : { isUnits, min: 30, max: MAX_UNITS * 60, step: 30 }
+export function restScale(isUnits: boolean, range?: RestRange | null): RestScale {
+  const ticks = isUnits ? range?.unit_ticks || 1 : 1
+  const step = isUnits ? 1 : 30
+  const max = Math.max(step, Math.floor((range?.max ?? MAX_UNITS * (isUnits ? ticks : 60)) / ticks))
+  const least = Math.ceil((range?.min ?? step) / ticks)
+  return { isUnits, min: Math.min(max, Math.max(step, Math.ceil(least / step) * step)), max, step }
+}
+
+/** The presets the author's limits allow; the longest possible rest when none fits. */
+export function allowedPresets(presets: RestPreset[], scale: RestScale, unitName = 'units'): RestPreset[] {
+  const allowed = presets.filter(({ amount }) => amount >= scale.min && amount <= scale.max)
+  if (allowed.length) return allowed
+  return [{ id: 'max', label: restLabel(scale.max, scale.isUnits, unitName), amount: scale.max }]
 }
 
 /** Minutes from `minute` to the next `HH:MM`; a full day when it is that time right now. */
@@ -70,7 +86,7 @@ export function restLabel(amount: number, isUnits: boolean, unitName = 'units'):
 
 /** The time of day after the rest, in the format the clock shows (24 or 12 hours). */
 export function restEnd(minute: number, amount: number, twelveHours: boolean): string {
-  const end = (minute + amount) % DAY_MINUTES
+  const end = ((minute + amount) % DAY_MINUTES + DAY_MINUTES) % DAY_MINUTES
   const hours = Math.floor(end / 60)
   const minutes = String(end % 60).padStart(2, '0')
   if (!twelveHours) return `${String(hours).padStart(2, '0')}:${minutes}`

@@ -35,6 +35,7 @@ from backend.engine.rules.item_resources import item_resource_of
 from backend.engine.rules.item_tags import item_tags_of
 from backend.engine.rules.npc_memory import memory_slots
 from backend.engine.rules.npc_routines import routine_fields
+from backend.engine.rules.resting import time_skip_of
 from backend.engine.rules.scene_image_variants import map_variants
 from backend.engine.rules.status_effects import (
     CONSUMABLE_STATUS_LIST_FIELDS,
@@ -192,6 +193,7 @@ def _object_extras(entity: WorldEntity) -> dict[str, Any]:
         "action_guards": action_guards_of(entity),
         "tags": item_tags_of(entity),
         "resource": item_resource_of(entity),
+        "time_skip": time_skip_of(entity),
         "min_items": metadata_json.get("min_items"),
         "max_items": metadata_json.get("max_items"),
         **_switch_fields(metadata_json),

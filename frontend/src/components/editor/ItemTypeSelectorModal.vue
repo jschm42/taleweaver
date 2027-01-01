@@ -133,6 +133,14 @@ const itemTypes: ItemTypeOption[] = [
     color: 'text-lime-300',
     borderColor: 'border-lime-500/20',
   },
+  {
+    type: 'TIME_SKIP',
+    label: 'Rest / time skip',
+    description: 'A bed, a campfire, a shady tree or a strange clock: the player picks a time, and the clock moves forward or back.',
+    icon: 'ra-hourglass',
+    color: 'text-violet-300',
+    borderColor: 'border-violet-500/20',
+  },
 ]
 
 const filteredTypes = computed(() => {

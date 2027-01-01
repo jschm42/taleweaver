@@ -26,9 +26,11 @@ import ContainerPanel from '@/components/game/prompts/ContainerPanel.vue'
 import GivePanel from '@/components/game/prompts/GivePanel.vue'
 import RecruitPanel from '@/components/game/prompts/RecruitPanel.vue'
 import RestPanel from '@/components/game/prompts/RestPanel.vue'
+import TimeSkipPanel from '@/components/game/prompts/TimeSkipPanel.vue'
 import { useGivePanel } from '@/composables/useGivePanel'
 import { useRecruitPanel } from '@/composables/useRecruitPanel'
 import { useRestPanel } from '@/composables/useRestPanel'
+import { useTimeSkipPanel } from '@/composables/useTimeSkipPanel'
 import LockUnlockPanel from '@/components/game/prompts/LockUnlockPanel.vue'
 import SwitchStatePanel from '@/components/game/prompts/SwitchStatePanel.vue'
 import { hasSwitchConfig, isDedicatedSwitch } from '@/components/game/immersive/switchState'
@@ -79,7 +81,7 @@ import { audioService } from '@/services/audioService'
 import { waitForSpeechToFinish } from '@/services/speechWait'
 import { useListeningMode, useListeningShortcut } from '@/composables/useListeningMode'
 import { type GameSettings } from '@/services/gameViewService'
-import { DROP_GROUP_PREFIX, GIVE_TO_PREFIX, OPEN_COMPANION_SHEET_PREFIX, RECRUIT_PREFIX, gameCommandService } from '@/services/gameCommandService'
+import { DROP_GROUP_PREFIX, GIVE_TO_PREFIX, OPEN_COMPANION_SHEET_PREFIX, RECRUIT_PREFIX, TIME_SKIP_PREFIX, gameCommandService } from '@/services/gameCommandService'
 import DropQuantityModal from '@/components/game/DropQuantityModal.vue'
 import { gameActionService } from '@/services/gameActionService'
 import type { SessionCheckpoint } from '@/types'
@@ -483,16 +485,25 @@ const { showRestPanel, openRestPanel, closeRestPanel, submitRest } = useRestPane
     closeSheetForInlinePrompt()
   },
 })
+const { timeSkipItem, openTimeSkip, closeTimeSkip, submitTimeSkip } = useTimeSkipPanel({
+  items: () => [...(entities.value || []), ...inventoryItems.value],
+  sendMessage,
+  beforeOpen: () => {
+    closeInlinePrompts()
+    closeSheetForInlinePrompt()
+  },
+})
 const isInlinePromptOpen = computed(() => showUnlockModal.value || showExitUnlockModal.value
   || showSwitchStateModal.value || showSwitchUnlockModal.value || showTextLogModal.value
   || showContainerModal.value || showCombinePanel.value || showGivePanel.value || showRecruitPanel.value
-  || showRestPanel.value)
+  || showRestPanel.value || timeSkipItem.value !== null)
 const closeInlinePrompts = (): void => {
   showContainerModal.value = false
   showCombinePanel.value = false
   closeGivePanel()
   closeRecruitPanel()
   closeRestPanel()
+  closeTimeSkip()
   showUnlockModal.value = false
   showExitUnlockModal.value = false
   showSwitchStateModal.value = false
@@ -625,6 +636,7 @@ const handleEntityClick = async (entity: any) => {
       await handleTakeDirect(entity)
       return
     }
+    if (openTimeSkip(entity)) return
     // A plain NPC click only prefills "/say to <name>:" in the input (ImmersiveGameView).
     if (String(entity?.entity_type || '').toUpperCase() === 'NPC') return
     const target = entity?.name || entity?.id
@@ -1989,6 +2001,10 @@ const {
       return handleSwitchFlipByHint(hint)
     }
 
+    if (action.startsWith(TIME_SKIP_PREFIX)) {
+      return openTimeSkip(action.replace(TIME_SKIP_PREFIX, '').trim())
+    }
+
     if (action.startsWith(COMBINE_WITH_PREFIX)) {
       return openCombinePanel(action.replace(COMBINE_WITH_PREFIX, '').trim())
     }
@@ -2379,9 +2395,18 @@ usePlayAgentAutoLoop()
           :open="showRestPanel"
           :game-time="gameTime"
           :day-phases="sheet?.time_config?.day_phases"
+          :range="sheet?.rest_range"
           :busy="isActionInputBlocked"
           @close="closeRestPanel"
           @rest="submitRest"
+        />
+        <TimeSkipPanel
+          :open="timeSkipItem !== null"
+          :item="timeSkipItem"
+          :game-time="gameTime"
+          :busy="isActionInputBlocked"
+          @close="closeTimeSkip"
+          @skip="submitTimeSkip"
         />
         <CombinePanel
           :open="showCombinePanel"
@@ -2455,6 +2480,7 @@ usePlayAgentAutoLoop()
           @item-contextmenu="(item, event) => openInventoryContextMenu(item, event)"
           @inspect-item="handleInspectInventoryItem"
           @flip-switch="handleFlipInventorySwitch"
+          @time-skip="openTimeSkip"
         />
       </template>
       <template #quests>

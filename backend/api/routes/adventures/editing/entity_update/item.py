@@ -35,6 +35,7 @@ ITEM_TYPES = (
     "CONTAINER",
     "SWITCH",
     "CONTAINER_SWITCH",
+    "TIME_SKIP",
 )
 CONTAINER_ITEM_TYPES = {"CONTAINER", "CONTAINER_SWITCH"}
 SWITCH_ITEM_TYPES = {"SWITCH", "CONTAINER_SWITCH"}
@@ -75,10 +76,7 @@ def _apply_type_change(item: WorldEntity, payload: EntityUpdateRequest) -> Optio
     if new_type not in ITEM_TYPES:
         raise HTTPException(
             status_code=400,
-            detail=(
-                "item_type must be one of DEFAULT, CONSUMABLE, WEARABLE, "
-                "WEAPON, CONSTRUCTABLE, READABLE, CONTAINER, SWITCH, CONTAINER_SWITCH."
-            ),
+            detail=f"item_type must be one of {', '.join(ITEM_TYPES)}.",
         )
     item.item_type = new_type
     return new_type
@@ -110,6 +108,7 @@ def _update_metadata(
     item_metadata.update_action_guards(metadata_json, payload, item_type)
     item_metadata.update_item_tags(metadata_json, payload)
     item_metadata.update_item_resource(metadata_json, payload, item_type)
+    item_metadata.update_time_skip(metadata_json, payload, item_type)
     store_authored_checks(metadata_json, {"checks": payload.checks})
     item.metadata_json = metadata_json
     flag_modified(item, "metadata_json")

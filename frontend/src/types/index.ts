@@ -1,4 +1,5 @@
 import type { TtsPreferences } from './tts'
+import type { RestRange } from '@/utils/restTime'
 
 export interface ChatMessage {
   id?: string
@@ -150,6 +151,8 @@ export interface CharacterSheet {
   in_game_time: number  // minutes or units elapsed in-game
   /** The clock runs, so the player can skip time with /rest. */
   can_rest?: boolean
+  /** Shortest and longest `/rest` in clock ticks. */
+  rest_range?: RestRange | null
   start_datetime?: string | null
   time_system?: 'calendar' | 'units' | 'relative' | string
   time_config?: Record<string, any> | null

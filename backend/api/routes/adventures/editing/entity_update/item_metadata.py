@@ -29,6 +29,7 @@ from backend.engine.rules.action_guards import (
 from backend.engine.rules.crafting_recipes import KEPT_FIELD, RESULT_FIELD, normalize_ids
 from backend.engine.rules.item_resources import ITEM_RESOURCE_KEY, store_item_resource
 from backend.engine.rules.item_tags import ITEM_TAGS_KEY, store_item_tags
+from backend.engine.rules.resting import TIME_SKIP_KEY, store_time_skip
 from backend.engine.rules.status_effects import (
     CONSUMABLE_SCRIPT_FIELDS,
     CONSUMABLE_STATUS_FIELDS,
@@ -449,6 +450,14 @@ def update_item_tags(metadata_json: dict[str, Any], payload: EntityUpdateRequest
     if not given(payload, ITEM_TAGS_KEY):
         return
     store_item_tags(metadata_json, payload.tags)
+
+
+def update_time_skip(
+    metadata_json: dict[str, Any], payload: EntityUpdateRequest, item_type: str
+) -> None:
+    """Stores the durations of a TIME_SKIP item; any other type drops them."""
+    raw = payload.time_skip if given(payload, TIME_SKIP_KEY) else metadata_json.get(TIME_SKIP_KEY)
+    store_time_skip(metadata_json, raw, item_type)
 
 
 def update_item_resource(

@@ -14,6 +14,9 @@ import {
   itemTypePrefix,
 } from '@/utils/editor_utils'
 import { DICE_PATTERN, readWeaponConfig, type WeaponConfig } from '@/utils/weaponConfig'
+import { useOptionalEditor } from '@/composables/editor/editorContext'
+import { defaultTimeSkip, isTimeSkipValid, type TimeSkipConfig } from '@/utils/restSettings'
+import { isUnitsSystem, type TimeForm } from '@/utils/timeSettings'
 import { AMOUNT_PATTERN } from '@/utils/specialAttacks'
 import type { TtsVoiceList } from '@/types'
 import { cleanItemTags } from '@/components/editor/items/itemList'
@@ -105,6 +108,7 @@ export type EntityFormProps = {
     weapon_config?: WeaponConfig
     on_read_text?: string
     resource?: ItemResourceConfig | null
+    time_skip?: TimeSkipConfig | null
     on_depleted_script?: string
     on_depleted_text?: string
     apply_status_effects?: any[]
@@ -285,6 +289,11 @@ const {
   buildResourcePayload,
 } = useItemResourceForm(localForm, currentItemType)
 
+const editor = useOptionalEditor()
+const isUnitsClock = computed(() => isUnitsSystem((editor?.form ?? {}) as TimeForm))
+const timeSkipInvalid = computed(() =>
+  currentItemType.value === 'TIME_SKIP' && !isTimeSkipValid(localForm.value.time_skip, isUnitsClock.value))
+
 function syncFromForm() {
   syncSwitchFromForm()
   syncActionGuardsFromForm()
@@ -429,7 +438,7 @@ const isFormInvalid = computed(() => {
   const minCap = Number(localForm.value.min_items || 0)
   const maxCap = Number(localForm.value.max_items || 0)
   const capacityInvalid = ['CONTAINER', 'CONTAINER_SWITCH'].includes(currentItemType.value) && minCap > 0 && maxCap > 0 && minCap > maxCap
-  return nameInvalid || descInvalid || personaInvalid || teaserInvalid || idInvalid || combinationInvalid || switchInvalid.value || capacityInvalid || weaponInvalid.value
+  return nameInvalid || descInvalid || personaInvalid || teaserInvalid || idInvalid || combinationInvalid || switchInvalid.value || capacityInvalid || weaponInvalid.value || timeSkipInvalid.value
 })
 
 const weaponInvalid = computed(() => {
@@ -442,6 +451,7 @@ const weaponInvalid = computed(() => {
 // Items switched to WEAPON start with default combat settings; non-consumables leave Effects tab.
 watch(currentItemType, (type) => {
   if (type === 'WEAPON' && !localForm.value.weapon_config) localForm.value.weapon_config = readWeaponConfig()
+  if (type === 'TIME_SKIP' && !localForm.value.time_skip) localForm.value.time_skip = defaultTimeSkip(isUnitsClock.value)
   if (type !== 'CONSUMABLE' && activeTab.value === 'effects') activeTab.value = 'simple'
 })
 
@@ -574,7 +584,7 @@ watch(() => localForm.value.entity_id, (newVal) => {
 
 watch(() => localForm.value.item_type, (newType) => {
   const type = String(newType || '').toUpperCase()
-  if (type === 'SWITCH' || type === 'CONTAINER_SWITCH') {
+  if (type === 'SWITCH' || type === 'CONTAINER_SWITCH' || type === 'TIME_SKIP') {
     localForm.value.is_portable = false
   } else if (type === 'WEARABLE') {
     localForm.value.is_portable = true
@@ -658,6 +668,7 @@ function handleSave() {
     ...buildSwitchPayload(),
     action_guards: buildActionGuardsPayload(),
     resource: buildResourcePayload(),
+    time_skip: currentItemType.value === 'TIME_SKIP' ? localForm.value.time_skip : null,
     tags: cleanItemTags(localForm.value.tags),
     effects: parsedEffects,
     stat_modifier_strength: toModifier(localForm.value.stat_modifier_strength),

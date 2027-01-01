@@ -16,6 +16,7 @@ export const getItemIcon = (type?: string) => {
     case 'SCENE': return 'ra-mountains'
     case 'CONTAINER_SWITCH': return 'ra-lever'
     case 'SWITCH': return 'ra-lever'
+    case 'TIME_SKIP': return 'ra-hourglass'
     default: return 'ra-emerald'
   }
 }
@@ -32,6 +33,7 @@ export const getTypeColor = (type?: string) => {
     case 'NPC': return 'text-amber-500'
     case 'CONTAINER_SWITCH': return 'text-amber-400'
     case 'SWITCH': return 'text-lime-500'
+    case 'TIME_SKIP': return 'text-violet-400'
     default: return 'text-slate-400'
   }
 }

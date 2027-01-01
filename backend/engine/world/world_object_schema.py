@@ -5,6 +5,7 @@ from typing import Literal, Optional
 from pydantic import Field
 
 from backend.engine.world.combat_profile_schemas import WeaponEffectSchema
+from backend.engine.world.resting_schemas import TimeSkipSchema
 from backend.engine.world.schema_base import WorldBaseSchema
 from backend.engine.world.status_effect_schema import ConsumableApplyStatusSchema
 from backend.engine.world.switch_schemas import (
@@ -72,7 +73,7 @@ class WorldObjectSchema(WorldBaseSchema):
 
     item_type: str = Field(
         ...,
-        description="One of: CONSUMABLE, WEARABLE, STATIC, CONSTRUCTABLE, PICKABLE, WEAPON, TOOL, KEY, READABLE, CONTAINER, SWITCH, CONTAINER_SWITCH (one appliance that is both a container and a switch, e.g. a microwave, vending machine or fuse box)",
+        description="One of: CONSUMABLE, WEARABLE, STATIC, CONSTRUCTABLE, PICKABLE, WEAPON, TOOL, KEY, READABLE, CONTAINER, SWITCH, TIME_SKIP (a bed, campfire, or hourglass that moves the clock; needs `time_skip`), CONTAINER_SWITCH (one appliance that is both a container and a switch, e.g. a microwave, vending machine or fuse box)",
     )
     wearable_slots: list[str] = Field(
         default_factory=list,
@@ -385,6 +386,10 @@ class WorldObjectSchema(WorldBaseSchema):
     resource: ItemResourceSchema | None = Field(
         default=None,
         description="Optional single resource (charges, ammo, fuel, durability) for any non-CONSTRUCTABLE item.",
+    )
+    time_skip: TimeSkipSchema | None = Field(
+        default=None,
+        description="Only for TIME_SKIP items (required there): the times the player can choose.",
     )
     on_depleted_script: str = Field(
         default="",

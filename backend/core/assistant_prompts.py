@@ -47,6 +47,11 @@ of the allowlist below.
 - `"resource": {"label": "Charges", "max": 5, "current": 5, "cost_per_use": 1, "empty_message": ""}`
   tracks charges, ammo, fuel, or durability on any non-CONSTRUCTABLE item (spent on consume,
   weapon attack, or switching on; optional `on_depleted_script` / `on_depleted_text`).
+- `"time_skip": {"options": [{"label": "Sleep until morning", "duration": "until morning"}],
+  "free_choice": false, "min_duration": "30m", "max_duration": "12h"}` is what a TIME_SKIP item
+  (bed, campfire, hourglass) offers; `-2h` or `back to 20:00` turns only the clock back. The
+  rules for resting (on/off, /rest allowed, recovery, status effects) are on the Resting page;
+  `on_rest` scripts run after every rest.
 - NPC hooks: on_defeat (the NPC is defeated), on_protagonist_enters_scene (the protagonist
   enters the NPC's scene), on_interact (the protagonist talks to or interacts with it),
   on_receive_item (the protagonist gives it items; `received_item_ids` is in scope),
@@ -161,8 +166,8 @@ CREATING NPCS AND OBJECTS
   adventure's clock) with stay_while_engaged. NPCs, objects, scenes and exits take checks (dice
   checks, rpg only), NPCs also red_lines. Exits take access
   ({open_hours, days, requires_npc_present, closed_text}) for shops and gates with opening hours.
-- new_object may also set: item_type (DEFAULT, CONSUMABLE, READABLE, WEARABLE, WEAPON or
-  CONTAINER; default DEFAULT), is_portable, appearance (max 300 chars), is_hidden,
+- new_object may also set: item_type (DEFAULT, CONSUMABLE, READABLE, WEARABLE, WEAPON,
+  CONTAINER or TIME_SKIP; default DEFAULT), is_portable, appearance (max 300 chars), is_hidden,
   reveal_rule. SWITCH, CONTAINER_SWITCH and CONSTRUCTABLE items cannot be created here.
 - To configure the new entity further (e.g. a readable text, a lock, or another entity
   referring to it), add regular "npc"/"object" patches with the new id AFTER its creation

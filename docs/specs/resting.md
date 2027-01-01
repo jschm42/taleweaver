@@ -1,6 +1,6 @@
 # Resting and Waiting
 
-Status: implemented (command, action bar, dialog). Rest items are planned, see the end.
+Status: implemented (command, action bar, dialog, rest items, resting rules in the editor).
 
 Daily routines, opening hours, day phases and timed scripts all follow the in-game clock. A rest
 lets the player move that clock on purpose: a few hours until the shop opens, or a whole night.
@@ -10,11 +10,11 @@ lets the player move that clock on purpose: a few hours until the shop opens, or
 | Question | Decision |
 | --- | --- |
 | What does bare `/rest` do? | In the play view it opens the Rest dialog while the clock runs. Sent to the server as is (clock off, Play-Agent, MCP), it stays the short rest the Game Master judges. |
-| How long can a rest be? | At most 24 hours, or 24 primary units in time systems without a time of day. |
-| Does it restore HP, stamina or mana? | No. It only passes time; status effects run on. |
+| How long can a rest be? | With `/rest` at most 24 hours, or 24 primary units in time systems without a time of day; the author can narrow the range. Items may jump up to 31 days. |
+| Does it restore HP, stamina or mana? | Only what the author sets (share of the maximum per hour). Without settings it only passes time; status effects run on. |
 | Can it kill? | Not through status effects: they stop at 1 HP, like on a journey. A script can still end the story. |
 | Can it be interrupted? | Yes, by a time event that needs the player: an open choice, a fight, a move to another scene, a stopped clock or the end of the story. |
-| When is it refused? | Clock or its feature module off, clock paused (`tw.time.pause()`), or a choice is open. In a fight `/rest` keeps its own meaning (skip the turn). |
+| When is it refused? | Resting (or the command) switched off by the author, clock or its feature module off, clock paused (`tw.time.pause()`), or a choice is open. In a fight `/rest` keeps its own meaning (skip the turn). |
 
 ## Command
 
@@ -51,8 +51,59 @@ story feed (`useRestPanel.ts`, numbers in `utils/restTime.ts`). Presets are 1, 4
 morning and until nightfall; a slider covers 30 minutes to 24 hours. The dialog is client state:
 closing it costs nothing, and nothing is stored in the session.
 
-## Planned: rest items
+## Resting rules of an adventure
 
-A bed or a campfire should trigger such a rest. `rest_for(manager, ticks, language)` takes plain
-ticks for that reason: an item only has to decide where resting is possible, which durations it
-offers and what else it does (for example recovery), then call it.
+`time_config["resting"]` (the session copies it like the other clock settings; helpers in
+`engine/rules/resting.py`). Missing values mean the behavior described above, so adventures without
+the block do not change.
+
+| Field | Meaning |
+| --- | --- |
+| `enabled` | Off: neither `/rest <duration>` nor items move the clock. |
+| `command_enabled` | Off: no Rest card and no `/rest <duration>`; only items let time pass. |
+| `min_duration`, `max_duration` | Range of `/rest`, e.g. `30m` and `8h`. |
+| `effects` | `hp_per_hour`, `stamina_per_hour`, `mana_per_hour` (0 to 100 % of the maximum per hour or unit), `apply_status_effects`, `cure_status_effects` (IDs of the adventure's catalog), `min_duration` (a shorter rest changes no status effect). |
+
+Recovery counts the time that really passed, also of an interrupted rest. Status effects are only
+set and cured by a rest that nothing interrupted. Code: `engine/turn/rest_effects.py`.
+
+## Rest items (`TIME_SKIP`)
+
+A bed, a campfire, a shady tree or an hourglass is an item of the type `TIME_SKIP` with
+`metadata_json["time_skip"]`:
+
+| Field | Meaning |
+| --- | --- |
+| `options` | Up to 12 ready-made times `{label, duration}`. Durations: `6h`, `until 07:00`, `until morning`, and back in time `-2h`, `back to 20:00`. |
+| `free_choice`, `min_duration`, `max_duration` | The player may also pick any time in this range; a negative start goes back. |
+| `effects` | Own recovery and status effects, or `null` for those of the adventure. |
+
+Selecting the item (or **Use** in its menu) opens `TimeSkipPanel.vue`, which sends
+`/time_skip <item> | <duration>`. `engine/turn/time_skip_flow.py` accepts only what the item offers,
+in reach (scene or inventory) and outside a fight, asks the item's `use` guard, spends its resource
+and hands over to `rest_for`. The Game Master sees `[Skips time: ...]` at the item, but never moves
+the clock for it: free text such as "I lie down" stays a normal message.
+
+### Back in time
+
+Only the clock goes back (`engine/rules/clock_rewind.py`). Events, items and conversations stay as
+they are; this is no save state.
+
+* It stops at the time the adventure started.
+* Waiting script timers and status effects keep the time they have left.
+* `on_time_reached` scripts whose time lies ahead again fire again.
+* Routines, opening hours, day phases and scene images follow the new time.
+* Nothing is restored, and the adventure's status effects do not apply; an item's own ones do.
+
+## Script trigger `on_rest`
+
+Runs once after every rest and time skip, after the effects and before the narration, also after an
+interrupted one. The target is the ID of a `TIME_SKIP` item, or empty for every rest. The variable
+`rest` holds `minutes` (negative: back), `is_rewind`, `interrupted`, `item_id` and `label`.
+
+## Editor
+
+The **Resting** page (`components/editor/pages/RestingPage.vue`) holds the rules and the `on_rest`
+scripts; the item form has its own section (`entity/ItemTimeSkipSection.vue`). Both use
+`utils/restSettings.ts`. The validator reports items without the clock, without any time, and with
+durations nobody can read (`core/world_validation/resting.py`).

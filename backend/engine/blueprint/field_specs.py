@@ -61,6 +61,7 @@ from backend.engine.blueprint.hero_field_specs import (
     HERO_WORLD_KEYS,
     KIT_KEYS,
 )
+from backend.engine.blueprint.rest_converters import ITEM_REST_KEYS, WORLD_REST_KEYS
 from backend.engine.blueprint.routine_converters import routine_window
 from backend.engine.blueprint.section_converters import (
     section_links,
@@ -170,6 +171,7 @@ WORLD_KEYS: dict[str, FieldSpec] = {
         choice("OFF", "RARE", "NORMAL", "LIVELY", aliases={"none": "OFF", "often": "LIVELY"}),
     ),
     "gossip": FieldSpec("npc_conversations.gossip", boolean),
+    **WORLD_REST_KEYS,
     # Fast travel to unlocked fast travel points (default yes).
     "fast_travel": FieldSpec("fast_travel_enabled", boolean),
     "win_guard": _expr("completed_guard_expression"),
@@ -443,6 +445,7 @@ ITEM_TYPES = (
     "CONTAINER",
     "SWITCH",
     "CONTAINER_SWITCH",
+    "TIME_SKIP",
 )
 ITEM_KEYS: dict[str, FieldSpec] = {
     "in": _ref("start_scene_id"),
@@ -491,6 +494,7 @@ ITEM_KEYS: dict[str, FieldSpec] = {
     "action_guard": FieldSpec("action_guards", action_guard, "action_guard", repeat=True),
     "tags": FieldSpec("tags", hero_tags),
     "resource": FieldSpec("resource", item_resource),
+    **ITEM_REST_KEYS,
 }
 for _key, _target in (
     ("on_pickup", "on_pickup"),
@@ -606,6 +610,7 @@ SCRIPT_TRIGGERS = (
     "on_narration_done",
     "on_time_reached",
     "on_respawn",
+    "on_rest",
     "on_conversation_heard",
     "on_enter_section",
     "on_leave_section",

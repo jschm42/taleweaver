@@ -24,6 +24,7 @@ import { resolveSheetItemSlot } from './sheet/optimisticEquipment'
 import type { SheetTabId } from './sheet/types'
 import type { CharacterSheet } from '@/types'
 import { useSheetSkin } from '@/skins/useSheetSkin'
+import { timeSkipOf } from '@/utils/timeSkip'
 
 const props = defineProps<{
   open: boolean
@@ -50,6 +51,7 @@ const emit = defineEmits<{
   itemContextmenu: [item: any, event: MouseEvent]
   inspectItem: [item: any]
   flipSwitch: [item: any]
+  timeSkip: [item: any]
   /** A game command from the companion page (orders, handovers). */
   command: [cmd: string]
 }>()
@@ -194,6 +196,10 @@ const handleEquip = (name: string, slot?: string) => {
 }
 
 const handleInventoryClick = (item: any) => {
+  if (timeSkipOf(item)) {
+    emit('timeSkip', item)
+    return
+  }
   if (isReadableItem(item)) {
     emit('readItem', item)
     return

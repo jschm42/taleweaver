@@ -39,6 +39,7 @@ const ITEM_TYPES = [
   { value: 'CONTAINER', label: 'Container' },
   { value: 'CONTAINER_SWITCH', label: 'Container with switch' },
   { value: 'SWITCH', label: 'Switch' },
+  { value: 'TIME_SKIP', label: 'Rest / time skip' },
 ]
 
 const typeLabel = (type: unknown): string =>

@@ -14,6 +14,26 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'rest-items-2027-01',
+    version: '0.9.0-beta',
+    title: 'Beds, campfires and broken clocks',
+    summary: 'This affects you if you write adventures. Existing adventures play as before.',
+    points: [
+      {
+        label: 'A new item type',
+        text: 'Items of the type Rest / time skip offer ready-made times such as Sleep until morning, a free choice within a range, or both. Negative times turn the clock back.',
+      },
+      {
+        label: 'A Resting page in the editor',
+        text: 'Switch resting or the /rest command off, set its range, and choose what a rest restores and which status effects it sets or cures.',
+      },
+      {
+        label: 'A script after every rest',
+        text: 'The new trigger On Rest runs after each rest and knows how long it was and whether something interrupted it.',
+      },
+    ],
+  },
+  {
     id: 'buzz-hints-2026-12',
     version: '0.9.0-beta',
     title: 'Buzz has a hint for you',
