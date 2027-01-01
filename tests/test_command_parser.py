@@ -6,20 +6,15 @@ def _avatar() -> Avatar:
     return Avatar(name="Tester", inventory=[], equipment={"Hands": None})
 
 
-def test_help_includes_walkthrough_command_and_not_hint() -> None:
+def test_help_names_the_hint_command() -> None:
     help_text = CommandParser.parse_command(_avatar(), "/help")
-    assert "/walkthrough" in help_text
-    assert "/hint" not in help_text
+    assert "/hint" in help_text
+    assert "/walkthrough" not in help_text
 
 
-def test_walkthrough_reveal_command_returns_trigger() -> None:
-    response = CommandParser.parse_command(_avatar(), "/walkthrough reveal")
-    assert response == "[TRIGGER_WALKTHROUGH_REVEAL]"
-
-
-def test_hint_is_not_a_known_command() -> None:
-    response = CommandParser.parse_command(_avatar(), "/hint")
-    assert "Unknown command" in response
+def test_hint_commands_point_to_buzz() -> None:
+    for command in ("/hint", "/walkthrough", "/walkthrough reveal"):
+        assert "Buzz" in CommandParser.parse_command(_avatar(), command)
 
 
 def test_take_command_routes_to_direct_take_trigger() -> None:

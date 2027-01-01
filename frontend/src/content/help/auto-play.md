@@ -38,7 +38,7 @@ hidden, and unexplored places remain unnamed on its map.
 | **Wait for speech** | Waits until text-to-speech finishes reading (needs auto-speech) |
 | **Play style** | Casual, Bureaucrat, Powerplayer or a custom description |
 | **Dialogue** | Taciturn, Normal, Talkative or Full roleplay |
-| **Use walkthrough** | Follow the walkthrough of a chapter you unlocked under Hints |
+| **Use walkthrough** | Follow the walkthrough of a chapter in which you bought a detailed hint |
 | **Thoughts** | The hero's inner voice: what the agent noticed, plans and did |
 
 **Minimize** shrinks the panel to a small dock at the bottom right that keeps the latest

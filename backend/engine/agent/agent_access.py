@@ -4,7 +4,7 @@ The play-agent is a regular player feature. A few of its options only make sense
 testing, or would hand the player content they have not earned:
 
 * **Walkthrough**: the agent only reads the current chapter's walkthrough when the player
-  unlocked that chapter with XP (``/walkthrough reveal``). In debug mode it is always free.
+  unlocked that chapter with a detailed hint from Buzz (``turn/buzz_hint.py``). In debug mode it is always free.
 * **Monkey mode** (robustness test) and the AGENTS.md issue log are debug tools.
 
 The stored preferences in ``entity_states["__agent__"]`` stay untouched; these helpers
@@ -20,7 +20,7 @@ from backend.core.config import settings
 from backend.engine.rules.walkthrough_unlocks import walkthrough_status
 
 # Commands the agent never plays: they would switch itself off or spend the player's XP.
-BLOCKED_AGENT_COMMANDS = ("/playagent", "/play-agent", "/walkthrough")
+BLOCKED_AGENT_COMMANDS = ("/playagent", "/play-agent", "/hint", "/walkthrough")
 
 
 def is_debug_session(state: Any) -> bool:

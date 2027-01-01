@@ -25,7 +25,7 @@ from backend.engine.agent.agent_settings import (
     normalize_personality,
     personality_label,
 )
-from backend.engine.rules.walkthrough_unlocks import WALKTHROUGH_REVEAL_COST
+from backend.engine.rules.hints import HINT_COSTS
 from backend.utils.path_security import ensure_within_data_dir, sanitize_path_component
 
 PLAYAGENT_COMMANDS = ("/playagent", "/play-agent")
@@ -93,7 +93,7 @@ def _walkthrough_on(manager: Any) -> str:
         )
     return (
         "Play-Agent Sequence Walkthrough guidance enabled. The current chapter's walkthrough is "
-        f"still sealed: unlock it for {WALKTHROUGH_REVEAL_COST} XP (Hints) so the agent can use it."
+        f"still sealed: a detailed hint from Buzz ({HINT_COSTS['detailed']} XP) unlocks it for the agent."
     )
 
 

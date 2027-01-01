@@ -147,7 +147,7 @@ watch(inputText, (newVal) => {
 })
 
 const NO_ARG_COMMANDS = new Set([
-  '/sheet', '/inventory', '/map', '/quests', '/walkthrough', '/listen',
+  '/sheet', '/inventory', '/map', '/quests', '/hint', '/listen',
   '/listen on', '/help', '/exit', '/search', '/save', '/debug on', '/debug off',
   '/debug session', '/debug npcs', '/debug items', '/debug scenes', '/debug exits',
   '/debug reveal_map', '/debug walkthrough', '/debug unhide all', '/debug awards',

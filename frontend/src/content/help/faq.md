@@ -35,10 +35,10 @@ tool the world expects.
 Characters only know what they have seen, heard or were told. First impressions and gossip
 matter; `/listen` can reveal what people say to each other.
 
-**What does the "Hints" page cost?**
-Unlocking the next chapter's walkthrough costs XP (`/walkthrough reveal` or the button in
-the Hints page). The Play-Agent can use a walkthrough only after you unlock it, and never
-spends your XP itself.
+**What does a hint cost?**
+Buzz asks 100 XP for a brief hint and 250 XP for a detailed one (**Hint** card, `H` or `/hint`).
+Hearing the last hint again is free. The Play-Agent can use a chapter's walkthrough only after you
+bought a detailed hint there, and never spends your XP itself.
 
 ## Auto-Play, voices and keys
 

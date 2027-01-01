@@ -65,5 +65,5 @@ follow`.
 Talents are adventure-defined abilities, from lockpicking and tracking to magical sight.
 Some cost mana or have a cooldown; the sheet shows the details. Adventures with progression
 track experience (XP): quests, chapters, fights and discoveries grant XP, and the hero can
-reach new levels and spend attribute points. XP is also the currency for unlocking a chapter
-walkthrough under **Hints**.
+reach new levels and spend attribute points. XP is also what Buzz
+asks for his hints.

@@ -12,7 +12,8 @@ import { applyOptimisticEquip, applyOptimisticUnequip } from '@/components/game/
 import MapModal from '@/components/game/MapModal.vue'
 import GameAudioToggle from '@/components/game/GameAudioToggle.vue'
 import QuestsModal from '@/components/game/QuestsModal.vue'
-import WalkthroughModal from '@/components/game/WalkthroughModal.vue'
+import BuzzHintOverlay from '@/components/game/BuzzHintOverlay.vue'
+import { useBuzzHint } from '@/composables/useBuzzHint'
 import GameHubDialog from '@/components/game/hub/GameHubDialog.vue'
 import HelpCenter from '@/components/help/HelpCenter.vue'
 import { activeHelpContexts } from '@/help/helpContext'
@@ -1797,16 +1798,35 @@ const handleTextLogTake = async () => {
 }
 const currentSceneDescription = computed(() => nodes.value[sheet.value?.scene_id || '']?.description || 'The current location of your adventure.')
 
+// Buzz, the fairy who sells hints for the current chapter.
+const buzz = useBuzzHint({
+  gameId: () => props.id,
+  language,
+  blockedReason: () => {
+    if (isCombatActive.value) return 'Buzz keeps well away from fights.'
+    if (isPassRunning.value) return 'The Game Master is still resolving your previous move.'
+    return null
+  },
+  speaks: () => audioService.autoSpeechEnabled.value && audioService.isUnlocked.value && autoSpeakSettings.value.npcs,
+  speechContext: () => ({
+    adventureId: sheet.value?.adventure_id || undefined,
+    sessionId: props.id,
+    title: sheet.value?.adventure_title || undefined,
+  }),
+  beforeOpen: () => {
+    gameHub.close()
+    hoveredEntity.value = null
+  },
+  onBought: () => refreshSession(true),
+  notify: addNotification,
+})
+
 const {
-  showWalkthrough,
   showDebug,
-  walkthroughData,
   fullWorldDebug,
   goBack,
   openDebugInspector,
   runDebugCommand,
-  openWalkthroughPanel,
-  revealWalkthrough,
   handlePlayerInput: handlePlayerInputBase,
 } = useGameCommandFlow({
   routeId: computed(() => props.id),
@@ -1819,7 +1839,7 @@ const {
   showMap,
   showSheet,
   showQuests,
-  showWalkthrough: gameHub.flag('hints'),
+  openHint: () => void buzz.open(),
   openHelp,
   openRest: openRestPanel,
   addNotification,
@@ -1869,14 +1889,10 @@ watch(
   { flush: 'post' },
 )
 
-/** Opens a page of the game hub with what it loads first (checkpoints, walkthrough). */
+/** Opens a page of the game hub with what it loads first (checkpoints). */
 function openHubPage(tab: HubTabId, sheetTab?: SheetTabId): void {
   if (tab === 'log') {
     void openChroniclesModal()
-    return
-  }
-  if (tab === 'hints') {
-    void openWalkthroughPanel()
     return
   }
   if (tab === 'guide') {
@@ -1905,7 +1921,9 @@ useHubShortcuts({
   activeTab: gameHub.activeTab,
   open: openHubPage,
   close: gameHub.close,
+  openHint: () => void buzz.open(),
   blocked: () =>
+    buzz.phase.value !== 'hidden' ||
     isCombatActive.value ||
     cutscenePlayer.isActive.value ||
     showSettingsModal.value ||
@@ -1931,7 +1949,7 @@ useGameSessionLifecycle({
     showSheet.value = false
     showMap.value = false
     showQuests.value = false
-    showWalkthrough.value = false
+    buzz.close()
     showDebug.value = false
   },
 })
@@ -2248,7 +2266,7 @@ usePlayAgentAutoLoop()
       @open-memories="showMemoriesModal = true"
       @open-settings="openSettingsModal"
       @open-debug="openDebugInspector"
-      @open-walkthrough="openWalkthroughPanel"
+      @open-hint="buzz.open()"
       @open-rest="handlePlayerInput('/rest')"
       @npc-hover="(ent, event) => typeof ent === 'object' && ent !== null ? handleHover(ent, event) : handleChatNpcHover(ent, event)"
       @npc-leave="hoveredEntity = null"
@@ -2409,7 +2427,7 @@ usePlayAgentAutoLoop()
       </template>
     </ImmersiveGameView>
 
-    <!-- The action bar's pages: one full-screen dialog (hero, quests, map, log, hints, memories) -->
+    <!-- The action bar's pages: one full-screen dialog (hero, quests, map, log, memories) -->
     <GameHubDialog
       :active-tab="gameHub.activeTab.value"
       :badges="hubBadges"
@@ -2476,18 +2494,6 @@ usePlayAgentAutoLoop()
           @restore="restoreCheckpoint"
         />
       </template>
-      <template #hints>
-        <WalkthroughModal
-          :open="true"
-          embedded
-          :data="walkthroughData"
-          :entities="entities"
-          @close="showWalkthrough = false"
-          @reveal="revealWalkthrough"
-          @item-hover="(item, event) => handleHover({ ...item, entity_type: 'ITEM', description: item.description || 'A mysterious item in your possession.' }, event)"
-          @item-leave="hoveredEntity = null"
-        />
-      </template>
       <template #guide>
         <HelpCenter embedded :initial-slug="helpInitialSlug" :contexts="helpContexts" />
       </template>
@@ -2500,6 +2506,16 @@ usePlayAgentAutoLoop()
         />
       </template>
     </GameHubDialog>
+    <BuzzHintOverlay
+      :phase="buzz.phase.value"
+      :line="buzz.line.value"
+      :offer="buzz.offer.value"
+      :error="buzz.error.value"
+      @choose="buzz.choose"
+      @repeat="buzz.repeatLast"
+      @stay="buzz.stay"
+      @close="buzz.close"
+    />
     <CutsceneOverlay
       :cutscene="cutscenePlayer.active.value"
       :auto-speech="audioService.autoSpeechEnabled.value && audioService.isUnlocked.value"

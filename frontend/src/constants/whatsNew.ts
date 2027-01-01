@@ -14,6 +14,26 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'buzz-hints-2026-12',
+    version: '0.9.0-beta',
+    title: 'Buzz has a hint for you',
+    summary: 'This affects every adventure. An old fairy replaces the Hints page with the walkthrough.',
+    points: [
+      {
+        label: 'Call him when you are stuck',
+        text: 'Press the Hint card, the H key or type /hint. Buzz flies in and asks whether you want a brief hint for 100 XP or a detailed one for 250 XP.',
+      },
+      {
+        label: 'Made for your situation',
+        text: 'The Game Master writes the hint for the chapter you are in and for what you have already done. Buzz reads it aloud when auto-speak is on.',
+      },
+      {
+        label: 'Auto-Play',
+        text: 'The Play-Agent may use a chapter’s walkthrough once you bought a detailed hint there. Chapters you unlocked earlier stay unlocked.',
+      },
+    ],
+  },
+  {
     id: 'editor-assistant-2026-12',
     version: '0.9.0-beta',
     title: 'An assistant in the editor',

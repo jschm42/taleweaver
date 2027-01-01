@@ -469,12 +469,14 @@ sources = [
 description = "Play-Agent"
 tests = [
     "test_agent_*.py",
-    "test_walkthrough_reveal.py",
+    "test_buzz_hint.py",
 ]
 sources = [
     "backend/api/routes/adventures/agent_*.py",
     "backend/engine/agent/*",
-    "backend/engine/turn/walkthrough_reveal.py",
+    "backend/engine/turn/buzz_hint.py",
+    "backend/engine/rules/hints.py",
+    "backend/api/routes/adventures/hint_routes.py",
     "backend/engine/rules/walkthrough_unlocks.py",
     "backend/engine/rules/sequence_walkthrough.py",
 ]

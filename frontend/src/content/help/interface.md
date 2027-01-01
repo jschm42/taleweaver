@@ -21,7 +21,7 @@ journal dock. Hovering or focusing a card enlarges it and shows its tooltip and 
 - The characters stand in a row above the story. Swipe the row to see everyone, and tap a
   character to talk, greet or inspect. Items open their menu when you hold them.
 - The action bar keeps **Quests**, **Map**, **Hero**, **Log** and **Prompt Ideas**. The
-  **More** button (`…`) opens the rest: Hints, Memories, Rest and Auto-Play, and below them
+  **More** button (`…`) opens the rest: Hint, Memories, Rest and Auto-Play, and below them
   the scene image, the **Settings** and **Leave Game**. It also shows the chapter, the place,
   the time and your XP.
 - While the keyboard is open, the character row and the action bar step aside for the story.
@@ -45,7 +45,7 @@ use the matching chat command.
 | Quests | `Q` | `/quests` | Current chapter, quests, tracked quest and awards |
 | Map | `M` | `/map` | Places you know, exits, travel time and fast travel |
 | Log | `J` | – | Checkpoints you can return to |
-| Hints | `H` | `/walkthrough` | Chapter walkthrough (unlocking costs XP) |
+| Hint | `H` | `/hint` | Calls Buzz, who sells hints for XP |
 | Guide | `G` | `/help` | This player guide, with a **Relevant now** section |
 | Memories | `R` | – | What the world remembers about you |
 

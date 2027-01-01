@@ -3,9 +3,9 @@ from typing import Any
 SPOILER_SEEKER_AWARD: dict[str, Any] = {
     "key": "SPOILER_SEEKER",
     "title": "Spoiler Seeker",
-    "description": "Purchased the secret walkthrough for -150 XP.",
+    "description": "Asked Buzz the fairy for a detailed hint.",
     "tier": "negative",
-    "requirement": "Reveal the secret walkthrough for this adventure.",
+    "requirement": "Buy a detailed hint from Buzz in this adventure.",
 }
 
 GLOBAL_AWARDS: list[dict[str, Any]] = [

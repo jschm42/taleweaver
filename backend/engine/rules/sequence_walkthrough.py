@@ -19,23 +19,6 @@ def _step_title(seq: dict[str, Any], index: int, is_active: bool) -> str:
     return f"{name} (current)" if is_active else name
 
 
-def current_chapter(
-    sequences: Optional[list[dict[str, Any]]],
-    active_sequence_id: Optional[str] = None,
-    default_first: bool = True,
-) -> int:
-    """1-based position of the active sequence. Without one: the first, or 0 when
-    ``default_first`` is off (dynamic progression between chapters)."""
-    ordered = _ordered_sequences(sequences)
-    if not active_sequence_id and not default_first:
-        return 0
-    current_id = active_sequence_id or (ordered[0].get("id") if ordered else None)
-    for index, seq in enumerate(ordered):
-        if seq.get("id") == current_id:
-            return index + 1
-    return len(ordered)
-
-
 def sequence_walkthrough_steps(
     sequences: Optional[list[dict[str, Any]]],
     active_sequence_id: Optional[str] = None,

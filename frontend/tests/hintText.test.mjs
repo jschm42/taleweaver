@@ -10,15 +10,15 @@ async function load(name, replace = (code) => code) {
   const js = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   }).outputText
-  const file = new URL(`./__temp_walkthrough_${name}.mjs`, import.meta.url)
+  const file = new URL(`./__temp_hint_${name}.mjs`, import.meta.url)
   writeFileSync(file, replace(js))
   files.push(file)
   return import(file.href)
 }
 
 const refs = await load('entityRefs')
-const { walkthroughParts } = await load('walkthroughText', (code) =>
-  code.replace("'./entityRefs'", "'./__temp_walkthrough_entityRefs.mjs'"),
+const { hintText } = await load('hintText', (code) =>
+  code.replace("'./entityRefs'", "'./__temp_hint_entityRefs.mjs'"),
 )
 after(() => files.forEach((file) => unlinkSync(file)))
 
@@ -32,10 +32,7 @@ refs.registerEntityNames({
   CRASH_POD: 'Crashed Escape Pod',
 })
 
-const collar = { id: 'SARGE_COLLAR', name: "Sarge's Collar" }
-const items = new Map([['SARGE_COLLAR', collar]])
-const shown = (text) =>
-  walkthroughParts(text, items).map((part) => (part.type === 'item' ? part.label : part.text)).join('')
+const shown = (text) => hintText(text)
 
 test('every kind of reference is shown by name', () => {
   assert.equal(
@@ -59,14 +56,6 @@ test('codes, passwords and normal capitals stay', () => {
   for (const text of ["Say 'OPEN_SESAME'.", 'The code is 0417.', 'Tune the TV to +35 HP.', 'Mail me@EXAMPLE.org']) {
     assert.equal(shown(text), text)
   }
-})
-
-test('items of the scene stay hoverable', () => {
-  assert.deepEqual(walkthroughParts('Take @##SARGE_COLLAR now', items), [
-    { type: 'text', text: 'Take ' },
-    { type: 'item', item: collar, label: "Sarge's Collar" },
-    { type: 'text', text: ' now' },
-  ])
 })
 
 test('the shared helpers resolve @ references in all in-game texts', () => {

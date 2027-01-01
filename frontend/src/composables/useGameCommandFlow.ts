@@ -15,8 +15,8 @@ type UseGameCommandFlowOptions = {
   showMap: Ref<boolean>
   showSheet: Ref<boolean>
   showQuests: Ref<boolean>
-  /** Open flag of the walkthrough page (the game hub's Hints page). */
-  showWalkthrough?: Ref<boolean>
+  /** Calls Buzz for a hint (`/hint`). */
+  openHint: () => void
   /** Opens the player guide (game hub Guide page), optionally on one topic (`/help <topic>`). */
   openHelp?: (topic: string | null) => void
   /** Opens the Rest dialog; false when the clock is off and `/rest` stays a short rest. */
@@ -41,9 +41,7 @@ export function useGameCommandFlow(options: UseGameCommandFlowOptions) {
     emitSystemMessage,
   } = options
 
-  const showWalkthrough = options.showWalkthrough ?? ref(false)
   const showDebug = ref(false)
-  const walkthroughData = ref<any | null>(null)
   const fullWorldDebug = ref<any | null>(null)
   const lastAudioErrorMessage = ref<string | null>(null)
 
@@ -74,22 +72,6 @@ export function useGameCommandFlow(options: UseGameCommandFlowOptions) {
     await sendMessage(command)
     if (!routeId.value || !showDebug.value) return
     fullWorldDebug.value = await gameViewService.fetchFullWorldDebug(routeId.value)
-  }
-
-  const loadWalkthrough = async () => {
-    if (!routeId.value) return
-
-    walkthroughData.value = await gameViewService.fetchWalkthrough(routeId.value, sheet.value?.exp || 0)
-  }
-
-  const openWalkthroughPanel = async () => {
-    await loadWalkthrough()
-    showWalkthrough.value = true
-  }
-
-  const revealWalkthrough = async () => {
-    await sendMessage('/walkthrough reveal')
-    await loadWalkthrough()
   }
 
   const handlePlayerInput = async (content: string) => {
@@ -147,23 +129,8 @@ export function useGameCommandFlow(options: UseGameCommandFlowOptions) {
     if (normalized === '/rest' && !isCombatActive.value && options.openRest?.()) return
 
     const specialCommand = gameCommandService.resolveSpecialCommand(normalized)
-    if (specialCommand === 'walkthrough') {
-      await openWalkthroughPanel()
-      return
-    }
-
-    if (specialCommand === 'walkthroughReveal') {
-      await revealWalkthrough()
-      showWalkthrough.value = true
-      return
-    }
-
-
-
-    if (specialCommand === 'debugWalkthrough') {
-      await sendMessage('/debug walkthrough')
-      await loadWalkthrough()
-      showWalkthrough.value = true
+    if (specialCommand === 'hint') {
+      options.openHint()
       return
     }
 
@@ -188,15 +155,11 @@ export function useGameCommandFlow(options: UseGameCommandFlowOptions) {
   })
 
   return {
-    showWalkthrough,
     showDebug,
-    walkthroughData,
     fullWorldDebug,
     goBack,
     openDebugInspector,
     runDebugCommand,
-    openWalkthroughPanel,
-    revealWalkthrough,
     handlePlayerInput,
   }
 }

@@ -65,10 +65,20 @@ Completed objectives are checked by the engine, not guessed by the narrator. If 
 seems complete but is not marked, look for a concrete step still missing (an item not handed
 over, a place not visited, a conversation not finished).
 
-## Hints and walkthrough
+## Hints from Buzz
 
-The **Hints** page (`H` or `/walkthrough`) shows the walkthrough of the current chapter. It is
-spoiler-light by default: the next step is revealed when you unlock it with XP (`/walkthrough
-reveal`), or freely in debug mode. The Play-Agent may use a walkthrough only after you have
-unlocked that chapter — it never spends your XP. Places, characters and items appear with their
-in-game names.
+Stuck? Press the **Hint** card (on phones and upright tablets under **More**), the `H` key or type `/hint`. **Buzz**, an old
+fairy with a harp, flies in and asks how much you want to know:
+
+- **Brief hint** (100 XP) — a nudge in the right direction, without the solution.
+- **Detailed hint** (250 XP) — what to do next, step by step.
+
+The Game Master writes the hint for the chapter you are in and for what you have already done.
+Later chapters stay secret. With auto-speak on, Buzz reads the hint aloud and then flies off;
+touch or click his speech bubble if you want him to stay. Without auto-speak he waits until you
+send him away.
+
+You only pay when Buzz has a hint for you, and your XP can drop below zero. **Tell me again**
+repeats the last hint of the chapter for free. A detailed hint also lets the Play-Agent use the
+walkthrough of that chapter, and it earns you the negative award *Spoiler Seeker*. In a fight, or
+while the Game Master is still answering, Buzz does not come.
