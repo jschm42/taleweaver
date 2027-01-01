@@ -16,6 +16,7 @@ import { getImageUrl } from '@/utils/game_icons'
 import { useDialogSkin } from '@/skins/dialogSkin'
 import MapTravelPanel from '@/components/game/MapTravelPanel.vue'
 import PlayerRegionMap from '@/components/game/PlayerRegionMap.vue'
+import { compactOpeningView, isCompactMap, pinchOffset } from '@/utils/mapView'
 import { NO_REGION, filterRegionMap, knownScenesPerRegion } from '@/utils/regionMapView'
 
 const { activeSkin, skinStyle } = useDialogSkin()
@@ -136,9 +137,15 @@ function focusOnCurrentNode() {
   const nodeCenterX = node.x + margin
   const nodeCenterY = node.y + margin
 
-  // Aim for a comfortable zoom on small screens, but don't go below 1x on desktop
-  const isCompact = containerRect.width < 640
-  const targetZoom = isCompact ? Math.max(0.9, zoom.value) : Math.max(1, zoom.value)
+  if (isCompactMap(containerRect)) {
+    const { width, height } = layoutData.value
+    const view = compactOpeningView(containerRect, layoutData.value, { x: node.x - width / 2, y: node.y - height / 2 })
+    zoom.value = view.zoom
+    offset.value = view.offset
+    return
+  }
+
+  const targetZoom = Math.max(1, zoom.value)
 
   const containerWidth = layoutData.value.width + margin * 2
   const containerHeight = layoutData.value.height + margin * 2
@@ -450,20 +457,16 @@ function handlePointerMove(e: PointerEvent) {
     const newZoom = Math.max(0.2, Math.min(3, pinchStartZoom * factor))
     zoom.value = newZoom
 
-    // Recompute offset so the pinch center stays anchored on screen.
-    // Map content point under pinch center: (newCenter - rect.topLeft - newOffset) / newZoom
-    // We want: (newCenter - rect.topLeft - newOffset) / newZoom === (oldCenter - rect.topLeft - oldOffset) / oldZoom
-    // Solving for newOffset:
-    const relX = (newCenter.x - rect.left) / newZoom
-    const relY = (newCenter.y - rect.top) / newZoom
-    const oldRelX = (pinchCenter.x - rect.left) / pinchStartZoom
-    const oldRelY = (pinchCenter.y - rect.top) / pinchStartZoom
-    offset.value = {
-      x: pinchStartOffset.x + (oldRelX - relX) * newZoom,
-      y: pinchStartOffset.y + (oldRelY - relY) * newZoom
-    }
-    // Suppress unused-var warning for newCenter (we use rect-relative coordinates above)
-    void newCenter
+    const fromCenter = (point: { x: number; y: number }) => ({
+      x: point.x - rect.left - rect.width / 2,
+      y: point.y - rect.top - rect.height / 2
+    })
+    offset.value = pinchOffset(
+      { zoom: pinchStartZoom, offset: pinchStartOffset },
+      fromCenter(pinchCenter),
+      fromCenter(newCenter),
+      newZoom
+    )
   }
 }
 
@@ -547,6 +550,15 @@ watch(() => props.open, (isOpen) => {
   }
 })
 
+// World map, local map and single regions have their own layouts: each opens on the current scene.
+watch(regionView, () => {
+  if (!props.open) return
+  nextTick(() => {
+    updateLayout()
+    focusOnCurrentNode()
+  })
+})
+
 watch(() => viewData.value, (newMapData) => {
   if (props.open) {
     updateLayout()
@@ -591,17 +603,18 @@ onMounted(() => {
         <!-- Modal panel -->
         <div class="tw-dialog relative z-10 w-full max-w-5xl h-[90vh] sm:h-[80vh] flex flex-col overflow-hidden animate-modal-in" role="dialog" aria-modal="true" aria-label="World Map">
           <!-- Header -->
-          <div class="tw-dialog-header flex items-center justify-between px-4 sm:px-8 py-3 sm:py-5 shrink-0">
-            <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div class="tw-dialog-header flex max-sm:flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-4 sm:px-8 py-3 max-sm:!px-2 max-sm:py-1.5 sm:py-5 [@media(max-height:480px)]:!py-1 shrink-0">
+            <!-- On phones the hub's bar already says "Map": only a region's name is shown. -->
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0 [@media(max-height:480px)]:!hidden" :class="{ 'max-sm:hidden': embedded && !regionView, 'max-sm:w-full max-sm:px-2': regionView }">
               <i class="ra ra-map tw-dialog-eyebrow text-xl sm:text-2xl shrink-0"></i>
               <div class="min-w-0">
                 <h2 class="tw-dialog-title text-base sm:text-2xl">{{ regionView ? regionTitle || 'World Map' : 'World Map' }}</h2>
                 <p class="tw-muted hidden sm:block text-xs mt-0.5">Tactical Sketch of your journey</p>
               </div>
             </div>
-            <div class="flex items-center gap-2 sm:gap-4 shrink-0">
+            <div class="flex flex-wrap items-center justify-end gap-2 sm:gap-x-4 min-w-0 max-sm:w-full max-sm:justify-between">
               <!-- Legend -->
-              <div class="tw-muted hidden sm:flex items-center gap-4 text-xxs">
+              <div class="tw-muted hidden sm:flex items-center gap-4 text-xxs [@media(max-height:480px)]:!hidden">
                 <span class="flex items-center gap-1.5">
                   <span class="inline-block w-3 h-3 rounded-md bg-emerald-950 border border-emerald-500 shadow-sm shadow-emerald-500/50"></span> Current Location
                 </span>
@@ -640,23 +653,23 @@ onMounted(() => {
                   type="button"
                   role="tab"
                   :aria-selected="showWorld"
-                  class="px-3.5 py-1.5 rounded-full transition-colors flex items-center gap-1.5 cursor-pointer font-medium whitespace-nowrap"
+                  class="px-3.5 max-sm:px-2 py-1.5 max-sm:min-h-10 max-sm:text-xs rounded-full transition-colors flex items-center gap-1.5 cursor-pointer font-medium whitespace-nowrap"
                   :class="showWorld ? 'bg-amber-500/25 text-amber-100 border border-amber-400/50 shadow-sm' : 'text-slate-300 hover:text-white hover:bg-white/10 border border-transparent'"
                   @click="regionView = null"
                 >
                   <i class="ra ra-map text-base" aria-hidden="true"></i>
-                  <span>World map</span>
+                  <span>World<span class="max-sm:sr-only"> map</span></span>
                 </button>
                 <button
                   type="button"
                   role="tab"
                   :aria-selected="!showWorld"
-                  class="px-3.5 py-1.5 rounded-full transition-colors flex items-center gap-1.5 cursor-pointer font-medium whitespace-nowrap"
+                  class="px-3.5 max-sm:px-2 py-1.5 max-sm:min-h-10 max-sm:text-xs rounded-full transition-colors flex items-center gap-1.5 cursor-pointer font-medium whitespace-nowrap"
                   :class="!showWorld ? 'bg-amber-500/25 text-amber-100 border border-amber-400/50 shadow-sm' : 'text-slate-300 hover:text-white hover:bg-white/10 border border-transparent'"
                   @click="openLocalMap"
                 >
                   <i class="ra ra-compass text-base" aria-hidden="true"></i>
-                  <span>Local map</span>
+                  <span>Local<span class="max-sm:sr-only"> map</span></span>
                 </button>
               </div>
 
@@ -664,17 +677,17 @@ onMounted(() => {
               <div v-if="!showWorld" class="tw-dialog-chip !opacity-100 flex items-center !rounded-full !px-1.5 !py-1 gap-0.5 sm:gap-1">
                 <button
                   @click="zoom = Math.max(0.2, zoom - 0.1)"
-                  class="tw-map-tool p-1.5 rounded-full transition-colors"
+                  class="tw-map-tool p-1.5 max-sm:p-2.5 rounded-full transition-colors"
                   title="Zoom Out"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" />
                   </svg>
                 </button>
-                <span class="text-xxs font-mono min-w-[2.5rem] sm:min-w-[3rem] text-center">{{ Math.round(zoom * 100) }}%</span>
+                <span :class="{ 'max-sm:hidden': hasRegions }" class="text-xxs font-mono min-w-[2.5rem] sm:min-w-[3rem] text-center">{{ Math.round(zoom * 100) }}%</span>
                 <button
                   @click="zoom = Math.min(3, zoom + 0.1)"
-                  class="tw-map-tool p-1.5 rounded-full transition-colors"
+                  class="tw-map-tool p-1.5 max-sm:p-2.5 rounded-full transition-colors"
                   title="Zoom In"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -684,7 +697,7 @@ onMounted(() => {
                 <div class="w-px h-4 bg-current opacity-30 mx-0.5 sm:mx-1"></div>
                 <button
                   @click="resetView"
-                  class="tw-map-tool p-1.5 rounded-full transition-colors"
+                  class="tw-map-tool p-1.5 max-sm:p-2.5 rounded-full transition-colors"
                   title="Reset View"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -753,7 +766,7 @@ onMounted(() => {
             >
               <!-- Viewport container that gets translated/zoomed -->
               <div 
-                class="relative origin-center will-change-transform cursor-grab active:cursor-grabbing"
+                class="relative shrink-0 origin-center will-change-transform cursor-grab active:cursor-grabbing"
                 :style="{ 
                   width: (layoutData?.width || 800) + margin * 2 + 'px',
                   height: (layoutData?.height || 600) + margin * 2 + 'px',
@@ -898,7 +911,7 @@ onMounted(() => {
                           <!-- Map Pin Badge for Current Location -->
                           <span 
                             v-if="node.isCurrent" 
-                            class="absolute top-2 right-2 bg-emerald-500 text-black text-[9px] font-black uppercase px-2 py-0.5 rounded-full flex items-center gap-1 shadow-md animate-pulse z-20"
+                            class="absolute top-2 right-2 bg-emerald-500 text-black text-[9px] max-sm:text-[13px] font-black uppercase px-2 py-0.5 rounded-full flex items-center gap-1 shadow-md animate-pulse z-20"
                           >
                             <span class="w-1.5 h-1.5 rounded-full bg-black animate-ping"></span> Here
                           </span>
@@ -911,11 +924,11 @@ onMounted(() => {
 
                       <!-- Text label bar -->
                       <div 
-                        class="h-10 px-3 flex items-center justify-between shrink-0 bg-slate-900/95 border-t border-slate-800"
+                        class="h-10 max-sm:h-12 px-3 max-sm:px-2 flex items-center justify-between shrink-0 bg-slate-900/95 border-t border-slate-800"
                         :class="{ 'bg-emerald-950/30 border-emerald-900/40': node.isCurrent }"
                       >
                         <span 
-                          class="text-[11px] font-bold truncate tracking-wide"
+                          class="text-[11px] font-bold truncate tracking-wide max-sm:text-[17px] max-sm:leading-[1.15] max-sm:tracking-normal max-sm:line-clamp-2 max-sm:whitespace-normal"
                           :class="[
                             node.isCurrent 
                               ? 'text-emerald-400' 
@@ -929,7 +942,7 @@ onMounted(() => {
                           {{ node.isUnknown && node.isDynamic ? (node.dynamicZone?.zone_id || 'Dynamic Zone') : node.label }}
                         </span>
                         <span v-if="node.isUnknown && node.isDynamic" class="text-[8px] text-violet-300 uppercase font-bold">Dynamic</span>
-                        <span v-else-if="node.isVisited && !node.isCurrent" class="text-[9px] text-slate-500 uppercase font-bold">Visited</span>
+                        <span v-else-if="node.isVisited && !node.isCurrent" class="max-sm:hidden text-[9px] text-slate-500 uppercase font-bold">Visited</span>
                       </div>
                     </div>
                   </div>
@@ -1111,7 +1124,7 @@ onMounted(() => {
           />
 
           <!-- Footer hint -->
-          <div class="tw-dialog-divider tw-muted px-4 sm:px-8 py-2 sm:py-3 border-t text-[11px] sm:text-xs flex justify-between items-center gap-2 shrink-0">
+          <div class="tw-dialog-divider tw-muted px-4 sm:px-8 py-2 sm:py-3 border-t text-sm sm:text-xs [@media(max-height:480px)]:!hidden flex justify-between items-center gap-2 shrink-0">
             <div class="flex gap-3 sm:gap-4 min-w-0">
               <span class="whitespace-nowrap"><i class="ra ra-plain-dagger mr-1"></i> Drag to pan</span>
               <span class="hidden sm:inline whitespace-nowrap"><i class="ra ra-scroll-unfurled mr-1"></i> Scroll to zoom</span>

@@ -2,7 +2,8 @@
 /**
  * Top of the library: the latest session of the three most recently played adventures side by
  * side (one card per adventure). Without a running session
- * it shows the featured adventure instead.
+ * it shows the featured adventure instead. On phones several cards form one strip to swipe, so the
+ * library below is not pushed off the screen.
  */
 import { computed } from 'vue'
 import type { AdventureTemplateSummary, GameSession } from '@/types'
@@ -11,6 +12,7 @@ import PortalHeroBanner from './PortalHeroBanner.vue'
 import { pickRecentSessions, playableSessions, sessionTemplateId } from './heroSession'
 
 const MAX_CARDS = 3
+const PHONE_STRIP = 'continue-strip max-sm:flex max-sm:snap-x max-sm:snap-mandatory max-sm:overflow-x-auto max-sm:-mx-4 max-sm:px-4 max-sm:pb-3 max-sm:scroll-px-4'
 
 const props = defineProps<{
   sessions: GameSession[]
@@ -29,8 +31,8 @@ const playableCount = computed(() => playableSessions(props.sessions).length)
 
 const gridClass = computed(() => {
   if (recent.value.length === 1) return 'grid-cols-1'
-  if (recent.value.length === 2) return 'grid-cols-1 md:grid-cols-2'
-  return 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
+  if (recent.value.length === 2) return `${PHONE_STRIP} sm:grid-cols-1 md:grid-cols-2`
+  return `${PHONE_STRIP} sm:grid-cols-1 md:grid-cols-2 xl:grid-cols-3`
 })
 
 function teaserOf(session: GameSession): string {
@@ -56,6 +58,7 @@ function teaserOf(session: GameSession): string {
       <ContinueCard
         v-for="(session, index) in recent"
         :key="session.game_id"
+        :class="recent.length > 1 && 'max-sm:w-[92%] max-sm:shrink-0 max-sm:snap-start'"
         :style="{ '--i': index }"
         :session="session"
         :teaser="teaserOf(session)"
@@ -73,3 +76,13 @@ function teaserOf(session: GameSession): string {
     @start-session="(id) => emit('start-session', id)"
   />
 </template>
+
+<style scoped>
+.continue-strip {
+  scrollbar-width: none;
+}
+
+.continue-strip::-webkit-scrollbar {
+  display: none;
+}
+</style>

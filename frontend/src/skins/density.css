@@ -57,6 +57,54 @@
   }
 }
 
+/* Phones: tighter boxes and gaps, so more of the story fits. The text keeps its size. */
+@media (max-width: 639px) {
+  .tw-skin {
+    --tw-text-leading: 1.5;
+    --tw-feed-gap: 0.5rem;
+    --tw-narration-pad-y: 0.625rem;
+    --tw-narration-pad-x: 0.75rem;
+    --tw-bubble-pad-y: 0.5rem;
+    --tw-bubble-pad-x: 0.625rem;
+  }
+
+  .tw-skin[data-density='compact'] {
+    --tw-text-leading: 1.4;
+    --tw-feed-gap: 0.3125rem;
+    --tw-narration-pad-y: 0.4375rem;
+    --tw-narration-pad-x: 0.625rem;
+    --tw-bubble-pad-y: 0.3125rem;
+    --tw-bubble-pad-x: 0.5rem;
+  }
+
+  .tw-skin[data-density='spacious'] {
+    --tw-feed-gap: 1rem;
+    --tw-narration-pad-y: 1rem;
+    --tw-narration-pad-x: 1rem;
+    --tw-bubble-pad-y: 0.75rem;
+    --tw-bubble-pad-x: 0.875rem;
+  }
+
+  /* Noir draws a paper edge around the narration box, which needs room of its own. */
+  .tw-skin[data-skin='noir'] .tw-feed,
+  .tw-skin[data-skin='noir'] .tw-exchange {
+    gap: calc(var(--tw-feed-gap) + 0.25rem);
+  }
+
+  /* Outranks the skins' own label margins. */
+  .tw-skin .tw-feed .tw-narration-label {
+    margin-bottom: 0.375rem;
+  }
+
+  .tw-skin[data-skin='noir'] .tw-feed .tw-narration-label {
+    padding-bottom: 0.25rem;
+  }
+
+  .tw-skin .tw-feed .tw-sysnote--block {
+    padding: 0.5rem 0.75rem;
+  }
+}
+
 .tw-feed,
 .tw-exchange {
   gap: var(--tw-feed-gap);

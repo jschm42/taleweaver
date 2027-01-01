@@ -242,28 +242,34 @@
   text-shadow: 0 1px 2px var(--tw-panel-bg), 0 0 8px var(--tw-hero-scrim);
 }
 
-/* Phones: the portrait stands above the text, only the name overlaps its lower edge. */
+/* Phones: the portrait fills the tab, the text stands at its lower right edge. The space kept free
+   above the text leaves the face visible; a longer text grows downwards below the portrait. */
 @media (max-width: 639px) {
   .tw-hero-stage {
-    --tw-hero-portrait-height: 22rem;
+    display: flex;
+    flex-direction: column;
   }
 
   .tw-hero-portrait {
     bottom: auto;
-    height: var(--tw-hero-portrait-height);
-    mask-image: linear-gradient(to bottom, #000 75%, transparent 100%);
+    height: min(100%, 38rem);
+    mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
   }
 
   .tw-hero-stage::after {
-    bottom: auto;
-    height: var(--tw-hero-portrait-height);
-    background: linear-gradient(to top, var(--tw-hero-scrim) 0%, transparent 45%);
+    background: linear-gradient(to top, var(--tw-hero-scrim) 0%, transparent 60%);
   }
 
   .tw-hero-copy {
+    flex: 1 0 auto;
     height: auto;
     overflow: visible;
-    padding: calc(var(--tw-hero-portrait-height) - 5.5rem) 0.75rem 0.75rem;
+    padding: 16.5rem 0.5rem 0.5rem;
+  }
+
+  .tw-hero-copy .tw-narration {
+    margin-left: 12%;
+    padding: 0.625rem 0.75rem;
   }
 }
 

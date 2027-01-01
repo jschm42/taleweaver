@@ -38,10 +38,10 @@ const teaserText = computed(() => (props.teaser || '').replace(/\\n/g, '\n'))
     <div class="absolute inset-0" :style="{ background: `radial-gradient(ellipse at 100% 100%, rgb(${accent.rgb} / 0.18), transparent 60%)` }"></div>
     <div class="tale-card__frame absolute inset-0"><div class="tale-card__frame-bl"></div></div>
 
-    <div class="relative z-10 flex gap-3 p-4 sm:gap-4" :class="wide ? 'sm:gap-6 sm:p-5' : ''">
+    <div class="relative z-10 flex gap-3 p-4 max-sm:p-3.5 sm:gap-4" :class="wide ? 'sm:gap-6 sm:p-5' : ''">
       <div
         class="continue-cover relative aspect-[2/3] shrink-0 overflow-hidden rounded-lg"
-        :class="wide ? 'w-28 sm:w-40' : 'w-28 sm:w-32'"
+        :class="wide ? 'w-28 sm:w-40' : 'w-24 sm:w-32'"
       >
         <img v-if="session.image_url" :src="session.image_url" :alt="`Cover of ${session.adventure_title}`" class="h-full w-full object-cover" />
         <div v-else class="flex h-full w-full items-center justify-center bg-white/5 text-slate-500">
@@ -75,11 +75,11 @@ const teaserText = computed(() => (props.teaser || '').replace(/\\n/g, '\n'))
           {{ teaserText }}
         </p>
 
-        <div class="mt-auto flex items-center gap-2 pt-1">
+        <div class="mt-auto flex items-center gap-2 max-sm:gap-1.5 pt-1">
           <ProgressRing :value="session.progress || 0" :size="34" />
           <button
             type="button"
-            class="tale-action tale-action--solid flex items-center justify-center gap-2 rounded-xl px-2 lg:px-4 py-2 text-xs font-bold uppercase tracking-normal lg:tracking-wider transition-all sm:text-sm"
+            class="tale-action tale-action--solid flex max-sm:min-h-10 items-center justify-center gap-2 rounded-xl px-2 lg:px-4 py-2 text-xs font-bold uppercase tracking-normal lg:tracking-wider transition-all sm:text-sm"
             :disabled="isStartingSession"
             @click="emit('resume', session.game_id)"
           >
@@ -88,7 +88,7 @@ const teaserText = computed(() => (props.teaser || '').replace(/\\n/g, '\n'))
           <button
             v-if="templateId"
             type="button"
-            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-slate-300 transition-all hover:bg-white/10 hover:text-white disabled:opacity-50"
+            class="flex h-9 w-9 max-sm:h-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-slate-300 transition-all hover:bg-white/10 hover:text-white disabled:opacity-50"
             :disabled="isStartingSession"
             :title="`New journey in ${session.adventure_title}`"
             :aria-label="`New journey in ${session.adventure_title}`"
