@@ -8,6 +8,10 @@ cd taleweaver
 bash scripts/docker-setup.sh      # Windows PowerShell: .\scripts\docker-setup.ps1 (or scripts\docker-setup.bat)
 ```
 
+The script creates `.env` if it is missing and generates the required `ENCRYPTION_KEY` and `SECRET_KEY`; keys that are already set stay as they are. Then open `https://localhost:5173`, accept the warning about the self-signed certificate and create the administrator account.
+
+Create that account right after the first start. Behind the nginx proxy the backend cannot tell your computer from others, so the script sets `ALLOW_REMOTE_SETUP=true` for a new installation: until an administrator exists, anyone who can reach the server could create one. Afterwards the setup page is closed. If it answers *Setup is only allowed from the local host*, set `ALLOW_REMOTE_SETUP=true` in `.env` and run the setup script again.
+
 To pull updates and rebuild the container later:
 
 ```bash

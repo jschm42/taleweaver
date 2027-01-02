@@ -32,32 +32,72 @@ else
     fi
 fi
 
-# 2. Dependency Management (Poetry)
+# 2. Dependency Management (Python 3.13 + Poetry, both set up here when missing)
+if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "cygwin" ]]; then
+    VENV_BIN="./venv/Scripts"
+else
+    VENV_BIN="./venv/bin"
+fi
+
+# Prints the path of a usable Python 3.13. ensurepip is checked too: Debian and Ubuntu ship
+# Python without it unless python3-venv is installed, and then no venv can be created.
+find_python313() {
+    local candidate
+    for candidate in python3.13 python3 python "py -3.13"; do
+        # shellcheck disable=SC2086 # "py -3.13" is a command with an argument
+        $candidate -c 'import ensurepip, sys; assert sys.version_info[:2] == (3, 13); print(sys.executable)' 2> /dev/null && return 0
+    done
+    return 1
+}
+
+# Downloads Python 3.13 for the current user with uv; no administrator rights, PATH unchanged.
+# Messages go to stderr because the caller reads the path from stdout.
+install_python313() {
+    local uv installer
+    uv=$(command -v uv || true)
+    if [ -z "$uv" ]; then
+        echo "[*] Downloading uv (Python installer) to .tools/..." >&2
+        installer=$(mktemp)
+        curl -fsSL https://github.com/astral-sh/uv/releases/latest/download/uv-installer.sh -o "$installer" || return 1
+        UV_INSTALL_DIR="$PWD/.tools" UV_NO_MODIFY_PATH=1 sh "$installer" >&2 || return 1
+        rm -f "$installer"
+        uv="$PWD/.tools/uv"
+    fi
+    "$uv" python install 3.13 >&2 && "$uv" python find --no-project 3.13
+}
+
+require_python313() {
+    PYTHON313=$(find_python313) && return 0
+    echo "[*] No usable Python 3.13 found. Installing it for your user account..."
+    if ! PYTHON313=$(install_python313); then
+        echo "[!] Error: Python 3.13 could not be installed automatically. Install it from https://www.python.org/downloads/ and run this script again."
+        exit 1
+    fi
+    echo "[+] Python 3.13 is ready: $PYTHON313"
+}
+
 echo "[*] Setting up Python dependencies with Poetry..."
 if command -v poetry &> /dev/null; then
     echo "[+] Using system Poetry..."
-    poetry install
-    RUN_CMD="poetry run"
-    PYTHON_CMD="poetry run python"
+    POETRY="poetry"
 else
-    echo "[*] Poetry not found in PATH. Checking virtual environment (venv)..."
-    if [ ! -d "venv" ]; then
-        echo "[*] Creating virtual environment (venv)..."
-        python3 -m venv venv
-    fi
-    if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "cygwin" ]]; then
-        ./venv/Scripts/pip install --upgrade pip "poetry>=2.0.0"
-        ./venv/Scripts/poetry install
-        RUN_CMD="./venv/Scripts/poetry run"
-        PYTHON_CMD="./venv/Scripts/poetry run python"
-    else
-        ./venv/bin/pip install --upgrade pip "poetry>=2.0.0"
-        ./venv/bin/poetry install
-        RUN_CMD="./venv/bin/poetry run"
-        PYTHON_CMD="./venv/bin/poetry run python"
+    POETRY="$VENV_BIN/poetry"
+    if [ ! -x "$POETRY" ] && [ ! -x "$POETRY.exe" ]; then
+        echo "[*] Poetry not found. Installing it into the project's virtual environment (venv)..."
+        require_python313
+        "$PYTHON313" -m venv venv
+        "$VENV_BIN/python" -m pip install --upgrade pip "poetry>=2.0.0"
     fi
 fi
 
+# Poetry needs Python 3.13 for the project; point it there when its own choice does not fit
+if ! "$POETRY" run python -c 'import sys; assert sys.version_info[:2] == (3, 13)' &> /dev/null; then
+    [ -n "${PYTHON313:-}" ] || require_python313
+    "$POETRY" env use "$PYTHON313"
+fi
+"$POETRY" install
+RUN_CMD="$POETRY run"
+PYTHON_CMD="$POETRY run python"
 
 # 3. Data Directory
 mkdir -p data
