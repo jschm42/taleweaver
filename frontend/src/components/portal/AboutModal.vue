@@ -41,6 +41,9 @@ const aiContentItems = [
   },
 ]
 
+// The file is written by the build (vite-plugins/thirdPartyLicenses.ts); the dev server has none.
+const hasLicenseFile = import.meta.env.PROD
+
 const credits = [
   {
     title: 'AI & language models',
@@ -52,11 +55,11 @@ const credits = [
   },
   {
     title: 'Voice & speech',
-    items: ['Google Gemini TTS', 'ElevenLabs', 'Piper TTS', 'faster-whisper (STT)'],
+    items: ['Google Gemini TTS', 'ElevenLabs', 'Piper TTS', 'whisper.cpp (STT)'],
   },
   {
     title: 'Frameworks & mapping',
-    items: ['FastAPI', 'SQLAlchemy', 'Vue 3', 'Vite', 'Tailwind CSS', 'Rough.js', 'Dagre'],
+    items: ['FastAPI', 'SQLAlchemy', 'Vue 3', 'Vite', 'Tailwind CSS', 'Dagre'],
   },
   {
     title: 'Icons & avatars',
@@ -182,6 +185,16 @@ const credits = [
                   Pre-installed sample adventures are released under Creative Commons
                   Attribution-NonCommercial 4.0 International. You may use, modify, and share them
                   non-commercially with attribution. User-created adventures are not subject to this license.
+                </p>
+                <p v-if="hasLicenseFile">
+                  <strong class="font-semibold text-white">Third-party software:</strong>
+                  TaleWeaver includes open-source packages and fonts.
+                  <a
+                    href="/third-party-licenses.txt"
+                    target="_blank"
+                    rel="noopener"
+                    class="text-aether-primary underline underline-offset-2 hover:text-white"
+                  >View their licenses</a>
                 </p>
               </div>
             </section>

@@ -145,7 +145,7 @@ See [Create adventures with AI agents](docs/ai-agents.md). Finished adventures a
 | Set up | [Docker](docs/docker.md) · [Models and providers](docs/model-selection.md) · [Token costs](docs/token-cost-guide.md) · [User registration](docs/user-registration.md) |
 | Local AI | [Text models](docs/custom-openai-compatible.md) · [Images](docs/local_stable_diffusion.md) · [Speech](docs/openai-compatible-tts.md) |
 | Create | [Blueprint manual](docs/world-builder-blueprint-manual.md) · [Scripting](docs/scripting_engine.md) · [AI agents](docs/ai-agents.md) · [MCP server](docs/mcp-server.md) |
-| Develop | [Development setup](docs/development.md) · [Testing](docs/testing.md) · [Specifications](docs/specs) |
+| Develop | [Development setup](docs/development.md) · [Testing](docs/testing.md) · [Third-party licenses](docs/licenses.md) · [Specifications](docs/specs) |
 
 How to play is explained in the app itself: sidebar → **Player Guide**.
 
@@ -162,5 +162,6 @@ Bug reports, ideas, documentation fixes, code and adventures are welcome. [CONTR
 
 - **Repository License:** All original source code, documentation, and human-authored assets in this repository are licensed under the MIT License, except for adventure content. See the [`LICENSE`](LICENSE) file for the full legal text.
 - **Adventure Content:** Adventures and their content are licensed under [CC-BY-NC 4.0](LICENSE-CC-BY-NC-4.0).
+- **Third-Party Software:** Packaged versions contain the license texts of all included packages and fonts, see [Third-party licenses](docs/licenses.md).
 - **AI Transparency:** Players are told before their first game that the Game Master is an AI. The sign-in page says that its background images are AI-generated, and the portal footer explains which content AI creates.
 - **AI-Generated Assets:** Some image assets included in this repository were generated using third-party AI models, including Black Forest Labs' FLUX 2/3, OpenAI's GPT Image 2.5 Sunburst (`openai/gpt-image-2.5-sunburst`), and Google's Nano Banana 3 (accessed via API / OpenRouter). Under the respective providers' API terms, these outputs are generally permitted for open-source and commercial use, though purely AI-generated imagery may not be eligible for copyright protection in many jurisdictions. These assets remain subject to each provider's acceptable use policies and terms of service. Embedded provenance metadata or watermarks (such as SynthID or C2PA credentials) should not be intentionally stripped or altered to obscure their origin.

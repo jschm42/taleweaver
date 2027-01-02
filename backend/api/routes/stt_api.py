@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
 from backend.core.global_settings import read_server_settings
+from backend.engine.audio.speech_recognition import load_speech_recognizer
 from backend.models.user import User
 
 router = APIRouter(prefix="/stt", tags=["STT"])
@@ -25,8 +26,6 @@ _state_lock = threading.Lock()
 
 
 def get_whisper_model(model_name: str, is_background_loader: bool = False):
-    from faster_whisper import WhisperModel
-
     # Check if already loaded
     with _state_lock:
         if model_name in _whisper_models:
@@ -45,14 +44,14 @@ def get_whisper_model(model_name: str, is_background_loader: bool = False):
 
     if is_loader:
         try:
-            logger.info("Loading faster-whisper model: %s", model_name)
-            model = WhisperModel(model_name, device="cpu", compute_type="int8")
+            logger.info("Loading Whisper model: %s", model_name)
+            model = load_speech_recognizer(model_name)
             with _state_lock:
                 _whisper_models[model_name] = model
                 _whisper_model_states[model_name] = "loaded"
             return model
         except Exception as e:
-            logger.exception("Failed to load faster-whisper model: %s", model_name)
+            logger.exception("Failed to load Whisper model: %s", model_name)
             with _state_lock:
                 _whisper_model_states[model_name] = "error"
             raise e
@@ -161,24 +160,9 @@ def decode_wav_to_numpy(wav_bytes: bytes) -> np.ndarray:
 
 
 def transcribe_sync(model_name: str, audio_data: np.ndarray) -> str:
-    """Runs the full transcription; meant to be called in a worker thread.
-
-    faster-whisper returns a lazy segment generator, so the decoding happens while the
-    segments are joined. That must stay inside the worker thread to keep the event loop free.
-    """
-    model = get_whisper_model(model_name)
-    # The VAD filter strips the silence at the start of a push-to-talk recording (the mic
-    # is still warming up on the first use). Without it, language detection runs on
-    # near-silence and the speech gets transcribed as a wrong language.
-    segments, info = model.transcribe(audio_data, vad_filter=True)
-    text = "".join(segment.text for segment in segments).strip()
-    logger.info(
-        "Whisper transcription (%s, language=%s p=%.2f): %s",
-        model_name,
-        getattr(info, "language", "?"),
-        getattr(info, "language_probability", 0.0),
-        text,
-    )
+    """Load the model if needed and transcribe; meant to be called in a worker thread."""
+    text = get_whisper_model(model_name).transcribe(audio_data)
+    logger.info("Whisper transcription (%s): %d characters", model_name, len(text))
     return text
 
 
@@ -188,7 +172,7 @@ async def transcribe_audio(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Transcribes an uploaded WAV file using a local faster-whisper model."""
+    """Transcribes an uploaded WAV file using the local Whisper model."""
     from backend.api.routes.config_api import _normalize_game_settings
 
     server = await read_server_settings(db)

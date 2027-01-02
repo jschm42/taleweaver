@@ -33,7 +33,7 @@ const WHISPER_MODELS = [
 
     <UiCard title="Recognition">
       <template #actions>
-        <UiBadge tone="accent">faster-whisper (local)</UiBadge>
+        <UiBadge tone="accent">whisper.cpp (local)</UiBadge>
       </template>
       <div class="space-y-5">
         <p class="wb-body text-wb-muted">Voice input runs on this server with Whisper; no other provider is supported yet.</p>

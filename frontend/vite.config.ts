@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 import { libraryCoverCsp } from './vite-plugins/libraryCoverCsp.ts'
+import { thirdPartyLicenses } from './vite-plugins/thirdPartyLicenses.ts'
 
 export default defineConfig(({ mode }) => {
   const frontendEnv = loadEnv(mode, fileURLToPath(new URL('./', import.meta.url)), '')
@@ -18,7 +19,11 @@ export default defineConfig(({ mode }) => {
   const cspHeader = "default-src 'self'; script-src 'self' 'unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; font-src 'self' data: https://cdnjs.cloudflare.com; connect-src 'self' ws: wss: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; media-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
   return {
-    plugins: [vue(), libraryCoverCsp(backendPort)],
+    plugins: [
+      vue(),
+      libraryCoverCsp(backendPort),
+      thirdPartyLicenses(fileURLToPath(new URL('./', import.meta.url))),
+    ],
     define: {
       'import.meta.env.VITE_REDUCED_EFFECTS': JSON.stringify(reducedEffects),
     },
@@ -29,7 +34,7 @@ export default defineConfig(({ mode }) => {
             if (id.includes('node_modules/vue/') || id.includes('node_modules/vue-router/')) {
               return 'vendor-vue'
             }
-            if (id.includes('node_modules/dagre/') || id.includes('node_modules/roughjs/')) {
+            if (id.includes('node_modules/dagre/')) {
               return 'vendor-graph'
             }
             if (id.includes('node_modules/dompurify/')) {

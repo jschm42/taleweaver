@@ -19,7 +19,6 @@
     "test:comfyui": "node --test tests/comfyUISettings.test.mjs"
   },
   "dependencies": {
-    "@fontsource/acme": "^5.2.7",
     "@fontsource/bangers": "^5.3.0",
     "@fontsource/caveat": "^5.2.8",
     "@fontsource/comic-neue": "^5.3.0",
@@ -28,23 +27,19 @@
     "@fontsource/im-fell-english": "^5.3.0",
     "@fontsource/im-fell-english-sc": "^5.3.0",
     "@fontsource/inter": "^5.3.0",
-    "@fontsource/newsreader": "^5.2.10",
-    "@fontsource/press-start-2p": "^5.2.7",
     "@fontsource/share-tech-mono": "^5.3.0",
     "@fontsource/special-elite": "^5.3.0",
-    "@types/dagre": "^0.7.54",
     "dagre": "^0.8.5",
     "dompurify": "^3.5.0",
     "lucide-vue-next": "^1.0.0",
     "pixi.js": "^8.22.0",
-    "roughjs": "^4.6.6",
-    "rpg-awesome": "^0.2.0",
     "vue": "^3.5.43",
     "vue-router": "^4.3.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@tsconfig/node20": "^20.1.4",
+    "@types/dagre": "^0.7.54",
     "@types/node": "^20.12.5",
     "@vitejs/plugin-vue": "^6.0.7",
     "@vue/eslint-config-prettier": "^10.2.0",

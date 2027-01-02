@@ -419,7 +419,7 @@ class MapEngine:
     @staticmethod
     def to_dict(world_map) -> dict:
         """
-        Serializes the WorldMap into a raw dictionary for frontend rendering (e.g. Rough.js).
+        Serializes the WorldMap into a raw dictionary for frontend rendering.
         """
         if not world_map:
             return {"nodes": {}, "edges": [], "current_scene_id": None}
