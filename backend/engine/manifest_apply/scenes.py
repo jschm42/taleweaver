@@ -23,23 +23,13 @@ from backend.engine.rules.scene_image_variants import map_variants
 from backend.engine.rules.spawners import normalize_spawners
 from backend.engine.rules.travel_time import normalize_travel_label, normalize_travel_ticks
 from backend.engine.world.dynamic_scene_schemas import normalize_dynamic_zone
+from backend.engine.world.exit_fields import exit_scripts_from_dict
 from backend.engine.world.scene_fields import SCENE_SCRIPT_FIELDS
 from backend.engine.world.sections import scene_section_id, section_id_or_none
 from backend.models.world_entity import WorldExit, WorldScene
 
 MAX_DECORATIVE_OBJECTS = 7
 MAX_DECORATIVE_LENGTH = 100
-_EXIT_SCRIPT_FIELDS = (
-    "unlock_expression",
-    "on_open_exit_script",
-    "on_open_exit_text",
-    "on_exit_used_script",
-    "on_exit_used_text",
-    "on_unlock_success_script",
-    "on_unlock_success_text",
-    "on_unlock_failure_script",
-    "on_unlock_failure_text",
-)
 
 
 def clean_decorative_objects(decorative: Any) -> list[str]:
@@ -203,6 +193,6 @@ def persist_exits(db: AsyncSession, template_id: str, exits: list[dict[str, Any]
                 item_to_unlock=item_to_unlock,
                 rule_to_unlock=rule_to_unlock,
                 dynamic_zone=normalize_dynamic_zone(exit_def.get("dynamic_zone")),
-                **{field: exit_def.get(field) or None for field in _EXIT_SCRIPT_FIELDS},
+                **exit_scripts_from_dict(exit_def),
             )
         )
