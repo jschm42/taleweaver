@@ -32,6 +32,7 @@ from backend.engine.interaction.location_context import normalize_npc_type
 from backend.engine.media.media_engine import MediaEngine
 from backend.engine.rules.action_guards import action_guards_of
 from backend.engine.rules.item_resources import item_resource_of
+from backend.engine.rules.item_stacks import STACK_HOOK_FIELDS, item_stack_of
 from backend.engine.rules.item_tags import item_tags_of
 from backend.engine.rules.npc_memory import memory_slots
 from backend.engine.rules.npc_routines import routine_fields
@@ -92,6 +93,7 @@ _OBJECT_METADATA_FIELDS = (
     "on_consume_text",
     "on_depleted_script",
     "on_depleted_text",
+    *STACK_HOOK_FIELDS,
 )
 # NPC trigger fields live in metadata_json; the editor form reads them flat. Without them the
 # form opened empty and saving the NPC wiped its scripts.
@@ -194,6 +196,7 @@ def _object_extras(entity: WorldEntity) -> dict[str, Any]:
         "action_guards": action_guards_of(entity),
         "tags": item_tags_of(entity),
         "resource": item_resource_of(entity),
+        "stack": item_stack_of(entity),
         "time_skip": time_skip_of(entity),
         "min_items": metadata_json.get("min_items"),
         "max_items": metadata_json.get("max_items"),

@@ -12,6 +12,7 @@ from backend.engine.interaction.map_engine import MapEngine
 from backend.engine.party.party_view import mark_active_companion, mark_recruitable_npcs
 from backend.engine.rules.container_contents import contained_item_ids
 from backend.engine.rules.game_clock import get_elapsed_ticks
+from backend.engine.rules.item_stacks import stack_view
 from backend.engine.rules.quest_items import mark_scene_quest_items
 from backend.engine.rules.resting import mark_time_skips
 from backend.engine.rules.status_effect_presenter import enrich_status_effects_for_ui
@@ -65,6 +66,9 @@ def _client_entity(*args: Any) -> dict[str, Any]:
     """The merged entity without the author's dice checks: they hold secrets."""
     entity = _merge_session_entity(*args)
     metadata = entity.get("metadata_json")
+    stack = stack_view(entity, {str(entity.get("id")): entity})
+    if stack is not None:
+        entity["stack"] = stack
     if isinstance(metadata, dict):
         hidden = (CHECKS_FIELD, RED_LINES_FIELD)
         entity["metadata_json"] = {k: v for k, v in metadata.items() if k not in hidden}
@@ -488,8 +492,7 @@ class AdventureLogic:
                 item_id = str(item.get("id") or "").strip()
                 resolved = entity_lookup.get(item_id) if item_id else None
                 if resolved:
-                    if "locked" in resolved:
-                        item["locked"] = resolved["locked"]
+                    item.update({k: resolved[k] for k in ("stack", "locked") if k in resolved})
                     if isinstance(resolved.get("metadata_json"), dict):
                         item["metadata_json"] = dict(resolved["metadata_json"])
                 item["image_url"] = AdventureLogic.resolve_existing_data_asset_url(

@@ -45,6 +45,8 @@ from backend.engine.cutscenes.queue import (
     queue_chapter_cutscene,
     queue_cutscene,
 )
+from backend.engine.interaction.item_stack_placement import place_item_stacks, start_stack_ledger
+from backend.engine.interaction.item_stack_world import settle_item_stacks
 from backend.engine.interaction.script_item_apply import add_clone_states, insert_clone_rows
 from backend.engine.party.party_ops import apply_party_ops
 from backend.engine.party.party_start import seed_starting_party, sync_starting_party_rows
@@ -557,6 +559,9 @@ async def start_session(
     )
     await db.flush()
     await insert_clone_rows(db, session_id, init_clones, entity_states)
-    await sync_starting_party_rows(db, session_id, entity_states)
+    await place_item_stacks(db, state, template_entities, {str(s.id) for s in start_scenes})
+    await settle_item_stacks(db, state, avatar)
+    await start_stack_ledger(db, state, avatar)
+    await sync_starting_party_rows(db, session_id, state.entity_states)
     await db.commit()
     return {"game_id": session_id, "template_id": template_id, "avatar_id": avatar.id}

@@ -87,6 +87,12 @@ async def run_guardrail_chain(
                 await manager._save_chat_message("system", msg)
                 yield sse_system(msg)
 
+    # Last, once it is settled which item changes stay (crafting adds its ingredients).
+    for message in await manager.guardrails._enforce_stack_amounts(game_event):
+        rule_violations.append(message)
+        await manager._save_chat_message("system", message)
+        yield sse_system(message)
+
     await manager.store_held_messages()
     await manager._enforce_quest_and_award_guardrails(game_event)
     rule_violations.extend(

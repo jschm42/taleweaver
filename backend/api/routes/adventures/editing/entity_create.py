@@ -24,6 +24,7 @@ from backend.engine.rules.action_guards import (
 )
 from backend.engine.rules.crafting_recipes import KEPT_FIELD, RESULT_FIELD, normalize_ids
 from backend.engine.rules.item_resources import ITEM_RESOURCE_KEY, store_item_resource
+from backend.engine.rules.item_stacks import ITEM_STACK_KEY, STACK_HOOK_FIELDS, store_item_stack
 from backend.engine.rules.item_tags import ITEM_TAGS_KEY, store_item_tags
 from backend.engine.rules.resting import TIME_SKIP_KEY, store_time_skip
 from backend.engine.rules.status_effects import (
@@ -113,6 +114,20 @@ def _apply_item_resource_create(
     _apply_consumable_text_field(metadata_json, "on_depleted_text", payload.on_depleted_text)
 
 
+def _apply_item_stack_create(
+    metadata_json: dict[str, object], payload: EntityCreateRequest, item_type: str | None
+) -> None:
+    for field in STACK_HOOK_FIELDS:
+        _apply_consumable_text_field(
+            metadata_json,
+            field,
+            getattr(payload, field),
+            validate_script=field.endswith("_script"),
+        )
+    raw = payload.stack if payload.stack is not None else metadata_json.get(ITEM_STACK_KEY)
+    store_item_stack(metadata_json, raw, item_type)
+
+
 def _apply_consumable_create_metadata(
     metadata_json: dict[str, object], payload: EntityCreateRequest
 ) -> None:
@@ -189,6 +204,7 @@ async def create_template_entity(
         if raw_tags is not None:
             store_item_tags(metadata_json, raw_tags)
         _apply_item_resource_create(metadata_json, payload, item_type)
+        _apply_item_stack_create(metadata_json, payload, item_type)
         store_time_skip(
             metadata_json, payload.time_skip or metadata_json.get(TIME_SKIP_KEY), item_type
         )

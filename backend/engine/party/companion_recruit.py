@@ -127,10 +127,18 @@ async def recruit_companion_command(manager: Any, args: str) -> GiveOutcome:
     return await _success(manager, npc, offered_id if config.recruit_mode == RECRUIT_ITEM else "")
 
 
+def _pay(context: Any, item_id: str, npc_id: str) -> None:
+    """The wanted item, or one of a stack."""
+    if context.objects.get(item_id).is_stackable:
+        context.objects.move_quantity(item_id, 1, npc_id)
+        return
+    context.objects.mover.to_npc(item_id, npc_id)
+
+
 async def _success(manager: Any, npc: WorldEntity, item_id: str) -> GiveOutcome:
     context = await manager._build_script_context()
     if item_id:
-        context.objects.mover.to_npc(item_id, str(npc.id))
+        _pay(context, item_id, str(npc.id))
     context.party.recruit(str(npc.id))
     events: Events = [
         ("system", str(text)) for text in await manager._apply_script_changeset(context.changeset)

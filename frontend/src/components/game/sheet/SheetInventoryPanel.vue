@@ -7,6 +7,7 @@ import type { InventoryItem } from '@/types'
 import { getItemIcon, getTypeColor, getImageUrl } from '@/utils/game_icons'
 import { isInteractable, isReadableItem, useBrokenImages } from './sheetItems'
 import { formatResourceShort, isResourceEmpty } from './itemResource'
+import { itemStackOf } from './itemStack'
 import { groupInventoryItems, type InventoryGroup } from './itemGrouping'
 
 const SLOT_COUNT = 24
@@ -37,6 +38,7 @@ function buildContextItem(group: InventoryGroup<InventoryItem>) {
     ...group.item,
     entity_type: 'ITEM',
     group_count: group.count,
+    is_stack: itemStackOf(group.item) !== null,
     group_item_ids: group.items.map((entry) => String(entry?.id || '').trim()).filter(Boolean),
   }
 }

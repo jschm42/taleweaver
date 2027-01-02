@@ -29,6 +29,11 @@ from backend.engine.scripting.item_resource_proxy import (
     ItemResourceManagerMixin,
     ItemResourceMixin,
 )
+from backend.engine.scripting.item_stack_proxy import (
+    ItemStackManagerMixin,
+    ItemStackMixin,
+    PlayerStackMixin,
+)
 from backend.engine.scripting.item_tags_proxy import ItemTagLookupMixin, ItemTagsMixin
 from backend.engine.scripting.item_transfer import inventory_entry, take_from_inventory
 from backend.engine.scripting.llm_proxy import JsonProxy, LlmAsker, LlmProxy
@@ -264,7 +269,11 @@ class ScriptChangeset:
 
 
 class PlayerProxy(
-    PlayerInventoryMixin, PlayerEquipmentMixin, PlayerProfileMixin, PlayerStatusMixin
+    PlayerInventoryMixin,
+    PlayerStackMixin,
+    PlayerEquipmentMixin,
+    PlayerProfileMixin,
+    PlayerStatusMixin,
 ):
     """Safe proxy for inspecting and mutating the player character."""
 
@@ -899,7 +908,9 @@ class NPCProxy(
             self.kill()
 
 
-class ObjectProxy(EntityProxy, ItemOpsMixin, ItemHolderMixin, ItemTagsMixin, ItemResourceMixin):
+class ObjectProxy(
+    EntityProxy, ItemOpsMixin, ItemHolderMixin, ItemTagsMixin, ItemResourceMixin, ItemStackMixin
+):
     """Safe proxy for world objects, switches, and containers."""
 
     @property
@@ -1293,7 +1304,11 @@ class NPCManagerProxy(
 
 
 class ObjectManagerProxy(
-    ItemManagerMixin, ItemTagLookupMixin, ItemResourceManagerMixin, EntityManagerProxy
+    ItemManagerMixin,
+    ItemTagLookupMixin,
+    ItemResourceManagerMixin,
+    ItemStackManagerMixin,
+    EntityManagerProxy,
 ):
     """``tw.objects`` / ``tw.items``: entity access plus clone, destroy and item transfers."""
 

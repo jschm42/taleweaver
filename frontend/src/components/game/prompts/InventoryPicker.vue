@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { Check, Minus, PackagePlus, Plus } from 'lucide-vue-next'
 import PromptItemTile from './PromptItemTile.vue'
-import { groupInventoryItems, type InventoryGroup } from '../sheet/itemGrouping'
+import { groupEntries, groupInventoryItems, groupLimit, groupReferences, type InventoryGroup } from '../sheet/itemGrouping'
 
 /**
  * Inventory tiles inside an inline prompt: identical items group into one tile with a count,
@@ -25,6 +25,8 @@ const props = withDefaults(defineProps<{
   tileVerb?: string
   /** Replace the hint with the container capacity text when maxSelect is set. */
   capacityHint?: boolean
+  /** Exactly one piece is offered (recruiting), also from a stack. */
+  singlePiece?: boolean
 }>(), {
   excludeId: '',
   maxSelect: null,
@@ -33,6 +35,7 @@ const props = withDefaults(defineProps<{
   actionLabel: 'Put In',
   tileVerb: 'Put in',
   capacityHint: true,
+  singlePiece: false,
 })
 
 const emit = defineEmits<{
@@ -58,13 +61,18 @@ const totalSelected = computed(() =>
   Object.values(selectedCounts.value).reduce((sum, count) => sum + count, 0),
 )
 
+/** Inventory entries of the selection: a stack fills one place, whatever its quantity. */
+const selectedEntries = computed(() =>
+  groups.value.reduce((sum, group) => sum + groupEntries(group, selectedCountFor(group)), 0),
+)
+
 const selectedCountFor = (group: InventoryGroup<any>): number => selectedCounts.value[group.key] ?? 0
 
 const maxForGroup = (group: InventoryGroup<any>): number => {
-  const current = selectedCountFor(group)
+  if (props.singlePiece) return 1
   if (props.maxSelect == null) return group.count
-  const remaining = Math.max(0, props.maxSelect - (totalSelected.value - current))
-  return Math.min(group.count, remaining)
+  const own = groupEntries(group, selectedCountFor(group))
+  return groupLimit(group, Math.max(0, props.maxSelect - (selectedEntries.value - own)))
 }
 
 const activeGroup = computed<InventoryGroup<any> | null>(() => {
@@ -95,12 +103,13 @@ function setGroupCount(group: InventoryGroup<any>, nextCount: number): void {
 const toggle = (group: InventoryGroup<any>) => {
   if (props.busy) return
   const current = selectedCountFor(group)
-  if (group.count === 1 || props.maxSelect === 1) {
+  const fillsTheLastPlace = props.maxSelect === 1 && groupEntries(group, group.count) > 1
+  if (group.count === 1 || props.singlePiece || fillsTheLastPlace) {
     if (current > 0) {
       setGroupCount(group, 0)
       return
     }
-    if (props.maxSelect === 1 && totalSelected.value >= 1) {
+    if (props.maxSelect === 1 && selectedEntries.value >= 1) {
       selectedCounts.value = { [group.key]: 1 }
       return
     }
@@ -117,17 +126,9 @@ const toggle = (group: InventoryGroup<any>) => {
   }
 }
 
-const selectedIds = computed<string[]>(() => {
-  const ids: string[] = []
-  for (const group of groups.value) {
-    const count = selectedCountFor(group)
-    for (let i = 0; i < count && i < group.items.length; i++) {
-      const id = itemId(group.items[i])
-      if (id) ids.push(id)
-    }
-  }
-  return ids
-})
+const selectedIds = computed<string[]>(() =>
+  groups.value.flatMap((group) => groupReferences(group, selectedCountFor(group))),
+)
 
 const confirm = () => {
   if (props.busy || !selectedIds.value.length) return
@@ -166,7 +167,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div
-      v-if="activeGroup && props.maxSelect !== 1"
+      v-if="activeGroup && !props.singlePiece && maxForGroup(activeGroup) > 1"
       class="mt-2 flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/25 px-3 py-1.5 text-xs"
     >
       <span class="truncate font-semibold text-slate-200">
@@ -209,7 +210,7 @@ onBeforeUnmount(() => {
     </button>
     <button type="button" class="tw-prompt-action" :disabled="busy || !selectedIds.length" @click="confirm">
       <slot name="action-icon"><PackagePlus class="w-4 h-4" /></slot>
-      <span>{{ selectedIds.length ? `${actionLabel} (${selectedIds.length})` : actionLabel }}</span>
+      <span>{{ totalSelected ? `${actionLabel} (${totalSelected})` : actionLabel }}</span>
     </button>
   </div>
 </template>

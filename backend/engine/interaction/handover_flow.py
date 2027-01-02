@@ -14,11 +14,13 @@ import json
 from collections.abc import AsyncGenerator
 from typing import Any
 
+from backend.engine.interaction.item_stack_flow import split_carried
 from backend.engine.interaction.npc_give import hand_over_and_trigger
 from backend.engine.party.companion_recruit import (
     matching_recruit_item_id,
     recruit_with_item,
 )
+from backend.engine.rules.item_stacks import has_item_stack
 
 
 def handover_recipients(game_event: Any) -> set[str]:
@@ -50,20 +52,40 @@ def _carried(manager: Any, item_ids: set[str]) -> list[dict[str, Any]]:
     ]
 
 
+async def _split_amounts(manager: Any, item_ids: set[str], reported: dict[str, int]) -> set[str]:
+    """IDs to hand over: of a stack only the reported amount (default one) is split off."""
+    handed: set[str] = set()
+    for item in _carried(manager, item_ids):
+        item_id = str(item["id"])
+        if has_item_stack(item):
+            amount = reported.get(item_id.upper(), 1)
+            item_id = await split_carried(
+                manager.db, manager.state, manager.avatar, item_id, amount
+            )
+        handed.add(item_id.upper())
+    return handed
+
+
 async def apply_item_handovers(manager: Any, game_event: Any) -> AsyncGenerator[str]:
     """Hands the validated items over and streams the handover notes and trigger output."""
     handovers = list(getattr(game_event, "given_items", None) or [])
+    reported = {
+        str(entry.item_id).strip().upper(): int(entry.amount)
+        for entry in getattr(game_event, "stack_amounts", None) or []
+    }
     for npc_id, item_ids in _items_by_npc(handovers).items():
         # A receive trigger may have moved the player on: the next character must still be here.
         npc = await manager._find_scene_npc_by_hint(npc_id)
-        picked = _carried(manager, item_ids)
-        if npc is None or not picked:
+        if npc is None:
             continue
         recruit_item = matching_recruit_item_id(manager, npc, item_ids)
         if recruit_item:
             outcome = await recruit_with_item(manager, npc, recruit_item)
             for role, text in outcome.events:
                 yield _sse(role, text)
+            continue
+        picked = _carried(manager, await _split_amounts(manager, item_ids, reported))
+        if not picked:
             continue
         for role, text in await hand_over_and_trigger(manager, npc, picked):
             yield _sse(role, text)

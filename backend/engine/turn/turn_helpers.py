@@ -222,6 +222,7 @@ class TurnProgressionBuilder:
             updated_inventory_items=intent.updated_inventory_items or [],
             spawned_items=intent.spawned_items,
             given_items=intent.given_items,
+            stack_amounts=getattr(intent, "stack_amounts", None),
             completed_quest_ids=intent.completed_quest_ids,
             earned_award_keys=intent.earned_award_keys,
             remember_notes=intent.remember_notes,

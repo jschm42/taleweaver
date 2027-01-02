@@ -16,8 +16,11 @@ from typing import TYPE_CHECKING, Any
 
 from fastapi.encoders import jsonable_encoder
 
+from backend.engine.interaction.item_stack_flow import settle_and_notify
+from backend.engine.rules.rule_engine import GameOverError
 from backend.engine.sessions.adventure_logic import AdventureLogic
-from backend.engine.turn.combat.context import system_event
+from backend.engine.turn.respawn_flow import end_or_respawn
+from backend.engine.turn.turn_pass_flow import sse_role_message
 
 if TYPE_CHECKING:
     from backend.engine.turn.turn_manager import GameTurnManager
@@ -61,11 +64,19 @@ class PostTurnHooks:
 
     async def _collect_messages(self) -> list[str]:
         combat = self.manager.combat
-        messages = await combat.check_special_unlocks()
+        messages = [*await self._settle_stacks(), *await combat.check_special_unlocks()]
         attack_msg = await combat.check_npc_attack_triggers()
         if attack_msg:
             messages.append(attack_msg)
         return messages
+
+    async def _settle_stacks(self) -> list[str]:
+        """Whatever else changed a carried stack this turn (loot, combat, late scripts)."""
+        try:
+            return await settle_and_notify(self.manager)
+        except GameOverError as goe:
+            await end_or_respawn(self.manager, goe)
+            return []
 
     async def run_checks(self) -> list[str]:
         """Runs the hooks outside a streamed turn (e.g. after a dialog choice)."""
@@ -90,7 +101,7 @@ class PostTurnHooks:
             return
 
         for msg in messages:
-            yield system_event(msg)
+            yield sse_role_message(msg)
         yield await self._refreshed_final(data)
 
     async def _refreshed_final(self, data: dict[str, Any]) -> str:

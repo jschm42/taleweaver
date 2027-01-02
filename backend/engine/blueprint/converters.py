@@ -498,3 +498,33 @@ def item_resource(raw: str) -> dict[str, Any]:
     if normalized is None:
         raise ValueError("resource max must be at least 1")
     return normalized
+
+
+def _stack_place(raw: str) -> dict[str, Any]:
+    """``CELLAR 7`` or ``CELLAR 7 hidden``."""
+    words = raw.split()
+    hidden = len(words) > 1 and words[-1].lower() == "hidden"
+    words = words[:-1] if hidden else words
+    if not 1 <= len(words) <= 2:
+        raise ValueError(f"stack place '{raw}' must look like 'CELLAR 7' or 'CELLAR 7 hidden'")
+    quantity = integer(words[1]) if len(words) == 2 else 1
+    return {"at": ident(words[0]), "quantity": quantity, "hidden": hidden}
+
+
+def item_stack(raw: str) -> dict[str, Any]:
+    """``5 | max: 99 | at: CELLAR 7 | at: CHEST 20 hidden`` -> normalized stack dict."""
+    from backend.engine.rules.item_stacks import normalize_item_stack
+
+    head, *options = (part.strip() for part in str(raw or "").split("|"))
+    stack: dict[str, Any] = {"quantity": integer(head), "max": 0, "places": []}
+    for option in filter(None, options):
+        key, _, value = (part.strip() for part in option.partition(":"))
+        if key.lower() == "max":
+            stack["max"] = integer(value)
+        elif key.lower() == "at":
+            stack["places"].append(_stack_place(value))
+        else:
+            raise ValueError(f"unknown stack option '{option}'")
+    if stack["quantity"] < 1:
+        raise ValueError("stack quantity must be at least 1")
+    return normalize_item_stack(stack) or stack

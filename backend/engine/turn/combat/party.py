@@ -21,6 +21,7 @@ import random
 from collections.abc import AsyncGenerator
 from typing import Any
 
+from backend.engine.interaction.item_stack_world import use_one_of_stack
 from backend.engine.party.companion_config import (
     DEFAULT_DOWNED_RECOVERY,
     TACTICS,
@@ -266,7 +267,8 @@ class CombatPartyMixin:
             return None
         hp_before = int(self.avatar.hp or 0)
         self.avatar.hp = min(max_hp, hp_before + resource_delta(item, "hp"))
-        self._use_up_member_item(member, item["id"])
+        if not use_one_of_stack(self.state, item):
+            self._use_up_member_item(member, item["id"])
         self._sync_combat_player_snapshot(combat)
         healed = self.avatar.hp - hp_before
         text = f"{member['name']} uses {item['name']} on {self.avatar.name} (+{healed} HP)."

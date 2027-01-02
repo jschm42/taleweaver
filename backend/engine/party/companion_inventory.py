@@ -19,9 +19,11 @@ from backend.engine.interaction.action_guard_flow import (
     split_guarded_items,
 )
 from backend.engine.interaction.container_put import pick_items, split_item_refs
+from backend.engine.interaction.item_stack_flow import resolve_amounts
 from backend.engine.party.follow import session_npc
 from backend.engine.party.orders import companion_refusal
 from backend.engine.party.party_state import read_party
+from backend.engine.rules.item_stacks import quantity_label, split_amount
 from backend.engine.rules.quest_items import quest_item_ids, quest_item_refusal
 from backend.engine.scripting.item_transfer import ref_id
 from backend.models.world_entity import WorldEntity
@@ -93,9 +95,13 @@ async def _take_guarded(
     missing: list[str] = []
     refusals: list[str] = []
     for wanted in refs:
-        proxy = held.get(wanted.strip().upper()) or by_name.get(wanted.strip().lower())
+        name, amount = split_amount(wanted)
+        proxy = held.get(name.strip().upper()) or by_name.get(name.strip().lower())
         if proxy is None:
-            missing.append(wanted)
+            missing.append(name)
+            continue
+        if amount is not None and not 0 < amount <= proxy.quantity:
+            refusals.append(f"There are only {quantity_label(str(proxy.name), proxy.quantity)}.")
             continue
         ok, reason = await check_item_action_guard(
             manager, {"id": proxy.id, "name": proxy.name}, "pickup", context=context
@@ -103,8 +109,12 @@ async def _take_guarded(
         if not ok:
             refusals.append(reason or f"{proxy.name} cannot be taken right now.")
             continue
+        if amount is not None and amount < proxy.quantity:
+            context.objects.move_quantity(proxy.id, amount, "player", npc_id)
+            moved.append(str(proxy.name))
+            continue
         if mover.to_player(proxy.id) is None:
-            missing.append(wanted)
+            missing.append(name)
             continue
         held.pop(proxy.id.upper(), None)
         moved.append(str(proxy.name))
@@ -119,9 +129,12 @@ async def transfer_companion_items(manager: Any, direction: str, args: str) -> E
     row, refusal = await reachable_companion(manager)
     if row is None:
         return [("system", refusal or "You have no companion.")]
+    too_many: list[str] = []
+    if direction == GIVE:
+        # Splits a stack into a further pile, which the script context must know.
+        refs, too_many = await resolve_amounts(manager, refs)
     context = await manager._build_script_context()
     mover = context.objects.mover
-    refusals: list[str] = []
     if direction == GIVE:
         carried = (ref_id(entry) for entry in manager.avatar.inventory or [])
         quest_ids = await quest_item_ids(manager.db, manager.state.session_id, carried)
@@ -130,7 +143,7 @@ async def transfer_companion_items(manager: Any, direction: str, args: str) -> E
         )
     else:
         moved, missing, refusals = await _take_guarded(manager, mover, row.id, refs, context)
-    events: Events = [("system", msg) for msg in refusals]
+    events: Events = [("system", msg) for msg in [*too_many, *refusals]]
     if moved:
         notices = await manager._apply_script_changeset(context.changeset)
         events.extend(("system", str(text)) for text in notices)

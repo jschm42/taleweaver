@@ -55,6 +55,7 @@ from backend.engine.rules.action_guards import (
 from backend.engine.rules.exit_access import normalize_access
 from backend.engine.rules.fast_travel import normalize_unlock_mode
 from backend.engine.rules.item_resources import ITEM_RESOURCE_KEY, store_item_resource
+from backend.engine.rules.item_stacks import ITEM_STACK_KEY, store_item_stack
 from backend.engine.rules.item_tags import ITEM_TAGS_KEY, store_item_tags
 from backend.engine.rules.npc_memory import store_memory_slots
 from backend.engine.rules.npc_routines import ROUTINE_KEY, STAY_KEY, store_routine_fields
@@ -367,6 +368,8 @@ def _patch_object_fields(ent: WorldEntity, updates: dict[str, Any]) -> None:
         store_item_tags(metadata_json, updates[ITEM_TAGS_KEY])
     if ITEM_RESOURCE_KEY in updates:
         store_item_resource(metadata_json, updates[ITEM_RESOURCE_KEY], item_type)
+    if ITEM_STACK_KEY in updates:
+        store_item_stack(metadata_json, updates[ITEM_STACK_KEY], item_type)
     raw_time_skip = updates.get(TIME_SKIP_KEY) or metadata_json.get(TIME_SKIP_KEY)
     store_time_skip(metadata_json, raw_time_skip, item_type)
     store_authored_checks(metadata_json, {"checks": updates.get("checks")})

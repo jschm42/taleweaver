@@ -16,7 +16,12 @@ from pydantic import BaseModel, ConfigDict, create_model
 from backend.engine.rules.rule_engine import AdventureGeneratorToolIntent, ExitUpdate, GameEvent
 
 # Filled by the backend after dice rolls / tool execution; the LLM must never set them.
-_BACKEND_RESULT_FIELDS = {"skill_check_results", "attack_results", "tool_results"}
+_BACKEND_RESULT_FIELDS = {
+    "skill_check_results",
+    "attack_results",
+    "tool_results",
+    "used_stacks",
+}
 # Adventure-generator tools are only valid in generator chat mode.
 _GENERATOR_TOOL_FIELDS = {
     "request_available_image_styles",

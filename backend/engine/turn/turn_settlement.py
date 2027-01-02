@@ -15,6 +15,7 @@ from backend.engine.conversations.npc_conversation_flow import (
 )
 from backend.engine.interaction.handover_flow import apply_item_handovers, handover_recipients
 from backend.engine.interaction.interaction_targets import interacted_entity_ids
+from backend.engine.interaction.item_stack_flow import settle_and_notify
 from backend.engine.rules.rule_engine import GameOverError
 from backend.engine.turn.attitude_flow import settle_reactions
 from backend.engine.turn.authored_check_flow import run_check_scripts
@@ -107,6 +108,20 @@ async def _advance_progress(
         await spread_session_gossip(manager)
 
 
+async def _settle_items(manager: Any, game_event: Any) -> AsyncGenerator[str]:
+    # Item handovers Pass 1 reported (given_items): move the items, fire receive triggers.
+    # Before the interaction triggers: the handover is the interaction with the recipient,
+    # so its receive trigger (e.g. a choice dialog) is not pre-empted by on_interact.
+    try:
+        async for handover_event in apply_item_handovers(manager, game_event):
+            yield handover_event
+        # Picked up, used and handed over stacks: one pile each, then their triggers.
+        for message in await settle_and_notify(manager):
+            yield sse_role_message(message)
+    except GameOverError as goe:
+        await end_or_respawn(manager, goe, game_event)
+
+
 async def settle_logic_pass(
     manager: Any,
     script_runner: Any,
@@ -121,14 +136,8 @@ async def settle_logic_pass(
     # The author's reaction to a check of this message, before anything reads its outcome.
     for message in await run_check_scripts(manager, game_event):
         yield message
-    # Item handovers Pass 1 reported (given_items): move the items, fire receive triggers.
-    # Before the interaction triggers: the handover is the interaction with the recipient,
-    # so its receive trigger (e.g. a choice dialog) is not pre-empted by on_interact.
-    try:
-        async for handover_event in apply_item_handovers(manager, game_event):
-            yield handover_event
-    except GameOverError as goe:
-        await end_or_respawn(manager, goe, game_event)
+    async for message in _settle_items(manager, game_event):
+        yield message
 
     interacted_ids: list[str] = []
     async for event in _run_interactions(

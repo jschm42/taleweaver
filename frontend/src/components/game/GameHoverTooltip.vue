@@ -4,6 +4,7 @@ import StatBar from '@/components/game/StatBar.vue'
 import NpcHoverPoster from '@/components/game/NpcHoverPoster.vue'
 import { getImageUrl, getItemIcon, hasRenderableImagePath } from '@/utils/game_icons'
 import { hasNonZero } from '@/services/hoverEntityService'
+import { formatStackFull } from '@/components/game/sheet/itemStack'
 import { formatResourceFull, isResourceEmpty } from '@/components/game/sheet/itemResource'
 import { formatEntityRefs } from '@/utils/entityRefs'
 import { DoorClosed, DoorClosedLocked } from 'lucide-vue-next'
@@ -57,13 +58,14 @@ const hasWeaponDetails = computed(() => {
 })
 
 const resourceLabel = computed(() => formatResourceFull(props.hoveredEntity))
+const stackLabel = computed(() => formatStackFull(props.hoveredEntity))
 const resourceEmpty = computed(() => isResourceEmpty(props.hoveredEntity))
 
 const hasObjectDetails = computed(() => {
   const entity = props.hoveredEntity
   if (!entity) return false
   if (entity.slot) return true
-  if (resourceLabel.value) return true
+  if (resourceLabel.value || stackLabel.value) return true
   if (hasWeaponDetails.value) return true
 
   if (props.isConsumableHover) {
@@ -249,6 +251,17 @@ const isEntityLocked = computed(() => !!props.hoveredEntity?.is_locked)
                 <div v-if="props.hoveredEntity.slot" class="col-span-2 text-slate-400 text-xxs font-bold uppercase tracking-wider flex items-center gap-1.5 pb-1 border-b border-slate-800/60 mb-0.5">
                   <i class="ra ra-vest text-amber-400/80"></i>
                   Equipped: <span class="text-amber-200">{{ props.hoveredEntity.slot.replace('_', ' ') }}</span>
+                </div>
+
+                <div
+                  v-if="stackLabel"
+                  class="col-span-2 flex items-center justify-between px-2 py-1 rounded border bg-slate-800/60 border-white/15 text-slate-200"
+                >
+                  <span class="flex items-center gap-1.5">
+                    <i class="ra ra-gem-pendant text-[11px]"></i>
+                    Quantity
+                  </span>
+                  <span class="font-mono text-xs">{{ stackLabel }}</span>
                 </div>
 
                 <div

@@ -52,6 +52,12 @@ of the allowlist below.
   (bed, campfire, hourglass) offers; `-2h` or `back to 20:00` turns only the clock back. The
   rules for resting (on/off, /rest allowed, recovery, status effects) are on the Resting page;
   `on_rest` scripts run after every rest.
+- `"stack": {"quantity": 5, "max": 99, "places": [{"at": "CELLAR", "quantity": 7, "hidden": false}]}`
+  makes coins, arrows or potions one item with a quantity: `quantity` lies where the item itself
+  is, `places` are further scenes, containers or NPCs that hold some, `max` is the carry limit
+  (0 = none). Hooks `on_stack_added_script` / `on_stack_added_text`, `on_stack_removed_script` /
+  `on_stack_removed_text`, `on_stack_empty_script` / `on_stack_empty_text` (`quantity`, `amount`
+  in scope). Not for weapons, wearables, containers, switches, recipes.
 - NPC hooks: on_defeat (the NPC is defeated), on_protagonist_enters_scene (the protagonist
   enters the NPC's scene), on_interact (the protagonist talks to or interacts with it),
   on_receive_item (the protagonist gives it items; `received_item_ids` is in scope),

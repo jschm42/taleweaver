@@ -5,6 +5,7 @@
 import { ref, computed } from 'vue'
 import { Hand, Lock } from 'lucide-vue-next'
 import { getItemIcon, getTypeColor, getImageUrl, getOriginalImageUrl } from '@/utils/game_icons'
+import { stackBadge } from '@/components/game/sheet/itemStack'
 import { isContainerEntity, isItemTakeLocked } from '@/services/gameCommandService'
 
 const props = defineProps<{
@@ -109,7 +110,7 @@ async function takeAll() {
         :class="[props.compact ? 'gap-1 p-1.5 pt-2' : 'gap-2 p-3 pt-4', item.quest_item ? 'tw-quest-item' : '']"
         role="button"
         tabindex="0"
-        :aria-label="`Examine ${item.name}`"
+        :aria-label="`Examine ${item.name} ${stackBadge(item)}`.trim()"
         @click="emit('itemClick', item)"
         @keydown.enter="emit('itemClick', item)"
         @mouseenter="emit('itemHover', item, $event)"
@@ -153,7 +154,8 @@ async function takeAll() {
             @load="onImageLoad(item.image_url)"
             @error="onImageError(item.image_url)"
           />
-          <i v-else :class="['ra', props.compact ? 'text-3xl' : 'text-4xl sm:text-5xl', getItemIcon(item.item_type), getTypeColor(item.item_type)]"></i>
+          <span v-if="stackBadge(item)" class="tw-stack-badge absolute bottom-1 right-1 z-10">{{ stackBadge(item) }}</span>
+          <i v-if="!hasImage(item)" :class="['ra', props.compact ? 'text-3xl' : 'text-4xl sm:text-5xl', getItemIcon(item.item_type), getTypeColor(item.item_type)]"></i>
         </div>
 
         <span v-if="item.quest_item" class="tw-quest-tag absolute top-1 left-1 z-10">Quest</span>

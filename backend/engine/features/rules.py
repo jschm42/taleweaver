@@ -99,6 +99,7 @@ def disabled_feature_ids(adventure: Any, content_flags: dict[str, bool]) -> froz
 _PASS1_FRAGMENTS: tuple[tuple[str, str], ...] = (
     ("checks", prompts.GM_MECHANICS_CHECK_RULE),
     ("clock", prompts.GM_MECHANICS_TIME_RULE),
+    ("item_stacks", prompts.GM_MECHANICS_ITEM_STACK_RULE),
     ("npc_memory", prompts.GM_MECHANICS_NPC_MEMORY_SENTENCE),
 )
 

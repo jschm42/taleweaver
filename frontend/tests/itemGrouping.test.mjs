@@ -34,10 +34,10 @@ writeTemp('__temp_itemResource_for_grouping.mjs', resourceSrc)
 const groupingSrc = transpile('../src/components/game/sheet/itemGrouping.ts').replace(
   './itemResource',
   './__temp_itemResource_for_grouping.mjs',
-)
+).replace('./itemStack', '../src/components/game/sheet/itemStack.ts')
 const groupingFile = writeTemp('__temp_itemGrouping.mjs', groupingSrc)
 
-const { groupInventoryItems, itemOriginId } = await import(groupingFile.href)
+const { groupEntries, groupInventoryItems, groupLimit, groupReferences, itemOriginId } = await import(groupingFile.href)
 
 test('itemOriginId prefers cloned_from over id and normalizes case', () => {
   assert.equal(itemOriginId({ id: 'potion_2', cloned_from: 'potion' }), 'POTION')
@@ -78,4 +78,25 @@ test('groupInventoryItems groups identical clones and splits differing states/re
 
   assert.equal(groups[5].count, 1)
   assert.equal(groups[6].count, 1)
+})
+
+test('a stack is one group that counts its quantity and is named with an amount', () => {
+  const [coins, rope, twins] = groupInventoryItems([
+    { id: 'COINS', name: 'Coin', stack: { quantity: 12, max: 99, base_id: 'COINS' } },
+    { id: 'ROPE', name: 'Rope' },
+    { id: 'KEY', name: 'Key' },
+    { id: 'KEY_1', cloned_from: 'KEY', name: 'Key' },
+  ])
+  assert.equal(coins.count, 12)
+  assert.deepEqual(groupReferences(coins, 5), ['COINS*5'])
+  assert.deepEqual(groupReferences(coins, 0), [])
+  assert.deepEqual(groupReferences(rope, 1), ['ROPE'])
+  assert.deepEqual(groupReferences(twins, 2), ['KEY', 'KEY_1'])
+
+  // In a container a stack takes up one place, copies take up one each.
+  assert.equal(groupEntries(coins, 7), 1)
+  assert.equal(groupEntries(twins, 2), 2)
+  assert.equal(groupLimit(coins, 1), 12)
+  assert.equal(groupLimit(coins, 0), 0)
+  assert.equal(groupLimit(twins, 1), 1)
 })

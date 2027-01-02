@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from backend.engine.rules.item_stacks import QUANTITY_KEY, has_item_stack, with_live_quantity
 from backend.engine.sessions.active_sequence import active_sequence
 from backend.models.world_entity import WorldEntity, WorldExit
 
@@ -21,6 +22,7 @@ ENTITY_OVERRIDE_ATTRIBUTES: dict[str, str] = {
     "switch_state": "current_switch_state",
     # Transient (non-mapped) attribute read by the location prompt context.
     "locked": "session_locked_override",
+    QUANTITY_KEY: "session_quantity",
     "notes": "notes",
     "moveable": "moveable",
     "allowed_scenes": "allowed_scenes",
@@ -60,6 +62,9 @@ def apply_entity_overrides(entities: list[WorldEntity], overrides: dict[str, Any
         if str(ent.item_type or "").upper() == "CONSTRUCTABLE":
             ent.is_hidden = True
         ent.is_defeated = bool(override.get("is_defeated", False))
+    for ent in entities:
+        if any(has_item_stack(entry) for entry in ent.inventory or []):
+            ent.inventory = [with_live_quantity(entry, overrides) for entry in ent.inventory]
 
 
 def orient_exits(db_exits: list[WorldExit], current_scene_id: str) -> list[WorldExit]:

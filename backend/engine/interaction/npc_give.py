@@ -29,6 +29,12 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from backend.engine.interaction.action_guard_flow import split_guarded_items
 from backend.engine.interaction.container_put import pick_items, split_item_refs
+from backend.engine.interaction.item_stack_flow import (
+    entry_label,
+    resolve_amounts,
+    trigger_item,
+)
+from backend.engine.rules.item_stacks import split_amount
 from backend.engine.rules.quest_items import quest_item_refusal, split_quest_items
 from backend.engine.scripting.dialog import pending_dialog
 from backend.engine.scripting.item_ops import INVENTORY_SCENE_ID
@@ -96,7 +102,9 @@ async def typed_give_command(manager: Any, user_msg: str) -> Optional[str]:
     npc = await manager._find_scene_npc_by_hint(npc_hint)
     if npc is None:
         return None
-    picked, _missing = pick_items(list(manager.avatar.inventory or []), refs, str(npc.id))
+    carried = list(manager.avatar.inventory or [])
+    names = [*refs, *(split_amount(ref)[0] for ref in refs)]
+    picked, _missing = pick_items(carried, names, str(npc.id))
     if not picked:
         return None
     return f"/give_items {npc.id} | {', '.join(refs)}"
@@ -134,7 +142,7 @@ async def give_items_to_npc(manager: Any, args: str) -> GiveOutcome:
     if missing:
         notes.append(f"You don't carry {', '.join(missing)}.")
     events = await hand_over_and_trigger(manager, npc, picked, notes)
-    names = ", ".join(_item_label(e) for e in picked)
+    names = ", ".join(entry_label(e, manager.state.entity_states) for e in picked)
     reaction = None if pending_dialog(manager.state.entity_states) else _reaction_prompt(npc, names)
     return GiveOutcome(events, reaction)
 
@@ -158,9 +166,9 @@ async def _giftable_items(
     manager: Any, refs: list[str], npc_id: str
 ) -> tuple[list[Any], list[str], str]:
     """(carried items to hand over, refs not carried, refusal line for kept/guarded items)."""
+    refs, refusals = await resolve_amounts(manager, refs)
     picked, missing = pick_items(list(manager.avatar.inventory or []), refs, npc_id)
     picked, kept = await split_quest_items(manager.db, manager.state.session_id, picked)
-    refusals: list[str] = []
     if kept:
         refusals.append(quest_item_refusal([_item_label(e) for e in kept]))
     picked, guard_refusals = await split_guarded_items(manager, picked, "transfer")
@@ -177,7 +185,7 @@ async def hand_over_and_trigger(
     (e.g. items the player does not carry), then the trigger's output.
     """
     await _hand_over(manager, npc, picked)
-    names = ", ".join(_item_label(e) for e in picked)
+    names = ", ".join(entry_label(e, manager.state.entity_states) for e in picked)
     events = [await _say(manager, "system", f"You give {names} to {npc.name}.")]
     for note in notes or []:
         events.append(await _say(manager, "system", note))
@@ -241,7 +249,7 @@ async def _run_receive_trigger(
     events: list[tuple[str, str]] = []
     code = str(meta.get("on_receive_item_script") or "").strip()
     if code:
-        received = [dict(e) if isinstance(e, dict) else {"id": e, "name": e} for e in picked]
+        received = [trigger_item(e, manager.state.entity_states) for e in picked]
         scope = {
             "received_items": received,
             "received_item_ids": [str(e.get("id")) for e in received],

@@ -64,7 +64,7 @@ def add_clone_states(states: dict[str, Any], clones: list[dict[str, Any]]) -> No
         }
 
 
-def _clone_row(source: WorldEntity, clone: dict[str, Any]) -> WorldEntity:
+def clone_row(source: WorldEntity, clone: dict[str, Any]) -> WorldEntity:
     columns = {
         c.name: getattr(source, c.name)
         for c in source.__table__.columns
@@ -94,7 +94,7 @@ async def insert_clone_rows(
             logger.warning("[Script] Cannot clone '%s': no session entity.", clone["source_id"])
             states.pop(clone["new_id"], None)
             continue
-        row = _clone_row(source, clone)
+        row = clone_row(source, clone)
         entry = states.get(clone["new_id"]) or {}
         for field in (f for f in _ROW_FIELDS if f in entry):
             setattr(row, field, entry[field])

@@ -10,6 +10,8 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm.attributes import flag_modified
 
+from backend.engine.interaction.item_stack_flow import entry_label
+from backend.engine.interaction.item_stack_flow import settle_and_notify
 from backend.engine.interaction.exit_access_flow import closed_on_way
 from backend.engine.interaction.section_triggers import run_section_change_scripts
 from backend.engine.turn.arrival_narration_flow import narrate_arrival
@@ -44,6 +46,7 @@ from backend.engine.interaction.npc_give import give_items_to_npc
 from backend.engine.rules.walkthrough_unlocks import mark_revealed, walkthrough_status
 from backend.engine.sessions.session_checkpoint_service import REASON_MANUAL_SAVE
 from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.turn.turn_pass_flow import sse_role_message
 from backend.engine.turn.sequence_hooks import (
     build_sequence_intro,
     completed_since,
@@ -1589,6 +1592,9 @@ class TurnInteractionsManager:
             ):
                 yield f"event: {role}\ndata: {json.dumps({'role': role, 'content': content})}\n\n"
 
+        for message in await settle_and_notify(self.manager):
+            yield sse_role_message(message)
+
         # Check sequence progress deterministically
         adv = getattr(self.manager, "adventure", None)
         script_context = None
@@ -1858,7 +1864,8 @@ class TurnInteractionsManager:
             scene_container or inventory_container,
             [match_item],
         )
-        return f"You take {match_item.get('name') or item_hint} from {container_name}."
+        label = entry_label(match_item, self.state.entity_states) or item_hint
+        return f"You take {label} from {container_name}."
 
     async def _set_container_inventory(
         self,

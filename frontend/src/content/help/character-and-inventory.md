@@ -53,6 +53,12 @@ backpack until the counter reaches zero. Identical items in your backpack (same 
 state, and remaining resource) group into a single tile with a `×N` count; actions act on one
 item, while **Drop multiple**, **Give**, and **Put In** let you pick how many to move.
 
+Some items are **stacks**: coins, arrows or potions that count as one item with a quantity, shown
+as `×12` on the tile. Whatever you pick up is added to your stack. Dropping or giving the item
+moves all of it; choose **Drop multiple** or **Give some**, or type an amount such as
+`give 5 coins to the innkeeper`, to move a part. Using a stacked item takes one. Some stacks have
+a carry limit; what you cannot carry stays where you are.
+
 ## The companion page
 
 When a companion travels with you, open its page from the context menu (**Inspect**) or the

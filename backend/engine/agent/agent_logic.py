@@ -42,6 +42,7 @@ from backend.engine.agent.agent_world_view import (
 )
 from backend.engine.attitudes.core import LABELS, attitude_of
 from backend.engine.interaction.fast_travel_plan import load_travel_plan
+from backend.engine.interaction.item_stack_flow import entry_label
 from backend.engine.turn.turn_context_helpers import (
     find_active_sequence,
     resolve_sequence_guidance,
@@ -480,9 +481,7 @@ class AgentService:
             adventure, state, ctx, f"{format_exits_for_agent(scene_exits)}\n\n{known_map}"
         )
 
-        inventory_names = [
-            i.get("name") if isinstance(i, dict) else str(i) for i in (avatar.inventory or [])
-        ]
+        inventory_names = [entry_label(i, state.entity_states) for i in (avatar.inventory or [])]
 
         llm_settings = getattr(user, "llm_settings", None) or {}
         agent_personality = (

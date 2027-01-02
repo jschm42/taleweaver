@@ -10,6 +10,11 @@ from __future__ import annotations
 from typing import Any
 
 from backend.engine.interaction.action_guard_flow import split_guarded_items
+from backend.engine.interaction.item_stack_flow import (
+    entry_label,
+    resolve_amounts,
+    trigger_item,
+)
 from backend.engine.scripting.item_transfer import ref_id
 
 PUT_USAGE = "Usage: /container_put_items <container> | <item>[, <item> ...]"
@@ -90,11 +95,14 @@ async def put_items_into_container(handler: Any, args: str) -> list[tuple[str, s
     if container is None:
         return [("system", err or f"No container named '{container_hint}' was found.")]
 
+    refs, too_many = await resolve_amounts(handler.manager, refs)
     picked, missing = pick_items(list(handler.avatar.inventory or []), refs, str(container.id))
     if not picked:
-        return [("system", f"You don't carry {', '.join(missing)}.")]
+        not_carried = [f"You don't carry {', '.join(missing)}."] if missing else []
+        return [("system", " ".join([*too_many, *not_carried]))]
 
     picked, guard_refusals = await split_guarded_items(handler.manager, picked, "transfer")
+    guard_refusals = [*too_many, *guard_refusals]
     if not picked:
         return [await _say(handler, "system", msg) for msg in guard_refusals]
 
@@ -104,7 +112,7 @@ async def put_items_into_container(handler: Any, args: str) -> list[tuple[str, s
         return [("system", cap_err)]
 
     await _store(handler, container, picked)
-    names = ", ".join(str(e.get("name") or ref_id(e)) if isinstance(e, dict) else e for e in picked)
+    names = ", ".join(entry_label(e, handler.state.entity_states) for e in picked)
     events = [await _say(handler, "system", f"You put {names} into {container.name}.")]
     for msg in guard_refusals:
         events.append(await _say(handler, "system", msg))
@@ -136,7 +144,7 @@ async def _run_trigger(handler: Any, container: Any, picked: list[Any]) -> list[
     events: list[tuple[str, str]] = []
     code = str(meta.get("on_items_added_script") or "").strip()
     if code:
-        added = [dict(e) if isinstance(e, dict) else {"id": e, "name": e} for e in picked]
+        added = [trigger_item(e, handler.state.entity_states) for e in picked]
         scope = {"added_items": added, "added_item_ids": [str(e.get("id")) for e in added]}
         messages = await handler.manager._execute_inline_script(
             code, "on_items_added", str(container.id), extra_scope=scope
@@ -166,7 +174,7 @@ async def run_container_items_removed_trigger(
     events: list[tuple[str, str]] = []
     code = str(meta.get("on_items_removed_script") or "").strip()
     if code:
-        removed_items = [dict(e) if isinstance(e, dict) else {"id": e, "name": e} for e in removed]
+        removed_items = [trigger_item(e, handler.state.entity_states) for e in removed]
         scope = {
             "removed_items": removed_items,
             "removed_item_ids": [str(e.get("id")) for e in removed_items],

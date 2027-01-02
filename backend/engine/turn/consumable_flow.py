@@ -6,6 +6,7 @@ from typing import Any, Optional
 
 from backend.engine.interaction.action_guard_flow import check_item_action_guard
 from backend.engine.interaction.item_resource_flow import check_and_spend_item_resource
+from backend.engine.interaction.item_stack_world import use_one_of_stack
 from backend.engine.rules.consumable_pipeline import (
     format_consume_summary,
     resolve_consumable_effects,
@@ -107,7 +108,7 @@ async def execute_protagonist_consume(
     )
 
     keep_item = bool(res_spend["has_resource"] and int(res_spend["new_current"] or 0) > 0)
-    if not keep_item:
+    if not keep_item and not use_one_of_stack(state, item):
         new_inv = [row for i, row in enumerate(list(avatar.inventory or [])) if i != item_idx]
         avatar.inventory = new_inv
         _mark_modified(avatar, "inventory")
