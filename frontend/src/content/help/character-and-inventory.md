@@ -27,6 +27,9 @@ switch.
 - **Status effects** — temporary blessings, curses and conditions; combat abilities and
   scripts can add or remove them.
 
+The narrator knows your hero's personality and goal. They color how your hero speaks, moves and
+reacts, but what your hero does is always up to you.
+
 ## Backpack and equipment
 
 Items you carry appear in the backpack grid. Right-click or long-press an item (or click it)

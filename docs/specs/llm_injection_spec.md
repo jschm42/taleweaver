@@ -67,6 +67,7 @@ Every message, `GameTurnManager` builds the CURRENT STATE block depending on the
 | `name` | `Avatar` | All Modes | Protagonist character name. |
 | `role` | `Avatar` | All Modes | Character class or narrative role (e.g. `"Mage"`, `"Scout"`). |
 | `description` | `Avatar` | All Modes | Physical appearance and backstory. |
+| `character`, `goal` | `Avatar` | All Modes, Pass 2 only | The hero's personality and motivation. They color gestures, reactions and wording (`GM_PROTAGONIST_PERSONA_RULE`), never the player's decisions. |
 | `hp` / `max_hp` | `Avatar` | RPG, Story | Current and maximum health points. |
 | `stamina`, `mana` | `Avatar` | RPG | Secondary physical and magical resource pools. |
 | `stats` | `Avatar` + Equipment | RPG | Core attributes: Strength, Dexterity, Intelligence, Wisdom, Charisma, Armor Class. |

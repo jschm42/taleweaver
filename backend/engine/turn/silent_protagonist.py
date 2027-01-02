@@ -16,10 +16,13 @@ def is_silent_protagonist(state: Any) -> bool:
 
 
 def silent_protagonist_rule(state: Any) -> str:
-    """The static narration rule for the protagonist's voice: silent or speaking."""
-    if is_silent_protagonist(state):
-        return prompts.GM_SILENT_PROTAGONIST_RULE
-    return prompts.GM_SPEAKING_PROTAGONIST_RULE
+    """The static narration rule for the protagonist's voice and personality."""
+    voice_rule = (
+        prompts.GM_SILENT_PROTAGONIST_RULE
+        if is_silent_protagonist(state)
+        else prompts.GM_SPEAKING_PROTAGONIST_RULE
+    )
+    return voice_rule + prompts.GM_PROTAGONIST_PERSONA_RULE
 
 
 def _hero_name(avatar: Any) -> str:
@@ -35,7 +38,7 @@ def silent_protagonist_reminder(state: Any, avatar: Any) -> str:
             f"SPEAKING PROTAGONIST: {hero_name} is the protagonist and speaks too. When {hero_name} talks to, "
             f"asks, answers or deals with a present character this turn, write at least one line of their own: "
             f'{hero_name}: "Dialogue" (turn the player\'s reported speech into that line). Alone, a short remark '
-            f"fits. If the player wrote words for {hero_name}, use those."
+            f"fits. Let it sound like their personality. If the player wrote words for {hero_name}, use those."
         )
     return (
         f"SILENT PROTAGONIST: {hero_name} stays silent at all times. Do NOT generate any spoken "

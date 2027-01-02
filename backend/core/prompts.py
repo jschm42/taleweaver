@@ -1241,6 +1241,17 @@ GM_TIME_LOCKED_NOTE = (
     "and `start_datetime_override` empty."
 )
 
+# Appended to both protagonist voice rules below: how the narration plays the hero's personality
+# (``character``) and ``goal`` from the PLAYER CHARACTER SHEET.
+GM_PROTAGONIST_PERSONA_RULE = (
+    " PROTAGONIST PERSONALITY RULE (IMPORTANT): The `character` (personality) and `goal` in the PLAYER CHARACTER "
+    "SHEET define who the protagonist is. Let them color HOW the protagonist carries out the player's action: "
+    "gestures, body language, emotional reactions, what they notice and, whenever they speak, word choice and tone. "
+    "Show it through behavior; never recite the traits or state the goal as an explanation. "
+    "They never decide WHAT the protagonist does: the player's input always wins, even when it goes against the "
+    "personality, and the goal never makes the protagonist act on their own."
+)
+
 # Appended to the Pass 2 system prompt while the player keeps the protagonist silent
 # (SessionState.silent_protagonist, in-game settings dialog).
 GM_SILENT_PROTAGONIST_RULE = (
@@ -1260,7 +1271,7 @@ GM_SPEAKING_PROTAGONIST_RULE = (
     "reported speech of the player (e.g. 'I ask him about the key') into the protagonist's spoken line instead of "
     "summarizing it in prose. When an NPC asks the protagonist something, the protagonist answers in a line unless "
     "the player clearly chose to stay silent. When alone, a short remark, a muttered comment or a curse fits too. "
-    "Speak in line with their Character and Goal and keep the lines short (1-2 sentences). "
+    "Speak in line with their `character` and `goal` and keep the lines short (1-2 sentences). "
     'Use the same format as for NPCs, with the protagonist\'s full name before the colon: Name: "Dialogue". '
     "When the player wrote words for the protagonist, say those (in the target language, polished but faithful) "
     "instead of inventing others. Never let the protagonist make decisions, promises or moves the player did not choose."
