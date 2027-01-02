@@ -21,6 +21,7 @@ import {
   HelpCircle,
   Bot,
   MoonStar,
+  Ear,
 } from 'lucide-vue-next'
 import { useDockMagnification } from '@/composables/useDockMagnification'
 import { getImageUrl, getOriginalImageUrl } from '@/utils/game_icons'
@@ -29,7 +30,7 @@ import DockIdeasPopup from './DockIdeasPopup.vue'
 import DockMoreMenu from './DockMoreMenu.vue'
 import { slotKey } from './actionMenuKeys'
 import { splitDockItems, type DockItem } from './dockTypes'
-import { useShortDock } from '@/composables/useViewport'
+import { useCompactDock, useShortDock } from '@/composables/useViewport'
 import FooterClock from './FooterClock.vue'
 import FooterXp from './FooterXp.vue'
 import type { GameTimeView } from './gameClockTime'
@@ -64,6 +65,10 @@ const props = defineProps<{
   canStartAgent?: boolean
   /** The adventure's clock runs, so the hero can rest or wait. */
   canRest?: boolean
+  /** Someone here can talk, so listening mode may start (phones: entry in the More menu). */
+  listenAvailable?: boolean
+  /** Listening mode runs; the entry then stops it. */
+  listeningActive?: boolean
   /** The header's actions for the More menu, on devices without a mouse (see useSessionMenu). */
   sessionItems?: DockItem[]
 }>()
@@ -78,6 +83,7 @@ const emit = defineEmits<{
   openDebug: []
   openPlayAgent: []
   openRest: []
+  toggleListening: []
   shuffleSuggestions: []
   selectSuggestion: [suggestion: string]
   /** A card did its job (the More and Ideas cards only open their popup). */
@@ -109,6 +115,11 @@ function withKey(title: string, tab: HubTabId, extra?: string): string {
   const key = HUB_SHORTCUTS[tab]
   return extra ? `${title} (${key}, ${extra})` : `${title} (${key})`
 }
+
+// Phones have no room for the ear button next to the input, so it moves into the More menu.
+const isCompact = useCompactDock()
+const offersListening = computed((): boolean =>
+  isCompact.value && (Boolean(props.listeningActive) || Boolean(props.listenAvailable && props.canSendInput && !props.agentActive)))
 
 const allItems = computed<DockItem[]>(() => {
   const items: DockItem[] = [
@@ -174,6 +185,19 @@ const allItems = computed<DockItem[]>(() => {
       action: () => emit('openMemories'),
     },
   ]
+  if (offersListening.value) {
+    items.push({
+      id: 'listen',
+      label: props.listeningActive ? 'Stop listening' : 'Listen',
+      title: props.listeningActive
+        ? 'Stop listening to the characters here'
+        : 'Keep quiet while the characters here talk with each other',
+      icon: Ear,
+      tint: '#38bdf8',
+      dot: props.listeningActive,
+      action: () => emit('toggleListening'),
+    })
+  }
   if (props.canRest && !props.agentActive) {
     items.push({
       id: 'rest',
