@@ -283,6 +283,8 @@ const {
 
 const {
   resourceEnabled,
+  resourceSource,
+  resourceItemId,
   resourceLabel,
   resourceMax,
   resourceCurrent,
@@ -901,6 +903,8 @@ const textLogPreviewClass = computed(() => {
     stackSupported,
       setStackEnabled,
     resourceEnabled,
+    resourceSource,
+    resourceItemId,
     resourceLabel,
     resourceMax,
     resourceCurrent,

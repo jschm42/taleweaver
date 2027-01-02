@@ -101,3 +101,14 @@ test('twScriptApiDefinitions exposes item resource API on objects and ObjectProx
     assert.ok(proxyNames.includes(expected), `Missing ObjectProxy.${expected}`)
   }
 })
+
+test('a resource can use up a stack item instead of an own counter', () => {
+  const link = { label: '', item_id: 'ARROWS', cost_per_use: 1, empty_message: 'No arrows.' }
+  assert.deepEqual(normalizeItemResource({ ...link, label: 'Charges', max: 6, current: 6 }), link)
+
+  const bow = { name: 'Bow', resource: { ...link, label: 'Arrow', current: 12, max: 0, is_empty: false } }
+  assert.equal(formatResourceShort(bow), '12')
+  assert.equal(formatResourceFull(bow), 'Arrow: 12')
+  assert.equal(isResourceEmpty(bow), false)
+  assert.equal(isResourceEmpty({ resource: { ...bow.resource, current: 0 } }), true)
+})

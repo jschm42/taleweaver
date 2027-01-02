@@ -21,7 +21,16 @@ class ItemResourceSchema(WorldBaseSchema):
         default="Charges",
         description="Short player-facing label for the resource, e.g. 'Charges', 'Ammo', 'Fuel', 'Durability'.",
     )
-    max: int = Field(..., ge=1, le=9999, description="Maximum resource value (>= 1).")
+    item_id: str = Field(
+        default="",
+        description="ID of a stack item (object with 'stack') that is used up instead of an own counter, e.g. the arrows of a bow or the oil of a lantern. Leave max and current out then.",
+    )
+    max: int | None = Field(
+        default=None,
+        ge=1,
+        le=9999,
+        description="Maximum resource value (>= 1). Required unless item_id is set.",
+    )
     current: int | None = Field(
         default=None,
         ge=0,

@@ -577,6 +577,7 @@ Manages world objects and inventory items. Every world item is held by exactly *
 - `tw.objects.spend(item_id: str, amount: int | None = None) -> bool`: Spends `amount` (default: `cost_per_use`) from the item's resource (`charges`, `fuel`, `ammo`, `durability`). Returns `False` if the item has no resource or not enough remains. Triggers `on_depleted_script` / `on_depleted_text` once when crossing from `> 0` to `0`.
 - `tw.objects.refill(item_id: str, amount: int | None = None) -> int`: Restores `amount` (or fills to `max` when omitted) of the item's resource; returns the new current value.
 - `tw.objects.is_empty(item_id: str) -> bool`: `True` when the item has a resource and its current value is `0`.
+- A resource that names a stack item (`{"item_id": "ARROWS", ...}`) has no counter of its own: `spend`, `refill`, `is_empty` and the properties below read and change the stack the protagonist carries. `resource_max` is its carry limit (`0` = none); `refill` without an amount fills up to it.
 
 **Item stacks** (items with `stack`, see [specs/item_stacks.md](specs/item_stacks.md)). One ID stands for all pieces, wherever they are. `holder`, `to` and `source` are `"player"`, `"current"` (the protagonist's scene), or the ID of an NPC, container or scene.
 - `tw.objects.quantity(item_id: str, holder: str = "player") -> int` (also `tw.player.quantity(item_id)`): How many pieces the holder has, `0` for none. A single item counts as 1.

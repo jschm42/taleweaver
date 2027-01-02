@@ -27,6 +27,28 @@ Scripting API: [scripting_engine.md](../scripting_engine.md#twobjects).
 `TIME_SKIP` items cannot stack; `store_item_stack` removes the block and its triggers there. A
 stack with a `resource` (charges) shares one counter between all pieces; the validator warns.
 
+### Ammunition and fuel
+
+The `resource` of another item can name a stack instead of counting itself, so a bow shoots the arrows
+the protagonist carries:
+
+```json
+{"resource": {"item_id": "ARROWS", "cost_per_use": 1, "empty_message": "The quiver is empty."}}
+```
+
+- There is no `max` or `current`; both are dropped when `item_id` is set. The carried quantity is the
+  only count, the carry limit is the stack's `max`. An empty `label` shows the name of the stack item.
+- Attack, use and switching on take `cost_per_use` pieces off the carried stack
+  (`item_resource_flow.check_and_spend_item_resource`) and run its `on_stack_*` triggers. With too few
+  pieces the action is refused and costs nothing. The last use also runs the item's `on_depleted`;
+  losing the pieces in another way (dropping them) does not.
+- A consumable with such a resource is a tool: it stays when the stack is used up.
+- In scripts `resource_current`, `spend`, `refill` and `set_resource` of the item read and change the
+  carried stack; `resource_max` is its carry limit (0 = none).
+- Renaming the stack item follows the reference. The validator reports one that is missing or has no
+  stack (`resource_unknown_stack`), importing a single item without its stack removes the resource.
+- In the editor the Resource tab offers "Own counter" or "Stack item".
+
 ### In the editor
 
 The item's **Stack** tab holds the quantity at its own start, the carry limit and a read-only list of

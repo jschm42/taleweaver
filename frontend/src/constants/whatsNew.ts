@@ -28,6 +28,10 @@ export const WHATS_NEW: WhatsNewEntry[] = [
         text: 'The item editor shows them as tabs of their own instead of the Advanced properties panel. Action guards are now in the Triggers tab.',
       },
       {
+        label: 'Bows that shoot your arrows',
+        text: 'The Resource tab of an item can name a stack item instead of counting itself. Every shot then takes an arrow from the stack the player carries.',
+      },
+      {
         label: 'Scripts can count',
         text: 'tw.player.quantity("COINS") asks for the quantity, remove_quantity and move_quantity pay with it. New triggers run when the stack grows, shrinks or is used up.',
       },

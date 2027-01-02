@@ -9,12 +9,20 @@ from sqlalchemy import func, select
 from sqlalchemy.orm.attributes import flag_modified
 
 from backend.engine.features.rules import are_item_resources_enabled
+from backend.engine.interaction.item_stack_flow import settle_and_notify
 from backend.engine.rules.item_resources import (
     ITEM_RESOURCE_KEY,
     RESOURCE_CURRENT_STATE_KEY,
     effective_resource_view,
     empty_resource_message,
     item_resource_of,
+    linked_item_id,
+)
+from backend.engine.rules.item_stacks import (
+    QUANTITY_KEY,
+    has_item_stack,
+    stack_base_id,
+    stack_quantity,
 )
 from backend.engine.scripting.context import ScriptMessage
 from backend.engine.turn.status_effect_flow import _maybe_save_system, _run_lifecycle_script
@@ -139,6 +147,23 @@ def _empty_result() -> dict[str, Any]:
     }
 
 
+async def _spend_carried_stack(manager: Any, base_id: str, amount: int) -> list[Any]:
+    """Takes ``amount`` off the carried stack; returns the messages of its own triggers."""
+    state = manager.state
+    states = dict(state.entity_states or {})
+    for entry in manager.avatar.inventory or []:
+        if not has_item_stack(entry) or stack_base_id(entry, states) != base_id.upper():
+            continue
+        held = stack_quantity(entry, states)
+        taken = min(held, amount)
+        pile_id = str(entry["id"])
+        states[pile_id] = {**(states.get(pile_id) or {}), QUANTITY_KEY: held - taken}
+        amount -= taken
+    state.entity_states = states
+    flag_modified(state, "entity_states")
+    return await settle_and_notify(manager)
+
+
 async def check_and_spend_item_resource(
     manager: Any,
     item: Any,
@@ -146,7 +171,10 @@ async def check_and_spend_item_resource(
     amount: int | None = None,
     persist: bool = True,
 ) -> dict[str, Any]:
-    """Checks if ``item`` can pay its resource cost and spends it into ``entity_states``."""
+    """Checks if ``item`` can pay its resource cost and spends it into ``entity_states``.
+
+    A resource that is a stack item is paid from the stack the protagonist carries.
+    """
     if not are_item_resources_enabled(getattr(manager, "adventure", None)):
         return _empty_result()
     state = getattr(manager, "state", None)
@@ -163,7 +191,8 @@ async def check_and_spend_item_resource(
         "name": _item_name(item),
         "metadata_json": {**meta, ITEM_RESOURCE_KEY: cfg},
     }
-    view = effective_resource_view(item_stub, states)
+    inventory = getattr(getattr(manager, "avatar", None), "inventory", None)
+    view = effective_resource_view(item_stub, states, inventory)
     if view is None:
         return _empty_result()
 
@@ -181,16 +210,20 @@ async def check_and_spend_item_resource(
 
     new_current = max(0, int(view["current"]) - cost)
     depleted = int(view["current"]) > 0 and new_current == 0
-    if persist and state is not None:
+    extra_messages: list[Any] = []
+    linked_id = linked_item_id(cfg)
+    if persist and linked_id:
+        if cost:
+            extra_messages.extend(await _spend_carried_stack(manager, linked_id, cost))
+    elif persist and state is not None:
         entry = dict(states.get(item_id) or {})
         entry[RESOURCE_CURRENT_STATE_KEY] = new_current
         states[item_id] = entry
         state.entity_states = states
         flag_modified(state, "entity_states")
 
-    extra_messages: list[Any] = []
     if depleted and persist:
-        extra_messages = await fire_depleted_hooks(manager, item_id, meta, _item_name(item))
+        extra_messages.extend(await fire_depleted_hooks(manager, item_id, meta, _item_name(item)))
 
     updated_view = {**view, "current": new_current, "is_empty": new_current <= 0}
     return {

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from backend.engine.manifest_apply.objects import is_portable_default
-from backend.engine.sessions.sheet_snapshot import _with_switch_state
+from backend.engine.rules.item_payload import with_live_item_state
 from backend.engine.turn.turn_interactions import TurnInteractionsManager
 
 
@@ -75,7 +75,7 @@ def test_inventory_item_gets_live_switch_state():
     item = {"id": "REMOTE", "switch_state": "OFF"}
 
     # Act
-    result = _with_switch_state(item, {"REMOTE": {"switch_state": "ON"}})
+    result = with_live_item_state(item, {"REMOTE": {"switch_state": "ON"}})
 
     # Assert
     assert result["switch_state"] == "ON"
@@ -86,7 +86,7 @@ def test_inventory_item_without_override_is_unchanged():
     item = {"id": "KEY"}
 
     # Act
-    result = _with_switch_state(item, {"OTHER": {"switch_state": "ON"}})
+    result = with_live_item_state(item, {"OTHER": {"switch_state": "ON"}})
 
     # Assert
     assert "switch_state" not in result

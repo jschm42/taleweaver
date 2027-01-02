@@ -12,6 +12,7 @@ from backend.engine.rules.consumable_pipeline import (
     resolve_consumable_effects,
 )
 from backend.engine.rules.game_clock import get_elapsed_ticks
+from backend.engine.rules.item_resources import format_resource_badge, linked_item_id
 from backend.engine.rules.rule_engine import ProtagonistDownError
 from backend.engine.rules.status_effect_runtime import get_status_catalog
 from backend.engine.scripting.context import ScriptMessage
@@ -107,7 +108,11 @@ async def execute_protagonist_consume(
         avatar, item, catalog=catalog, elapsed_ticks=elapsed, rng=rng
     )
 
-    keep_item = bool(res_spend["has_resource"] and int(res_spend["new_current"] or 0) > 0)
+    # A tool that uses up a stack item stays; one with its own charges goes with the last one.
+    keep_item = bool(
+        res_spend["has_resource"]
+        and (int(res_spend["new_current"] or 0) > 0 or linked_item_id(res_spend["view"]))
+    )
     if not keep_item and not use_one_of_stack(state, item):
         new_inv = [row for i, row in enumerate(list(avatar.inventory or [])) if i != item_idx]
         avatar.inventory = new_inv
@@ -150,7 +155,7 @@ async def execute_protagonist_consume(
     )
     if keep_item and isinstance(res_spend.get("view"), dict):
         v = res_spend["view"]
-        summary = f"{summary} ({v['label']}: {v['current']}/{v['max']} left)"
+        summary = f"{summary} ({v['label']}: {format_resource_badge(v)} left)"
     return {
         "found": True,
         "message": summary,

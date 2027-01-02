@@ -8,10 +8,15 @@ from backend.engine.rules.item_resources import (
     RESOURCE_CURRENT_STATE_KEY,
     effective_resource_view,
     item_resource_of,
+    linked_item_id,
+    linked_resource_view,
 )
+from backend.engine.rules.item_stacks import item_stack_of
+from backend.engine.scripting.item_stack_proxy import ItemStacks
 
 if TYPE_CHECKING:
     from backend.engine.scripting.context import ObjectProxy, ScriptChangeset
+    from backend.engine.scripting.item_ops import ItemMover
 
 
 class ItemResourceMixin:
@@ -21,10 +26,36 @@ class ItemResourceMixin:
     _data: dict[str, Any]
     _changeset: ScriptChangeset
 
+    if TYPE_CHECKING:
+
+        def _item_mover(self) -> ItemMover | None: ...
+
+    def _linked_view(self, cfg: dict[str, Any]) -> dict[str, Any]:
+        """The carried quantity of the stack item this resource spends."""
+        mover = self._item_mover()
+        known = mover.item_id(linked_item_id(cfg)) if mover else None
+        if mover is None or known is None:
+            return linked_resource_view(cfg, 0)
+        data = mover._objects._entities[known]
+        limit = int((item_stack_of(data) or {}).get("max") or 0)
+        quantity = ItemStacks(mover).count(known, "player")
+        return linked_resource_view(cfg, quantity, str(data.get("name") or ""), limit)
+
+    def _set_linked(self, item_id: str, change: int) -> None:
+        mover = self._item_mover()
+        if mover is None or not change:
+            return
+        if change > 0:
+            ItemStacks(mover).add(item_id, change, "player")
+        else:
+            ItemStacks(mover).remove(item_id, -change, "player")
+
     def _live_resource(self) -> dict[str, Any] | None:
         cfg = item_resource_of(self._data)
         if cfg is None:
             return None
+        if linked_item_id(cfg):
+            return self._linked_view(cfg)
         current_override: dict[str, Any] | None = None
         for upd in reversed(self._changeset.entity_updates):
             if upd.get("entity_id") == self._id and RESOURCE_CURRENT_STATE_KEY in upd:
@@ -73,15 +104,24 @@ class ItemResourceMixin:
         return bool(view["is_empty"]) if view is not None else False
 
     def set_resource(self, value: int) -> int:
-        """Sets the item's resource level (clamped to ``0..max``) and marks depletion."""
+        """Sets the item's resource level (clamped to ``0..max``) and marks depletion.
+
+        For a resource that is a stack item this changes the quantity the protagonist carries.
+        """
         view = self._live_resource()
         if view is None:
             return 0
         previous = int(view["current"])
-        new_val = max(0, min(int(value), int(view["max"])))
-        self._changeset.entity_updates.append(
-            {"entity_id": self._id, RESOURCE_CURRENT_STATE_KEY: new_val}
-        )
+        new_val = max(0, int(value))
+        if view["max"]:
+            new_val = min(new_val, int(view["max"]))
+        if linked_item_id(view):
+            self._set_linked(linked_item_id(view), new_val - previous)
+            new_val = self.resource_current
+        else:
+            self._changeset.entity_updates.append(
+                {"entity_id": self._id, RESOURCE_CURRENT_STATE_KEY: new_val}
+            )
         if previous > 0 and new_val == 0 and self._id not in self._changeset.depleted_item_ids:
             self._changeset.depleted_item_ids.append(self._id)
         return new_val
@@ -102,7 +142,9 @@ class ItemResourceMixin:
         view = self._live_resource()
         if view is None:
             return 0
-        target = int(view["max"]) if amount is None else int(view["current"]) + max(0, int(amount))
+        current = int(view["current"])
+        # A stack item without a carry limit has nothing to be filled up to.
+        target = (int(view["max"]) or current) if amount is None else current + max(0, int(amount))
         return self.set_resource(target)
 
 

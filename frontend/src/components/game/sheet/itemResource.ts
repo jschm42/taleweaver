@@ -5,6 +5,7 @@
 export interface ItemResourceView {
   label: string
   current: number
+  /** 0 for a resource that is a stack item: the carried quantity has no capacity. */
   max: number
   cost_per_use: number
   empty_message: string
@@ -25,6 +26,18 @@ export function itemResourceOf(item: unknown): ItemResourceView | null {
         ? (meta.resource as Record<string, unknown>)
         : null
   if (!raw) return null
+  const emptyMessage = String(raw.empty_message || '').trim()
+  if (raw.item_id) {
+    const quantity = Math.max(0, Math.trunc(Number(raw.current)) || 0)
+    return {
+      label: String(raw.label || '').trim() || String(raw.item_id),
+      current: quantity,
+      max: 0,
+      cost_per_use: Math.max(0, Math.trunc(Number(raw.cost_per_use ?? 1)) || 0),
+      empty_message: emptyMessage,
+      is_empty: quantity <= 0,
+    }
+  }
   const maxVal = Number(raw.max)
   if (!Number.isFinite(maxVal) || maxVal < 1) return null
   const max = Math.trunc(maxVal)
@@ -33,7 +46,6 @@ export function itemResourceOf(item: unknown): ItemResourceView | null {
   const rawCost = raw.cost_per_use === undefined || raw.cost_per_use === null ? 1 : Number(raw.cost_per_use)
   const cost = Math.max(0, Math.min(Number.isFinite(rawCost) ? Math.trunc(rawCost) : 1, max))
   const label = String(raw.label || '').trim() || 'Charges'
-  const emptyMessage = String(raw.empty_message || '').trim()
   return {
     label,
     current,
@@ -51,10 +63,12 @@ export function isResourceEmpty(item: unknown): boolean {
 
 export function formatResourceShort(item: unknown): string {
   const view = itemResourceOf(item)
-  return view ? `${view.current}/${view.max}` : ''
+  if (!view) return ''
+  return view.max ? `${view.current}/${view.max}` : String(view.current)
 }
 
 export function formatResourceFull(item: unknown): string {
   const view = itemResourceOf(item)
-  return view ? `${view.label}: ${view.current} / ${view.max}` : ''
+  if (!view) return ''
+  return view.max ? `${view.label}: ${view.current} / ${view.max}` : `${view.label}: ${view.current}`
 }

@@ -30,6 +30,11 @@ from backend.engine.characters.character_view import CharacterAvatar
 from backend.engine.characters.roster import ensure_roster
 from backend.engine.characters.sheet import DEFAULT_HERO_ID
 from backend.engine.characters.storage import store_roster
+from backend.engine.rules.item_resources import (
+    ITEM_RESOURCE_KEY,
+    linked_item_id,
+    store_item_resource,
+)
 from backend.engine.rules.item_stacks import ITEM_STACK_KEY, normalize_item_stack, store_item_stack
 from backend.engine.rules.npc_routines import ROUTINE_KEY, normalize_routine_metadata, routine_of
 from backend.engine.sessions.adventure_logic import AdventureLogic
@@ -185,7 +190,6 @@ async def import_entity_bundle(
     )
     _drop_missing_references(values, ids, warnings)
     if entity_type == "OBJECT" and isinstance(values.get("metadata_json"), dict):
-        from backend.engine.rules.item_resources import ITEM_RESOURCE_KEY, store_item_resource
         from backend.engine.rules.item_tags import ITEM_TAGS_KEY, store_item_tags
         from backend.engine.rules.resting import TIME_SKIP_KEY, store_time_skip
 
@@ -310,6 +314,18 @@ def _drop_missing_stack_places(
     values["metadata_json"] = {**metadata, ITEM_STACK_KEY: {**stack, "places": known}}
 
 
+def _drop_missing_resource_item(
+    values: dict[str, Any], ids: _TemplateIds, warnings: list[str]
+) -> None:
+    metadata = dict(values.get("metadata_json") or {})
+    linked = linked_item_id(metadata.get(ITEM_RESOURCE_KEY))
+    if not linked or linked.upper() in {i.upper() for i in ids.entities}:
+        return
+    warnings.append(f"Removed the resource: the stack item '{linked}' is not in this adventure.")
+    del metadata[ITEM_RESOURCE_KEY]
+    values["metadata_json"] = metadata
+
+
 def _drop_missing_references(
     values: dict[str, Any], ids: _TemplateIds, warnings: list[str]
 ) -> None:
@@ -322,6 +338,7 @@ def _drop_missing_references(
     values["allowed_scenes"] = allowed
     _drop_missing_routine_scenes(values, ids, warnings)
     _drop_missing_stack_places(values, ids, warnings)
+    _drop_missing_resource_item(values, ids, warnings)
 
     inventory = [i for i in values.get("inventory") or [] if _inventory_item_id(i) in objects]
     if len(inventory) != len(values.get("inventory") or []):

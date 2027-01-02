@@ -19,6 +19,7 @@ from backend.engine.characters.roster_items import rename_roster_item
 from backend.engine.media.image_prompt_context import clean_appearance
 from backend.engine.rules.crafting_recipes import KEPT_FIELD, RESULT_FIELD
 from backend.engine.rules.exit_access import rename_access_npc
+from backend.engine.rules.item_resources import rename_linked_item
 from backend.engine.rules.item_stack_places import rename_stack_place
 from backend.engine.rules.spawners import rename_spawner_npc
 from backend.models.adventure_template import AdventureTemplate
@@ -63,6 +64,7 @@ def _rename_entity_refs(other: WorldEntity, old_id: str, new_id: str) -> None:
         other.reveals_item_id = new_id
     _rename_recipe_refs(other, old_id, new_id)
     rename_stack_place(other, old_id, new_id)
+    rename_linked_item(other, old_id, new_id)
     renamed_inventory = _renamed_list(list(other.inventory or []), old_id, new_id)
     if renamed_inventory is not None:
         other.inventory = renamed_inventory

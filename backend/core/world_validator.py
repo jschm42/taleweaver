@@ -82,6 +82,7 @@ CHECKS: tuple[Check, ...] = (
     pool_npcs.check_expected_pool_npcs,
     item_stacks.check_stack_places,
     item_stacks.check_stack_items,
+    item_stacks.check_resource_stacks,
     spawners.check_spawner_npcs,
     spawners.check_spawner_rules,
     spawners.check_spawner_clock,

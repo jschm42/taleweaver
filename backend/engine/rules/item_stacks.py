@@ -167,6 +167,18 @@ def with_live_quantity(entry: Any, entity_states: Any) -> Any:
     return {**entry, QUANTITY_KEY: stack_quantity(entry, entity_states)}
 
 
+def carried_stack(inventory: Any, base_id: str, entity_states: Any) -> tuple[int, str]:
+    """``(quantity, name)`` of a stack item in an inventory; ``(0, "")`` without it."""
+    wanted = base_id.strip().upper()
+    piles = [
+        entry
+        for entry in inventory or []
+        if has_item_stack(entry) and stack_base_id(entry, entity_states) == wanted
+    ]
+    name = str(piles[0].get("name") or "") if piles else ""
+    return sum(stack_quantity(pile, entity_states) for pile in piles), name
+
+
 def split_amount(ref: str) -> tuple[str, int | None]:
     """``"ARROWS*5"`` or ``"5 arrows"`` -> ``("ARROWS", 5)``; without a number the amount is None."""
     text = str(ref or "").strip()

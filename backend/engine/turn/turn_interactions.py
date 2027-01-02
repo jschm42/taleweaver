@@ -1066,12 +1066,14 @@ class TurnInteractionsManager:
                 )
                 return fail_msg or f"{switch_entity.name} does not move."
 
+        spend_messages: list[Any] = []
         if target_state != configured_current:
             from backend.engine.interaction.item_resource_flow import check_and_spend_item_resource
 
             spend = await check_and_spend_item_resource(self.manager, switch_entity)
             if not spend["allowed"]:
                 return spend["message"] or f"{switch_entity.name} has no charges left."
+            spend_messages = spend["extra_messages"]
             session_states = dict(self.state.entity_states or {})
             entry = dict(session_states.get(switch_entity.id) or {})
 
@@ -1092,9 +1094,10 @@ class TurnInteractionsManager:
         )
         # Script narration/system messages are persisted and shown as their own chat entries
         # by _apply_script_changeset; repeating them here would duplicate them.
-        self.pending_switch_messages = await self.manager._apply_script_changeset(
-            script_context.changeset
-        )
+        self.pending_switch_messages = [
+            *spend_messages,
+            *await self.manager._apply_script_changeset(script_context.changeset),
+        ]
 
         narration = config.get("narration") if isinstance(config.get("narration"), dict) else {}
         state_change_notes = (
