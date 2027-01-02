@@ -32,5 +32,7 @@ jobs:
     - name: Import the backend
       shell: bash
       run: |
-        poetry=$(command -v poetry || ls venv/bin/poetry venv/Scripts/poetry.exe 2>/dev/null)
+        for poetry in poetry venv/bin/poetry venv/Scripts/poetry.exe; do
+          command -v "$poetry" > /dev/null && break
+        done
         "$poetry" run python -c "import sys, backend.main; assert sys.version_info[:2] == (3, 13)"
