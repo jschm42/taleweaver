@@ -32,6 +32,11 @@ import { STEP_LABELS, STEPS_BY_MODE, type SetupMode, type WizardStepHandle, type
 
 const DEFAULT_ADVENTURE_TITLE = 'The Architect'
 
+interface FirstAdventure {
+  id: string
+  title: string
+}
+
 const router = useRouter()
 const stepIndex = ref(0)
 const mode = ref<SetupMode>('openrouter')
@@ -40,6 +45,7 @@ const isHydrating = ref(false)
 const isSaving = ref(false)
 const isStarting = ref(false)
 const playError = ref('')
+const firstAdventure = ref<FirstAdventure | null>(null)
 const stepRef = ref<WizardStepHandle | null>(null)
 
 const panel = ref<HTMLElement | null>(null)
@@ -73,7 +79,8 @@ async function hydrate(): Promise<void> {
   isHydrating.value = true
   dontShowAgain.value = false
   playError.value = ''
-  await settingsService.fetchSettings()
+  const [adventure] = await Promise.all([findFirstAdventure(), settingsService.fetchSettings()])
+  firstAdventure.value = adventure
   mode.value = initialMode()
   stepIndex.value = initialStep()
   setupWizardState.resumeOpenRouter = false
@@ -112,25 +119,38 @@ async function openAdmin(): Promise<void> {
   await router.push('/admin')
 }
 
-async function playDefaultAdventure(): Promise<void> {
-  isStarting.value = true
-  playError.value = ''
+/** The adventure to start with, or null when this library does not contain it. */
+async function findFirstAdventure(): Promise<FirstAdventure | null> {
   try {
     const templates = await api.listAdventureTemplates()
     const template = templates.find((entry) => entry.title === DEFAULT_ADVENTURE_TITLE && entry.is_ready)
-    if (!template) {
-      playError.value = `"${DEFAULT_ADVENTURE_TITLE}" was not found in your library.`
-      return
-    }
-    const session = await api.startSessionForTemplate(template.template_id)
-    await close('completed')
-    await router.push({ name: 'game', params: { id: session.game_id }, query: { title: template.title, is_new: 'true' } })
+    return template ? { id: template.template_id, title: template.title } : null
   } catch (error) {
-    console.error('[SetupWizard] Starting the default adventure failed:', error)
+    console.error('[SetupWizard] Looking for the first adventure failed:', error)
+    return null
+  }
+}
+
+async function playFirstAdventure(): Promise<void> {
+  const adventure = firstAdventure.value
+  if (!adventure) return
+  isStarting.value = true
+  playError.value = ''
+  try {
+    const session = await api.startSessionForTemplate(adventure.id)
+    await close('completed')
+    await router.push({ name: 'game', params: { id: session.game_id }, query: { title: adventure.title, is_new: 'true' } })
+  } catch (error) {
+    console.error('[SetupWizard] Starting the first adventure failed:', error)
     playError.value = error instanceof Error && error.message ? error.message : 'The adventure could not be started.'
   } finally {
     isStarting.value = false
   }
+}
+
+async function openOnlineLibrary(): Promise<void> {
+  await close('completed')
+  await router.push({ name: 'portal', query: { section: 'templates', library: 'open' } })
 }
 
 watch(
@@ -209,7 +229,7 @@ useFocusTrap(panel, toRef(() => setupWizardState.isOpen), { onEscape: () => clos
               <UiSpinner /> Loading current settings…
             </div>
             <template v-else>
-              <WizardWelcomeStep v-if="currentStep === 'welcome'" v-model="mode" />
+              <WizardWelcomeStep v-if="currentStep === 'welcome'" v-model="mode" :first-adventure="firstAdventure?.title" />
               <WizardOpenRouterStep v-else-if="currentStep === 'openrouter'" ref="stepRef" />
               <WizardKeysStep v-else-if="currentStep === 'keys'" ref="stepRef" :mode="mode" @use-openrouter="useOpenRouter" />
               <WizardLlmStep v-else-if="currentStep === 'llm'" ref="stepRef" :mode="mode" />
@@ -219,7 +239,9 @@ useFocusTrap(panel, toRef(() => setupWizardState.isOpen), { onEscape: () => clos
                 v-else
                 :is-starting="isStarting"
                 :error="playError"
-                @play="playDefaultAdventure"
+                :first-adventure="firstAdventure?.title"
+                @play="playFirstAdventure"
+                @open-library="openOnlineLibrary"
                 @open-admin="openAdmin"
               />
               <UiCheckbox v-if="isFirst || isLast" v-model="dontShowAgain" class="mt-6" label="Don't show the setup assistant again" />

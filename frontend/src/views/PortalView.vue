@@ -153,6 +153,18 @@ function openAdventureLibrary() {
   void adventureLibrary.openDialog()
 }
 
+// The setup assistant leads here when the library has no adventure to start with.
+watch(
+  () => route.query.library,
+  (library) => {
+    if (library !== 'open') return
+    openAdventureLibrary()
+    const { library: _library, ...remainingQuery } = route.query
+    router.replace({ name: 'portal', query: remainingQuery })
+  },
+  { immediate: true },
+)
+
 function closeAdventureLibrary() {
   adventureLibrary.closeDialog()
 }

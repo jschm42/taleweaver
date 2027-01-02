@@ -7,10 +7,16 @@ import { setupWizardState } from '@/store/setupWizard'
 import UiButton from '@/components/ui/UiButton.vue'
 import WizardPage from './WizardPage.vue'
 
-defineProps<{ isStarting: boolean; error: string }>()
+defineProps<{
+  isStarting: boolean
+  error: string
+  /** Title of the adventure to start with; without one the online library is offered. */
+  firstAdventure?: string
+}>()
 
 const emit = defineEmits<{
   (e: 'play'): void
+  (e: 'open-library'): void
   (e: 'open-admin'): void
 }>()
 
@@ -62,9 +68,17 @@ const rows = computed((): { label: string; status: RowStatus; detail: string }[]
     </ul>
 
     <div class="flex flex-wrap gap-2">
-      <UiButton variant="primary" class="min-h-11" :loading="isStarting" :disabled="!configState.hasLlmConfig" @click="emit('play')">
-        Play The Architect
+      <UiButton
+        v-if="firstAdventure"
+        variant="primary"
+        class="min-h-11"
+        :loading="isStarting"
+        :disabled="!configState.hasLlmConfig"
+        @click="emit('play')"
+      >
+        Play {{ firstAdventure }}
       </UiButton>
+      <UiButton v-else variant="primary" class="min-h-11" @click="emit('open-library')">Choose an adventure</UiButton>
       <UiButton class="min-h-11" @click="emit('open-admin')">Advanced settings</UiButton>
     </div>
   </WizardPage>

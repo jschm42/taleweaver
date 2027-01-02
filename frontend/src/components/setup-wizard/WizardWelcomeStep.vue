@@ -6,6 +6,11 @@ import type { SetupMode } from './wizardPresets'
 
 const mode = defineModel<SetupMode>({ required: true })
 
+defineProps<{
+  /** Title of the adventure that is already in the library, if any. */
+  firstAdventure?: string
+}>()
+
 const OPTIONS = [
   {
     value: 'openrouter' as SetupMode,
@@ -35,8 +40,8 @@ const OPTIONS = [
       later in the admin settings.
     </template>
     <UiRadioCards v-model="mode" :options="OPTIONS" label="How do you want to run TaleWeaver?" :columns="1" />
-    <p class="wb-hint">
-      Your first adventure, <span class="font-medium text-wb-strong">The Architect</span>, is already in your library.
+    <p v-if="firstAdventure" class="wb-hint">
+      Your first adventure, <span class="font-medium text-wb-strong">{{ firstAdventure }}</span>, is already in your library.
     </p>
   </WizardPage>
 </template>
