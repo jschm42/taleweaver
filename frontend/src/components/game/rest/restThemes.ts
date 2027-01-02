@@ -1,93 +1,112 @@
 /**
- * restThemes — one small world per dialog skin for the rest animation: the colors of its sky and
- * what stands below it. Painters with more to draw live in restFantasy.ts and restCities.ts.
+ * restThemes — the look of the rest animation per dialog skin: the light of each part of the day
+ * and a seamless pattern for the background. The pattern is only a mask, so its color is always
+ * the accent of the skin.
  */
 import type { SkinId } from '@/skins/skinRegistry'
 import type { DayPhase } from '@/utils/dayPhases'
-import type { SkyColors } from './restSky.ts'
-import { hex, type Painter } from './restStage.ts'
-import * as cities from './restCities.ts'
-import * as fantasy from './restFantasy.ts'
 
 export interface RestTheme {
-  sky: Record<DayPhase, SkyColors>
-  /** Behind the land: stars, sun, moon, clouds. */
-  heaven: Painter
-  land: Painter
-  /** In front of everything: rain, fog. */
-  air?: Painter
-  /** Size of one drawn dot in CSS pixels; large dots make pixel art. */
-  dot?: number
+  light: Record<DayPhase, string>
+  /** One tile as CSS `mask-image`. */
+  pattern: string
+  /** Width and height of the tile in CSS pixels; the pattern drifts by one tile. */
+  tile: [number, number]
 }
 
-const sky = (dawn: string, day: string, dusk: string, night: string): Record<DayPhase, SkyColors> => {
-  const pair = (colors: string): SkyColors => colors.split(' ').map(hex) as SkyColors
-  return { dawn: pair(dawn), day: pair(day), dusk: pair(dusk), night: pair(night) }
+const light = (colors: string): Record<DayPhase, string> => {
+  const [dawn, day, dusk, night] = colors.split(' ')
+  return { dawn, day, dusk, night }
 }
+
+/** Shapes are outlines; `f` marks filled ones. */
+function tile(width: number, height: number, shapes: string, stroke = 1.5): Pick<RestTheme, 'pattern' | 'tile'> {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">`
+    + `<style>.f{fill:#000;stroke:none}</style>`
+    + `<g fill="none" stroke="#000" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round">${shapes}</g></svg>`
+  return { pattern: `url("data:image/svg+xml,${encodeURIComponent(svg)}")`, tile: [width, height] }
+}
+
+/** The same shapes at several places of the tile. */
+const at = (places: [number, number][], shapes: string): string =>
+  places.map(([x, y]) => `<g transform="translate(${x} ${y})">${shapes}</g>`).join('')
+
+/** Places of a brick-like layout: the middle and all four corners. */
+const staggered = (w: number, h: number): [number, number][] => [[w / 2, h / 2], [0, 0], [w, 0], [0, h], [w, h]]
+
+const PIXEL_MOON = 'M12 0h20v4h-12v4h-4v16h4v4h12v4h-20v-4h-4v-4h-4v-16h4v-4h4z'
 
 export const REST_THEMES: Record<SkinId, RestTheme> = {
+  // Compass stars in a diamond lattice.
   classic: {
-    sky: sky('#39508f #f7b27a', '#2f7fd1 #b9e2f5', '#3d2f78 #f58a5b', '#050a1f #1d2b57'),
-    heaven: fantasy.openSky,
-    land: fantasy.pineCamp,
+    light: light('#f7b27a #b9e2f5 #f58a5b #1d2b57'),
+    ...tile(96, 96, '<path d="M0 0L96 96M96 0L0 96"/>'
+      + at([[48, 0], [48, 96], [0, 48], [96, 48]], '<path class="f" d="M0-16L3-3L16 0L3 3L0 16L-3 3L-16 0L-3-3z"/>')),
   },
+  // Gothic tracery: quatrefoils between lozenges.
   chronicle: {
-    sky: sky('#a9835f #f2c98b', '#8fb0a6 #f0deb2', '#6b3a3c #e59a55', '#171a2b #3f3a4a'),
-    heaven: fantasy.engravedSky,
-    land: fantasy.castle,
+    light: light('#f2c98b #f0deb2 #e59a55 #3f3a4a'),
+    ...tile(100, 100, '<path d="M50 0L100 50L50 100L0 50z"/>'
+      + at(staggered(100, 100), '<circle cy="-9" r="9"/><circle cy="9" r="9"/><circle cx="-9" r="9"/><circle cx="9" r="9"/><circle class="f" r="3"/>')),
   },
+  // Pentagrams and crescent moons.
   grimoire: {
-    sky: sky('#2b1216 #8c4a35', '#4a3b38 #a58f78', '#2c0c12 #a3261f', '#080506 #331016'),
-    heaven: fantasy.bloodMoonSky,
-    land: fantasy.cathedral,
-    air: fantasy.bats,
+    light: light('#8c4a35 #a58f78 #a3261f #331016'),
+    ...tile(130, 130, at([[65, 65]], '<circle r="34"/><circle r="29"/><path d="M0-29L17 23.5L-27.6-9H27.6L-17 23.5z"/>')
+      + at([[0, 0], [130, 0], [0, 130], [130, 130]], '<path class="f" d="M7-20A21 21 0 1 0 7 20A17 17 0 1 1 7-20z"/>')
+      + at([[65, 0], [65, 130], [0, 65], [130, 65]], '<path d="M0-9V9M-9 0H9"/>')),
   },
+  // Eyes that look out of waves.
   eldritch: {
-    sky: sky('#1b2a1c #7d8a4a', '#40523f #a5ad84', '#1f2413 #7c6a2a', '#030604 #16271a'),
-    heaven: fantasy.watchingSky,
-    land: fantasy.deadWood,
-    air: fantasy.fog,
+    light: light('#7d8a4a #a5ad84 #7c6a2a #16271a'),
+    ...tile(120, 90, '<path d="M0 22Q30-8 60 22T120 22M0 67Q30 97 60 67T120 67"/>'
+      + at(staggered(120, 90), '<path d="M-26 0Q0-22 26 0Q0 22-26 0z"/><circle r="9"/><path class="f" d="M0-8Q5 0 0 8Q-5 0 0-8z"/>')),
   },
+  // Greek key.
   ancient: {
-    sky: sky('#5b3b4a #f0a45f', '#5f97b0 #f0dcae', '#58233a #ee7a35', '#0a0a1a #2d2136'),
-    heaven: fantasy.openSky,
-    land: fantasy.standingStones,
+    light: light('#f0a45f #f0dcae #ee7a35 #2d2136'),
+    ...tile(60, 80, '<path d="M0 50H50V10H10V35H30V25M50 50H60M0 62H60M0 0H60"/><path class="f" d="M30 66l5 5l-5 5l-5-5z"/>', 3),
   },
+  // Fat stars and sleepy letters.
   toon: {
-    sky: sky('#ff9ecb #ffe27a', '#3bb7ff #c8f3ff', '#8a4fff #ff9a5c', '#1b1f78 #4a48c9'),
-    heaven: fantasy.cartoonSky,
-    land: fantasy.cartoonHills,
+    light: light('#ffe27a #c8f3ff #ff9a5c #4a48c9'),
+    ...tile(130, 130, at([[32, 34], [97, 99]], '<path class="f" d="M0-22L6.500-8L22-6.500L10.500 3.500L14 19L0 11L-14 19L-10.500 3.500L-22-6.500L-6.500-8z"/>')
+      + '<path d="M84 22H108L84 48H108M22 88H40L22 108H40"/>', 7),
   },
+  // Moons and plus signs made of blocks.
   pixel: {
-    sky: sky('#5a4fb0 #ff9f8a', '#3c8cf0 #a8e4ff', '#4a2a8c #ff7a5c', '#0a0d3c #2a2f86'),
-    heaven: fantasy.pixelSky,
-    land: fantasy.pineCamp,
-    dot: 5,
+    light: light('#ff9f8a #a8e4ff #ff7a5c #2a2f86'),
+    ...tile(96, 96, `<g shape-rendering="crispEdges"><path class="f" d="${PIXEL_MOON}"/>`
+      + '<path class="f" d="M60 52h8v8h8v8h-8v8h-8v-8h-8v-8h8zM72 12h4v4h-4zM16 68h4v4h-4zM84 84h4v4h-4z"/></g>'),
   },
+  // Art deco fans.
   noir: {
-    sky: sky('#2c2c2e #a9a59b', '#77767a #cfcbc0', '#1e1d20 #8c867b', '#060607 #2b2b2f'),
-    heaven: cities.smokySky,
-    land: cities.hotelStreet,
-    air: cities.rain,
+    light: light('#a9a59b #cfcbc0 #8c867b #2b2b2f'),
+    ...tile(88, 88, at([[44, 44], [0, 88], [88, 88], [0, 0], [88, 0]],
+      '<path d="M-44 0A44 44 0 0 1 44 0M-33 0A33 33 0 0 1 33 0M-22 0A22 22 0 0 1 22 0M-11 0A11 11 0 0 1 11 0"/>')),
   },
+  // Crosshairs on a city grid.
   thriller: {
-    sky: sky('#1c2a3a #c98a6b', '#5d7890 #c3d0da', '#1a2233 #d6573c', '#04070c #17222f'),
-    heaven: cities.smokySky,
-    land: cities.towers,
+    light: light('#c98a6b #c3d0da #d6573c #17222f'),
+    ...tile(120, 120, '<path d="M0 0H120M0 0V120" stroke-dasharray="4 6"/>'
+      + at([[60, 60]], '<circle r="22"/><circle r="10"/><path d="M0-30V-14M0 14V30M-30 0H-14M14 0H30"/><circle class="f" r="2"/>')),
   },
+  // Circuit board.
   terminal: {
-    sky: sky('#12103a #ff5fa2', '#073b57 #4fd6e8', '#1a0b3d #ff4f7b', '#01060c #062638'),
-    heaven: cities.stripedSun,
-    land: cities.neonGrid,
+    light: light('#ff5fa2 #4fd6e8 #ff4f7b #062638'),
+    ...tile(120, 120, '<path d="M0 30H35L55 50V85M120 30H90L75 15V0M75 120V100L90 85H105M20 120V80L30 70M20 0V12"/>'
+      + at([[55, 90], [110, 85], [34, 66], [20, 17], [90, 55]], '<circle r="5"/>')
+      + '<path d="M90 50V30"/>'),
   },
+  // Hexagonal hull plates.
   starship: {
-    sky: sky('#050816 #16275a', '#081030 #1d3a78', '#050816 #2a1f55', '#02030b #0a1030'),
-    heaven: cities.deepSpace,
-    land: cities.planet,
+    light: light('#16275a #1d3a78 #2a1f55 #0a1030'),
+    ...tile(84, 145.5, '<path d="M42 0V24.250L84 48.500V97L42 121.250V145.500M42 24.250L0 48.500V97L42 121.250"/>'
+      + at([[42, 72.75], [0, 0], [84, 0], [0, 145.5], [84, 145.5]], '<path d="M0-12L10.400-6V6L0 12L-10.400 6V-6z"/>')),
   },
+  // Wallpaper of the seventies: interlocked rings with starbursts.
   sitcom: {
-    sky: sky('#f7a9a0 #ffe3b0', '#6cc5d9 #e9f7ee', '#8a5a9c #ffb27a', '#17305a #3e5f8f'),
-    heaven: fantasy.openSky,
-    land: cities.suburb,
+    light: light('#ffe3b0 #e9f7ee #ffb27a #3e5f8f'),
+    ...tile(100, 100, at(staggered(100, 100), '<circle r="40"/><circle r="28"/><circle class="f" r="7"/><path d="M0-18V-12M0 12V18M-18 0H-12M12 0H18M-13-13L-9-9M9 9L13 13M13-13L9-9M-9 9L-13 13"/>'), 4),
   },
 }

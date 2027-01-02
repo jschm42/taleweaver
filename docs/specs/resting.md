@@ -59,16 +59,19 @@ Once the time has passed and before the narration, the turn stream sends the eve
 Every rest sends it: `/rest <duration>`, rest items, and the Play-Agent's rests. Bare `/rest` sends
 `ticks: 0` before the Game Master judges it. A refused rest and `/rest` in a fight send nothing.
 
-`RestOverlay.vue` then covers the whole screen for about six seconds: sun and moon cross the sky
-above a landscape of the active skin while the clock runs to the new time, backwards when time
-turns back. A click, a tap, Space, Enter or Escape skips it. Speech, cut-scenes and the ending wait
-until it is gone (`useRestCurtain.ts`); the story is written behind it. More than a day turns the
-sky once plus the remainder. Without a time of day the sky is only a picture: an evening turns into
-a morning. With reduced motion, one still picture of the new time is shown.
+`RestOverlay.vue` then covers the whole screen for about eight seconds: an hourglass sways and glows
+in front of a drifting pattern of the active skin, and sand runs through it. Sun and moon wander
+around it on a dial of 24 hours with a trail of the time that passed, the light of the background
+follows the parts of the day, and the clock runs to the new time. When time turns back, all of it
+runs backwards. A click, a tap, Space, Enter or Escape skips it. Speech, cut-scenes and the ending
+wait until it is gone (`useRestCurtain.ts`); the story is written behind it. More than a day turns
+the dial once plus the remainder. Without a time of day the dial is only a picture: an evening turns
+into a morning. With reduced motion, one still picture of the new time is shown.
 
-Everything is drawn on a canvas in `components/game/rest/`: `restSky.ts` (time, sun, moon, colors),
-`restThemes.ts` (one world per skin), `restFantasy.ts` and `restCities.ts` (the painters). A new skin
-needs an entry in `REST_THEMES`.
+Files in `components/game/rest/`: `restSky.ts` (time, dial, light), `restThemes.ts` (light and
+pattern per skin), `restSand.ts` (falling grains). The pattern is a CSS mask, so it always has the
+skin's accent color. A new skin needs an entry in `REST_THEMES`. The picture is
+`assets/rest/hourglass.webp`; the pixel skin has its own coarse version.
 
 ## Resting rules of an adventure
 
