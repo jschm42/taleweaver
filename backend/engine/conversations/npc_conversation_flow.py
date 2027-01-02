@@ -30,6 +30,7 @@ from backend.engine.conversations.chatter import (
     plan_beat,
 )
 from backend.engine.conversations.gossip import append_gossip_log, spread_gossip
+from backend.engine.conversations.listening import quiet_companion_id
 from backend.engine.conversations.settings import conversation_settings
 from backend.engine.conversations.state import (
     heard_topics,
@@ -41,8 +42,6 @@ from backend.engine.conversations.state import (
 )
 from backend.engine.conversations.topics import ConversationTopic
 from backend.engine.interaction.switch_service import SwitchService
-from backend.engine.party.companion_config import companion_config
-from backend.engine.party.party_state import read_party
 from backend.engine.rules.world_memories import add_world_memory, make_world_memory
 from backend.engine.scripting import ScriptMessage
 from backend.engine.scripting.dialog import pending_dialog
@@ -69,16 +68,6 @@ async def _session_npcs(manager: Any) -> list[WorldEntity]:
     rows = list(res.scalars().all())
     apply_entity_overrides(rows, manager.state.entity_states or {})
     return rows
-
-
-def _quiet_companion_id(entity_states: Any, npcs: list[WorldEntity]) -> str:
-    """The active companion when its banter level is QUIET (it never starts a talk)."""
-    active = read_party(entity_states).active_id or ""
-    row = next((n for n in npcs if str(n.id).upper() == active.upper()), None)
-    config = companion_config(
-        row.metadata_json if row and isinstance(row.metadata_json, dict) else {}
-    )
-    return active if config and config.banter == "QUIET" else ""
 
 
 def _skip_reason(manager: Any) -> str:
@@ -158,13 +147,11 @@ async def plan_conversation_beat(manager: Any, interacted_ids: list[str]) -> Asy
         return
     npcs = await _session_npcs(manager)
     in_scene = [n for n in npcs if str(n.current_scene_id or "") == scene_id]
-    quiet_companion = _quiet_companion_id(manager.state.entity_states, npcs)
+    quiet_companion = quiet_companion_id(manager.state.entity_states, npcs)
     speakers = [n for n in in_scene if can_chat(n, quiet_companion)]
     scene_npc_ids = {str(n.id).upper() for n in in_scene}
     addressed = any(str(i).upper() in scene_npc_ids for i in interacted_ids or [])
     request = _request(manager, data, addressed, arrival)
-    # The client's listening mode stops once nobody here can hold a conversation.
-    data["listen_possible"] = len(speakers) >= 2
     beat = await _plan(manager, speakers, data, request.listen) if beat_due(request) else None
     data["listen_streak"] = (
         int(data.get("listen_streak") or 0) + 1 if beat and request.listen else 0

@@ -66,8 +66,9 @@ other input (`GameView` `isActionInputBlocked`). Every switch is reported with
 message (no LLM call) and is hidden in the feed. It loops `/listen` → wait for TTS (`waitForSpeechToFinish`; without auto-speech a 7 s
 reading pause) → next `/listen`. The backend tracks `listen_streak`: a `/listen` right after a
 `/listen` beat continues `last_pair` (`Beat.continues`, "go on with their conversation") unless
-an open topic wins. `sheet.npc_chatter.listen_possible` (two speakers at the last message's
-place) ends the loop; so do a dialog, combat and input locked by the game. There is no step
+an open topic wins. `sheet.npc_chatter.listen_possible` (two characters here can talk, read live
+for every sheet, `engine/conversations/listening.py`) ends the loop when false, and the ear button
+is then dimmed and explains why on a click; so do a dialog, combat and input locked by the game. There is no step
 limit: every step is a paid turn, so the mode only stops when the player stops it or the
 situation changes. `/listen` is hidden in the story feed.
 

@@ -26,7 +26,7 @@ const props = defineProps<{
   inventory?: any[]
   sheet?: any
   turnError?: { message: string; action: string } | null
-  /** Someone here can talk, so listening mode may start (the listen button is shown). */
+  /** Two characters here can talk, so listening mode may start; else the listen button is dimmed. */
   listenAvailable?: boolean
   /** Listening mode is on: the button stops it, every other input stays locked. */
   listeningActive?: boolean
@@ -74,10 +74,12 @@ function navigateHistory(direction: 'up' | 'down') {
 
 // On phones listening starts in the action bar's More menu; the button only shows up to stop it.
 const showListenButton = computed(() => !!props.listeningActive
-  || (!!props.listenAvailable && !props.agentActive && !isCompact.value))
+  || (!props.agentActive && !isCompact.value))
 const listenButtonTitle = computed(() => props.listeningActive
   ? `Listening: click to stop (${LISTEN_SHORTCUT_LABEL})`
-  : `Listen: keep quiet while the characters here talk with each other (${LISTEN_SHORTCUT_LABEL})`)
+  : !props.listenAvailable
+    ? 'Listen: needs two characters here who can talk with each other'
+    : `Listen: keep quiet while the characters here talk with each other (${LISTEN_SHORTCUT_LABEL})`)
 const inputPlaceholder = computed(() => {
   if (props.lockedText) return props.lockedText
   if (props.listeningActive && isCompact.value) return 'Listening... tap the ear to stop'
@@ -447,7 +449,9 @@ defineExpose({
         class="flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-xl border transition-all shadow-md active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer"
         :class="props.listeningActive
           ? 'bg-sky-500 border-sky-300 text-slate-950 hover:bg-sky-400 animate-pulse'
-          : 'bg-slate-900 border-slate-700/80 text-slate-300 hover:border-sky-400/60 hover:bg-sky-500/10 hover:text-sky-300'"
+          : !props.listenAvailable
+            ? 'bg-slate-900 border-slate-700/80 text-slate-500 opacity-60'
+            : 'bg-slate-900 border-slate-700/80 text-slate-300 hover:border-sky-400/60 hover:bg-sky-500/10 hover:text-sky-300'"
       >
         <Ear class="w-5 h-5" />
       </button>

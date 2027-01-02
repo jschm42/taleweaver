@@ -276,7 +276,9 @@ async def test_listen_alone_and_player_switch(patched_npcs):
     await _run(manager)
     alone = take_pending_beat(manager.state)
     apply_state_settings(manager.state, GameSessionUpdate(npc_chatter=False))
-    sheet = chatter_sheet_fields({"chatter": "NORMAL"}, manager.state.entity_states)
+    sheet = chatter_sheet_fields(
+        {"chatter": "NORMAL"}, manager.state.entity_states, listen_possible=False
+    )
 
     # Assert
     assert alone == LISTEN_ALONE_DIRECTION
@@ -488,13 +490,11 @@ async def test_listening_mode_continues_the_same_pair(patched_npcs):
     manager.listen_requested = True
     await _run(manager)
     third = take_pending_beat(manager.state)
-    sheet = chatter_sheet_fields(None, manager.state.entity_states)
 
     # Assert
     assert "talk with each other" in first and "Bram" in first and "Mara" in first
     assert "go on with their conversation" in second and "Bram" in second and "Mara" in second
     assert "go on with their conversation" not in third
-    assert sheet["listen_possible"] is True
 
 
 def test_gossip_log_and_hearsay_reach_the_debug_view():

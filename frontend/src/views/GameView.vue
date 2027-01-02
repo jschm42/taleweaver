@@ -567,6 +567,15 @@ const isActionInputBlocked = computed(() => isTurnInputBlocked.value || listenin
 const listenAvailable = computed(() => sheet.value?.npc_chatter?.listen_possible !== false && !sheet.value?.agent_active)
 useListeningShortcut(listening, () => listenAvailable.value && status.value === 'connected'
   && !isTurnInputBlocked.value && !combat.value?.active)
+/** The listen button: without two characters who can talk here it says why nothing starts. */
+function toggleListening(): void {
+  if (!listening.active.value && !listenAvailable.value) {
+    addNotification('There is nobody to listen to here: it takes two characters who can talk with each other.', 'info')
+    return
+  }
+  listening.toggle()
+}
+
 const dialogChoiceError = ref('')
 
 // The die of a risky answer rolls before the story and its speech go on.
@@ -2283,7 +2292,7 @@ usePlayAgentAutoLoop()
       :listening-active="listening.active.value"
       :listen-available="listenAvailable"
       @send="handlePlayerInput"
-      @toggle-listening="listening.toggle()"
+      @toggle-listening="toggleListening"
       @retry-turn="retryLastAction"
       @cancel-turn-error="cancelTurnError"
       @open-sheet="(tab?: SheetTabId) => { sheetInitialTab = tab ?? null; showSheet = true }"
