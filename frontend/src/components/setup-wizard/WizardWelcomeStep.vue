@@ -1,56 +1,47 @@
 <script setup lang="ts">
-import { Cloud, HardDrive } from 'lucide-vue-next'
-import { wizardStyles, type SetupMode } from './wizardPresets'
+import { Cloud, HardDrive, Plug } from 'lucide-vue-next'
+import UiRadioCards from '@/components/ui/UiRadioCards.vue'
+import WizardPage from './WizardPage.vue'
+import type { SetupMode } from './wizardPresets'
 
 const mode = defineModel<SetupMode>({ required: true })
 
-const options = [
+defineProps<{
+  /** Title of the adventure that is already in the library, if any. */
+  firstAdventure?: string
+}>()
+
+const OPTIONS = [
   {
-    id: 'cloud' as SetupMode,
-    icon: Cloud,
-    title: 'Cloud providers',
-    text: 'Use API keys for OpenAI, Anthropic, Google and others. Best quality, quickest setup.',
+    value: 'openrouter' as SetupMode,
+    icon: Plug,
+    label: 'Connect with OpenRouter (recommended)',
+    description: 'Sign in, choose one of three model sets, play. Text and images with one account, paid by use.',
   },
   {
-    id: 'local' as SetupMode,
+    value: 'cloud' as SetupMode,
+    icon: Cloud,
+    label: 'Use my own API keys',
+    description: 'For accounts at OpenAI, Anthropic, Google and others. You choose every model yourself.',
+  },
+  {
+    value: 'local' as SetupMode,
     icon: HardDrive,
-    title: 'Run locally',
-    text: 'Use Ollama for text and Stable Diffusion for images on your own hardware. No API keys needed.',
+    label: 'Run locally',
+    description: 'Ollama for text, Stable Diffusion for images, on your own hardware. No account needed.',
   },
 ]
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div>
-      <h3 class="text-lg font-black text-white mb-2">Welcome to TaleWeaver</h3>
-      <p :class="wizardStyles.hint">
-        A few settings are needed before the Game Master can tell stories: an AI model for text,
-        optionally an image generator and a voice. This takes about two minutes. You can skip any
-        page and change everything later in the admin settings.
-      </p>
-    </div>
-
-    <div>
-      <span :class="wizardStyles.label">How do you want to run TaleWeaver?</span>
-      <div class="grid sm:grid-cols-2 gap-3">
-        <button
-          v-for="option in options"
-          :key="option.id"
-          type="button"
-          :class="[wizardStyles.option, mode === option.id ? wizardStyles.optionActive : wizardStyles.optionIdle]"
-          @click="mode = option.id"
-        >
-          <component :is="option.icon" class="w-5 h-5 text-aether-primary mb-3" />
-          <p class="text-sm font-black text-white mb-1">{{ option.title }}</p>
-          <p :class="wizardStyles.hint">{{ option.text }}</p>
-        </button>
-      </div>
-    </div>
-
-    <p class="text-xs text-slate-400">
-      Your first adventure, <span class="font-bold text-white">The Architect</span>, is already in
-      your library and ready to play once the setup is done.
+  <WizardPage title="Welcome to TaleWeaver">
+    <template #intro>
+      The Game Master needs an AI model to tell stories. Images and a voice are optional. You can change everything
+      later in the admin settings.
+    </template>
+    <UiRadioCards v-model="mode" :options="OPTIONS" label="How do you want to run TaleWeaver?" :columns="1" />
+    <p v-if="firstAdventure" class="wb-hint">
+      Your first adventure, <span class="font-medium text-wb-strong">{{ firstAdventure }}</span>, is already in your library.
     </p>
-  </div>
+  </WizardPage>
 </template>

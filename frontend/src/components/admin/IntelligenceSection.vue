@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
-import { Copy, RefreshCw } from 'lucide-vue-next'
+import { Copy, ListChecks, RefreshCw } from 'lucide-vue-next'
 import { cloneValue, useDraft } from '@/composables/useDraft'
+import ModelSetDialog from '@/components/openrouter/ModelSetDialog.vue'
 import PageHeader from '@/components/workbench/PageHeader.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -13,6 +14,7 @@ import UiSaveBar from '@/components/ui/UiSaveBar.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiToggle from '@/components/ui/UiToggle.vue'
 import LlmPassCard from './LlmPassCard.vue'
+import { isOpenRouterConnected } from '@/store/openRouter'
 
 const props = defineProps<{
   llmForm: any
@@ -73,6 +75,8 @@ const normalizeLocalForm = (data: any) => {
 }
 
 const { draft: localForm, isDirty, changedCount, reset } = useDraft(() => normalizeLocalForm(props.llmForm))
+
+const isModelSetDialogOpen = ref(false)
 
 type TabFilter = 'all' | 'core' | 'world' | 'aux' | 'endpoints'
 const activeTab = ref<TabFilter>('all')
@@ -138,11 +142,21 @@ function runTest(payload: Record<string, unknown>): void {
   <div class="space-y-6">
     <PageHeader title="Intelligence" description="Which AI model runs each part of the game: rules, narration, world creation and memory. The Play-Agent has its own page.">
       <template #actions>
+        <UiButton
+          v-if="isOpenRouterConnected"
+          :icon="ListChecks"
+          :disabled="isDirty"
+          :title="isDirty ? 'Save or discard your changes first' : 'Choose one of three tested model sets from OpenRouter'"
+          @click="isModelSetDialogOpen = true"
+        >
+          Suggest models
+        </UiButton>
         <UiButton :icon="Copy" title="Use the provider and model of pass 1 for all other passes" @click="syncFromPass1">
           Copy pass 1 to all
         </UiButton>
       </template>
     </PageHeader>
+    <ModelSetDialog v-model:open="isModelSetDialogOpen" />
 
     <UiNotice v-if="missingProviders.length > 0" tone="warn" title="API key missing">
       Some passes use providers without a key: {{ missingProviders.map(getProviderName).join(', ') }}.

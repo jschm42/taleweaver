@@ -4,7 +4,10 @@ import { settingsService } from '@/services/settingsService'
 import { testService } from '@/services/testService'
 import { configState } from '@/store/config'
 import WizardModelPicker from './WizardModelPicker.vue'
-import { LLM_PRESETS, needsKey, resolvePreset, wizardStyles, type SetupMode } from './wizardPresets'
+import UiField from '@/components/ui/UiField.vue'
+import UiInput from '@/components/ui/UiInput.vue'
+import WizardPage from './WizardPage.vue'
+import { LLM_PRESETS, needsKey, resolvePreset, type SetupMode } from './wizardPresets'
 
 const props = defineProps<{ mode: SetupMode }>()
 
@@ -168,14 +171,11 @@ defineExpose({ save })
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div>
-      <h3 class="text-lg font-black text-white mb-2">Intelligence</h3>
-      <p :class="wizardStyles.hint">
-        The Game Master uses a strong model for narration and world building, and a cheaper fast model
-        for quick checks. They can come from different providers. This is required to play.
-      </p>
-    </div>
+  <WizardPage title="Intelligence" :error="errorMessage">
+    <template #intro>
+      The Game Master uses a strong model for narration and world building, and a cheaper fast model
+      for quick checks. They can come from different providers. This is required to play.
+    </template>
 
     <WizardModelPicker
       id="wizard-story"
@@ -213,24 +213,17 @@ defineExpose({ save })
       @test-capabilities="runTest('wizard-llm-fast', fast, 'small', true)"
     />
 
-    <div v-if="usesOllama">
-      <label :class="wizardStyles.label" for="wizard-ollama-url">Ollama URL</label>
-      <input id="wizard-ollama-url" v-model="ollamaUrl" :class="wizardStyles.input" />
-    </div>
+    <UiField v-if="usesOllama" id="wizard-ollama-url" label="Ollama URL">
+        <UiInput v-model="ollamaUrl" />
+      </UiField>
 
-    <div v-if="usesCustomOpenai">
-      <label :class="wizardStyles.label" for="wizard-custom-openai-url">OpenAI-Compatible Base URL</label>
-      <input
-        id="wizard-custom-openai-url"
-        v-model="customOpenaiUrl"
-        :class="wizardStyles.input"
-        placeholder="http://localhost:8080/v1"
-      />
-      <p :class="[wizardStyles.hint, 'mt-1']">
-        Endpoint URL ending in /v1 (e.g. http://localhost:8080/v1 or https://api.openai.com/v1).
-      </p>
-    </div>
-
-    <p v-if="errorMessage" :class="wizardStyles.error">{{ errorMessage }}</p>
-  </div>
+    <UiField
+      v-if="usesCustomOpenai"
+      id="wizard-custom-openai-url"
+      label="OpenAI-compatible base URL"
+      hint="Ends in /v1, for example http://localhost:8080/v1 or https://api.openai.com/v1."
+    >
+      <UiInput v-model="customOpenaiUrl" placeholder="http://localhost:8080/v1" />
+    </UiField>
+  </WizardPage>
 </template>

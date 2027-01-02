@@ -70,7 +70,7 @@ signed-in account.
   welcome → story language (`default_language`) → voice/auto-speak (`tts_preferences.enabled`).
   Finishing stores `state = "completed"`, closing it stores `"skipped"`; either way it does not
   reappear. The settings can be changed later in the profile settings.
-* **Administrators** keep the server-wide setup wizard (`SetupWizardModal.vue`) for LLM,
+* **Administrators** keep the server-wide setup wizard (`SetupWizard.vue`, a full view) for LLM,
   image and audio configuration.
 
 Because the state lives per user, approving or dismissing the wizard never affects other

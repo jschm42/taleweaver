@@ -57,6 +57,7 @@ from backend.api.routes import (
     model_discovery_api,
     narrator_voices_api,
     oauth_api,
+    openrouter_api,
     setup_wizard_api,
     spa_index,
     stt_api,
@@ -261,6 +262,7 @@ app.include_router(config_api.router, prefix="/api")
 app.include_router(catalog_defaults_api.router, prefix="/api")
 app.include_router(setup_wizard_api.router, prefix="/api")
 app.include_router(model_discovery_api.router, prefix="/api")
+app.include_router(openrouter_api.router, prefix="/api")
 app.include_router(adventures.router, prefix="/api")
 app.include_router(avatars.router, prefix="/api")
 app.include_router(user_characters.router, prefix="/api")

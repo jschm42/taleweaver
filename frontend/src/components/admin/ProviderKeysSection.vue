@@ -6,6 +6,7 @@ import ProviderKeyModal from './ProviderKeyModal.vue'
 import { PROVIDERS, type ProviderMeta } from './providerCatalog'
 import { useKeyPolicy } from './useKeyPolicy'
 import { confirmDialog } from '@/composables/useDialogs'
+import OpenRouterCard from '@/components/openrouter/OpenRouterCard.vue'
 import PageHeader from '@/components/workbench/PageHeader.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -92,6 +93,8 @@ function resetFilters(): void {
         <UiBadge :tone="configuredCount > 1 ? 'accent' : 'warn'">{{ configuredCount }} ready</UiBadge>
       </template>
     </PageHeader>
+
+    <OpenRouterCard />
 
     <UiCard :padded="false">
       <div class="flex flex-col gap-3 border-b border-wb-line p-3 sm:flex-row sm:items-center sm:justify-between">

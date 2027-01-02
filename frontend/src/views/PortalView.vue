@@ -153,6 +153,18 @@ function openAdventureLibrary() {
   void adventureLibrary.openDialog()
 }
 
+// The setup assistant leads here when the library has no adventure to start with.
+watch(
+  () => route.query.library,
+  (library) => {
+    if (library !== 'open') return
+    openAdventureLibrary()
+    const { library: _library, ...remainingQuery } = route.query
+    router.replace({ name: 'portal', query: remainingQuery })
+  },
+  { immediate: true },
+)
+
 function closeAdventureLibrary() {
   adventureLibrary.closeDialog()
 }
@@ -382,7 +394,7 @@ onMounted(() => {
 watch(
   () => configState.isLoaded,
   (loaded) => {
-    // Admins get the setup assistant instead (SetupWizardModal).
+    // Admins get the setup assistant instead (SetupWizard).
     if (loaded && !hasCheckedSetup.value && !isAdmin.value) {
       const isDismissed = localStorage.getItem('taleweaver_setup_warning_dismissed') === 'true'
       const needsLlm = !configState.hasLlmConfig

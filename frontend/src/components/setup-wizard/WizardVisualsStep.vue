@@ -6,7 +6,11 @@ import { configState } from '@/store/config'
 import { setVisualsOptOut, setupWizardState } from '@/store/setupWizard'
 import ComfyUISettings from '@/components/admin/ComfyUISettings.vue'
 import WizardModelPicker from './WizardModelPicker.vue'
-import { IMAGE_PRESETS, needsKey, resolvePreset, wizardStyles, type SetupMode } from './wizardPresets'
+import UiField from '@/components/ui/UiField.vue'
+import UiInput from '@/components/ui/UiInput.vue'
+import UiToggle from '@/components/ui/UiToggle.vue'
+import WizardPage from './WizardPage.vue'
+import { IMAGE_PRESETS, needsKey, resolvePreset, type SetupMode } from './wizardPresets'
 
 const props = defineProps<{ mode: SetupMode }>()
 
@@ -120,25 +124,15 @@ defineExpose({ save })
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div>
-      <h3 class="text-lg font-black text-white mb-2">Visuals</h3>
-      <p :class="wizardStyles.hint">
-        Images bring covers, scenes and characters to life. Scenes and quick assets can use different
-        providers. TaleWeaver also works text-only.
-      </p>
-    </div>
+  <WizardPage title="Visuals" :error="errorMessage">
+    <template #intro>
+      Images bring covers, scenes and characters to life. Scenes and quick assets can use different
+      providers. TaleWeaver also works text-only.
+    </template>
 
-    <label class="flex items-center gap-3 cursor-pointer select-none">
-      <input v-model="noImages" type="checkbox" class="w-4 h-4 accent-emerald-400" />
-      <span class="text-sm font-bold text-white">No images — play text-only</span>
-    </label>
+    <UiToggle v-model="noImages" label="No images" description="Play text-only. You can turn images on later." />
 
-    <p v-if="noImages" :class="wizardStyles.hint">
-      Adventures will be text-only. You can enable images later in the admin settings.
-    </p>
-
-    <template v-else>
+    <template v-if="!noImages">
       <WizardModelPicker
         id="wizard-scene"
         v-model:provider="scene.provider"
@@ -181,21 +175,16 @@ defineExpose({ save })
         :advanced="scene.provider === 'comfyui'"
       />
 
-      <div v-if="usesProvider('lumigen')">
-        <label :class="wizardStyles.label" for="wizard-t2i-lumigen">Lumigen MCP URL</label>
-        <input id="wizard-t2i-lumigen" v-model="lumigenUrl" :class="wizardStyles.input" />
-      </div>
+      <UiField v-if="usesProvider('lumigen')" id="wizard-t2i-lumigen" label="Lumigen MCP URL">
+        <UiInput v-model="lumigenUrl" />
+      </UiField>
 
-      <div v-if="usesProvider('ollama')">
-        <label :class="wizardStyles.label" for="wizard-t2i-ollama">Ollama URL</label>
-        <input id="wizard-t2i-ollama" v-model="ollamaUrl" :class="wizardStyles.input" />
-      </div>
-      <div v-if="usesProvider('stable_diffusion')">
-        <label :class="wizardStyles.label" for="wizard-sd-url">Stable Diffusion URL</label>
-        <input id="wizard-sd-url" v-model="stableDiffusionUrl" :class="wizardStyles.input" />
-      </div>
+      <UiField v-if="usesProvider('ollama')" id="wizard-t2i-ollama" label="Ollama URL">
+        <UiInput v-model="ollamaUrl" />
+      </UiField>
+      <UiField v-if="usesProvider('stable_diffusion')" id="wizard-sd-url" label="Stable Diffusion URL">
+        <UiInput v-model="stableDiffusionUrl" />
+      </UiField>
     </template>
-
-    <p v-if="errorMessage" :class="wizardStyles.error">{{ errorMessage }}</p>
-  </div>
+  </WizardPage>
 </template>

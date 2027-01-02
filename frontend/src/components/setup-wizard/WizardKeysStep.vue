@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { CheckCircle2, Server } from 'lucide-vue-next'
 import { api } from '@/composables/useApi'
 import { settingsService } from '@/services/settingsService'
 import { refreshConfig } from '@/store/config'
 import { invalidateProviderModels } from '@/store/providerModels'
-import { KEY_PROVIDERS, wizardStyles, type SetupMode } from './wizardPresets'
+import UiBadge from '@/components/ui/UiBadge.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiInput from '@/components/ui/UiInput.vue'
+import WizardPage from './WizardPage.vue'
+import { KEY_PROVIDERS, type SetupMode } from './wizardPresets'
 
 const props = defineProps<{ mode: SetupMode }>()
+const emit = defineEmits<{ (e: 'useOpenrouter'): void }>()
 
 const drafts = ref<Record<string, string>>({})
 const errorMessage = ref('')
@@ -46,51 +50,44 @@ async function save(): Promise<boolean> {
   return true
 }
 
+/** Typed keys are kept: the sign-in leaves this page. */
+async function switchToOpenRouter(): Promise<void> {
+  if (await save()) emit('useOpenrouter')
+}
+
 defineExpose({ save })
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div>
-      <h3 class="text-lg font-black text-white mb-2">API keys</h3>
-      <p :class="wizardStyles.hint">
-        <template v-if="props.mode === 'local'">
-          Running locally needs no keys. Add one only if you want to mix in a cloud provider, e.g.
-          for images or voice.
-        </template>
-        <template v-else>
-          Add a key for at least one text provider. Keys are stored encrypted on the server and are
-          never shown again.
-        </template>
-      </p>
-    </div>
+  <WizardPage title="API keys" :error="errorMessage">
+    <template #intro>
+      <template v-if="props.mode === 'local'">
+        Running locally needs no keys. Add one only to mix in a cloud provider, for example for images or voice.
+      </template>
+      <template v-else>
+        Add a key for at least one text provider. Keys are stored encrypted on the server and never shown again.
+      </template>
+    </template>
 
-    <div class="space-y-2 max-h-[46vh] overflow-y-auto pr-1">
-      <div
-        v-for="provider in KEY_PROVIDERS"
-        :key="provider.id"
-        class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 p-3 rounded-xl bg-white/[0.02] border border-white/5"
-      >
-        <div class="sm:w-44 shrink-0">
-          <p class="text-sm font-bold text-white">{{ provider.name }}</p>
-          <p class="text-[10px] uppercase tracking-widest text-slate-500">{{ provider.uses }}</p>
+    <ul class="divide-y divide-wb-line border-y border-wb-line">
+      <li v-for="provider in KEY_PROVIDERS" :key="provider.id" class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:gap-4">
+        <div class="shrink-0 sm:w-48">
+          <p class="wb-label !text-wb-strong">{{ provider.name }}</p>
+          <p class="wb-hint">{{ provider.uses }}</p>
         </div>
-        <div v-if="keyStatus(provider.id) === 'env'" class="flex items-center gap-2 text-xs text-slate-400">
-          <Server class="w-4 h-4 text-sky-400" /> Provided by the server environment
-        </div>
-        <div v-else class="flex-1 flex items-center gap-3">
-          <input
+        <UiBadge v-if="keyStatus(provider.id) === 'env'" tone="info">Provided by the server environment</UiBadge>
+        <div v-else class="flex min-w-0 flex-1 items-center gap-2">
+          <UiInput
             v-model="drafts[provider.id]"
             type="password"
             autocomplete="off"
-            :placeholder="keyStatus(provider.id) === 'saved' ? 'Saved — enter a new key to replace it' : 'Paste API key'"
-            :class="wizardStyles.input"
+            :aria-label="`${provider.name} API key`"
+            :placeholder="keyStatus(provider.id) === 'saved' ? 'Saved. Enter a new key to replace it' : 'Paste API key'"
           />
-          <CheckCircle2 v-if="keyStatus(provider.id) === 'saved'" class="w-5 h-5 text-emerald-400 shrink-0" />
+          <UiBadge v-if="keyStatus(provider.id) === 'saved'" tone="accent">Saved</UiBadge>
+          <UiButton v-else-if="provider.id === 'openrouter'" class="max-sm:min-h-11" @click="switchToOpenRouter">Sign in instead</UiButton>
         </div>
-      </div>
-    </div>
-
-    <p v-if="errorMessage" :class="wizardStyles.error">{{ errorMessage }}</p>
-  </div>
+      </li>
+    </ul>
+  </WizardPage>
 </template>
