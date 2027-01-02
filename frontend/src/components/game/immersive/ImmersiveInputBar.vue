@@ -9,7 +9,7 @@ import { ref, computed, watch, nextTick, toRef } from 'vue'
 import CommandPopup from '@/components/game/CommandPopup.vue'
 import { getFilteredCommands } from '@/utils/commands'
 import { getArgumentCandidates } from '@/utils/commandAutocomplete'
-import { usePhoneLayout } from '@/composables/useViewport'
+import { useCompactDock, usePhoneLayout } from '@/composables/useViewport'
 import { useVoiceInput } from '@/composables/useVoiceInput'
 import { Mic, SendHorizontal, AlertTriangle, RotateCcw, Ear } from 'lucide-vue-next'
 import { LISTEN_COMMAND, LISTEN_SHORTCUT_LABEL } from '@/composables/useListeningMode'
@@ -40,6 +40,7 @@ const emit = defineEmits<{
 }>()
 
 const isPhone = usePhoneLayout()
+const isCompact = useCompactDock()
 const inputText = ref('')
 const inputEl = ref<HTMLInputElement | null>(null)
 const history = ref<string[]>(JSON.parse(sessionStorage.getItem('tw_chat_history') || '[]'))
@@ -71,12 +72,15 @@ function navigateHistory(direction: 'up' | 'down') {
   }
 }
 
-const showListenButton = computed(() => !!props.listeningActive || (!!props.listenAvailable && !props.agentActive))
+// On phones listening starts in the action bar's More menu; the button only shows up to stop it.
+const showListenButton = computed(() => !!props.listeningActive
+  || (!!props.listenAvailable && !props.agentActive && !isCompact.value))
 const listenButtonTitle = computed(() => props.listeningActive
   ? `Listening: click to stop (${LISTEN_SHORTCUT_LABEL})`
   : `Listen: keep quiet while the characters here talk with each other (${LISTEN_SHORTCUT_LABEL})`)
 const inputPlaceholder = computed(() => {
   if (props.lockedText) return props.lockedText
+  if (props.listeningActive && isCompact.value) return 'Listening... tap the ear to stop'
   if (props.listeningActive) return `Listening to the characters here... (${LISTEN_SHORTCUT_LABEL} or the ear button to stop)`
   if (props.agentActive) return 'Tell the Play-Agent what to do next...'
   if (props.isEvaluating) return props.statusText || 'GM is deciding...'

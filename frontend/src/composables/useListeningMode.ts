@@ -6,8 +6,8 @@
  * backend lets the same pair go on with its talk (engine/conversations/chatter.py). Without
  * auto-speech the next step waits a short reading pause instead.
  *
- * It runs until the player switches it off again (ear button next to the input, `Alt+L` or
- * `/listen off`); meanwhile the play view locks every other input. It also ends on its own when a
+ * It runs until the player switches it off again (ear button next to the input, on phones
+ * started from the More menu; `Alt+L` or `/listen off`); meanwhile the play view locks every other input. It also ends on its own when a
  * dialog or fight starts, the game cannot take input or nobody here can hold a conversation
  * (`sheet.npc_chatter.listen_possible`). Every switch on or off is reported with
  * `/listen_mode <code>`, which saves a system message in the story.
