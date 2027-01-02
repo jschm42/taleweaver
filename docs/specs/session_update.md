@@ -25,6 +25,7 @@ player bring a running session to the installed version and keep the progress.
 | What happens to removed items and NPCs? | They are removed, also from the inventory, the equipment and the party. Keeping them would ruin the balancing of the new version. |
 | What if the active chapter is gone? | The update is blocked unless the author names a successor chapter. |
 | Is there a way back? | Yes. A save state is written before the update, and "Undo update" loads it. |
+| Can one tell that a session was updated? | Yes. The session carries a flag that an update was carried out. |
 
 The rule for removed items and NPCs is applied to scenes and open quests too. This is an
 assumption, not an explicit decision.
@@ -106,6 +107,12 @@ Finished sessions get no menu entry. The dialog must work on a phone.
 * **Save state:** a new checkpoint type `ADVENTURE_UPDATE`, exempt from the limits of 5 automatic
   checkpoints and 10 saves. It must also cover fields that save states miss today, such as the image
   style and voice direction.
+* **Update flag:** `entity_states["__adventure_updates__"]` lists every update carried out: old and new
+  version, both hashes and the time. A session with at least one entry counts as updated. The record
+  is written in the same transaction as the update. Clones and session exports keep it, and since it
+  is part of every save state, "Undo update" takes it back. The session card shows it as "Updated from
+  1.1.1", and `scripts/inspect_state.py show-session` prints it, so a bug report tells whether the
+  session was updated.
 * **Images:** new ones go into the session's folder. Old ones stay while a save state needs them.
 * **Map:** visited places stay visible. Names and images are refreshed.
 * **Manifest:** a new field `changelog`, per version with `text`, an optional successor chapter and
