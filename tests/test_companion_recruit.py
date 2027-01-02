@@ -5,10 +5,12 @@ from sqlalchemy import select
 
 from backend.engine.blueprint import analyze_blueprint
 from backend.engine.interaction.command_parser import CommandParser
+from backend.engine.interaction.npc_give import give_items_to_npc
 from backend.engine.party.companion_config import normalize_companion
 from backend.engine.party.companion_recruit import recruit_companion_command
 from backend.engine.party.party_state import read_party
 from backend.engine.party.party_view import mark_recruitable_npcs
+from backend.engine.rules.item_stacks import stack_quantity
 from backend.engine.scripting.item_transfer import ref_id
 from backend.models.world_entity import WorldEntity
 from tests.conftest import TestSessionLocal
@@ -241,3 +243,42 @@ async def test_paid_companion_rejoins_for_free_after_being_dismissed():
         assert [text for _role, text in outcome.events][-1] == "Bram Ironhand rejoins your party."
         assert _member(manager)
         assert manager.state.entity_states["BRAM"]["recruit_paid"] is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reference", ["RATION*1", "RATION*2", "1 Ration", "Ration"])
+@pytest.mark.parametrize("command", [recruit_companion_command, give_items_to_npc])
+async def test_one_piece_of_a_stack_recruits(command, reference):
+    """The item picker names a part of a stack as ``ID*n``."""
+    async with TestSessionLocal() as db:
+        # Arrange
+        manager = await _seed_world(db)
+        await _make_companion(db, {"recruit_mode": "ITEM", "recruit_item_id": "RATION"})
+        stack = {"quantity": 2, "max": 10}
+        db.add(
+            WorldEntity(
+                id="RATION",
+                session_id=manager.state.session_id,
+                entity_type="OBJECT",
+                item_type="CONSUMABLE",
+                name="Ration",
+                description="Dry.",
+                current_scene_id="INVENTORY",
+                is_in_inventory=True,
+                metadata_json={"stack": stack},
+            )
+        )
+        manager.avatar.inventory = [
+            *manager.avatar.inventory,
+            {"id": "RATION", "name": "Ration", "stack": stack},
+        ]
+        await db.commit()
+
+        # Act
+        await command(manager, f"BRAM | {reference}")
+        await db.commit()
+
+        # Assert
+        assert _member(manager)
+        ration = next(i for i in manager.avatar.inventory if ref_id(i) == "RATION")
+        assert stack_quantity(ration, manager.state.entity_states) == 1
