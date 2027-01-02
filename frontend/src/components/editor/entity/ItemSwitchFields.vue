@@ -11,7 +11,7 @@ import UiIconButton from '@/components/ui/UiIconButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 
-/** Reusable switch state and transition editor shared by Switch items and Advanced properties. */
+/** Reusable switch state and transition editor of switch items and every item with switch states. */
 const ef = useEntityFormContext()
 
 const initialStateOptions = computed(() =>

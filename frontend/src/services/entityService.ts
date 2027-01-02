@@ -1,4 +1,4 @@
-import type { ItemStackConfig } from '@/composables/editor/useItemStackForm'
+import type { ItemStackSettings } from '@/composables/editor/useItemStackForm'
 import type { AuthoredCheck } from '@/components/editor/checks/checkTypes'
 import type { ConversationTopic, NpcRelation } from '@/components/editor/entity/npcConversationTypes'
 import type { RoutineWindow } from '@/components/editor/entity/npcRoutineTypes'
@@ -75,6 +75,8 @@ export interface EntityEditData {
   access?: ExitAccess
   /** Scenes: copies of an NPC that fill the scene on their own; [] removes them. */
   spawners?: SceneSpawner[]
+  /** Scenes, containers and characters: all item stacks that lie there. */
+  held_stacks?: { item_id: string; quantity: number; hidden: boolean }[]
   /** Dice checks of a scene, exit, character or item; [] removes them. */
   checks?: AuthoredCheck[]
   red_lines?: string[]
@@ -106,7 +108,7 @@ export interface EntityEditData {
   on_depleted_script?: string | null
   on_depleted_text?: string | null
   /** One item with a quantity, spread over places. */
-  stack?: ItemStackConfig | null
+  stack?: ItemStackSettings | null
   on_stack_added_script?: string | null
   on_stack_added_text?: string | null
   on_stack_removed_script?: string | null
@@ -292,7 +294,7 @@ export interface EntityCreateData {
   on_depleted_script?: string | null
   on_depleted_text?: string | null
   /** One item with a quantity, spread over places. */
-  stack?: ItemStackConfig | null
+  stack?: ItemStackSettings | null
   on_stack_added_script?: string | null
   on_stack_added_text?: string | null
   on_stack_removed_script?: string | null

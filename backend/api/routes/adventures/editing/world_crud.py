@@ -27,6 +27,7 @@ from backend.api.routes.adventures.editing.world_create import (
 )
 from backend.core.auth import get_current_user
 from backend.core.database import get_db
+from backend.engine.interaction.item_stack_placement import forget_stack_places
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
@@ -76,14 +77,18 @@ async def delete_editor_scene(
             ((WorldExit.from_scene_id == scene_id) | (WorldExit.to_scene_id == scene_id)),
         )
     )
-    await db.execute(
-        delete(WorldEntity).where(
+    removed = await db.execute(
+        delete(WorldEntity)
+        .where(
             WorldEntity.template_id == template_id,
             WorldEntity.session_id.is_(None),
             WorldEntity.current_scene_id == scene_id,
         )
+        .returning(WorldEntity.id)
     )
+    removed_ids = set(removed.scalars().all())
     await db.delete(scene)
+    await forget_stack_places(db, template_id, {scene_id, *removed_ids})
 
     manifest = deepcopy(adv.original_manifest or {})
     if (manifest.get("start_scene_id") or "") == scene_id:
@@ -188,6 +193,7 @@ async def delete_editor_entity(
         raise HTTPException(status_code=404, detail="Entity not found")
 
     await db.delete(entity)
+    await forget_stack_places(db, template_id, {entity_id})
     await db.commit()
     return {"status": "success", "deleted_entity_id": entity_id}
 

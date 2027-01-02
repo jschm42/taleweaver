@@ -5,6 +5,8 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from backend.engine.rules.item_stacks import MAX_STACK_QUANTITY
+
 logger = logging.getLogger(__name__)
 
 
@@ -17,6 +19,14 @@ ITEM_STAT_MODIFIERS = (
     "stat_modifier_charisma",
     "stat_modifier_armor_class",
 )
+
+
+class HeldStack(BaseModel):
+    """How much of one stack item lies at the edited scene, container or NPC."""
+
+    item_id: str = Field(min_length=1, max_length=50)
+    quantity: int = Field(ge=1, le=MAX_STACK_QUANTITY)
+    hidden: bool = False
 
 
 class EntityUpdateRequest(BaseModel):
@@ -52,7 +62,8 @@ class EntityUpdateRequest(BaseModel):
     time_skip: Optional[dict[str, Any]] = None
     on_depleted_script: Optional[str] = None
     on_depleted_text: Optional[str] = None
-    # Items: a quantity under one ID {quantity, max, places: [{at, quantity, hidden}]}.
+    # Items: a quantity under one ID {quantity, max, places: [{at, quantity, hidden}]}. Without
+    # "places" the stored ones stay; the editor sets them on the holder with ``held_stacks``.
     stack: Optional[dict[str, Any]] = None
     on_stack_added_script: Optional[str] = None
     on_stack_added_text: Optional[str] = None
@@ -141,6 +152,8 @@ class EntityUpdateRequest(BaseModel):
     memory_slots: Optional[int] = Field(default=None, ge=0, le=8)
     # Attitude towards the hero: -2..2 or its word; "" removes it (engine/attitudes/core.py)
     attitude: Optional[int | str] = None
+    # Scenes, containers, NPCs: full list of the item stacks there (entity_update/held_stacks.py)
+    held_stacks: Optional[list[HeldStack]] = None
     # Scene spawners, full list; [] removes them (engine/rules/spawners.py)
     spawners: Optional[list[dict[str, Any]]] = None
     # Dice checks of a scene, exit, NPC or object; [] removes them (engine/checks/authored.py)

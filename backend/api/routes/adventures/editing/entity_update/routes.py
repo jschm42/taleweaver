@@ -11,7 +11,11 @@ from backend.api.routes.adventures.editing.entity_update.entity_common import (
     rename_entity,
 )
 from backend.api.routes.adventures.editing.entity_update.fields import given, template_rows
-from backend.api.routes.adventures.editing.entity_update.item import update_item
+from backend.api.routes.adventures.editing.entity_update.held_stacks import update_held_stacks
+from backend.api.routes.adventures.editing.entity_update.item import (
+    CONTAINER_ITEM_TYPES,
+    update_item,
+)
 from backend.api.routes.adventures.editing.entity_update.npc import update_npc
 from backend.api.routes.adventures.editing.entity_update.protagonist import (
     update_cover,
@@ -33,6 +37,10 @@ router = APIRouter(tags=["Editor"])
 _Handler = Callable[[AsyncSession, str, AdventureTemplate, EntityUpdateRequest], Awaitable[None]]
 
 
+def _holds_items(ent: WorldEntity) -> bool:
+    return ent.entity_type == "NPC" or ent.item_type in CONTAINER_ITEM_TYPES
+
+
 async def _update_world_entity(
     db: AsyncSession, template_id: str, adv: AdventureTemplate, payload: EntityUpdateRequest
 ) -> None:
@@ -47,6 +55,8 @@ async def _update_world_entity(
         await update_npc(db, template_id, adv, ent, payload)
     if ent.entity_type == "OBJECT":
         await update_item(db, template_id, adv, ent, payload)
+    if payload.held_stacks is not None and _holds_items(ent):
+        await update_held_stacks(db, template_id, ent, payload.held_stacks)
 
 
 _HANDLERS: dict[str, _Handler] = {

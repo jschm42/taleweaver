@@ -139,7 +139,7 @@ const showsPickupMode = computed(
     </UiSection>
 
     <UiSection
-      v-if="ef.stackSummary"
+      v-if="ef.stackEnabled && ef.stackSupported"
       title="Stack"
       description="Run when the quantity the player carries changes. The variables quantity, old_quantity, change and amount are in scope."
     >

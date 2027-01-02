@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { Plus, Trash2 } from 'lucide-vue-next'
 import { useEntityFormContext } from '@/composables/editor/entityFormContext'
+import HeldStacksSection from '@/components/editor/items/HeldStacksSection.vue'
 import ItemAssignPicker from '@/components/editor/items/ItemAssignPicker.vue'
 import type { ItemHolder } from '@/components/editor/items/itemHolders'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -37,9 +38,16 @@ function addItem(): void {
         <UiIconButton :icon="Trash2" label="Remove item" variant="danger" size="sm" @click="removeItem(idx)" />
       </div>
       <p v-if="!ef.localForm.inventory_input || ef.localForm.inventory_input.length === 0" class="wb-hint">
-        Nothing carried; the character drops nothing when defeated.
+        No items yet.
       </p>
       <UiButton size="sm" :icon="Plus" @click="addItem">Add item</UiButton>
     </div>
   </UiSection>
+  <HeldStacksSection
+    v-if="ef.type === 'npc' && !ef.props.isCreateEntityMode"
+    :key="ef.entityId"
+    class="mt-6 border-t border-wb-line pt-6"
+    kind="npc"
+    :holder-id="ef.entityId"
+  />
 </template>

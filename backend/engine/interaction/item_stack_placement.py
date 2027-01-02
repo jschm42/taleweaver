@@ -11,6 +11,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from backend.engine.interaction.item_stack_world import MAX_ID_LENGTH, StackWorld, pile_entry
 from backend.engine.interaction.script_item_apply import clone_row
+from backend.engine.rules.item_stack_places import remove_stack_places
 from backend.engine.rules.item_stacks import (
     QUANTITY_KEY,
     STACK_LEDGER_KEY,
@@ -108,6 +109,18 @@ def _put_into(states: dict[str, Any], holder: Any, pile: WorldEntity) -> None:
     holder.inventory = contents
     if isinstance(entry, dict) and isinstance(listed, list):
         states[holder.id] = {**entry, "inventory": contents}
+
+
+async def forget_stack_places(db: Any, template_id: str, holder_ids: set[str]) -> None:
+    """Nothing of a template's stacks lies any more at deleted scenes, containers and NPCs."""
+    gone = {holder_id.upper() for holder_id in holder_ids}
+    rows = await db.execute(
+        select(WorldEntity).where(
+            WorldEntity.template_id == template_id, WorldEntity.session_id.is_(None)
+        )
+    )
+    for item in rows.scalars().all():
+        remove_stack_places(item, gone)
 
 
 async def start_stack_ledger(db: Any, state: Any, avatar: Any) -> None:

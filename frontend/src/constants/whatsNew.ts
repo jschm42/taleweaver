@@ -21,7 +21,11 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     points: [
       {
         label: 'One item, many pieces',
-        text: 'Switch on Stack under Advanced properties of an item and set its quantity. Further places put more of it into scenes, containers and characters; whatever the player picks up adds to one stack.',
+        text: 'Switch on the quantity in the Stack tab of an item. Under Stacks on a scene, a container or a character you say how much lies there; whatever the player picks up adds to one stack.',
+      },
+      {
+        label: 'Tabs for Stack, Resource and Switch',
+        text: 'The item editor shows them as tabs of their own instead of the Advanced properties panel. Action guards are now in the Triggers tab.',
       },
       {
         label: 'Scripts can count',
