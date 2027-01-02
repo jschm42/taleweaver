@@ -211,3 +211,25 @@ def test_flush_releases_a_trailing_partial_marker():
     stripper = ThinkTagStripper()
     assert stripper.feed("Heading east, then <") == "Heading east, then "
     assert stripper.flush() == "<"
+
+
+def test_other_providers_keep_the_generic_gemma_thinking_parameter(monkeypatch):
+    """Gemma 4 is only special-cased for Ollama and the OpenAI-compatible provider."""
+    router = _router(monkeypatch, "gemini", {"small_enable_thinking": True})
+    kwargs = {"model": "google/gemma-4-31b-it", "max_tokens": 800}
+    router._apply_thinking_settings(kwargs)
+
+    assert kwargs["thinking"] == {"type": "enabled", "budget_tokens": router.max_thinking_tokens}
+    assert "think" not in kwargs
+    assert "extra_body" not in kwargs
+
+
+def test_other_providers_send_nothing_when_gemma_thinking_is_off(monkeypatch):
+    router = _router(monkeypatch, "gemini", {})
+    kwargs = {"model": "google/gemma-4-31b-it", "max_tokens": 800}
+    router._apply_thinking_settings(kwargs)
+    assert "thinking" not in kwargs
+
+    router._suppress_default_thinking(kwargs)
+    assert "thinking" not in kwargs
+    assert "extra_body" not in kwargs

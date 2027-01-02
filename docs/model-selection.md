@@ -110,6 +110,8 @@ leaked reasoning block never reaches the story.
   stops it. Ollama's OpenAI-compatible endpoint (`/v1/chat/completions`) has no `think` field and
   ignores the native one, so there TaleWeaver sends `reasoning_effort: "none"` instead. If another
   OpenAI-compatible server rejects that field, move the pass to the Ollama provider.
+- Every other provider (Gemini, Anthropic, OpenRouter, ...) keeps the regular `thinking` parameter
+  it always received, so no pass there changes because of Gemma 4.
 - Reasoning arrives as a thought channel: `<|channel>thought` ... `<channel|>`. The 12B, 26B-A4B
   and 31B chat templates even prime an **empty** channel when thinking is off (Google added it to
   suppress "ghost" thought channels), so a reply can start with that marker. That is the model's

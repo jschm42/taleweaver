@@ -879,14 +879,25 @@ class GameMasterLLM:
         """Gemma 4 thinks by default and takes its own switches, not LiteLLM's `thinking`.
 
         - Ollama's native API: the boolean `think` field, where "think": false really stops it.
-        - Ollama's OpenAI-compatible endpoint has no `think` field and ignores the native one,
-          so only `reasoning_effort` reaches the model; "none" is its off switch. Enabling needs
-          no parameter at all, because Gemma 4 thinks unless it is told otherwise.
+        - The OpenAI-compatible provider: Ollama's `/v1` endpoint has no `think` field and ignores
+          the native one, so only `reasoning_effort: "none"` reaches the model. Enabling needs no
+          parameter at all, because Gemma 4 thinks unless it is told otherwise.
+        - Every other provider (Gemini, Anthropic, OpenRouter, ...) keeps the generic `thinking`
+          parameter it received before Gemma 4 was special-cased, so an aggregator or Google's API
+          sees the request it always saw. Switching thinking *off* sends nothing there: whether
+          those endpoints accept a budget or a `disabled` type for Gemma 4 is unverified, and a
+          channel that still leaks in front of a structured answer is removed by the shared
+          stripper (`clean_thinking_tags`). `docs/model-selection.md` recommends the Ollama
+          provider when it is not.
         """
         if self.provider == "ollama":
             kwargs["think"] = enable_thinking
             return
-        if enable_thinking or self.provider != "custom_openai":
+        if self.provider != "custom_openai":
+            if enable_thinking:
+                kwargs["thinking"] = {"type": "enabled", "budget_tokens": self.max_thinking_tokens}
+            return
+        if enable_thinking:
             return
         extra_body = dict(kwargs.get("extra_body") or {})
         extra_body.setdefault("reasoning_effort", "none")
