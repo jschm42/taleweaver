@@ -30,11 +30,17 @@ digits only work after you opened the bar with its key, so you can still type nu
   **More** button (`…`) opens the rest: Hint, Memories, Rest and Auto-Play, and below them
   the scene image, the **Settings** and **Leave Game**. It also shows the chapter, the place,
   the time and your XP.
+- The handle on the top edge of the action bar puts the bar away and brings it back: tap it, or
+  swipe down and up. Your choice is remembered. Held sideways, the bar always stays visible.
 - While the keyboard is open, the character row and the action bar step aside for the story.
 - Fights and TaleClash duels use the whole screen. The scroll button opens the battle log or
   the Chronicle. Turned sideways, your cards stand beside the arena.
 
 ### On a tablet
+
+To give the story more room, tap the handle on the top edge of the action bar or swipe the bar
+down. Tap the handle again or swipe it up to bring the bar back. Your choice is remembered, and a
+dot on the handle tells you that a hidden card has something new.
 
 The top bar appears when a mouse reaches the top edge. Without a mouse, open the **More** button
 (`…`) in the action bar for the settings, the scene image and **Leave Game**. **Show Top Bar**

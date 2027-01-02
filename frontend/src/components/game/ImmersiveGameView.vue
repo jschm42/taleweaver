@@ -582,10 +582,11 @@ defineExpose({
       </div>
 
       <!-- Action buttons slide in while the pointer is between the footer's top edge and the chat
-           input, or with their key (always shown on touch). -->
+           input, or with their key. Touch devices show and hide them with a handle. -->
       <ActionBarReveal
         ref="actionRevealRef"
         :blocked="props.shortcutsBlocked"
+        :has-news="props.questGlow || props.mapGlow || props.inventoryGlow"
         @select-slot="(index) => actionBarRef?.activateSlot(index)"
         @hidden="actionBarRef?.closePopups()"
       >
@@ -708,11 +709,14 @@ defineExpose({
 
   .tw-footer > .tw-action-reveal {
     flex: none;
+  }
+
+  .tw-footer > .tw-action-reveal :deep(.reveal-body) {
     grid-template-rows: 1fr;
     opacity: 1;
   }
 
-  .tw-footer > .tw-action-reveal > * {
+  .tw-footer > .tw-action-reveal :deep(.reveal-body > *) {
     overflow: visible;
   }
 
