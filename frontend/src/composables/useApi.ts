@@ -467,9 +467,14 @@ export const api = {
     return request('/adventures/import-examples', { method: 'POST' })
   },
 
-  /** Manually restore default adventures. */
+  /** Loads the default adventures from the online library, once per user. */
+  importDefaults(): Promise<{ status: 'success' | 'skipped' | 'unavailable'; message: string }> {
+    return request('/adventures/import-defaults', { method: 'POST', timeoutMs: 180000 })
+  },
+
+  /** Loads the default adventures again and replaces the user's copies. */
   reimportDefaults(): Promise<{ status: string; message: string }> {
-    return request('/adventures/reimport-defaults', { method: 'POST' })
+    return request('/adventures/reimport-defaults', { method: 'POST', timeoutMs: 180000 })
   },
 
   /** Check for conflicts before restoring defaults. */

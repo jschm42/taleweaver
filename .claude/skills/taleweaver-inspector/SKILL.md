@@ -45,7 +45,7 @@ Import any `.adv`, `.adz`, or manifest directly into the database, automatically
 poetry run python scripts/inspect_state.py import-adventure adventures/samples/Kitchen_Crisis.adz
 
 # Import with overwrite enabled
-poetry run python scripts/inspect_state.py import-adventure adventures/default/combat_test_adventure.adv --overwrite
+poetry run python scripts/inspect_state.py import-adventure path/to/adventure.adv --overwrite
 
 # Import for a specific user
 poetry run python scripts/inspect_state.py import-adventure adventures/samples/The_Alchemists_Folly.adz --user admin

@@ -25,14 +25,16 @@ from backend.engine.adventures.format_upgrade import import_notice, read_file_ma
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.user import User
 from backend.services.default_adventures import (
+    DEFAULT_ADVENTURES,
     ensure_default_adventures,
+    find_installed,
     import_default_adventures,
 )
 
 router = APIRouter(tags=["Adventure Imports"])
 logger = logging.getLogger(__name__)
 
-DEFAULTS_FAILED_DETAIL = "Default adventures could not be imported; see the server log."
+DEFAULTS_FAILED_DETAIL = "The default adventures could not be loaded from the online library."
 
 LEGACY_EXAMPLES_GONE_DETAIL = "Example adventures are now provided by the adventure library."
 _LEGACY_EXAMPLES_RESPONSES: dict[int | str, dict[str, Any]] = {
@@ -118,8 +120,17 @@ async def check_defaults(
     current_user: User = Depends(get_current_user),
 ):
     """Returns a list of default adventures and their existence status."""
-    defaults_dir = os.path.join("adventures", "default")
-    items = await _get_import_check_items(db, current_user.id, [defaults_dir])
+    items = []
+    for adventure in DEFAULT_ADVENTURES:
+        existing = await find_installed(db, current_user.id, adventure)
+        items.append(
+            ImportCheckItem(
+                title=adventure.title,
+                already_exists=existing is not None,
+                existing_template_id=existing.id if existing else None,
+                origin_id=adventure.origin_id,
+            )
+        )
     return ImportCheckResponse(available_imports=items)
 
 
@@ -179,12 +190,13 @@ async def import_defaults(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Triggers import of default adventures."""
-    if current_user.has_imported_defaults:
+    """Installs the default adventures once per user; the client calls this after sign-in."""
+    installed = await ensure_default_adventures(db, current_user)
+    if installed is None:
         return {"status": "skipped", "message": "Defaults already imported."}
-
-    if not await ensure_default_adventures(db, current_user):
-        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, DEFAULTS_FAILED_DETAIL)
+    if not installed:
+        # Nobody asked for this download, so being offline is no error; the next visit retries.
+        return {"status": "unavailable", "message": DEFAULTS_FAILED_DETAIL}
     return {"status": "success", "message": "Default adventures imported successfully."}
 
 
@@ -195,7 +207,7 @@ async def reimport_defaults(
 ):
     """Manually re-triggers import of default adventures (overwrites existing)."""
     if not await import_default_adventures(db, current_user.id, overwrite=True):
-        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, DEFAULTS_FAILED_DETAIL)
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, DEFAULTS_FAILED_DETAIL)
     return {"status": "success", "message": "Default adventures re-imported successfully."}
 
 

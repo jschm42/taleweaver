@@ -1,8 +1,6 @@
 """Retired ElevenLabs voices: stored ids and names are spoken by their successor."""
 
 import json
-import zipfile
-from pathlib import Path
 
 import pytest
 
@@ -25,7 +23,6 @@ from backend.engine.audio.voice_provider_map import (
 
 SARAH = "EXAVITQu4vr4xnSDxMaL"
 TALIA = "OZ0L6eISlOejga3XjDFt"
-DEFAULT_ADVENTURES = Path(__file__).resolve().parents[1] / "adventures" / "default"
 
 
 def test_voice_list_holds_every_successor_and_no_retired_voice():
@@ -140,11 +137,3 @@ def test_own_voice_list_with_retired_ids_is_translated(tmp_path, monkeypatch):
 
     # Assert
     assert [(v["id"], v["name"]) for v in voices] == [(TALIA, "Sarah")]
-
-
-@pytest.mark.parametrize("path", sorted(DEFAULT_ADVENTURES.glob("*.adz")), ids=lambda p: p.stem)
-def test_bundled_adventures_use_no_retired_voice(path):
-    with zipfile.ZipFile(path) as archive:
-        manifest = archive.read("adventure.adv").decode("utf-8")
-
-    assert not [voice_id for voice_id in SUCCESSOR_IDS if voice_id in manifest]

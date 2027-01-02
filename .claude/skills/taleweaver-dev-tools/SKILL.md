@@ -99,12 +99,12 @@ Script: [scripts/convert_adventure.py](../../../scripts/convert_adventure.py)
 
 ```bash
 # Report the format of each file; exit code 1 when any is outdated
-poetry run python scripts/convert_adventure.py adventures/default/*.adz --check
+poetry run python scripts/convert_adventure.py path/to/*.adz --check
 
 # Write old-converted.adz next to the file, or a chosen output, or overwrite in place
 poetry run python scripts/convert_adventure.py old.adz
 poetry run python scripts/convert_adventure.py old.adz -o new.adz
-poetry run python scripts/convert_adventure.py adventures/default/*.adz --in-place
+poetry run python scripts/convert_adventure.py path/to/*.adz --in-place
 ```
 
 ### Building & validating custom adventure libraries
