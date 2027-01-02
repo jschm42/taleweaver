@@ -11,6 +11,8 @@ type StoryTabsSource = {
   systemMessages: Ref<ChatMessage[]>
   /** Passages and Discoveries are shown in the scene sidebar instead of as tabs. */
   docked: () => boolean
+  /** The Play-Agent plays and has its controls in a tab (phones). */
+  agentTabbed: () => boolean
 }
 
 /** Active story tab, per-tab counts and "new entries" markers for the immersive view. */
@@ -35,6 +37,7 @@ export function useStoryTabs(source: StoryTabsSource) {
     passages: source.docked() ? 0 : sceneExits.value.length,
     discoveries: source.docked() ? 0 : sceneItems.value.length,
     system: systemLog.value.length,
+    agent: source.agentTabbed() ? 1 : 0,
   }))
 
   // Discoveries thumbnails are fetched as soon as the scene's items are known, so the tab
@@ -60,6 +63,16 @@ export function useStoryTabs(source: StoryTabsSource) {
     activeStoryTab.value = 'story'
   }
 
+  /**
+   * Shows the outcome of a turn in the story, except while the Play-Agent's tab is open: its turns
+   * would pull the player out of the controls every few seconds. Returns whether the story shows.
+   */
+  function showTurnInStory(): boolean {
+    if (activeStoryTab.value === 'agent') return false
+    showStory()
+    return true
+  }
+
   return {
     activeStoryTab,
     sceneExits,
@@ -70,5 +83,6 @@ export function useStoryTabs(source: StoryTabsSource) {
     unseenItems,
     systemSeenAtOpen,
     showStory,
+    showTurnInStory,
   }
 }

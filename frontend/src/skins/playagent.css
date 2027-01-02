@@ -1,5 +1,5 @@
 /*
- * Play-Agent controls (PlayAgentPanel, PlayAgentMiniDock). Both float over the stage inside the
+ * Play-Agent controls (PlayAgentPanel, PlayAgentMiniDock, on phones PlayAgentTab). They live over the stage inside the
  * immersive .tw-skin root, so they only use the shared skin tokens and wear every adventure skin.
  */
 
@@ -10,6 +10,20 @@
   border-radius: var(--tw-panel-radius);
   box-shadow: var(--tw-dialog-shadow, 0 18px 45px rgba(0, 0, 0, 0.6));
   backdrop-filter: blur(20px);
+}
+
+/* Phones: the panel is the content of a tab, sized for fingers (16px text keeps browsers from zooming). */
+.tw-agent-panel--tabbed .tw-agent-field {
+  font-size: 16px;
+}
+
+.tw-agent-panel--tabbed :is(.tw-agent-field, .tw-dialog-button, .tw-agent-segment button, .tw-agent-check) {
+  min-height: 2.5rem;
+}
+
+.tw-agent-panel--tabbed .tw-dialog-icon-button {
+  width: 2.5rem;
+  height: 2.5rem;
 }
 
 /* Visible scrollbar in the skin's ink (the app-wide one is almost transparent). */

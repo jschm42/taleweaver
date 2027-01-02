@@ -10,7 +10,7 @@ import type { StoryTabId } from './types'
 import type { TurnError } from '../systemMessages'
 
 const props = defineProps<{
-  tab: Exclude<StoryTabId, 'story'>
+  tab: Exclude<StoryTabId, 'story' | 'agent'>
   sceneExits: any[]
   items: any[]
   systemMessages: ChatMessage[]
