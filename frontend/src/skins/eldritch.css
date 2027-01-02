@@ -58,9 +58,9 @@
   --tw-tab-font: 'Creepster', 'Special Elite', serif;
 
   --tw-scene-tint:
-    radial-gradient(ellipse at 50% 110%, rgba(77, 124, 15, 0.38), transparent 60%),
-    radial-gradient(ellipse at center, transparent 30%, rgba(0, 0, 0, 0.78) 100%);
-  --tw-scene-filter: sepia(0.35) hue-rotate(45deg) saturate(0.6) brightness(0.68) contrast(1.1);
+    radial-gradient(ellipse at 50% 110%, rgba(77, 124, 15, 0.22), transparent 60%),
+    radial-gradient(ellipse at center, transparent 65%, rgba(0, 0, 0, 0.28) 100%);
+  --tw-scene-filter: sepia(0.18) hue-rotate(20deg) saturate(0.85) brightness(1);
 
   /* Overlays (scene transition, chapter intro) */
   --tw-overlay-bg: #040805;

@@ -62,9 +62,9 @@
 
   /* A faint pixel grid over the scene. */
   --tw-scene-tint:
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.1) 0 1px, transparent 1px 4px),
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.07) 0 1px, transparent 1px 4px);
-  --tw-scene-filter: saturate(1.25) contrast(1.06) brightness(0.9);
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0 1px, transparent 1px 4px);
+  --tw-scene-filter: saturate(1.2) brightness(1.04);
 
   /* Overlays */
   --tw-overlay-bg: #070a2a;

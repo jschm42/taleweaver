@@ -50,7 +50,7 @@
   --tw-tab-bg: rgba(4, 19, 26, 0.8);
   --tw-tab-ink: #9be7f3;
   --tw-tab-border: color-mix(in srgb, var(--tw-accent) 30%, transparent);
-  --tw-tab-active-bg: color-mix(in srgb, var(--tw-accent) 16%, transparent);
+  --tw-tab-active-bg: color-mix(in srgb, var(--tw-accent) 16%, #04131a);
   --tw-tab-active-ink: #e6fbff;
   --tw-tab-active-border: var(--tw-accent);
   --tw-tab-radius: 2px;
@@ -58,8 +58,8 @@
 
   --tw-scene-tint:
     repeating-linear-gradient(0deg, rgba(34, 211, 238, 0.035) 0 1px, transparent 1px 4px),
-    linear-gradient(180deg, rgba(8, 47, 73, 0.25), rgba(2, 6, 23, 0.45));
-  --tw-scene-filter: brightness(0.78) saturate(1.2) contrast(1.1);
+    linear-gradient(180deg, rgba(8, 47, 73, 0.08), rgba(2, 6, 23, 0.14));
+  --tw-scene-filter: brightness(1) saturate(1.15);
 }
 
 [data-skin='terminal'] .tw-narration-label {

@@ -77,8 +77,14 @@ const emit = defineEmits<{
   color: var(--tw-panel-ink);
 }
 
-/* Without a panel behind them, headings and tiles need their own shadow to stay readable. */
-.tw-sidebar-group :deep(.tw-panel-title),
+/* Without a panel behind them, headings get a small plate in the skin's panel color, which stays
+   readable on bright and dark scenes alike; loose text and tiles get a shadow. */
+.tw-sidebar-group :deep(.tw-panel-title) {
+  padding: 0.3rem 0.6rem;
+  border-radius: min(var(--tw-card-radius), 0.5rem);
+  background: var(--tw-panel-bg);
+}
+
 .tw-sidebar-group :deep(.tw-muted) {
   text-shadow:
     0 1px 2px rgba(0, 0, 0, 0.95),

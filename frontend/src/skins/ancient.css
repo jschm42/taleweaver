@@ -63,9 +63,9 @@
   --tw-tab-font: 'Cinzel', Georgia, serif;
 
   --tw-scene-tint:
-    radial-gradient(ellipse at 50% 115%, rgba(217, 120, 40, 0.28), transparent 60%),
-    radial-gradient(ellipse at center, transparent 40%, rgba(10, 6, 3, 0.7) 100%);
-  --tw-scene-filter: sepia(0.25) saturate(0.85) brightness(0.8) contrast(1.05);
+    radial-gradient(ellipse at 50% 115%, rgba(217, 120, 40, 0.18), transparent 60%),
+    radial-gradient(ellipse at center, transparent 65%, rgba(10, 6, 3, 0.25) 100%);
+  --tw-scene-filter: sepia(0.15) saturate(0.95) brightness(1);
 
   /* Overlays (scene transition, chapter intro) */
   --tw-overlay-bg: #0f0a06;

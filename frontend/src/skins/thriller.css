@@ -56,11 +56,11 @@
   --tw-tab-radius: 0;
   --tw-tab-font: 'Share Tech Mono', ui-monospace, monospace;
 
-  /* Drained and cold, with a hard vignette. */
+  /* Slightly drained and cold, with a soft vignette. */
   --tw-scene-tint:
-    linear-gradient(180deg, rgba(20, 40, 60, 0.22), rgba(4, 8, 14, 0.4)),
-    radial-gradient(ellipse at center, transparent 40%, rgba(0, 0, 0, 0.65) 100%);
-  --tw-scene-filter: saturate(0.55) contrast(1.15) brightness(0.8);
+    linear-gradient(180deg, rgba(20, 40, 60, 0.08), rgba(4, 8, 14, 0.12)),
+    radial-gradient(ellipse at center, transparent 65%, rgba(0, 0, 0, 0.25) 100%);
+  --tw-scene-filter: saturate(0.8) contrast(1.04) brightness(1);
 
   /* Overlays */
   --tw-overlay-bg: #05070a;

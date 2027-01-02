@@ -55,8 +55,8 @@
 
   --tw-scene-tint:
     radial-gradient(ellipse at 50% 0%, rgba(56, 189, 248, 0.12), transparent 55%),
-    linear-gradient(180deg, rgba(12, 16, 44, 0.2), rgba(5, 8, 22, 0.5));
-  --tw-scene-filter: brightness(0.84) saturate(1.1) contrast(1.04);
+    linear-gradient(180deg, rgba(12, 16, 44, 0.04), rgba(5, 8, 22, 0.14));
+  --tw-scene-filter: brightness(1) saturate(1.1);
 
   /* Overlays: a starfield behind the title */
   --tw-overlay-bg: #050816;
