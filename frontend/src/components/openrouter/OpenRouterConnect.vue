@@ -81,7 +81,7 @@ onMounted(refreshOpenRouterCredits)
         Connect with OpenRouter
       </UiButton>
       <button v-if="canReturn" type="button" :class="textButtonClass" :disabled="openRouterState.isWorking" @click="prepareManualConnect">
-        OpenRouter does not come back to this page? Use a code instead.
+        Trouble at OpenRouter? Connect with a code instead.
       </button>
     </div>
 

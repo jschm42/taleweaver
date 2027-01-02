@@ -54,9 +54,13 @@ def _challenge(verifier: str) -> str:
 
 
 def _validated_callback(callback_url: str) -> str:
-    """OpenRouter returns to HTTPS pages and to localhost (any port) only."""
+    """OpenRouter returns to HTTPS pages and to this computer (any port) only.
+
+    The browser asks for a code instead when OpenRouter would refuse an HTTPS address, such as one
+    in the home network (``frontend/src/utils/openRouterConnect.ts``).
+    """
     parts = urlsplit(callback_url)
-    is_local = parts.scheme == "http" and parts.hostname == "localhost"
+    is_local = parts.scheme == "http" and parts.hostname in ("localhost", "127.0.0.1")
     if not (is_local or parts.scheme == "https") or not parts.hostname:
         raise OpenRouterConnectError("OpenRouter can only return to an HTTPS address or localhost.")
     if not parts.path.endswith(CALLBACK_PATH) or parts.query or parts.fragment or parts.username:

@@ -15,13 +15,20 @@ Object.defineProperty(globalThis, 'localStorage', {
 })
 beforeEach(() => store.clear())
 
-test('OpenRouter returns to https pages and to localhost only', () => {
+test('OpenRouter returns to public https sites and to this computer only', () => {
   const url = (address, base) => callbackUrlFor(new URL(address), base)
   assert.equal(url('http://localhost:8000/admin'), 'http://localhost:8000/openrouter/callback')
   assert.equal(url('https://tales.example/'), 'https://tales.example/openrouter/callback')
   assert.equal(url('https://tales.example/', '/tw'), 'https://tales.example/tw/openrouter/callback')
-  assert.equal(url('http://127.0.0.1:8000/'), null)
-  assert.equal(url('http://192.168.0.10:8000/'), null)
+  assert.equal(url('http://127.0.0.1:8000/'), 'http://127.0.0.1:8000/openrouter/callback')
+  assert.equal(url('https://localhost:5173/'), 'https://localhost:5173/openrouter/callback')
+  for (const address of [
+    'https://192.168.178.57:5173/', 'https://192.168.178.57/', 'http://192.168.0.10:8000/', 'https://[fd00::1]/',
+    'https://taleweaver:5173/', 'https://nas.local/', 'https://pc.fritz.box/', 'http://tales.example/',
+    'https://tales.example:8443/',
+  ]) {
+    assert.equal(url(address), null, address)
+  }
 })
 
 test('a started sign-in is remembered until it is used', () => {
