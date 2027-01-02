@@ -28,6 +28,7 @@ from backend.engine.rules.action_guards import (
 )
 from backend.engine.rules.crafting_recipes import KEPT_FIELD, RESULT_FIELD, normalize_ids
 from backend.engine.rules.item_resources import ITEM_RESOURCE_KEY, store_item_resource
+from backend.engine.rules.item_stack_places import with_stored_places
 from backend.engine.rules.item_stacks import ITEM_STACK_KEY, STACK_HOOK_FIELDS, store_item_stack
 from backend.engine.rules.item_tags import ITEM_TAGS_KEY, store_item_tags
 from backend.engine.rules.resting import TIME_SKIP_KEY, store_time_skip
@@ -480,5 +481,6 @@ def update_item_stack(
     metadata_json: dict[str, Any], payload: EntityUpdateRequest, item_type: str
 ) -> None:
     """Stores the quantity settings; a single item loses them together with their triggers."""
-    raw = payload.stack if given(payload, ITEM_STACK_KEY) else metadata_json.get(ITEM_STACK_KEY)
-    store_item_stack(metadata_json, raw, item_type)
+    stored = metadata_json.get(ITEM_STACK_KEY)
+    raw = payload.stack if given(payload, ITEM_STACK_KEY) else stored
+    store_item_stack(metadata_json, with_stored_places(raw, stored), item_type)

@@ -1,4 +1,4 @@
-import { computed, ref, type ComputedRef, type Ref } from 'vue'
+import { ref, type ComputedRef, type Ref } from 'vue'
 
 export interface ItemResourceConfig {
   label: string
@@ -80,18 +80,6 @@ export function useItemResourceForm(
     }
   }
 
-  const resourceSummary = computed(() => {
-    if (!resourceEnabled.value) return ''
-    const cfg = normalizeItemResource({
-      label: resourceLabel.value,
-      max: resourceMax.value,
-      current: resourceCurrent.value,
-      cost_per_use: resourceCostPerUse.value,
-      empty_message: resourceEmptyMessage.value,
-    })
-    return cfg ? `${cfg.label} ${cfg.current}/${cfg.max}` : ''
-  })
-
   function buildResourcePayload(): ItemResourceConfig | null {
     if (!resourceEnabled.value || currentItemType.value === 'CONSTRUCTABLE') return null
     return normalizeItemResource({
@@ -110,7 +98,6 @@ export function useItemResourceForm(
     resourceCurrent,
     resourceCostPerUse,
     resourceEmptyMessage,
-    resourceSummary,
     syncResourceFromForm,
     setResourceEnabled,
     buildResourcePayload,

@@ -27,6 +27,16 @@ Scripting API: [scripting_engine.md](../scripting_engine.md#twobjects).
 `TIME_SKIP` items cannot stack; `store_item_stack` removes the block and its triggers there. A
 stack with a `resource` (charges) shares one counter between all pieces; the validator warns.
 
+### In the editor
+
+The item's **Stack** tab holds the quantity at its own start, the carry limit and a read-only list of
+all places. How much lies somewhere else is set where it lies: under **Stacks** on the scene page, in
+the container's General tab and in the character's Inventory tab (`HeldStacksSection.vue`). They send
+the full list of a place as `held_stacks` (`[{item_id, quantity, hidden}]`) to
+`PATCH /{template_id}/editor/entity`; `entity_update/held_stacks.py` writes it into the items' `places`,
+or into `quantity` for an item that starts there. An update of `stack` without `places` keeps the
+stored ones, `"places": []` removes them. Renaming a holder renames its places, deleting it drops them.
+
 ## Piles in a session
 
 The engine keeps every item in exactly one holder. A stack therefore consists of **piles**: each is

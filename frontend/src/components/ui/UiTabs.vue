@@ -1,8 +1,8 @@
 <script setup lang="ts" generic="T extends string">
-/** Underlined tab row. Arrow keys move between tabs; panels are rendered by the caller. */
+/** Underlined tab row; `marked` shows a dot for a tab whose optional content is in use. Arrow keys move between tabs; panels are rendered by the caller. */
 const model = defineModel<T>({ required: true })
 
-const props = defineProps<{ tabs: { id: T; label: string; count?: number | null }[]; label: string }>()
+const props = defineProps<{ tabs: { id: T; label: string; count?: number | null; marked?: boolean }[]; label: string }>()
 
 function move(step: number): void {
   const index = props.tabs.findIndex((tab) => tab.id === model.value)
@@ -35,6 +35,7 @@ function move(step: number): void {
     >
       {{ tab.label }}
       <span v-if="tab.count" class="wb-hint tabular-nums">{{ tab.count }}</span>
+      <span v-if="tab.marked" class="h-1.5 w-1.5 rounded-full bg-wb-accent"><span class="sr-only">in use</span></span>
     </button>
   </div>
 </template>

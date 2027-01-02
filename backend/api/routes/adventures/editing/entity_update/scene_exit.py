@@ -16,12 +16,14 @@ from backend.api.routes.adventures.editing.entity_update.fields import (
     template_rows,
     validated_new_id,
 )
+from backend.api.routes.adventures.editing.entity_update.held_stacks import update_held_stacks
 from backend.api.routes.adventures.editing.schemas import EntityUpdateRequest
 from backend.api.routes.adventures.editing.section_crud import resolve_target_section
 from backend.engine.audio.audio_library import track_id_or_none
 from backend.engine.checks.authored import normalize_checks
 from backend.engine.rules.exit_access import normalize_access
 from backend.engine.rules.fast_travel import normalize_unlock_mode
+from backend.engine.rules.item_stack_places import rename_stack_place
 from backend.engine.rules.spawners import normalize_spawners
 from backend.engine.rules.travel_time import normalize_travel_label, normalize_travel_minutes
 from backend.engine.world.dynamic_scene_schemas import (
@@ -87,6 +89,7 @@ async def _rename_scene(
     for ent in await template_rows(db, WorldEntity, template_id):
         if ent.current_scene_id == old_id:
             ent.current_scene_id = new_id
+        rename_stack_place(ent, old_id, new_id)
 
     _rename_manifest_scene(adv, old_id, new_id)
 
@@ -177,6 +180,8 @@ async def update_scene(
         scene.audio_track_id = track_id_or_none(payload.audio_track_id)
     _update_scene_dynamic_zone(scene, payload)
     _update_scene_places(scene, adv, payload)
+    if payload.held_stacks is not None:
+        await update_held_stacks(db, template_id, scene, payload.held_stacks)
     copy_scripts(scene, payload, SCENE_SCRIPT_FIELDS)
     _sync_scene_manifest(adv, scene)
 

@@ -17,6 +17,7 @@ from sqlalchemy import delete, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
+from backend.engine.interaction.item_stack_placement import forget_stack_places
 from backend.engine.world.sections import normalize_sections
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
@@ -140,6 +141,7 @@ async def discard_section(db: AsyncSession, template_id: str, section_id: str) -
         raise SectionDiscardError(f"Adventure '{template_id}' not found.")
     record = _record(adventure, section_id)
     counts = await _delete_rows(db, template_id, record)
+    await forget_stack_places(db, template_id, {*record["scene_ids"], *record["entity_ids"]})
     adventure = await db.get(AdventureTemplate, template_id)
     _clean_story(adventure, record)
     _replan(adventure, section_id, record)

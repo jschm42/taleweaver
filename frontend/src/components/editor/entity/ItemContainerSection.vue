@@ -3,8 +3,9 @@ import { computed } from 'vue'
 import { Plus, Trash2 } from 'lucide-vue-next'
 import { useEntityFormContext } from '@/composables/editor/entityFormContext'
 import EntityReferenceCombobox from '@/components/editor/EntityReferenceCombobox.vue'
+import HeldStacksSection from '@/components/editor/items/HeldStacksSection.vue'
 import ItemAssignPicker from '@/components/editor/items/ItemAssignPicker.vue'
-import type { ItemHolder } from '@/components/editor/items/itemHolders'
+import { isContainerType, type ItemHolder } from '@/components/editor/items/itemHolders'
 import ScriptEditor from '@/components/editor/ScriptEditor.vue'
 import TriggerScriptField from '@/components/editor/entity/TriggerScriptField.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -19,6 +20,10 @@ const ef = useEntityFormContext()
 const holder = computed<ItemHolder>(() => ({ kind: 'container', id: ef.entityId, name: ef.localForm.name || ef.entityId }))
 
 const isContainer = computed(() => ['CONTAINER', 'CONTAINER_SWITCH'].includes(ef.currentItemType))
+/** Only a container the server knows can hold stacks (not one that is new or just changed its type). */
+const isSavedContainer = computed(
+  () => !ef.props.isCreateEntityMode && isContainerType(ef.props.initialForm?.item_type),
+)
 const capacityError = computed(() => {
   const min = Number(ef.localForm.min_items || 0)
   const max = Number(ef.localForm.max_items || 0)
@@ -81,6 +86,8 @@ function addItem(): void {
         <UiButton size="sm" :icon="Plus" @click="addItem">Add item</UiButton>
       </div>
     </UiField>
+
+    <HeldStacksSection v-if="isSavedContainer" :key="ef.entityId" kind="object" :holder-id="ef.entityId" />
 
     <!-- Contents are created only when opened: the script editor measures itself on creation. -->
     <UiDisclosure

@@ -22,7 +22,7 @@ import { AMOUNT_PATTERN } from '@/utils/specialAttacks'
 import type { TtsVoiceList } from '@/types'
 import { cleanItemTags } from '@/components/editor/items/itemList'
 import { useItemActionGuardsForm } from '@/composables/editor/useItemActionGuardsForm'
-import { stackHookValues, useItemStackForm, type ItemStackConfig, type StackHookFields } from '@/composables/editor/useItemStackForm'
+import { stackHookValues, useItemStackForm, type ItemStackSettings, type StackHookFields } from '@/composables/editor/useItemStackForm'
 import { useItemResourceForm, type ItemResourceConfig } from '@/composables/editor/useItemResourceForm'
 import { useItemSwitchForm } from '@/composables/editor/useItemSwitchForm'
 import { entityService } from '@/services/entityService'
@@ -122,7 +122,7 @@ export type EntityFormProps = {
     on_leave_scene_script?: string
     on_leave_scene_text?: string
     helpers_script?: string
-    stack?: ItemStackConfig | null
+    stack?: ItemStackSettings | null
   } & Partial<StackHookFields>
   referenceOptions?: Array<{ id: string; name?: string; imageUrl?: string | null; type?: string }>
   ruleEnforcementMode: string
@@ -144,8 +144,8 @@ export type EntityFormEmits = {
 export function useEntityForm(props: EntityFormProps, emit: EntityFormEmits) {
 
 
-type FormTab = 'simple' | 'effects' | 'stats' | 'movement' | 'inventory' | 'combat' | 'companion' | 'conversations' | 'advanced'
-const FORM_TABS: FormTab[] = ['simple', 'effects', 'stats', 'movement', 'inventory', 'combat', 'companion', 'conversations', 'advanced']
+type FormTab = 'simple' | 'effects' | 'stack' | 'resource' | 'switch' | 'stats' | 'movement' | 'inventory' | 'combat' | 'companion' | 'conversations' | 'advanced'
+const FORM_TABS: FormTab[] = ['simple', 'effects', 'stack', 'resource', 'switch', 'stats', 'movement', 'inventory', 'combat', 'companion', 'conversations', 'advanced']
 
 /** Equipment stat modifiers are whole numbers; empty or invalid input counts as 0. */
 function toModifier(value: unknown): number {
@@ -288,7 +288,6 @@ const {
   resourceCurrent,
   resourceCostPerUse,
   resourceEmptyMessage,
-  resourceSummary,
   syncResourceFromForm,
   setResourceEnabled,
   buildResourcePayload,
@@ -298,7 +297,6 @@ const {
   stackEnabled,
   stackForm,
   stackSupported,
-  stackSummary,
   syncStackFromForm,
   setStackEnabled,
   buildStackPayload,
@@ -468,7 +466,8 @@ const weaponInvalid = computed(() => {
 watch(currentItemType, (type) => {
   if (type === 'WEAPON' && !localForm.value.weapon_config) localForm.value.weapon_config = readWeaponConfig()
   if (type === 'TIME_SKIP' && !localForm.value.time_skip) localForm.value.time_skip = defaultTimeSkip(isUnitsClock.value)
-  if (type !== 'CONSUMABLE' && activeTab.value === 'effects') activeTab.value = 'simple'
+  const lostTab = { effects: type !== 'CONSUMABLE', stack: !stackSupported.value, resource: isRecipe.value, switch: isRecipe.value }
+  if (lostTab[activeTab.value as keyof typeof lostTab]) activeTab.value = 'simple'
 })
 
 watch(() => props.initialForm, (newVal) => {
@@ -900,15 +899,13 @@ const textLogPreviewClass = computed(() => {
     stackEnabled,
     stackForm,
     stackSupported,
-    stackSummary,
-    setStackEnabled,
+      setStackEnabled,
     resourceEnabled,
     resourceLabel,
     resourceMax,
     resourceCurrent,
     resourceCostPerUse,
     resourceEmptyMessage,
-    resourceSummary,
     setResourceEnabled,
     removeState,
     updateStateValue,

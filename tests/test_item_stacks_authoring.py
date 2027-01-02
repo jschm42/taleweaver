@@ -189,3 +189,78 @@ async def test_editor_create_update_bundle_and_ai_fix(auth_client, setup_test_db
         await update_item(db, "tpl-stack", adv, coins, update(stack={}))
         assert "stack" not in coins.metadata_json
         assert "on_stack_added_text" not in coins.metadata_json
+
+
+async def _holder_world(db) -> None:
+    """COINS start in the cell; RUBY starts in the chest; a trader stands in the cellar."""
+    user = (await db.execute(select(User).limit(1))).scalars().first()
+    db.add(AdventureTemplate(id="tpl-held", title="H", owner_id=user.id))
+    for scene_id in ("CELL", "CELLAR"):
+        db.add(WorldScene(id=scene_id, template_id="tpl-held", label=scene_id, description="Cold"))
+
+    def add(entity_id: str, scene: str, **fields) -> None:
+        values = {"entity_type": "OBJECT", "item_type": "PICKABLE", "description": "x", **fields}
+        db.add(
+            WorldEntity(
+                id=entity_id,
+                template_id="tpl-held",
+                name=entity_id,
+                current_scene_id=scene,
+                **values,
+            )
+        )
+
+    add("COINS", "CELL", metadata_json={"stack": {"quantity": 5, "max": 99, "places": []}})
+    add("RUBY", "CELL", metadata_json={"stack": {"quantity": 2}})
+    add("ROPE", "CELL")
+    add("CHEST", "CELL", item_type="CONTAINER", inventory=["RUBY"])
+    add("TRADER", "CELLAR", entity_type="NPC", item_type=None)
+    await db.commit()
+
+
+async def _stack(item_id: str) -> dict:
+    async with TestSessionLocal() as db:
+        return (await _entity(db, "tpl-held", item_id)).metadata_json["stack"]
+
+
+@pytest.mark.asyncio
+async def test_stacks_are_set_on_the_place_that_holds_them(auth_client, setup_test_db) -> None:
+    async with TestSessionLocal() as db:
+        await _holder_world(db)
+    url = "/api/adventures/tpl-held/editor"
+
+    async def patch(target_type: str, target_id: str, **fields) -> int:
+        body = {"target_type": target_type, "target_id": target_id, **fields}
+        return (await auth_client.patch(f"{url}/entity", json=body)).status_code
+
+    def held(item_id: str, quantity: int, **extra) -> dict:
+        return {"item_id": item_id, "quantity": quantity, **extra}
+
+    # The cell holds the coins themselves, the cellar and the trader more of them
+    assert await patch("scene", "CELL", held_stacks=[held("COINS", 8)]) == 200
+    assert await patch("scene", "CELLAR", held_stacks=[held("COINS", 7, hidden=True)]) == 200
+    assert await patch("npc", "TRADER", held_stacks=[held("COINS", 3)]) == 200
+    assert await patch("object", "CHEST", held_stacks=[held("RUBY", 4), held("COINS", 20)]) == 200
+    coins = await _stack("COINS")
+    assert coins["quantity"] == 8
+    assert coins["places"] == [
+        {"at": "CELLAR", "quantity": 7, "hidden": True},
+        {"at": "TRADER", "quantity": 3, "hidden": False},
+        {"at": "CHEST", "quantity": 20, "hidden": False},
+    ]
+    assert await _stack("RUBY") == {"quantity": 4, "max": 0, "places": []}
+
+    # Only items with a quantity; the item form leaves the places alone
+    assert await patch("npc", "TRADER", held_stacks=[held("ROPE", 2)]) == 400
+    assert await patch("object", "COINS", stack={"quantity": 6, "max": 50}) == 200
+    assert (await _stack("COINS"))["places"] == coins["places"]
+
+    # Renamed holders are followed, removed and deleted ones are forgotten
+    assert await patch("scene", "CELLAR", new_id="VAULT") == 200
+    assert await patch("npc", "TRADER", new_id="BARON") == 200
+    places = [place["at"] for place in (await _stack("COINS"))["places"]]
+    assert places == ["VAULT", "BARON", "CHEST"]
+    assert await patch("object", "CHEST", held_stacks=[]) == 200
+    assert (await auth_client.delete(f"{url}/scene/VAULT")).status_code == 200
+    assert (await _stack("COINS")) == {"quantity": 6, "max": 50, "places": []}
+    assert (await _stack("RUBY"))["quantity"] == 4

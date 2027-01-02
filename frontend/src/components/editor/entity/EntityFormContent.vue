@@ -25,7 +25,9 @@ import ItemSwitchSection from './ItemSwitchSection.vue'
 import ItemContainerSection from './ItemContainerSection.vue'
 import ItemTimeSkipSection from './ItemTimeSkipSection.vue'
 import ItemReadableSection from './ItemReadableSection.vue'
-import ItemAdvancedPropertiesSection from './ItemAdvancedPropertiesSection.vue'
+import ItemStackSection from './ItemStackSection.vue'
+import ItemResourceSection from './ItemResourceSection.vue'
+import ItemActionGuardsSection from './ItemActionGuardsSection.vue'
 import EntityDescriptionSection from './EntityDescriptionSection.vue'
 import NpcCombatPanel from './NpcCombatPanel.vue'
 import NpcCompanionPanel from './NpcCompanionPanel.vue'
@@ -53,9 +55,20 @@ const NPC_TABS = [
   { id: 'conversations' as const, label: 'Conversations' },
 ]
 
+/** Optional abilities of an item; the dot shows which ones it has. */
+const itemTabs = computed(() => {
+  if (ef.type !== 'object' || ef.isRecipe) return []
+  return [
+    ...(ef.stackSupported ? [{ id: 'stack' as const, label: 'Stack', marked: ef.stackEnabled }] : []),
+    { id: 'resource' as const, label: 'Resource', marked: ef.resourceEnabled },
+    { id: 'switch' as const, label: 'Switch', marked: ef.hasSwitchStates },
+  ]
+})
+
 const tabs = computed(() => [
   { id: 'simple' as const, label: 'General' },
   ...(ef.type === 'object' && ef.currentItemType === 'CONSUMABLE' ? [{ id: 'effects' as const, label: 'Effects' }] : []),
+  ...itemTabs.value,
   ...(ef.type === 'npc' ? NPC_TABS : []),
   { id: 'advanced' as const, label: ef.type === 'scene' || ef.type === 'object' ? 'Triggers' : 'Advanced' },
 ])
@@ -87,11 +100,9 @@ const tabs = computed(() => [
         <ItemVisibilitySection />
         <ItemEquipmentSection />
         <ItemRecipeSection />
-        <ItemSwitchSection />
         <ItemContainerSection />
         <ItemReadableSection />
         <ItemTimeSkipSection />
-        <ItemAdvancedPropertiesSection />
       </div>
       <EntityDescriptionSection />
     </div>
@@ -103,6 +114,10 @@ const tabs = computed(() => [
     >
       <ItemConsumableSection />
     </div>
+
+    <ItemStackSection v-if="ef.type === 'object' && ef.activeTab === 'stack'" />
+    <ItemResourceSection v-if="ef.type === 'object' && ef.activeTab === 'resource'" />
+    <ItemSwitchSection v-if="ef.type === 'object' && ef.activeTab === 'switch'" />
 
     <div v-if="ef.type === 'npc'" v-show="ef.activeTab === 'stats'">
       <NpcStatsPanel :profile="profile" />
@@ -141,6 +156,7 @@ const tabs = computed(() => [
       <ItemTriggersPanel v-if="ef.type === 'object'" />
       <SceneTriggersPanel v-else-if="ef.type === 'scene'" />
       <NpcTriggersPanel v-else-if="ef.type === 'npc'" />
+      <ItemActionGuardsSection v-if="ef.type === 'object' && !ef.isRecipe" class="border-t border-wb-line pt-6" />
     </div>
   </div>
 </template>

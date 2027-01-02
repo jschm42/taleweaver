@@ -313,7 +313,7 @@ states: OFF, ON
 
 ### Switch states on any item type
 
-Every item type except `CONSTRUCTABLE` recipes can carry switch states by setting `type:` explicitly alongside `states:` (in the editor, open **Advanced properties → Switch states** on the item's General tab; switch scripts live on its **Triggers** tab). Clicking a portable item still takes it; right-clicking it in the scene, backpack or equipment slot offers **Switch / Flip**.
+Every item type except `CONSTRUCTABLE` recipes can carry switch states by setting `type:` explicitly alongside `states:` (in the editor, open the item's **Switch** tab; switch scripts live on its **Triggers** tab). Clicking a portable item still takes it; right-clicking it in the scene, backpack or equipment slot offers **Switch / Flip**.
 
 ```text
 [Item: LANTERN] Brass Lantern
@@ -325,7 +325,7 @@ initial: UNLIT
 
 ### Guarding item actions by condition
 
-Any non-`CONSTRUCTABLE` item can block `equip`, `unequip`, `use`, `pickup`, `drop` or `transfer` until a sandboxed Python condition holds (in the editor, open **Advanced properties → Action guards**). Scripts always bypass action guards.
+Any non-`CONSTRUCTABLE` item can block `equip`, `unequip`, `use`, `pickup`, `drop` or `transfer` until a sandboxed Python condition holds (in the editor, see **Action guards** in the item's **Triggers** tab). Scripts always bypass action guards.
 
 ```text
 [Item: IRON_HANDCUFFS] Iron Handcuffs

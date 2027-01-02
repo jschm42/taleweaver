@@ -20,6 +20,7 @@ import InlineEditableField from '@/components/editor/InlineEditableField.vue'
 import EntityImagePreview from '@/components/editor/EntityImagePreview.vue'
 import SceneConstructablesGroup from '@/components/editor/SceneConstructablesGroup.vue'
 import SceneScriptsSection from '@/components/editor/SceneScriptsSection.vue'
+import HeldStacksSection from '@/components/editor/items/HeldStacksSection.vue'
 import SceneFurnishingPanel from '@/components/editor/scenes/SceneFurnishingPanel.vue'
 import SceneImageVariants from '@/components/editor/scenes/SceneImageVariants.vue'
 import SceneAudioSelect from '@/components/editor/SceneAudioSelect.vue'
@@ -663,6 +664,14 @@ function editRouteEntity(type: 'npc' | 'object', entity: any) {
           :scene-id="String(routeSceneDetails.id)"
           :decorations="decorativeObjects"
           :taken-ids="takenIds"
+          @refresh="emit('refresh')"
+        />
+
+        <HeldStacksSection
+          v-if="routeSceneDetails"
+          :key="`stacks-${routeSceneDetails.id}`"
+          kind="scene"
+          :holder-id="String(routeSceneDetails.id)"
           @refresh="emit('refresh')"
         />
 

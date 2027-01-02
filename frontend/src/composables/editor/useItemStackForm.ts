@@ -13,8 +13,10 @@ export interface ItemStackConfig {
   places: StackPlace[]
 }
 
+export type ItemStackSettings = Omit<ItemStackConfig, 'places'>
+
 export const MAX_STACK_QUANTITY = 999999
-export const MAX_STACK_PLACES = 64
+export const MAX_STACK_PLACES = 60
 
 /** Things worn, wielded, opened, switched or only used as a recipe are single items. */
 const UNSTACKABLE_TYPES = new Set([
@@ -48,9 +50,10 @@ export function stackHookValues(...sources: unknown[]): StackHookFields {
   return Object.fromEntries(STACK_HOOK_FIELDS.map((field) => [field, read(field)])) as StackHookFields
 }
 
-function clampCount(raw: unknown, min: number): number {
+/** A whole number between `min` and `max`; anything else counts as `min`. */
+export function toStackCount(raw: unknown, min: number, max = MAX_STACK_QUANTITY): number {
   const parsed = Math.trunc(Number(raw))
-  return Number.isFinite(parsed) ? Math.max(min, Math.min(parsed, MAX_STACK_QUANTITY)) : min
+  return Number.isFinite(parsed) ? Math.max(min, Math.min(parsed, max)) : min
 }
 
 export function canStack(itemType: string): boolean {
@@ -64,7 +67,7 @@ function normalizePlaces(raw: unknown): StackPlace[] {
     .slice(0, MAX_STACK_PLACES)
     .map((place) => ({
       at: String(place.at).trim(),
-      quantity: clampCount(place.quantity ?? 1, 1),
+      quantity: toStackCount(place.quantity ?? 1, 1),
       hidden: Boolean(place.hidden),
     }))
 }
@@ -73,12 +76,12 @@ export function normalizeItemStack(raw: unknown): ItemStackConfig | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const stack = raw as Record<string, unknown>
   if (!Object.keys(stack).length) return null
-  const max = clampCount(stack.max, 0)
-  const quantity = clampCount(stack.quantity ?? 1, 1)
+  const max = toStackCount(stack.max, 0)
+  const quantity = toStackCount(stack.quantity ?? 1, 1)
   return { quantity: max ? Math.min(quantity, max) : quantity, max, places: normalizePlaces(stack.places) }
 }
 
-/** Manages the optional quantity of an item and the places it is spread over. */
+/** Manages the optional quantity of an item and its carry limit. */
 export function useItemStackForm(localForm: Ref<Record<string, any>>, currentItemType: ComputedRef<string>) {
   const stackEnabled = ref(false)
   const stackForm = ref<ItemStackConfig>({ quantity: 1, max: 0, places: [] })
@@ -94,16 +97,11 @@ export function useItemStackForm(localForm: Ref<Record<string, any>>, currentIte
     stackEnabled.value = Boolean(enabled)
   }
 
-  function buildStackPayload(): ItemStackConfig | null {
-    return stackEnabled.value && stackSupported.value ? normalizeItemStack(stackForm.value) : null
+  /** Without `places`: those belong to the scenes, containers and characters (HeldStacksSection). */
+  function buildStackPayload(): ItemStackSettings | null {
+    const stack = stackEnabled.value && stackSupported.value ? normalizeItemStack(stackForm.value) : null
+    return stack && { quantity: stack.quantity, max: stack.max }
   }
 
-  const stackSummary = computed(() => {
-    const stack = buildStackPayload()
-    if (!stack) return ''
-    const total = stack.places.reduce((sum, place) => sum + place.quantity, stack.quantity)
-    return stack.places.length ? `${total} in ${stack.places.length + 1} places` : String(total)
-  })
-
-  return { stackEnabled, stackForm, stackSupported, stackSummary, syncStackFromForm, setStackEnabled, buildStackPayload }
+  return { stackEnabled, stackForm, stackSupported, syncStackFromForm, setStackEnabled, buildStackPayload }
 }
