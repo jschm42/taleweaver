@@ -383,6 +383,8 @@
   border-radius: min(var(--duel-radius), 10px);
   background: color-mix(in srgb, var(--tw-panel-ink) 7%, var(--tw-panel-bg));
   color: var(--tw-panel-ink);
+  /* Paper skins are light, so the global dark scheme of selects does not fit here. */
+  color-scheme: normal;
 }
 
 .tw-duel-field::placeholder {

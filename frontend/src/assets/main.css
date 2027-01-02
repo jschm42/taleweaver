@@ -108,6 +108,20 @@
   h1, h2, h3, h4, h5, h6 {
     @apply font-display;
   }
+
+  /* The browser paints the open list over the select's own, often translucent background.
+     Without opaque dark entries it turns grey behind the light text. */
+  select {
+    color-scheme: dark;
+  }
+
+  option, optgroup {
+    @apply bg-slate-900 text-slate-200;
+  }
+
+  option:disabled {
+    @apply text-slate-500;
+  }
 }
 
 @layer components {
