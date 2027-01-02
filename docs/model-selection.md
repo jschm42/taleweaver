@@ -24,9 +24,10 @@ Pass 2 mostly makes it read worse.
 
 The quickest start: **Connect with OpenRouter** in the setup assistant or at the top of
 **Administration → API keys**. You sign in at OpenRouter and approve TaleWeaver; the server receives
-a key of its own, which you can limit or revoke at OpenRouter. OpenRouter only returns to `https`
-addresses and to `localhost`. On any other address (for example a server in the home network)
-TaleWeaver asks for the code that OpenRouter shows instead.
+a key of its own, which you can limit or revoke at OpenRouter. OpenRouter only returns to
+public `https` sites and to `localhost` / `127.0.0.1`. On any other address, such as
+`https://192.168.178.57:5173` or `nas.local` in the home network, TaleWeaver asks for the code
+that OpenRouter shows instead.
 
 Then choose a set (**Suggest models** on the API keys and Intelligence pages):
 

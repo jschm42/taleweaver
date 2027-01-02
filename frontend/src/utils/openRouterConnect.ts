@@ -11,13 +11,28 @@ export interface PendingConnect {
 const STORAGE_KEY = 'openrouter_connect'
 const CALLBACK_PATH = 'openrouter/callback'
 
+const LOOPBACK = new Set(['localhost', '127.0.0.1'])
+// Names that only exist in a home or company network, e.g. fritz.box of FRITZ!Box routers.
+const PRIVATE_NAME = /\.(local|localdomain|lan|home|internal|intranet|corp|private|home\.arpa|fritz\.box)$/
+
+/** A domain name from the internet: no IP address, no bare host name, no name of a local network. */
+function isPublicName(hostname: string): boolean {
+  const isIpAddress = hostname.includes(':') || /^[\d.]+$/.test(hostname)
+  return !isIpAddress && hostname.includes('.') && !PRIVATE_NAME.test(hostname)
+}
+
 /**
- * Where OpenRouter sends the browser back to, or null when it cannot: it only returns to HTTPS
- * pages and to `localhost`. A server in the home network on plain HTTP uses a pasted code.
+ * Where OpenRouter sends the browser back to, or null when it cannot. It registers the address as
+ * an app and refuses addresses of a home network, even with HTTPS ("Failed to create or update
+ * app"). Returned to are loopback addresses on any port and public HTTPS sites; unusual ports of
+ * those are not documented, so they use the pasted code too, which works everywhere.
  */
-export function callbackUrlFor(location: { protocol: string; hostname: string; origin: string }, basePath = '/'): string | null {
-  const isLocalhost = location.protocol === 'http:' && location.hostname === 'localhost'
-  if (location.protocol !== 'https:' && !isLocalhost) return null
+export function callbackUrlFor(
+  location: { protocol: string; hostname: string; port: string; origin: string },
+  basePath = '/',
+): string | null {
+  const isPublicSite = location.protocol === 'https:' && location.port === '' && isPublicName(location.hostname)
+  if (!LOOPBACK.has(location.hostname) && !isPublicSite) return null
   return `${location.origin}${basePath.endsWith('/') ? basePath : `${basePath}/`}${CALLBACK_PATH}`
 }
 
