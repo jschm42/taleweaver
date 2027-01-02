@@ -38,6 +38,10 @@ jobs:
       # The whole backend, tests and scripts: format check, then lint.
       run: poetry run python scripts/lint.py
 
+    - name: License check of the shipped Python packages
+      # Fails on packages that must not be bundled, see docs/licenses.md.
+      run: poetry run python scripts/third_party_notices.py --check
+
     - name: Type checking with mypy
       # Only the packages listed under [tool.mypy] files in pyproject.toml; they must stay clean.
       run: poetry run mypy

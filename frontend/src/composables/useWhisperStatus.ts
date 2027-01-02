@@ -14,7 +14,7 @@ function sleep(ms: number) {
 }
 
 /**
- * Tracks the load state of the backend faster-whisper model.
+ * Tracks the load state of the backend Whisper model.
  *
  * Preloads the model on mount, so the first push-to-talk does not have to wait for the
  * download, and exposes the elapsed wait time so the UI can show progress instead of

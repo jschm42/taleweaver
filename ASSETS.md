@@ -9,7 +9,7 @@ This document provides transparency regarding the creation, licensing, and origi
 - **AI-Generated Imagery:**
   > "Visual assets generated via Black Forest Labs FLUX / OpenAI API. Distributed under MIT License / Public Domain equivalent."
   - Models utilized include **FLUX.1 [schnell]**, **FLUX.2 [klein]** (Black Forest Labs), and OpenAI image APIs.
-  - Packaged sample adventure visual assets comply with respective provider terms.
+  - Exception: the artwork of the TaleClash base cards is under CC BY 4.0, like the cards themselves (see the license on each card).
 
 - **README Clips (`docs/screenshots/clips/`):**
   - Screen recordings of the running app, shortened, without sound. They show AI-generated artwork from the adventures *Sledge and Order* and *Test-Lab* (CC BY-NC 4.0).
@@ -30,7 +30,7 @@ This document provides transparency regarding the creation, licensing, and origi
 
 ## 🗡️ Icons & UI Elements
 
-- **RPG-Awesome:** Game mechanic icons and inventory symbols from [RPG-Awesome](https://nagoshiashumari.github.io/Rpg-Awesome/) (Dual licensed under SIL OFL 1.1 and CC BY 3.0).
+- **RPG-Awesome:** Game mechanic icons and inventory symbols from [RPG-Awesome](https://nagoshiashumari.github.io/Rpg-Awesome/) (font: SIL OFL 1.1, CSS: MIT; the project's license file is a BSD 2-Clause text, kept in `frontend/public/assets/fonts/licenses/`).
 - **Lucide Icons:** System and interface iconography from [Lucide](https://lucide.dev/) (ISC License).
 
 ---
@@ -52,14 +52,15 @@ This document provides transparency regarding the creation, licensing, and origi
 ## 🎵 Audio & Music
 
 - **Ambient Music:** Background tracks in `frontend/public/assets/audio/` were generated with [Suno](https://suno.com) under a paid subscription, which grants commercial use rights per Suno's Terms of Service. Distributed with TaleWeaver under the MIT License; feel free to reuse them.
-- **Combat Sound Effects:** Sound effects in `frontend/public/assets/audio/combat/` were generated with [Stable Audio](https://stability.ai) (Stable Audio Open / Stability AI Community License) via local ComfyUI inference, with prompt conditioning aided by Qwen, and post-processed with FFmpeg (silence trimming & EBU R128 loudness normalization). Distributed with TaleWeaver under the MIT License / Public Domain equivalent.
+- **Combat Sound Effects:** Sound effects in `frontend/public/assets/audio/combat/` were generated with [Stable Audio](https://stability.ai) (Stable Audio 3 Medium, Stability AI Community License) via local ComfyUI inference, with prompt conditioning aided by Qwen, and post-processed with FFmpeg (silence trimming & EBU R128 loudness normalization). Distributed with TaleWeaver under the MIT License / Public Domain equivalent.
 
 ---
 
 ## 📜 Licensing Summary
 
 - The TaleWeaver codebase is licensed under the [MIT License](LICENSE).
+- Third-party packages keep their own licenses; packaged versions contain all license texts ([details](docs/licenses.md)).
 - The repository contains no adventures. Those in the [online library](https://github.com/jschm42/taleweaver-adventures), including the default adventure *The Architect*, are licensed under [CC BY-NC 4.0](LICENSE-CC-BY-NC-4.0).
 - Visual assets generated via Black Forest Labs FLUX / OpenAI API are distributed under MIT License / Public Domain equivalent.
 - Ambient music generated with Suno (paid subscription) is distributed under the MIT License.
-- Combat sound effects generated with Stable Audio Open are distributed under the MIT License / Public Domain equivalent.
+- Combat sound effects generated with Stable Audio 3 Medium are distributed under the MIT License / Public Domain equivalent.

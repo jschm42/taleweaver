@@ -365,6 +365,8 @@ sources = [
     "backend/api/routes/adventures/adventure_creation.py",
     "scripts/edit_adventure.py",
     "scripts/bundle_skill.py",
+    "scripts/third_party_notices.py",
+    "licenses/*",
 ]
 
 [suites.editor]
@@ -549,6 +551,7 @@ tests = [
     "test_openai_compatible_tts.py",
     "test_voice_*.py",
     "test_stt.py",
+    "test_speech_recognition.py",
 ]
 sources = [
     "backend/utils/image_*.py",
@@ -577,6 +580,7 @@ description = "Developer scripts (test runner, skill bundle)"
 tests = [
     "test_run_tests_selection.py",
     "test_skill_bundle.py",
+    "test_third_party_notices.py",
 ]
 sources = [
     "scripts/run_tests.py",
