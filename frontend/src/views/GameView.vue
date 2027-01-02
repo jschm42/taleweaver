@@ -68,6 +68,9 @@ import { usePlayerMusic } from '@/composables/usePlayerMusic'
 import { useGameAudio } from '@/composables/useGameAudio'
 import { useCutscenePlayer } from '@/composables/useCutscenePlayer'
 import CutsceneOverlay from '@/components/game/immersive/CutsceneOverlay.vue'
+import RestOverlay from '@/components/game/rest/RestOverlay.vue'
+import { useRestCurtain } from '@/composables/useRestCurtain'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useSessionAutoSpeakSettings } from '@/composables/useSessionAutoSpeakSettings'
 import { useGameUiFeedback } from '@/composables/useGameUiFeedback'
 import { useGameInteractionState } from '@/composables/useGameInteractionState'
@@ -306,6 +309,7 @@ const {
   isSceneTransitioning: socketIsSceneTransitioning,
   dynamicInterlude,
   sceneArrival,
+  restScene,
   generatorProposal,
   showGeneratorModal,
   openGeneratorModal,
@@ -330,10 +334,13 @@ const {
 
 // Set from showCombatDialog further down: a lost fight is shown before the outcome cut-scene and ending.
 const combatDialogOpen = ref(false)
+// A rest passes over the whole screen; speech, cut-scenes and the ending wait for it.
+const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+const restCurtain = useRestCurtain(restScene, prefersReducedMotion)
 // The player's own playlists (docs/specs/player_music.md) fill gaps in, or replace, the adventure's audio.
 const playerMusic = usePlayerMusic(audio, combatDialogOpen)
 // Cut-scenes (adventure intro/win/game-over, chapter intro, tw.cutscene.play): shown once; their track replaces the scene audio.
-const cutscenePlayer = useCutscenePlayer(cutscene, () => props.id, playerMusic.effectiveAudio, combatDialogOpen)
+const cutscenePlayer = useCutscenePlayer(cutscene, () => props.id, playerMusic.effectiveAudio, computed(() => combatDialogOpen.value || restCurtain.isActive.value))
 const gameAudio = useGameAudio(cutscenePlayer.effectiveAudio, { onTrackEnded: playerMusic.trackEnded })
 const { activeSkin: cutsceneSkin, skinStyle: cutsceneSkinStyle } = useSheetSkin(() => sheet.value)
 const { muted: audioMuted, playerVolume: audioVolume, hasAudio, isGenerating: isAudioGenerating, lastError: audioError, isPlaying: isAudioPlaying } = gameAudio
@@ -422,7 +429,7 @@ const {
   gameSettings,
   createTerminalEpilogue,
   refreshUser,
-  holdEnding: computed(() => combatDialogOpen.value || cutscenePlayer.isBlocking.value),
+  holdEnding: computed(() => combatDialogOpen.value || restCurtain.isActive.value || cutscenePlayer.isBlocking.value),
 })
 
 const trackedQuest = computed(() => quests.value?.find(q => q.id === trackedQuestId.value))
@@ -1872,7 +1879,7 @@ const { speakDialogChoice } = useGameAutoSpeak({
   // A choice dialog no longer silences speech: it usually opens at the end of the turn whose
   // narration is still being read, and cutting that off mid-sentence felt broken.
   // The new scene's narration waits until the travel overlay is gone.
-  speechDeferred: computed(() => isSceneTransitioning.value || cutscenePlayer.isActive.value),
+  speechDeferred: computed(() => isSceneTransitioning.value || cutscenePlayer.isActive.value || restCurtain.isActive.value),
   // tw.audio.stop_speech(): no auto-speech until the player's next action.
   speechHeld: gameAudio.speechHeld,
   playerTravel: computed(() => Boolean(exitTraversalBusy.value)),
@@ -1935,6 +1942,7 @@ const shortcutsBlocked = computed(
     buzz.phase.value !== 'hidden' ||
     isCombatActive.value ||
     cutscenePlayer.isActive.value ||
+    restCurtain.isActive.value ||
     showSettingsModal.value ||
     showExitModal.value ||
     showDebug.value ||
@@ -2554,6 +2562,14 @@ usePlayAgentAutoLoop()
       :skin="cutsceneSkin"
       :skin-style="cutsceneSkinStyle"
       @finished="cutscenePlayer.finish"
+    />
+    <RestOverlay
+      :scene="restCurtain.active.value"
+      :skin="cutsceneSkin"
+      :skin-style="cutsceneSkinStyle"
+      :twelve-hours="/[AP]M/i.test(gameTime?.time || '')"
+      :reduced-motion="prefersReducedMotion"
+      @finished="restCurtain.finish"
     />
 
     <SessionNoteModal

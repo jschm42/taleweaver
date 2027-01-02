@@ -52,6 +52,7 @@ from backend.engine.turn.after_narration import run_after_narration
 from backend.engine.turn.fast_travel import handle_fast_travel, is_fast_travel_command
 from backend.engine.turn.game_clock_flow import tick_after_narration
 from backend.engine.turn.rest_flow import handle_rest, takes_rest_turn
+from backend.engine.turn.rest_scene import short_rest_event
 from backend.engine.turn.time_skip_flow import handle_time_skip, is_time_skip_command
 from backend.engine.turn.gm_context import region_scenes
 from backend.engine.turn.history_compression_window import messages_to_compress
@@ -1230,6 +1231,7 @@ class GameTurnManager:
                 # Continue turn as normal
             elif response.startswith("[TRIGGER_REST]"):
                 user_msg = "Take a short rest if it is safe and possible"
+                yield short_rest_event()
                 # Continue turn as normal
             elif response.startswith("[TRIGGER_TAKE]"):
                 take_target = response[14:].strip()

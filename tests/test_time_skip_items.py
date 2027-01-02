@@ -19,7 +19,7 @@ from backend.models.adventure_template import AdventureTemplate
 from backend.models.world_entity import WorldEntity
 from tests.conftest import TestSessionLocal
 from tests.test_combat_encounters import SESSION_ID
-from tests.test_rest import _lines, _rest, _seed_rest, narration  # noqa: F401
+from tests.test_rest import _lines, _rest, _rest_events, _seed_rest, narration  # noqa: F401
 
 NIGHT = SkipClock(DayMoment(day=3, minute=21 * 60 + 30), "relative", {})
 BED = {"options": [{"label": "Sleep for 6 hours", "duration": "6h"}, "until morning"]}
@@ -180,11 +180,13 @@ async def test_an_hourglass_turns_the_clock_back_and_heals_nobody(setup_test_db,
             db, _item(HOURGLASS), resting={"effects": {"hp_per_hour": 50}}, now=300, hp=20
         )
 
-        manager, _chunks = await _rest(user, db, "/time_skip old bed | -2h")
+        manager, chunks = await _rest(user, db, "/time_skip old bed | -2h")
 
         assert manager.state.in_game_time == 180
         assert manager.avatar.hp == 20
         assert "Old Bed: time turns back by 2 h." in await _lines(db)
+        (event,) = _rest_events(chunks)
+        assert event["ticks"] == -120 and event["item_name"] == "Old Bed"
     assert "runs backwards" in narration.prompts[0]
 
 
