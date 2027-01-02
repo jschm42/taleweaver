@@ -115,7 +115,8 @@ leaked reasoning block never reaches the story.
   suppress "ghost" thought channels), so a reply can start with that marker. That is the model's
   own template, not a TaleWeaver bug.
 - Those larger models occasionally write a thought channel anyway, sometimes without its opener.
-  Both forms are removed.
+  Both forms are removed. A closing marker that appears *without* reasoning behind it (a stray
+  `<channel|>` after the answer) only loses the marker itself - the text in front of it stays.
 - Reasoning is never used for the JSON passes: a thought channel in front of the JSON would break
   the schema.
 

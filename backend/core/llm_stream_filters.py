@@ -37,6 +37,11 @@ _REASONING_MARKERS: tuple[str, ...] = (
 # tail: `thought\n<channel|>answer`. A closing marker without an opener therefore ends leaked
 # reasoning rather than the answer.
 _ORPHAN_HEAD_RE = re.compile(r"\s*thought\s*", re.IGNORECASE)
+# The primed tail with reasoning behind it, i.e. a channel whose opener the engine swallowed:
+# `thought\n<reasoning><channel|>answer`. The line break is what tells the two apart - the
+# template always writes it, and it keeps the rule away from a sentence that happens to begin
+# with the word `thought`.
+_LEAKED_HEAD_RE = re.compile(r"\s*thought\s*\n", re.IGNORECASE)
 _REASONING_BLOCK_RE = re.compile(
     "|".join(
         f"{re.escape(opener)}[\\s\\S]*?(?:{re.escape(closer)}|$)"
@@ -119,15 +124,38 @@ def _orphan_head_len(buffer: str) -> int:
     return len(buffer) if _ORPHAN_HEAD_RE.fullmatch(buffer) else 0
 
 
+def _is_leaked_head(head: str) -> bool:
+    """Whether the text in front of an opener-less closer is leaked reasoning.
+
+    That is the primed empty channel (`thought\n<channel|>` in front of the answer) and the tail
+    of a channel whose opener the engine swallowed (`thought\n<reasoning><channel|>`). The word
+    `thought` inside an answer is not reasoning, and neither is any other text, so a stray closing
+    marker never swallows the answer it follows.
+    """
+    return bool(_ORPHAN_HEAD_RE.fullmatch(head) or _LEAKED_HEAD_RE.match(head))
+
+
+def _strip_orphan_closers(text: str) -> str:
+    """Removes every `<channel|>` whose opener never reached the client.
+
+    Only the marker itself goes: the text in front of a stray closer is the answer and stays.
+    The exception is the leaked reasoning described in `_is_leaked_head`, which the marker ends.
+    """
+    kept: list[str] = []
+    rest = text
+    while _CHANNEL_CLOSE in rest:
+        head, _, rest = rest.partition(_CHANNEL_CLOSE)
+        if not _is_leaked_head(head):
+            kept.append(head)
+    kept.append(rest)
+    return "".join(kept)
+
+
 def strip_thinking_blocks(text: str) -> str:
     """Removes every reasoning block from a complete (already received) text."""
     if not text:
         return ""
-    cleaned = _REASONING_BLOCK_RE.sub("", text)
-    if _CHANNEL_CLOSE in cleaned:
-        # The opener never arrived, so everything up to the closing marker is leaked reasoning.
-        cleaned = cleaned.split(_CHANNEL_CLOSE, 1)[1]
-    return cleaned.strip()
+    return _strip_orphan_closers(_REASONING_BLOCK_RE.sub("", text)).strip()
 
 
 def extract_thinking_blocks(text: str) -> str:
@@ -152,6 +180,7 @@ class ThinkTagStripper:
     def __init__(self) -> None:
         self.close_tag: str | None = None
         self.buffer = ""
+        self.emitted_visible = False
 
     def feed(self, delta: str) -> str:
         self.buffer += delta
@@ -165,6 +194,7 @@ class ThinkTagStripper:
             cleaned += visible
             if waiting:
                 break
+        self.emitted_visible = self.emitted_visible or bool(cleaned.strip())
         return cleaned
 
     def _drop_until_close(self) -> bool:
@@ -180,29 +210,60 @@ class ThinkTagStripper:
         self.buffer = self.buffer[-hold:] if hold else ""
         return False
 
+    def flush(self) -> str:
+        """Text still held back when the stream ends, i.e. what no further chunk can resolve.
+
+        A held suffix is only ever a partial marker or the primed `thought` of a channel, and
+        neither can still become a marker once the stream is over. Text held *inside* an open
+        channel is reasoning, so it stays hidden.
+        """
+        remaining, self.buffer = self.buffer, ""
+        return "" if self.close_tag is not None else remaining
+
     def _consume_visible(self) -> tuple[str, bool]:
         """Returns (visible text, whether more input is needed before deciding)."""
         marker = _next_marker(self.buffer)
         if marker is not None:
             index, found, close_tag = marker
-            visible = "" if found == _CHANNEL_CLOSE else self.buffer[:index]
+            head = self.buffer[:index]
+            # A closer with no opener only ends leaked reasoning; anywhere else it is stray, and
+            # the text in front of it is the answer.
+            visible = "" if found == _CHANNEL_CLOSE and _is_leaked_head(head) else head
             self.buffer = self.buffer[index + len(found) :]
             self.close_tag = close_tag or None
             return visible, False
-        hold = max(_partial_marker_len(self.buffer), _orphan_head_len(self.buffer))
+        hold = _partial_marker_len(self.buffer)
+        if not self.emitted_visible:
+            # `thought` is ambiguous only while it is the first thing in the answer: there it may
+            # still be the primed channel the engine dropped the opener of. Later on it is a word.
+            hold = max(hold, _orphan_head_len(self.buffer))
         keep_from = len(self.buffer) - hold
         visible, self.buffer = self.buffer[:keep_from], self.buffer[keep_from:]
         return visible, True
 
 
 async def clean_stream_thinking(stream: AsyncIterator[Any]) -> AsyncIterator[Any]:
-    """Strips reasoning blocks from stream chunks on-the-fly."""
+    """Strips reasoning blocks from stream chunks on-the-fly.
+
+    One chunk is held back so that a marker split across chunks is never cut off, and so that the
+    text the stripper still holds when the stream ends can be appended to that last chunk instead
+    of being lost.
+    """
     stripper = ThinkTagStripper()
+    pending = None
     async for chunk in stream:
         delta = chunk_delta(chunk)
         if delta is not None:
             set_chunk_delta(chunk, stripper.feed(delta))
-        yield chunk
+        if pending is not None:
+            yield pending
+        pending = chunk
+
+    if pending is not None:
+        tail = stripper.flush()
+        if tail:
+            set_chunk_delta(pending, (chunk_delta(pending) or "") + tail)
+        yield pending
 
 
 def _voice_prefix_ready(buffer: str) -> bool:

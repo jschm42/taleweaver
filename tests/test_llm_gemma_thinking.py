@@ -108,3 +108,106 @@ def test_non_gemma_models_keep_the_generic_thinking_parameter(monkeypatch):
     router._apply_thinking_settings(kwargs)
     assert kwargs["thinking"] == {"type": "enabled", "budget_tokens": router.max_thinking_tokens}
     assert "think" not in kwargs
+
+
+class _Delta:
+    def __init__(self, content: str) -> None:
+        self.content = content
+
+
+class _Choice:
+    def __init__(self, content: str) -> None:
+        self.delta = _Delta(content)
+
+
+class _Chunk:
+    def __init__(self, content: str) -> None:
+        self.choices = [_Choice(content)]
+
+
+async def _through_filter(chunks: list[str]) -> str:
+    """Runs text chunks through the async filter the router wraps around every stream."""
+    from backend.core.llm_stream_filters import clean_stream_thinking
+
+    async def source():
+        for chunk in chunks:
+            yield _Chunk(chunk)
+
+    text = ""
+    async for chunk in clean_stream_thinking(source()):
+        text += chunk.choices[0].delta.content or ""
+    return text
+
+
+@pytest.mark.parametrize(
+    ("chunks", "expected"),
+    [
+        # A suffix that is only a partial marker is text, not a marker, once the stream is over.
+        (["The path forks at the ", "<"], "The path forks at the <"),
+        (["The path forks at the ", "<c"], "The path forks at the <c"),
+        (["Heading east, then <chan"], "Heading east, then <chan"),
+        # The word `thought` is only held because a primed channel may follow it.
+        (["It was only a ", "thought"], "It was only a thought"),
+        # Markers still work, including one split across chunks.
+        (
+            ["<|chan", "nel>tho", "ught\nLet me ", "think.<channel|>", "The door opens."],
+            "The door opens.",
+        ),
+        (["thought\n<channel|>The door opens."], "The door opens."),
+        # A stray closer inside one buffer no longer swallows the answer in front of it.
+        (["The door opens.<channel|>"], "The door opens."),
+        (["The door opens.<chan", "nel|>"], "The door opens."),
+        (["<|channel>thought\nx<channel|>The door.<channel|>"], "The door."),
+    ],
+)
+async def test_stream_end_does_not_drop_held_text(chunks, expected):
+    assert await _through_filter(chunks) == expected
+
+
+async def test_stream_end_inside_an_open_channel_stays_hidden():
+    # A truncated answer that never closed its thought channel must not leak the reasoning.
+    assert await _through_filter(["<|channel>thought\nReasoning that ", "never closes"]) == ""
+    assert await _through_filter(["a", "b"]) == "ab"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # A stray closing marker after the answer: only the marker goes, the answer stays.
+        ("The door opens.<channel|>", "The door opens."),
+        (CHANNEL_BLOCK + "The door.<channel|>", "The door."),
+        ('{"kind":"other"}<channel|>', '{"kind":"other"}'),
+        ("The door opens.<channel|> And it closes again.", "The door opens. And it closes again."),
+        # The primed channel tail is still reasoning, with and without reasoning behind it.
+        (CHANNEL_TAIL + "The door opens.", "The door opens."),
+        ("thought\nLet me think.<channel|>The door opens.", "The door opens."),
+        # A sentence that merely begins with the word is not reasoning.
+        ("thought about the door.<channel|>", "thought about the door."),
+        ("Thoughts of home filled her.<channel|>", "Thoughts of home filled her."),
+    ],
+)
+def test_strip_keeps_the_text_in_front_of_a_stray_channel_close(text, expected):
+    assert strip_thinking_blocks(text) == expected
+
+
+def test_thought_is_held_back_only_before_the_answer_starts():
+    # The primed channel can only sit in front of the answer, so a later `thought` is a word.
+    assert _stream(["thought"]) == ""
+    assert _stream(["thought", "\n<channel|>The door opens."]) == "The door opens."
+    assert _stream(["She had a single", " thought"]) == "She had a single thought"
+
+
+def test_flush_releases_the_primed_word_but_not_an_open_channel():
+    primed_word = ThinkTagStripper()
+    assert primed_word.feed("Thought") == ""  # it may still turn out to be the primed channel
+    assert primed_word.flush() == "Thought"
+
+    open_channel = ThinkTagStripper()
+    assert open_channel.feed("<|channel>thought\nReasoning that ") == ""
+    assert open_channel.flush() == ""
+
+
+def test_flush_releases_a_trailing_partial_marker():
+    stripper = ThinkTagStripper()
+    assert stripper.feed("Heading east, then <") == "Heading east, then "
+    assert stripper.flush() == "<"
