@@ -19,7 +19,7 @@ has five tabs; changes apply when you save.
 | **Narrator** | Narration style, narrator turn memory, history compression, NPC chatter, silent protagonist |
 | **Text to Speech** | Auto-speak and which channels are read aloud |
 | **Music** | Music and sound-effects volume, your own player music |
-| **Translation** | **Bable Fish**: translate all narration and dialogue into your language while it is generated |
+| **Translation** | **Bable Fish** (story language while generated), **Reading Help** (tap words to look them up or translate bubbles), and **My Language** |
 | **Display** | Dialog skin (Auto or a specific look), text density and size, scene sidebar on/off |
 
 Every tab and control has a short hint; the play view keeps the adventure's skin, so the

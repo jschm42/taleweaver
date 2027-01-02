@@ -31,6 +31,8 @@ const props = defineProps<{
   initialAutoSpeech?: boolean
   initialAutoSpeakSettings?: AutoSpeakSettings
   initialLanguage?: string
+  initialReadingHelp?: boolean
+  initialMyLanguage?: string
   initialTab?: SettingsTabId
   initialSkin?: SkinPreference
   initialDensity?: TextDensity
@@ -66,6 +68,8 @@ const silentProtagonist = ref(props.initialSilentProtagonist ?? false)
 const autoSpeech = ref(props.initialAutoSpeech ?? false)
 const autoSpeakSettings = ref<AutoSpeakSettings>({ ...(props.initialAutoSpeakSettings ?? DEFAULT_AUTO_SPEAK_SETTINGS) })
 const language = ref(props.initialLanguage ?? '')
+const readingHelp = ref(props.initialReadingHelp ?? false)
+const myLanguage = ref(props.initialMyLanguage ?? 'English')
 const skin = ref<SkinPreference>(props.initialSkin ?? 'auto')
 const density = ref<TextDensity>(props.initialDensity ?? 'comfortable')
 const textScale = ref(props.initialTextScale ?? DEFAULT_TEXT_SCALE)
@@ -83,7 +87,7 @@ function isTabActive(id: SettingsTabId): boolean {
     return !!props.ttsAvailable && autoSpeech.value
   }
   if (id === 'translation') {
-    return !!language.value
+    return !!language.value || readingHelp.value
   }
   if (id === 'display') {
     return (
@@ -106,6 +110,8 @@ function save() {
     autoSpeech: autoSpeech.value,
     autoSpeakSettings: { ...autoSpeakSettings.value },
     language: language.value,
+    readingHelp: readingHelp.value,
+    myLanguage: myLanguage.value,
     skin: skin.value,
     density: density.value,
     textScale: textScale.value,
@@ -213,7 +219,12 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           :tts-available="!!props.ttsAvailable"
         />
         <SettingsMusicTab v-else-if="activeTab === 'music'" />
-        <SettingsTranslationTab v-else-if="activeTab === 'translation'" v-model:language="language" />
+        <SettingsTranslationTab
+          v-else-if="activeTab === 'translation'"
+          v-model:language="language"
+          v-model:reading-help="readingHelp"
+          v-model:my-language="myLanguage"
+        />
         <SettingsDisplayTab
           v-else
           v-model:skin="skin"

@@ -653,6 +653,17 @@ export const api = {
     })
   },
 
+  /** Looks up one word in its sentence context in the player's target language. */
+  lookupWord(
+    gameId: string,
+    payload: { word: string; sentence: string; target_language: string },
+  ): Promise<{ word: string; meaning: string; base_form: string; part_of_speech: string; target_language: string }> {
+    return request(`/adventures/${gameId}/lookup-word`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
   /** Attempts to unlock one container with a submitted access code. */
   unlockContainerWithCode(gameId: string, entityId: string, code: string): Promise<{ status: string; entity_id: string; locked: boolean }> {
     return request(`/adventures/${gameId}/containers/${encodeURIComponent(entityId)}/unlock-code`, {

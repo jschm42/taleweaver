@@ -4,7 +4,7 @@ import { Backpack, AudioLines } from 'lucide-vue-next'
 import { configState } from '@/store/config'
 import { audioService } from '@/services/audioService'
 import { api } from '@/composables/useApi'
-import { useGameSocket } from '@/composables/useGameSocket'
+import { useReadingHelp } from '@/composables/useReadingHelp'
 import { useNotifications } from '@/composables/useNotifications'
 import { formatEntityRefs } from '@/utils/entityRefs'
 import { getImageUrl, hasRenderableImagePath } from '@/utils/game_icons'
@@ -36,7 +36,7 @@ const READABLE_FORMATS: Record<string, string> = {
   SIGN: 'ra-wooden-sign',
 }
 
-const { language } = useGameSocket()
+const { myLanguage } = useReadingHelp()
 const { addNotification } = useNotifications()
 const translatedContent = ref('')
 const translatedLanguage = ref('')
@@ -61,7 +61,7 @@ const activeContent = computed(() => {
   return translated || sourceContent.value
 })
 
-const targetLanguage = computed(() => String(language.value || '').trim())
+const targetLanguage = computed(() => String(myLanguage.value || '').trim())
 const canTranslate = computed(() => {
   return Boolean(props.gameId && targetLanguage.value && String(props.content || '').trim().length > 0)
 })
@@ -149,7 +149,7 @@ watch(
           type="button"
           :disabled="!canTranslate || isTranslating"
           class="tw-prompt-action tw-prompt-action--ghost"
-          :title="canTranslate ? `Translate to ${targetLanguage}` : 'Select a Bable Fish language first'"
+          :title="canTranslate ? `Translate to ${targetLanguage}` : 'Select My language in Translation settings first'"
           @click="handleTranslateTextLog"
         >
           <i class="ra ra-fish"></i>

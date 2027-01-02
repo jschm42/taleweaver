@@ -877,6 +877,52 @@ async def test_translate_text_endpoint_uses_bable_fish_language(client: AsyncCli
     assert payload["language"] == "German"
 
 
+async def test_translate_text_rejects_overlong_input(client: AsyncClient):
+    """POST /translate-text enforces the text length limit."""
+    ids = await _create_adventure(client, "Translate Length Limit Quest")
+    resp = await client.post(
+        f"/api/adventures/{ids['game_id']}/translate-text",
+        json={"text": "x" * 10001, "language": "German"},
+    )
+    assert resp.status_code == 422
+
+
+async def test_lookup_word_endpoint_returns_structured_meaning(client: AsyncClient, monkeypatch):
+    """POST /lookup-word returns meaning, base_form, and part_of_speech without touching history."""
+    ids = await _create_adventure(client, "Lookup Word Quest")
+
+    async def fake_lookup(self, system_prompt, user_prompt, model, **kwargs):
+        assert kwargs.get("operation") == "lookup_word"
+        assert "TARGET LANGUAGE: German" in user_prompt
+        assert "WORD: espada" in user_prompt
+        assert "SENTENCE: Toma la espada brillante." in user_prompt
+        return '{"meaning": "Schwert", "base_form": "espada", "part_of_speech": "Substantiv"}'
+
+    monkeypatch.setattr(
+        "backend.api.routes.adventures.gameplay.GameMasterLLM.aexecute_simple_task",
+        fake_lookup,
+    )
+
+    resp = await client.post(
+        f"/api/adventures/{ids['game_id']}/lookup-word",
+        json={
+            "word": "espada",
+            "sentence": "Toma la espada brillante.",
+            "target_language": "German",
+        },
+    )
+
+    assert resp.status_code == 200, resp.text
+    payload = resp.json()
+    assert payload == {
+        "word": "espada",
+        "meaning": "Schwert",
+        "base_form": "espada",
+        "part_of_speech": "Substantiv",
+        "target_language": "German",
+    }
+
+
 async def test_regenerate_visual_updates_protagonist_image(client: AsyncClient, monkeypatch):
     """Regenerating the protagonist uses the default prompt when none is provided."""
 

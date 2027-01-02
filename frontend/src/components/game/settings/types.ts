@@ -12,6 +12,8 @@ export type SessionSettingsPayload = {
   autoSpeech: boolean
   autoSpeakSettings: AutoSpeakSettings
   language: string
+  readingHelp: boolean
+  myLanguage: string
   skin: SkinPreference
   density: TextDensity
   textScale: number

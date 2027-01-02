@@ -33,6 +33,7 @@ import ImmersiveActionBar from './immersive/ImmersiveActionBar.vue'
 import ImmersiveInputBar from './immersive/ImmersiveInputBar.vue'
 import TalentMenu from '@/components/game/TalentMenu.vue'
 import SceneTransitionOverlay from './immersive/SceneTransitionOverlay.vue'
+import ReadingHelpCard from './immersive/ReadingHelpCard.vue'
 import PlayAgentPanel from './immersive/PlayAgentPanel.vue'
 import PlayAgentMiniDock from './immersive/PlayAgentMiniDock.vue'
 import PlayAgentTab from './immersive/PlayAgentTab.vue'
@@ -688,6 +689,7 @@ defineExpose({
       :scene-name="props.currentSceneName || props.sheet?.current_scene"
       @close="showSceneImage = false"
     />
+    <ReadingHelpCard />
   </div>
 </template>
 

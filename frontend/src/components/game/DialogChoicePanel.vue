@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { BookOpen } from 'lucide-vue-next'
 import CheckOddsLine from '@/components/game/checks/CheckOddsLine.vue'
 import CheckRoll from '@/components/game/checks/CheckRoll.vue'
+import BubbleTranslationBlock from '@/components/game/immersive/BubbleTranslationBlock.vue'
+import { useReadingHelp } from '@/composables/useReadingHelp'
+import { useGameSocket } from '@/composables/useGameSocket'
 import type { CheckResult, PendingDialog } from '@/types'
 import { renderChoiceHtml } from '@/utils/codeMarkup'
 
@@ -27,6 +31,15 @@ const emit = defineEmits<{
 const focusedIndex = ref(0)
 const selectedOptionIndex = ref<number | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
+const wordInspectMode = ref(false)
+
+const { readingHelpEnabled, handleBubbleTap, getBubbleTranslation, hideBubbleTranslation } = useReadingHelp()
+const { language: storyLanguage } = useGameSocket()
+
+const promptKey = computed(() => `choice-prompt-${props.dialog?.id ?? 'active'}`)
+function optionKey(index: number): string {
+  return `choice-opt-${props.dialog?.id ?? 'active'}-${index}`
+}
 
 const scrollIntoView = (): void => {
   nextTick(() => panelRef.value?.scrollIntoView({ block: 'end', behavior: 'smooth' }))
@@ -37,6 +50,7 @@ watch(
   () => {
     focusedIndex.value = 0
     selectedOptionIndex.value = null
+    wordInspectMode.value = false
     scrollIntoView()
   }
 )
@@ -63,6 +77,14 @@ watch(
     }
   }
 )
+
+const onOptionClick = (event: MouseEvent, index: number, label: string): void => {
+  if (readingHelpEnabled.value && wordInspectMode.value) {
+    handleBubbleTap(event, optionKey(index), label, storyLanguage.value)
+    return
+  }
+  choose(index)
+}
 
 const choose = (index: number): void => {
   if (props.busy || props.dialog?.options.find(option => option.index === index)?.locked) return
@@ -121,34 +143,69 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown, { capture
       aria-live="polite"
     >
       <section class="tw-narration space-y-3">
-        <span class="tw-narration-label">{{ (!dialog.line && dialog.speaker) || 'Your choice' }}</span>
+        <div class="flex items-center justify-between gap-2">
+          <span class="tw-narration-label">{{ (!dialog.line && dialog.speaker) || 'Your choice' }}</span>
+          <button
+            v-if="readingHelpEnabled"
+            type="button"
+            class="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer"
+            :class="
+              wordInspectMode
+                ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
+                : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+            "
+            :aria-pressed="wordInspectMode"
+            title="Toggle word lookup on choice options"
+            @click="wordInspectMode = !wordInspectMode"
+          >
+            <BookOpen class="h-3 w-3" />
+            <span>{{ wordInspectMode ? 'Tap words: ON' : 'Tap words' }}</span>
+          </button>
+        </div>
 
         <div
           v-if="!dialog.line"
           class="tw-choice-prompt"
-          v-html="renderChoiceHtml(dialog.prompt || 'What do you do?')"
-        ></div>
+          :class="{ 'cursor-text': readingHelpEnabled }"
+          @click="handleBubbleTap($event, promptKey, dialog.prompt || 'What do you do?', storyLanguage)"
+        >
+          <div v-html="renderChoiceHtml(dialog.prompt || 'What do you do?')"></div>
+          <BubbleTranslationBlock
+            v-if="getBubbleTranslation(promptKey)"
+            :text="getBubbleTranslation(promptKey)!.text"
+            :language="getBubbleTranslation(promptKey)!.language"
+            @close="hideBubbleTranslation(promptKey)"
+          />
+        </div>
 
         <div class="space-y-2">
           <button
             v-for="(option, idx) in dialog.options"
             :key="option.index"
             type="button"
-            :disabled="busy || option.locked"
+            :disabled="busy || (option.locked && !wordInspectMode)"
             class="tw-choice-option"
             :class="{
               'is-selected': busy && selectedOptionIndex === option.index,
               'is-locked-out': option.locked || (busy && selectedOptionIndex !== option.index),
               'is-focused': !busy && focusedIndex === idx
             }"
-            @click="choose(option.index)"
+            @click="onOptionClick($event, option.index, option.label)"
             @mouseenter="!busy && (focusedIndex = idx)"
           >
             <span class="tw-choice-number">{{ idx + 1 }}</span>
-            <span
-              class="tw-choice-label flex-1 min-w-0"
-              v-html="renderChoiceHtml(option.label)"
-            ></span>
+            <span class="flex-1 min-w-0 text-left">
+              <span
+                class="tw-choice-label block"
+                v-html="renderChoiceHtml(option.label)"
+              ></span>
+              <BubbleTranslationBlock
+                v-if="getBubbleTranslation(optionKey(option.index))"
+                :text="getBubbleTranslation(optionKey(option.index))!.text"
+                :language="getBubbleTranslation(optionKey(option.index))!.language"
+                @close="hideBubbleTranslation(optionKey(option.index))"
+              />
+            </span>
             <CheckOddsLine v-if="option.check" :check="option.check" :locked="option.locked" />
             <i
               v-if="busy && !roll && selectedOptionIndex === option.index"

@@ -21,6 +21,9 @@ import type { ChatMessage } from '@/types'
 import { Volume2, VolumeX } from 'lucide-vue-next'
 import { useTouchInput } from '@/composables/useViewport'
 import { vDropCap } from '@/skins/vDropCap'
+import { useReadingHelp } from '@/composables/useReadingHelp'
+import { useGameSocket } from '@/composables/useGameSocket'
+import BubbleTranslationBlock from './BubbleTranslationBlock.vue'
 
 const props = defineProps<{
   exchange: ComicExchange
@@ -45,7 +48,21 @@ const emit = defineEmits<{
 }>()
 
 const { isSpeakingBubble, speakBubble } = useStoryBubbleAudio(() => props)
+const { readingHelpEnabled, handleBubbleTap, getBubbleTranslation, hideBubbleTranslation } = useReadingHelp()
+const { language: storyLanguage } = useGameSocket()
 const brokenImages = ref<Record<string, boolean>>({})
+
+const exchangeKey = computed(
+  () =>
+    props.exchange.userMessage?._key ||
+    props.exchange.userMessage?.id ||
+    props.exchange.dialogues[0]?.text?.slice(0, 32) ||
+    'exchange',
+)
+const playerBubbleKey = computed(() => `player-${exchangeKey.value}`)
+function dialogueBubbleKey(idx: number): string {
+  return `dlg-${exchangeKey.value}-${idx}`
+}
 
 const playerName = computed(() => props.sheet?.name || 'You')
 const userSpeech = computed(
@@ -166,7 +183,11 @@ function onSpeakerClick(dlg: DialogueSegment, event: MouseEvent): void {
           <span>{{ isSpeakingBubble(userSpeech, playerName) ? 'Stop' : 'Audio' }}</span>
         </button>
 
-        <div class="tw-bubble tw-bubble--player">
+        <div
+          class="tw-bubble tw-bubble--player"
+          :class="{ 'cursor-text': readingHelpEnabled }"
+          @click="handleBubbleTap($event, playerBubbleKey, userSpeech, storyLanguage)"
+        >
           <!-- Speech tail pointing to the speaker on the left -->
           <svg class="tw-bubble-tail" viewBox="0 0 16 24" aria-hidden="true">
             <polygon points="16,0 0,12 16,24" />
@@ -202,6 +223,12 @@ function onSpeakerClick(dlg: DialogueSegment, event: MouseEvent): void {
 
             {{ props.exchange.userIsDialogue ? `"${props.exchange.userSpeechText}"` : props.exchange.userSpeechText }}
           </p>
+          <BubbleTranslationBlock
+            v-if="getBubbleTranslation(playerBubbleKey)"
+            :text="getBubbleTranslation(playerBubbleKey)!.text"
+            :language="getBubbleTranslation(playerBubbleKey)!.language"
+            @close="hideBubbleTranslation(playerBubbleKey)"
+          />
         </div>
       </div>
     </div>
@@ -230,7 +257,11 @@ function onSpeakerClick(dlg: DialogueSegment, event: MouseEvent): void {
     >
       <!-- GM NARRATION BOX -->
       <div v-if="dlg.isNarration" class="relative group shrink-0 w-full max-w-2xl">
-        <div class="tw-narration" :class="{ 'is-speaking': isSpeakingBubble(dlg.text) }">
+        <div
+          class="tw-narration"
+          :class="{ 'is-speaking': isSpeakingBubble(dlg.text), 'cursor-text': readingHelpEnabled }"
+          @click="handleBubbleTap($event, dialogueBubbleKey(dIdx), dlg.text, storyLanguage)"
+        >
           <!-- Overlay TTS Button -->
           <button
             v-if="configState.isTtsEnabled && !audioService.autoSpeechEnabled.value"
@@ -248,6 +279,12 @@ function onSpeakerClick(dlg: DialogueSegment, event: MouseEvent): void {
             <span class="tw-narration-label">AI Game Master</span>
             <span v-drop-cap class="tw-narration-text" v-html="dlg.isRaw ? renderPlainHtml(dlg.text) : renderFormattedHtml(dlg.text)"></span>
           </div>
+          <BubbleTranslationBlock
+            v-if="getBubbleTranslation(dialogueBubbleKey(dIdx))"
+            :text="getBubbleTranslation(dialogueBubbleKey(dIdx))!.text"
+            :language="getBubbleTranslation(dialogueBubbleKey(dIdx))!.language"
+            @close="hideBubbleTranslation(dialogueBubbleKey(dIdx))"
+          />
         </div>
       </div>
 
@@ -272,7 +309,9 @@ function onSpeakerClick(dlg: DialogueSegment, event: MouseEvent): void {
           :class="{
             'tw-bubble--player': dlg.isPlayer,
             'is-speaking': isSpeakingBubble(dialogueSpeech(dlg), dlg.speaker),
+            'cursor-text': readingHelpEnabled,
           }"
+          @click="handleBubbleTap($event, dialogueBubbleKey(dIdx), dlg.text, storyLanguage)"
         >
           <!-- Speech tail pointing left towards the NPC portrait card -->
           <svg class="tw-bubble-tail" viewBox="0 0 16 24" aria-hidden="true">
@@ -313,6 +352,12 @@ function onSpeakerClick(dlg: DialogueSegment, event: MouseEvent): void {
 
             <span v-html="renderDialogueHtml(dlg.text)"></span>
           </p>
+          <BubbleTranslationBlock
+            v-if="getBubbleTranslation(dialogueBubbleKey(dIdx))"
+            :text="getBubbleTranslation(dialogueBubbleKey(dIdx))!.text"
+            :language="getBubbleTranslation(dialogueBubbleKey(dIdx))!.language"
+            @close="hideBubbleTranslation(dialogueBubbleKey(dIdx))"
+          />
         </div>
       </div>
     </div>

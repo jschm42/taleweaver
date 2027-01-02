@@ -62,6 +62,7 @@ import { useRegionExpansion } from '@/composables/useRegionExpansion'
 import { configState, refreshConfig } from '@/store/config'
 import { useCheckRoll } from '@/composables/useCheckRoll'
 import { useGameSocket } from '@/composables/useGameSocket'
+import { useReadingHelp } from '@/composables/useReadingHelp'
 import { useNotifications } from '@/composables/useNotifications'
 import { useGameAutoSpeak } from '@/composables/useGameAutoSpeak'
 import { usePlayerMusic } from '@/composables/usePlayerMusic'
@@ -222,6 +223,7 @@ const skinPreference = computed(() => skinPreferenceOf(sheet.value?.ui_skin))
 const { textDensity } = useTextDensity()
 const { textScale } = useTextScale()
 const { sceneSidebarEnabled } = useSceneSidebar()
+const { readingHelpEnabled, myLanguage } = useReadingHelp()
 const autoSkin = computed(() => resolveSkin('auto', sheet.value?.ui_theme, sheet.value?.adventure_tone))
 const autoSkinReason = computed(() => describeAutoSkin(sheet.value?.ui_theme, sheet.value?.adventure_tone))
 provideDialogSkin(useSheetSkin(() => sheet.value))
@@ -235,6 +237,8 @@ const saveSessionSettings = async (payload: SessionSettingsPayload) => {
   isSavingSettings.value = true
   const ttsAutoSpeak = applyAutoSpeakSettings(payload.autoSpeakSettings, payload.autoSpeech)
   language.value = payload.language
+  readingHelpEnabled.value = payload.readingHelp
+  myLanguage.value = payload.myLanguage
   textDensity.value = payload.density
   textScale.value = payload.textScale
   sceneSidebarEnabled.value = payload.sceneSidebar
@@ -2583,6 +2587,8 @@ usePlayAgentAutoLoop()
       :initial-auto-speech="audioService.autoSpeechEnabled.value"
       :initial-auto-speak-settings="autoSpeakSettings"
       :initial-language="language"
+      :initial-reading-help="readingHelpEnabled"
+      :initial-my-language="myLanguage"
       :initial-tab="settingsInitialTab"
       :initial-skin="skinPreference"
       :initial-density="textDensity"

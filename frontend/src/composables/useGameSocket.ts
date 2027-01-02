@@ -21,6 +21,7 @@ import {
 import type { ChatMessage, CharacterSheet, CombatState, AudioSnapshot, PendingDialog, SequenceDetail, Cutscene } from '@/types'
 import type { RestScene } from '@/components/game/rest/restSky'
 import { dialogLineMessage } from '@/utils/dialogLine'
+import { useReadingHelp } from '@/composables/useReadingHelp'
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error' | 'game_over' | 'loading' | 'completed'
 
@@ -252,6 +253,16 @@ export function useGameSocket(): UseGameSocket {
     return content
   }
 
+  watch(
+    () => authState.user?.default_language,
+    (profileLang) => {
+      if (!currentGameId || !profileLang) return
+      if (localStorage.getItem(sessionLanguageKey(currentGameId)) === null) {
+        language.value = profileLang
+      }
+    },
+  )
+
   watch(language, (newLang) => {
     if (currentGameId) localStorage.setItem(sessionLanguageKey(currentGameId), newLang)
     // Mirror of the active session's choice, read by the speech service.
@@ -473,8 +484,10 @@ export function useGameSocket(): UseGameSocket {
     window.removeEventListener(BACKEND_ONLINE_EVENT, onBackendOnline)
     window.addEventListener(BACKEND_ONLINE_EVENT, onBackendOnline)
     currentSceneId = null
-    language.value = localStorage.getItem(sessionLanguageKey(gameId)) || ''
+    const storedLang = localStorage.getItem(sessionLanguageKey(gameId))
+    language.value = storedLang !== null ? storedLang : (authState.user?.default_language || '')
     localStorage.setItem(ACTIVE_LANGUAGE_KEY, language.value)
+    useReadingHelp().initSession(gameId)
     status.value = 'loading'
     messages.value = []
     hasOlderMessages.value = false
