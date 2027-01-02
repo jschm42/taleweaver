@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from backend.engine.conversations.state import player_chatter_enabled, read_conversations
+from backend.engine.conversations.state import player_chatter_enabled
 
 NPC_CONVERSATIONS_FIELD = "npc_conversations"
 CHATTER_OFF = "OFF"
@@ -55,14 +55,15 @@ def conversation_settings(adventure: Any) -> ConversationSettings:
     return parse_conversation_settings(getattr(adventure, NPC_CONVERSATIONS_FIELD, None))
 
 
-def chatter_sheet_fields(raw_settings: Any, entity_states: Any) -> dict[str, Any]:
+def chatter_sheet_fields(
+    raw_settings: Any, entity_states: Any, *, listen_possible: bool
+) -> dict[str, Any]:
     """``sheet["npc_chatter"]`` for the in-game settings: level, availability, player switch."""
     settings = parse_conversation_settings(raw_settings)
     return {
         "level": settings.chatter,
         "available": settings.chatter_enabled,
         "enabled": settings.chatter_enabled and player_chatter_enabled(entity_states),
-        # Two NPCs at the last message's place could talk (listening mode goes on); unknown
-        # before the first message counts as possible.
-        "listen_possible": read_conversations(entity_states).get("listen_possible") is not False,
+        # Two characters here can talk with each other (see listening.can_listen).
+        "listen_possible": listen_possible,
     }

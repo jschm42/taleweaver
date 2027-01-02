@@ -65,8 +65,6 @@ const props = defineProps<{
   canStartAgent?: boolean
   /** The adventure's clock runs, so the hero can rest or wait. */
   canRest?: boolean
-  /** Someone here can talk, so listening mode may start (phones: entry in the More menu). */
-  listenAvailable?: boolean
   /** Listening mode runs; the entry then stops it. */
   listeningActive?: boolean
   /** The header's actions for the More menu, on devices without a mouse (see useSessionMenu). */
@@ -119,7 +117,7 @@ function withKey(title: string, tab: HubTabId, extra?: string): string {
 // Phones have no room for the ear button next to the input, so it moves into the More menu.
 const isCompact = useCompactDock()
 const offersListening = computed((): boolean =>
-  isCompact.value && (Boolean(props.listeningActive) || Boolean(props.listenAvailable && props.canSendInput && !props.agentActive)))
+  isCompact.value && (Boolean(props.listeningActive) || Boolean(props.canSendInput && !props.agentActive)))
 
 const allItems = computed<DockItem[]>(() => {
   const items: DockItem[] = [

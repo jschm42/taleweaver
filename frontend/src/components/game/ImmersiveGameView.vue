@@ -120,7 +120,7 @@ const props = defineProps<{
   hasInlinePrompt?: boolean
   /** Listening mode is on: the NPCs present keep talking with each other. */
   listeningActive?: boolean
-  /** Someone here can talk, so the listen button next to the input is offered. */
+  /** Two characters here can talk; without them the listen button is dimmed. */
   listenAvailable?: boolean
   /** Another layer (fight, cut-scene, dialog, ...) owns the keyboard. */
   shortcutsBlocked?: boolean
@@ -609,7 +609,6 @@ defineExpose({
           :agent-active="!!props.sheet?.agent_active"
           :can-rest="!!props.sheet?.can_rest && !props.inputLocked"
           :can-start-agent="props.status === 'connected' && !props.inputLocked"
-          :listen-available="!!props.listenAvailable"
           :listening-active="!!props.listeningActive"
           :session-items="sessionMenuItems"
           @open-quests="emit('openQuests')"

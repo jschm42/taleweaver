@@ -17,6 +17,7 @@ from backend.engine.characters.hero_text import HERO_STATE_KEY, hero_teaser
 from backend.engine.characters.presets import find_preset
 from backend.engine.characters.roster import load_roster
 from backend.engine.characters.sheet import GHOST_HERO_ID
+from backend.engine.conversations.listening import can_listen
 from backend.engine.conversations.settings import chatter_sheet_fields
 from backend.engine.party.companion_sheet import build_companion_sheet
 from backend.engine.rules.game_clock import get_elapsed_ticks
@@ -351,7 +352,11 @@ async def build_sheet_snapshot(
         "ui_skin": getattr(state, "ui_skin", None) or UI_SKIN_AUTO,
         "silent_protagonist": bool(getattr(state, "silent_protagonist", False)),
         "tts_auto_speak": (state.entity_states or {}).get(TTS_AUTO_SPEAK_KEY),
-        "npc_chatter": chatter_sheet_fields(ctx.get("npc_conversations"), state.entity_states),
+        "npc_chatter": chatter_sheet_fields(
+            ctx.get("npc_conversations"),
+            state.entity_states,
+            listen_possible=await can_listen(db, state),
+        ),
         "compressed_history": getattr(state, "compressed_history", None),
         **_agent_fields(state),
         **access_fields(ctx.adventure, state),
