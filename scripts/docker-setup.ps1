@@ -13,7 +13,6 @@ Write-Host "--- TaleWeaver Docker Setup ---" -ForegroundColor Cyan
 if (-not (Test-Path ".env" -PathType Leaf)) {
     Write-Host "[!] .env file not found. Creating from .env.example..." -ForegroundColor Yellow
     Copy-Item ".env.example" ".env"
-    Write-Host "[i] Please edit the .env file and set your ENCRYPTION_KEY and API keys." -ForegroundColor Cyan
 }
 
 # Reads KEY from .env (last occurrence, quotes and trailing comments stripped)
@@ -28,6 +27,41 @@ function Get-EnvValue {
     $value = ($line -split "=", 2)[1].Split("#")[0].Trim().Trim('"').Trim("'")
     if ($value) { return $value }
     return $Default
+}
+
+# Sets KEY in .env: replaces the existing line (commented out or not), else appends one.
+# Written as UTF-8 without BOM, which Docker needs to read the first line correctly.
+function Set-EnvKey {
+    param([string]$Key, [string]$Value)
+    $path = (Resolve-Path ".env").Path
+    $done = $false
+    $lines = @([System.IO.File]::ReadAllLines($path) | ForEach-Object {
+        if (-not $done -and $_ -match "^\s*#?\s*$Key\s*=") { $done = $true; "$Key=$Value" } else { $_ }
+    })
+    if (-not $done) { $lines += "$Key=$Value" }
+    [System.IO.File]::WriteAllLines($path, [string[]]$lines)
+}
+
+function Get-RandomBytes {
+    $bytes = New-Object byte[] 32
+    $generator = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $generator.GetBytes($bytes) } finally { $generator.Dispose() }
+    return $bytes
+}
+
+# The backend refuses to start without these keys. Existing values are never touched: a new
+# ENCRYPTION_KEY would make the stored API keys unreadable.
+if (-not (Get-EnvValue "ENCRYPTION_KEY" "")) {
+    Write-Host "[*] Generating ENCRYPTION_KEY..." -ForegroundColor Yellow
+    Set-EnvKey "ENCRYPTION_KEY" ([Convert]::ToBase64String((Get-RandomBytes)).Replace("+", "-").Replace("/", "_"))
+}
+if (-not (Get-EnvValue "SECRET_KEY" "")) {
+    Write-Host "[*] Generating SECRET_KEY..." -ForegroundColor Yellow
+    Set-EnvKey "SECRET_KEY" ([BitConverter]::ToString((Get-RandomBytes)).Replace("-", "").ToLowerInvariant())
+    # No SECRET_KEY means the server has never run. Behind nginx every browser looks remote, so
+    # without this the first administrator could not be created (403). The endpoint closes for
+    # good as soon as an administrator exists.
+    if (-not (Get-EnvValue "ALLOW_REMOTE_SETUP" "")) { Set-EnvKey "ALLOW_REMOTE_SETUP" "true" }
 }
 
 # Read Docker port and data directory from .env (falls back to legacy FRONTEND_PORT)
@@ -78,6 +112,8 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "--------------------------------" -ForegroundColor Green
 Write-Host "[+] TaleWeaver is now running with HTTPS!" -ForegroundColor Green
 Write-Host "[+] Access the UI at: https://localhost:$dockerHttpsPort" -ForegroundColor Green
+Write-Host "[i] The browser warns about the self-signed certificate; that is expected."
+Write-Host "[!] First start: create the administrator account right away. Until then, anyone in your network could." -ForegroundColor Yellow
 Write-Host "[+] Example adventures are available in the adventure library (portal)"
 Write-Host "[+] (Set TALEWEAVER_PREFETCH_ADVENTURES=1 to pre-download them on first boot)"
 Write-Host "[+] Logs: docker compose logs -f"
