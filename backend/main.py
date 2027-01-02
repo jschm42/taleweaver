@@ -121,7 +121,7 @@ async def lifespan(_app: FastAPI):
             logger.info("No admin user found. Please use the setup flow or create a root user.")
 
         # We no longer auto-import adventures here.
-        # Default adventures are imported per-user on their first login.
+        # The client loads the default adventures from the online library after a user's first login.
         # Manual drops in DATA_DIR/imports/adventures are still processed for convenience.
         await AdventureTemplateImporter.import_from_directory(
             db,

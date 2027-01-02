@@ -45,9 +45,6 @@ COPY version.json .
 COPY entrypoint.sh .
 RUN chmod +x entrypoint.sh
 
-# Copy adventures (for automatic import)
-COPY adventures/ ./adventures/
-
 # License texts that must accompany the image
 COPY LICENSE LICENSE-CC-BY-NC-4.0 ASSETS.md ./
 COPY licenses/ ./licenses/

@@ -182,7 +182,7 @@ const credits = [
                 </p>
                 <p>
                   <strong class="font-semibold text-white">Sample &amp; Default Adventures (CC BY-NC 4.0):</strong>
-                  Pre-installed sample adventures are released under Creative Commons
+                  Adventures from the official online library, including the default one, are released under Creative Commons
                   Attribution-NonCommercial 4.0 International. You may use, modify, and share them
                   non-commercially with attribution. User-created adventures are not subject to this license.
                 </p>

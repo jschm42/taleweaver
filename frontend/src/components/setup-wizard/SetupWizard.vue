@@ -7,6 +7,7 @@ import { settingsService } from '@/services/settingsService'
 import { authState } from '@/store/auth'
 import { configState } from '@/store/config'
 import type { SetupWizardState } from '@/composables/useApi'
+import { ensureDefaultAdventures } from '@/store/defaultAdventures'
 import { openRouterState } from '@/store/openRouter'
 import {
   closeSetupWizard,
@@ -86,6 +87,15 @@ async function hydrate(): Promise<void> {
   setupWizardState.resumeOpenRouter = false
   openRouterState.justConnected = false
   isHydrating.value = false
+  if (!adventure) {
+    void loadFirstAdventure()
+  }
+}
+
+/** On a new server it is still on its way from the online library; the pages do not wait for it. */
+async function loadFirstAdventure(): Promise<void> {
+  await ensureDefaultAdventures()
+  firstAdventure.value = await findFirstAdventure()
 }
 
 function useOpenRouter(): void {

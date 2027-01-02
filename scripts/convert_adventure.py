@@ -8,8 +8,8 @@ unchanged (``backend/engine/adventures/format_upgrade.py``).
 Usage:
   python scripts/convert_adventure.py old.adz                 # writes old-converted.adz
   python scripts/convert_adventure.py old.adz -o new.adz
-  python scripts/convert_adventure.py adventures/default/*.adz --in-place
-  python scripts/convert_adventure.py adventures/default/*.adz --check   # exit 1 if outdated
+  python scripts/convert_adventure.py path/to/*.adz --in-place
+  python scripts/convert_adventure.py path/to/*.adz --check   # exit 1 if outdated
 """
 
 from __future__ import annotations

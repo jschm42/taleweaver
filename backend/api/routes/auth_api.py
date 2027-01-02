@@ -313,11 +313,6 @@ async def read_users_me(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    from backend.services.default_adventures import ensure_default_adventures
-
-    # Import default adventures on first login; retried on the next call if it fails.
-    await ensure_default_adventures(db, current_user)
-
     profile = await build_user_profile_data(db, current_user)
     # Persist the healed profile image URL so the fix is applied only once.
     if profile["profile_image_url"] != current_user.profile_image_url:

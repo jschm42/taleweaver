@@ -32,6 +32,8 @@ export interface User {
   adventure_count?: number
   total_xp?: number
   recovery_codes_remaining?: number
+  /** False until the default adventures were loaded from the online library. */
+  has_imported_defaults?: boolean
   tts_preferences?: Partial<TtsPreferences> | null
   /** Clock display in day-clock adventures; "adventure" keeps the adventure's own format. */
   clock_format?: ClockFormat

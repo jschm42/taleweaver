@@ -2,6 +2,7 @@
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { configState } from '@/store/config'
 import { authState } from '@/store/auth'
+import { ensureDefaultAdventures } from '@/store/defaultAdventures'
 import { api } from '@/composables/useApi'
 import { usePortalData } from '@/composables/usePortalData'
 import { usePortalSectionRouting } from '@/composables/usePortalSectionRouting'
@@ -362,6 +363,17 @@ function handleMigrateCover(templateId: string) {
   closeMigrateModal()
   openCoverCreate(templateId)
 }
+
+// A new user gets the default adventures from the online library while the portal is already usable.
+watch(
+  () => authState.user?.id,
+  async (userId) => {
+    if (userId && (await ensureDefaultAdventures())) {
+      await fetchPortalData()
+    }
+  },
+  { immediate: true },
+)
 
 onMounted(() => {
   isMobileSidebarOpen.value = false
