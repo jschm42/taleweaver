@@ -8,9 +8,9 @@ from collections.abc import Callable
 from typing import Any, Optional
 
 from backend.core.llm_json_repair import attempt_repair_truncated_json, repair_json
+from backend.core.llm_stream_filters import strip_thinking_blocks
 
 _FENCE_JSON_RE = re.compile(r"^\s*```(?:json)?\s*([\s\S]*?)\s*```\s*$", re.IGNORECASE)
-_THINK_BLOCK_RE = re.compile(r"<think>[\s\S]*?(?:</think>|$)", re.IGNORECASE)
 
 _TYPE_CHECKERS: dict[str, Callable[[Any], bool]] = {
     "str": lambda v: isinstance(v, str),
@@ -39,8 +39,8 @@ _PYTHON_TYPE_MAP: dict[Any, str] = {
 
 
 def extract_json_candidate(raw: str) -> str:
-    """Strips thinking tags and markdown fences, returning the JSON slice."""
-    cleaned = _THINK_BLOCK_RE.sub("", str(raw or "")).strip()
+    """Strips reasoning blocks and markdown fences, returning the JSON slice."""
+    cleaned = strip_thinking_blocks(str(raw or ""))
     fence = _FENCE_JSON_RE.search(cleaned)
     if fence:
         cleaned = fence.group(1).strip()

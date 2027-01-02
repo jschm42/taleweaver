@@ -59,7 +59,7 @@ const emit = defineEmits<{
 }>()
 
 const LIKELY_THINKING_MODEL_RE =
-  /(?:^|\/)(?:o1|o3|o4-mini|qwq|qwen3|deepseek-r1|deepseek-reasoner|glm-(?:4\.[5-9]|5)|minimax-m2|kimi-k2-thinking|claude-(?:haiku|sonnet|opus)-(?:[5-9]|\d{2})|claude-(?:fable|mythos))|[-/](?:thinking|reasoner)(?:$|:|-)/i
+  /(?:^|\/)(?:o1|o3|o4-mini|qwq|qwen3|deepseek-r1|deepseek-reasoner|glm-(?:4\.[5-9]|5)|minimax-m2|kimi-k2-thinking|claude-(?:haiku|sonnet|opus)-(?:[5-9]|\d{2})|claude-(?:fable|mythos)|gemma-?4)|[-/](?:thinking|reasoner)(?:$|:|-)/i
 
 const key = (field: string): string => `${props.pass}_${field}`
 const provider = computed(() => form.value[key('model_provider')] as string)

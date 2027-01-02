@@ -1,15 +1,58 @@
-"""Async filters applied to LiteLLM streaming chunks (thinking tags, voice tag normalization)."""
+"""Async filters applied to LiteLLM streaming chunks (reasoning blocks, voice tags)."""
 
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 logger = logging.getLogger(__name__)
 
-_THINK_OPEN = "<think>"
-_THINK_CLOSE = "</think>"
+# Reasoning blocks are model-family specific:
+#   DeepSeek / Qwen / GLM / gpt-oss / ... : _THINK_OPEN ... _THINK_CLOSE
+#   Gemma 4                               : <|channel>thought ... <channel|>
+# `<|channel>` is always followed by the literal word `thought` when Gemma 4 thinks, and an
+# engine may drop those control tokens, so the opener is matched without the word.
+#
+# The two markers of the first pair are assembled from fragments on purpose: written as one
+# literal, a closing-tag-like sequence is stripped by HTML-sanitizing tooling and pipelines.
+_ANGLE = "<"
+_THINK_OPEN = _ANGLE + "think" + ">"
+_THINK_CLOSE = _ANGLE + "/think" + ">"
+_CHANNEL_OPEN = "<|channel>"
+_CHANNEL_CLOSE = "<channel|>"
+_REASONING_OPENERS: tuple[tuple[str, str], ...] = (
+    (_THINK_OPEN, _THINK_CLOSE),
+    (_CHANNEL_OPEN, _CHANNEL_CLOSE),
+)
+_REASONING_MARKERS: tuple[str, ...] = (
+    _THINK_OPEN,
+    _THINK_CLOSE,
+    _CHANNEL_OPEN,
+    _CHANNEL_CLOSE,
+)
+# Gemma 4's chat template primes `<|channel>thought\n<channel|>` on the model turn (it
+# suppresses "ghost" thought channels), so a client that never sees the opener still gets the
+# tail: `thought\n<channel|>answer`. A closing marker without an opener therefore ends leaked
+# reasoning rather than the answer.
+_ORPHAN_HEAD_RE = re.compile(r"\s*thought\s*", re.IGNORECASE)
+_REASONING_BLOCK_RE = re.compile(
+    "|".join(
+        f"{re.escape(opener)}[\\s\\S]*?(?:{re.escape(closer)}|$)"
+        for opener, closer in _REASONING_OPENERS
+    ),
+    re.IGNORECASE,
+)
+_REASONING_TEXT_RE = re.compile(
+    "|".join(
+        f"{re.escape(opener)}([\\s\\S]*?)(?:{re.escape(closer)}|$)"
+        for opener, closer in _REASONING_OPENERS
+    ),
+    re.IGNORECASE,
+)
+_CHANNEL_WORD_RE = re.compile(r"^\s*thought\s*\n?", re.IGNORECASE)
+
 # Flush the buffered stream start once enough text arrived to normalize a leading voice tag.
 _VOICE_PREFIX_MAX_CHARS = 60
 _VOICE_PREFIX_TAG_MIN_CHARS = 15
@@ -45,55 +88,115 @@ def _partial_tag_suffix_len(buffer: str, tag: str) -> int:
     return next((i for i in range(1, len(tag)) if buffer.endswith(tag[:i])), 0)
 
 
+def _partial_marker_len(buffer: str) -> int:
+    """Longest trailing partial marker, i.e. how much of the buffer must wait for more input."""
+    return max(_partial_tag_suffix_len(buffer, marker) for marker in _REASONING_MARKERS)
+
+
+def _next_marker(buffer: str) -> tuple[int, str, str] | None:
+    """First reasoning marker as (index, marker, close_tag), or None.
+
+    A bare closing marker is a marker too: it ends a thought channel whose opener the engine
+    swallowed. On a tie the longer marker wins.
+    """
+    hits: list[tuple[int, str, str]] = []
+    for opener, closer in _REASONING_OPENERS:
+        index = buffer.find(opener)
+        if index != -1:
+            hits.append((index, opener, closer))
+    index = buffer.find(_CHANNEL_CLOSE)
+    if index != -1:
+        hits.append((index, _CHANNEL_CLOSE, ""))
+    if not hits:
+        return None
+    return min(hits, key=lambda hit: (hit[0], -len(hit[1])))
+
+
+def _orphan_head_len(buffer: str) -> int:
+    """Length of a leading `thought` still waiting for its closing marker (0 if it is not one)."""
+    if _CHANNEL_CLOSE in buffer or _next_marker(buffer) is not None:
+        return 0
+    return len(buffer) if _ORPHAN_HEAD_RE.fullmatch(buffer) else 0
+
+
+def strip_thinking_blocks(text: str) -> str:
+    """Removes every reasoning block from a complete (already received) text."""
+    if not text:
+        return ""
+    cleaned = _REASONING_BLOCK_RE.sub("", text)
+    if _CHANNEL_CLOSE in cleaned:
+        # The opener never arrived, so everything up to the closing marker is leaked reasoning.
+        cleaned = cleaned.split(_CHANNEL_CLOSE, 1)[1]
+    return cleaned.strip()
+
+
+def extract_thinking_blocks(text: str) -> str:
+    """Returns the reasoning text of every block in `text`, joined by newlines."""
+    if not text:
+        return ""
+    found = [
+        _CHANNEL_WORD_RE.sub("", match.group(1) or match.group(2) or "").strip()
+        for match in _REASONING_TEXT_RE.finditer(text)
+    ]
+    return "\n".join(part for part in found if part)
+
+
 class ThinkTagStripper:
-    """Incrementally removes <think>...</think> blocks from streamed text."""
+    """Incrementally removes reasoning blocks from streamed text.
+
+    Understands the think open/close pair and Gemma 4's `<|channel>thought...<channel|>`,
+    including a thought channel whose opener never reached the client and a dangling, never
+    closed block (a truncated answer).
+    """
 
     def __init__(self) -> None:
-        self.in_think = False
+        self.close_tag: str | None = None
         self.buffer = ""
 
     def feed(self, delta: str) -> str:
         self.buffer += delta
         cleaned = ""
         while self.buffer:
-            if self.in_think:
-                done = self._consume_inside_think()
-            else:
-                emitted, done = self._consume_outside_think()
-                cleaned += emitted
-            if done:
+            if self.close_tag is not None:
+                if not self._drop_until_close():
+                    break
+                continue
+            visible, waiting = self._consume_visible()
+            cleaned += visible
+            if waiting:
                 break
         return cleaned
 
-    def _consume_outside_think(self) -> tuple[str, bool]:
-        """Returns (visible text, whether to wait for more input)."""
-        open_idx = self.buffer.find(_THINK_OPEN)
-        if open_idx != -1:
-            emitted = self.buffer[:open_idx]
-            self.buffer = self.buffer[open_idx + len(_THINK_OPEN) :]
-            self.in_think = True
-            return emitted, False
-        partial = _partial_tag_suffix_len(self.buffer, _THINK_OPEN)
-        keep_from = len(self.buffer) - partial
-        emitted, self.buffer = self.buffer[:keep_from], self.buffer[keep_from:]
-        # Hold a partial opening tag until the next chunk arrives.
-        return emitted, True
-
-    def _consume_inside_think(self) -> bool:
-        """Drops thinking text; returns whether to wait for more input."""
-        close_idx = self.buffer.find(_THINK_CLOSE)
-        if close_idx != -1:
-            self.buffer = self.buffer[close_idx + len(_THINK_CLOSE) :]
-            self.in_think = False
-            return False
-        partial = _partial_tag_suffix_len(self.buffer, _THINK_CLOSE)
+    def _drop_until_close(self) -> bool:
+        """Drops reasoning text; returns whether the closing marker was found."""
+        close_tag = self.close_tag or ""
+        index = self.buffer.find(close_tag)
+        if index != -1:
+            self.buffer = self.buffer[index + len(close_tag) :]
+            self.close_tag = None
+            return True
+        hold = _partial_tag_suffix_len(self.buffer, close_tag)
         # Hold a partial closing tag until the next chunk arrives.
-        self.buffer = self.buffer[-partial:] if partial else ""
-        return True
+        self.buffer = self.buffer[-hold:] if hold else ""
+        return False
+
+    def _consume_visible(self) -> tuple[str, bool]:
+        """Returns (visible text, whether more input is needed before deciding)."""
+        marker = _next_marker(self.buffer)
+        if marker is not None:
+            index, found, close_tag = marker
+            visible = "" if found == _CHANNEL_CLOSE else self.buffer[:index]
+            self.buffer = self.buffer[index + len(found) :]
+            self.close_tag = close_tag or None
+            return visible, False
+        hold = max(_partial_marker_len(self.buffer), _orphan_head_len(self.buffer))
+        keep_from = len(self.buffer) - hold
+        visible, self.buffer = self.buffer[:keep_from], self.buffer[keep_from:]
+        return visible, True
 
 
 async def clean_stream_thinking(stream: AsyncIterator[Any]) -> AsyncIterator[Any]:
-    """Strips <think>...</think> blocks from stream chunks on-the-fly."""
+    """Strips reasoning blocks from stream chunks on-the-fly."""
     stripper = ThinkTagStripper()
     async for chunk in stream:
         delta = chunk_delta(chunk)
