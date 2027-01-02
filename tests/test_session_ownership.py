@@ -70,6 +70,12 @@ async def test_owner_reads_own_session(client, setup_test_db):
         ("post", "/api/adventures/{game}/expansion", None),
         ("get", "/api/adventures/{game}/session-debug/images.zip", None),
         ("get", "/api/adventures/{game}/session-debug/export/HALL_LAMP", None),
+        ("post", "/api/adventures/{game}/translate-text", {"text": "Hello", "language": "German"}),
+        (
+            "post",
+            "/api/adventures/{game}/lookup-word",
+            {"word": "hola", "sentence": "hola mundo", "target_language": "German"},
+        ),
     ],
 )
 async def test_foreign_user_cannot_use_session(client, setup_test_db, method, path, body):

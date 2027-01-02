@@ -619,13 +619,27 @@ class TerminalEpilogueResponse(BaseModel):
 
 
 class TranslateTextRequest(BaseModel):
-    text: str
-    language: Optional[str] = None
+    text: str = Field(..., min_length=1, max_length=10000)
+    language: Optional[str] = Field(default=None, max_length=50)
 
 
 class TranslateTextResponse(BaseModel):
     translated_text: str
     language: str
+
+
+class LookupWordRequest(BaseModel):
+    word: str = Field(..., min_length=1, max_length=120)
+    sentence: str = Field(..., min_length=1, max_length=2000)
+    target_language: str = Field(..., min_length=1, max_length=50)
+
+
+class LookupWordResponse(BaseModel):
+    word: str
+    meaning: str
+    base_form: str
+    part_of_speech: str
+    target_language: str
 
 
 class ChatResponse(BaseModel):

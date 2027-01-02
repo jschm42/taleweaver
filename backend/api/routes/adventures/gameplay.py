@@ -31,6 +31,8 @@ from backend.api.routes.adventures.dialog_routes import ensure_no_pending_dialog
 from backend.api.routes.adventures.schemas import (
     ChatRequest,
     ChatResponse,
+    LookupWordRequest,
+    LookupWordResponse,
     TerminalEpilogueRequest,
     TerminalEpilogueResponse,
     TranslateTextRequest,
@@ -61,6 +63,8 @@ from backend.core.llm_router import GameMasterLLM
 from backend.core.prompts import (
     BABLE_FISH_TRANSLATION_SYSTEM_PROMPT,
     BABLE_FISH_TRANSLATION_USER_PROMPT_TEMPLATE,
+    WORD_LOOKUP_SYSTEM_PROMPT,
+    WORD_LOOKUP_USER_PROMPT_TEMPLATE,
 )
 from backend.core.turn_key_preflight import ensure_turn_providers_available
 from backend.engine.adventures.adventure_updates import is_legacy_session
@@ -316,6 +320,58 @@ async def create_terminal_epilogue(
     return await cast(Any, manager).create_terminal_epilogue(language=payload.language)
 
 
+def _resolve_small_llm(current_user: User) -> tuple[GameMasterLLM, str]:
+    """Resolves the user's configured small model for lightweight translation/lookup tasks."""
+    llm_settings = current_user.llm_settings or {}
+    small_model_provider = (
+        llm_settings.get("small_model_provider")
+        or llm_settings.get("complex_model_provider")
+        or llm_settings.get("preferred_provider")
+        or "openai"
+    )
+    small_model = llm_settings.get("small_model") or "gpt-4o-mini"
+    try:
+        llm = GameMasterLLM(current_user, provider=small_model_provider, model_category="small")
+    except ValueError:
+        logger.warning("Invalid LLM configuration for translation (user %s)", current_user.id)
+        raise HTTPException(
+            status_code=400, detail="Selected translation model is unavailable."
+        ) from None
+    return llm, small_model
+
+
+def _strip_code_fences(raw: str) -> str:
+    cleaned = str(raw or "").strip()
+    if cleaned.startswith("```") and cleaned.endswith("```"):
+        cleaned = cleaned.strip("`").strip()
+        if cleaned.lower().startswith("json"):
+            cleaned = cleaned[4:].strip()
+    return cleaned
+
+
+def _parse_word_lookup_json(raw: str, fallback_word: str) -> tuple[str, str, str]:
+    """Parses {meaning, base_form, part_of_speech} from LLM output with graceful fallback."""
+    cleaned = _strip_code_fences(raw)
+    try:
+        data = json.loads(cleaned)
+    except json.JSONDecodeError:
+        start = cleaned.find("{")
+        end = cleaned.rfind("}")
+        if start == -1 or end <= start:
+            return cleaned or fallback_word, fallback_word, ""
+        try:
+            data = json.loads(cleaned[start : end + 1])
+        except json.JSONDecodeError:
+            return cleaned or fallback_word, fallback_word, ""
+
+    if not isinstance(data, dict):
+        return cleaned or fallback_word, fallback_word, ""
+    meaning = str(data.get("meaning") or "").strip() or fallback_word
+    base_form = str(data.get("base_form") or "").strip() or fallback_word
+    part_of_speech = str(data.get("part_of_speech") or "").strip()
+    return meaning, base_form, part_of_speech
+
+
 @router.post("/{game_id}/translate-text", response_model=TranslateTextResponse)
 async def translate_text(
     game_id: str,
@@ -323,7 +379,7 @@ async def translate_text(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Translates arbitrary session text into the requested language (Bable Fish target)."""
+    """Translates arbitrary session text into the requested language (Bable Fish / Reading help)."""
     state = await AdventureLogic.resolve_session_state(db, game_id, user_id=current_user.id)
     if not state:
         raise HTTPException(status_code=404, detail="Session not found.")
@@ -336,24 +392,7 @@ async def translate_text(
     if not target_language:
         raise HTTPException(status_code=400, detail="Target language is required.")
 
-    llm_settings = current_user.llm_settings or {}
-    small_model_provider = (
-        llm_settings.get("small_model_provider")
-        or llm_settings.get("complex_model_provider")
-        or llm_settings.get("preferred_provider")
-        or "openai"
-    )
-    small_model = llm_settings.get("small_model") or "gpt-4o-mini"
-
-    try:
-        llm = GameMasterLLM(current_user, provider=small_model_provider, model_category="small")
-    except ValueError:
-        logger.warning("Invalid LLM configuration for translation (user %s)", current_user.id)
-        raise HTTPException(
-            status_code=400, detail="Selected translation model is unavailable."
-        ) from None
-
-    system_prompt = BABLE_FISH_TRANSLATION_SYSTEM_PROMPT
+    llm, small_model = _resolve_small_llm(current_user)
     user_prompt = BABLE_FISH_TRANSLATION_USER_PROMPT_TEMPLATE.format(
         target_language=target_language,
         source_text=source_text,
@@ -361,7 +400,7 @@ async def translate_text(
 
     try:
         translated = await llm.aexecute_simple_task(
-            system_prompt,
+            BABLE_FISH_TRANSLATION_SYSTEM_PROMPT,
             user_prompt,
             small_model,
             adventure_id=state.template_id,
@@ -374,11 +413,60 @@ async def translate_text(
         logger.exception("Text translation failed for session %s", game_id, exc_info=exc)
         raise HTTPException(status_code=502, detail="Translation failed.") from None
 
-    cleaned = str(translated or "").strip()
-    if cleaned.startswith("```") and cleaned.endswith("```"):
-        cleaned = cleaned.strip("`").strip()
-
+    cleaned = _strip_code_fences(str(translated or ""))
     return TranslateTextResponse(translated_text=cleaned or source_text, language=target_language)
+
+
+@router.post("/{game_id}/lookup-word", response_model=LookupWordResponse)
+async def lookup_word(
+    game_id: str,
+    payload: LookupWordRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Looks up one word in its sentence context in the player's target language."""
+    state = await AdventureLogic.resolve_session_state(db, game_id, user_id=current_user.id)
+    if not state:
+        raise HTTPException(status_code=404, detail="Session not found.")
+
+    word = str(payload.word or "").strip()
+    sentence = str(payload.sentence or "").strip()
+    target_language = str(payload.target_language or "").strip()
+    if not word or not sentence or not target_language:
+        raise HTTPException(
+            status_code=400, detail="Word, sentence, and target language are required."
+        )
+
+    llm, small_model = _resolve_small_llm(current_user)
+    user_prompt = WORD_LOOKUP_USER_PROMPT_TEMPLATE.format(
+        target_language=target_language,
+        word=word,
+        sentence=sentence,
+    )
+
+    try:
+        raw = await llm.aexecute_simple_task(
+            WORD_LOOKUP_SYSTEM_PROMPT,
+            user_prompt,
+            small_model,
+            adventure_id=state.template_id,
+            game_id=state.session_id,
+            operation="lookup_word",
+            phase="translation",
+            metadata={"target_language": target_language},
+        )
+    except Exception as exc:
+        logger.exception("Word lookup failed for session %s", game_id, exc_info=exc)
+        raise HTTPException(status_code=502, detail="Word lookup failed.") from None
+
+    meaning, base_form, part_of_speech = _parse_word_lookup_json(str(raw or ""), word)
+    return LookupWordResponse(
+        word=word,
+        meaning=meaning,
+        base_form=base_form,
+        part_of_speech=part_of_speech,
+        target_language=target_language,
+    )
 
 
 @router.get("/{game_id}/suggestions")

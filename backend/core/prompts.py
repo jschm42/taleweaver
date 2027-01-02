@@ -1049,6 +1049,28 @@ BABLE_FISH_TRANSLATION_USER_PROMPT_TEMPLATE = (
 User prompt for the Bable Fish translation. Variables: target_language, source_text.
 """
 
+WORD_LOOKUP_SYSTEM_PROMPT = (
+    "You are a concise dictionary and reading-help assistant for RPG players. "
+    "Given a tapped word, the sentence it appears in, and a target language, explain the word's "
+    "meaning in that specific sentence. "
+    "Never translate proper names of characters, places, items, or factions; if the word is a proper name, "
+    "keep the name as-is and note in the target language that it is a proper name. "
+    "Return ONLY valid JSON with exactly these three string keys: "
+    '"meaning" (concise meaning in this sentence, in the target language), '
+    '"base_form" (dictionary/lemma form in the source language), '
+    '"part_of_speech" (part of speech label in the target language).'
+)
+"""
+System prompt used by `POST /adventures/{id}/lookup-word` via the small LLM.
+"""
+
+WORD_LOOKUP_USER_PROMPT_TEMPLATE = (
+    "TARGET LANGUAGE: {target_language}\nWORD: {word}\nSENTENCE: {sentence}"
+)
+"""
+User prompt for single-word lookup. Variables: target_language, word, sentence.
+"""
+
 # --- Agent (Autonomous Play / Monkey Mode / Personalities) ---
 
 PLAY_AGENT_PERSONALITIES = {
