@@ -94,6 +94,8 @@
   background: var(--tw-card-bg);
   color: var(--tw-card-ink);
   font-size: 0.75rem;
+  /* Paper skins are light, so the global dark scheme of selects does not fit here. */
+  color-scheme: normal;
 }
 
 .tw-agent-field:focus {
