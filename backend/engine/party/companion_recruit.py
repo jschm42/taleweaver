@@ -35,6 +35,7 @@ from backend.engine.party.recruit_state import (
     is_returning,
     mark_recruit_paid,
 )
+from backend.engine.rules.item_stacks import split_amount
 from backend.engine.scripting.item_transfer import ref_id
 from backend.models.world_entity import WorldEntity
 
@@ -61,10 +62,17 @@ def _refusal(
 
 
 def _offered_entry(manager: Any, item_ref: str, npc_id: str) -> Optional[Any]:
-    if not item_ref:
-        return None
-    picked, _missing = pick_items(list(manager.avatar.inventory or []), [item_ref], npc_id)
+    picked = offered_entries(manager, [item_ref] if item_ref else [], npc_id)
     return picked[0] if picked else None
+
+
+def offered_entries(manager: Any, refs: list[str], npc_id: str) -> list[Any]:
+    """Carried entries the references name. The amount of a stack reference (``BREAD*1``, as the
+    item picker sends it) does not matter here: one piece recruits."""
+    carried = list(manager.avatar.inventory or [])
+    picked, missing = pick_items(carried, refs, npc_id)
+    names = [name for name, amount in map(split_amount, missing) if amount]
+    return [*picked, *pick_items(carried, names, npc_id)[0]]
 
 
 async def recruit_with_item(manager: Any, npc: WorldEntity, item_id: str) -> GiveOutcome:

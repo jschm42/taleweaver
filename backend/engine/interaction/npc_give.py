@@ -152,11 +152,12 @@ async def _try_recruit_with_gift(
 ) -> Optional[GiveOutcome]:
     from backend.engine.party.companion_recruit import (
         matching_recruit_item_id,
+        offered_entries,
         recruit_with_item,
     )
 
-    all_picked, _ = pick_items(list(manager.avatar.inventory or []), refs, str(npc.id))
-    recruit_item = matching_recruit_item_id(manager, npc, [ref_id(e) for e in all_picked])
+    offered = offered_entries(manager, refs, str(npc.id))
+    recruit_item = matching_recruit_item_id(manager, npc, [ref_id(e) for e in offered])
     if not recruit_item:
         return None
     return await recruit_with_item(manager, npc, recruit_item)
