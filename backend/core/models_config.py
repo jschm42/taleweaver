@@ -54,7 +54,11 @@ PREDEFINED_LLM_MODELS = {
         "gemini-3.6-flash",
         "gpt-6-sol",
     ],
-    "openrouter": ["openai/gpt-5-mini", "openai/gpt-5-chat"],
+    "openrouter": [
+        "anthropic/claude-haiku-5.5",
+        "anthropic/claude-sonnet-5.6",
+        "deepseek/deepseek-v4.1-flash-1214",
+    ],
     "anthropic": ["claude-haiku-4-5", "claude-sonnet-4-6", "claude-opus-4-7"],
     "ollama": ["llama3.2", "qwen2.5", "mistral", "phi3"],
 }
@@ -65,7 +69,7 @@ PREDEFINED_IMAGE_MODELS = {
         "black-forest-labs/flux.2-klein-4b",
         "sourceful/riverflow-v2-fast",
         "openai/gpt-5.4-image-2",
-        "google/gemini-3.1-flash-image-preview",
+        "google/gemini-3.1-flash-image",
         "openai/gpt-5-image-mini",
     ],
     "black_forest_labs": [

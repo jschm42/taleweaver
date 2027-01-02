@@ -25,6 +25,12 @@ const router = createRouter({
       component: () => import('@/views/AdminView.vue'),
     },
     {
+      // OpenRouter returns here after the sign-in of an admin (docs/model-selection.md).
+      path: '/openrouter/callback',
+      name: 'openrouter-callback',
+      component: () => import('@/views/OpenRouterCallbackView.vue'),
+    },
+    {
       path: '/adventures/new',
       name: 'adventure-create',
       component: () => import('@/views/CreateAdventureView.vue'),

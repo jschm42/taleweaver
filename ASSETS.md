@@ -14,6 +14,9 @@ This document provides transparency regarding the creation, licensing, and origi
 - **README Clips (`docs/screenshots/clips/`):**
   - Screen recordings of the running app, shortened, without sound. They show AI-generated artwork from the adventures *Sledge and Order* and *Test-Lab* (CC BY-NC 4.0).
 
+- **Setup Assistant Pictures (`frontend/src/assets/setup/`):**
+  - AI-generated cover pictures of the adventures *Alderford*, *Echo Archive*, *The Alchemist's Folly*, *Quantum Quest*, *Sledge and Order* and *Proxima 9* by Jean Schmitz, reduced in size (CC BY-NC 4.0, not MIT). To replace them, exchange the files and the names in `frontend/src/components/setup-wizard/WizardStage.vue`.
+
 - **Trailer Pictures (`docs/screenshots/trailer.jpg`, `docs/screenshots/taleclash-trailer.jpg`, `docs/screenshots/mobile-trailer.jpg`):**
   - Thumbnails of the [TaleWeaver trailer](https://youtu.be/S7-gSF_bVRM), the [TaleClash trailer](https://youtu.be/Q656uAwOaLs) and the [mobile trailer](https://youtube.com/shorts/1GyRWkDjYOU) with a play button added. They contain AI-generated artwork.
 

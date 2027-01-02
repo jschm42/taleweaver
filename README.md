@@ -48,7 +48,7 @@ git clone https://github.com/jschm42/taleweaver.git; cd taleweaver
 
 **Docker:** `bash scripts/docker-setup.sh` ([details](docs/docker.md))
 
-Open `http://127.0.0.1:8000`, add your AI provider under **Administration → API keys** and start an adventure from the catalog. TaleWeaver itself costs nothing: with a cloud API key you pay the provider only for what you use, with a local **Ollama** or another OpenAI-compatible server you pay nobody; the [model guide](docs/model-selection.md) helps you choose. Your games and keys stay on your machine, and only the AI services you configure receive the text they need.
+Open `http://localhost:8000`, follow the setup assistant and start an adventure from the catalog. The easiest way is **Connect with OpenRouter**: sign in there, pick one of three suggested model sets, no key to copy. Keys of other providers go under **Administration → API keys**. TaleWeaver itself costs nothing: with a cloud API key you pay the provider only for what you use, with a local **Ollama** or another OpenAI-compatible server you pay nobody; the [model guide](docs/model-selection.md) helps you choose. Your games and keys stay on your machine, and only the AI services you configure receive the text they need.
 
 ## 👀 See it in action
 

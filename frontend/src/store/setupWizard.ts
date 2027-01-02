@@ -19,6 +19,8 @@ export const setupWizardState = reactive({
   isOpen: false,
   state: 'pending' as SetupWizardState,
   visualsOptOut: false,
+  /** Back from the sign-in at OpenRouter: the assistant opens on that page. */
+  resumeOpenRouter: false,
 })
 
 export const isSetupWizardAvailable = computed((): boolean => authState.user?.role === 'admin')

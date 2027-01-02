@@ -71,6 +71,10 @@ key is missing. Add it under **Profile → API keys**; keys are encrypted on the
 only used for your own requests. A rejected key is reported as an authentication error and
 never silently replaced by the server key.
 
+**Admins:** the quickest start is **Connect with OpenRouter** in the setup assistant or under
+**Administration → API keys**. Sign in there, then choose one of three suggested model sets for
+text and images. No key to copy; you pay OpenRouter for what you use.
+
 ## Troubleshooting a turn
 
 If a turn fails or no narration appears, check the portal banner first: it reports a missing

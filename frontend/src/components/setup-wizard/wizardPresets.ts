@@ -1,6 +1,27 @@
-/** Shared constants, presets and styles for the setup wizard pages. */
+/** Shared constants and presets for the setup wizard pages. */
 
-export type SetupMode = 'cloud' | 'local'
+/** `openrouter`: sign in and take a suggested model set; `cloud`: own API keys; `local`: no cloud. */
+export type SetupMode = 'openrouter' | 'cloud' | 'local'
+
+export type WizardStepId = 'welcome' | 'openrouter' | 'keys' | 'llm' | 'visuals' | 'tts' | 'done'
+
+export const STEP_LABELS: Record<WizardStepId, string> = {
+  welcome: 'Welcome',
+  openrouter: 'Connect',
+  keys: 'API keys',
+  llm: 'Intelligence',
+  visuals: 'Visuals',
+  tts: 'Voice',
+  done: 'Done',
+}
+
+const DETAILED_STEPS: WizardStepId[] = ['welcome', 'keys', 'llm', 'visuals', 'tts', 'done']
+
+export const STEPS_BY_MODE: Record<SetupMode, WizardStepId[]> = {
+  openrouter: ['welcome', 'openrouter', 'tts', 'done'],
+  cloud: DETAILED_STEPS,
+  local: DETAILED_STEPS,
+}
 
 /** Each wizard page exposes `save`; it resolves false to keep the user on the page. */
 export interface WizardStepHandle {
@@ -45,7 +66,7 @@ export const LLM_PRESETS: Record<string, ModelPreset> = {
   kimi: { fast: 'kimi-k2.5', story: 'kimi-k2.6' },
   minimax: { fast: 'MiniMax-M2.7-highspeed', story: 'MiniMax-M3' },
   opencode: { fast: 'claude-haiku-4-5', story: 'claude-sonnet-4-6' },
-  openrouter: { fast: 'openai/gpt-5-mini', story: 'openai/gpt-5-chat' },
+  openrouter: { fast: 'anthropic/claude-haiku-5.5', story: 'anthropic/claude-sonnet-5.6' },
 }
 
 /** Recommended image models per provider: `fast` for items/assets, `story` for scenes. */
@@ -53,7 +74,7 @@ export const IMAGE_PRESETS: Record<string, ModelPreset> = {
   openai: { fast: 'gpt-image-1-mini', story: 'gpt-image-1.5' },
   google: { fast: 'gemini-2.5-flash-image', story: 'gemini-3.1-flash-image-preview' },
   black_forest_labs: { fast: 'flux-2-klein-4b', story: 'flux-2-pro' },
-  openrouter: { fast: 'black-forest-labs/flux.2-klein-4b', story: 'google/gemini-3.1-flash-image-preview' },
+  openrouter: { fast: 'black-forest-labs/flux.2-klein-4b', story: 'google/gemini-3.1-flash-image' },
   ollama: { fast: 'x/flux2-klein', story: 'x/flux2-klein' },
   stable_diffusion: { fast: 'default', story: 'default' },
 }
@@ -87,18 +108,4 @@ export function resolvePreset(
 
 export function needsKey(provider: string, configuredKeys: Record<string, unknown>): boolean {
   return !KEYLESS_PROVIDERS.has(provider) && !configuredKeys[provider]
-}
-
-export const wizardStyles = {
-  label: 'block text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-2',
-  input:
-    'w-full bg-white/5 border border-white/10 rounded-xl py-2.5 px-4 text-sm text-white focus:outline-none focus:border-aether-primary/50 focus:ring-1 focus:ring-aether-primary/20 transition-all',
-  hint: 'text-xs text-slate-500 leading-relaxed',
-  error: 'text-xs font-bold text-red-400',
-  success: 'text-xs font-bold text-emerald-400',
-  secondaryButton:
-    'px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-[10px] font-black uppercase tracking-[0.2em] text-slate-300 hover:text-white hover:bg-white/10 transition-all disabled:opacity-40',
-  option: 'p-4 rounded-2xl border text-left transition-all cursor-pointer',
-  optionActive: 'bg-aether-primary/10 border-aether-primary/50',
-  optionIdle: 'bg-white/[0.02] border-white/10 hover:border-white/20',
 }

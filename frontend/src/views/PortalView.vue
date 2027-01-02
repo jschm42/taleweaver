@@ -382,7 +382,7 @@ onMounted(() => {
 watch(
   () => configState.isLoaded,
   (loaded) => {
-    // Admins get the setup assistant instead (SetupWizardModal).
+    // Admins get the setup assistant instead (SetupWizard).
     if (loaded && !hasCheckedSetup.value && !isAdmin.value) {
       const isDismissed = localStorage.getItem('taleweaver_setup_warning_dismissed') === 'true'
       const needsLlm = !configState.hasLlmConfig

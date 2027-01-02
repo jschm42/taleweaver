@@ -4,9 +4,10 @@ import { CheckCircle2, CircleDashed, MinusCircle } from 'lucide-vue-next'
 import { settingsService } from '@/services/settingsService'
 import { configState } from '@/store/config'
 import { setupWizardState } from '@/store/setupWizard'
-import { wizardStyles } from './wizardPresets'
+import UiButton from '@/components/ui/UiButton.vue'
+import WizardPage from './WizardPage.vue'
 
-defineProps<{ isStarting: boolean }>()
+defineProps<{ isStarting: boolean; error: string }>()
 
 const emit = defineEmits<{
   (e: 'play'): void
@@ -16,7 +17,7 @@ const emit = defineEmits<{
 type RowStatus = 'ok' | 'off' | 'missing'
 
 const ICONS = { ok: CheckCircle2, off: MinusCircle, missing: CircleDashed }
-const COLORS = { ok: 'text-emerald-400', off: 'text-slate-500', missing: 'text-amber-400' }
+const COLORS = { ok: 'text-wb-accent-text', off: 'text-wb-faint', missing: 'text-wb-warn-text' }
 
 const rows = computed((): { label: string; status: RowStatus; detail: string }[] => {
   const keyCount = Object.keys(settingsService.configuredKeys.value).length
@@ -49,40 +50,22 @@ const rows = computed((): { label: string; status: RowStatus; detail: string }[]
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div>
-      <h3 class="text-lg font-black text-white mb-2">
-        {{ configState.hasLlmConfig ? 'You are ready to play' : 'Almost there' }}
-      </h3>
-      <p :class="wizardStyles.hint">
-        Fine-tune token limits, play agent, image quality and more in the admin settings at any time.
-      </p>
-    </div>
+  <WizardPage :title="configState.hasLlmConfig ? 'You are ready to play' : 'Almost there'" :error="error">
+    <template #intro>Token limits, the Play-Agent, image quality and more are in the admin settings.</template>
 
-    <ul class="space-y-2">
-      <li
-        v-for="row in rows"
-        :key="row.label"
-        class="flex items-center gap-4 p-3 rounded-xl bg-white/[0.02] border border-white/5"
-      >
-        <component :is="ICONS[row.status]" class="w-5 h-5 shrink-0" :class="COLORS[row.status]" />
-        <span class="w-28 text-sm font-bold text-white">{{ row.label }}</span>
-        <span class="text-xs text-slate-400 truncate">{{ row.detail }}</span>
+    <ul class="divide-y divide-wb-line border-y border-wb-line">
+      <li v-for="row in rows" :key="row.label" class="flex items-center gap-3 py-3">
+        <component :is="ICONS[row.status]" class="h-5 w-5 shrink-0" :class="COLORS[row.status]" aria-hidden="true" />
+        <span class="w-24 shrink-0 wb-label !text-wb-strong">{{ row.label }}</span>
+        <span class="min-w-0 break-words wb-hint">{{ row.detail }}</span>
       </li>
     </ul>
 
-    <div class="flex flex-wrap gap-3">
-      <button
-        type="button"
-        class="px-5 py-3 rounded-xl bg-aether-primary text-slate-950 text-[10px] font-black uppercase tracking-[0.2em] hover:brightness-110 transition-all disabled:opacity-40"
-        :disabled="!configState.hasLlmConfig || isStarting"
-        @click="emit('play')"
-      >
-        {{ isStarting ? 'Starting…' : 'Play The Architect' }}
-      </button>
-      <button type="button" :class="wizardStyles.secondaryButton" @click="emit('open-admin')">
-        Advanced settings
-      </button>
+    <div class="flex flex-wrap gap-2">
+      <UiButton variant="primary" class="min-h-11" :loading="isStarting" :disabled="!configState.hasLlmConfig" @click="emit('play')">
+        Play The Architect
+      </UiButton>
+      <UiButton class="min-h-11" @click="emit('open-admin')">Advanced settings</UiButton>
     </div>
-  </div>
+  </WizardPage>
 </template>

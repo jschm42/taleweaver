@@ -3,7 +3,11 @@ import { computed, watch } from 'vue'
 import type { ModelKind } from '@/composables/useApi'
 import ModelCombobox from '@/components/common/ModelCombobox.vue'
 import WizardTestResult from './WizardTestResult.vue'
-import { needsKey, wizardStyles } from './wizardPresets'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiField from '@/components/ui/UiField.vue'
+import UiSelect from '@/components/ui/UiSelect.vue'
+import { CONTROL_INPUT_CLASS } from '@/components/ui/fieldContext'
+import { needsKey } from './wizardPresets'
 
 /** One model role: provider + discovered model (manual entry allowed) + optional connection test. */
 const provider = defineModel<string>('provider', { required: true })
@@ -27,6 +31,10 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: 'test'): void; (e: 'testCapabilities'): void }>()
 
 const providerNeedsKey = computed((): boolean => needsKey(provider.value, props.configuredKeys))
+const providerOptions = computed(() => props.providers.map((entry) => ({
+  value: entry.id,
+  label: needsKey(entry.id, props.configuredKeys) ? `${entry.name} (no API key)` : entry.name,
+})))
 const baseUrl = computed((): string => props.baseUrlFor?.(provider.value) ?? '')
 
 // A user-picked provider gets its recommended model; hydration sets both at once and is not affected.
@@ -36,54 +44,40 @@ watch(provider, (next) => {
 </script>
 
 <template>
-  <div class="p-4 rounded-2xl bg-white/[0.02] border border-white/5 space-y-3">
+  <section class="space-y-3 border-t border-wb-line pt-4">
     <div>
-      <p class="text-sm font-black text-white">{{ props.label }}</p>
-      <p v-if="props.hint" :class="wizardStyles.hint">{{ props.hint }}</p>
+      <h4 class="wb-subheading">{{ props.label }}</h4>
+      <p v-if="props.hint" class="wb-hint">{{ props.hint }}</p>
     </div>
-    <div class="grid sm:grid-cols-2 gap-3">
-      <div>
-        <label :class="wizardStyles.label" :for="`${props.id}-provider`">Provider</label>
-        <select :id="`${props.id}-provider`" v-model="provider" :class="wizardStyles.input">
-          <option v-for="entry in props.providers" :key="entry.id" :value="entry.id" class="bg-slate-900">
-            {{ entry.name }}{{ needsKey(entry.id, props.configuredKeys) ? ' — no API key' : '' }}
-          </option>
-        </select>
-      </div>
-      <div>
-        <label :class="wizardStyles.label" :for="`${props.id}-model`">Model</label>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <UiField :id="`${props.id}-provider`" label="Provider">
+        <UiSelect v-model="provider" :options="providerOptions" />
+      </UiField>
+      <UiField :id="`${props.id}-model`" label="Model">
         <ModelCombobox
           v-model="model"
           :input-id="`${props.id}-model`"
           :provider="provider"
           :kind="props.kind"
           :base-url="baseUrl"
-          :input-class="`${wizardStyles.input} pr-10 font-mono`"
+          :input-class="`${CONTROL_INPUT_CLASS} pr-10 font-mono`"
         />
-      </div>
+      </UiField>
     </div>
-    <p v-if="providerNeedsKey" class="text-xs text-amber-400">
+    <p v-if="providerNeedsKey" class="wb-hint !text-wb-warn-text">
       No API key for this provider yet. Go back to the API keys page to add it.
     </p>
-    <div class="flex flex-wrap items-center gap-4">
-      <button
-        type="button"
-        :class="wizardStyles.secondaryButton"
-        :disabled="!model || providerNeedsKey"
-        @click="emit('test')"
-      >
-        {{ props.testLabel }}
-      </button>
-      <button
+    <div class="flex flex-wrap items-center gap-2">
+      <UiButton class="max-sm:min-h-10" :disabled="!model || providerNeedsKey" @click="emit('test')">{{ props.testLabel }}</UiButton>
+      <UiButton
         v-if="props.capabilityLabel"
-        type="button"
-        :class="wizardStyles.secondaryButton"
+        class="max-sm:min-h-10"
         :disabled="!model || providerNeedsKey"
         @click="emit('testCapabilities')"
       >
         {{ props.capabilityLabel }}
-      </button>
+      </UiButton>
       <WizardTestResult :test-key="props.testKey" />
     </div>
-  </div>
+  </section>
 </template>
