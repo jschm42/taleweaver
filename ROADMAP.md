@@ -1,6 +1,6 @@
 # Roadmap
 
-This roadmap plans the features from [discussion #172](https://github.com/jschm42/taleweaver/discussions/172) (open-world ideas), character progression (Phase P), character chat (Phase C), dice checks (Phase W) and multiplayer (Phase M). Each feature is an issue, and each phase is a milestone. There are no dates: a phase is done when it is done. The order matters, and it assumes the current work (staged world generation phase A, stricter CI) lands first.
+This roadmap plans the features from [discussion #172](https://github.com/jschm42/taleweaver/discussions/172) (open-world ideas), character progression (Phase P), character chat (Phase C), dice checks (Phase W), easy installation (Phase E) and multiplayer (Phase M). Each feature is an issue, and each phase is a milestone. There are no dates: a phase is done when it is done. The order matters, and it assumes the current work (staged world generation phase A, stricter CI) lands first.
 
 **Rule for every new feature:** once Phase T is done, each feature is built as a module in the feature registry ([#185](https://github.com/jschm42/taleweaver/issues/185)). That means its own schema fields, prompt blocks, an auto-off condition and a token estimate, so adventures that do not use it pay no tokens for it.
 
@@ -21,6 +21,7 @@ flowchart TD
     T --> PP["Phase P: Character progression<br/>parallel to A and 0"]
     CC["Phase C: Character chat<br/>independent"]
     W["Phase W: Dice checks<br/>independent"]
+    EI["Phase E: Easy installation<br/>independent, later"]
     D["Debug dialog<br/>independent"]
     F["Fallback provider<br/>independent"]
     I["Adventure integrity<br/>independent"]
@@ -213,6 +214,20 @@ Gate: C1 and C2 ship together; C3 follows once the basic chat is in use.
 | [#343](https://github.com/jschm42/taleweaver/issues/343) | W5: editor, validator, World-Builder and Play-Agent |
 
 Gate: after W1, measure tokens per turn and how often Pass 1 asks for a check.
+
+## Phase E: Easy installation
+
+[Milestone](https://github.com/jschm42/taleweaver/milestone/17) · independent, planned for later. A Windows app with installer and updates, and ready-made Docker images, so that nobody needs a terminal, Git, Python or Node.js to play. Spec: [`docs/specs/easy_installation.md`](docs/specs/easy_installation.md).
+
+| Issue | Feature |
+| --- | --- |
+| [#399](https://github.com/jschm42/taleweaver/issues/399) | E1: make the server ready for packaging |
+| [#400](https://github.com/jschm42/taleweaver/issues/400) | E2: Windows desktop app with installer |
+| [#401](https://github.com/jschm42/taleweaver/issues/401) | E3: desktop updates with a backup |
+| [#402](https://github.com/jschm42/taleweaver/issues/402) | E4: sign the Windows app |
+| [#403](https://github.com/jschm42/taleweaver/issues/403) | E5: prebuilt Docker images |
+
+Gate: E3 works before the app is offered to everyone. E5 does not depend on the desktop app.
 
 ## Phase M: Multiplayer
 
