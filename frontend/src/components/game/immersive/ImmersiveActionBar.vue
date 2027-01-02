@@ -2,7 +2,7 @@
 /**
  * ImmersiveActionBar — the ornate playing-card dock under the story feed.
  *
- * Quick access to Quests, World Map, Hero Sheet, Chronicles, Hint, Memories (and Debug) as a
+ * Quick access to Quests, World Map, Hero Sheet, Chronicles, Hint, Memories, Rest (and Debug) as a
  * fanned hand of collector cards: each card shows its artwork (src/assets/menu-cards) with a
  * gilded frame. Hovering or focusing a card magnifies it prominently out of the hand, while
  * neighbours part and scale smoothly. The ornamental in-game clock sits left of the cards and
@@ -40,6 +40,7 @@ import logArt from '@/assets/menu-cards/log.webp'
 import mapArt from '@/assets/menu-cards/map.webp'
 import memoriesArt from '@/assets/menu-cards/memories.webp'
 import questsArt from '@/assets/menu-cards/quests.webp'
+import restArt from '@/assets/menu-cards/rest.webp'
 
 const props = defineProps<{
   inventory?: unknown[]
@@ -175,6 +176,7 @@ const allItems = computed<DockItem[]>(() => {
   if (props.canRest && !props.agentActive) {
     items.push({
       id: 'rest',
+      art: restArt,
       label: 'Rest',
       title: 'Rest or wait for a few hours or a whole night',
       icon: MoonStar,
