@@ -9,7 +9,7 @@ This document provides transparency regarding the creation, licensing, and origi
 - **AI-Generated Imagery:**
   > "Visual assets generated via Black Forest Labs FLUX / OpenAI API. Distributed under MIT License / Public Domain equivalent."
   - Models utilized include **FLUX.1 [schnell]**, **FLUX.2 [klein]** (Black Forest Labs), and OpenAI image APIs.
-  - Packaged sample adventure visual assets comply with respective provider terms.
+  - Exception: the artwork of the TaleClash base cards is under CC BY 4.0, like the cards themselves (see the license on each card).
 
 - **README Clips (`docs/screenshots/clips/`):**
   - Screen recordings of the running app, shortened, without sound. They show AI-generated artwork from the adventures *Sledge and Order* and *Test-Lab* (CC BY-NC 4.0).

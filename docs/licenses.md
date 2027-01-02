@@ -14,6 +14,8 @@ Every other packaged version must run the same command with the Python environme
 
 Debian packages of the Docker base image keep their texts in `/usr/share/doc/*/copyright`.
 
+The Dockerfile builds in stages: the compiler and Poetry stay in a build stage, so the final image only holds what the server needs at runtime.
+
 ## Adding a dependency
 
 Before you add a package, check what is inside its prebuilt files, not only the license it declares. Example: `faster-whisper` is MIT, but it pulled in FFmpeg with x264 and x265 (GPL) and proprietary Intel and NVIDIA libraries. TaleWeaver therefore uses whisper.cpp through `pywhispercpp`.
