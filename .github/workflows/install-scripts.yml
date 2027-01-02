@@ -27,7 +27,13 @@ jobs:
     - name: Run setup.ps1 (Windows PowerShell)
       if: runner.os == 'Windows'
       shell: powershell
-      run: Copy-Item .env.example .env; .\setup.ps1 -SkipStart
+      # The runner has Python 3.13; hide every Python so the script has to install its own
+      run: |
+        $env:PATH = ($env:PATH -split ";" | Where-Object {
+          $_ -and -not (Test-Path "$_\python.exe") -and -not (Test-Path "$_\python3.exe") -and -not (Test-Path "$_\py.exe")
+        }) -join ";"
+        Copy-Item .env.example .env
+        .\setup.ps1 -SkipStart
 
     - name: Import the backend
       shell: bash
