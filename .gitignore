@@ -224,3 +224,5 @@ data-docker/
 
 .playwright-mcp
 
+# uv downloaded by setup.sh / setup.ps1
+.tools/

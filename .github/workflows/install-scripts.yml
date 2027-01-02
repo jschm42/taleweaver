@@ -1,0 +1,36 @@
+name: Install scripts
+
+# Runs the setup scripts the way a new user does, on a machine without Poetry and uv.
+on:
+  pull_request:
+    branches: [ "main" ]
+    paths: [ "setup.sh", "setup.ps1", ".github/workflows/install-scripts.yml" ]
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, macos-latest, windows-latest ]
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@v4
+
+    # An existing .env skips the port questions
+    - name: Run setup.sh
+      if: runner.os != 'Windows'
+      run: cp .env.example .env && ./setup.sh --skip-start
+
+    - name: Run setup.ps1 (Windows PowerShell)
+      if: runner.os == 'Windows'
+      shell: powershell
+      run: Copy-Item .env.example .env; .\setup.ps1 -SkipStart
+
+    - name: Import the backend
+      shell: bash
+      run: |
+        poetry=$(command -v poetry || ls venv/bin/poetry venv/Scripts/poetry.exe 2>/dev/null)
+        "$poetry" run python -c "import sys, backend.main; assert sys.version_info[:2] == (3, 13)"

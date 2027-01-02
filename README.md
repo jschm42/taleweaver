@@ -46,9 +46,11 @@ git clone https://github.com/jschm42/taleweaver.git; cd taleweaver
 .\run.ps1
 ```
 
+You need Git and Node.js. The setup script installs Python 3.13 and Poetry itself if they are missing.
+
 **Docker:** `bash scripts/docker-setup.sh` ([details](docs/docker.md))
 
-Open `http://127.0.0.1:8000`, add your AI provider under **Administration → API keys** and start an adventure from the catalog. TaleWeaver itself costs nothing: with a cloud API key you pay the provider only for what you use, with a local **Ollama** or another OpenAI-compatible server you pay nobody; the [model guide](docs/model-selection.md) helps you choose. Your games and keys stay on your machine, and only the AI services you configure receive the text they need.
+Open `http://localhost:5173` (Docker: `https://localhost:5173`, where the browser warns about the self-signed certificate), create the administrator account, add your AI provider under **Administration → API keys** and start an adventure from the catalog. TaleWeaver itself costs nothing: with a cloud API key you pay the provider only for what you use, with a local **Ollama** or another OpenAI-compatible server you pay nobody; the [model guide](docs/model-selection.md) helps you choose. Your games and keys stay on your machine, and only the AI services you configure receive the text they need.
 
 ## 👀 See it in action
 
