@@ -202,8 +202,8 @@ FIX_PATCH_FIELD_RULES = """- Allowed `target_type` values: scene, object, npc, e
       attack, or switching on; optional `on_depleted_script` / `on_depleted_text`
     - object `stack` (dict `{quantity, max, places: [{at, quantity, hidden}]}`): one item with a
       quantity (coins, arrows, potions), spread over scenes, containers and NPCs by ID; optional
-      `on_stack_added_script` / `_text`, `on_stack_removed_script` / `_text`,
-      `on_stack_empty_script` / `_text`. Not for weapons, wearables, containers, switches, recipes
+      `on_stack_added_script` / `on_stack_added_text`, `on_stack_removed_script` /
+      `on_stack_removed_text`, `on_stack_empty_script` / `on_stack_empty_text`. Not for weapons, wearables, containers, switches, recipes
     - object (READABLE only): text_log_content, text_log_format, on_read_script, on_read_text
     - object (WEAPON/WEARABLE only): on_equip_script, on_equip_text, on_unequip_script,
       on_unequip_text
