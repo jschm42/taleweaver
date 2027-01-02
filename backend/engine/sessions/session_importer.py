@@ -17,6 +17,8 @@ from backend.engine.rules.exit_access import normalize_access
 from backend.engine.rules.item_logic import normalize_equipment_keys
 from backend.engine.rules.scene_image_variants import normalize_variants
 from backend.engine.rules.travel_time import normalize_travel_label, normalize_travel_minutes
+from backend.engine.world.dynamic_scene_schemas import normalize_dynamic_zone
+from backend.engine.world.exit_fields import exit_scripts_from_dict
 from backend.engine.world.scene_fields import scene_content_from_dict
 from backend.models.adventure_template import AdventureTemplate
 from backend.models.avatar import Avatar
@@ -133,6 +135,8 @@ def _add_world_scenes_and_exits(
             code_to_unlock=ex.get("code_to_unlock"),
             item_to_unlock=ex.get("item_to_unlock"),
             rule_to_unlock=ex.get("rule_to_unlock"),
+            dynamic_zone=normalize_dynamic_zone(ex.get("dynamic_zone")),
+            **exit_scripts_from_dict(ex),
         )
         db.add(world_ex)
 

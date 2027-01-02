@@ -20,7 +20,7 @@ from backend.engine.checks.authored import (
 )
 from backend.engine.checks.state import solved_checks
 from backend.engine.sessions.adventure_logic import AdventureLogic
-from backend.engine.sessions.session_cloning import _EXIT_FIELDS
+from backend.engine.world.exit_fields import EXIT_CONTENT_FIELDS
 from backend.engine.world.scene_fields import scene_content, scene_content_from_dict
 from backend.engine.world.world_check_schema import AuthoredCheckSchema
 from backend.engine.world.world_manifest_applier import apply_manifest
@@ -87,7 +87,7 @@ def test_copies_and_patches_keep_the_checks():
     scene = WorldScene(id="CRYPT", label="Crypt", description="", checks=checks)
     assert scene_content(scene)["checks"] == checks
     assert scene_content_from_dict({"id": "CRYPT", "checks": [PASSAGE]})["checks"] == checks
-    assert "checks" in _EXIT_FIELDS
+    assert "checks" in EXIT_CONTENT_FIELDS
     npc = WorldEntity(id="BROM", entity_type="NPC", metadata_json={"attitude": 1})
     _patch_npc_fields(npc, {"checks": [PASSAGE], "red_lines": ["Betrays the king"]})
     assert npc.metadata_json == {"attitude": 1, "checks": checks, "red_lines": ["Betrays the king"]}

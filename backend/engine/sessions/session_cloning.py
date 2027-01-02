@@ -11,6 +11,7 @@ from backend.engine.sessions.session_assets import (
     copy_data_asset_to_session,
     copy_scene_variants_to_session,
 )
+from backend.engine.world.exit_fields import exit_content
 from backend.engine.world.scene_fields import scene_content
 from backend.models.avatar import Avatar
 from backend.models.world_entity import WorldEntity, WorldExit, WorldScene
@@ -33,24 +34,6 @@ _AVATAR_FIELDS = (
     "wisdom",
     "charisma",
     "armor_class",
-)
-_EXIT_FIELDS = (
-    "from_scene_id",
-    "to_scene_id",
-    "label",
-    "exit_type",
-    "is_locked",
-    "is_revealed",
-    "companions_allowed",
-    "travel_minutes",
-    "travel_label",
-    "access",
-    "checks",
-    "lock_description",
-    "code_to_unlock",
-    "item_to_unlock",
-    "rule_to_unlock",
-    "dynamic_zone",
 )
 _ENTITY_FIELDS = (
     "id",
@@ -122,7 +105,7 @@ def clone_exit(exit_row: WorldExit, session_id: str) -> WorldExit:
     return WorldExit(
         session_id=session_id,
         template_id=None,
-        **{field: getattr(exit_row, field) for field in _EXIT_FIELDS},
+        **exit_content(exit_row),
     )
 
 
