@@ -1,14 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { minuteAt, phaseStarts, skyAt, skyJourney } from '../src/components/game/rest/restSky.ts'
+import { lightAt, minuteAt, phaseStarts, skyJourney, sunAngle, trailAt } from '../src/components/game/rest/restSky.ts'
 
 const scene = (changes) => ({
   ticks: 480, duration: '8 h', start_minute: 1320, phase_starts: null, interrupted: false, item_name: null, ...changes,
 })
-const colors = Object.fromEntries(
-  ['dawn', 'day', 'dusk', 'night'].map((phase, i) => [phase, [[i * 10, 0, 0], [0, i * 10, 0]]]),
-)
-const at = (minute) => skyAt(minute, phaseStarts(null), colors)
+const colors = { dawn: '#100000', day: '#200000', dusk: '#300000', night: '#400000' }
+const at = (minute) => lightAt(minute, phaseStarts(null), colors)
 
 test('the clock runs from the start of the rest to its end', () => {
   const journey = skyJourney(scene())
@@ -35,16 +33,20 @@ test('without a time of day an evening turns into a morning', () => {
   assert.equal(minuteAt(ahead, 0), minuteAt(back, 1))
 })
 
-test('sun and moon take turns', () => {
-  assert.equal(at(12 * 60).night, 0)
-  assert.equal(at(12 * 60).moon, null)
-  assert.ok(at(12 * 60).sun > 0.4)
-  assert.equal(at(60).night, 1)
-  assert.equal(at(60).sun, null)
-  assert.ok(at(60).moon > 0.5)
-  for (let minute = 0; minute < 1440; minute += 7) {
-    const sky = at(minute)
-    assert.ok(sky.sun !== null || sky.moon !== null, `empty sky at ${minute}`)
-    assert.ok(sky.night >= 0 && sky.night <= 1 && sky.top.every(Number.isFinite))
-  }
+test('the sun stands at the top of the dial at noon and the moon at midnight', () => {
+  assert.equal(sunAngle(12 * 60), 0)
+  assert.equal(sunAngle(0), 180)
+  assert.equal(sunAngle(18 * 60), 90)
+})
+
+test('the trail follows the moon at night, runs backwards and never laps itself', () => {
+  assert.deepEqual(trailAt(skyJourney(scene()), 1), { from: 330, length: 120 })
+  assert.deepEqual(trailAt(skyJourney(scene({ ticks: -120, start_minute: 720 })), 1), { from: -30, length: 30 })
+  assert.equal(trailAt(skyJourney(scene({ ticks: 5 * 1440 })), 1).length, 360)
+})
+
+test('the light follows the parts of the day', () => {
+  assert.equal(at(12 * 60), 'rgb(32, 0, 0)')
+  assert.equal(at(60), 'rgb(64, 0, 0)')
+  for (let minute = 0; minute < 1440; minute += 7) assert.match(at(minute), /^rgb\(\d+, 0, 0\)$/)
 })

@@ -8,8 +8,8 @@ import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import type { RestScene } from '@/components/game/rest/restSky'
 
 /** The hours pass for so long, then the last picture stays for a moment. */
-export const REST_SWEEP_MS = 4600
-const REST_HOLD_MS = 1300
+export const REST_SWEEP_MS = 6500
+const REST_HOLD_MS = 1500
 /** Without motion there is only one picture to look at. */
 const REST_STILL_MS = 2600
 
