@@ -19,6 +19,7 @@ import {
   visibleServerMessages,
 } from '@/composables/historyWindow'
 import type { ChatMessage, CharacterSheet, CombatState, AudioSnapshot, PendingDialog, SequenceDetail, Cutscene } from '@/types'
+import type { RestScene } from '@/components/game/rest/restSky'
 import { dialogLineMessage } from '@/utils/dialogLine'
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error' | 'game_over' | 'loading' | 'completed'
@@ -115,6 +116,8 @@ export interface UseGameSocket {
   dynamicInterlude: Ref<DynamicInterlude | null>
   /** Set when a turn ended in another scene without a travel event (script teleport, GM move). */
   sceneArrival: Ref<{ sceneId: string; at: number } | null>
+  /** Time the last rest let pass (full-screen animation, useRestCurtain). */
+  restScene: Ref<RestScene | null>
   generatorProposal: Ref<any | null>
   showGeneratorModal: Ref<boolean>
   turnError: Ref<TurnErrorState | null>
@@ -198,6 +201,7 @@ export function useGameSocket(): UseGameSocket {
   const isSceneTransitioning = ref(false)
   const dynamicInterlude = ref<DynamicInterlude | null>(null)
   const sceneArrival = ref<{ sceneId: string; at: number } | null>(null)
+  const restScene = ref<RestScene | null>(null)
   let checkpointPulseTimer: number | null = null
   const generatorProposal = ref<any | null>(null)
   const showGeneratorModal = ref(false)
@@ -539,6 +543,7 @@ export function useGameSocket(): UseGameSocket {
     pendingDialog.value = null
     dialogChoiceBusy.value = false
     cutscene.value = null
+    restScene.value = null
     audio.value = null
     promptSuggestions.value = []
     worldMemories.value = []
@@ -810,6 +815,8 @@ export function useGameSocket(): UseGameSocket {
             window.setTimeout(() => {
               showGeneratorModal.value = true
             }, 600)
+          } else if (event === 'rest') {
+            restScene.value = data
           } else if (event === 'checkpoint') {
             triggerCheckpointPulse()
           }
@@ -1074,6 +1081,8 @@ export function useGameSocket(): UseGameSocket {
             addNotification(detail, 'error')
             status.value = 'connected'
             statusText.value = ''
+          } else if (event === 'rest') {
+            restScene.value = data
           } else if (event === 'checkpoint') {
             triggerCheckpointPulse()
           }
@@ -1237,6 +1246,7 @@ export function useGameSocket(): UseGameSocket {
     isSceneTransitioning,
     dynamicInterlude,
     sceneArrival,
+    restScene,
     generatorProposal,
     showGeneratorModal,
     turnError,

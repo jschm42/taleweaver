@@ -35,10 +35,12 @@ import TalentMenu from '@/components/game/TalentMenu.vue'
 import SceneTransitionOverlay from './immersive/SceneTransitionOverlay.vue'
 import PlayAgentPanel from './immersive/PlayAgentPanel.vue'
 import PlayAgentMiniDock from './immersive/PlayAgentMiniDock.vue'
+import PlayAgentTab from './immersive/PlayAgentTab.vue'
 import { usePlayAgent } from '@/composables/usePlayAgent'
 import { useNotifications } from '@/composables/useNotifications'
 import SceneSidebar from './immersive/SceneSidebar.vue'
 import { useMediaQuery } from '@/composables/useMediaQuery'
+import { useCompactDock } from '@/composables/useViewport'
 import { useSceneSidebar } from '@/skins/useSceneSidebar'
 import type { SettingsTabId } from './settings/types'
 import type { SheetTabId } from './sheet/types'
@@ -217,9 +219,10 @@ const {
   sheet: toRef(props, 'sheet'),
 })
 
-// --- Play-Agent: floating controls (minimizable) and the Auto-Play card ---
+// --- Play-Agent: floating controls (minimizable; a tab on phones) and the Auto-Play card ---
 const {
   isMinimized: playAgentMinimized,
+  setMinimized: setPlayAgentMinimized,
   start: startPlayAgent,
   sendInstruction: sendAgentInstruction,
 } = usePlayAgent()
@@ -267,6 +270,9 @@ const { activeSkin, skinStyle } = useSheetSkin(() => props.sheet)
 // Wide screens show passages, discoveries and switches in a right-hand column (unless turned off in
 // the settings); narrower ones keep them in the tab bar.
 const isWideScreen = useMediaQuery('(min-width: 1024px)')
+// Phones have no room for a floating Play-Agent panel: its controls are a tab there.
+const isPhone = useCompactDock()
+const agentTabbed = computed(() => isPhone.value && Boolean(props.sheet?.agent_active))
 const { sceneSidebarEnabled } = useSceneSidebar()
 const sidebarDocked = computed(() => isWideScreen.value && sceneSidebarEnabled.value)
 const {
@@ -279,26 +285,42 @@ const {
   unseenItems,
   systemSeenAtOpen,
   showStory,
+  showTurnInStory,
 } = useStoryTabs({
   sceneExits: () => (Array.isArray(props.sceneExits) ? props.sceneExits : []),
   items: () => (Array.isArray(props.items) ? props.items : []),
   systemMessages: computed(() => gameTurns.value.flatMap((turn) => turn.systemMessages)),
   docked: () => sidebarDocked.value,
+  agentTabbed: () => agentTabbed.value,
 })
+
+const agentTabOpen = computed({
+  get: () => activeStoryTab.value === 'agent',
+  set: (open: boolean) => {
+    activeStoryTab.value = open ? 'agent' : 'story'
+  },
+})
+
+/** Auto-Play card: starts the agent, or shows its controls while it already plays. */
+function openPlayAgent(): void {
+  if (agentTabbed.value) {
+    agentTabOpen.value = true
+    return
+  }
+  void startPlayAgent()
+}
 
 // Any action that starts a turn (item click, context menu, take) shows its outcome in the story.
 // A turn in flight is status 'connecting' ('loading' is only the initial session load).
 watch(() => props.status, (status, previous) => {
   if (status !== 'connecting' || previous === 'connecting') return
-  showStory()
-  storyFeedRef.value?.showLatest()
+  if (showTurnInStory()) storyFeedRef.value?.showLatest()
 })
 
 // Choice dialogs and unlock prompts are answered inline at the end of the latest scene.
 watch(() => props.hasInlinePrompt, (pending) => {
   if (!pending) return
-  showStory()
-  storyFeedRef.value?.showLatest()
+  if (showTurnInStory()) storyFeedRef.value?.showLatest()
 })
 
 function handleTraverseExit(exit: any) {
@@ -441,23 +463,28 @@ defineExpose({
       <main class="flex-1 flex flex-col justify-between min-h-0 relative overflow-hidden">
         <!-- Award earned during play: glowing card at the top of the story area for a few seconds -->
         <AwardUnlockedOverlay :messages="props.messages" :awards="props.awards" />
-        <ImmersiveStoryTabs
-          v-model="activeStoryTab"
-          :exit-count="sceneExits.length"
-          :has-locked-exits="hasLockedExits"
-          :item-count="sceneItems.length"
-          :unseen-items="unseenItems"
-          :system-count="systemLog.length"
-          :unseen-system="unseenSystem"
-          :scene-switches="props.sceneSwitches || []"
-          :is-evaluating="isEvaluating"
-          :docked="sidebarDocked"
-          @switch-flip="(sw) => emit('switchFlip', sw)"
-          @switch-contextmenu="(sw, event) => emit('itemContextmenu', sw, event)"
-        />
+        <div class="flex items-start gap-1.5 shrink-0">
+          <ImmersiveStoryTabs
+            class="flex-1 min-w-0"
+            v-model="activeStoryTab"
+            :exit-count="sceneExits.length"
+            :has-locked-exits="hasLockedExits"
+            :item-count="sceneItems.length"
+            :unseen-items="unseenItems"
+            :system-count="systemLog.length"
+            :unseen-system="unseenSystem"
+            :scene-switches="props.sceneSwitches || []"
+            :is-evaluating="isEvaluating"
+            :docked="sidebarDocked"
+            @switch-flip="(sw) => emit('switchFlip', sw)"
+            @switch-contextmenu="(sw, event) => emit('itemContextmenu', sw, event)"
+          />
+          <PlayAgentTab v-if="agentTabbed" v-model:open="agentTabOpen" class="ml-auto" />
+        </div>
 
+        <PlayAgentPanel v-if="activeStoryTab === 'agent'" tabbed @minimize="showStory" />
         <StoryTabPanel
-          v-if="activeStoryTab !== 'story'"
+          v-else-if="activeStoryTab !== 'story'"
           :tab="activeStoryTab"
           :scene-exits="sceneExits"
           :items="sceneItems"
@@ -533,7 +560,7 @@ defineExpose({
       />
 
       <!-- 3D. PLAY-AGENT CONTROLS: float over the stage so the story keeps its full width -->
-      <template v-if="props.sheet?.agent_active">
+      <template v-if="props.sheet?.agent_active && !agentTabbed">
         <PlayAgentMiniDock
           v-if="playAgentMinimized"
           class="absolute bottom-2 right-2 sm:bottom-3 sm:right-3 z-30 max-h-[calc(100%_-_1rem)] overflow-y-auto tw-agent-scroll"
@@ -541,6 +568,7 @@ defineExpose({
         <PlayAgentPanel
           v-else
           class="absolute top-2 right-2 sm:top-3 sm:right-3 z-30 max-h-[calc(100%_-_1rem)] sm:max-h-[calc(100%_-_1.5rem)]"
+          @minimize="setPlayAgentMinimized(true)"
         />
       </template>
     </div>
@@ -554,10 +582,11 @@ defineExpose({
       </div>
 
       <!-- Action buttons slide in while the pointer is between the footer's top edge and the chat
-           input, or with their key (always shown on touch). -->
+           input, or with their key. Touch devices show and hide them with a handle. -->
       <ActionBarReveal
         ref="actionRevealRef"
         :blocked="props.shortcutsBlocked"
+        :has-news="props.questGlow || props.mapGlow || props.inventoryGlow"
         @select-slot="(index) => actionBarRef?.activateSlot(index)"
         @hidden="actionBarRef?.closePopups()"
       >
@@ -588,7 +617,7 @@ defineExpose({
           @open-rest="emit('openRest')"
           @open-memories="emit('openMemories')"
           @open-debug="emit('openDebug')"
-          @open-play-agent="startPlayAgent"
+          @open-play-agent="openPlayAgent"
           @used="actionRevealRef?.release()"
           @select-suggestion="handleSuggestionSelect"
           @shuffle-suggestions="handleSuggestionShuffle"
@@ -680,11 +709,14 @@ defineExpose({
 
   .tw-footer > .tw-action-reveal {
     flex: none;
+  }
+
+  .tw-footer > .tw-action-reveal :deep(.reveal-body) {
     grid-template-rows: 1fr;
     opacity: 1;
   }
 
-  .tw-footer > .tw-action-reveal > * {
+  .tw-footer > .tw-action-reveal :deep(.reveal-body > *) {
     overflow: visible;
   }
 

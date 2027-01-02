@@ -1,1 +1,1 @@
-export type StoryTabId = 'story' | 'passages' | 'discoveries' | 'system'
+export type StoryTabId = 'story' | 'passages' | 'discoveries' | 'system' | 'agent'

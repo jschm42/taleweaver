@@ -5,16 +5,16 @@
  * Keeps the story in view while the agent plays: status light and line, the hero's latest
  * thought, an instruction field, play style and dialogue level, and the essential controls (Pause/Resume or Next
  * Step, Auto/Step, expand, stop). Choosing the Custom play style without a description opens
- * the full panel.
+ * the full panel. Phones show PlayAgentTab instead.
  */
-import { computed } from 'vue'
-import { Maximize2, Pause, Play, StepForward, X } from 'lucide-vue-next'
+import { Maximize2, X } from 'lucide-vue-next'
 import {
   PLAY_AGENT_DIALOGUE_LEVELS,
   PLAY_AGENT_PERSONALITIES,
   usePlayAgent,
   usePlayAgentStatusLabel,
 } from '@/composables/usePlayAgent'
+import { usePlayAgentPrimary } from '@/composables/usePlayAgentPrimary'
 import PlayAgentInstruction from './PlayAgentInstruction.vue'
 
 const {
@@ -25,34 +25,15 @@ const {
   agentPaused,
   isStepMode,
   isBusy,
-  canRunStep,
   lastEntry,
   setMinimized,
   setStepMode,
-  nextStep,
-  togglePause,
   stop,
 } = usePlayAgent()
 
 const statusLabel = usePlayAgentStatusLabel()
 
-const primaryLabel = computed(() => {
-  if (isStepMode.value) return 'Next step'
-  return agentPaused.value ? 'Resume' : 'Pause'
-})
-
-const primaryIcon = computed(() => {
-  if (isStepMode.value) return StepForward
-  return agentPaused.value ? Play : Pause
-})
-
-function handlePrimary(): void {
-  if (isStepMode.value) {
-    void nextStep()
-    return
-  }
-  togglePause()
-}
+const { primaryLabel, primaryIcon, primaryDisabled, runPrimary } = usePlayAgentPrimary()
 </script>
 
 <template>
@@ -107,9 +88,9 @@ function handlePrimary(): void {
     <div class="flex items-center gap-1.5">
       <button
         class="tw-dialog-button flex-1 !px-2 !py-1.5"
-        :disabled="isStepMode && !canRunStep"
+        :disabled="primaryDisabled"
         :title="primaryLabel"
-        @click="handlePrimary"
+        @click="runPrimary"
       >
         <component :is="primaryIcon" class="w-3.5 h-3.5" />
         {{ primaryLabel }}

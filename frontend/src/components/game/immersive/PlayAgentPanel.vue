@@ -5,7 +5,8 @@
  * Shown while the agent plays for the player. Lets the player switch between Auto and Step
  * mode, trigger the next step, pause/resume, set the pause between steps, change the
  * personality and dialogue level, give it an instruction for what to do next, and stop it.
- * The minimize button shrinks it to PlayAgentMiniDock.
+ * The minimize button shrinks it to PlayAgentMiniDock. On phones (`tabbed`) it fills the story
+ * area as the content of PlayAgentTab, and minimizing leads back to the story.
  * Walkthrough guidance is only selectable once the current chapter's walkthrough is unlocked
  * with XP (always in debug mode); Monkey mode only appears in debug mode.
  */
@@ -20,6 +21,15 @@ import {
 } from '@/composables/usePlayAgent'
 import PlayAgentInstruction from './PlayAgentInstruction.vue'
 
+const props = defineProps<{
+  /** Shown inside the story area (phones) instead of floating over it. */
+  tabbed?: boolean
+}>()
+
+const emit = defineEmits<{
+  minimize: []
+}>()
+
 const {
   sheet,
   agentPaused,
@@ -33,7 +43,6 @@ const {
   canRunStep,
   walkthroughUnlocked,
   debugTools,
-  setMinimized,
   setStepMode,
   setPersonality,
   setWalkthroughAllowed,
@@ -136,7 +145,8 @@ async function applyCustomPersonality(): Promise<void> {
 
 <template>
   <aside
-    class="tw-agent-panel flex flex-col w-72 max-w-[calc(100vw-2rem)] min-h-0 overflow-hidden"
+    class="tw-agent-panel flex flex-col min-h-0 overflow-hidden"
+    :class="props.tabbed ? 'tw-agent-panel--tabbed flex-1' : 'w-72 max-w-[calc(100vw-2rem)]'"
     aria-label="Play-Agent controls"
   >
     <!-- Header -->
@@ -151,9 +161,9 @@ async function applyCustomPersonality(): Promise<void> {
       <div class="flex items-center gap-1.5 shrink-0">
         <button
           class="tw-dialog-icon-button w-7 h-7"
-          title="Minimize: keep the agent playing with a small control dock"
+          :title="props.tabbed ? 'Back to the story: the agent keeps playing' : 'Minimize: keep the agent playing with a small control dock'"
           aria-label="Minimize Play-Agent panel"
-          @click="setMinimized(true)"
+          @click="emit('minimize')"
         >
           <Minus class="w-3.5 h-3.5" />
         </button>

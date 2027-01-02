@@ -51,6 +51,25 @@ story feed (`useRestPanel.ts`, numbers in `utils/restTime.ts`). Presets are 1, 4
 morning and until nightfall; a slider covers 30 minutes to 24 hours. The dialog is client state:
 closing it costs nothing, and nothing is stored in the session.
 
+### Full-screen animation
+
+Once the time has passed and before the narration, the turn stream sends the event `rest`
+(`engine/turn/rest_scene.py`): `ticks` that really passed (negative: back), `duration` as text,
+`start_minute` and `phase_starts` (both `null` without a time of day), `interrupted` and `item_name`.
+Every rest sends it: `/rest <duration>`, rest items, and the Play-Agent's rests. Bare `/rest` sends
+`ticks: 0` before the Game Master judges it. A refused rest and `/rest` in a fight send nothing.
+
+`RestOverlay.vue` then covers the whole screen for about six seconds: sun and moon cross the sky
+above a landscape of the active skin while the clock runs to the new time, backwards when time
+turns back. A click, a tap, Space, Enter or Escape skips it. Speech, cut-scenes and the ending wait
+until it is gone (`useRestCurtain.ts`); the story is written behind it. More than a day turns the
+sky once plus the remainder. Without a time of day the sky is only a picture: an evening turns into
+a morning. With reduced motion, one still picture of the new time is shown.
+
+Everything is drawn on a canvas in `components/game/rest/`: `restSky.ts` (time, sun, moon, colors),
+`restThemes.ts` (one world per skin), `restFantasy.ts` and `restCities.ts` (the painters). A new skin
+needs an entry in `REST_THEMES`.
+
 ## Resting rules of an adventure
 
 `time_config["resting"]` (the session copies it like the other clock settings; helpers in

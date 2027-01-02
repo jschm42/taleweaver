@@ -26,6 +26,7 @@ from backend.engine.rules.game_clock import (
     MAX_TIME,
     get_elapsed_ticks,
     read_clock,
+    session_moment,
     session_time_config,
     session_time_system,
     set_elapsed_ticks,
@@ -53,6 +54,7 @@ from backend.engine.turn.rest_effects import (
     run_on_rest_scripts,
     run_recovery_triggers,
 )
+from backend.engine.turn.rest_scene import rest_event
 from backend.engine.turn.turn_pass_flow import sse_role_message
 
 logger = logging.getLogger(__name__)
@@ -279,6 +281,7 @@ async def rest_for(
     """Lets ``ticks`` pass in the current scene (negative: turns them back), then narrates."""
     rest = _Rest(wanted=abs(ticks), source=source, is_rewind=ticks < 0)
     scene_id = manager.state.current_scene_id
+    started = session_moment(manager.state, manager.adventure)
     status = {"content": "Time turns back..." if rest.is_rewind else "Time passes..."}
     yield f"event: status\ndata: {json.dumps(status)}\n\n"
     manager.clock_tick_pending = False
@@ -288,6 +291,7 @@ async def rest_for(
     while not rest.is_rewind and rest.passed < rest.wanted and not rest.interrupted:
         for message in await _pass_part(manager, rest):
             yield sse_role_message(message)
+    yield rest_event(manager, rest, started, _duration(manager, rest.passed))
     forget_routine_scene(manager.state)
     forget_pool_scene(manager.state)
     async for chunk in _finish(manager, rest):
