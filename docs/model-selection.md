@@ -20,6 +20,26 @@ candidate with your own adventures (see [How to compare models](#how-to-compare-
 Do not use the cheapest model for Pass 1. A weak Pass 1 makes the game feel broken, a weak
 Pass 2 mostly makes it read worse.
 
+## Suggested model sets (OpenRouter)
+
+The quickest start: **Connect with OpenRouter** in the setup assistant or at the top of
+**Administration → API keys**. You sign in at OpenRouter and approve TaleWeaver; the server receives
+a key of its own, which you can limit or revoke at OpenRouter. OpenRouter only returns to `https`
+addresses and to `localhost`. On any other address (for example a server in the home network)
+TaleWeaver asks for the code that OpenRouter shows instead.
+
+Then choose a set (**Suggest models** on the API keys and Intelligence pages):
+
+| Set | Rules, Play-Agent, memory | Storytelling | World-Builder | Images (scenes / items) |
+| --- | --- | --- | --- | --- |
+| Low cost | DeepSeek V4.1 Flash | DeepSeek V4.1 Flash | DeepSeek V4.1 Flash | FLUX 3 Klein / FLUX 3 Klein |
+| Balanced (recommended) | Claude Haiku 5.5 | Claude Sonnet 5.6 | Claude Sonnet 5.6 | FLUX 3.1 / FLUX 3 Klein |
+| Best quality | Claude Haiku 5.5 | Claude Opus 5.6 | Claude Opus 5.6 | Nano Banana 3 / FLUX 3.1 |
+
+The sets and their replacements for models that OpenRouter no longer offers are in
+`backend/services/openrouter/model_sets.py`. The price shown is an estimate for 100 turns from
+OpenRouter's current prices, without prompt caching and images.
+
 ## Supported providers and models
 
 TaleWeaver leverages [LiteLLM](https://github.com/BerriAI/litellm) and direct provider adapters to support both cloud and self-hosted inference:

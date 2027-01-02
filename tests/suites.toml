@@ -504,6 +504,7 @@ tests = [
 ]
 sources = [
     "backend/services/model_discovery/*",
+    "backend/services/openrouter/*",
     "backend/core/llm_*.py",
     "backend/core/model*.py",
     "backend/core/openrouter_*.py",
@@ -522,6 +523,7 @@ sources = [
     "backend/engine/media/catalog_tile_image.py",
     "backend/api/routes/setup_wizard_api.py",
     "backend/api/routes/model_discovery_api.py",
+    "backend/api/routes/openrouter_api.py",
     "backend/api/routes/settings_normalization.py",
     "backend/api/routes/narrator_voices_api.py",
     "backend/api/routes/avatars.py",

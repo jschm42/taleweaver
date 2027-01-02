@@ -7,13 +7,13 @@ import { missingSetupAreas, openSetupWizard, showSetupWizardButton } from '@/sto
   <button
     v-if="showSetupWizardButton"
     type="button"
-    class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20 hover:text-amber-300 transition-all"
+    class="flex items-center gap-2 rounded-md border border-wb-warn/30 bg-wb-warn-soft px-3 py-1.5 font-wb text-wb-warn-text transition-colors hover:border-wb-warn/60"
     title="Open the setup assistant"
     @click="openSetupWizard"
   >
-    <Wand2 class="w-4 h-4" />
-    <span class="hidden sm:inline text-[10px] font-black uppercase tracking-[0.2em]">Finish setup</span>
-    <span class="min-w-5 h-5 px-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black flex items-center justify-center">
+    <Wand2 class="h-4 w-4" aria-hidden="true" />
+    <span class="hidden sm:inline wb-label !text-current">Finish setup</span>
+    <span class="flex h-5 min-w-5 items-center justify-center rounded-full bg-wb-warn px-1 wb-label !text-wb-canvas">
       {{ missingSetupAreas.length }}
     </span>
   </button>

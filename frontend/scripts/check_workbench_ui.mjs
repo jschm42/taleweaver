@@ -34,6 +34,10 @@ export const MIGRATED = [
   'src/views/DeckLibraryView.vue',
   'src/views/ArenaLibraryView.vue',
   'src/components/cards',
+  // Setup assistant and the OpenRouter sign-in
+  'src/components/setup-wizard',
+  'src/components/openrouter',
+  'src/views/OpenRouterCallbackView.vue',
   // Creation (phase 5)
   'src/views/CreateAdventureView.vue',
   'src/components/create-adventure',

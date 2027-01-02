@@ -6,16 +6,24 @@ import WizardTestResult from './WizardTestResult.vue'
 import ElevenLabsVoiceField from '@/components/common/ElevenLabsVoiceField.vue'
 import OpenAICompatibleTtsFields from '@/components/common/OpenAICompatibleTtsFields.vue'
 import BrowserVoiceFields from '@/components/common/BrowserVoiceFields.vue'
-import { TTS_MODELS, needsKey, wizardStyles } from './wizardPresets'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiField from '@/components/ui/UiField.vue'
+import UiSelect from '@/components/ui/UiSelect.vue'
+import UiToggle from '@/components/ui/UiToggle.vue'
+import { CONTROL_INPUT_CLASS } from '@/components/ui/fieldContext'
+import WizardPage from './WizardPage.vue'
+import { TTS_MODELS, needsKey, type SetupMode } from './wizardPresets'
+
+const props = defineProps<{ mode: SetupMode }>()
 
 const ttsForm = settingsService.ttsForm
 const configuredKeys = computed(() => settingsService.configuredKeys.value)
 
 const PROVIDERS = [
-  { id: 'google', name: 'Google Gemini TTS' },
-  { id: 'elevenlabs', name: 'ElevenLabs' },
-  { id: 'custom_openai', name: 'OpenAI-Compatible (local or hosted)' },
-  { id: 'browser', name: 'Browser Voice (free, local, for testing)' },
+  { value: 'google', label: 'Google Gemini TTS' },
+  { value: 'elevenlabs', label: 'ElevenLabs' },
+  { value: 'custom_openai', label: 'OpenAI-Compatible (local or hosted)' },
+  { value: 'browser', label: 'Browser Voice (free, local, for testing)' },
 ]
 
 const enabled = ref(ttsForm.value.enabled)
@@ -34,8 +42,16 @@ const isBrowser = computed((): boolean => provider.value === 'browser')
 const errorMessage = ref('')
 
 const models = computed(() => TTS_MODELS[provider.value] ?? [])
-const voices = computed(() => ttsForm.value.voice_catalog)
+const modelOptions = computed(() => models.value.map((entry) => ({ value: entry.id, label: entry.name })))
+const voiceOptions = computed(() => ttsForm.value.voice_catalog.map((entry) => ({
+  value: entry.name,
+  label: entry.description ? `${entry.name}: ${entry.description}` : entry.name,
+})))
 const providerNeedsKey = computed((): boolean => needsKey(provider.value, configuredKeys.value))
+// The short way with OpenRouter has no page for API keys, and OpenRouter has no voices here.
+const missingKeyHint = computed((): string => props.mode === 'openrouter'
+  ? 'This provider needs its own API key. Choose the browser voice, or add the key later in the admin settings.'
+  : 'No API key for this provider yet. Go back to the API keys page to add it.')
 
 watch(provider, () => {
   if (isBrowser.value) return
@@ -89,62 +105,39 @@ defineExpose({ save })
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div>
-      <h3 class="text-lg font-black text-white mb-2">Voice narration</h3>
-      <p :class="wizardStyles.hint">
-        Optional: let the Game Master read the story aloud, with a cloud provider or any OpenAI-compatible speech server (for example a local Kokoro server).
-      </p>
-    </div>
+  <WizardPage title="Voice narration" :error="errorMessage">
+    <template #intro>
+      Optional: let the Game Master read the story aloud, with a cloud provider or any OpenAI-compatible speech server (for example a local Kokoro server).
+    </template>
 
-    <label class="flex items-center gap-3 cursor-pointer select-none">
-      <input v-model="enabled" type="checkbox" class="w-4 h-4 accent-emerald-400" />
-      <span class="text-sm font-bold text-white">Enable voice narration</span>
-    </label>
+    <UiToggle v-model="enabled" label="Read the story aloud" />
 
     <template v-if="enabled">
-      <div class="grid sm:grid-cols-2 gap-4">
-        <div>
-          <label :class="wizardStyles.label" for="wizard-tts-provider">Provider</label>
-          <select id="wizard-tts-provider" v-model="provider" :class="wizardStyles.input">
-            <option v-for="entry in PROVIDERS" :key="entry.id" :value="entry.id" class="bg-slate-900">
-              {{ entry.name }}
-            </option>
-          </select>
-        </div>
-        <div v-if="!isCompatible && !isBrowser">
-          <label :class="wizardStyles.label" for="wizard-tts-model">Model</label>
-          <select id="wizard-tts-model" v-model="model" :class="wizardStyles.input">
-            <option v-for="entry in models" :key="entry.id" :value="entry.id" class="bg-slate-900">
-              {{ entry.name }}
-            </option>
-          </select>
-        </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <UiField id="wizard-tts-provider" label="Provider">
+          <UiSelect v-model="provider" :options="PROVIDERS" />
+        </UiField>
+        <UiField v-if="!isCompatible && !isBrowser" id="wizard-tts-model" label="Model">
+          <UiSelect v-model="model" :options="modelOptions" />
+        </UiField>
       </div>
 
-      <p v-if="providerNeedsKey" class="text-xs text-amber-400">
-        No API key for this provider yet. Go back to the API keys page to add it.
-      </p>
+      <p v-if="providerNeedsKey" class="wb-hint !text-wb-warn-text">{{ missingKeyHint }}</p>
 
       <div v-if="isBrowser" class="space-y-3">
-        <p class="text-xs text-slate-400">
+        <p class="wb-hint">
           Each player's browser reads the story with its own voices: free, no key, works offline. Quality depends on
           the browser (Edge has the best free voices). Good for testing; switch to a server provider later.
         </p>
         <BrowserVoiceFields
           v-model:narrator="browserVoice"
           v-model:characters="browserCharacterVoices"
-          :input-class="wizardStyles.input"
+          :input-class="CONTROL_INPUT_CLASS"
         />
       </div>
-      <div v-else-if="provider === 'google'">
-        <label :class="wizardStyles.label" for="wizard-tts-voice">Narrator voice</label>
-        <select id="wizard-tts-voice" v-model="voice" :class="wizardStyles.input">
-          <option v-for="entry in voices" :key="entry.name" :value="entry.name" class="bg-slate-900">
-            {{ entry.name }}{{ entry.description ? ` — ${entry.description}` : '' }}
-          </option>
-        </select>
-      </div>
+      <UiField v-else-if="provider === 'google'" id="wizard-tts-voice" label="Narrator voice">
+        <UiSelect v-model="voice" :options="voiceOptions" />
+      </UiField>
       <OpenAICompatibleTtsFields
         v-else-if="isCompatible"
         v-model:base-url="compatUrl"
@@ -153,22 +146,17 @@ defineExpose({ save })
         v-model:format="compatFormat"
         v-model:instructions="compatInstructions"
         id-prefix="wizard-tts-compat"
-        :input-class="wizardStyles.input"
+        :input-class="CONTROL_INPUT_CLASS"
         :show-advanced="false"
       />
-      <div v-else>
-        <label :class="wizardStyles.label" for="wizard-tts-eleven">Narrator voice</label>
-        <ElevenLabsVoiceField v-model="elevenLabsVoiceId" input-id="wizard-tts-eleven" :input-class="wizardStyles.input" />
-      </div>
+      <UiField v-else id="wizard-tts-eleven" label="Narrator voice">
+        <ElevenLabsVoiceField v-model="elevenLabsVoiceId" input-id="wizard-tts-eleven" :input-class="CONTROL_INPUT_CLASS" />
+      </UiField>
 
-      <div class="flex flex-wrap items-center gap-4">
-        <button type="button" :class="wizardStyles.secondaryButton" :disabled="providerNeedsKey" @click="saveAndTest">
-          Save &amp; play sample
-        </button>
+      <div class="flex flex-wrap items-center gap-3">
+        <UiButton class="max-sm:min-h-10" :disabled="providerNeedsKey" @click="saveAndTest">Save and play sample</UiButton>
         <WizardTestResult test-key="tts" />
       </div>
     </template>
-
-    <p v-if="errorMessage" :class="wizardStyles.error">{{ errorMessage }}</p>
-  </div>
+  </WizardPage>
 </template>
