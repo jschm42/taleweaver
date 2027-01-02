@@ -270,6 +270,7 @@ async def test_narrated_choice_does_not_get_shown_lines_as_facts(monkeypatch):
         # Arrange: the handler narrates 'You disarmed the trap.' itself
         monkeypatch.setattr(dialog_service, "GameMasterLLM", FakeLLM)
         manager = await _manager(db, narrate=True)
+        manager.avatar.character = "Sarcastic and wary"
 
         # Act
         await DialogChoiceResolver(manager).resolve(_dialog(manager)["id"], 0, None)
@@ -278,6 +279,7 @@ async def test_narrated_choice_does_not_get_shown_lines_as_facts(monkeypatch):
         assert "You disarmed the trap." in captured["payload"]["already_shown"]
         assert "You disarmed the trap." not in captured["payload"]["outcome_facts"]
         assert "never repeat" in captured["system"]
+        assert captured["payload"]["protagonist"] == {"character": "Sarcastic and wary"}
 
 
 def test_validator_flags_handler_missing_from_init_script():

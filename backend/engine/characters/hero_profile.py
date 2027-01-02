@@ -12,6 +12,7 @@ from backend.engine.characters.sheet import ATTRIBUTES
 from backend.engine.rules.item_logic import normalize_equipment_keys
 
 _PROFILE_FIELDS = ("role", "description", "goal", "character", "appearance")
+_PERSONA_FIELDS = ("character", "goal")
 
 
 def _talents(stats: dict[str, Any]) -> list[dict[str, str]]:
@@ -20,6 +21,14 @@ def _talents(stats: dict[str, Any]) -> list[dict[str, str]]:
     if isinstance(unlocked, list):
         talents = [t for t in talents if t["id"] in unlocked]
     return [{"id": str(t["id"]), "name": str(t.get("name") or t["id"])} for t in talents]
+
+
+def protagonist_persona(avatar: Any) -> dict[str, str]:
+    """The hero's personality and goal for a narration prompt, without empty texts."""
+    texts = {
+        key: " ".join(str(getattr(avatar, key, None) or "").split()) for key in _PERSONA_FIELDS
+    }
+    return {key: text for key, text in texts.items() if text}
 
 
 def script_avatar_data(avatar: Any) -> dict[str, Any]:

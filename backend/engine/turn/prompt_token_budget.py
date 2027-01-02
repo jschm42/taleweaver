@@ -389,7 +389,9 @@ def character_sheet_json(avatar: Any) -> str:
     """The sheet JSON exactly as ``MemoryManager.build_state_block`` writes it."""
     if avatar is None:
         return ""
-    return MemoryManager._compact_json(MemoryManager.build_character_sheet(avatar))
+    return MemoryManager._compact_json(
+        MemoryManager.build_character_sheet(avatar, include_persona=True)
+    )
 
 
 # --- Report assembly -------------------------------------------------------------------

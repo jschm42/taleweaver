@@ -4,6 +4,7 @@ from typing import Any, Optional
 
 from backend.core import prompts
 from backend.core.content_rules import content_rules_block
+from backend.engine.characters.hero_profile import protagonist_persona
 from backend.engine.interaction import location_context
 from backend.engine.interaction.switch_service import SwitchService
 from backend.engine.interaction.switch_states import has_switch_config, state_label
@@ -235,7 +236,9 @@ class MemoryManager:
         entity_states: Optional[dict[str, Any]] = None,
         include_switch_states: bool = False,
         include_item_resources: bool = True,
+        include_persona: bool = False,
     ) -> dict:
+        """The protagonist's sheet for a prompt; ``include_persona`` adds personality and goal."""
         projected_effects = [
             (
                 f"{effect_label_of(e, status_catalog)} (x{int(e.get('stacks', 1) or 1)})"
@@ -248,6 +251,7 @@ class MemoryManager:
             "name": avatar.name,
             "role": getattr(avatar, "role", None),
             "description": getattr(avatar, "description", None),
+            **(protagonist_persona(avatar) if include_persona else {}),
             "hp": avatar.hp,
             "stamina": avatar.stamina,
             "mana": avatar.mana,
@@ -319,6 +323,8 @@ class MemoryManager:
                     entity_states=entity_states,
                     include_switch_states=(location_detail_level == "concise"),
                     include_item_resources=include_item_resources,
+                    # Only the narration plays the hero; the mechanics pass has no use for it.
+                    include_persona=(location_detail_level == "full"),
                 )
             ),
         )

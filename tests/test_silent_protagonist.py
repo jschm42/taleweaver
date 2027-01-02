@@ -13,6 +13,7 @@ from backend.api.routes.adventures.session_state_settings import (
 from backend.core import prompts
 from backend.engine.rules.rule_engine import GameEvent
 from backend.engine.sessions.adventure_logic import AdventureLogic
+from backend.engine.sessions.memory_manager import MemoryManager
 from backend.engine.turn.silent_protagonist import (
     silent_protagonist_reminder,
     silent_protagonist_rule,
@@ -64,8 +65,9 @@ def test_rule_and_reminder_follow_the_switch():
     hero = SimpleNamespace(name=" Hero ")
 
     # Act / Assert
-    assert silent_protagonist_rule(silent) == prompts.GM_SILENT_PROTAGONIST_RULE
-    assert silent_protagonist_rule(talking) == prompts.GM_SPEAKING_PROTAGONIST_RULE
+    persona_rule = prompts.GM_PROTAGONIST_PERSONA_RULE
+    assert silent_protagonist_rule(silent) == prompts.GM_SILENT_PROTAGONIST_RULE + persona_rule
+    assert silent_protagonist_rule(talking) == prompts.GM_SPEAKING_PROTAGONIST_RULE + persona_rule
     assert silent_protagonist_reminder(silent, hero).startswith(SILENT_REMINDER)
     assert silent_protagonist_reminder(talking, hero).startswith(SPEAKING_REMINDER)
     assert "The protagonist stays silent" in silent_protagonist_reminder(silent, None)
@@ -122,6 +124,40 @@ async def test_narration_prompt_follows_silent_protagonist(setup_test_db, monkey
     # Off (the default), the hero gets its own voice: the narration rules only let PRESENT NPCs speak.
     assert (prompts.GM_SPEAKING_PROTAGONIST_RULE in text) is not silent
     assert (SPEAKING_REMINDER in text) is not silent
+
+
+@pytest.mark.parametrize("silent", [True, False])
+async def test_narration_prompt_carries_the_heros_personality(setup_test_db, monkeypatch, silent):
+    # Arrange
+    async with TestSessionLocal() as db:
+        user, _adv, _avatar, state = await _seed_game_context(db)
+        state.silent_protagonist = silent
+        avatar = await db.get(Avatar, "av-1")
+        avatar.character = "Sarcastic and wary"
+        avatar.goal = "Find the lost sister"
+        await db.commit()
+
+        # Act
+        text = await _narration_prompt_text(db, monkeypatch, user)
+
+    # Assert
+    assert "Sarcastic and wary" in text
+    assert "Find the lost sister" in text
+    assert prompts.GM_PROTAGONIST_PERSONA_RULE.strip() in text
+
+
+def test_only_the_narration_state_block_carries_the_personality():
+    # Arrange
+    hero = Avatar(name="Hero", character="Sarcastic  and wary", goal="", stats={}, inventory=[])
+
+    # Act
+    narration = MemoryManager.build_state_block(hero, location_detail_level="full")
+    mechanics = MemoryManager.build_state_block(hero, location_detail_level="concise")
+
+    # Assert
+    assert '"character":"Sarcastic and wary"' in narration
+    assert '"goal"' not in narration
+    assert "Sarcastic" not in mechanics
 
 
 async def test_session_update_stores_silent_protagonist(auth_client):

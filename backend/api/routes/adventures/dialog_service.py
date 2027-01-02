@@ -19,6 +19,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from backend.api.routes.adventures.dialog_tree_service import DialogTreeStep
 from backend.core.content_rules import adventure_content_rules
 from backend.core.llm_router import GameMasterLLM
+from backend.engine.characters.hero_profile import protagonist_persona
 from backend.engine.checks.core import CheckOutcome
 from backend.engine.checks.dialog_checks import DialogChecks
 from backend.engine.checks.gating import pay_narrow_price
@@ -53,6 +54,8 @@ _NARRATION_SYSTEM_PROMPT = (
     "facts were decided by the game engine and are binding: stay consistent with them and never "
     "invent additional state changes, items, damage or rewards. 'npcs_present' describes the "
     "current personality and goal of the NPCs in the scene: let them shape how those NPCs react. "
+    "'protagonist' describes the personality and goal of the player's character: let them color the "
+    "tone, gestures and reactions, but never add decisions the player did not make. "
     "'already_shown' holds the narration and dialogue lines the player has just read on screen: "
     "never repeat, quote or paraphrase them; continue the scene right where they end. "
     "'check_result' (if any) says how the answer worked out: stick to it. "
@@ -266,6 +269,7 @@ class DialogChoiceResolver:
             "check_result": self._check_direction,
             "already_shown": [str(m) for m in visible if _is_story_line(m)],
             "outcome_facts": [str(m) for m in visible if not _is_story_line(m)],
+            "protagonist": protagonist_persona(self.manager.avatar),
             "npcs_present": await self._scene_npc_personas(),
             "author_directions": pending_gm_directions(self.manager.state.entity_states),
         }
