@@ -51,12 +51,15 @@ def _switch_prompt_fields(
 
 
 def _resource_prompt_fields(
-    item: dict[str, Any], entity_states: dict[str, Any] | None, include_item_resources: bool
+    item: dict[str, Any],
+    entity_states: dict[str, Any] | None,
+    include_item_resources: bool,
+    inventory: object = None,
 ) -> dict[str, Any]:
     """Short resource summary (e.g. ``'Fuel 3/5'``) for carried/equipped items with resources."""
     if not include_item_resources:
         return {}
-    view = effective_resource_view(item, entity_states)
+    view = effective_resource_view(item, entity_states, inventory)
     if view is None:
         return {}
     return {"resource": format_resource_prompt(view)}
@@ -109,6 +112,7 @@ class MemoryManager:
         entity_states: Optional[dict[str, Any]] = None,
         include_switch_states: bool = False,
         include_item_resources: bool = True,
+        inventory: object = None,
     ) -> object:
         if not isinstance(item, dict):
             return item
@@ -125,7 +129,9 @@ class MemoryManager:
                 continue
             projected[key] = value
         projected.update(_switch_prompt_fields(item, entity_states, include_switch_states))
-        projected.update(_resource_prompt_fields(item, entity_states, include_item_resources))
+        projected.update(
+            _resource_prompt_fields(item, entity_states, include_item_resources, inventory)
+        )
         if has_item_stack(item):
             projected[QUANTITY_KEY] = stack_quantity(item, entity_states)
         return (
@@ -140,6 +146,7 @@ class MemoryManager:
         entity_states: Optional[dict[str, Any]] = None,
         include_switch_states: bool = False,
         include_item_resources: bool = True,
+        inventory: object = None,
     ) -> dict:
         if not isinstance(equipment, dict):
             return {}
@@ -153,6 +160,7 @@ class MemoryManager:
                     entity_states=entity_states,
                     include_switch_states=include_switch_states,
                     include_item_resources=include_item_resources,
+                    inventory=inventory,
                 )
             elif isinstance(item, str) and item.strip():
                 projected_eq[slot] = {"name": item.strip()}
@@ -251,6 +259,7 @@ class MemoryManager:
                 entity_states=entity_states,
                 include_switch_states=include_switch_states,
                 include_item_resources=include_item_resources,
+                inventory=avatar.inventory,
             ),
             "inventory": [
                 MemoryManager._project_inventory_item(
@@ -258,6 +267,7 @@ class MemoryManager:
                     entity_states=entity_states,
                     include_switch_states=include_switch_states,
                     include_item_resources=include_item_resources,
+                    inventory=avatar.inventory,
                 )
                 for i in (avatar.inventory or [])
             ],

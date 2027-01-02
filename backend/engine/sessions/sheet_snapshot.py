@@ -154,17 +154,12 @@ def _expand(item: Any, entity_lookup: dict[str, Any]) -> Any:
     return entity_to_item_dict(entity) if entity else {"name": item}
 
 
-def _with_switch_state(item: dict, entity_states: dict) -> dict:
-    """Carried and equipped items show live session switch, resource, and clone origin state."""
-    return with_live_item_state(item, entity_states)
-
-
 def _sync_inventory(
     avatar: Avatar, entity_lookup: dict, image_map: dict, entity_states: dict
 ) -> list[dict]:
-    expanded = (_expand(item, entity_lookup) for item in (avatar.inventory or []))
+    expanded = [_expand(item, entity_lookup) for item in (avatar.inventory or [])]
     return [
-        _with_switch_state(_sheet_item(item, image_map), entity_states)
+        with_live_item_state(_sheet_item(item, image_map), entity_states, expanded)
         for item in expanded
         if isinstance(item, dict)
     ]
@@ -174,11 +169,12 @@ def _sync_equipment(
     avatar: Avatar, entity_lookup: dict, image_map: dict, entity_states: dict | None = None
 ) -> dict[str, Any]:
     states = entity_states or {}
+    carried = [_expand(item, entity_lookup) for item in (avatar.inventory or [])]
     synced: dict[str, Any] = {}
     for slot, raw_item in normalize_equipment_keys(avatar.equipment).items():
         item = _expand(raw_item, entity_lookup) if raw_item else raw_item
         synced[slot] = (
-            _with_switch_state(_sheet_item(item, image_map), states)
+            with_live_item_state(_sheet_item(item, image_map), states, carried)
             if isinstance(item, dict) and item
             else item
         )

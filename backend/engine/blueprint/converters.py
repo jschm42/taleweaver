@@ -450,27 +450,32 @@ def action_guard(raw: str) -> dict[str, str]:
     return {"action": action, "expression": expression, "fail_message": fail_message}
 
 
+def _resource_source(text: str) -> dict[str, Any]:
+    """``3/5`` and ``5`` are a counter, ``stack ARROWS`` is a stack item."""
+    if text.lower().startswith("stack "):
+        return {"item_id": text[len("stack ") :].strip().upper()}
+    raw_current, sep, raw_max = text.partition("/")
+    current = integer(raw_current.strip())
+    return {"current": current, "max": integer(raw_max.strip()) if sep else current}
+
+
 def item_resource(raw: str) -> dict[str, Any]:
-    """``Charges: 3/5 | cost: 1 | empty: Out of charges.`` -> normalized resource dict."""
+    """``Charges: 3/5 | cost: 1 | empty: Out of charges.`` -> normalized resource dict.
+
+    ``stack ARROWS`` (also ``Quiver: stack ARROWS``) uses up the stack item instead of a counter.
+    """
     from backend.engine.rules.item_resources import normalize_item_resource
 
     parts = [part.strip() for part in str(raw or "").split("|")]
     head = parts[0] if parts else ""
     if not head:
         raise ValueError("resource requires a value such as '5' or 'Fuel: 3/5'")
-    label = "Charges"
+    label = ""
     amount_part = head
     if ":" in head:
         raw_label, _, amount_part = head.partition(":")
-        label = raw_label.strip() or "Charges"
+        label = raw_label.strip()
     amount_part = amount_part.strip()
-    if "/" in amount_part:
-        raw_cur, _, raw_max = amount_part.partition("/")
-        current = integer(raw_cur.strip())
-        max_val = integer(raw_max.strip())
-    else:
-        max_val = integer(amount_part)
-        current = max_val
     cost_per_use = 1
     empty_message = ""
     for opt in parts[1:]:
@@ -489,8 +494,7 @@ def item_resource(raw: str) -> dict[str, Any]:
     normalized = normalize_item_resource(
         {
             "label": label,
-            "max": max_val,
-            "current": current,
+            **_resource_source(amount_part),
             "cost_per_use": cost_per_use,
             "empty_message": empty_message,
         }

@@ -1,12 +1,15 @@
 import { ref, type ComputedRef, type Ref } from 'vue'
 
-export interface ItemResourceConfig {
+interface ItemResourceBase {
   label: string
-  max: number
-  current: number
   cost_per_use: number
   empty_message: string
 }
+
+/** A counter of its own, or the carried pieces of the stack item `item_id`. */
+export type ItemResourceConfig = ItemResourceBase & ({ max: number; current: number } | { item_id: string })
+
+export type ResourceSource = 'counter' | 'stack'
 
 export const DEFAULT_RESOURCE_LABEL = 'Charges'
 export const MAX_RESOURCE_CAP = 9999
@@ -22,6 +25,17 @@ function toInt(raw: unknown, fallback: number): number {
 export function normalizeItemResource(raw: unknown): ItemResourceConfig | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const rec = raw as Record<string, unknown>
+  const linkedId = String(rec.item_id || '').trim()
+  const ownLabel = String(rec.label || '').trim().slice(0, RESOURCE_LABEL_MAX_LEN)
+  const emptyMessage = String(rec.empty_message || '').trim().slice(0, RESOURCE_EMPTY_MSG_MAX_LEN)
+  if (linkedId) {
+    return {
+      label: ownLabel === DEFAULT_RESOURCE_LABEL ? '' : ownLabel,
+      item_id: linkedId,
+      cost_per_use: Math.max(0, Math.min(toInt(rec.cost_per_use ?? 1, 1), MAX_RESOURCE_CAP)),
+      empty_message: emptyMessage,
+    }
+  }
   const maxVal = toInt(rec.max, 0)
   if (maxVal < 1) return null
   const max = Math.min(maxVal, MAX_RESOURCE_CAP)
@@ -29,8 +43,7 @@ export function normalizeItemResource(raw: unknown): ItemResourceConfig | null {
   const current = Math.max(0, Math.min(currentRaw, max))
   const costRaw = rec.cost_per_use === undefined || rec.cost_per_use === null ? 1 : toInt(rec.cost_per_use, 1)
   const costPerUse = Math.max(0, Math.min(costRaw, max))
-  const label = String(rec.label || '').trim().slice(0, RESOURCE_LABEL_MAX_LEN) || DEFAULT_RESOURCE_LABEL
-  const emptyMessage = String(rec.empty_message || '').trim().slice(0, RESOURCE_EMPTY_MSG_MAX_LEN)
+  const label = ownLabel || DEFAULT_RESOURCE_LABEL
   return {
     label,
     max,
@@ -46,6 +59,8 @@ export function useItemResourceForm(
   currentItemType: ComputedRef<string>,
 ) {
   const resourceEnabled = ref(false)
+  const resourceSource = ref<ResourceSource>('counter')
+  const resourceItemId = ref('')
   const resourceLabel = ref(DEFAULT_RESOURCE_LABEL)
   const resourceMax = ref(3)
   const resourceCurrent = ref(3)
@@ -54,6 +69,9 @@ export function useItemResourceForm(
 
   function syncResourceFromForm(): void {
     const normalized = normalizeItemResource(localForm.value.resource)
+    const linked = normalized && 'item_id' in normalized ? normalized : null
+    resourceSource.value = linked ? 'stack' : 'counter'
+    resourceItemId.value = linked?.item_id ?? ''
     if (!normalized) {
       resourceEnabled.value = false
       resourceLabel.value = DEFAULT_RESOURCE_LABEL
@@ -65,8 +83,8 @@ export function useItemResourceForm(
     }
     resourceEnabled.value = true
     resourceLabel.value = normalized.label
-    resourceMax.value = normalized.max
-    resourceCurrent.value = normalized.current
+    resourceMax.value = 'max' in normalized ? normalized.max : 3
+    resourceCurrent.value = 'current' in normalized ? normalized.current : 3
     resourceCostPerUse.value = normalized.cost_per_use
     resourceEmptyMessage.value = normalized.empty_message
   }
@@ -82,8 +100,10 @@ export function useItemResourceForm(
 
   function buildResourcePayload(): ItemResourceConfig | null {
     if (!resourceEnabled.value || currentItemType.value === 'CONSTRUCTABLE') return null
+    if (resourceSource.value === 'stack' && !resourceItemId.value) return null
     return normalizeItemResource({
       label: resourceLabel.value,
+      item_id: resourceSource.value === 'stack' ? resourceItemId.value : '',
       max: resourceMax.value,
       current: resourceCurrent.value,
       cost_per_use: resourceCostPerUse.value,
@@ -93,6 +113,8 @@ export function useItemResourceForm(
 
   return {
     resourceEnabled,
+    resourceSource,
+    resourceItemId,
     resourceLabel,
     resourceMax,
     resourceCurrent,

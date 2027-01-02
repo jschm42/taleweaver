@@ -12,7 +12,11 @@ from backend.core.world_validation.context import (
     finding,
     item_type,
 )
-from backend.engine.rules.item_resources import has_item_resource
+from backend.engine.rules.item_resources import (
+    has_item_resource,
+    item_resource_of,
+    linked_item_id,
+)
 from backend.engine.rules.item_stacks import ITEM_STACK_KEY, can_stack, normalize_item_stack
 from backend.schemas.validation import ValidationFinding
 
@@ -62,4 +66,18 @@ def check_stack_items(ctx: ValidationContext) -> list[ValidationFinding]:
         elif has_item_resource(entity):
             text = "has both a quantity and charges. All pieces share the same charges."
             findings.append(_problem("warn", "stack_with_resource", item, text))
+    return findings
+
+
+def check_resource_stacks(ctx: ValidationContext) -> list[ValidationFinding]:
+    """A resource that uses up a stack item names another item that has a quantity."""
+    stacks = {item.upper() for item, entity, _stack in _stacks(ctx) if can_stack(item_type(entity))}
+    findings: list[ValidationFinding] = []
+    for entity in ctx.entities_of("OBJECT"):
+        item = entity_id(entity) or "?"
+        linked = linked_item_id(item_resource_of(entity))
+        if not linked or (linked.upper() in stacks and linked.upper() != item.upper()):
+            continue
+        text = f"its resource uses up '{linked}', which is no other item with a stack."
+        findings.append(_problem("error", "resource_unknown_stack", item, text))
     return findings

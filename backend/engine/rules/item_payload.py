@@ -83,9 +83,14 @@ def resolve_cloned_from(item_id: str, entity_states: dict[str, Any]) -> Optional
     return origin
 
 
-def with_live_item_state(item: dict[str, Any], entity_states: dict[str, Any]) -> dict[str, Any]:
-    """Carried and equipped items show live session switch, resource, and clone origin state."""
-    resource_view = effective_resource_view(item, entity_states)
+def with_live_item_state(
+    item: dict[str, Any], entity_states: dict[str, Any], inventory: Any = None
+) -> dict[str, Any]:
+    """Carried and equipped items show live session switch, resource, and clone origin state.
+
+    ``inventory`` is everything the owner carries, for resources that are a stack item.
+    """
+    resource_view = effective_resource_view(item, entity_states, inventory)
     if resource_view is not None:
         item["resource"] = resource_view
     stack = stack_view(item, entity_states)

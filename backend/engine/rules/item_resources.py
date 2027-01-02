@@ -6,6 +6,10 @@ One optional resource per item (except ``CONSTRUCTABLE`` recipes), stored in
 
 The live value is session state in ``state.entity_states[item_id]["resource_current"]``;
 the template row stays unchanged.
+
+Instead of a counter of its own the resource can name a stack item (``rules/item_stacks.py``):
+``{"label", "item_id": "ARROWS", "cost_per_use", "empty_message"}``. Uses then take pieces off the
+stack the protagonist carries; its quantity is the one and only count.
 """
 
 from __future__ import annotations
@@ -13,12 +17,15 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from backend.engine.rules.item_stacks import carried_stack
+
 ITEM_RESOURCE_KEY = "resource"
 RESOURCE_CURRENT_STATE_KEY = "resource_current"
 DEFAULT_RESOURCE_LABEL = "Charges"
 LABEL_MAX_LEN = 32
 EMPTY_MSG_MAX_LEN = 300
 MAX_RESOURCE_CAP = 9999
+LINKED_ITEM_KEY = "item_id"
 
 
 def _as_int(raw: Any, default: int) -> int:
@@ -30,10 +37,24 @@ def _as_int(raw: Any, default: int) -> int:
         return default
 
 
+def _normalize_linked(raw: Mapping[str, Any], item_id: str) -> dict[str, Any]:
+    """A resource that is a stack item; an empty label means the name of that item."""
+    label = str(raw.get("label") or "").strip()[:LABEL_MAX_LEN]
+    return {
+        "label": "" if label == DEFAULT_RESOURCE_LABEL else label,
+        LINKED_ITEM_KEY: item_id[:50],
+        "cost_per_use": max(0, min(_as_int(raw.get("cost_per_use"), 1), MAX_RESOURCE_CAP)),
+        "empty_message": str(raw.get("empty_message") or "").strip()[:EMPTY_MSG_MAX_LEN],
+    }
+
+
 def normalize_item_resource(raw: Any) -> dict[str, Any] | None:
-    """Normalizes a resource dict; returns ``None`` when disabled or ``max < 1``."""
+    """Normalizes a resource dict; ``None`` when disabled (no stack item and ``max < 1``)."""
     if not isinstance(raw, Mapping):
         return None
+    linked_id = str(raw.get(LINKED_ITEM_KEY) or "").strip()
+    if linked_id:
+        return _normalize_linked(raw, linked_id)
     max_val = _as_int(raw.get("max"), 0)
     if max_val < 1:
         return None
@@ -87,6 +108,22 @@ def has_item_resource(entity_or_meta: Any) -> bool:
     return item_resource_of(entity_or_meta) is not None
 
 
+def linked_item_id(resource: Any) -> str:
+    """ID of the stack item a resource (stored or view) spends, ``""`` for an own counter."""
+    return str(resource.get(LINKED_ITEM_KEY) or "") if isinstance(resource, Mapping) else ""
+
+
+def rename_linked_item(item: Any, old_id: str, new_id: str) -> None:
+    """Repoints the item's resource after the stack item it spends got a new ID."""
+    metadata = item.metadata_json if isinstance(item.metadata_json, dict) else {}
+    resource = metadata.get(ITEM_RESOURCE_KEY)
+    if isinstance(resource, dict) and linked_item_id(resource).upper() == old_id.upper():
+        item.metadata_json = {
+            **metadata,
+            ITEM_RESOURCE_KEY: {**resource, LINKED_ITEM_KEY: new_id},
+        }
+
+
 def store_item_resource(
     metadata: dict[str, Any], raw: Any, item_type: str = ""
 ) -> dict[str, Any] | None:
@@ -126,7 +163,7 @@ def _override_for(item: Any, entity_states: Any) -> Mapping[str, Any] | None:
 def effective_resource_current(item: Any, entity_states: Any = None) -> int | None:
     """Live current resource value using ``entity_states`` override, clamped to ``0..max``."""
     cfg = item_resource_of(item)
-    if cfg is None:
+    if cfg is None or linked_item_id(cfg):
         return None
     raw_val: Any = None
     override = _override_for(item, entity_states)
@@ -139,11 +176,35 @@ def effective_resource_current(item: Any, entity_states: Any = None) -> int | No
     return max(0, min(_as_int(raw_val, int(cfg["current"])), int(cfg["max"])))
 
 
-def effective_resource_view(item: Any, entity_states: Any = None) -> dict[str, Any] | None:
-    """Returns live ``{label, current, max, cost_per_use, empty_message, is_empty}`` or ``None``."""
+def linked_resource_view(
+    cfg: Mapping[str, Any], current: int, name: str = "", limit: int = 0
+) -> dict[str, Any]:
+    """Live view of a resource that is a stack item; ``max`` 0 means there is no capacity."""
+    item_id = linked_item_id(cfg)
+    return {
+        "label": str(cfg["label"] or name or item_id.replace("_", " ").capitalize()),
+        LINKED_ITEM_KEY: item_id,
+        "current": current,
+        "max": limit,
+        "cost_per_use": int(cfg["cost_per_use"]),
+        "empty_message": str(cfg["empty_message"]),
+        "is_empty": current <= 0,
+    }
+
+
+def effective_resource_view(
+    item: Any, entity_states: Any = None, inventory: Any = None
+) -> dict[str, Any] | None:
+    """Returns live ``{label, current, max, cost_per_use, empty_message, is_empty}`` or ``None``.
+
+    ``inventory`` (what the item's owner carries) counts a resource that is a stack item.
+    """
     cfg = item_resource_of(item)
     if cfg is None:
         return None
+    if linked_item_id(cfg):
+        quantity, name = carried_stack(inventory, linked_item_id(cfg), entity_states)
+        return linked_resource_view(cfg, quantity, name)
     current = effective_resource_current(item, entity_states)
     if current is None:
         current = int(cfg["current"])
@@ -158,13 +219,13 @@ def effective_resource_view(item: Any, entity_states: Any = None) -> dict[str, A
 
 
 def format_resource_badge(view: Mapping[str, Any]) -> str:
-    """Compact UI badge text, e.g. ``'3/5'``."""
-    return f"{view['current']}/{view['max']}"
+    """Compact text, e.g. ``'3/5'``; just the quantity for a stack item."""
+    return f"{view['current']}/{view['max']}" if view["max"] else str(view["current"])
 
 
 def format_resource_prompt(view: Mapping[str, Any]) -> str:
     """Short prompt text, e.g. ``'Fuel 3/5'``."""
-    return f"{view['label']} {view['current']}/{view['max']}"
+    return f"{view['label']} {format_resource_badge(view)}"
 
 
 def empty_resource_message(item: Any, view: Mapping[str, Any], item_name: str = "") -> str:

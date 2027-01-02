@@ -78,10 +78,8 @@ async def build_companion_sheet(
     states = dict(state.entity_states or {})
     config = companion_config(row.metadata_json if isinstance(row.metadata_json, dict) else {})
     default_tactics = config.tactics if config else TACTICS[0]
-    items = [
-        with_live_item_state(item, states)
-        for item in await held_items(db, state.session_id, held_entries(states, row), image_map)
-    ]
+    held = await held_items(db, state.session_id, held_entries(states, row), image_map)
+    items = [with_live_item_state(item, states, held) for item in held]
     by_id = {str(item.get("id", "")).upper(): item for item in items}
     can_equip = can_wear_equipment(row.npc_type)
     equipped = carried_equipment(states, row.id, set(by_id), row.npc_type)

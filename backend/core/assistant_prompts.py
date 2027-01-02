@@ -47,6 +47,8 @@ of the allowlist below.
 - `"resource": {"label": "Charges", "max": 5, "current": 5, "cost_per_use": 1, "empty_message": ""}`
   tracks charges, ammo, fuel, or durability on any non-CONSTRUCTABLE item (spent on consume,
   weapon attack, or switching on; optional `on_depleted_script` / `on_depleted_text`).
+  `"resource": {"item_id": "ARROWS", "cost_per_use": 1, "empty_message": ""}` uses up the carried
+  pieces of a stack item instead of an own counter (arrows of a bow, oil of a lantern).
 - `"time_skip": {"options": [{"label": "Sleep until morning", "duration": "until morning"}],
   "free_choice": false, "min_duration": "30m", "max_duration": "12h"}` is what a TIME_SKIP item
   (bed, campfire, hourglass) offers; `-2h` or `back to 20:00` turns only the clock back. The
