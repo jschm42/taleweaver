@@ -25,6 +25,7 @@ flowchart TD
     D["Debug dialog<br/>independent"]
     F["Fallback provider<br/>independent"]
     I["Adventure integrity<br/>independent"]
+    U["Session update<br/>independent"]
     M["Phase M: Multiplayer<br/>after release 1.0"]
 ```
 
@@ -276,6 +277,17 @@ No milestone · independent, can start at any time. One issue with stages I1 to 
 | [#264](https://github.com/jschm42/taleweaver/issues/264) | Hashes for library adventures, stored in `taleweaver-adventures`, so manipulated adventures are hidden and rejected on install |
 
 I1 and I2 also change the `taleweaver-adventures` repository (index hashes, `trust/registry.json`, CI checks).
+
+## Sessions: update to a new adventure version
+
+No milestone · independent, can start at any time. U1 should come early, because only sessions started after it can be updated without guessing. Spec: [session_update.md](docs/specs/session_update.md).
+
+| Issue | Feature |
+| --- | --- |
+| [#412](https://github.com/jschm42/taleweaver/issues/412) | Remember the version a session started with and detect outdated sessions (U1, M) |
+| [#413](https://github.com/jschm42/taleweaver/issues/413) | Update a running session: plan, preview, save state and undo (U2, L) |
+| [#414](https://github.com/jschm42/taleweaver/issues/414) | Changelog, `on_adventure_update` and new script variables (U3, M) |
+| [#415](https://github.com/jschm42/taleweaver/issues/415) | Editor check: do running sessions survive this version? (U4, M) |
 
 ## For every phase
 
