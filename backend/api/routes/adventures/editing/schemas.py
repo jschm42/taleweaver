@@ -52,6 +52,14 @@ class EntityUpdateRequest(BaseModel):
     time_skip: Optional[dict[str, Any]] = None
     on_depleted_script: Optional[str] = None
     on_depleted_text: Optional[str] = None
+    # Items: a quantity under one ID {quantity, max, places: [{at, quantity, hidden}]}.
+    stack: Optional[dict[str, Any]] = None
+    on_stack_added_script: Optional[str] = None
+    on_stack_added_text: Optional[str] = None
+    on_stack_removed_script: Optional[str] = None
+    on_stack_removed_text: Optional[str] = None
+    on_stack_empty_script: Optional[str] = None
+    on_stack_empty_text: Optional[str] = None
     # Exits: the target scene is known from the start.
     revealed: Optional[bool] = None
     # Exits: False makes it a solo passage (the companion stays behind).
@@ -309,6 +317,14 @@ class EntityCreateRequest(BaseModel):
     time_skip: Optional[dict[str, Any]] = None
     on_depleted_script: Optional[str] = None
     on_depleted_text: Optional[str] = None
+    # Items: a quantity under one ID {quantity, max, places: [{at, quantity, hidden}]}.
+    stack: Optional[dict[str, Any]] = None
+    on_stack_added_script: Optional[str] = None
+    on_stack_added_text: Optional[str] = None
+    on_stack_removed_script: Optional[str] = None
+    on_stack_removed_text: Optional[str] = None
+    on_stack_empty_script: Optional[str] = None
+    on_stack_empty_text: Optional[str] = None
 
 
 class QuestCreateRequest(BaseModel):

@@ -3,11 +3,12 @@ import { computed, ref } from 'vue'
 import { useEntityFormContext } from '@/composables/editor/entityFormContext'
 import ItemActionGuardsSection from '@/components/editor/entity/ItemActionGuardsSection.vue'
 import ItemResourceSection from '@/components/editor/entity/ItemResourceSection.vue'
+import ItemStackSection from '@/components/editor/entity/ItemStackSection.vue'
 import ItemSwitchFields from '@/components/editor/entity/ItemSwitchFields.vue'
 import UiDisclosure from '@/components/ui/UiDisclosure.vue'
 import UiToggle from '@/components/ui/UiToggle.vue'
 
-/** Collapsible optional properties (switch states, resources, and action guards) for non-recipe items. */
+/** Collapsible optional properties (quantity, switch states, resources, and action guards) for non-recipe items. */
 const ef = useEntityFormContext()
 const open = ref(false)
 
@@ -17,6 +18,9 @@ const showsSwitchToggle = computed(
 )
 const disclosureHint = computed(() => {
   const parts: string[] = []
+  if (ef.stackSummary) {
+    parts.push(`Stack (${ef.stackSummary})`)
+  }
   if (showsSwitchToggle.value && ef.switchEnabled) {
     parts.push(`Switch states (${ef.switchStates.length})`)
   }
@@ -34,7 +38,8 @@ const disclosureHint = computed(() => {
   <div v-if="isVisible" class="border-t border-wb-line pt-6">
     <UiDisclosure v-model:open="open" label="Advanced properties" :hint="disclosureHint">
       <div class="space-y-6">
-        <template v-if="showsSwitchToggle">
+        <ItemStackSection v-if="ef.stackSupported" />
+        <div v-if="showsSwitchToggle" class="space-y-6" :class="ef.stackSupported ? 'border-t border-wb-line pt-6' : ''">
           <UiToggle
             :model-value="ef.switchEnabled"
             label="Switch states"
@@ -42,7 +47,7 @@ const disclosureHint = computed(() => {
             @update:model-value="ef.setSwitchEnabled"
           />
           <ItemSwitchFields v-if="ef.switchEnabled" />
-        </template>
+        </div>
         <div :class="showsSwitchToggle ? 'border-t border-wb-line pt-6' : ''">
           <ItemResourceSection />
         </div>

@@ -14,6 +14,22 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: 'item-stacks-2027-01',
+    version: '0.9.0-beta',
+    title: 'Coins, arrows and potions that stack',
+    summary: 'This affects you if you write adventures. Existing adventures play as before.',
+    points: [
+      {
+        label: 'One item, many pieces',
+        text: 'Switch on Stack under Advanced properties of an item and set its quantity. Further places put more of it into scenes, containers and characters; whatever the player picks up adds to one stack.',
+      },
+      {
+        label: 'Scripts can count',
+        text: 'tw.player.quantity("COINS") asks for the quantity, remove_quantity and move_quantity pay with it. New triggers run when the stack grows, shrinks or is used up.',
+      },
+    ],
+  },
+  {
     id: 'rest-items-2027-01',
     version: '0.9.0-beta',
     title: 'Beds, campfires and broken clocks',

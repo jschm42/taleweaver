@@ -34,10 +34,11 @@ const switchStateFile = writeTemp('__temp_switchState.mjs', switchStateSrc)
 const gameCmdSrc = transpile('../src/services/gameCommandService.ts')
   .replace('@/components/game/immersive/switchState', `./${switchStateFile.pathname.split('/').pop()}`)
   .replace('@/utils/timeSkip', '../src/utils/timeSkip.ts')
+  .replace('@/components/game/sheet/itemStack', '../src/components/game/sheet/itemStack.ts')
 const gameCmdFile = writeTemp('__temp_gameCommandService.mjs', gameCmdSrc)
 
 const { hasSwitchConfig, isDedicatedSwitch } = await import(switchStateFile.href)
-const { gameCommandService } = await import(gameCmdFile.href)
+const { gameCommandService, quantityCommand, QUANTITY_PREFIX } = await import(gameCmdFile.href)
 
 const lantern = {
   id: 'LANTERN',
@@ -97,4 +98,25 @@ test('context menus offer Switch / Flip on non-switch items with switch states',
 
   const recipeMenu = gameCommandService.buildContextMenu(recipe)
   assert.equal(recipeMenu.items.some((i) => i.label === 'Switch / Flip'), false)
+})
+
+test('a stack is dropped, given and taken in parts by one ID', () => {
+  const coins = { id: 'COINS', name: 'Coin', group_count: 12, group_item_ids: ['COINS'], is_stack: true }
+  const companion = { name: 'Mira', present: true, is_defeated: false }
+  const requestOf = (menu, label) => {
+    const entry = menu.items.find((item) => item.label === label)
+    assert.ok(entry, `missing ${label}`)
+    return JSON.parse(entry.action.slice(QUANTITY_PREFIX.length))
+  }
+  const menu = gameCommandService.buildInventoryContextMenu(coins, 'rpg', companion)
+  assert.equal(quantityCommand(requestOf(menu, 'Drop multiple (12)…'), 5), '/drop_items COINS*5')
+  assert.equal(quantityCommand(requestOf(menu, 'Give some (12)…'), 99), '/companion_give COINS*12')
+
+  const held = gameCommandService.buildInventoryContextMenu({ ...coins, held_by_companion: true }, 'rpg', companion)
+  assert.equal(quantityCommand(requestOf(held, 'Take some (12)…'), 0), '/companion_take COINS*1')
+
+  const twins = { id: 'KEY', name: 'Key', group_count: 2, group_item_ids: ['KEY', 'KEY_1'], is_stack: false }
+  const twinMenu = gameCommandService.buildInventoryContextMenu(twins, 'rpg', companion)
+  assert.equal(quantityCommand(requestOf(twinMenu, 'Drop multiple (2)…'), 2), '/drop_items KEY, KEY_1')
+  assert.ok(!twinMenu.items.some((item) => item.label.startsWith('Give some')))
 })

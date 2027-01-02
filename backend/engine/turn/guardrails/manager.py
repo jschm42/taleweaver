@@ -19,6 +19,7 @@ from backend.engine.turn.guardrails.reading import ReadingMixin
 from backend.engine.turn.guardrails.removals import InventoryRemovalGuardMixin
 from backend.engine.turn.guardrails.reveals import RevealGuardMixin
 from backend.engine.turn.guardrails.soft_rules import SoftRuleGuardMixin
+from backend.engine.turn.guardrails.stack_amounts import StackAmountGuardMixin
 from backend.engine.turn.guardrails.world_rules import WorldRulesMixin
 
 if TYPE_CHECKING:
@@ -36,6 +37,7 @@ class TurnGuardrailsManager(
     HandoverRecoveryMixin,
     InventoryRemovalGuardMixin,
     CraftingGuardMixin,
+    StackAmountGuardMixin,
     RevealGuardMixin,
     ProgressGuardMixin,
     SoftRuleGuardMixin,

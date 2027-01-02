@@ -18,6 +18,7 @@ from backend.engine.cutscenes.library import normalize_cutscenes
 from backend.engine.rules.action_guards import has_action_guards
 from backend.engine.rules.exit_access import normalize_access
 from backend.engine.rules.item_resources import has_item_resource
+from backend.engine.rules.item_stacks import has_item_stack
 from backend.engine.rules.npc_memory import MEMORY_SLOTS_KEY, memory_slots
 from backend.engine.rules.npc_routines import ROUTINE_KEY, normalize_routine
 from backend.engine.rules.scene_image_variants import normalize_variants
@@ -125,6 +126,10 @@ def _has_item_resources(content: FeatureContent) -> bool:
     return any(has_item_resource(obj) for obj in content.objects)
 
 
+def _has_item_stacks(content: FeatureContent) -> bool:
+    return any(has_item_stack(obj) for obj in content.objects)
+
+
 FEATURE_MODULES: tuple[FeatureModule, ...] = (
     FeatureModule(
         "checks",
@@ -214,6 +219,14 @@ FEATURE_MODULES: tuple[FeatureModule, ...] = (
         "Item resources",
         "Items track charges, ammunition, fuel or durability, spend on use, and show their level in the inventory and prompts.",
         _has_item_resources,
+    ),
+    FeatureModule(
+        "item_stacks",
+        "Item stacks",
+        "The Game Master counts how many coins, arrows or potions the player uses, gives or "
+        "takes in free text. Switched off, stacks still work with buttons and scripts.",
+        _has_item_stacks,
+        pass1_fields=frozenset({"stack_amounts"}),
     ),
 )
 

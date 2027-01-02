@@ -5,6 +5,7 @@ import { getItemIcon, getTypeColor, getImageUrl, hasRenderableImagePath } from '
 import InlinePromptPanel from './InlinePromptPanel.vue'
 import InventoryPicker from './InventoryPicker.vue'
 import { parseMetadata } from './promptUtils'
+import { stackBadge } from '../sheet/itemStack'
 import { stateLabel } from '../immersive/switchState'
 
 /**
@@ -285,7 +286,8 @@ function takeItem(item: any): void {
                   @error="onItemImageError(item)"
                 />
                 <i v-else :class="['ra text-2xl', getItemIcon(item.item_type), getTypeColor(item.item_type)]"></i>
-                <span class="tw-prompt-tile-caption">{{ item.name || item.id }}</span>
+                <span v-if="stackBadge(item)" class="tw-stack-badge absolute top-1 left-1 z-10">{{ stackBadge(item) }}</span>
+                  <span class="tw-prompt-tile-caption">{{ item.name || item.id }}</span>
               </button>
             </div>
           </div>
@@ -324,6 +326,7 @@ function takeItem(item: any): void {
                     @error="onItemImageError(item)"
                   />
                   <i v-else :class="['ra text-2xl', getItemIcon(item.item_type), getTypeColor(item.item_type)]"></i>
+                  <span v-if="stackBadge(item)" class="tw-stack-badge absolute top-1 left-1 z-10">{{ stackBadge(item) }}</span>
                   <span class="tw-prompt-tile-caption">{{ item.name || item.id }}</span>
                 </button>
                 <button

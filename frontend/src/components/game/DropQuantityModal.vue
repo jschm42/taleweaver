@@ -3,12 +3,14 @@ import { ref, watch } from 'vue'
 import { Minus, Plus } from 'lucide-vue-next'
 
 /**
- * Compact modal to choose how many identical items from an inventory group to drop.
+ * Compact modal to choose how many of an item group or a stack to drop or hand over.
  */
 const props = defineProps<{
   open: boolean
   itemName: string
   maxCount: number
+  /** What happens to them: "Drop", "Give" or "Take". */
+  verb: string
 }>()
 
 const emit = defineEmits<{
@@ -42,11 +44,11 @@ function setCount(next: number): void {
         class="tw-dialog w-full max-w-sm p-5 shadow-2xl space-y-4"
         role="dialog"
         aria-modal="true"
-        :aria-label="`Drop ${itemName}`"
+        :aria-label="`${verb} ${itemName}`"
       >
         <div>
-          <h3 class="tw-dialog-title text-base font-bold">Drop {{ itemName }}</h3>
-          <p class="tw-muted text-xs mt-1">Choose how many to drop (1–{{ maxCount }}).</p>
+          <h3 class="tw-dialog-title text-base font-bold">{{ verb }} {{ itemName }}</h3>
+          <p class="tw-muted text-xs mt-1">Choose how many (1–{{ maxCount }}).</p>
         </div>
 
         <div class="flex items-center justify-center gap-3">
@@ -54,7 +56,7 @@ function setCount(next: number): void {
             type="button"
             class="tw-dialog-button tw-dialog-button--ghost !px-3 !py-2"
             :disabled="count <= 1"
-            aria-label="Decrease drop count"
+            aria-label="Decrease quantity"
             @click="setCount(count - 1)"
           >
             <Minus class="w-4 h-4" />
@@ -71,7 +73,7 @@ function setCount(next: number): void {
             type="button"
             class="tw-dialog-button tw-dialog-button--ghost !px-3 !py-2"
             :disabled="count >= maxCount"
-            aria-label="Increase drop count"
+            aria-label="Increase quantity"
             @click="setCount(count + 1)"
           >
             <Plus class="w-4 h-4" />
@@ -90,7 +92,7 @@ function setCount(next: number): void {
             Cancel
           </button>
           <button type="button" class="tw-dialog-button" @click="emit('confirm', count)">
-            Drop {{ count }}
+            {{ verb }} {{ count }}
           </button>
         </div>
       </div>

@@ -112,6 +112,19 @@ class ItemHandover(BaseModel):
     npc_id: str = Field(..., validation_alias=AliasChoices("npc_id", "npc", "to", "recipient"))
 
 
+class StackAmount(BaseModel):
+    """How many of a stack item (an item with a ``quantity``) this message is about."""
+
+    item_id: str = Field(..., validation_alias=AliasChoices("item_id", "id", "item"))
+    amount: int = Field(1, validation_alias=AliasChoices("amount", "quantity", "count"))
+
+
+_STACK_AMOUNTS_DESCRIPTION = (
+    "For items with a `quantity` only: how many of them the player uses up, pays, drops, hands "
+    "over or takes this message. Null for everything else."
+)
+
+
 class ExitUpdate(BaseModel):
     from_scene_id: str
     to_scene_id: str
@@ -310,6 +323,7 @@ class AdventureGeneratorToolIntent(BaseModel):
             "receive trigger; do not also list it in removed_inventory_item_ids or move it."
         ),
     )
+    stack_amounts: Optional[list[StackAmount]] = Field(None, description=_STACK_AMOUNTS_DESCRIPTION)
     completed_quest_ids: Optional[list[str]] = None
     sequence_completed: bool = False
     earned_award_keys: Optional[list[str]] = None
@@ -378,6 +392,9 @@ class GameEvent(BaseModel):
             "receive trigger; do not also list it in removed_inventory_item_ids or move it."
         ),
     )
+    stack_amounts: Optional[list[StackAmount]] = Field(None, description=_STACK_AMOUNTS_DESCRIPTION)
+    # Filled by the backend: part of a carried stack that is used up ({item ID: amount}).
+    used_stacks: Optional[dict[str, int]] = None
 
     # Mapping & Navigation
     new_scene_id: Optional[str] = Field(

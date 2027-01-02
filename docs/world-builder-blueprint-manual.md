@@ -363,6 +363,20 @@ resource: Oil: 3/5 | cost: 1 | empty: The lantern sputters out of oil.
 on_depleted_text: Your lantern finally runs dry.
 ```
 
+### Item stacks (coins, arrows, potions)
+
+One item with a quantity, spread over several places. Picking up coins anywhere adds to the same
+stack, and scripts ask for it by the one ID.
+
+```text
+[Item: COINS] Coin
+in: CELL
+type: PICKABLE
+stack: 5 | max: 99 | at: CELLAR 7 | at: CHEST 20 hidden
+on_stack_added_text: The coins clink.
+on_stack_empty: tw.vars.set('broke', True)
+```
+
 ### A bed, and an hourglass that turns time back
 
 The player picks a time at the item. A negative time moves only the clock: what happened stays, but

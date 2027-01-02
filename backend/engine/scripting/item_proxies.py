@@ -37,8 +37,12 @@ class ItemHolderMixin(_MoverAccess):
         return [item.id for item in self.items]
 
     def contains(self, item_id: str) -> bool:
+        """Whether it is held here, also as a pile of a stack item."""
         target = str(item_id).strip().upper()
-        return any(item.id.upper() == target for item in self.items)
+        return any(
+            target in (item.id.upper(), str(item._data.get("cloned_from") or "").upper())
+            for item in self.items
+        )
 
     def put_item(self, item_id: str) -> bool:
         """Moves a world item (from anywhere) into this NPC's inventory or this container."""

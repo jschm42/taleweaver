@@ -12,6 +12,7 @@ from typing import Any, Optional
 
 from backend.engine.interaction.switch_states import has_switch_config, state_label
 from backend.engine.rules.exit_access import closed_note
+from backend.engine.rules.item_stacks import has_item_stack, stack_quantity
 from backend.engine.rules.resting import TIME_SKIP_TYPE, describe_time_skip
 from backend.engine.rules.reveal_policy import entity_is_script_only
 from backend.engine.world.exit_labels import exit_display_name
@@ -45,6 +46,10 @@ def format_npc_character_with_speech_rule(
     return f" [Character: {combined}]"
 
 
+def _held_quantity(item: dict[str, Any]) -> str:
+    return f", quantity {stack_quantity(item)}" if has_item_stack(item) else ""
+
+
 def _format_item_refs(items: Optional[list]) -> list[str]:
     refs: list[str] = []
     for item in items or []:
@@ -56,7 +61,7 @@ def _format_item_refs(items: Optional[list]) -> list[str]:
         item_name = item.get("name")
         item_id = item.get("id")
         if item_name and item_id:
-            refs.append(f"{item_name} (ID: {item_id})")
+            refs.append(f"{item_name} (ID: {item_id}{_held_quantity(item)})")
         elif item_name:
             refs.append(item_name)
     return refs
@@ -197,6 +202,10 @@ def _describe_object(e: Any, detail: str) -> str:
         extra = f' [Format: {fmt}] [Readable text content: "{content}"]'
     elif item_type == TIME_SKIP_TYPE:
         extra = f" [{describe_time_skip(e)}]"
+
+    if has_item_stack(e):
+        live = getattr(e, "session_quantity", None)
+        extra += f" [Quantity: {stack_quantity(e) if live is None else live}]"
 
     if has_switch_config(e):
         extra += _switch_details(e, detail)

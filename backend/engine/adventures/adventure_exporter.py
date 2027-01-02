@@ -22,6 +22,7 @@ from backend.engine.characters.transfer import export_hero_section
 from backend.engine.conversations.settings import normalize_conversation_settings
 from backend.engine.cutscenes.transfer import localized_cutscenes
 from backend.engine.features.settings import normalize_features
+from backend.engine.rules.item_stacks import ITEM_STACK_KEY, STACK_HOOK_FIELDS, store_item_stack
 from backend.engine.rules.resting import TIME_SKIP_KEY, store_time_skip
 from backend.engine.rules.scene_image_variants import map_variants
 from backend.engine.rules.status_effects import (
@@ -74,6 +75,8 @@ _OBJECT_ENTITY_KEYS = {
     "time_skip",
     "on_depleted_script",
     "on_depleted_text",
+    "stack",
+    *STACK_HOOK_FIELDS,
     "hp_change",
     "stamina_change",
     "mana_change",
@@ -386,6 +389,14 @@ def _export_item_resource(
         filtered["on_depleted_text"] = dep_text
 
 
+def _export_item_stack(filtered: dict[str, Any], metadata: dict[str, Any], item_type: str) -> None:
+    """Moves the quantity settings and their triggers from the metadata to the object itself."""
+    fields = (ITEM_STACK_KEY, *STACK_HOOK_FIELDS)
+    values = {field: metadata.pop(field, None) or filtered.pop(field, None) for field in fields}
+    store_item_stack(values, values[ITEM_STACK_KEY], item_type)
+    filtered.update({field: value for field, value in values.items() if value})
+
+
 def _normalize_exported_object_metadata(filtered: dict[str, Any]) -> None:
     if not isinstance(filtered.get("metadata_json"), dict):
         return
@@ -419,6 +430,7 @@ def _normalize_exported_object_metadata(filtered: dict[str, Any]) -> None:
         filtered["action_guards"] = raw_guards
     _export_item_tags(filtered, metadata)
     _export_item_resource(filtered, metadata, item_type)
+    _export_item_stack(filtered, metadata, item_type)
     store_time_skip(filtered, metadata.pop(TIME_SKIP_KEY, filtered.get(TIME_SKIP_KEY)), item_type)
 
     if item_type == "CONSTRUCTABLE":

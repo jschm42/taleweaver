@@ -1,3 +1,4 @@
+import { stackReference } from '@/components/game/sheet/itemStack'
 import type { CompanionSheet } from '@/types'
 import { hasSwitchConfig, isDedicatedSwitch } from '@/components/game/immersive/switchState'
 import { timeSkipOf } from '@/utils/timeSkip'
@@ -29,8 +30,35 @@ export const OPEN_COMPANION_SHEET_PREFIX = '[OPEN_COMPANION_SHEET] '
 export const GIVE_TO_PREFIX = '[GIVE_TO] '
 /** Opens the Recruit dialog of a companion NPC that wants an item (recruit_mode ITEM). */
 export const RECRUIT_PREFIX = '[RECRUIT] '
-/** Context menu action that opens the quantity drop modal for a grouped item (GameView). */
-export const DROP_GROUP_PREFIX = '[DROP_GROUP] '
+/** Context menu action that asks how many of a group or stack to move (GameView, QuantityRequest). */
+export const QUANTITY_PREFIX = '[QUANTITY] '
+
+export interface QuantityRequest {
+  name: string
+  verb: string
+  command: string
+  /** Most the player can choose. */
+  count: number
+  /** One ID per piece, or the single ID of a stack. */
+  ids: string[]
+  stack: boolean
+}
+
+/** Player command for the chosen number of pieces: `/drop_items A, B` or `/drop_items COINS*5`. */
+export function quantityCommand(request: QuantityRequest, count: number): string {
+  const amount = Math.max(1, Math.min(Math.trunc(count) || 1, request.count))
+  const refs = request.stack ? [stackReference(request.ids[0], amount)] : request.ids.slice(0, amount)
+  return `${request.command} ${refs.join(', ')}`
+}
+
+/** Menu entry "Drop multiple (12)…" for more than one piece; part of a stack for any command. */
+const quantityEntry = (item: any, verb: string, command: string, label: string): ContextMenuItem[] => {
+  const count = Number(item?.group_count) || 0
+  const ids = Array.isArray(item?.group_item_ids) ? item.group_item_ids : []
+  if (count < 2 || !ids.length || item.equipped_slot) return []
+  const request: QuantityRequest = { name: item.name || item.id, verb, command, count, ids, stack: Boolean(item.is_stack) }
+  return [{ label: `${label} (${count})…`, action: `${QUANTITY_PREFIX}${JSON.stringify(request)}` }]
+}
 
 /** Opens the dialog of an item that lets time pass or turns it back (handled in GameView). */
 export const TIME_SKIP_PREFIX = '[TIME_SKIP] '
@@ -266,7 +294,8 @@ export const gameCommandService = {
     // An item the companion carries (its page of the hero dialog): only take it back.
     if (item?.held_by_companion === true) {
       const holder = companion?.name || 'your companion'
-      return { title, items: [{ label: `Take from ${holder}`, action: `/companion_take ${item.id || item.name}` }] }
+      const some = item.is_stack ? quantityEntry(item, 'Take', '/companion_take', 'Take some') : []
+      return { title, items: [{ label: `Take from ${holder}`, action: `/companion_take ${item.id || item.name}` }, ...some] }
     }
 
     items.push(...timeSkipEntries(item))
@@ -297,20 +326,11 @@ export const gameCommandService = {
 
     items.push({ label: 'Combine', action: `${COMBINE_WITH_PREFIX}${item.id || item.name}` })
     items.push({ label: 'Drop', action: `/drop ${item.id || item.name}` })
-    if (
-      Number(item?.group_count) > 1
-      && !isEquipped
-      && Array.isArray(item?.group_item_ids)
-      && item.group_item_ids.length > 1
-    ) {
-      items.push({
-        label: `Drop multiple (${item.group_count})…`,
-        action: `${DROP_GROUP_PREFIX}${JSON.stringify({ name: item.name || item.id, ids: item.group_item_ids })}`,
-      })
-    }
+    items.push(...quantityEntry(item, 'Drop', '/drop_items', 'Drop multiple'))
     // Quest items stay with the protagonist (the server refuses the handover too).
     if (companion?.present && !companion.is_defeated && !isEquipped && !item.quest_item) {
       items.push({ label: `Give to ${companion.name}`, action: `/companion_give ${item.id || item.name}` })
+      if (item.is_stack) items.push(...quantityEntry(item, 'Give', '/companion_give', 'Give some'))
     }
     items.push({ label: 'Inspect', action: `/inspect ${item.name}` })
 

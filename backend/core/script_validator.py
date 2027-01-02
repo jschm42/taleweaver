@@ -341,6 +341,9 @@ def _check_entities(entities: list[dict[str, Any]]) -> list[ValidationFinding]:
                 "on_interact_script",
                 "on_consume_script",
                 "on_depleted_script",
+                "on_stack_added_script",
+                "on_stack_removed_script",
+                "on_stack_empty_script",
             ):
                 code = ent.get(field) or meta_dict.get(field)
                 findings.extend(

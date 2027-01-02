@@ -13,6 +13,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
+from backend.engine.interaction.item_stack_flow import settle_and_notify, touches_items
 from backend.engine.checks.authored import PlacedCheck
 from backend.engine.checks.core import CheckOutcome
 from backend.engine.attitudes.core import ATTITUDES_KEY, apply_attitude_ops
@@ -3511,6 +3512,9 @@ class GameTurnManager:
 
             for dep_msg in await apply_changeset_depletions(self, changeset.depleted_item_ids):
                 system_messages.append(dep_msg)
+
+        if touches_items(changeset):
+            system_messages.extend(await settle_and_notify(self))
 
         # Last, so the save state holds everything this script changed.
         for save_msg in await SessionCheckpointService.save_from_script(

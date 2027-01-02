@@ -23,6 +23,7 @@ catalog lives in `backend/engine/features/catalog.py`:
 | `scene_variants` | [Day and night images](scene_image_variants.md) (the time of day needs the clock) | a scene with `image_variants` |
 | `item_action_guards` | Item action guards (allow or block `equip`, `unequip`, `use`, `pickup`, `drop`, `transfer` by condition) | any non-`CONSTRUCTABLE` item with `action_guards` |
 | `item_resources` | Item resources (charges, ammunition, fuel, durability pools and `on_depleted` hooks) | any non-`CONSTRUCTABLE` item with `resource` |
+| `item_stacks` | [Item stacks](item_stacks.md) (one item with a quantity, spread over places, `on_stack_*` hooks) | an item with `stack` |
 
 ## Switch states
 

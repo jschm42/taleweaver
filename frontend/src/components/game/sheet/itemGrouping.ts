@@ -1,14 +1,36 @@
 /**
  * Pure helpers for grouping identical inventory items into one tile with a count.
  * Every item stays its own entity with its own ID; grouping is strictly visual.
+ * A stack item is one tile already: its count is the quantity the server keeps.
  */
 import { itemResourceOf } from './itemResource'
+import { itemQuantity, itemStackOf, stackReference } from './itemStack'
 
 export interface InventoryGroup<T = any> {
   key: string
   item: T
   items: T[]
   count: number
+}
+
+const isStack = (group: InventoryGroup): boolean => itemStackOf(group.item) !== null
+
+/** Inventory entries that `count` pieces of the group take up, e.g. in a container. */
+export function groupEntries(group: InventoryGroup, count: number): number {
+  return isStack(group) ? Math.min(count, 1) : count
+}
+
+/** Most pieces of the group that fit into `slots` free entries. */
+export function groupLimit(group: InventoryGroup, slots: number): number {
+  if (isStack(group)) return slots > 0 ? group.count : 0
+  return Math.min(group.count, slots)
+}
+
+/** References for a player command: one ID per item, or `COINS*5` for a part of a stack. */
+export function groupReferences(group: InventoryGroup, count: number): string[] {
+  const ids = group.items.map((item: any) => String(item?.id || '').trim()).filter(Boolean)
+  if (isStack(group)) return count > 0 ? ids.map((id) => stackReference(id, count)) : []
+  return ids.slice(0, count)
 }
 
 export function itemOriginId(item: any): string {
@@ -19,6 +41,7 @@ export function itemOriginId(item: any): string {
 export function itemGroupKey(item: any, index = 0): string {
   if (!item || typeof item !== 'object') return `__raw_${index}`
   if (item.equipped_slot) return `__equipped_${String(item.id || index)}`
+  if (itemStackOf(item)) return `__stack_${String(item.id || index)}`
   const origin = itemOriginId(item)
   if (!origin) return `__anon_${index}`
 
@@ -53,7 +76,7 @@ export function groupInventoryItems<T = any>(items: readonly T[]): InventoryGrou
       key,
       item,
       items: [item],
-      count: 1,
+      count: itemQuantity(item),
     }
     byKey.set(key, group)
     groups.push(group)

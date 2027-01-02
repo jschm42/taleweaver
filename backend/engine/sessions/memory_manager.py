@@ -9,6 +9,7 @@ from backend.engine.interaction.switch_service import SwitchService
 from backend.engine.interaction.switch_states import has_switch_config, state_label
 from backend.engine.rules.ability_prompt import ABILITY_FULL, sheet_stats
 from backend.engine.rules.item_resources import effective_resource_view, format_resource_prompt
+from backend.engine.rules.item_stacks import QUANTITY_KEY, has_item_stack, stack_quantity
 from backend.engine.rules.stat_aggregator import calculate_total_stats
 from backend.engine.rules.status_effect_runtime import effect_label_of
 from backend.engine.time.adapter import TimeFormatAdapter
@@ -125,6 +126,8 @@ class MemoryManager:
             projected[key] = value
         projected.update(_switch_prompt_fields(item, entity_states, include_switch_states))
         projected.update(_resource_prompt_fields(item, entity_states, include_item_resources))
+        if has_item_stack(item):
+            projected[QUANTITY_KEY] = stack_quantity(item, entity_states)
         return (
             projected
             if projected

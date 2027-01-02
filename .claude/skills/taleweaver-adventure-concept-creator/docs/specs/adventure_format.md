@@ -307,6 +307,10 @@ Interactive elements, items, containers, and state machines.
 | `time_skip` | `object \| null` | `TIME_SKIP` items only: the times a bed or an hourglass offers (`{options: [{label, duration}], free_choice, min_duration, max_duration, effects}`), see [Resting](resting.md#rest-items-time_skip). Stored in `metadata_json.time_skip`. |
 | `on_depleted_script` | `string \| null` | Python script executed once when the item's resource drops from `> 0` to `0`. |
 | `on_depleted_text` | `string \| null` | Fixed message shown when the item's resource drops from `> 0` to `0`. |
+| `stack` | `object \| null` | Optional quantity of an item: `{quantity, max, places: [{at, quantity, hidden}]}`, see [Item stacks](item_stacks.md). `quantity` lies where the object is, `places` put more into scenes, containers and NPC inventories, `max` is the carry limit (0 = none). Stored in `metadata_json.stack`; live value in session `entity_states[id].quantity`. Ignored on `WEAPON`, `WEARABLE`, container, switch, `CONSTRUCTABLE`, `STATIC` and `TIME_SKIP` items. |
+| `on_stack_added_script` / `on_stack_added_text` | `string \| null` | Run when the protagonist carries more of a `stack` item (`item_id`, `quantity`, `old_quantity`, `change`, `amount` in scope). |
+| `on_stack_removed_script` / `on_stack_removed_text` | `string \| null` | Run when the protagonist carries less of it. |
+| `on_stack_empty_script` / `on_stack_empty_text` | `string \| null` | Run when the last piece is gone. |
 | `unlock_code` | `string \| null` | Secret code or combination required to open the container. |
 | `unlock_item` | `string \| null` | Item ID required to unlock the container. |
 | `unlock_rule` | `string \| null` | Narrative condition or requirement to open the container. |

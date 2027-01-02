@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm.attributes import flag_modified
 
+from backend.engine.rules.item_stacks import QUANTITY_KEY, stack_quantity
 from backend.engine.interaction.exit_access_flow import mark_closed_edges
 from backend.engine.interaction.travel_flow import apply_exit_travel
 from backend.engine.turn.award_granting import grant_awards
@@ -1014,6 +1015,13 @@ class TurnStateApplier:
                         if meta.get("on_drop_text"):
                             await self._save_chat_message("system", meta["on_drop_text"])
                             system_messages.append(meta["on_drop_text"])
+
+        for item_id, amount in (event.used_stacks or {}).items():
+            pile_state = states.get(item_id) or {}
+            pile = next(i for i in self.avatar.inventory if i.get("id") == item_id)
+            left = stack_quantity(pile, states) - amount
+            states[item_id] = {**pile_state, QUANTITY_KEY: max(0, left)}
+            state_dirty = True
 
         if event.spawned_items:
             for item in event.spawned_items:

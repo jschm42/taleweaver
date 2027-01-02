@@ -137,5 +137,33 @@ const showsPickupMode = computed(
         min-height="120px"
       />
     </UiSection>
+
+    <UiSection
+      v-if="ef.stackSummary"
+      title="Stack"
+      description="Run when the quantity the player carries changes. The variables quantity, old_quantity, change and amount are in scope."
+    >
+      <TriggerScriptField
+        v-model:script="ef.localForm.on_stack_added_script"
+        v-model:text="ef.localForm.on_stack_added_text"
+        label="On added"
+        help="Runs when the player got more of this item, e.g. if quantity >= 10: tw.quests.complete('COLLECT_COINS')"
+        context="on_stack_added"
+      />
+      <TriggerScriptField
+        v-model:script="ef.localForm.on_stack_removed_script"
+        v-model:text="ef.localForm.on_stack_removed_text"
+        label="On removed"
+        help="Runs when some of the stack was used, given away or dropped."
+        context="on_stack_removed"
+      />
+      <TriggerScriptField
+        v-model:script="ef.localForm.on_stack_empty_script"
+        v-model:text="ef.localForm.on_stack_empty_text"
+        label="On empty"
+        help="Runs when the last one is gone."
+        context="on_stack_empty"
+      />
+    </UiSection>
   </div>
 </template>

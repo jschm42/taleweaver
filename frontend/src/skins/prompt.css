@@ -254,6 +254,20 @@
   text-overflow: ellipsis;
 }
 
+/* Quantity of a stack item on its tile, in every skin. */
+.tw-stack-badge {
+  padding: 0 0.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 0.25rem;
+  background: rgba(2, 6, 23, 0.9);
+  color: #f1f5f9;
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+  pointer-events: none;
+}
+
 .tw-prompt-tile-check {
   position: absolute;
   top: 0.25rem;

@@ -22,6 +22,7 @@ from backend.engine.manifest_apply.visuals import (
 from backend.engine.media.image_prompt_context import build_object_image_prompt, clean_appearance
 from backend.engine.rules.action_guards import ACTION_GUARDS_KEY, normalize_action_guards
 from backend.engine.rules.item_resources import ITEM_RESOURCE_KEY, store_item_resource
+from backend.engine.rules.item_stacks import STACK_HOOK_FIELDS, store_item_stack
 from backend.engine.rules.item_tags import ITEM_TAGS_KEY, store_item_tags
 from backend.engine.rules.resting import TIME_SKIP_KEY, store_time_skip
 from backend.engine.rules.status_effects import (
@@ -62,6 +63,7 @@ _BASE_SCRIPT_FIELDS = (
     "on_pickup_script", "on_pickup_text", "on_drop_script", "on_drop_text",
     "on_equip_script", "on_equip_text", "on_unequip_script", "on_unequip_text",
     "on_interact_script", "on_interact_text", "on_depleted_script", "on_depleted_text",
+    *STACK_HOOK_FIELDS,
 )  # fmt: skip
 _CONTAINER_SCRIPT_FIELDS = (
     "on_unlock_success_script", "on_unlock_success_text", "on_unlock_failure_script", "on_unlock_failure_text",
@@ -351,6 +353,7 @@ def object_metadata(obj: dict[str, Any], numbers: dict[str, Optional[int]]) -> d
     _apply_action_guards_metadata(item_type, obj, metadata)
     _apply_item_tags_metadata(obj, metadata)
     _apply_item_resource_metadata(item_type, obj, metadata)
+    store_item_stack(metadata, obj.get("stack") or metadata.get("stack"), item_type)
     store_time_skip(metadata, obj.get(TIME_SKIP_KEY) or metadata.get(TIME_SKIP_KEY), item_type)
     if checks := normalize_checks(obj.get("checks") or metadata.get("checks")):
         metadata["checks"] = checks

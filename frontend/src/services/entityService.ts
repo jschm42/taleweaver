@@ -1,3 +1,4 @@
+import type { ItemStackConfig } from '@/composables/editor/useItemStackForm'
 import type { AuthoredCheck } from '@/components/editor/checks/checkTypes'
 import type { ConversationTopic, NpcRelation } from '@/components/editor/entity/npcConversationTypes'
 import type { RoutineWindow } from '@/components/editor/entity/npcRoutineTypes'
@@ -104,6 +105,14 @@ export interface EntityEditData {
   time_skip?: TimeSkipConfig | null
   on_depleted_script?: string | null
   on_depleted_text?: string | null
+  /** One item with a quantity, spread over places. */
+  stack?: ItemStackConfig | null
+  on_stack_added_script?: string | null
+  on_stack_added_text?: string | null
+  on_stack_removed_script?: string | null
+  on_stack_removed_text?: string | null
+  on_stack_empty_script?: string | null
+  on_stack_empty_text?: string | null
   tags?: string[] | null
   effects?: Record<string, any> | null
   stat_modifier_strength?: number | null
@@ -282,6 +291,14 @@ export interface EntityCreateData {
   time_skip?: TimeSkipConfig | null
   on_depleted_script?: string | null
   on_depleted_text?: string | null
+  /** One item with a quantity, spread over places. */
+  stack?: ItemStackConfig | null
+  on_stack_added_script?: string | null
+  on_stack_added_text?: string | null
+  on_stack_removed_script?: string | null
+  on_stack_removed_text?: string | null
+  on_stack_empty_script?: string | null
+  on_stack_empty_text?: string | null
   tags?: string[] | null
 }
 

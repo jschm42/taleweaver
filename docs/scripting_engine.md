@@ -161,6 +161,7 @@ In addition to standalone script assets, TaleWeaver allows configuring short inl
 | | `on_unlock_success_script`, `..._text` | Executes immediately when this container is successfully unlocked. |
 | | `on_unlock_failure_script`, `..._text` | Executes when unlocking this container fails or is blocked by guard. |
 | | `on_items_added_script`, `..._text` | Executes once after the player put one or more items into this container (container panel → **Put In**, or `/container_put_items`). `added_items` (list of dicts) and `added_item_ids` (list of IDs) are in scope. |
+| | `on_stack_added_script`, `on_stack_removed_script`, `on_stack_empty_script`, `..._text` | Items with a `stack`: execute when the protagonist carries more or fewer pieces, or the last one is gone. `item_id`, `quantity`, `old_quantity`, `change` and `amount` are in scope. |
 | | `on_items_removed_script`, `..._text` | Executes once after the player takes or drops one or more items out of this container (`Take`, `Take All`, or `Drop in Scene`). `removed_items` (list of dicts) and `removed_item_ids` (list of IDs) are in scope. |
 | **Switches & Container-Switches** | `gates.expression` *(Guard)* | Deterministic Python boolean condition required for a specific transition. |
 | | `on_success_script` | Executes when any state transition succeeds on this switch (or transition-specific). |
@@ -577,6 +578,13 @@ Manages world objects and inventory items. Every world item is held by exactly *
 - `tw.objects.refill(item_id: str, amount: int | None = None) -> int`: Restores `amount` (or fills to `max` when omitted) of the item's resource; returns the new current value.
 - `tw.objects.is_empty(item_id: str) -> bool`: `True` when the item has a resource and its current value is `0`.
 
+**Item stacks** (items with `stack`, see [specs/item_stacks.md](specs/item_stacks.md)). One ID stands for all pieces, wherever they are. `holder`, `to` and `source` are `"player"`, `"current"` (the protagonist's scene), or the ID of an NPC, container or scene.
+- `tw.objects.quantity(item_id: str, holder: str = "player") -> int` (also `tw.player.quantity(item_id)`): How many pieces the holder has, `0` for none. A single item counts as 1.
+- `tw.objects.add_quantity(item_id: str, amount: int = 1, to: str = "player") -> int`: Adds new pieces; returns how many were added (`0` if the item is no stack). What exceeds the carry limit stays in the scene.
+- `tw.objects.remove_quantity(item_id: str, amount: int = 1, source: str = "player") -> bool`: Uses pieces up. Returns `False` and takes nothing when there are fewer.
+- `tw.objects.move_quantity(item_id: str, amount: int, to: str = "player", source: str = "player") -> bool`: Moves pieces between two holders, e.g. a payment: `tw.objects.move_quantity("COINS", 20, to="INNKEEPER")`.
+- Hooks on the item: `on_stack_added`, `on_stack_removed`, `on_stack_empty` (`_script` / `_text`) run when the quantity the protagonist carries changed. `item_id`, `quantity`, `old_quantity`, `change` (signed) and `amount` are in scope.
+
 **Creating, destroying, hiding, and locking items**
 - `tw.objects.clone(item_id: str, scene_id: str = None, hidden: bool = None) -> ObjectProxy | None`: Creates a copy of the item with a new ID (`<ID>_1`, `<ID>_2`, ...; cloning a clone counts on from the original). The copy has the original's name, description, image, type, effects and scripts. Without `scene_id` it lies where the original lies when that is a scene, otherwise in the protagonist's scene; `"current"` puts it in the protagonist's scene. It keeps the original's hidden flag unless `hidden` is given. A cloned container starts empty. At most 20 clones per script run; returns `None` for an unknown ID. The copy is a new entity of the current game only (the adventure template is not changed) and is usable right away in the same script.
 - `tw.objects.destroy(item_id: str) -> bool`: Removes the item from the game for good: it leaves its holder and is moved to the internal scene `__DESTROYED__`.
@@ -586,6 +594,7 @@ Manages world objects and inventory items. Every world item is held by exactly *
 **`ObjectProxy`** (`tw.objects.get(item_id)`):
 - `.clone(scene_id=None, hidden=None)`, `.destroy()`, `.is_destroyed`, `.hide()`, `.reveal()`, `.is_hidden`, `.lock()`, `.unlock()`, `.is_locked`, `.location`, `.tags` *(list[str], lower-case copy)*, `.has_tag(tag: str) -> bool`
 - For items with a resource (`metadata_json["resource"]`): `.resource` *(dict | None: `label`, `current`, `max`, `cost_per_use`, `empty_message`, `is_empty`)*, `.resource_current` / `.charges` *(int | None, assignable)*, `.resource_max` *(int | None)*, `.resource_label` *(str)*, `.is_empty` *(bool)*, `.set_resource(value) -> int | None`, `.spend(amount=None) -> bool`, `.refill(amount=None) -> int | None`. Crossing from `> 0` to `0` queues `on_depleted_script` / `on_depleted_text` to run after the script.
+- For stack items: `.quantity` *(int, assignable)* and `.set_quantity(value) -> int` (this one pile; `0` removes it), `.max_quantity` *(int, 0 = no limit)*, `.is_stackable` *(bool)*.
 - `.move_to(target)`, `.give_to_player()`, `.put_into(container_id)`, `.move_to_scene(scene_id)`, `.give_to_npc(npc_id)`
 - For containers (`CONTAINER` and `CONTAINER_SWITCH`): `.items` *(list[ObjectProxy])*, `.item_ids` *(list[str])*, `.contains(item_id)`, `.put_item(item_id)`, `.take_item(item_id, to="player")`, `.min_items` *(int | None)*, `.max_items` *(int | None)*, `.is_full` *(bool)*, `.has_min_items` *(bool)*
 - For switch items (`SWITCH`, `CONTAINER_SWITCH`, or any non-`CONSTRUCTABLE` item with switch states): `.state`, `.switch_state`, `.get_state()`, `.set_state()`, `.is_state()`, `.flip()`, `.toggle()`, `.disabled_states`, `.is_state_enabled(state)`, `.is_state_disabled(state)`, `.enable_state(*states)`, `.disable_state(*states)`, `.set_state_enabled(state, enabled)`, `.status_text`, `.set_status_text(text)`, and `.clear_status_text()`.

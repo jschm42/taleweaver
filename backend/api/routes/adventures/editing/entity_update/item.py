@@ -108,6 +108,7 @@ def _update_metadata(
     item_metadata.update_action_guards(metadata_json, payload, item_type)
     item_metadata.update_item_tags(metadata_json, payload)
     item_metadata.update_item_resource(metadata_json, payload, item_type)
+    item_metadata.update_item_stack(metadata_json, payload, item_type)
     item_metadata.update_time_skip(metadata_json, payload, item_type)
     store_authored_checks(metadata_json, {"checks": payload.checks})
     item.metadata_json = metadata_json

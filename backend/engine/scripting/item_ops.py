@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Optional
 
+from backend.engine.rules.item_stacks import QUANTITY_KEY, item_stack_of
 from backend.engine.rules.pool_npc import copy_metadata, is_pool_npc
 from backend.engine.scripting.item_transfer import inventory_entry, ref_id
 
@@ -162,6 +163,16 @@ class ItemMover:
                 "is_hidden": hidden,
             }
         )
+        if scene_id != DESTROYED_SCENE_ID:
+            self._refill_used_up(eid)
+
+    def _refill_used_up(self, eid: str) -> None:
+        """A stack that was used up and is handed out again starts with its authored quantity."""
+        stack = item_stack_of(self._objects._entities[eid])
+        if stack is not None and self._objects.get(eid).quantity <= 0:
+            self._changeset.entity_updates.append(
+                {"entity_id": eid, QUANTITY_KEY: stack[QUANTITY_KEY], "is_destroyed": False}
+            )
 
     def _entry(self, eid: str, held_as: Any) -> dict[str, Any]:
         return inventory_entry(held_as or eid, self._objects._entities.get(eid))

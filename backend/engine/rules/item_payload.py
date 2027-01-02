@@ -7,6 +7,7 @@ from typing import Any, Optional
 from backend.engine.interaction.switch_states import has_switch_config
 from backend.engine.rules.item_logic import get_item_slot
 from backend.engine.rules.item_resources import effective_resource_view
+from backend.engine.rules.item_stacks import stack_view
 
 _STAT_KEYS = ("strength", "dexterity", "intelligence", "wisdom", "charisma", "armor_class")
 _STAT_MODIFIERS = tuple(f"stat_modifier_{key}" for key in _STAT_KEYS)
@@ -87,6 +88,9 @@ def with_live_item_state(item: dict[str, Any], entity_states: dict[str, Any]) ->
     resource_view = effective_resource_view(item, entity_states)
     if resource_view is not None:
         item["resource"] = resource_view
+    stack = stack_view(item, entity_states)
+    if stack is not None:
+        item["stack"] = stack
     item_id = str(item.get("id") or "")
     origin = resolve_cloned_from(item_id, entity_states)
     if origin:

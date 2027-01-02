@@ -4,6 +4,7 @@
  * Further splitting into thematic composables happens in phases 3 and 4.
  */
 
+import { normalizeItemStack, stackHookValues, type ItemStackConfig } from '@/composables/editor/useItemStackForm'
 import { conversationFormDefaults, conversationFormFromNpc, conversationSavePayload } from '@/components/editor/entity/npcConversationTypes'
 import { checkFormFields, checkSavePayload } from '@/components/editor/checks/checkTypes'
 import { routineFormDefaults, routineFormFromNpc, routineSavePayload } from '@/components/editor/entity/npcRoutineTypes'
@@ -145,6 +146,8 @@ function emptyEditForm() {
     time_skip: null as TimeSkipConfig | null,
     on_depleted_script: '',
     on_depleted_text: '',
+    stack: null as ItemStackConfig | null,
+    ...stackHookValues(),
     tags: [] as string[],
     on_success_script: '',
     on_failure_script: '',
@@ -337,6 +340,8 @@ function openCreateNpc(targetSceneId?: string) {
     time_skip: null,
     on_depleted_script: '',
     on_depleted_text: '',
+    stack: null as ItemStackConfig | null,
+    ...stackHookValues(),
     tags: [],
     on_success_script: '',
     on_failure_script: '',
@@ -432,6 +437,8 @@ function handleItemTypeSelected(itemType: string, isFixed = false, preselectedSl
     time_skip: String(itemType).toUpperCase() === 'TIME_SKIP' ? defaultTimeSkip(form.value.time_system === 'units') : null,
     on_depleted_script: '',
     on_depleted_text: '',
+    stack: null as ItemStackConfig | null,
+    ...stackHookValues(),
     tags: [] as string[],
     on_success_script: '',
     on_failure_script: '',
@@ -1234,6 +1241,8 @@ function loadEntityEditor(type: string, id: string, currentName: string, current
     time_skip: selectedObject?.time_skip || metadata?.time_skip || null,
     on_depleted_script: selectedObject?.on_depleted_script || metadata?.on_depleted_script || '',
     on_depleted_text: selectedObject?.on_depleted_text || metadata?.on_depleted_text || '',
+    stack: normalizeItemStack(selectedObject?.stack || metadata?.stack),
+    ...stackHookValues(selectedObject, metadata),
     tags: Array.isArray(selectedObject?.tags) ? [...selectedObject.tags] : Array.isArray(metadata?.tags) ? [...metadata.tags] : [],
     on_success_script: selectedObject?.on_success_script || metadata?.switch?.on_success_script || metadata?.on_success_script || '',
     on_failure_script: selectedObject?.on_failure_script || metadata?.switch?.on_failure_script || metadata?.on_failure_script || '',
@@ -1569,6 +1578,9 @@ async function saveEntityText(data: any) {
         if (itemType !== 'CONSTRUCTABLE' && data.resource) {
           createPayload.resource = data.resource
         }
+        if (data.stack) {
+          Object.assign(createPayload, { stack: data.stack, ...stackHookValues(data) })
+        }
         if (data.time_skip) createPayload.time_skip = data.time_skip
         if (itemType !== 'CONSTRUCTABLE' && data.on_depleted_script) {
           createPayload.on_depleted_script = data.on_depleted_script
@@ -1692,6 +1704,7 @@ async function saveEntityText(data: any) {
       switch_transitions: editEntityContext.value.type === 'object' ? data.switch_transitions : undefined,
       action_guards: editEntityContext.value.type === 'object' ? (data.action_guards || {}) : undefined,
       resource: editEntityContext.value.type === 'object' ? (data.resource || null) : undefined,
+      ...(editEntityContext.value.type === 'object' ? { stack: data.stack || null, ...stackHookValues(data) } : {}),
       time_skip: data.time_skip || undefined,
       on_depleted_script: editEntityContext.value.type === 'object' ? data.on_depleted_script : undefined,
       on_depleted_text: editEntityContext.value.type === 'object' ? data.on_depleted_text : undefined,

@@ -102,10 +102,11 @@ Gate: spec `docs/specs/npc_routines.md` accepted.
 | [#306](https://github.com/jschm42/taleweaver/issues/306) | Item tags |
 | [#307](https://github.com/jschm42/taleweaver/issues/307) | Item resources: charges, ammunition, fuel, durability |
 | [#308](https://github.com/jschm42/taleweaver/issues/308) | Group identical items in the inventory display |
+| [Spec](docs/specs/item_stacks.md) | Item stacks: one item with a quantity, spread over places |
 
 Gate: action guards cover every path that moves or uses an item, including Game Master changes.
 
-Not planned for now: item weight and real stack quantities.
+Not planned for now: item weight.
 
 ## Phase 1c: NPC Pool & Respawn
 

@@ -8,6 +8,7 @@ from sqlalchemy import and_, func, or_, select
 
 from backend.engine.interaction.action_guard_flow import check_item_action_guard
 from backend.engine.interaction.container_put import split_item_refs
+from backend.engine.interaction.item_stack_flow import entry_label, resolve_amounts
 from backend.models.world_entity import WorldEntity
 
 MAX_DROP_PER_ACTION = 20
@@ -74,9 +75,9 @@ async def _drop_one(handler: Any, ref: str) -> tuple[str | None, str | None, lis
         return None, drop_reason or f"{candidate.get('name') or ref} cannot be dropped.", []
 
     dropped_item = inventory.pop(item_idx)
+    dropped_name = entry_label(dropped_item, handler.state.entity_states) or ref
     handler.avatar.inventory = inventory
     await handler._spawn_scene_item(dropped_item)
-    dropped_name = str(dropped_item.get("name") or dropped_item.get("id") or ref)
 
     events: list[tuple[str, str]] = []
     drop_meta = await _load_drop_metadata(handler, dropped_item)
@@ -104,11 +105,16 @@ async def drop_inventory_items(
         usage = "Usage: /drop_items <item>[, <item> ...]" if multi else "Usage: /drop <item name>"
         return usage, []
 
-    dropped_names: list[str] = []
     errors: list[str] = []
+    dropped_names: list[str] = []
     events: list[tuple[str, str]] = []
-    for ref in refs:
-        name, err, item_events = await _drop_one(handler, ref)
+    for wanted in refs:
+        # One by one: an on_drop script of the last item pours split piles together again.
+        resolved, too_many = await resolve_amounts(handler.manager, [wanted])
+        errors.extend(too_many)
+        if not resolved:
+            continue
+        name, err, item_events = await _drop_one(handler, resolved[0])
         if name:
             dropped_names.append(name)
         elif err:

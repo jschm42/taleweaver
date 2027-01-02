@@ -164,7 +164,11 @@ class NPCVitalsMixin:
             "stamina": npc_state["stamina"],
         }
         result = resolve_consumable_effects(npc_state, item, catalog=catalog, elapsed_ticks=elapsed)
-        mover.destroy(item_id)
+        pile = mover._objects.get(item_id)
+        if pile.quantity > 1:
+            pile.set_quantity(pile.quantity - 1)
+        else:
+            mover.destroy(item_id)
 
         update: dict[str, Any] = {"entity_id": self._id}
         for key in ("hp", "mana", "stamina"):

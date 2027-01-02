@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from backend.engine.interaction.item_stack_world import use_one_of_stack
 from backend.engine.rules.consumable_effects import (
     RESOURCE_LABELS,
     RESOURCES,
@@ -44,7 +45,8 @@ class CombatConsumableMixin:
             )
             if is_match and not removed:
                 removed = True
-                continue
+                if not use_one_of_stack(self.state, inv_item):
+                    continue
             new_inventory.append(inv_item)
         self.avatar.inventory = new_inventory
 

@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
+from backend.engine.interaction.item_stack_placement import place_item_stacks
 from backend.engine.sessions.session_adventure import (
     SESSION_MANIFEST_SNAPSHOT_KEY,
     extract_snapshot,
@@ -118,6 +119,19 @@ def _extend_snapshot(
     )
 
 
+async def _place_stacks(
+    db: AsyncSession,
+    state: SessionState,
+    entities: list[WorldEntity],
+    scene_ids: set[str],
+    known_entities: set[str],
+) -> None:
+    """The new regions' share of stack items, also of items the session already has."""
+    added = _held_by(entities, scene_ids) - known_entities
+    only_at = {str(i).upper() for i in scene_ids | added}
+    await place_item_stacks(db, state, entities, scene_ids, only_at=only_at)
+
+
 async def expand_session(db: AsyncSession, state: SessionState) -> list[dict[str, Any]]:
     """Copies every pending region into the session; returns the added regions (commits)."""
     sections = await pending_sections(db, state)
@@ -155,6 +169,8 @@ async def expand_session(db: AsyncSession, state: SessionState) -> list[dict[str
                 unlock_rule=entity.unlock_rule,
             )
         )
+    await db.flush()
+    await _place_stacks(db, state, entities, scene_ids, session_entities)
     _extend_snapshot(state, template, sections, scene_ids)
     await db.commit()
     return sections

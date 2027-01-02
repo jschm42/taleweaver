@@ -30,6 +30,7 @@ from backend.engine.characters.character_view import CharacterAvatar
 from backend.engine.characters.roster import ensure_roster
 from backend.engine.characters.sheet import DEFAULT_HERO_ID
 from backend.engine.characters.storage import store_roster
+from backend.engine.rules.item_stacks import ITEM_STACK_KEY, normalize_item_stack, store_item_stack
 from backend.engine.rules.npc_routines import ROUTINE_KEY, normalize_routine_metadata, routine_of
 from backend.engine.sessions.adventure_logic import AdventureLogic
 from backend.models.adventure_template import AdventureTemplate
@@ -195,6 +196,7 @@ async def import_entity_bundle(
             store_item_resource(
                 meta, meta.get(ITEM_RESOURCE_KEY), str(values.get("item_type") or "")
             )
+        store_item_stack(meta, meta.get(ITEM_STACK_KEY), values.get("item_type"))
         store_time_skip(meta, meta.get(TIME_SKIP_KEY), values.get("item_type"))
         values["metadata_json"] = meta
 
@@ -294,6 +296,20 @@ def _drop_missing_routine_scenes(
     values["metadata_json"] = metadata
 
 
+def _drop_missing_stack_places(
+    values: dict[str, Any], ids: _TemplateIds, warnings: list[str]
+) -> None:
+    metadata = dict(values.get("metadata_json") or {})
+    stack = normalize_item_stack(metadata.get(ITEM_STACK_KEY))
+    known_ids = {i.upper() for i in (*ids.scenes, *ids.entities)}
+    places = stack["places"] if stack else []
+    known = [place for place in places if place["at"].upper() in known_ids]
+    if stack is None or len(known) == len(places):
+        return
+    warnings.append("Removed stack places that do not exist in this adventure.")
+    values["metadata_json"] = {**metadata, ITEM_STACK_KEY: {**stack, "places": known}}
+
+
 def _drop_missing_references(
     values: dict[str, Any], ids: _TemplateIds, warnings: list[str]
 ) -> None:
@@ -305,6 +321,7 @@ def _drop_missing_references(
         warnings.append("Removed allowed scenes that do not exist in this adventure.")
     values["allowed_scenes"] = allowed
     _drop_missing_routine_scenes(values, ids, warnings)
+    _drop_missing_stack_places(values, ids, warnings)
 
     inventory = [i for i in values.get("inventory") or [] if _inventory_item_id(i) in objects]
     if len(inventory) != len(values.get("inventory") or []):

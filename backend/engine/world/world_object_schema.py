@@ -40,6 +40,26 @@ class ItemResourceSchema(WorldBaseSchema):
     )
 
 
+class StackPlaceSchema(WorldBaseSchema):
+    at: str = Field(..., description="ID of the scene, container or NPC that holds some of it.")
+    quantity: int = Field(default=1, ge=1, le=999999, description="How many are there.")
+    hidden: bool = Field(
+        default=False, description="In a scene only: hidden until discovered or revealed."
+    )
+
+
+class ItemStackSchema(WorldBaseSchema):
+    quantity: int = Field(
+        default=1, ge=1, le=999999, description="How many lie where the object itself is."
+    )
+    max: int = Field(
+        default=0, ge=0, le=999999, description="Most the protagonist can carry, 0 = no limit."
+    )
+    places: list[StackPlaceSchema] = Field(
+        default_factory=list, description="Further places that hold some of the same item."
+    )
+
+
 class ActionGuardSchema(WorldBaseSchema):
     action: Literal["equip", "unequip", "use", "pickup", "drop", "transfer"] = Field(
         ...,
@@ -398,6 +418,34 @@ class WorldObjectSchema(WorldBaseSchema):
     on_depleted_text: str = Field(
         default="",
         description="Optional system message shown when this item's resource reaches 0.",
+    )
+    stack: ItemStackSchema | None = Field(
+        default=None,
+        description="Optional quantity for things that come in numbers (coins, arrows, potions): one object, many pieces. Null for single things, never for WEAPON, WEARABLE, container, switch or CONSTRUCTABLE.",
+    )
+    on_stack_added_script: str = Field(
+        default="",
+        description="Optional script run when the protagonist got more of this stack item (item_id, quantity, old_quantity, change, amount in scope).",
+    )
+    on_stack_added_text: str = Field(
+        default="",
+        description="Optional system message shown when the protagonist got more of this stack item.",
+    )
+    on_stack_removed_script: str = Field(
+        default="",
+        description="Optional script run when some of the carried stack was used, given away or dropped (item_id, quantity, old_quantity, change, amount in scope).",
+    )
+    on_stack_removed_text: str = Field(
+        default="",
+        description="Optional system message shown when some of the carried stack was used, given away or dropped.",
+    )
+    on_stack_empty_script: str = Field(
+        default="",
+        description="Optional script run when the last one of the carried stack is gone (item_id, quantity, old_quantity, change, amount in scope).",
+    )
+    on_stack_empty_text: str = Field(
+        default="",
+        description="Optional system message shown when the last one of the carried stack is gone.",
     )
 
     model_config = {"extra": "forbid"}

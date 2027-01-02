@@ -22,6 +22,7 @@ import { AMOUNT_PATTERN } from '@/utils/specialAttacks'
 import type { TtsVoiceList } from '@/types'
 import { cleanItemTags } from '@/components/editor/items/itemList'
 import { useItemActionGuardsForm } from '@/composables/editor/useItemActionGuardsForm'
+import { stackHookValues, useItemStackForm, type ItemStackConfig, type StackHookFields } from '@/composables/editor/useItemStackForm'
 import { useItemResourceForm, type ItemResourceConfig } from '@/composables/editor/useItemResourceForm'
 import { useItemSwitchForm } from '@/composables/editor/useItemSwitchForm'
 import { entityService } from '@/services/entityService'
@@ -121,7 +122,8 @@ export type EntityFormProps = {
     on_leave_scene_script?: string
     on_leave_scene_text?: string
     helpers_script?: string
-  }
+    stack?: ItemStackConfig | null
+  } & Partial<StackHookFields>
   referenceOptions?: Array<{ id: string; name?: string; imageUrl?: string | null; type?: string }>
   ruleEnforcementMode: string
   isSaving: boolean
@@ -200,6 +202,7 @@ const localForm = ref<LocalEntityForm>({
   on_read_text: '',
   on_depleted_script: '',
   on_depleted_text: '',
+  ...stackHookValues(),
   on_leave_scene_script: '',
   on_leave_scene_text: '',
   helpers_script: '',
@@ -291,6 +294,16 @@ const {
   buildResourcePayload,
 } = useItemResourceForm(localForm, currentItemType)
 
+const {
+  stackEnabled,
+  stackForm,
+  stackSupported,
+  stackSummary,
+  syncStackFromForm,
+  setStackEnabled,
+  buildStackPayload,
+} = useItemStackForm(localForm, currentItemType)
+
 const editor = useOptionalEditor()
 const isUnitsClock = computed(() => isUnitsSystem((editor?.form ?? {}) as TimeForm))
 const timeSkipInvalid = computed(() =>
@@ -300,6 +313,7 @@ function syncFromForm() {
   syncSwitchFromForm()
   syncActionGuardsFromForm()
   syncResourceFromForm()
+  syncStackFromForm()
 }
 
 // Initial sync
@@ -672,6 +686,8 @@ function handleSave() {
     ...buildSwitchPayload(),
     action_guards: buildActionGuardsPayload(),
     resource: buildResourcePayload(),
+    stack: buildStackPayload(),
+    ...stackHookValues(localForm.value),
     time_skip: currentItemType.value === 'TIME_SKIP' ? localForm.value.time_skip : null,
     tags: cleanItemTags(localForm.value.tags),
     effects: parsedEffects,
@@ -881,6 +897,11 @@ const textLogPreviewClass = computed(() => {
     getActionGuard,
     setActionGuardField,
     clearActionGuard,
+    stackEnabled,
+    stackForm,
+    stackSupported,
+    stackSummary,
+    setStackEnabled,
     resourceEnabled,
     resourceLabel,
     resourceMax,

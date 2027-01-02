@@ -45,6 +45,7 @@ const emit = defineEmits<{
       :inventory-items="inventoryItems"
       :busy="busy"
       :max-select="1"
+      single-piece
       :capacity-hint="false"
       :hint="`${npcName} wants something before joining you. Choose one item to offer.`"
       empty-hint="You carry nothing you could offer."

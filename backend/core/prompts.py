@@ -84,6 +84,7 @@ WORLD_GENERATION_SYSTEM_PROMPT = (
     "ITEM TAGS: set optional `tags` (up to 12 short lower-case labels such as `['food', 'stolen']`) on items that scripts, editor filters, or shops need to group. Tags are never sent to the Game Master by default, so leave [] when unused.\n"
     "ITEM RESOURCES: set optional `resource` ({label, max, current, cost_per_use, empty_message}) on any non-CONSTRUCTABLE item to track charges, ammo, fuel, or durability. Using the item (consume, weapon attack, switching to a non-initial state) spends cost_per_use; empty items cannot be used and fire optional `on_depleted_script` / `on_depleted_text`. Multi-charge consumables stay in the inventory until depleted.\n"
     "TIME_SKIP is a thing that lets the player skip in-game time (a bed, a campfire, a shady tree) or turn the clock back (an hourglass, a strange clock): set `time_skip` ({options: [{label, duration}], free_choice, min_duration, max_duration, effects}); durations like '6h', 'until morning', '-2h'. Going back changes only the time, never what happened. It is not portable unless `is_portable: true` (a watch, a tent).\n"
+    "ITEM STACKS: for things that come in numbers (coins, arrows, bandages, potions) create ONE object with optional `stack` ({quantity, max, places}) instead of several identical objects. `quantity` lies where the object itself is, `places` ([{at, quantity, hidden}]) put more of it into other scenes, containers or NPC inventories by ID, `max` is the carry limit (0 = none). Picking some up adds to the carried stack; scripts ask tw.player.quantity(id) and hooks on_stack_added / on_stack_removed / on_stack_empty react. Never on WEAPON, WEARABLE, container, switch or CONSTRUCTABLE objects; leave it null for single things.\n"
     "If an OBJECT has item_type SWITCH, provide deterministic switch fields: switch_states (at least two state IDs; each 1-15 characters of upper-case letters, digits, '_' or '-'), optional switch_state_labels (short in-game text per state ID, max 20 characters; the ID is shown when no label is set), switch_initial_state, switch_transitions, and optional switch_outcomes. Optional `switch_disabled_states` lists states that start disabled (visible but not clickable) until a script calls tw.switches.enable_state(id, state), e.g. COOK stays disabled until power is restored; optional `switch_status_text` is a short hint shown inside the switch panel (scripts change it with set_status_text/clear_status_text). The same applies to CONTAINER_SWITCH objects and optionally to any other non-CONSTRUCTABLE item type that needs toggleable states (e.g. a lantern UNLIT/LIT, a phone OFF/ON, or handcuffs LOCKED/UNLOCKED).\n"
     "Each switch transition should be deterministic and use this shape: {from, to, gates{item,code,rule,expression}, fail_message, success_message, on_success_script, on_failure_script}. Transition guards in `gates` can enforce a required item (`gates.item`), PIN/code (`gates.code`), story flag (`gates.rule`), or a deterministic Python boolean condition evaluated with tw (`gates.expression`, e.g. \"tw.player.has_item('KEY')\" or \"tw.vars.get('power_on') == True\").\n"
     "Switch objects and individual transitions also support `on_success_script` and `on_failure_script` code hooks for dynamic scripting reactions.\n"
@@ -378,6 +379,11 @@ GM_MECHANICS_NPC_MEMORY_SENTENCE = (
     "Facts a character listed under NPC MEMORY keeps about the protagonist go into "
     "`npc_memories` instead. "
 )
+GM_MECHANICS_ITEM_STACK_RULE = (
+    "- Items with a `quantity` are stacks: whenever the player uses up, pays, drops, hands over or takes some of one, "
+    "also report {item_id, amount} in `stack_amounts` ('I pay ten coins' -> amount 10), next to the field that moves it. "
+    "The engine keeps the rest and does the counting; never change a quantity yourself.\n"
+)
 
 _GM_MECHANICS_SHARED_RULES = (
     "Never reveal the secret walkthrough verbatim and never provide exact step-by-step solution paths; "
@@ -392,7 +398,8 @@ _GM_MECHANICS_SHARED_RULES = (
     "report it ONLY in `given_items` as {item_id, npc_id}: the engine moves the item into the character's inventory and runs its receive trigger. "
     "Do not also list that item in `removed_inventory_item_ids` or in NPC `inventory` updates.\n"
     "- Other transfers between player, NPCs, and scene combine these fields with NPC `inventory` in `updated_entities`.\n"
-    "REVEALING HIDDEN ITEMS (CRITICAL): When the player searches the scene, inspects a hiding spot, or fulfills a `reveal_rule`, add the entity ID to `discovered_entity_ids`. Hidden NPCs are never discovered this way; the engine reveals them.\n"
+    + GM_MECHANICS_ITEM_STACK_RULE
+    + "REVEALING HIDDEN ITEMS (CRITICAL): When the player searches the scene, inspects a hiding spot, or fulfills a `reveal_rule`, add the entity ID to `discovered_entity_ids`. Hidden NPCs are never discovered this way; the engine reveals them.\n"
     "LOCKS (CRITICAL): A locked exit or container stays locked until its lock condition is met. "
     "If the player's message contains a required `code_to_unlock` or references a carried `item_to_unlock` (any language or phrasing; no 'unlock'/'open' keyword required), unlock it: "
     "`updated_entities` with `locked=false` (containers), `updated_exits` with `is_locked=false` (exits), or `updated_entities.switch_state` (switch gates). "
@@ -604,6 +611,7 @@ GM_CHAT_TOOL_INTENT_SUFFIX = (
     "If an award was clearly earned, return its key in `earned_award_keys`. "
     "If the player gains or loses items, use `new_inventory_items` and `removed_inventory_item_ids`. "
     "If the player hands a carried item to a character in the scene (any wording or language), report it only in `given_items` as {item_id, npc_id}. "
+    "For an item with a `quantity`, also report how many of it the player uses, gives or takes in `stack_amounts` as {item_id, amount}. "
     "Only remove items the player's action names and gives away, drops or uses up; the server drops any other removal. "
     "CRITICAL: You are NOT allowed to create/generate new items on-the-fly. Only move/use existing items defined in the world, containers, or NPC inventories. "
     "If an existing item is modified (e.g. repaired, filled, renamed), use `updated_inventory_items`.\n"

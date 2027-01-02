@@ -9,6 +9,8 @@ from typing import Any, Optional
 from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
+from backend.engine.interaction.item_stack_flow import entry_label
+from backend.engine.rules.item_stacks import stack_view
 from backend.models.session_state import SessionState
 from backend.models.world_entity import WorldEntity
 
@@ -83,7 +85,7 @@ class CombatLootMixin:
             isinstance(inv, dict) and str(inv.get("id") or "").upper() == existing_ent.id.upper()
             for inv in (getattr(self.avatar, "inventory", None) or [])
         )
-        if existing_ent.is_in_inventory or carried_on_avatar:
+        if carried_on_avatar:
             return
 
         existing_ent.current_scene_id = self.state.current_scene_id
@@ -148,6 +150,9 @@ class CombatLootMixin:
                 normalized.append(entry)
             elif isinstance(it, str) and it.strip():
                 normalized.append(await self._resolve_loot_reference(it.strip()))
+        for entry in normalized:
+            if stack := stack_view(entry, self.state.entity_states):
+                entry["stack"] = stack
         return normalized
 
     def _loot_take(self, combat: dict[str, Any], arg: str) -> str:
@@ -158,9 +163,10 @@ class CombatLootMixin:
         picked = loot_items.pop(idx)
         self.avatar.inventory = [*list(self.avatar.inventory or []), picked]
         combat["loot_items"] = loot_items
-        self._append_combat_log(combat, f"Loot taken: {picked.get('name', 'Unknown Item')}", "loot")
+        label = entry_label(picked, self.state.entity_states) or "item"
+        self._append_combat_log(combat, f"Loot taken: {label}", "loot")
         self._set_combat_state(combat)
-        return f"Added {picked.get('name', 'item')} to your inventory."
+        return f"Added {label} to your inventory."
 
     async def _loot_leave(self, combat: dict[str, Any], arg: str) -> str:
         loot_items = list(combat.get("loot_items") or [])
@@ -170,11 +176,10 @@ class CombatLootMixin:
         dropped = loot_items.pop(idx)
         await self._spawn_scene_item(dropped)
         combat["loot_items"] = loot_items
-        self._append_combat_log(
-            combat, f"Loot dropped to scene: {dropped.get('name', 'Unknown Item')}", "loot"
-        )
+        label = entry_label(dropped, self.state.entity_states) or "Item"
+        self._append_combat_log(combat, f"Loot dropped to scene: {label}", "loot")
         self._set_combat_state(combat)
-        return f"{dropped.get('name', 'Item')} dropped to the current scene."
+        return f"{label} dropped to the current scene."
 
     async def _clear_combat_state(self) -> None:
         drop_combat_state(self.state)
@@ -199,9 +204,7 @@ class CombatLootMixin:
 
         if not dropped_items:
             return "Combat finished. No loot remained to drop."
-        names = [
-            str(item.get("name") or item.get("id") or "Unknown Item") for item in dropped_items
-        ]
+        names = [entry_label(item, self.state.entity_states) for item in dropped_items]
         return "Loot dropped to the scene:\n" + "\n".join(f"- {name}" for name in names)
 
     async def settle_loot_on_scene_exit(self) -> str | None:
@@ -221,13 +224,13 @@ class CombatLootMixin:
         drop_combat_state(self.state)
         if not dropped:
             return None
-        names = [str(item.get("name") or item.get("id") or "Unknown Item") for item in dropped]
+        names = [entry_label(item, self.state.entity_states) for item in dropped]
         return "You leave the remaining loot behind: " + ", ".join(names)
 
     async def _loot_take_all(self, combat: dict[str, Any]) -> str:
         """Moves every remaining loot item into the inventory and ends the loot phase."""
         taken = list(combat.get("loot_items") or [])
-        names = [str(item.get("name") or item.get("id") or "Unknown Item") for item in taken]
+        names = [entry_label(item, self.state.entity_states) for item in taken]
         if taken:
             self.avatar.inventory = [*list(self.avatar.inventory or []), *taken]
             combat["loot_items"] = []

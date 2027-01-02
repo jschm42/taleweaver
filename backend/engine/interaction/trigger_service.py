@@ -15,6 +15,8 @@ from backend.engine.checks.hero import hero_attributes
 from backend.engine.conversations.ops import apply_conversation_ops
 from backend.engine.conversations.state import CONVERSATIONS_STATE_KEY
 from backend.engine.cutscenes.queue import apply_cutscene_ops
+from backend.engine.interaction.item_stack_flow import touches_items
+from backend.engine.interaction.item_stack_world import settle_item_stacks
 from backend.engine.interaction.script_item_apply import (
     apply_player_inventory,
     insert_cloned_entities,
@@ -148,6 +150,20 @@ class TriggerService:
         return SwitchService.evaluate_gate_expression(expr, context)
 
     @classmethod
+    async def _settle_stacks(
+        cls, db: AsyncSession, state: SessionState, changeset: ScriptChangeset
+    ) -> list[str]:
+        """One pile per stack item again; its triggers run with the player's next turn."""
+        avatar = await cls._load_avatar(db, state) if touches_items(changeset) else None
+        if avatar is None:
+            return []
+        await db.flush()
+        notices = await settle_item_stacks(db, state, avatar)
+        for notice in notices:
+            db.add(ChatMessage(session_id=state.session_id, role="system", content=notice))
+        return notices
+
+    @classmethod
     async def execute_trigger(
         cls,
         db: AsyncSession,
@@ -246,6 +262,7 @@ class TriggerService:
             await cls._sync_npc_personas(db, state, context.changeset)
             await sync_entity_rows(db, state, context.changeset)
             await sync_exit_rows(db, state, context.changeset)
+            messages.extend(await cls._settle_stacks(db, state, context.changeset))
 
             avatar = await cls._load_avatar(db, state)
             seq_msgs = await apply_sequence_changeset(adventure, state, avatar, context.changeset)

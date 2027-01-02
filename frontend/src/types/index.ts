@@ -206,6 +206,8 @@ export interface InventoryItem {
   cloned_from?: string | null
   image_url?: string | null
   item_type?: string
+  /** Quantity of a stack item; missing for single items. */
+  stack?: { quantity: number; max: number; base_id: string } | null
   resource?: {
     label: string
     current: number
