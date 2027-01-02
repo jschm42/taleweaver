@@ -8,7 +8,7 @@ adventures.
 ## Starting and stopping
 
 * Pick the **Auto-Play** card in the action bar under the story (or type `/playagent`).
-* The control panel opens at the top right of the stage. **Stop** (square button) or
+* The control panel opens at the top right of the stage (on phones it is a tab, see below). **Stop** (square button) or
   `/playagent off` gives you back control at any time.
 * The agent stops by itself when the adventure is won or lost, and after three turns in a row
   in which it got stuck.
@@ -48,6 +48,12 @@ The panel wears the adventure's skin and floats over the stage, so the story kee
 the status, the hero's latest thought, the instruction field, play style and dialogue level, and
 the most important controls: Pause/Resume (or Next Step), Auto/Step, expand and stop. Picking
 the Custom play style there opens the full panel when no description exists yet. Your browser remembers whether the panel was minimized.
+
+On phones (upright or sideways) nothing floats over the story. The agent runs in a tab with a robot
+icon and the status light at the right end of the story tabs. Tapping it opens the control panel in
+the story area; tapping it again or **Minimize** leads back to the story while the agent keeps
+playing. Its turns do not close the open panel. The button next to the tab is Pause/Resume, or
+Next Step in Step mode. Starting the agent leaves the story in view.
 
 ## Walkthrough
 

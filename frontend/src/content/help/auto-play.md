@@ -18,7 +18,7 @@ hidden, and unexplored places remain unnamed on its map.
 ## Starting and stopping
 
 - Pick the **Auto-Play** card in the action bar, or type `/playagent` (or `/playagent on`).
-- The control panel floats at the top right of the stage. **Stop** (the square button) or
+- The control panel floats at the top right of the stage (on a phone it is a tab, see below). **Stop** (the square button) or
   `/playagent off` gives control back to you at any time.
 - The agent stops on its own when the adventure is won or lost, and after three stuck turns
   in a row.
@@ -43,6 +43,14 @@ hidden, and unexplored places remain unnamed on its map.
 
 **Minimize** shrinks the panel to a small dock at the bottom right that keeps the latest
 thought and the main controls. Your browser remembers whether it was minimized.
+
+### On a phone
+
+The agent never covers the story there: it runs in its own tab with a **robot** icon at the right
+end of the tabs above the story. The light shows whether it plays, thinks or is paused. Tap the
+tab to open the control panel in place of the story; tap it again (or **Minimize**) to read on
+while the agent keeps playing. The button next to it is **Pause / Resume**, or **Next Step** in
+Step mode.
 
 ## Commands
 
