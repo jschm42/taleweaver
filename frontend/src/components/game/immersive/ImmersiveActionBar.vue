@@ -2,8 +2,8 @@
 /**
  * ImmersiveActionBar — the ornate playing-card dock under the story feed.
  *
- * Quick access to Quests, World Map, Hero Sheet, Chronicles, Hint, Memories, Rest (and Debug) as a
- * fanned hand of collector cards: each card shows its artwork (src/assets/menu-cards) with a
+ * Quick access to Quests, World Map, Hero Sheet, Chronicles, Hint, Memories, Rest, Auto-Play (and
+ * Debug) as a fanned hand of collector cards: each card shows its artwork (src/assets/menu-cards) with a
  * gilded frame. Hovering or focusing a card magnifies it prominently out of the hand, while
  * neighbours part and scale smoothly. The ornamental in-game clock sits left of the cards and
  * the experience counter right of them on wide screens.
@@ -33,6 +33,7 @@ import { useShortDock } from '@/composables/useViewport'
 import FooterClock from './FooterClock.vue'
 import FooterXp from './FooterXp.vue'
 import type { GameTimeView } from './gameClockTime'
+import autoplayArt from '@/assets/menu-cards/autoplay.webp'
 import heroArt from '@/assets/menu-cards/hero.webp'
 import hintsArt from '@/assets/menu-cards/hints.webp'
 import ideasArt from '@/assets/menu-cards/ideas.webp'
@@ -187,6 +188,7 @@ const allItems = computed<DockItem[]>(() => {
   if (props.agentActive || props.canStartAgent) {
     items.push({
       id: 'autoplay',
+      art: autoplayArt,
       label: 'Auto-Play',
       title: props.agentActive
         ? 'Show the Play-Agent panel'
