@@ -1308,6 +1308,17 @@ class GameMasterLLM:
         """Builds LiteLLM kwargs for a structured-output (Pydantic) task."""
         normalized_model = self._normalize_model(model)
         json_mode = uses_json_mode_fallback(self.provider, normalized_model)
+        ollama_gemma_format_bug = (
+            not json_mode
+            and self.provider == "ollama"
+            and self._is_gemma_thinking_model(normalized_model)
+        )
+        if ollama_gemma_format_bug:
+            # Ollama silently ignores `format` while `think=false` is set for Gemma 4
+            # (ollama/ollama#15260, fixed in Ollama 0.21.1). This path always switches thinking
+            # off, and Ollama's schema is only in `format`, so below 0.21.1 the model would get
+            # no schema at all: inject it into the prompt instead.
+            json_mode = True
         if json_mode:
             # Inject the schema into the prompt since strict enforcement is bypassed.
             system_prompt += json_schema_instruction(response_model)
@@ -1328,7 +1339,7 @@ class GameMasterLLM:
             from backend.core.custom_openai import structured_response_format
 
             response_format = structured_response_format(self, response_model)
-        if response_format is not None:
+        if response_format is not None and not ollama_gemma_format_bug:
             kwargs["response_format"] = response_format
         if not json_mode:
             self._apply_thinking_settings(kwargs)

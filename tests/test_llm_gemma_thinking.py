@@ -1,6 +1,7 @@
 """Gemma 4 reasoning: `<|channel>thought ... <channel|>` blocks and their off switches."""
 
 import pytest
+from pydantic import BaseModel
 
 from backend.core.llm_router import GameMasterLLM
 from backend.core.llm_stream_filters import (
@@ -233,3 +234,32 @@ def test_other_providers_send_nothing_when_gemma_thinking_is_off(monkeypatch):
     router._suppress_default_thinking(kwargs)
     assert "thinking" not in kwargs
     assert "extra_body" not in kwargs
+
+
+class _Mechanics(BaseModel):
+    kind: str = "other"
+    target: str = ""
+
+
+def test_ollama_gemma_structured_request_carries_the_schema_in_the_prompt(monkeypatch):
+    """Ollama < 0.21.1 drops `format` while `think=false` is set (ollama#15260)."""
+    router = _router(monkeypatch, "ollama", {"ollama_url": "http://localhost:11434"})
+    request = router._build_structured_request(
+        "Interpret.", "I open the door.", _Mechanics, "gemma4:26b"
+    )
+
+    assert request.json_mode is True
+    assert "response_format" not in request.kwargs
+    assert "SCHEMA" in request.kwargs["messages"][0]["content"]
+    assert request.kwargs["think"] is False
+
+
+def test_ollama_non_gemma_structured_request_keeps_the_schema(monkeypatch):
+    router = _router(monkeypatch, "ollama", {"ollama_url": "http://localhost:11434"})
+    request = router._build_structured_request(
+        "Interpret.", "I open the door.", _Mechanics, "llama3.2"
+    )
+
+    assert request.json_mode is False
+    assert request.kwargs["response_format"] is _Mechanics
+    assert "think" not in request.kwargs
