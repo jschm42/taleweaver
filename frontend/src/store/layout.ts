@@ -31,3 +31,25 @@ export function toggleGameHeaderPin() {
     /* storage unavailable (private mode) */
   }
 }
+
+const TOUCH_DOCK_HIDDEN_KEY = 'tw_touch_dock_hidden'
+
+function readTouchDockHidden(): boolean {
+  try {
+    return localStorage.getItem(TOUCH_DOCK_HIDDEN_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+/** In-game action bar on touch devices: shown by default, put away with its handle. */
+export const isTouchDockHidden = ref(readTouchDockHidden())
+
+export function setTouchDockHidden(hidden: boolean) {
+  isTouchDockHidden.value = hidden
+  try {
+    localStorage.setItem(TOUCH_DOCK_HIDDEN_KEY, String(hidden))
+  } catch {
+    /* storage unavailable (private mode) */
+  }
+}
