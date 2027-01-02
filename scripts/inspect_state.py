@@ -358,15 +358,11 @@ async def cmd_list_disk_adventures(args):
 async def cmd_import_adventure(args):
     target = args.file_path
     if not target:
-        default_adv = Path(PROJECT_ROOT) / "adventures" / "default" / "combat_test_adventure.adv"
-        if default_adv.exists():
-            target = str(default_adv)
-        else:
-            print(
-                "ERROR: Please specify an adventure file (.adv, .adz) or directory to import.",
-                file=sys.stderr,
-            )
-            sys.exit(1)
+        print(
+            "ERROR: Please specify an adventure file (.adv, .adz) or directory to import.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
     target_path = Path(target)
     if not target_path.is_absolute():

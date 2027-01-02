@@ -118,6 +118,16 @@ then the last good copy on disk (`DATA_DIR/adventure_library/library_cache*.json
 source that is offline still shows its last catalog. Update badges and *Update all* consider
 every source; when an adventure is listed in several, the highest version wins.
 
+### Default adventure
+
+The package contains no adventures. After a user's first sign-in the client calls
+`POST /api/adventures/import-defaults`, which installs the default adventure (*The Architect*,
+`DEFAULT_ADVENTURES` in `backend/services/default_adventures.py`) from the built-in source. Without
+a connection, or when the admin switched that source off, it answers `unavailable` and the next
+visit tries again; until then the setup assistant offers the library instead. **Restore Defaults**
+in the portal downloads it again. Removing or renaming its `origin_id` in the official library
+breaks this.
+
 ## 4. Security
 
 - Source URLs must use `https` and carry no credentials, query or fragment.

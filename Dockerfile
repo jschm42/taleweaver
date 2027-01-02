@@ -42,9 +42,6 @@ RUN chmod +x entrypoint.sh
 # Install project package
 RUN poetry install --without dev
 
-# Copy adventures (for automatic import)
-COPY adventures/ ./adventures/
-
 # Copy documentation for MCP resources (taleweaver://docs/*)
 COPY docs/ ./docs/
 

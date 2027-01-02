@@ -154,12 +154,6 @@ def test_cli_converts_a_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert read_file_manifest(source.read_bytes(), is_adz=True)["version"] == "1.5.0"
 
 
-def test_bundled_default_adventures_are_current() -> None:
-    for path in (ROOT / "adventures" / "default").glob("*.adz"):
-        manifest = read_file_manifest(path.read_bytes(), is_adz=True)
-        assert manifest["version"] == CURRENT_VERSION, path.name
-
-
 @pytest.mark.asyncio
 async def test_import_reports_the_conversion(auth_client: AsyncClient, db_session) -> None:
     # Arrange: legacy 1.5.0 manifests are unrated; allow unrated imports for this conversion check.

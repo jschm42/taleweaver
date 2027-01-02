@@ -1,5 +1,5 @@
 ---
-description: Mandatory rule for marking AI-generated image assets (frontend, default adventures, and backend media paths) with IPTC XMP provenance metadata.
+description: Mandatory rule for marking AI-generated image assets (frontend, library adventures, and backend media paths) with IPTC XMP provenance metadata.
 trigger: model_decision
 ---
 
@@ -14,7 +14,7 @@ Every AI-generated raster image (`.jpg`, `.jpeg`, `.png`, `.webp`) added to Tale
 
 1. **Static repository assets**
    * `frontend/public/assets/**` and `frontend/src/assets/**` (backgrounds, menu cards, animated `.webp`, etc.).
-   * Images inside bundled default adventures (`adventures/default/*.adz`).
+   * Images of library adventures live in the sibling `taleweaver-adventures` repository and need the mark there.
 2. **Backend image generation and thumbnails**
    * Any code path that saves a generated image or creates a thumbnail from one (`backend/engine/media/`, `backend/engine/sessions/`).
    * Always use `backend.engine.media.ai_provenance`:

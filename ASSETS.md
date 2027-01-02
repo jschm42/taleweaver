@@ -59,7 +59,7 @@ This document provides transparency regarding the creation, licensing, and origi
 ## 📜 Licensing Summary
 
 - The TaleWeaver codebase is licensed under the [MIT License](LICENSE).
-- Bundled adventure blueprints and packages are licensed under [CC BY-NC 4.0](LICENSE-CC-BY-NC-4.0).
+- The repository contains no adventures. Those in the [online library](https://github.com/jschm42/taleweaver-adventures), including the default adventure *The Architect*, are licensed under [CC BY-NC 4.0](LICENSE-CC-BY-NC-4.0).
 - Visual assets generated via Black Forest Labs FLUX / OpenAI API are distributed under MIT License / Public Domain equivalent.
 - Ambient music generated with Suno (paid subscription) is distributed under the MIT License.
 - Combat sound effects generated with Stable Audio Open are distributed under the MIT License / Public Domain equivalent.
