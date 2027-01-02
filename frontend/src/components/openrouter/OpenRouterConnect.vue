@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ExternalLink, Plug } from 'lucide-vue-next'
+import { ExternalLink, KeyRound, Plug } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiField from '@/components/ui/UiField.vue'
 import UiInput from '@/components/ui/UiInput.vue'
@@ -20,7 +20,6 @@ const canReturn = computed((): boolean => openRouterCallbackUrl() !== null)
 const linkClass =
   'inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-wb-accent px-4 wb-body font-medium text-white ' +
   'hover:bg-wb-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wb-accent'
-const textButtonClass = 'min-h-10 text-left wb-label !text-wb-info-text hover:underline disabled:opacity-50'
 
 async function submitCode(): Promise<void> {
   if (!code.value.trim()) return
@@ -57,9 +56,14 @@ onMounted(refreshOpenRouterCredits)
       <UiNotice tone="success" title="Connected to OpenRouter">
         {{ isOpenRouterFromEnvironment ? 'The key comes from the server environment.' : 'The key is stored encrypted on your server.' }}
         <template v-if="!isOpenRouterFromEnvironment" #action>
-          <UiButton size="sm" class="max-sm:min-h-10" :loading="openRouterState.isWorking" @click="connectOpenRouter(props.origin)">
-            Connect again
-          </UiButton>
+          <div class="flex flex-wrap items-center gap-2">
+            <UiButton size="sm" class="max-sm:min-h-10" :loading="openRouterState.isWorking" @click="connectOpenRouter(props.origin)">
+              Connect again
+            </UiButton>
+            <UiButton v-if="canReturn" size="sm" variant="ghost" class="max-sm:min-h-10" :disabled="openRouterState.isWorking" @click="prepareManualConnect">
+              Use a code instead
+            </UiButton>
+          </div>
         </template>
       </UiNotice>
       <UiNotice v-if="openRouterState.needsCredits" tone="warn" title="Add credits before you play">
@@ -76,13 +80,20 @@ onMounted(refreshOpenRouterCredits)
       </UiNotice>
     </template>
 
-    <div v-else class="flex flex-col items-start gap-1">
-      <UiButton variant="primary" :icon="Plug" class="min-h-11 max-sm:w-full" :loading="openRouterState.isWorking" @click="connectOpenRouter(props.origin)">
-        Connect with OpenRouter
-      </UiButton>
-      <button v-if="canReturn" type="button" :class="textButtonClass" :disabled="openRouterState.isWorking" @click="prepareManualConnect">
-        Trouble at OpenRouter? Connect with a code instead.
-      </button>
+    <div v-else class="space-y-2">
+      <div class="flex flex-wrap gap-2">
+        <UiButton variant="primary" :icon="Plug" class="min-h-11 max-sm:w-full" :loading="openRouterState.isWorking" @click="connectOpenRouter(props.origin)">
+          Connect with OpenRouter
+        </UiButton>
+        <UiButton v-if="canReturn" :icon="KeyRound" class="min-h-11 max-sm:w-full" :disabled="openRouterState.isWorking" @click="prepareManualConnect">
+          Use a code instead
+        </UiButton>
+      </div>
+      <p class="wb-body text-wb-body">
+        {{ canReturn
+          ? 'If OpenRouter shows an error or does not come back here, use a code instead.'
+          : 'OpenRouter cannot return to this address. It shows you a code, and you paste it here in the next step.' }}
+      </p>
     </div>
 
     <UiNotice v-if="openRouterState.error" tone="danger">{{ openRouterState.error }}</UiNotice>

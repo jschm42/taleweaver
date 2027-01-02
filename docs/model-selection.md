@@ -28,6 +28,8 @@ a key of its own, which you can limit or revoke at OpenRouter. OpenRouter only r
 public `https` sites and to `localhost` / `127.0.0.1`. On any other address, such as
 `https://192.168.178.57:5173` or `nas.local` in the home network, TaleWeaver asks for the code
 that OpenRouter shows instead.
+Where OpenRouter can return, **Use a code instead** next to the connect button leads to the same
+sign-in with a code, in case OpenRouter shows an error.
 
 Then choose a set (**Suggest models** on the API keys and Intelligence pages):
 
