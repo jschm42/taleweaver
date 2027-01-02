@@ -6,13 +6,14 @@ import { fileURLToPath } from 'node:url'
 
 const SRC = resolve(fileURLToPath(new URL('../src', import.meta.url)))
 
-/** Layers without any input that may close on a click anywhere: menus, pictures, a card reveal. */
+/** Layers without any input that may close on a click anywhere: menus, pictures, a card reveal, the rest animation. */
 const CLICK_TO_CLOSE = new Set([
   'components/GlobalHeader.vue',
   'components/portal/PortalSidebar.vue',
   'components/workbench/WorkbenchShell.vue',
   'components/game/generator/GeneratorLightbox.vue',
   'components/game/immersive/SceneImageViewer.vue',
+  'components/game/rest/RestOverlay.vue',
   'components/portal/cards/DuelTrickReveal.vue',
 ])
 

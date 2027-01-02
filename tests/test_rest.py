@@ -1,5 +1,6 @@
 """Resting: ``/rest <duration>`` moves the clock on purpose (docs/specs/resting.md)."""
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -272,9 +273,10 @@ async def test_bare_rest_stays_the_game_masters_short_rest(setup_test_db, monkey
     async with TestSessionLocal() as db:
         user = await _seed_rest(db)
 
-        manager, _chunks = await _rest(user, db, "/rest")
+        manager, chunks = await _rest(user, db, "/rest")
 
         assert manager.state.in_game_time == 0
+        assert [event["ticks"] for event in _rest_events(chunks)] == [0]
     assert seen == ["Take a short rest if it is safe and possible"]
 
 
@@ -290,3 +292,38 @@ async def test_the_sheet_tells_the_client_whether_time_can_be_skipped(setup_test
         sheet = await AdventureLogic.build_sheet_snapshot(manager.avatar, manager.state, db)
 
     assert sheet["can_rest"] is True
+
+
+# --- the full-screen animation ---------------------------------------------------------------
+
+
+def _rest_events(chunks):
+    return [
+        json.loads(chunk.split("data: ", 1)[1])
+        for chunk in chunks
+        if chunk.startswith("event: rest\n")
+    ]
+
+
+@pytest.mark.asyncio
+async def test_the_client_gets_the_time_that_really_passed(setup_test_db, narration):
+    ask = "tw.dialog.choose('Someone knocks.', ['Open', 'Wait'], on_choice='answer')"
+    async with TestSessionLocal() as db:
+        user = await _seed_rest(db, scripts=[_script("KNOCK", "130", ask)])
+
+        _manager, chunks = await _rest(user, db, "/rest 8h")
+
+    (event,) = _rest_events(chunks)
+    assert event["ticks"] == 130 and event["duration"] == "2 h 10 min"
+    assert event["start_minute"] == 21 * 60 + 30 and event["phase_starts"]["night"] == 1200
+    assert event["interrupted"] is True and event["item_name"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_refused_rest_shows_nothing(setup_test_db, narration):
+    async with TestSessionLocal() as db:
+        user = await _seed_rest(db, clock=False)
+
+        _manager, chunks = await _rest(user, db, "/rest 8h")
+
+    assert _rest_events(chunks) == []

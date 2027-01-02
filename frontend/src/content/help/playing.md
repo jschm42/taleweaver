@@ -77,6 +77,8 @@ mechanics.
 - Beds, campfires and similar things offer their own times: select the item, or choose **Use** in
   its menu, and pick one. Some strange devices even turn the clock back. Then only the time
   changes; what you did stays done.
+- While you rest, the hours pass over the whole screen in the look of the adventure. Tap, click
+  or press `Space` to skip this.
 - In some adventures characters have a daily routine: they work, eat and sleep in different
   places. If someone is not there, come back at another hour or ask a person who knows them.
 - Some places look different at dawn, dusk or night: the picture fades over when the time of
