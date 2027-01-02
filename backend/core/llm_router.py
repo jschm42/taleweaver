@@ -30,7 +30,12 @@ from backend.core.llm_request_tuning import (
     apply_prompt_cache_markers,
     apply_session_cache_routing,
 )
-from backend.core.llm_stream_filters import clean_stream_thinking, clean_stream_voice_tags
+from backend.core.llm_stream_filters import (
+    clean_stream_thinking,
+    clean_stream_voice_tags,
+    extract_thinking_blocks,
+    strip_thinking_blocks,
+)
 from backend.core.llm_timeouts import (
     is_request_timeout,
     play_agent_connection_settings,
@@ -412,14 +417,13 @@ class GameMasterLLM:
 
     @staticmethod
     def clean_thinking_tags(text: str) -> str:
-        """Strip <think>...</think> tags and the reasoning text inside them."""
-        if not text:
-            return ""
-        # Remove completed think blocks
-        cleaned = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
-        # Also strip any dangling open think tag to the end of the text (in case of truncation/interruption)
-        cleaned = re.sub(r"<think>.*", "", cleaned, flags=re.DOTALL)
-        return cleaned.strip()
+        """Strip reasoning blocks and the text inside them.
+
+        Covers the think open/close pair and Gemma 4's `<|channel>thought...<channel|>`, a
+        dangling open block (a truncated or interrupted answer) and a thought channel whose
+        opener the inference engine swallowed (see `llm_stream_filters`).
+        """
+        return strip_thinking_blocks(text)
 
     @staticmethod
     def extract_thinking(content: str, message: Any = None) -> str:
@@ -429,16 +433,8 @@ class GameMasterLLM:
         if reasoning and reasoning.strip():
             return reasoning.strip()
 
-        # Fallback to extracting <think>...</think> blocks from content
-        if content and "<think>" in content:
-            matches = re.findall(r"<think>(.*?)</think>", content, flags=re.DOTALL)
-            if matches:
-                return "\n".join(matches).strip()
-            # Handle incomplete/dangling think tags
-            m = re.search(r"<think>(.*)", content, flags=re.DOTALL)
-            if m:
-                return m.group(1).strip()
-        return ""
+        # Fallback to the reasoning blocks inside the content
+        return extract_thinking_blocks(content or "")
 
     @staticmethod
     async def _append_generation_log_async(
@@ -868,9 +864,44 @@ class GameMasterLLM:
     _GLM_THINKING_RE = re.compile(r"(?:^|/)glm-(?:4\.[5-9]|5\b|[5-9]\.)", re.I)
     _GLM_MANDATORY_THINKING_RE = re.compile(r"(?:^|/)glm-[5-9](?:\.|\b|-)", re.I)
 
+    # gemma4:26b, google/gemma-4-31b-it, gemma-4-26B-A4B-it, ...
+    _GEMMA_THINKING_RE = re.compile(r"gemma[-_ ]?4", re.I)
+
     @classmethod
     def _is_glm_thinking_model(cls, model: str) -> bool:
         return bool(cls._GLM_THINKING_RE.search((model or "").strip()))
+
+    @classmethod
+    def _is_gemma_thinking_model(cls, model: str) -> bool:
+        return bool(cls._GEMMA_THINKING_RE.search((model or "").strip()))
+
+    def _apply_gemma_thinking(self, kwargs: dict, enable_thinking: bool) -> None:
+        """Gemma 4 thinks by default and takes its own switches, not LiteLLM's `thinking`.
+
+        - Ollama's native API: the boolean `think` field, where "think": false really stops it.
+        - The OpenAI-compatible provider: Ollama's `/v1` endpoint has no `think` field and ignores
+          the native one, so only `reasoning_effort: "none"` reaches the model. Enabling needs no
+          parameter at all, because Gemma 4 thinks unless it is told otherwise.
+        - Every other provider (Gemini, Anthropic, OpenRouter, ...) keeps the generic `thinking`
+          parameter it received before Gemma 4 was special-cased, so an aggregator or Google's API
+          sees the request it always saw. Switching thinking *off* sends nothing there: whether
+          those endpoints accept a budget or a `disabled` type for Gemma 4 is unverified, and a
+          channel that still leaks in front of a structured answer is removed by the shared
+          stripper (`clean_thinking_tags`). `docs/model-selection.md` recommends the Ollama
+          provider when it is not.
+        """
+        if self.provider == "ollama":
+            kwargs["think"] = enable_thinking
+            return
+        if self.provider != "custom_openai":
+            if enable_thinking:
+                kwargs["thinking"] = {"type": "enabled", "budget_tokens": self.max_thinking_tokens}
+            return
+        if enable_thinking:
+            return
+        extra_body = dict(kwargs.get("extra_body") or {})
+        extra_body.setdefault("reasoning_effort", "none")
+        kwargs["extra_body"] = extra_body
 
     def _apply_glm_thinking(self, kwargs: dict, enable_thinking: bool) -> None:
         model_name = str(kwargs.get("model") or "").strip()
@@ -920,6 +951,10 @@ class GameMasterLLM:
             self._apply_glm_thinking(kwargs, self.enable_thinking)
             return
 
+        if self._is_gemma_thinking_model(model_name):
+            self._apply_gemma_thinking(kwargs, self.enable_thinking)
+            return
+
         if not self.enable_thinking:
             return
 
@@ -931,6 +966,10 @@ class GameMasterLLM:
         model_name = str(kwargs.get("model") or "")
         if self._is_glm_thinking_model(model_name):
             self._apply_glm_thinking(kwargs, False)
+            return
+        if self._is_gemma_thinking_model(model_name):
+            # A thought channel in front of the JSON breaks structured output.
+            self._apply_gemma_thinking(kwargs, False)
             return
         profile = claude_thinking_profile(model_name)
         if profile is None or profile.budget_tokens or not profile.on_by_default:
@@ -1269,6 +1308,17 @@ class GameMasterLLM:
         """Builds LiteLLM kwargs for a structured-output (Pydantic) task."""
         normalized_model = self._normalize_model(model)
         json_mode = uses_json_mode_fallback(self.provider, normalized_model)
+        ollama_gemma_format_bug = (
+            not json_mode
+            and self.provider == "ollama"
+            and self._is_gemma_thinking_model(normalized_model)
+        )
+        if ollama_gemma_format_bug:
+            # Ollama silently ignores `format` while `think=false` is set for Gemma 4
+            # (ollama/ollama#15260, fixed in Ollama 0.21.1). This path always switches thinking
+            # off, and Ollama's schema is only in `format`, so below 0.21.1 the model would get
+            # no schema at all: inject it into the prompt instead.
+            json_mode = True
         if json_mode:
             # Inject the schema into the prompt since strict enforcement is bypassed.
             system_prompt += json_schema_instruction(response_model)
@@ -1289,7 +1339,7 @@ class GameMasterLLM:
             from backend.core.custom_openai import structured_response_format
 
             response_format = structured_response_format(self, response_model)
-        if response_format is not None:
+        if response_format is not None and not ollama_gemma_format_bug:
             kwargs["response_format"] = response_format
         if not json_mode:
             self._apply_thinking_settings(kwargs)

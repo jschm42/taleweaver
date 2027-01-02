@@ -117,6 +117,33 @@ prose, not more correctness.
   reveal check and the handover recovery are short yes/no decisions that also use the small
   model.
 
+### Thinking models
+
+Some models think before they answer, and every family switches that off differently. TaleWeaver
+sets the provider-correct parameter for the ones it knows (`backend/core/llm_router.py`) and
+strips the reasoning out of the answer either way (`backend/core/llm_stream_filters.py`), so a
+leaked reasoning block never reaches the story.
+
+**Gemma 4** (`gemma4:26b`, `google/gemma-4-31b-it`, ...) is the one to watch:
+
+- It thinks by default. The Ollama provider gets the boolean `think` field, where `false` really
+  stops it. Ollama's OpenAI-compatible endpoint (`/v1/chat/completions`) has no `think` field and
+  ignores the native one, so there TaleWeaver sends `reasoning_effort: "none"` instead. If another
+  OpenAI-compatible server rejects that field, move the pass to the Ollama provider.
+- Every other provider (Gemini, Anthropic, OpenRouter, ...) keeps the regular `thinking` parameter
+  it always received, so no pass there changes because of Gemma 4.
+- Reasoning arrives as a thought channel: `<|channel>thought` ... `<channel|>`. The 12B, 26B-A4B
+  and 31B chat templates even prime an **empty** channel when thinking is off (Google added it to
+  suppress "ghost" thought channels), so a reply can start with that marker. That is the model's
+  own template, not a TaleWeaver bug.
+- Those larger models occasionally write a thought channel anyway, sometimes without its opener.
+  Both forms are removed. A closing marker that appears *without* reasoning behind it (a stray
+  `<channel|>` after the answer) only loses the marker itself - the text in front of it stays.
+- Reasoning is never used for the JSON passes: a thought channel in front of the JSON would break
+  the schema.
+
+Never paste a raw thought channel into the chat history; it is replayed into every later prompt.
+
 ## Capability test
 
 Every pass card has two test buttons. **Test model** only checks that the model answers.
