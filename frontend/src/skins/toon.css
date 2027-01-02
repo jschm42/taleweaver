@@ -61,9 +61,9 @@
   --tw-tab-font: 'Bangers', 'Impact', sans-serif;
 
   --tw-scene-tint:
-    radial-gradient(rgba(0, 0, 0, 0.16) 1px, transparent 1.6px) 0 0 / 7px 7px,
+    radial-gradient(rgba(0, 0, 0, 0.1) 1px, transparent 1.6px) 0 0 / 7px 7px,
     linear-gradient(180deg, rgba(253, 224, 71, 0.08), rgba(249, 115, 22, 0.1));
-  --tw-scene-filter: saturate(1.35) contrast(1.08) brightness(0.95);
+  --tw-scene-filter: saturate(1.25) brightness(1.02);
 
   /* Overlays: sunburst behind the title */
   --tw-overlay-bg: #1e3a8a;

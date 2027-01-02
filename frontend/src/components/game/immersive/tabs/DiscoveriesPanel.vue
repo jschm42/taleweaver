@@ -90,7 +90,7 @@ async function takeAll() {
       <button
         v-if="canTakeAll"
         type="button"
-        class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+        class="px-2.5 py-1.5 rounded-lg bg-emerald-950/85 hover:bg-emerald-900/90 border border-emerald-500/50 text-emerald-300 text-[11px] font-bold whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
         title="Collect all portable items into your inventory"
         @click="takeAll"
       >
@@ -119,7 +119,7 @@ async function takeAll() {
       >
         <span
           v-if="!isContainerEntity(item) && isItemTakeLocked(item)"
-          class="absolute z-10 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-400"
+          class="absolute z-10 rounded-lg bg-amber-950/85 border border-amber-500/50 text-amber-300"
           :class="props.compact ? 'top-1 right-1 p-1' : 'top-2 right-2 p-1.5'"
           title="Locked — cannot be taken right now"
           aria-label="Locked item"
@@ -129,7 +129,7 @@ async function takeAll() {
         <button
           v-else-if="item.is_portable !== false && !isContainerEntity(item)"
           type="button"
-          class="absolute z-10 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-500/40 text-emerald-500 hover:scale-110 transition-all cursor-pointer disabled:opacity-40"
+          class="absolute z-10 rounded-lg bg-emerald-950/85 hover:bg-emerald-900/90 border border-emerald-500/50 text-emerald-300 hover:scale-110 transition-all cursor-pointer disabled:opacity-40"
           :class="props.compact ? 'top-1 right-1 p-1' : 'top-2 right-2 p-1.5'"
           :disabled="props.isEvaluating"
           :aria-label="`Take ${item.name}`"
@@ -167,9 +167,9 @@ async function takeAll() {
 </template>
 
 <style scoped>
-/* Item cards let the scene shine through; the blur keeps the name readable in every skin. */
+/* Item cards let a little of the scene shine through; the blur keeps the name readable in every skin. */
 .tw-discovery-card {
-  background: color-mix(in srgb, var(--tw-card-bg) 55%, transparent);
+  background: color-mix(in srgb, var(--tw-card-bg) 82%, transparent);
   backdrop-filter: blur(6px);
 }
 

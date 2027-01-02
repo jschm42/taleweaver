@@ -62,10 +62,8 @@
   --tw-tab-radius: 6px 6px 0 0;
   --tw-tab-font: 'Special Elite', 'Courier New', monospace;
 
-  /* Scene images are shown as they are: no black-and-white, stripes, vignette or darkening.
-     brightness(1) instead of none, because passage tiles append further filters. */
+  /* Scene images are shown as they are: no black-and-white, stripes or vignette. */
   --tw-scene-tint: transparent;
-  --tw-scene-shade: none;
   --tw-scene-filter: brightness(1);
 }
 

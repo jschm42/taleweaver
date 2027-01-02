@@ -412,7 +412,6 @@ defineExpose({
       <div v-else class="w-full h-full bg-gradient-to-b from-slate-900 via-slate-950 to-black"></div>
 
       <!-- Atmospheric overlays -->
-      <div class="tw-scene-shade"></div>
       <div class="tw-scene-tint"></div>
     </div>
 

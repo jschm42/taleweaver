@@ -62,8 +62,8 @@
   --tw-tab-radius: 0;
   --tw-tab-font: 'IM Fell English SC', Georgia, serif;
 
-  --tw-scene-tint: linear-gradient(180deg, rgba(60, 30, 10, 0.18), rgba(30, 15, 5, 0.35));
-  --tw-scene-filter: brightness(0.85) saturate(0.9) sepia(0.2);
+  --tw-scene-tint: linear-gradient(180deg, rgba(60, 30, 10, 0.04), rgba(30, 15, 5, 0.1));
+  --tw-scene-filter: brightness(1) saturate(0.95) sepia(0.12);
 }
 
 /* Narration: label above, drop cap on the first letter. */

@@ -61,31 +61,22 @@
   --tw-tab-bg: rgba(15, 23, 42, 0.85);
   --tw-tab-ink: #e2e8f0;
   --tw-tab-border: rgba(51, 65, 85, 0.8);
-  --tw-tab-active-bg: color-mix(in srgb, var(--tw-accent) 20%, transparent);
+  --tw-tab-active-bg: color-mix(in srgb, var(--tw-accent) 20%, #0f172a);
   --tw-tab-active-ink: #fde68a;
   --tw-tab-active-border: var(--tw-accent-soft);
   --tw-tab-radius: 0.75rem;
   --tw-tab-font: ui-sans-serif, system-ui, sans-serif;
 
+  /* The scene image stays easy to recognize in every skin: tint and filter only add a light mood,
+     they never darken the picture. Text on the scene brings its own surface or text shadow. */
   --tw-scene-tint: transparent;
-  /* Darkens the play view's scene image behind the interface; a skin may switch it off. */
-  --tw-scene-shade:
-    linear-gradient(to right, rgba(2, 6, 23, 0.6), transparent, rgba(2, 6, 23, 0.4)),
-    linear-gradient(to top, rgba(2, 6, 23, 0.45), transparent, rgba(2, 6, 23, 0.4)),
-    linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2));
-  --tw-scene-filter: brightness(0.9) saturate(1.1) contrast(1.05);
+  /* brightness(1) instead of none, because passage tiles append further filters. */
+  --tw-scene-filter: brightness(1);
 }
 
 /* ---------- Scene ---------- */
 .tw-scene-image {
   filter: var(--tw-scene-filter);
-}
-
-.tw-scene-shade {
-  position: absolute;
-  inset: 0;
-  background: var(--tw-scene-shade);
-  pointer-events: none;
 }
 
 .tw-scene-tint {
